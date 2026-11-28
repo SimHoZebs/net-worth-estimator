@@ -1343,13 +1343,13 @@ test("safe spending and transaction sheets share the canonical shell", async ({
 	// shared transaction detail stacked above it.
 	await card
 		.getByRole("button", {
-			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
+			name: /^(?:Transactions|\d+ transactions?)$/,
 		})
 		.click();
 	const drawer = page.locator('[data-slot="sheet-content"]').first();
 	await expect(drawer).toBeVisible();
 	await expect(
-		drawer.getByRole("heading", { name: "Spending this cycle" }),
+		drawer.getByRole("heading", { name: "Spending", exact: true }),
 	).toBeVisible();
 	const drawerBox = await drawer.boundingBox();
 	expect(drawerBox).not.toBeNull();
@@ -1415,7 +1415,7 @@ test("safe spending keeps the transaction sort for the page session", async ({
 	await expect(card.locator('[aria-busy="true"]')).toHaveCount(0);
 	await card
 		.getByRole("button", {
-			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
+			name: /^(?:Transactions|\d+ transactions?)$/,
 		})
 		.click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
@@ -1430,7 +1430,7 @@ test("safe spending keeps the transaction sort for the page session", async ({
 
 	await card
 		.getByRole("button", {
-			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
+			name: /^(?:Transactions|\d+ transactions?)$/,
 		})
 		.click();
 	await expect(
