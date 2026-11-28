@@ -1,20 +1,15 @@
-import { Check, ExternalLink, Landmark, RefreshCw } from "lucide-react";
+import { ExternalLink, Landmark, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
-import { Badge } from "@/components/ui/badge.tsx";
 import { Button, buttonVariants } from "@/components/ui/button.tsx";
-import {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card.tsx";
+import { CardContent, CardFooter } from "@/components/ui/card.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 import { cn } from "@/lib/utils.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
+import {
+	ConnectionCard,
+	ConnectionPanel,
+} from "@/components/ui/connection-panel.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import {
 	disconnectSyncKey,
@@ -29,6 +24,7 @@ import { SyncConnectForm } from "./SyncConnectForm.tsx";
 import { SyncHelp } from "./SyncHelp.tsx";
 import { SyncOnboarding } from "./SyncOnboarding.tsx";
 import { simplefinLinks } from "./simplefinLinks.ts";
+import { runMutation } from "../../components/editors/runMutation.ts";
 
 function formatSyncTime(value?: string): string | null {
 	if (!value) return null;
@@ -126,43 +122,39 @@ export function SyncProviderPanel() {
 	if (credential.isError) {
 		return (
 			<div className="grid gap-6">
-				<Alert variant="destructive">
-					<AlertCircle size={16} aria-hidden="true" />
-					<AlertDescription>
-						The sync connection could not be loaded.{" "}
-						<Button variant="link" onClick={() => void credential.refetch()}>
-							Retry
-						</Button>
-					</AlertDescription>
-				</Alert>
+				<RetryAlert
+					icon
+					message="The sync connection could not be loaded."
+					onRetry={() => void credential.refetch()}
+				/>
 			</div>
 		);
 	}
 
 	async function handleSyncNow() {
-		setSyncing(true);
-		const ok = await triggerSyncNow();
-		setSyncing(false);
 		// Failures reach the toast from the sync mutation. The panel never
 		// mirrors them inline so one event keeps one place to find.
-		if (ok) {
-			notifySuccess("sync-notice", "Sync complete.");
-		}
+		await runMutation({
+			call: triggerSyncNow,
+			onBusy: setSyncing,
+			success: () => notifySuccess("sync-notice", "Sync complete."),
+		});
 	}
 
 	async function handleDisconnect() {
-		setBusy(true);
-		const ok = await disconnectSyncKey();
-		setBusy(false);
-		setConfirmingDisconnect(false);
 		// Failures reach the toast from the sync mutation.
-		if (ok) {
-			claimSyncFocus("connect");
-			notifySuccess(
-				"sync-connection",
-				"SimpleFIN disconnected. Your accounts and imported history are kept.",
-			);
-		}
+		await runMutation({
+			call: disconnectSyncKey,
+			onBusy: setBusy,
+			success: () => {
+				claimSyncFocus("connect");
+				notifySuccess(
+					"sync-connection",
+					"SimpleFIN disconnected. Your accounts and imported history are kept.",
+				);
+			},
+		});
+		setConfirmingDisconnect(false);
 	}
 
 	function handleReconnected() {
@@ -171,240 +163,190 @@ export function SyncProviderPanel() {
 	}
 
 	return (
-		<div className="grid gap-6">
-			{!configured && (
-				<header className="flex flex-wrap items-start justify-between gap-4">
-					<h2
-						ref={focusConnectHeading}
-						tabIndex={-1}
-						className="m-0 text-xl font-semibold sm:text-2xl"
-					>
-						Connect bank accounts
-					</h2>
-					<Badge variant="secondary">Not connected</Badge>
-				</header>
-			)}
-
-			{readOnly && (
-				<Alert
-					variant="default"
-					role="note"
-					className="border-warning-border bg-warning-bg text-warning-text"
-				>
-					<AlertDescription className="text-sm text-warning-text">
-						This workspace is read-only. You can view the setup guide and
-						connection details. Write access is required to connect, disconnect,
-						or sync.
-					</AlertDescription>
-				</Alert>
-			)}
-			<div className="grid items-start gap-6 xl:grid-cols-3">
-				<div className="min-w-0 xl:col-span-2">
-					{configured ? (
-						<Card>
-							<CardHeader>
-								<div className="flex min-w-0 items-start gap-3">
-									<span className="inline-grid size-11 shrink-0 place-items-center rounded-md bg-success-bg text-success-text">
-										<Landmark size={22} aria-hidden="true" />
-									</span>
-									<div className="grid min-w-0 gap-1">
-										<CardTitle>
-											<h3
-												ref={focusConnectedHeading}
-												tabIndex={-1}
-												className="flex items-center gap-2"
-											>
-												SimpleFIN
-												<Badge
-													variant="default"
-													className="bg-success-bg text-success-text"
-												>
-													<Check size={14} aria-hidden="true" />
-													Connected
-												</Badge>
-											</h3>
-										</CardTitle>
-										<CardDescription>
-											{since && <>Connected since {since} · </>}
-											{lastSynced ? (
-												<>
-													Last synced{" "}
-													<time dateTime={status.data?.lastSyncAt}>
-														{lastSynced}
-													</time>
-												</>
-											) : (
-												"No successful sync yet"
-											)}
-											{quotaRemaining !== null && quotaLimit !== null && (
-												<>
-													{" "}
-													· {quotaRemaining} out of {quotaLimit} syncs available
-												</>
-											)}
-										</CardDescription>
-									</div>
-								</div>
-								<CardAction className="flex flex-wrap gap-3 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-2 max-sm:justify-self-start">
-									<Button
-										variant="default"
-										disabled={readOnly || busy || syncing || syncUnavailable}
-										onClick={() => void handleSyncNow()}
-									>
-										<RefreshCw size={16} aria-hidden="true" />
-										{syncing ? "Syncing…" : "Sync now"}
-									</Button>
-									<a
-										href={simplefinLinks.home}
-										target="_blank"
-										rel="noopener noreferrer"
-										className={cn(buttonVariants({ variant: "secondary" }))}
-									>
-										Open SimpleFIN Bridge{" "}
-										<ExternalLink size={14} aria-hidden="true" />
-										<span className="sr-only"> (opens in a new tab)</span>
-									</a>
-								</CardAction>
-							</CardHeader>
-							{(status.isError ||
-								status.data?.syncError ||
-								syncUnavailable) && (
-								<CardContent>
-									{status.isError && (
-										<Alert variant="destructive">
-											<AlertCircle size={16} aria-hidden="true" />
-											<AlertDescription>
-												The sync status could not be loaded.{" "}
-												<Button
-													variant="link"
-													onClick={() => void status.refetch()}
-												>
-													Reload status
-												</Button>
-											</AlertDescription>
-										</Alert>
-									)}
-									{status.data?.syncError && (
-										<Alert className="border-warning-border bg-warning-bg text-warning-text">
-											<AlertDescription className="text-warning-text">
-												<p className="m-0 text-sm leading-relaxed">
-													{status.data.syncError.message}
-												</p>
-												{status.data.syncError.scope === "connection" && (
-													<p className="mt-2 mb-0 text-sm leading-relaxed">
-														Other bank logins can keep syncing. Reconnect the
-														affected login in SimpleFIN to resume it.
-													</p>
-												)}
-											</AlertDescription>
-										</Alert>
-									)}
-									{syncUnavailable && (
-										<Alert
-											variant="default"
-											role="note"
-											className="border-warning-border bg-warning-bg text-warning-text"
-										>
-											<AlertDescription className="text-sm text-warning-text">
-												Your connection is saved, but the server has not enabled
-												sync for this user. Ask your server administrator to
-												check the sync configuration.
-											</AlertDescription>
-										</Alert>
-									)}
-								</CardContent>
+		<ConnectionPanel
+			connected={configured}
+			heading="Connect bank accounts"
+			headingRef={focusConnectHeading}
+			readOnly={readOnly}
+			readOnlyNotice="This workspace is read-only. You can view the setup guide and connection details. Write access is required to connect, disconnect, or sync."
+			aside={!lastSynced && <SyncHelp />}
+		>
+			{configured ? (
+				<ConnectionCard
+					name="SimpleFIN"
+					icon={<Landmark size={22} aria-hidden="true" />}
+					titleRef={focusConnectedHeading}
+					headerClassName="flex min-w-0 items-start gap-3"
+					stackClassName="grid min-w-0 gap-1"
+					description={
+						<>
+							{since && <>Connected since {since} · </>}
+							{lastSynced ? (
+								<>
+									Last synced{" "}
+									<time dateTime={status.data?.lastSyncAt}>{lastSynced}</time>
+								</>
+							) : (
+								"No successful sync yet"
 							)}
-							<Separator />
-							<CardContent>
-								<SyncConnectedAccounts
-									onLinked={(linkedMessage) => {
-										notifySuccess("sync-connection", linkedMessage);
-									}}
+							{quotaRemaining !== null && quotaLimit !== null && (
+								<>
+									{" "}
+									· {quotaRemaining} out of {quotaLimit} syncs available
+								</>
+							)}
+						</>
+					}
+					actions={
+						<>
+							<Button
+								variant="default"
+								disabled={readOnly || busy || syncing || syncUnavailable}
+								onClick={() => void handleSyncNow()}
+							>
+								<RefreshCw size={16} aria-hidden="true" />
+								{syncing ? "Syncing…" : "Sync now"}
+							</Button>
+							<a
+								href={simplefinLinks.home}
+								target="_blank"
+								rel="noopener noreferrer"
+								className={cn(buttonVariants({ variant: "secondary" }))}
+							>
+								Open SimpleFIN Bridge{" "}
+								<ExternalLink size={14} aria-hidden="true" />
+								<span className="sr-only"> (opens in a new tab)</span>
+							</a>
+						</>
+					}
+				>
+					{(status.isError || status.data?.syncError || syncUnavailable) && (
+						<CardContent>
+							{status.isError && (
+								<RetryAlert
+									icon
+									message="The sync status could not be loaded."
+									retryLabel="Reload status"
+									onRetry={() => void status.refetch()}
 								/>
-							</CardContent>
-							<CardFooter>
-								{reconnecting ? (
-									<div>
-										<p className="mt-0 mb-3 text-sm leading-relaxed text-muted-foreground">
-											Paste a new setup token to replace the saved connection.
-											Your accounts and imported history stay in Waypoint.
+							)}
+							{status.data?.syncError && (
+								<Alert className="border-warning-border bg-warning-bg text-warning-text">
+									<AlertDescription className="text-warning-text">
+										<p className="m-0 text-sm leading-relaxed">
+											{status.data.syncError.message}
 										</p>
-										<SyncConnectForm
-											onConnected={handleReconnected}
-											inputRef={reconnectInputRef}
-										/>
-										<div className="mt-3">
-											<Button
-												variant="link"
-												className="min-h-6"
-												onClick={() => setReconnecting(false)}
-											>
-												Cancel reconnect
-											</Button>
-										</div>
-									</div>
-								) : confirmingDisconnect ? (
-									<div>
-										<p className="mt-0 mb-3 text-sm leading-relaxed text-muted-foreground">
-											Disconnect SimpleFIN? Future imports will stop. Your
-											existing accounts and imported history will stay in
-											Waypoint.
-										</p>
-										<div className="flex flex-wrap items-center gap-4">
-											<Button
-												variant="secondary"
-												disabled={busy}
-												onClick={() => setConfirmingDisconnect(false)}
-											>
-												Keep connected
-											</Button>
-											<Button
-												variant="link"
-												className="min-h-6 text-danger-text"
-												disabled={readOnly || busy}
-												onClick={() => void handleDisconnect()}
-											>
-												{busy ? "Disconnecting…" : "Confirm disconnect"}
-											</Button>
-										</div>
-									</div>
-								) : (
-									<div className="flex flex-wrap items-center gap-4">
-										<Button
-											variant="link"
-											className="min-h-6 text-danger-text"
-											disabled={readOnly || busy || syncing}
-											onClick={() => setConfirmingDisconnect(true)}
-										>
-											Disconnect
-										</Button>
-										<Button
-											ref={reconnectButtonRef}
-											variant="link"
-											className="min-h-6"
-											disabled={readOnly || busy || syncing}
-											onClick={() => {
-												setConfirmingDisconnect(false);
-												setReconnecting(true);
-											}}
-										>
-											Reconnect
-										</Button>
-									</div>
-								)}
-							</CardFooter>
-						</Card>
-					) : (
-						<SyncOnboarding
-							onConnected={() => {
-								claimSyncFocus("connected");
-								notifySuccess("sync-connection", "SimpleFIN connected.");
+										{status.data.syncError.scope === "connection" && (
+											<p className="mt-2 mb-0 text-sm leading-relaxed">
+												Other bank logins can keep syncing. Reconnect the
+												affected login in SimpleFIN to resume it.
+											</p>
+										)}
+									</AlertDescription>
+								</Alert>
+							)}
+							{syncUnavailable && (
+								<Alert
+									variant="default"
+									role="note"
+									className="border-warning-border bg-warning-bg text-warning-text"
+								>
+									<AlertDescription className="text-sm text-warning-text">
+										Your connection is saved, but the server has not enabled
+										sync for this user. Ask your server administrator to check
+										the sync configuration.
+									</AlertDescription>
+								</Alert>
+							)}
+						</CardContent>
+					)}
+					<Separator />
+					<CardContent>
+						<SyncConnectedAccounts
+							onLinked={(linkedMessage) => {
+								notifySuccess("sync-connection", linkedMessage);
 							}}
 						/>
-					)}
-				</div>
-				{!lastSynced && <SyncHelp />}
-			</div>
-		</div>
+					</CardContent>
+					<CardFooter>
+						{reconnecting ? (
+							<div>
+								<p className="mt-0 mb-3 text-sm leading-relaxed text-muted-foreground">
+									Paste a new setup token to replace the saved connection. Your
+									accounts and imported history stay in Waypoint.
+								</p>
+								<SyncConnectForm
+									onConnected={handleReconnected}
+									inputRef={reconnectInputRef}
+								/>
+								<div className="mt-3">
+									<Button
+										variant="link"
+										className="min-h-6"
+										onClick={() => setReconnecting(false)}
+									>
+										Cancel reconnect
+									</Button>
+								</div>
+							</div>
+						) : confirmingDisconnect ? (
+							<div>
+								<p className="mt-0 mb-3 text-sm leading-relaxed text-muted-foreground">
+									Disconnect SimpleFIN? Future imports will stop. Your existing
+									accounts and imported history will stay in Waypoint.
+								</p>
+								<div className="flex flex-wrap items-center gap-4">
+									<Button
+										variant="secondary"
+										disabled={busy}
+										onClick={() => setConfirmingDisconnect(false)}
+									>
+										Keep connected
+									</Button>
+									<Button
+										variant="link"
+										className="min-h-6 text-danger-text"
+										disabled={readOnly || busy}
+										onClick={() => void handleDisconnect()}
+									>
+										{busy ? "Disconnecting…" : "Confirm disconnect"}
+									</Button>
+								</div>
+							</div>
+						) : (
+							<div className="flex flex-wrap items-center gap-4">
+								<Button
+									variant="link"
+									className="min-h-6 text-danger-text"
+									disabled={readOnly || busy || syncing}
+									onClick={() => setConfirmingDisconnect(true)}
+								>
+									Disconnect
+								</Button>
+								<Button
+									ref={reconnectButtonRef}
+									variant="link"
+									className="min-h-6"
+									disabled={readOnly || busy || syncing}
+									onClick={() => {
+										setConfirmingDisconnect(false);
+										setReconnecting(true);
+									}}
+								>
+									Reconnect
+								</Button>
+							</div>
+						)}
+					</CardFooter>
+				</ConnectionCard>
+			) : (
+				<SyncOnboarding
+					onConnected={() => {
+						claimSyncFocus("connected");
+						notifySuccess("sync-connection", "SimpleFIN connected.");
+					}}
+				/>
+			)}
+		</ConnectionPanel>
 	);
 }

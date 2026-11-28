@@ -24,7 +24,9 @@ import {
 } from "@/state/analyses.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog.tsx";
+import { Dialog } from "@/components/ui/dialog.tsx";
+import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
+import { answerInput } from "./analysisAnswer.ts";
 import { cn } from "@/lib/utils.ts";
 import { itemVariants } from "@/components/ui/item.tsx";
 import {
@@ -35,7 +37,6 @@ import {
 } from "@/components/ui/tabs.tsx";
 
 import {
-	AnalysisDialogContent,
 	analysisErrorClassName,
 	FORECAST_SCHEDULE_EYEBROW,
 	FORECAST_SCHEDULE_LINK_HEADING,
@@ -46,18 +47,6 @@ const forecastScheduleTitles = {
 	eyebrow: FORECAST_SCHEDULE_EYEBROW,
 	heading: FORECAST_SCHEDULE_LINK_HEADING,
 };
-
-function answerInput(finding: AnalysisFinding, action: "confirm" | "reject") {
-	return {
-		id: finding.id,
-		input: {
-			requestId: crypto.randomUUID(),
-			runId: finding.runId,
-			revision: finding.feedbackRevision,
-			action,
-		},
-	};
-}
 
 const TABS: { id: PatternReviewTab; label: string; empty: string }[] = [
 	{ id: "review", label: "Review", empty: "No patterns need review." },
@@ -224,13 +213,7 @@ function PatternReviewDialog({
 				if (!open) onClose();
 			}}
 		>
-			<AnalysisDialogContent>
-				<DialogHeader>
-					<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-						Pattern review
-					</p>
-					<DialogTitle>{title}</DialogTitle>
-				</DialogHeader>
+			<WideDialogContent eyebrow="Pattern review" title={title}>
 				<div className="space-y-4">
 					<div className="space-y-1">
 						<p className="m-0 text-xs text-muted-foreground">
@@ -316,7 +299,7 @@ function PatternReviewDialog({
 						</div>
 					)}
 				</div>
-			</AnalysisDialogContent>
+			</WideDialogContent>
 		</Dialog>
 	);
 }

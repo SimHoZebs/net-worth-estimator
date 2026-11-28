@@ -8,7 +8,6 @@ import {
 	detailScheduleValues,
 	transactionBody,
 	transactionUpdate,
-	scheduleBody,
 	scheduleUpdate,
 	timeOfDay,
 	validateScheduleTerms,
@@ -332,22 +331,6 @@ describe("create bodies", () => {
 		expect(body.amount).toEqual({ value: 48000 });
 		expect(body.date).toBe("2028-06-15");
 		expect(body.time).toBe("19:40:12");
-	});
-
-	it("authors a semantic schedule amount with yearly growth", () => {
-		const body = scheduleBody({
-			name: "Invest",
-			amount: 900,
-			annualIncrease: 2.5,
-			fromId: "checking",
-			toId: "brokerage",
-			recurrence: { unit: "year", interval: 1 },
-			startDate: "2026-01-01",
-			endDate: null,
-			enabled: true,
-		});
-		expect(body.amount).toEqual({ value: 900, annualIncrease: 2.5 });
-		expect(body.recurrence).toEqual({ unit: "year", interval: 1 });
 	});
 
 	it("states a claim as its own action body", () => {

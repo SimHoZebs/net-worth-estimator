@@ -1,44 +1,11 @@
 import type { EditorTarget } from "../domain/accountEdits.ts";
-import { scheduleTransaction } from "../domain/accountActivity.ts";
-import { todayIso } from "../domain/format.ts";
-import type { Transaction } from "../domain/model.ts";
-import { useSavedAccounts, useSavedStartDate } from "../state/savedState.ts";
-import { useUserReadOnly } from "../state/useUserScope.ts";
-import { TransactionDetail } from "./activity/TransactionDetail.tsx";
+import { ExistingTransactionDetail } from "./activity/TransactionDetail.tsx";
 import { AccountEditor } from "./editors/AccountEditor.tsx";
 import { EvaluationEditor } from "./editors/EvaluationEditor.tsx";
 import { AddScheduleDialog } from "./editors/AddScheduleDialog.tsx";
 import { AddTransactionDialog } from "./editors/AddTransactionDialog.tsx";
 
 export type { EditorTarget } from "../domain/accountEdits.ts";
-
-/** Existing rows use the shared detail; only creation has its own form. */
-function ExistingTransactionDetail({
-	item,
-	onClose,
-}: {
-	item: Transaction;
-	onClose: () => void;
-}) {
-	const accounts = useSavedAccounts();
-	const startDate = useSavedStartDate();
-	const readOnly = useUserReadOnly();
-	const accountList = accounts ?? [];
-	return (
-		<TransactionDetail
-			key={item.id}
-			transaction={scheduleTransaction({
-				transaction: item,
-				accounts: accountList,
-				startDate: startDate ?? todayIso(),
-			})}
-			savedTransaction={item}
-			accounts={accountList}
-			readOnly={readOnly}
-			onClose={onClose}
-		/>
-	);
-}
 
 /**
  * Account-scoped workspace editor. Existing transactions open the shared

@@ -17,6 +17,7 @@ import {
 	type TransactionFormValues,
 } from "./transactionBodies.ts";
 import { EditorDialog } from "./EditorDialog.tsx";
+import { useSaveForm } from "./useSaveForm.ts";
 import {
 	EditorCheckbox,
 	EditorField,
@@ -67,9 +68,7 @@ export function AddTransactionDialog({
 		happenedDay: startDate,
 		selectedDate: claimOccurrenceDate || null,
 	});
-	const [saving, setSaving] = useState(false);
 	const [transactionTime, setTransactionTime] = useState("");
-	const [error, setError] = useState<string | null>(null);
 	const timeInvalid =
 		transactionTime !== "" &&
 		!Number.isFinite(combineDayTime(startDate, transactionTime));
@@ -95,50 +94,54 @@ export function AddTransactionDialog({
 		claimOccurrenceDate !== "" ||
 		transactionTime !== "";
 
-	const submit = async () => {
-		if (saving) return;
-		if (timeInvalid) {
-			setError("Choose a valid time.");
-			return;
-		}
-		const parsedAmount = parseDisplayNumber(amount);
-		if (parsedAmount === null) {
-			setError("Enter an amount of zero or more.");
-			return;
-		}
-		const values: TransactionFormValues = {
-			name: name.trim(),
-			amount: parsedAmount,
-			fromId: fromId || null,
-			toId: toId || null,
-			startDate,
-			postedDate: null,
-			transactionTime: combineDayTime(startDate, transactionTime),
-			enabled,
-			claimScheduleId: claimScheduleId || null,
-			claimOccurrenceDate:
-				claimScheduleId && claimOccurrenceDate ? claimOccurrenceDate : null,
-		};
-		const invalid = validateTransactionValues(values);
-		if (invalid) {
-			setError(invalid);
-			return;
-		}
-		setSaving(true);
-		setError(null);
-		const id = crypto.randomUUID();
-		const ok = await performSave({
-			call: () => recordTransaction({ ...transactionBody(values), id }),
-			refresh: refreshTransactions,
-			failureMessage: "The transaction could not be saved.",
-		});
-		setSaving(false);
-		if (ok) onSaved();
-		else
-			setError(
-				"The transaction could not be saved. Review the workspace notice and try again.",
-			);
-	};
+	const valuesFor = (parsedAmount: number): TransactionFormValues => ({
+		name: name.trim(),
+		amount: parsedAmount,
+		fromId: fromId || null,
+		toId: toId || null,
+		startDate,
+		postedDate: null,
+		transactionTime: combineDayTime(startDate, transactionTime),
+		enabled,
+		claimScheduleId: claimScheduleId || null,
+		claimOccurrenceDate:
+			claimScheduleId && claimOccurrenceDate ? claimOccurrenceDate : null,
+	});
+	const form = useSaveForm({
+		initial: {
+			name: "",
+			amount: "500",
+			fromId: "",
+			toId: "",
+			startDate: fallbackStart,
+			enabled: true,
+			claimScheduleId: "",
+			claimOccurrenceDate: "",
+			transactionTime: "",
+		},
+		validate: () => {
+			if (timeInvalid) return "Choose a valid time.";
+			const parsedAmount = parseDisplayNumber(amount);
+			if (parsedAmount === null) return "Enter an amount of zero or more.";
+			return validateTransactionValues(valuesFor(parsedAmount));
+		},
+		save: async () => {
+			const values = valuesFor(parseDisplayNumber(amount) ?? 0);
+			return performSave({
+				call: () =>
+					recordTransaction({
+						...transactionBody(values),
+						id: crypto.randomUUID(),
+					}),
+				refresh: refreshTransactions,
+				failureMessage: "The transaction could not be saved.",
+			});
+		},
+		onSaved,
+		failureMessage:
+			"The transaction could not be saved. Review the workspace notice and try again.",
+	});
+	const { error, saving, submit } = form;
 
 	return (
 		<EditorDialog

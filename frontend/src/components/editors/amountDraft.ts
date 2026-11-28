@@ -1,53 +1,14 @@
 import type { TransactionAmountResolution } from "../../api/contracts.ts";
+import {
+	amountRecipe,
+	readPath,
+	writePath,
+} from "../../domain/amountCatalog.ts";
 
-const paths: Record<string, Record<string, string[]>> = {
-	fixed: { amount: ["config", "expression"] },
-	growth: {
-		base: ["inputs", "base", "value"],
-		annualGrowthRate: ["inputs", "growth", "arguments", "annualGrowthRate"],
-	},
-	"account-percent": {
-		accountId: ["inputs", "balance", "arguments", "id"],
-		pct: ["inputs", "pct", "value"],
-	},
-	"investment-growth": {
-		refId: ["inputs", "brokerage", "arguments", "id"],
-		annualRate: ["inputs", "rate", "arguments", "annualRate"],
-		volatility: ["inputs", "rate", "arguments", "volatility"],
-	},
-	"schedule-percent": {
-		reference: ["inputs", "base", "arguments", "id"],
-		percent: ["inputs", "share", "value"],
-	},
-	"owed-balance": {
-		accountId: ["inputs", "balance", "arguments", "id"],
-	},
-	"debt-minimum": { accountId: ["inputs", "minimum", "arguments", "id"] },
-	"late-fee": {
-		paymentId: ["inputs", "fee", "arguments", "payment"],
-		accountId: ["inputs", "fee", "arguments", "account"],
-		fee: ["inputs", "fee", "arguments", "fee"],
-	},
-	"low-balance-fee": {
-		accountId: ["inputs", "fee", "arguments", "account"],
-		threshold: ["inputs", "fee", "arguments", "threshold"],
-		fee: ["inputs", "fee", "arguments", "fee"],
-	},
-	"federal-tax": {
-		deduction: ["config", "deduction"],
-		brackets: ["config", "brackets"],
-		grossId: ["inputs", "gross", "arguments", "id"],
-		pretaxId: ["inputs", "pretax", "arguments", "id"],
-	},
-};
-
-function readPath(value: unknown, path: string[]): unknown {
-	return path.reduce<unknown>(
-		(current, key) =>
-			current && typeof current === "object"
-				? (current as Record<string, unknown>)[key]
-				: undefined,
-		value,
+/** All editable paths for a recipe, derived from its field descriptors. */
+function pathsFor(id: string): Record<string, string[]> {
+	return Object.fromEntries(
+		(amountRecipe(id)?.fields ?? []).map((field) => [field.key, field.path]),
 	);
 }
 
@@ -57,7 +18,7 @@ export function templateFieldsFromAmount(
 ): Record<string, string> {
 	if (!amount) return {};
 	return Object.fromEntries(
-		Object.entries(paths[id] ?? {}).flatMap(([field, path]) => {
+		Object.entries(pathsFor(id)).flatMap(([field, path]) => {
 			const value = readPath(amount, path);
 			return value === undefined
 				? []
@@ -79,19 +40,16 @@ export function patchTemplateAmount(
 	fields: Record<string, string>,
 ): TransactionAmountResolution {
 	const next = structuredClone(source);
+	const paths = pathsFor(id);
 	for (const field of Object.keys(fields)) {
-		const path = paths[id]?.[field];
+		const path = paths[field];
 		if (!path) continue;
-		let target = next as unknown as Record<string, unknown>;
-		for (const key of path.slice(0, -1)) {
-			if (!target[key] || typeof target[key] !== "object") target[key] = {};
-			target = target[key] as Record<string, unknown>;
-		}
-		target[path[path.length - 1]!] = readPath(built, path);
+		writePath(next, path, readPath(built, path));
 	}
-	if (id === "investment-growth" && next.inputs?.brokerage) {
-		next.inputs.brokerage.source = "provider";
-		next.inputs.brokerage.provider = "account-balance";
+	const normalize = amountRecipe(id)?.normalizeProvider;
+	if (normalize && readPath(next, normalize.path) !== undefined) {
+		writePath(next, [...normalize.path, "source"], "provider");
+		writePath(next, [...normalize.path, "provider"], normalize.provider);
 	}
 	return next;
 }

@@ -126,18 +126,6 @@ export function transactionBody(
 	};
 }
 
-/**
- * Explicit new schedule body for creates. Recurrence is stated here because
- * a schedule owns it. Priority and caps stay omitted so the server
- * appends and defaults them.
- */
-export function scheduleBody(values: ScheduleFormValues): ScheduleCreateBody {
-	return {
-		...scheduleTermsBody(values),
-		amount: authoredAmount(values.amount, values.annualIncrease),
-	};
-}
-
 export type ScheduleTerms = Omit<
 	ScheduleFormValues,
 	"amount" | "annualIncrease"

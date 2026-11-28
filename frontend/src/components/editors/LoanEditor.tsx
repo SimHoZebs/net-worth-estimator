@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { createLoan, updateLoan } from "@/api/generated/endpoints.ts";
 import type { Account } from "../../domain/model.ts";
 import { literalAmountOf } from "../../domain/transactionRows.ts";
-import { exactMoney } from "../../domain/format.ts";
+import { exactMoney, todayIso } from "../../domain/format.ts";
 import { useSavedAccounts } from "../../state/savedState.ts";
 import {
 	refreshAccounts,
@@ -10,7 +10,7 @@ import {
 	useSchedules,
 } from "../../state/workspaceResources.ts";
 import { performSave } from "../../state/workspaceWrites.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { FieldError, FieldLegend, FieldSet } from "@/components/ui/field.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { EditorField, EditorSelect, MoneyField } from "./editorFields.tsx";
@@ -18,6 +18,7 @@ import { AccountIcon } from "../AccountIcon.tsx";
 import { isGroupedDisplay } from "../../domain/accountDisplay.ts";
 import { isLiability } from "../../domain/accountKinds.ts";
 import type { AccountDetailEditorProps } from "./AccountEditor.tsx";
+import { useSaveForm } from "./useSaveForm.ts";
 
 const frequencies = [
 	"daily",
@@ -65,11 +66,7 @@ export function LoanEditor(props: LoanEditorProps) {
 	if (!accounts || (item && schedules.isPending))
 		return <p role="status">Loading loan terms…</p>;
 	if (item && schedules.isError)
-		return (
-			<Alert variant="destructive">
-				<AlertDescription>Loan terms could not be loaded.</AlertDescription>
-			</Alert>
-		);
+		return <RetryAlert message="Loan terms could not be loaded." />;
 	return (
 		<LoanForm
 			{...props}
@@ -113,7 +110,7 @@ function LoanForm({
 	const interest = Math.abs(
 		item?.components?.find((c) => c.role === "interest")?.balance ?? 0,
 	);
-	const [today] = useState(() => new Date().toISOString().slice(0, 10));
+	const [today] = useState(todayIso);
 	const initial = {
 		principal: String(Number(principal.toFixed(2))),
 		interest: String(Number(interest.toFixed(2))),
@@ -143,7 +140,6 @@ function LoanForm({
 	};
 	const [baseline] = useState(initial);
 	const [values, setValues] = useState(initial);
-	const [error, setError] = useState<string | null>(null);
 	const principalId = useId();
 	const interestId = useId();
 	const rateId = useId();
@@ -166,58 +162,59 @@ function LoanForm({
 		});
 		setError(null);
 	};
-	const submit = async (event: FormEvent) => {
+	const form = useSaveForm({
+		initial,
+		validate: () => {
+			if (isGroupedDisplay(item) && (!charge || !paymentRule))
+				return "The loan's account rules are missing.";
+			return null;
+		},
+		save: async () => {
+			const body = {
+				name: name.trim(),
+				principal: Number(values.principal),
+				accruedInterest: Number(values.interest),
+				annualRate:
+					values.rate === baseline.rate &&
+					typeof rateArguments?.annualRate === "number"
+						? rateArguments.annualRate
+						: Number(values.rate) / 100,
+				payment: Number(values.payment),
+				fundingAccountId: values.funding,
+				interestFrequency: values.interestFrequency,
+				paymentFrequency: values.paymentFrequency,
+				interestStartDate: values.interestStart,
+				paymentStartDate: values.paymentStart,
+				enabled,
+				observedAt: Math.floor(Date.now() / 1000),
+				recordBalances:
+					!item ||
+					values.principal !== baseline.principal ||
+					values.interest !== baseline.interest,
+			};
+			return performSave({
+				call: () => (item ? updateLoan(item.id, body) : createLoan(body)),
+				refresh: async () => {
+					await refreshAccounts();
+					await refreshTransactions();
+				},
+				failureMessage: "The loan could not be saved.",
+			});
+		},
+		onSaved,
+		failureMessage:
+			"The loan could not be saved. Your entries are preserved. Review the workspace notice and try again.",
+		onBusy: (busy) => onDetailStateChange({ ...detailState, saving: busy }),
+	});
+	const { error, setError, submit } = form;
+	const submitForm = (event: FormEvent) => {
 		event.preventDefault();
 		if (detailState.saving || item?.readOnly) return;
-		if (isGroupedDisplay(item) && (!charge || !paymentRule)) {
-			setError("The loan's account rules are missing.");
-			return;
-		}
-		onDetailStateChange({ ...detailState, saving: true });
-		setError(null);
-		const body = {
-			name: name.trim(),
-			principal: Number(values.principal),
-			accruedInterest: Number(values.interest),
-			annualRate:
-				values.rate === baseline.rate &&
-				typeof rateArguments?.annualRate === "number"
-					? rateArguments.annualRate
-					: Number(values.rate) / 100,
-			payment: Number(values.payment),
-			fundingAccountId: values.funding,
-			interestFrequency: values.interestFrequency,
-			paymentFrequency: values.paymentFrequency,
-			interestStartDate: values.interestStart,
-			paymentStartDate: values.paymentStart,
-			enabled,
-			observedAt: Math.floor(Date.now() / 1000),
-			recordBalances:
-				!item ||
-				values.principal !== baseline.principal ||
-				values.interest !== baseline.interest,
-		};
-		const ok = await performSave({
-			call: () => (item ? updateLoan(item.id, body) : createLoan(body)),
-			refresh: async () => {
-				await refreshAccounts();
-				await refreshTransactions();
-			},
-			failureMessage: "The loan could not be saved.",
-		});
-		onDetailStateChange({ ...detailState, saving: false });
-		if (ok) onSaved();
-		else
-			setError(
-				"The loan could not be saved. Your entries are preserved. Review the workspace notice and try again.",
-			);
+		void submit();
 	};
+
 	return (
-		<form
-			id={formId}
-			className="flex flex-col gap-5"
-			onSubmit={(event) => void submit(event)}
-		>
+		<form id={formId} className="flex flex-col gap-5" onSubmit={submitForm}>
 			<fieldset
 				disabled={locked}
 				className="m-0 flex flex-col gap-5 border-0 p-0"

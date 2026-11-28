@@ -37,6 +37,7 @@ export function useDiscardGuard({
 	useBeforeUnload(dirty || busy);
 	return {
 		confirming,
+		setConfirming,
 		dismissConfirm: () => setConfirming(false),
 		requestClose: (close: () => void) => {
 			if (busy) return;
@@ -52,12 +53,16 @@ export function DiscardConfirm({
 	onContinue,
 	onDiscard,
 	busy = false,
+	title = "Discard changes?",
+	description = "Your entries are not saved yet. Discarding closes the editor without saving.",
 }: {
 	open: boolean;
 	onContinue: () => void;
 	onDiscard: () => void;
 	/** In-flight operation: keep the editor mounted by disabling dismissal. */
 	busy?: boolean;
+	title?: string;
+	description?: string;
 }) {
 	return (
 		<AlertDialog
@@ -68,12 +73,9 @@ export function DiscardConfirm({
 		>
 			<AlertDialogContent>
 				<AlertDialogHeader>
-					<AlertDialogTitle>Discard changes?</AlertDialogTitle>
+					<AlertDialogTitle>{title}</AlertDialogTitle>
 				</AlertDialogHeader>
-				<AlertDialogDescription>
-					Your entries are not saved yet. Discarding closes the editor without
-					saving.
-				</AlertDialogDescription>
+				<AlertDialogDescription>{description}</AlertDialogDescription>
 				<AlertDialogFooter>
 					<AlertDialogCancel disabled={busy}>
 						Continue editing

@@ -41,6 +41,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select.tsx";
+import { answerInput, durationInput } from "../analysis/analysisAnswer.ts";
 import {
 	ExistingScheduleDialog,
 	FORECAST_SCHEDULE_EYEBROW,
@@ -487,15 +488,7 @@ export function TransactionInsightsPanel({
 		if (busy || readOnly || isVoid) return;
 		setError(null);
 		review.mutate(
-			{
-				id: findingId,
-				input: {
-					requestId: crypto.randomUUID(),
-					runId,
-					revision,
-					action,
-				},
-			},
+			answerInput({ id: findingId, runId, feedbackRevision: revision }, action),
 			{
 				onSuccess: () => {
 					if (action === "confirm") {
@@ -549,16 +542,10 @@ export function TransactionInsightsPanel({
 		}
 		setError(null);
 		review.mutate(
-			{
-				id: findingId,
-				input: {
-					requestId: crypto.randomUUID(),
-					runId,
-					revision,
-					action: "set-duration",
-					duration: { count, unit: durationUnit },
-				},
-			},
+			durationInput(
+				{ id: findingId, runId, feedbackRevision: revision },
+				{ count, unit: durationUnit },
+			),
 			{
 				onSuccess: () => {
 					if (active) markHandled(active);

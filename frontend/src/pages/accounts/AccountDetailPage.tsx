@@ -5,16 +5,6 @@ import { useAccountEdit } from "../../components/activity/useAccountEdit.ts";
 import { AccountBalanceValue } from "../../components/activity/AccountBalanceValue.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/components/ui/alert-dialog.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { accountTransactions } from "../../domain/accountActivity.ts";
 import { isHistoricalTransaction, type Account } from "../../domain/model.ts";
@@ -60,6 +50,7 @@ import { useUserReadOnly } from "../../state/useUserScope.ts";
 import { useWorkspaceOverlayActions } from "../../workspace/useWorkspaceOverlayActions.ts";
 import { useBreadcrumbSlot } from "../../workspace/breadcrumbSlot.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { DiscardConfirm } from "../../components/editors/EditorDialog.tsx";
 import { ArrowLeft } from "lucide-react";
 
 /** Resolved account detail with editing, forecasts, and all account tabs. */
@@ -408,41 +399,21 @@ function AccountDetailContent({
 					{edit.saving ? "Saving…" : "Save changes"}
 				</Button>
 			</div>
-			{edit.confirmCancel && (
-				<AlertDialog
-					open
-					onOpenChange={(open) => {
-						if (!open) {
-							setPendingEdit(null);
-							edit.setConfirmCancel(false);
-						}
-					}}
-				>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-							<AlertDialogDescription>
-								Closing now loses the edits in this form. Continue editing to
-								keep them, or discard them.
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel>Continue editing</AlertDialogCancel>
-							<AlertDialogAction
-								variant="destructive"
-								onClick={() => {
-									edit.reset();
-									setPendingEdit(null);
-									if (pendingEdit) onEdit(pendingEdit);
-									else onClose();
-								}}
-							>
-								Discard changes
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
-			)}
+			<DiscardConfirm
+				open={edit.confirmCancel}
+				title="Discard unsaved changes?"
+				description="Closing now loses the edits in this form. Continue editing to keep them, or discard them."
+				onContinue={() => {
+					setPendingEdit(null);
+					edit.setConfirmCancel(false);
+				}}
+				onDiscard={() => {
+					edit.reset();
+					setPendingEdit(null);
+					if (pendingEdit) onEdit(pendingEdit);
+					else onClose();
+				}}
+			/>
 		</section>
 	);
 }

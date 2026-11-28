@@ -4,6 +4,7 @@ import { visibleAccounts } from "../../domain/model.ts";
 import { isLiability } from "../../domain/accountKinds.ts";
 import { plannedPurchaseSchema } from "../../domain/modelSchemas.ts";
 import { EditorDialog } from "../../components/editors/EditorDialog.tsx";
+import { useSaveForm } from "../../components/editors/useSaveForm.ts";
 import {
 	saveNewPurchase,
 	savePurchaseEdit,
@@ -63,8 +64,6 @@ export function PlannedPurchaseEditor({
 	const [fromId, setFromId] = useState(item?.fromId ?? "");
 	const [earliest, setEarliest] = useState(item?.startDate ?? startDate);
 	const [enabled, setEnabled] = useState(item?.enabled ?? true);
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
 
 	const readOnly = item?.readOnly ?? false;
 	const dirty =
@@ -74,39 +73,53 @@ export function PlannedPurchaseEditor({
 		earliest !== (item?.startDate ?? startDate) ||
 		enabled !== (item?.enabled ?? true);
 
-	const submit = async () => {
-		if (readOnly || saving) return;
-		if (!fromId) {
-			setError("Choose a funding account.");
-			return;
-		}
-		const parsed = plannedPurchaseSchema.safeParse({
-			id: item?.id ?? crypto.randomUUID(),
-			name: name.trim(),
-			amount: parseDisplayNumber(amount),
-			fromId,
-			startDate: earliest,
-			enabled,
-			readOnly: false,
-		});
-		if (!parsed.success) {
-			setError(
-				parsed.error.issues.map((issue) => issue.message).join(" ") ||
-					"The purchase could not be saved. Review the form and try again.",
-			);
-			return;
-		}
-		const purchase: PlannedPurchase = parsed.data;
-		setSaving(true);
-		setError(null);
-		const ok = item
-			? await savePurchaseEdit(purchase, priority)
-			: await saveNewPurchase(purchase, priority);
-		setSaving(false);
-		// A failure reaches the toast from the purchase write; the form stays
-		// open with its values for retry. Only validation stays inline.
-		if (ok) onSaved();
-	};
+	const form = useSaveForm({
+		initial: {
+			name: item?.name ?? "",
+			amount: item ? String(item.amount) : "",
+			fromId: item?.fromId ?? "",
+			earliest: item?.startDate ?? startDate,
+			enabled: item?.enabled ?? true,
+		},
+		validate: () => {
+			if (!fromId) return "Choose a funding account.";
+			const parsed = plannedPurchaseSchema.safeParse({
+				id: item?.id ?? crypto.randomUUID(),
+				name: name.trim(),
+				amount: parseDisplayNumber(amount),
+				fromId,
+				startDate: earliest,
+				enabled,
+				readOnly: false,
+			});
+			if (!parsed.success)
+				return (
+					parsed.error.issues.map((issue) => issue.message).join(" ") ||
+					"The purchase could not be saved. Review the form and try again."
+				);
+			return null;
+		},
+		save: async () => {
+			const parsed = plannedPurchaseSchema.safeParse({
+				id: item?.id ?? crypto.randomUUID(),
+				name: name.trim(),
+				amount: parseDisplayNumber(amount),
+				fromId,
+				startDate: earliest,
+				enabled,
+				readOnly: false,
+			});
+			if (!parsed.success) return false;
+			const purchase: PlannedPurchase = parsed.data;
+			// A failure reaches the toast from the purchase write; the form stays
+			// open with its values for retry. Only validation stays inline.
+			return item
+				? savePurchaseEdit(purchase, priority)
+				: saveNewPurchase(purchase, priority);
+		},
+		onSaved,
+	});
+	const { error, saving, submit } = form;
 
 	return (
 		<EditorDialog
@@ -117,7 +130,9 @@ export function PlannedPurchaseEditor({
 			error={error}
 			submitLabel={item ? "Save purchase" : "Add purchase"}
 			submitDisabled={readOnly || saving || !dirty}
-			onSubmit={() => void submit()}
+			onSubmit={() => {
+				if (!readOnly) void submit();
+			}}
 		>
 			{readOnly && (
 				<Alert variant="default" role="note">

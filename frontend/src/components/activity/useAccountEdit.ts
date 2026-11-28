@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
 	deletePaymentTerms,
@@ -9,7 +9,7 @@ import type { Account } from "../../domain/model.ts";
 import type { AccountKind } from "../../api/contracts.ts";
 import { isLiability } from "../../domain/accountKinds.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
-import { useEditDraft } from "../editors/useEditDraft.ts";
+import { useInlineEditor } from "../editors/useInlineEditor.ts";
 import { parseDisplayNumber } from "../editors/formValues.ts";
 import { accountUpdateBody } from "../editors/accountFields.ts";
 import {
@@ -25,7 +25,6 @@ import {
 	persistSyncedAccountKind,
 	syncedKindError,
 } from "../../state/accountKind.ts";
-import { useBeforeUnload } from "../../state/useBeforeUnload.ts";
 
 export type AccountEditField =
 	| "name"
@@ -108,13 +107,31 @@ export function useAccountEdit(
 			account.statementClosingDay || DEFAULT_STATEMENT_CLOSING_DAY,
 		),
 	};
-	const edit = useEditDraft(account.id, source);
-	const [activeField, setActiveField] = useState<AccountEditField | null>(null);
 	const [observedAt, setObservedAt] = useState<string | null>(null);
-	const [confirmCancel, setConfirmCancel] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [saving, setSaving] = useState(false);
-	const formId = useId();
+	const editor = useInlineEditor<typeof source>({
+		key: account.id,
+		source,
+		conflictMessage:
+			"This account changed during your edit. Discard your edits before applying new changes.",
+		onClose: () => {},
+		onUpdated: (_patch, field) => {
+			if (field === "balance" && observedAt === null)
+				setObservedAt(new Date().toISOString().slice(0, 19));
+		},
+		onReset: () => setObservedAt(null),
+	});
+	const {
+		draft,
+		activeField,
+		setActiveField,
+		formId,
+		error,
+		setError,
+		saving,
+		setSaving,
+		confirmCancel,
+		dismissConfirm,
+	} = editor;
 	const scope = getUserScope();
 	const instant = observedAt === null ? NaN : Date.parse(`${observedAt}Z`);
 	const balanceTime =
@@ -131,29 +148,15 @@ export function useAccountEdit(
 		},
 	});
 	const balanceAtTime = balanceAtTimeQuery.data;
-	useBeforeUnload(edit.dirty || saving);
-	const update = (patch: Partial<typeof source>, field: AccountEditField) => {
-		// The kind selector stays available on synced accounts: kind is a
-		// user-configured label, and changing it is the supported way to
-		// update the type there. Display basis and a tracked card's closing
-		// day are owner config too, so they stay editable wherever kind does.
-		// The name joins them only on accounts the owner may rename.
+	const update: (
+		patch: Partial<typeof source>,
+		field: AccountEditField,
+	) => void = (patch, field) => {
 		if (saving || (readOnly && isSyncedFieldLocked(field, nameEditable)))
 			return;
-		edit.update(patch);
-		setActiveField(field);
-		if (field === "balance" && observedAt === null)
-			setObservedAt(new Date().toISOString().slice(0, 19));
-		setError(null);
-		setConfirmCancel(false);
+		editor.update(patch, field);
 	};
-	const reset = () => {
-		edit.reset();
-		setActiveField(null);
-		setObservedAt(null);
-		setError(null);
-		setConfirmCancel(false);
-	};
+	const reset = () => editor.reset();
 	const clearTerms = async () => {
 		if (saving || readOnly || getPaymentTermsForAccount(account.id) === null)
 			return;
@@ -166,7 +169,7 @@ export function useAccountEdit(
 			onRejected: setError,
 		});
 		setSaving(false);
-		if (ok) edit.update({ minimumFixed: "", minimumPercent: "", dueDay: "" });
+		if (ok) editor.patch({ minimumFixed: "", minimumPercent: "", dueDay: "" });
 	};
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
@@ -177,15 +180,15 @@ export function useAccountEdit(
 		if (readOnly) {
 			const syncedName = syncedNameDraft(
 				nameEditable,
-				edit.value.name,
+				draft.name,
 				account.name,
 			);
-			const kindChanged = edit.value.kind !== account.kind;
+			const kindChanged = draft.kind !== account.kind;
 			const basisChanged =
-				(edit.value.displayBasis ?? "available") !==
+				(draft.displayBasis ?? "available") !==
 				(account.displayBasis ?? "available");
 			const closingChanged =
-				(edit.value.statementClosingDay ?? "") !==
+				(draft.statementClosingDay ?? "") !==
 				String(account.statementClosingDay || DEFAULT_STATEMENT_CLOSING_DAY);
 			if (
 				!kindChanged &&
@@ -201,7 +204,7 @@ export function useAccountEdit(
 				return;
 			}
 			const closingDay = closingChanged
-				? parseDay(edit.value.statementClosingDay)
+				? parseDay(draft.statementClosingDay)
 				: null;
 			if (
 				closingChanged &&
@@ -210,18 +213,13 @@ export function useAccountEdit(
 				setError("Enter a statement closing day between 1 and 31.");
 				return;
 			}
-			if (edit.conflict) {
-				setError(
-					"This account changed during your edit. Discard your edits before applying new changes.",
-				);
-				return;
-			}
+			if (editor.conflictError()) return;
 			// The bank owns the balance, so a kind that contradicts it is
 			// reported plainly instead of written. Shared with the modal
 			// synced-kind path so both refuse identically.
 			const contradiction = syncedKindError(
-				parseDisplayNumber(edit.value.balance),
-				edit.value.kind,
+				parseDisplayNumber(draft.balance),
+				draft.kind,
 			);
 			if (contradiction) {
 				setError(contradiction);
@@ -236,14 +234,14 @@ export function useAccountEdit(
 					enabled: account.enabled,
 					color: account.color,
 				},
-				edit.value.kind,
-				basisChanged ? edit.value.displayBasis : undefined,
+				draft.kind,
+				basisChanged ? draft.displayBasis : undefined,
 				closingDay ?? undefined,
 			);
 			setSaving(false);
 			if (ok) {
 				setActiveField(null);
-				setConfirmCancel(false);
+				dismissConfirm();
 			} else {
 				setError(
 					"The account could not be saved. Review the workspace notice and try again.",
@@ -251,18 +249,13 @@ export function useAccountEdit(
 			}
 			return;
 		}
-		if (edit.conflict) {
-			setError(
-				"This account changed during your edit. Discard your edits before applying new changes.",
-			);
-			return;
-		}
-		const name = edit.value.name.trim();
-		const balance = parseDisplayNumber(edit.value.balance);
-		const minBalance = parseDisplayNumber(edit.value.minBalance);
-		const maxBalance = edit.value.noCeiling
+		if (editor.conflictError()) return;
+		const name = draft.name.trim();
+		const balance = parseDisplayNumber(draft.balance);
+		const minBalance = parseDisplayNumber(draft.minBalance);
+		const maxBalance = draft.noCeiling
 			? null
-			: parseDisplayNumber(edit.value.maxBalance);
+			: parseDisplayNumber(draft.maxBalance);
 		if (!name) {
 			setError("Give the account a name.");
 			return;
@@ -275,7 +268,7 @@ export function useAccountEdit(
 			setError("Enter a protected balance in USD.");
 			return;
 		}
-		if (!edit.value.noCeiling && maxBalance === null) {
+		if (!draft.noCeiling && maxBalance === null) {
 			setError("Enter a maximum balance in USD or select No ceiling.");
 			return;
 		}
@@ -283,11 +276,11 @@ export function useAccountEdit(
 			setError("The ceiling must be at least the protected balance.");
 			return;
 		}
-		if (edit.value.kind === "debt" && balance > 0) {
+		if (draft.kind === "debt" && balance > 0) {
 			setError("Enter debt as a negative balance.");
 			return;
 		}
-		const statementClosingDay = parseDay(edit.value.statementClosingDay);
+		const statementClosingDay = parseDay(draft.statementClosingDay);
 		if (
 			statementClosingDay === null ||
 			statementClosingDay < 1 ||
@@ -298,8 +291,8 @@ export function useAccountEdit(
 		}
 		const termFields = ["minimumFixed", "minimumPercent", "dueDay"] as const;
 		const termsDirty =
-			isLiability(edit.value) &&
-			termFields.some((field) => edit.value[field] !== source[field]);
+			isLiability(draft) &&
+			termFields.some((field) => draft[field] !== source[field]);
 		let cardTerms: {
 			accountId: string;
 			minimumFixed: number;
@@ -307,17 +300,17 @@ export function useAccountEdit(
 			dueDay: number;
 		} | null = null;
 		if (termsDirty) {
-			const minimumFixed = parseDisplayNumber(edit.value.minimumFixed);
-			const percent = edit.value.minimumPercent.trim()
-				? parseDisplayNumber(edit.value.minimumPercent)
+			const minimumFixed = parseDisplayNumber(draft.minimumFixed);
+			const percent = draft.minimumPercent.trim()
+				? parseDisplayNumber(draft.minimumPercent)
 				: null;
-			const dueDay = parseDay(edit.value.dueDay);
+			const dueDay = parseDay(draft.dueDay);
 			if (minimumFixed === null || minimumFixed < 0) {
 				setError("Enter a minimum payment in USD.");
 				return;
 			}
 			if (
-				edit.value.minimumPercent.trim() &&
+				draft.minimumPercent.trim() &&
 				(percent === null || percent < 0 || percent > 100)
 			) {
 				setError("Enter the minimum percent as a number between 0 and 100.");
@@ -345,7 +338,7 @@ export function useAccountEdit(
 			return;
 		}
 		const moved = observedAt !== null && balance !== balanceAtTime;
-		if (!edit.dirty && !moved) {
+		if (!editor.dirty && !moved) {
 			reset();
 			return;
 		}
@@ -374,12 +367,12 @@ export function useAccountEdit(
 						values: {
 							name,
 							balance,
-							kind: edit.value.kind,
-							enabled: edit.value.enabled,
-							displayBasis: edit.value.displayBasis,
+							kind: draft.kind,
+							enabled: draft.enabled,
+							displayBasis: draft.displayBasis,
 							minBalance,
 							maxBalance,
-							noCeiling: edit.value.noCeiling,
+							noCeiling: draft.noCeiling,
 							statementClosingDay,
 						},
 					}),
@@ -397,7 +390,7 @@ export function useAccountEdit(
 		if (ok) reset();
 	};
 	return {
-		draft: edit.value,
+		draft: draft,
 		activeField,
 		formId,
 		update,
@@ -406,16 +399,16 @@ export function useAccountEdit(
 		clearTerms,
 		error,
 		saving,
-		dirty: edit.dirty,
+		dirty: editor.dirty,
 		confirmCancel,
-		setConfirmCancel,
+		setConfirmCancel: editor.setConfirmCancel,
 		observedAt,
 		setObservedAt: (value: string) => {
 			if (!readOnly && !saving) {
 				setObservedAt(value);
 				setActiveField("time");
 				setError(null);
-				setConfirmCancel(false);
+				dismissConfirm();
 			}
 		},
 		balanceAtTime,

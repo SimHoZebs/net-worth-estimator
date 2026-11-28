@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { EditorDialog } from "./EditorDialog.tsx";
+import { useSaveForm } from "./useSaveForm.ts";
 import {
 	EditorCheckbox,
 	EditorField,
@@ -62,7 +63,6 @@ export function AddScheduleDialog({
 	);
 	const fallbackStart = savedStartDate ?? todayIso();
 	const [name, setName] = useState("");
-	const [error, setError] = useState<string | null>(null);
 	const templates = useAmountTemplates();
 	const [amountDraft, setAmountDraft] = useState<AmountDraft>({
 		templateId: "fixed",
@@ -115,7 +115,6 @@ export function AddScheduleDialog({
 	const [noEndDate, setNoEndDate] = useState(true);
 	const [endDate, setEndDate] = useState("");
 	const [enabled, setEnabled] = useState(true);
-	const [saving, setSaving] = useState(false);
 	const enabledId = useId();
 	const noEndDateId = useId();
 	const nameId = useId();
@@ -147,71 +146,74 @@ export function AddScheduleDialog({
 		endDate !== "" ||
 		!enabled;
 
-	const submit = async () => {
-		if (saving) return;
-		const amountError = validateScheduleAmountDraft({
-			templateId: amountTemplateId,
-			fields: amountFields,
-			accounts: savedAccounts,
-			schedules: schedules.data?.schedules ?? [],
-		});
-		if (amountError) {
-			setError(amountError);
-			return;
-		}
-		if (!amount) {
-			setError("Choose an amount.");
-			return;
-		}
-		const values: ScheduleTerms = {
-			name: name.trim(),
-			fromId: fromId || null,
-			toId: toId || null,
-			recurrence,
-			startDate,
-			endDate: !noEndDate && endDate ? endDate : null,
-			enabled,
-		};
-		const invalid = validateScheduleTerms(values);
-		if (invalid) {
-			setError(invalid);
-			return;
-		}
-		if (
-			(annualCap !== "" &&
-				(!Number.isFinite(Number(annualCap)) ||
-					Number(annualCap) < 0 ||
-					Number(annualCap) > 1e10)) ||
-			(effectivePriority !== undefined &&
-				!Number.isSafeInteger(effectivePriority))
-		) {
-			setError("Review the annual cap and execution priority.");
-			return;
-		}
-		setSaving(true);
-		setError(null);
-		const id = crypto.randomUUID();
-		const ok = await performSave({
-			call: () =>
-				createSchedule({
-					...scheduleTermsBody(values),
-					amount: toGeneratedAmountResolution(amount),
-					id,
-					...(effectivePriority !== undefined
-						? { priority: effectivePriority }
-						: {}),
-					...(annualCap !== "" ? { annualCap: Number(annualCap) } : {}),
-				}),
-			refresh: refreshTransactions,
-			failureMessage: "The schedule could not be saved.",
-		});
-		setSaving(false);
-		if (ok) onSaved();
-		else
-			setError(
-				"The schedule could not be saved. Review the workspace notice and try again.",
-			);
-	};
+	const termsFor = (): ScheduleTerms => ({
+		name: name.trim(),
+		fromId: fromId || null,
+		toId: toId || null,
+		recurrence,
+		startDate,
+		endDate: !noEndDate && endDate ? endDate : null,
+		enabled,
+	});
+	const form = useSaveForm({
+		initial: {
+			name: "",
+			amountTemplateId: "fixed",
+			amountDraft: { templateId: "fixed", fields: {} },
+			annualCap: "",
+			priority: "",
+			recurrence: DEFAULT_RECURRENCE,
+			fromId: "",
+			toId: "",
+			startDate: fallbackStart,
+			noEndDate: true,
+			endDate: "",
+			enabled: true,
+		},
+		validate: () => {
+			const amountError = validateScheduleAmountDraft({
+				templateId: amountTemplateId,
+				fields: amountFields,
+				accounts: savedAccounts,
+				schedules: schedules.data?.schedules ?? [],
+			});
+			if (amountError) return amountError;
+			if (!amount) return "Choose an amount.";
+			const invalid = validateScheduleTerms(termsFor());
+			if (invalid) return invalid;
+			if (
+				(annualCap !== "" &&
+					(!Number.isFinite(Number(annualCap)) ||
+						Number(annualCap) < 0 ||
+						Number(annualCap) > 1e10)) ||
+				(effectivePriority !== undefined &&
+					!Number.isSafeInteger(effectivePriority))
+			)
+				return "Review the annual cap and execution priority.";
+			return null;
+		},
+		save: async () => {
+			const id = crypto.randomUUID();
+			return performSave({
+				call: () =>
+					createSchedule({
+						...scheduleTermsBody(termsFor()),
+						amount: toGeneratedAmountResolution(amount!),
+						id,
+						...(effectivePriority !== undefined
+							? { priority: effectivePriority }
+							: {}),
+						...(annualCap !== "" ? { annualCap: Number(annualCap) } : {}),
+					}),
+				refresh: refreshTransactions,
+				failureMessage: "The schedule could not be saved.",
+			});
+		},
+		onSaved,
+		failureMessage:
+			"The schedule could not be saved. Review the workspace notice and try again.",
+	});
+	const { error, setError, saving, submit } = form;
 
 	return (
 		<EditorDialog

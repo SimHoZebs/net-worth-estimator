@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { FieldError } from "@/components/ui/field.tsx";
 import { MoneyField } from "./editorFields.tsx";
 import type { AccountDetailEditorProps } from "./AccountEditor.tsx";
+import { useSaveForm } from "./useSaveForm.ts";
 
 function ordinaryDetailDirty(
 	item: Account | null,
@@ -44,7 +45,6 @@ export function OrdinaryAccountEditor({
 			? ""
 			: String(item.maxBalance),
 	);
-	const [error, setError] = useState<string | null>(null);
 	const balanceId = useId();
 	const minBalanceId = useId();
 	const maxBalanceId = useId();
@@ -67,69 +67,77 @@ export function OrdinaryAccountEditor({
 		});
 	};
 
-	const submit = async (event: FormEvent) => {
+	const form = useSaveForm({
+		initial: {
+			balance: String(item?.balance ?? 0),
+			minBalance: String(item?.minBalance ?? 0),
+			maxBalance:
+				item?.maxBalance === null || item?.maxBalance === undefined
+					? ""
+					: String(item.maxBalance),
+		},
+		validate: () => {
+			if (!name.trim()) return "Give the account a name.";
+			if (kind === "debt" && (parseDisplayNumber(balance) ?? 0) > 0)
+				return "Enter debt as a negative balance.";
+			return null;
+		},
+		save: async () => {
+			const trimmedName = name.trim();
+			const parsedBalance = parseDisplayNumber(balance) ?? 0;
+			const body = {
+				name: trimmedName,
+				kind,
+				enabled,
+				displayBasis: item?.displayBasis ?? "available",
+				minBalance: parseDisplayNumber(minBalance) ?? 0,
+				...(maxBalance.trim() && parseDisplayNumber(maxBalance) !== null
+					? { maxBalance: parseDisplayNumber(maxBalance) as number }
+					: {}),
+				...(item?.color ? { color: item.color } : {}),
+			};
+			const nowInstant = Math.floor(Date.now() / 1000);
+			const moved =
+				!item ||
+				parsedBalance !== item.balance ||
+				item.observedAt == null ||
+				!item.balanceCheck;
+			return item
+				? performSave({
+						call: () =>
+							updateAccount(item.id, {
+								...body,
+								...(moved
+									? {
+											balance: parsedBalance,
+											observedAt: nowInstant,
+										}
+									: {}),
+							}),
+						refresh: refreshAccounts,
+						failureMessage: "The account could not be saved.",
+					})
+				: performSave({
+						call: () =>
+							createAccount({
+								...body,
+								balance: parsedBalance,
+								observedAt: nowInstant,
+							}),
+						refresh: refreshAccounts,
+						failureMessage: "The account could not be saved.",
+					});
+		},
+		onSaved,
+		failureMessage:
+			"The account could not be saved. Review the workspace notice and try again.",
+		onBusy: (busy) => onDetailStateChange({ ...detailState, saving: busy }),
+	});
+	const { error, submit } = form;
+	const submitForm = (event: FormEvent) => {
 		event.preventDefault();
 		if (readOnly || detailState.saving) return;
-		const trimmedName = name.trim();
-		if (!trimmedName) {
-			setError("Give the account a name.");
-			return;
-		}
-		const parsedBalance = parseDisplayNumber(balance) ?? 0;
-		if (kind === "debt" && parsedBalance > 0) {
-			setError("Enter debt as a negative balance.");
-			return;
-		}
-		onDetailStateChange({ ...detailState, saving: true });
-		setError(null);
-		const body = {
-			name: trimmedName,
-			kind,
-			enabled,
-			displayBasis: item?.displayBasis ?? "available",
-			minBalance: parseDisplayNumber(minBalance) ?? 0,
-			...(maxBalance.trim() && parseDisplayNumber(maxBalance) !== null
-				? { maxBalance: parseDisplayNumber(maxBalance) as number }
-				: {}),
-			...(item?.color ? { color: item.color } : {}),
-		};
-		const nowInstant = Math.floor(Date.now() / 1000);
-		const moved =
-			!item ||
-			parsedBalance !== item.balance ||
-			item.observedAt == null ||
-			!item.balanceCheck;
-		const ok = item
-			? await performSave({
-					call: () =>
-						updateAccount(item.id, {
-							...body,
-							...(moved
-								? {
-										balance: parsedBalance,
-										observedAt: nowInstant,
-									}
-								: {}),
-						}),
-					refresh: refreshAccounts,
-					failureMessage: "The account could not be saved.",
-				})
-			: await performSave({
-					call: () =>
-						createAccount({
-							...body,
-							balance: parsedBalance,
-							observedAt: nowInstant,
-						}),
-					refresh: refreshAccounts,
-					failureMessage: "The account could not be saved.",
-				});
-		onDetailStateChange({ ...detailState, saving: false });
-		if (ok) onSaved();
-		else
-			setError(
-				"The account could not be saved. Review the workspace notice and try again.",
-			);
+		void submit();
 	};
 
 	return (
@@ -142,11 +150,7 @@ export function OrdinaryAccountEditor({
 					</AlertDescription>
 				</Alert>
 			)}
-			<form
-				id={formId}
-				className="flex flex-col gap-4"
-				onSubmit={(event) => void submit(event)}
-			>
+			<form id={formId} className="flex flex-col gap-4" onSubmit={submitForm}>
 				<fieldset
 					disabled={locked}
 					className="m-0 grid grid-cols-2 gap-5 border-0 p-0 max-sm:grid-cols-1"

@@ -23,6 +23,22 @@ describe("amount catalog", () => {
 		}
 	});
 
+	it("keeps the built-in recipe account IDs in fallback wire amounts", () => {
+		const byId = new Map(
+			FALLBACK_TEMPLATES.map((template) => [template.id, template]),
+		);
+		const expected: Record<string, string> = {
+			"account-percent": "brokerage",
+			"investment-growth": "brokerage",
+			"owed-balance": "prime_card",
+			"debt-minimum": "prime_card",
+			"late-fee": "prime_card",
+		};
+		for (const [id, accountId] of Object.entries(expected)) {
+			expect(JSON.stringify(byId.get(id)?.amount)).toContain(`"${accountId}"`);
+		}
+	});
+
 	it("builds wire amounts for every template", () => {
 		const accounts = [{ id: "checking" }, { id: "brokerage" }];
 		for (const template of FALLBACK_TEMPLATES) {

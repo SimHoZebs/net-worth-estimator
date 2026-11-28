@@ -23,15 +23,11 @@ import {
 	SelectValue,
 } from "@/components/ui/select.tsx";
 
-// useReviewAnalysisFinding awaits its finding refetch before action completion.
-// Schedule the action's focus handoff after React commits its new controls, without
-// polling for a node or reacting to later background updates.
-function focusAfterCommit(target: () => HTMLElement | null) {
-	requestAnimationFrame(() => {
-		const node = target();
-		if (node?.isConnected && !node.matches(":disabled")) node.focus();
-	});
-}
+import {
+	answerInput,
+	durationInput as buildDurationInput,
+	focusAfterCommit,
+} from "./analysisAnswer.ts";
 
 export function BNPLConfirmation({
 	finding,
@@ -58,26 +54,14 @@ export function BNPLConfirmation({
 		notifyError("analysis-answer", message);
 	}
 	const answer = (action: "confirm" | "reject") => {
-		feedback.mutate(
-			{
-				id: finding.id,
-				input: {
-					requestId: crypto.randomUUID(),
-					runId: finding.runId,
-					revision: finding.feedbackRevision,
-					action,
-				},
+		feedback.mutate(answerInput(finding, action), {
+			onSuccess: () => {
+				dismissKey("analysis-answer");
+				setChangeAnswer(false);
+				if (action === "confirm") focusAfterCommit(() => durationInput.current);
 			},
-			{
-				onSuccess: () => {
-					dismissKey("analysis-answer");
-					setChangeAnswer(false);
-					if (action === "confirm")
-						focusAfterCommit(() => durationInput.current);
-				},
-				onError: reportAnswerFailure,
-			},
-		);
+			onError: reportAnswerFailure,
+		});
 	};
 	return (
 		<div className="space-y-3">
@@ -144,27 +128,15 @@ export function BNPLConfirmation({
 					inputRef={durationInput}
 					busy={feedback.isPending}
 					onSave={(next) => {
-						feedback.mutate(
-							{
-								id: finding.id,
-								input: {
-									requestId: crypto.randomUUID(),
-									runId: finding.runId,
-									revision: finding.feedbackRevision,
-									action: "set-duration",
-									duration: next,
-								},
+						feedback.mutate(buildDurationInput(finding, next), {
+							onSuccess: () => {
+								dismissKey("analysis-answer");
+								setEditDuration(false);
+								setChangeAnswer(false);
+								focusAfterCommit(() => changeButton.current);
 							},
-							{
-								onSuccess: () => {
-									dismissKey("analysis-answer");
-									setEditDuration(false);
-									setChangeAnswer(false);
-									focusAfterCommit(() => changeButton.current);
-								},
-								onError: reportAnswerFailure,
-							},
-						);
+							onError: reportAnswerFailure,
+						});
 					}}
 				/>
 			)}

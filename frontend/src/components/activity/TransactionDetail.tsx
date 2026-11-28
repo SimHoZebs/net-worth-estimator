@@ -1,4 +1,5 @@
-import { useEditDraft } from "../editors/useEditDraft.ts";
+import { useInlineEditor } from "../editors/useInlineEditor.ts";
+import { DiscardConfirm } from "../editors/EditorDialog.tsx";
 import {
 	ArrowDown,
 	CalendarDays,
@@ -15,12 +16,12 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
-import { useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
 	scheduleTransaction,
 	type AccountTransaction,
 } from "../../domain/accountActivity.ts";
-import { dateLabel } from "../../domain/format.ts";
+import { dateLabel, todayIso } from "../../domain/format.ts";
 import {
 	transactionDetailControlStyles,
 	transactionDetailFieldStyles,
@@ -38,7 +39,6 @@ import {
 	type Account,
 	type Transaction,
 } from "../../domain/model.ts";
-import { useBeforeUnload } from "../../state/useBeforeUnload.ts";
 import { serverQueryClient } from "../../state/serverQuery.ts";
 import { AccountIcon } from "../AccountIcon.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -93,7 +93,6 @@ import {
 	ScheduleCapsule,
 	canClaimOccurrence,
 	draftFromTransaction,
-	type EditField,
 	type TransactionDraft,
 } from "./TransactionDetailSchedule.tsx";
 import {
@@ -139,9 +138,12 @@ import {
 } from "./TransactionInsights.tsx";
 import { useAnalysisFindings } from "../../state/analyses.ts";
 import {
+	useSavedAccounts,
 	useSavedSchedules,
+	useSavedStartDate,
 	useSavedTransactions,
 } from "../../state/savedState.ts";
+import { useUserReadOnly } from "../../state/useUserScope.ts";
 import { scheduleToDisplay } from "../../domain/transactionRows.ts";
 import { useSharingGrants } from "../../state/sharing.ts";
 import { useSettleCandidates } from "../../state/settleCandidates.ts";
@@ -234,79 +236,59 @@ function useTransactionEdit({
 	// Standard form state: every permitted field stays editable and the
 	// footer Save commits. activeField only feeds the locked-row
 	// claim-only permission gate below, never UI activation.
-	const [activeField, setActiveField] = useState<EditField | null>(null);
-	const [confirmCancel, setConfirmCancel] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [saving, setSaving] = useState(false);
-	const edit = useEditDraft(
-		savedTransaction.id,
-		draftFromTransaction(savedTransaction, scheduleRecurrence),
-	);
-	const draft = edit.value;
-	const formId = useId();
 	const rowReason = readOnlyReasonFor(savedTransaction);
 	const readOnlyReason = readOnlyProp ? "Read-only." : rowReason;
 	const claimEditable = canClaimOccurrence(savedTransaction);
-	// Unload protection covers unsaved edits or an in-flight save.
-	useBeforeUnload(edit.dirty || saving);
-	const updateDraft = (patch: Partial<TransactionDraft>, field: EditField) => {
-		if (
-			savedTransaction.amountKnown === false &&
-			(field === "amount" || "annualIncrease" in patch)
-		)
-			return;
-		if (readOnlyReason) {
-			// Locked rows are read-only except for the occurrence claim on
-			// pending bank rows. Any other schedule patch stays blocked.
-			if (!claimEditable || field !== "schedule") return;
-			const keys = Object.keys(patch);
+	const editor = useInlineEditor<TransactionDraft>({
+		key: savedTransaction.id,
+		source: draftFromTransaction(savedTransaction, scheduleRecurrence),
+		conflictMessage:
+			"This transaction changed during your edit. Discard your edits and try again.",
+		onClose,
+		canUpdate: (patch, field) => {
 			if (
-				keys.length === 0 ||
-				!keys.every(
-					(key) => key === "claimScheduleId" || key === "claimOccurrenceDate",
-				)
+				savedTransaction.amountKnown === false &&
+				(field === "amount" || "annualIncrease" in patch)
 			)
-				return;
-		}
-		edit.update(patch);
-		if (activeField !== field) setActiveField(field);
-		setError(null);
-		setConfirmCancel(false);
-	};
-	// Discard restores the read view with the savedTransaction's own values.
-	// Focus returns through the sheet's own dismissal path.
-	const exitEdit = () => {
-		edit.reset();
-		setActiveField(null);
-		setError(null);
-		setConfirmCancel(false);
-	};
-	// Close requests run before the dialog exit animation. An in-flight
-	// save blocks the request outright; unsaved edits open the nested
-	// discard confirmation while the sheet stays mounted.
-	const requestClose = () => {
-		if (saving) return false;
-		if (edit.dirty) {
-			setConfirmCancel(true);
-			return false;
-		}
-		return true;
-	};
-	const discardAndClose = () => {
-		exitEdit();
-		onClose();
-	};
+				return false;
+			if (readOnlyReason) {
+				// Locked rows are read-only except for the occurrence claim on
+				// pending bank rows. Any other schedule patch stays blocked.
+				if (!claimEditable || field !== "schedule") return false;
+				const keys = Object.keys(patch);
+				if (
+					keys.length === 0 ||
+					!keys.every(
+						(key) => key === "claimScheduleId" || key === "claimOccurrenceDate",
+					)
+				)
+					return false;
+			}
+			return true;
+		},
+	});
+	const {
+		draft,
+		activeField,
+		error,
+		setError,
+		saving,
+		setSaving,
+		formId,
+		confirmCancel,
+		dismissConfirm,
+		requestClose,
+		discardAndClose,
+		conflictError,
+		reset: exitEdit,
+		update: updateDraft,
+	} = editor;
 	const submit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const claimOnlySave =
 			Boolean(readOnlyReason) && claimEditable && activeField === "schedule";
 		if ((readOnlyReason && !claimOnlySave) || saving) return;
-		if (edit.conflict) {
-			setError(
-				"This transaction changed during your edit. Discard your edits and try again.",
-			);
-			return;
-		}
+		if (conflictError()) return;
 		const finish = (ok: boolean, failureMessage: string) => {
 			setSaving(false);
 			// Keep failed form values; return to the underlying view only
@@ -416,10 +398,10 @@ function useTransactionEdit({
 		draft,
 		updateDraft,
 		confirmCancel,
-		setConfirmCancel,
+		setConfirmCancel: dismissConfirm,
 		error,
 		formId,
-		dirty: edit.dirty,
+		dirty: editor.dirty,
 		saveBlocked,
 		requestClose,
 		submit,
@@ -526,6 +508,33 @@ function fromAccountOptions(accounts: Account[]): Account[] {
  * value turns the same blocks into controls in place: the dialog, the
  * header, and the layout never move. Save/Discard appear once editing.
  */
+/** Existing rows from the workspace editor: resolve display inputs here. */
+export function ExistingTransactionDetail({
+	item,
+	onClose,
+}: {
+	item: Transaction;
+	onClose: () => void;
+}) {
+	const accounts = useSavedAccounts() ?? [];
+	const startDate = useSavedStartDate();
+	const readOnly = useUserReadOnly();
+	return (
+		<TransactionDetail
+			key={item.id}
+			transaction={scheduleTransaction({
+				transaction: item,
+				accounts,
+				startDate: startDate ?? todayIso(),
+			})}
+			savedTransaction={item}
+			accounts={accounts}
+			readOnly={readOnly}
+			onClose={onClose}
+		/>
+	);
+}
+
 export function TransactionDetail({
 	transaction,
 	savedTransaction,
@@ -1375,35 +1384,13 @@ export function TransactionDetail({
 					</div>
 				</SheetFooter>
 			</SheetContent>
-			{edit.confirmCancel && (
-				<AlertDialog
-					open
-					onOpenChange={(open) => {
-						if (!open) edit.setConfirmCancel(false);
-					}}
-				>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-							<AlertDialogDescription>
-								Closing now loses the edits in this form. Continue editing to
-								keep them, or discard them.
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel onClick={() => edit.setConfirmCancel(false)}>
-								Continue editing
-							</AlertDialogCancel>
-							<AlertDialogAction
-								variant="destructive"
-								onClick={() => edit.discardAndClose()}
-							>
-								Discard changes
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
-			)}
+			<DiscardConfirm
+				open={edit.confirmCancel}
+				title="Discard unsaved changes?"
+				description="Closing now loses the edits in this form. Continue editing to keep them, or discard them."
+				onContinue={edit.setConfirmCancel}
+				onDiscard={edit.discardAndClose}
+			/>
 			{once && insightsOpen && (
 				<Sheet
 					open

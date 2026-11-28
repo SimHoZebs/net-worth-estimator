@@ -8,6 +8,7 @@ import {
 import { useReceipt, useReceiptActions } from "@/state/receipts.ts";
 import { notifySuccess } from "../../state/notifications.ts";
 import { DiscardConfirm, useDiscardGuard } from "../editors/EditorDialog.tsx";
+import { useSaveForm } from "../editors/useSaveForm.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import {
@@ -138,7 +139,6 @@ function ReceiptEditor({
 		revision: number;
 		draft: ReceiptDraft;
 	} | null>(null);
-	const [error, setError] = useState<string | null>(null);
 	const source = receiptDraft(
 		receipt.draft ?? receipt.confirmed ?? receipt.extraction?.details,
 	);
@@ -175,31 +175,48 @@ function ReceiptEditor({
 		});
 		setError(null);
 	};
-	const save = async (event: FormEvent<HTMLFormElement>) => {
+	const form = useSaveForm({
+		initial: receiptDraft(
+			receipt.draft ?? receipt.confirmed ?? receipt.extraction?.details,
+		),
+		validate: () => null,
+		save: async () => {
+			const submitter = (lastSaveEvent?.nativeEvent as SubmitEvent | undefined)
+				?.submitter;
+			const confirm =
+				submitter instanceof HTMLButtonElement && submitter.value === "confirm";
+			try {
+				await actions.review.mutateAsync({
+					id: receipt.id,
+					revision: receipt.revision,
+					details: receiptDetails(draft),
+					confirm,
+				});
+				setEdit(null);
+				guard.dismissConfirm();
+				notifySuccess("receipt-notice", "Receipt details saved.");
+				return true;
+			} catch (cause) {
+				return {
+					ok: false,
+					error:
+						cause instanceof Error
+							? cause.message
+							: "The receipt could not be saved.",
+				};
+			}
+		},
+		onSaved: () => {},
+	});
+	const { error, setError, submit } = form;
+	let lastSaveEvent: FormEvent<HTMLFormElement> | undefined;
+	const save = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (conflict || readOnly || busy) return;
-		const submitter = (event.nativeEvent as SubmitEvent).submitter;
-		const confirm =
-			submitter instanceof HTMLButtonElement && submitter.value === "confirm";
-		try {
-			await actions.review.mutateAsync({
-				id: receipt.id,
-				revision: receipt.revision,
-				details: receiptDetails(draft),
-				confirm,
-			});
-			setEdit(null);
-			setError(null);
-			guard.dismissConfirm();
-			notifySuccess("receipt-notice", "Receipt details saved.");
-		} catch (cause) {
-			setError(
-				cause instanceof Error
-					? cause.message
-					: "The receipt could not be saved.",
-			);
-		}
+		lastSaveEvent = event;
+		void submit();
 	};
+
 	const mutationError = error ?? actions.extract.error?.message;
 	return (
 		<Dialog

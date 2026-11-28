@@ -11,10 +11,6 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 	return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
-function PopoverPortal({ ...props }: PopoverPrimitive.Portal.Props) {
-	return <PopoverPrimitive.Portal data-slot="popover-portal" {...props} />;
-}
-
 function PopoverContent({
 	className,
 	align = "center",
@@ -49,39 +45,4 @@ function PopoverContent({
 	);
 }
 
-function PopoverTitle({ className, ...props }: PopoverPrimitive.Title.Props) {
-	return (
-		<PopoverPrimitive.Title
-			data-slot="popover-title"
-			className={cn("font-medium", className)}
-			{...props}
-		/>
-	);
-}
-
-function PopoverDescription({
-	className,
-	...props
-}: PopoverPrimitive.Description.Props) {
-	return (
-		<PopoverPrimitive.Description
-			data-slot="popover-description"
-			className={cn("text-sm text-muted-foreground", className)}
-			{...props}
-		/>
-	);
-}
-
-function PopoverClose({ ...props }: PopoverPrimitive.Close.Props) {
-	return <PopoverPrimitive.Close data-slot="popover-close" {...props} />;
-}
-
-export {
-	Popover,
-	PopoverTrigger,
-	PopoverPortal,
-	PopoverContent,
-	PopoverTitle,
-	PopoverDescription,
-	PopoverClose,
-};
+export { Popover, PopoverTrigger, PopoverContent };

@@ -15,7 +15,6 @@ import { notifySuccess } from "@/state/notifications.ts";
 import { useSavedAccounts } from "@/state/savedState.ts";
 import { useTransactionCatalog } from "@/state/workspaceResources.ts";
 import { Button } from "@/components/ui/button.tsx";
-import { cn } from "@/lib/utils.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Field } from "@/components/ui/field.tsx";
 import { Label } from "@/components/ui/label.tsx";
@@ -26,30 +25,17 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select.tsx";
-import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog.tsx";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog.tsx";
+import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
 import { useId } from "react";
 
 export const analysisErrorClassName =
 	"m-0 shrink-0 overflow-auto text-sm leading-relaxed text-danger-text";
 
-export function AnalysisDialogContent({
-	className,
-	...props
-}: ComponentProps<typeof DialogContent>) {
-	return (
-		<DialogContent
-			className={cn(
-				"max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl",
-				className,
-			)}
-			{...props}
-		/>
-	);
+export function AnalysisDialogContent(
+	props: ComponentProps<typeof WideDialogContent>,
+) {
+	return <WideDialogContent {...props} />;
 }
 
 /**

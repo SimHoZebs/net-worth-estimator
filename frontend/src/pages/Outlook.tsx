@@ -1,7 +1,7 @@
 import { Wallet } from "lucide-react";
 import { ProjectionChart } from "../components/ProjectionChart.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	Empty,
 	EmptyContent,
@@ -104,14 +104,14 @@ function OutlookContent() {
 	const balancesFailed = balances.isError || balances.isRefetchError;
 	const balancesError =
 		balancesFailed && balances.error ? (
-			<Alert variant="destructive" aria-label="Outlook account balances">
-				<AlertDescription>
-					Account balances could not be loaded. {balances.error.message}
-				</AlertDescription>
-				<Button variant="link" onClick={() => void balances.refetch()}>
-					Retry
-				</Button>
-			</Alert>
+			<RetryAlert
+				alertLabel="Outlook account balances"
+				message={
+					<>Account balances could not be loaded. {balances.error.message}</>
+				}
+				onRetry={() => void balances.refetch()}
+				retryOutside
+			/>
 		) : null;
 	// A failed prerequisite is not pending. Keep cached content on refresh
 	// failures, but do not leave disabled forecasts skeletonizing on first load.

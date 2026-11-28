@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useSaveForm } from "./useSaveForm.ts";
 import {
 	createEvaluation,
 	updateEvaluation,
@@ -55,8 +56,6 @@ export function EvaluationEditor({
 	);
 	const [target, setTarget] = useState(String(item?.target ?? 1000000));
 	const [accountId, setAccountId] = useState(item?.accountId ?? "");
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
 	const nameId = useId();
 	const kindId = useId();
 	const targetId = useId();
@@ -72,64 +71,62 @@ export function EvaluationEditor({
 		target !== String(item?.target ?? 1000000) ||
 		accountId !== (item?.accountId ?? "");
 
-	const submit = async () => {
-		if (saving) return;
-		const trimmedName = name.trim();
-		if (!trimmedName) {
-			setError("Give the evaluation a name.");
-			return;
-		}
-		const parsedTarget = parseDisplayNumber(target);
-		if (parsedTarget === null || parsedTarget <= 0) {
-			setError("Enter a target above zero.");
-			return;
-		}
-		if (kind === "reserve" && !accountId) {
-			setError("Select an account for this reserve evaluation.");
-			return;
-		}
-		setSaving(true);
-		setError(null);
-		const values = {
-			name: trimmedName,
-			kind,
-			target: parsedTarget,
-			accountId: kind === "reserve" ? accountId : null,
-			enabled: item?.enabled ?? true,
-		};
-		const type = evaluationBackendType(values.kind);
-		const stored = item ? storedConfig(item.id) : {};
-		const config =
-			values.kind === "reserve"
-				? { ...stored, accountId: values.accountId, target: values.target }
-				: { ...stored, target: values.target };
-		const ok = await performSave({
-			call: () =>
-				item
-					? updateEvaluation(item.id, {
-							instanceId: item.id,
-							name: values.name,
-							enabled: values.enabled,
-							type,
-							config,
-						})
-					: createEvaluation({
-							instanceId: crypto.randomUUID(),
-							name: values.name,
-							enabled: values.enabled,
-							type,
-							config,
-						}),
-			refresh: refreshEvaluations,
-			failureMessage: "The evaluation could not be saved.",
-		});
-		setSaving(false);
-		if (ok) onSaved();
-		else
-			setError(
-				"The evaluation could not be saved. Review the workspace notice and try again.",
-			);
-	};
+	const form = useSaveForm({
+		initial: {
+			name: item?.name ?? "",
+			kind: item?.kind ?? "net-worth",
+			target: String(item?.target ?? 1000000),
+			accountId: item?.accountId ?? "",
+		},
+		validate: () => {
+			if (!name.trim()) return "Give the evaluation a name.";
+			const parsedTarget = parseDisplayNumber(target);
+			if (parsedTarget === null || parsedTarget <= 0)
+				return "Enter a target above zero.";
+			if (kind === "reserve" && !accountId)
+				return "Select an account for this reserve evaluation.";
+			return null;
+		},
+		save: async () => {
+			const values = {
+				name: name.trim(),
+				kind,
+				target: parseDisplayNumber(target) ?? 0,
+				accountId: kind === "reserve" ? accountId : null,
+				enabled: item?.enabled ?? true,
+			};
+			const type = evaluationBackendType(values.kind);
+			const stored = item ? storedConfig(item.id) : {};
+			const config =
+				values.kind === "reserve"
+					? { ...stored, accountId: values.accountId, target: values.target }
+					: { ...stored, target: values.target };
+			return performSave({
+				call: () =>
+					item
+						? updateEvaluation(item.id, {
+								instanceId: item.id,
+								name: values.name,
+								enabled: values.enabled,
+								type,
+								config,
+							})
+						: createEvaluation({
+								instanceId: crypto.randomUUID(),
+								name: values.name,
+								enabled: values.enabled,
+								type,
+								config,
+							}),
+				refresh: refreshEvaluations,
+				failureMessage: "The evaluation could not be saved.",
+			});
+		},
+		onSaved,
+		failureMessage:
+			"The evaluation could not be saved. Review the workspace notice and try again.",
+	});
+	const { error, saving, submit } = form;
 
 	return (
 		<EditorDialog

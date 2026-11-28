@@ -1,9 +1,8 @@
 import { useId, useState } from "react";
-import { AlertCircle } from "lucide-react";
 import type { EmailReceipt } from "../../api/generated/model/index.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	Card,
 	CardAction,
@@ -91,15 +90,11 @@ export function GmailReceiptsSection({ readOnly }: { readOnly: boolean }) {
 						<Skeleton className="h-16 w-full" />
 					</div>
 				) : receipts.isError ? (
-					<Alert variant="destructive">
-						<AlertCircle size={16} aria-hidden="true" />
-						<AlertDescription>
-							The extracted receipts could not be loaded.{" "}
-							<Button variant="link" onClick={() => void receipts.refetch()}>
-								Retry
-							</Button>
-						</AlertDescription>
-					</Alert>
+					<RetryAlert
+						icon
+						message="The extracted receipts could not be loaded."
+						onRetry={() => void receipts.refetch()}
+					/>
 				) : items.length === 0 ? (
 					<p className="m-0 text-sm leading-relaxed text-muted-foreground">
 						Scan Gmail for purchase and refund receipts, excluding shipping

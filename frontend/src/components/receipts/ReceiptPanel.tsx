@@ -10,7 +10,7 @@ import { dismissKey, notifyError } from "@/state/notifications.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	Item,
 	ItemContent,
@@ -130,20 +130,18 @@ export function ReceiptPanel({
 					</p>
 				)}
 				{collection.error?.message && (
-					<Alert variant="destructive">
-						<AlertDescription className="min-w-0 break-words">
+					<RetryAlert
+						message={
 							<p className="my-1 whitespace-pre-line">
 								{collection.error.message}
 							</p>
-							<Button
-								variant="link"
-								className="mt-2 px-0 py-0.5 text-xs font-semibold"
-								onClick={() => void collection.refetch()}
-							>
-								Retry receipts
-							</Button>
-						</AlertDescription>
-					</Alert>
+						}
+						onRetry={() => void collection.refetch()}
+						retryLabel="Retry receipts"
+						retryClassName="mt-2 px-0 py-0.5 text-xs font-semibold"
+						descriptionClassName="min-w-0 break-words"
+						separateRetry={false}
+					/>
 				)}
 				{receipts.length > 0 && (
 					<ItemGroup>
