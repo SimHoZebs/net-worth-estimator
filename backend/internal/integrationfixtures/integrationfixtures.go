@@ -24,7 +24,7 @@ import (
 )
 
 // Pack names, one per concern. The list is the contract the integration
-// matrix runner's --pack flag and matrix accept.
+// fixture harness accepts through INTEGRATION_PACK.
 const (
 	PackPennyZero             = "penny-zero"
 	PackCurrencies            = "currencies"

@@ -8,7 +8,6 @@ Use `./scripts/test` as the single entry point:
 scripts/test --unit          # package/config checks; no pre-existing stack or credentials
 scripts/test --integration   # browser integration suite (fixture API and frontend server over real HTTP)
 scripts/test --all           # unit then integration
-scripts/test --matrix        # dataset-pack x identity-set edge matrix (see docs/integration-edge-gates.md)
 E2E_TEST_MUTATIONS=1 scripts/test --e2e  # disposable end-to-end gate
 ```
 
@@ -28,7 +27,7 @@ The purchase-capture extension adds `bun --filter ./extension test` to unit and 
 
 Standalone planned-purchase CRUD and user isolation run in the API/store suites. The one-time upgrade script has its own tests under `backend/scripts/one-time/planned-purchases/`, included in the backend gate. See [purchase persistence](docs/purchase-queue.md#persistence).
 
-Gate rules and tier details live in [release gates](docs/release-gates.md), [integration edge gates](docs/integration-edge-gates.md), [the e2e gate](docs/e2e-gate.md), [shared database](docs/shared-database.md), [authentication](docs/authentication.md), and [receipts](docs/receipts.md#verification).
+Gate rules and tier details live in [release gates](docs/release-gates.md), [integration gates](docs/integration-edge-gates.md), [the e2e gate](docs/e2e-gate.md), [shared database](docs/shared-database.md), [authentication](docs/authentication.md), and [receipts](docs/receipts.md#verification).
 
 ## Local development
 
@@ -113,7 +112,7 @@ Agents run the narrowest local check, push the branch, and watch hosted `Tests` 
 scripts/test --gate
 ```
 
-That command checks install drift, generates the API client, runs backend, frontend, provider, extension, and shared contract groups, then runs the observed frontend regressions and extension browser suite. Use `--no-browser` to skip browsers, `--shards=N` to control frontend fan-out, and `KEEP_GATE_LOGS=1` for logs. Hosted Tests additionally verifies the income sidecar, Northflank deployment image, and Python payment-pattern upgrade. The local aggregate does not reproduce those jobs. The pre-commit hook checks install drift and formatting only; it runs no tests. See [integration edge gates](docs/integration-edge-gates.md) for the matrix.
+That command checks install drift, generates the API client, runs backend, frontend, provider, extension, and shared contract groups, then runs the observed frontend regressions and extension browser suite. Use `--no-browser` to skip browsers, `--shards=N` to control frontend fan-out, and `KEEP_GATE_LOGS=1` for logs. Hosted Tests additionally verifies the income sidecar, Northflank deployment image, and Python payment-pattern upgrade. The local aggregate does not reproduce those jobs. The pre-commit hook checks install drift and formatting only; it runs no tests. See [integration gates](docs/integration-edge-gates.md) for fixture packs and harness coverage.
 
 `node scripts/check-install.mjs` compares each workspace `package.json` against the root `bun.lock` and installed `node_modules`. Install or refresh everything with `bun install` from the repository root.
 

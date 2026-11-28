@@ -1,10 +1,9 @@
-# Integration edge-case gates
+# Integration gates
 
 Companion to [the release gates](release-gates.md). That document owns the
-ship/no-ship checklist; this one owns the hostile half of the integration
-tier: the fixture packs, the edge-case suite, and the dataset × identity
-matrix runner. Nothing here replaces the unit gates, focused browser regressions, or
-the manual tier below.
+ship/no-ship checklist; this one owns the integration tier: the fixture
+packs, the backend suites that cross real boundaries, and the browser
+harness. Nothing here replaces the unit gates or the manual tier below.
 
 ## Tiers
 
@@ -13,15 +12,14 @@ the manual tier below.
   `scripts/test --unit`.
 - Integration: real collaborators across at least one real boundary — real
   SQLite, the real production routers, the real backend over real HTTP.
-  Entry points: `scripts/test --integration` (browser suite),
-  `backend/scripts/verify.sh` (backend suites, including the edge-case
-  suite), and `scripts/test --matrix` (the dataset × identity matrix).
+  Entry points: `scripts/test --integration` (browser suite) and
+  `backend/scripts/verify.sh` (backend suites). These suites stay one tier
+  below e2e on purpose: no provider round trip, so they run in seconds
+  without Docker or credentials.
 - End-to-end: the disposable automated gate with a real provider, real
   images, and a real browser over disposable state (entry point
-  `scripts/test --e2e`; see [the e2e gate](e2e-gate.md)). The edge-case
-  suite stays one tier below it on purpose: no provider round trip, so it
-  runs in seconds without Docker or credentials. Whatever the e2e gate
-  cannot cover stays manual: physical passkeys and phone recovery (the
+  `scripts/test --e2e`; see [the e2e gate](e2e-gate.md)). Whatever the e2e
+  gate cannot cover stays manual: physical passkeys and phone recovery (the
   [manual checklist](authentication.md#manual-physical-device-and-recovery-checklist)),
   live external delivery, and any production mutation.
 
@@ -65,10 +63,9 @@ Loading per harness:
 
 - Store and API tests: `integrationfixtures.SeedUser` (throwaway database,
   applies the model and settings seeds like the browser reseed) or
-  `integrationfixtures.Model` plus the harness's own setup. The edge-case
-  suite seeds `INTEGRATION_PACK` automatically when set. Harness-specific
-  seeds are read through the pack accessors (`BankFeeds`, `LedgerExpected`,
-  `SyncState`).
+  `integrationfixtures.Model` plus the harness's own setup.
+  Harness-specific seeds are read through the pack accessors (`BankFeeds`,
+  `LedgerExpected`, `SyncState`).
 - Browser harness (observed regression specs only):
   `INTEGRATION_PACK=<pack>` in the environment. The
   fixtureapi harness applies the pack's model and settings seeds on its own isolated ports and throwaway database; the
@@ -83,31 +80,6 @@ Loading per harness:
   the pack baseline through the same additive builder the Go leg
   uses (`InjectBulk`); reset clears them with the baseline. Per-call
   overrides beat the environment; empty disables bulk.
-
-## Matrix runner
-
-`scripts/test --matrix` extends the existing entry point (no new top-level
-command): one suite run per dataset-pack × identity-set combination.
-
-```bash
-scripts/test --matrix
-scripts/test --matrix --packs=base,unicode,timezones --identities=full,duo --repeat=3
-scripts/test --matrix --packs=all --identities=full
-scripts/test --matrix --packs=unicode --browser
-scripts/test --matrix --packs=unicode --bulk=20x200:7
-```
-
-Defaults: packs `base,unicode` (base is the suite default seed),
-identities `full,duo,solo`, repeat 1, no bulk. Identity sets: solo (owner only),
-duo (owner plus second user), full (owner, second user, provisioned guest,
-removed ex-member). All identities are synthetic per-run subjects on
-throwaway databases, never reused across runs.
-
-Isolation: the Go leg uses throwaway SQLite files and httptest HTTP only —
-no servers, no fixed ports, no canonical stack, no tailnet or issuer
-changes. The `--browser` leg runs observed regression specs per pack (or
-reports an empty baseline if none exist). Use `--specs=` to select a spec;
-duo/full journeys run in the Go suite.
 
 ## Uncovered by automation (never faked green)
 
