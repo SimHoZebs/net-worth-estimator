@@ -4,7 +4,8 @@ import { businessLogoURL } from "../lib/businessLogos.ts";
 
 /**
  * Decorative business mark with the caller's generic glyph as its loading and
- * error fallback. Callers supply color and dimensions through className.
+ * error fallback. Callers supply color and dimensions through className and
+ * can style the fallback-only badge through badgeClassName.
  */
 export function BusinessLogo({
 	businessKey,
@@ -12,12 +13,14 @@ export function BusinessLogo({
 	size,
 	onLightSurface = false,
 	className,
+	badgeClassName,
 	...props
 }: {
 	businessKey?: string | null;
 	fallback: ReactNode;
 	size: number;
 	onLightSurface?: boolean;
+	badgeClassName?: string;
 } & ComponentProps<"span">) {
 	const logoURL = businessLogoURL(businessKey);
 	// A key change starts a fresh load: both outcomes are tagged with the key
@@ -38,6 +41,7 @@ export function BusinessLogo({
 				"grid shrink-0 place-items-center",
 				businessKey ? "relative" : undefined,
 				className,
+				showLogo ? undefined : badgeClassName,
 			)}
 		>
 			{businessKey && logoURL && status !== "failed" ? (

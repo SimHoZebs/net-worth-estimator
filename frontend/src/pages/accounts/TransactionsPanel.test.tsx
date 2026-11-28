@@ -133,6 +133,9 @@ describe("transactions panel business logos", () => {
 
 			fireEvent.load(image);
 			expect(icon.querySelector("svg")).toBeNull();
+			expect(icon.className).toContain("size-8");
+			expect(icon.className).not.toContain("rounded-full");
+			expect(icon.className).not.toContain(tone);
 			expect(screen.getByText(amount)).toBeTruthy();
 		},
 	);
@@ -313,6 +316,9 @@ describe("transactions panel business logos", () => {
 		) as HTMLElement;
 		expect(icon.querySelector("img")).toBeNull();
 		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
+		expect(icon.className).toContain("size-8");
+		expect(icon.className).toContain("rounded-full");
+		expect(icon.className).toContain("bg-warning-bg");
 		expect(screen.getByText("$0")).toBeTruthy();
 	});
 });

@@ -110,6 +110,7 @@ describe("transaction row business logos", () => {
 		expect(icon.className).toContain("size-8");
 		expect(icon.className).toContain("rounded-full");
 		expect(icon.className).toContain("bg-warning-bg");
+		expect(icon.className).toContain("text-warning-text");
 		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
 		expect(image.getAttribute("alt")).toBe("");
 		expect(image.getAttribute("aria-hidden")).toBe("true");
@@ -122,6 +123,11 @@ describe("transaction row business logos", () => {
 		fireEvent.load(image);
 		expect(icon.querySelector("svg")).toBeNull();
 		expect(icon.querySelector("img")?.className).not.toContain("opacity-0");
+		expect(icon.className).toContain("relative");
+		expect(icon.className).toContain("size-8");
+		expect(icon.className).not.toContain("rounded-full");
+		expect(icon.className).not.toContain("bg-warning-bg");
+		expect(icon.className).not.toContain("text-warning-text");
 		expect(
 			screen.getByRole("button", { name: "View Spotify on Nov 20, 2026" }),
 		).toBeTruthy();
@@ -203,6 +209,10 @@ describe("transaction row business logos", () => {
 		) as HTMLElement;
 		expect(icon.querySelector("img")).toBeNull();
 		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
+		expect(icon.className).toContain("size-8");
+		expect(icon.className).toContain("rounded-full");
+		expect(icon.className).toContain("bg-warning-bg");
+		expect(icon.className).toContain("text-warning-text");
 		expect(screen.getByText("−$12.00")).toBeTruthy();
 	});
 

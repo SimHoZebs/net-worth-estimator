@@ -2,18 +2,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 export const transactionIconStyles = cva("grid shrink-0 place-items-center", {
 	variants: {
+		size: { row: "size-8", hero: "size-11 rounded-xl" },
+	},
+	defaultVariants: { size: "row" },
+});
+
+/** Badge colors belong to the fallback glyph, not to a loaded business logo. */
+export const transactionBadgeStyles = cva("rounded-full", {
+	variants: {
 		tone: {
 			transfer: "bg-accent text-muted-foreground",
 			inflow: "bg-success-bg text-success-text",
 			outflow: "bg-warning-bg text-warning-text",
 		},
-		size: { row: "size-8 rounded-full", hero: "size-11 rounded-xl" },
 	},
-	defaultVariants: { tone: "transfer", size: "row" },
+	defaultVariants: { tone: "transfer" },
 });
 
 export type TransactionTone = NonNullable<
-	VariantProps<typeof transactionIconStyles>["tone"]
+	VariantProps<typeof transactionBadgeStyles>["tone"]
 >;
 
 export const transactionRowStyles = cva("hover:bg-muted", {

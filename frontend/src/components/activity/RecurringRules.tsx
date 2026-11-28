@@ -45,7 +45,11 @@ import {
 	ItemMedia,
 	ItemTitle,
 } from "@/components/ui/item.tsx";
-import { transactionIconStyles } from "./activityStyles.ts";
+import { cn } from "@/lib/utils.ts";
+import {
+	transactionBadgeStyles,
+	transactionIconStyles,
+} from "./activityStyles.ts";
 import { TransactionDetail } from "./TransactionDetail.tsx";
 
 type Direction = "in" | "out" | "transfer";
@@ -303,14 +307,17 @@ export function RecurringRules({
 				</span>
 				<ItemMedia>
 					<span
-						className={transactionIconStyles({
-							tone:
-								direction === "transfer"
-									? "transfer"
-									: direction === "in"
-										? "inflow"
-										: "outflow",
-						})}
+						className={cn(
+							transactionIconStyles(),
+							transactionBadgeStyles({
+								tone:
+									direction === "transfer"
+										? "transfer"
+										: direction === "in"
+											? "inflow"
+											: "outflow",
+							}),
+						)}
 					>
 						<DirectionIcon size={16} aria-hidden="true" />
 					</span>

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils.ts";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table.tsx";
 import {
 	transactionIconStyles,
+	transactionBadgeStyles,
 	transactionCellStyles,
 	transactionRowStyles,
 	transactionShortfallRowStyles,
@@ -76,7 +77,8 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 		<>
 			<BusinessLogo
 				data-transaction-icon
-				className={transactionIconStyles({ tone })}
+				className={transactionIconStyles()}
+				badgeClassName={transactionBadgeStyles({ tone })}
 				businessKey={businessKey}
 				fallback={icon}
 				size={16}
