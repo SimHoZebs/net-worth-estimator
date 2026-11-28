@@ -133,37 +133,44 @@ describe("transaction row business logos", () => {
 		).toBeTruthy();
 	});
 
-	it.each(["pending", "failed"])(
-		"keeps the generic arrow while transfer links are %s",
-		() => {
-			const { container } = renderRow(occurrence(), savedTransaction(), {
-				loaded: false,
-			});
-			expect(container.querySelector("[data-transaction-icon] img")).toBeNull();
-			expect(
-				container.querySelector("svg.lucide-arrow-up-right"),
-			).not.toBeNull();
-			expect(screen.getByText("−$12.00")).toBeTruthy();
-		},
-	);
+	it("shows the logo before transfer-link data exists", () => {
+		const { container } = renderRow(occurrence(), savedTransaction(), {
+			loaded: false,
+		});
+		const icon = container.querySelector(
+			"[data-transaction-icon]",
+		) as HTMLElement;
+		const image = icon.querySelector("img") as HTMLImageElement;
+		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
+		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
+		expect(screen.getByText("−$12.00")).toBeTruthy();
 
-	it("uses confirmed link membership when the parent peer is null", () => {
+		fireEvent.load(image);
+		expect(icon.querySelector("svg")).toBeNull();
+		expect(screen.getByText("−$12.00")).toBeTruthy();
+	});
+
+	it("shows the logo on a linked leg when the peer has no name", () => {
 		const { container } = renderRow(occurrence(), savedTransaction(), {
 			hasLink: true,
 		});
 		const icon = container.querySelector(
 			"[data-transaction-icon]",
 		) as HTMLElement;
-		expect(icon.querySelector("img")).toBeNull();
+		const image = icon.querySelector("img") as HTMLImageElement;
+		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
 		expect(icon.querySelector("svg.lucide-arrow-right-left")).not.toBeNull();
 		expect(icon.className).toContain("bg-accent");
+		expect(screen.getByText("−$12.00")).toBeTruthy();
+
+		fireEvent.load(image);
+		expect(icon.querySelector("svg")).toBeNull();
 		expect(
 			screen.getByRole("button", { name: "View Spotify on Nov 20, 2026" }),
 		).toBeTruthy();
-		expect(screen.getByText("−$12.00")).toBeTruthy();
 	});
 
-	it("keeps the transfer arrow when the linked other side is missing", () => {
+	it("shows the logo when the linked other side has no name", () => {
 		const { container } = renderRow(occurrence(), savedTransaction(), {
 			peer: { peerId: "missing", peerName: null, accountName: null },
 			hasLink: true,
@@ -171,34 +178,24 @@ describe("transaction row business logos", () => {
 		const icon = container.querySelector(
 			"[data-transaction-icon]",
 		) as HTMLElement;
-		expect(icon.querySelector("img")).toBeNull();
+		const image = icon.querySelector("img") as HTMLImageElement;
+		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
 		expect(icon.querySelector("svg.lucide-arrow-right-left")).not.toBeNull();
 		expect(icon.className).toContain("bg-accent");
+		expect(screen.queryByText("To Savings")).toBeNull();
+
+		fireEvent.load(image);
+		expect(icon.querySelector("svg")).toBeNull();
+		expect(screen.queryByText("To Savings")).toBeNull();
 	});
 
-	it("uses only recognized personal saved rows for logo eligibility", () => {
-		const unknown = renderRow(
+	it("keeps the arrow when the saved row has no recognized key", () => {
+		const { container } = renderRow(
 			occurrence(),
 			savedTransaction({ recognizedBusinessKey: undefined }),
 		);
-		expect(
-			unknown.container.querySelector("[data-transaction-icon] img"),
-		).toBeNull();
-		expect(
-			unknown.container.querySelector("svg.lucide-arrow-up-right"),
-		).not.toBeNull();
-		unknown.unmount();
-
-		const schedule = renderRow(
-			occurrence(),
-			savedTransaction({ kind: "schedule" }),
-		);
-		expect(
-			schedule.container.querySelector("[data-transaction-icon] img"),
-		).toBeNull();
-		expect(
-			schedule.container.querySelector("svg.lucide-arrow-up-right"),
-		).not.toBeNull();
+		expect(container.querySelector("[data-transaction-icon] img")).toBeNull();
+		expect(container.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
 	});
 
 	it("restores the direction arrow and keeps the signed amount after an asset failure", () => {
@@ -216,7 +213,7 @@ describe("transaction row business logos", () => {
 		expect(screen.getByText("−$12.00")).toBeTruthy();
 	});
 
-	it("keeps the transfer arrow, subtitle, tone, and signed amount for a resolved link", () => {
+	it("shows the logo on a resolved link while the peer subtitle, tone, and signed amount stay", () => {
 		const { container } = renderRow(occurrence(), savedTransaction(), {
 			peer: {
 				peerId: "peer",
@@ -228,7 +225,8 @@ describe("transaction row business logos", () => {
 		const icon = container.querySelector(
 			"[data-transaction-icon]",
 		) as HTMLElement;
-		expect(icon.querySelector("img")).toBeNull();
+		const image = icon.querySelector("img") as HTMLImageElement;
+		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
 		expect(icon.querySelector("svg.lucide-arrow-right-left")).not.toBeNull();
 		expect(icon.className).toContain("bg-accent");
 		expect(screen.getByText("To Savings")).toBeTruthy();
@@ -238,12 +236,20 @@ describe("transaction row business logos", () => {
 				name: "View Spotify on Nov 20, 2026; money out to Savings",
 			}),
 		).toBeTruthy();
+
+		fireEvent.load(image);
+		expect(icon.querySelector("svg")).toBeNull();
+		expect(screen.getByText("To Savings")).toBeTruthy();
+		expect(screen.getByText("−$12.00")).toBeTruthy();
 	});
 
-	it("keeps the transfer arrow for a two-sided transfer with a recognized name", () => {
+	it("keeps the transfer arrow for a two-sided transfer without a key", () => {
 		const { container } = renderRow(
 			occurrence({ flow: "transfer" }),
-			savedTransaction({ toId: "savings" }),
+			savedTransaction({
+				toId: "savings",
+				recognizedBusinessKey: undefined,
+			}),
 		);
 		const icon = container.querySelector(
 			"[data-transaction-icon]",
@@ -253,7 +259,7 @@ describe("transaction row business logos", () => {
 		expect(screen.getByText("−$12.00")).toBeTruthy();
 	});
 
-	it("ignores stale peer and link state until the batched lookup loads", () => {
+	it("shows the logo while ignoring stale peer and link state before the lookup loads", () => {
 		const { container } = renderRow(occurrence(), savedTransaction(), {
 			loaded: false,
 			peer: {
@@ -263,8 +269,16 @@ describe("transaction row business logos", () => {
 			},
 			hasLink: true,
 		});
-		expect(container.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
-		expect(container.querySelector("[data-transaction-icon] img")).toBeNull();
+		const icon = container.querySelector(
+			"[data-transaction-icon]",
+		) as HTMLElement;
+		const image = icon.querySelector("img") as HTMLImageElement;
+		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
+		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
+		expect(screen.queryByText("To Savings")).toBeNull();
+
+		fireEvent.load(image);
+		expect(icon.querySelector("svg")).toBeNull();
 		expect(screen.queryByText("To Savings")).toBeNull();
 	});
 });

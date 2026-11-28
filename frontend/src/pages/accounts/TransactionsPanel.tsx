@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import {
 	Empty,
@@ -13,7 +13,6 @@ import { TransactionTable } from "../../components/activity/TransactionTable.tsx
 import { scheduleTransaction } from "../../domain/accountActivity.ts";
 import { dateLabel, money } from "../../domain/format.ts";
 import { cn } from "@/lib/utils.ts";
-import { useTransferLinks } from "../../state/analyses.ts";
 import {
 	isPendingTransaction,
 	type Account,
@@ -39,26 +38,6 @@ export function TransactionsPanel({
 	const cadenceOf = (id: string) => ruleCadence?.get(id) ?? "Recurring";
 	const names = new Map(accounts.map((account) => [account.id, account.name]));
 	const [selectedId, setSelectedId] = useState<string | null>(null);
-	const hasLogoCandidates = transactions.some(
-		(transaction) =>
-			transaction.kind === "transaction" &&
-			!(transaction.fromId && transaction.toId) &&
-			Boolean(transaction.recognizedBusinessKey),
-	);
-	const linksQuery = useTransferLinks(hasLogoCandidates);
-	// Cached links remain valid after a failed refresh. Without data, keep
-	// generic arrows because confirmed transfer membership is unknown.
-	const transferLinksReady = linksQuery.data !== undefined;
-	const linkedTransactionIds = useMemo(
-		() =>
-			new Set(
-				(linksQuery.data?.links ?? []).flatMap((link) => [
-					link.legA,
-					link.legB,
-				]),
-			),
-		[linksQuery.data?.links],
-	);
 	if (!transactions.length)
 		return (
 			<Empty>
@@ -112,12 +91,6 @@ export function TransactionsPanel({
 							? ArrowUpRight
 							: ArrowDownLeft;
 					const directionIcon = <DirectionIcon size={16} aria-hidden="true" />;
-					const showBusinessLogo =
-						transferLinksReady &&
-						transaction.kind === "transaction" &&
-						!isTransfer &&
-						!linkedTransactionIds.has(transaction.id) &&
-						Boolean(transaction.recognizedBusinessKey);
 					const dateText =
 						transaction.kind === "transaction"
 							? dateLabel(transaction.startDate, true)
@@ -134,9 +107,7 @@ export function TransactionsPanel({
 								)
 							}
 							icon={directionIcon}
-							businessKey={
-								showBusinessLogo ? transaction.recognizedBusinessKey : undefined
-							}
+							businessKey={transaction.recognizedBusinessKey}
 							tone={tone}
 							title={transaction.name}
 							slots={{
@@ -163,7 +134,7 @@ export function TransactionsPanel({
 								<>
 									<TransactionAmount
 										transaction={transaction}
-										showDirection={showBusinessLogo}
+										showDirection={Boolean(transaction.recognizedBusinessKey)}
 									/>
 									{pending ? <Badge variant="secondary">Pending</Badge> : null}
 								</>

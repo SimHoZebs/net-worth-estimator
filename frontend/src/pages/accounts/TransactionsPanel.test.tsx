@@ -1,27 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TransferLink } from "../../api/generated/model/transferLink.ts";
+import { describe, expect, it, vi } from "vitest";
 import type { Account, Transaction } from "../../domain/model.ts";
 import { financialModelFixture } from "../../mocks/financialModel.ts";
 import { TransactionsPanel } from "./TransactionsPanel.tsx";
 
-const linkState = vi.hoisted(() => ({
-	links: [] as TransferLink[],
-	dataAvailable: true,
-	isError: false,
-	enabled: true,
-}));
-
-vi.mock("../../state/analyses.ts", () => ({
-	useTransferLinks: (enabled: boolean) => {
-		linkState.enabled = enabled;
-		return {
-			data: linkState.dataAvailable ? { links: linkState.links } : undefined,
-			isSuccess: linkState.dataAvailable && !linkState.isError,
-			isError: linkState.isError,
-		};
-	},
-}));
 vi.mock("../../components/activity/TransactionDetail.tsx", () => ({
 	TransactionDetail: () => null,
 }));
@@ -85,13 +67,6 @@ function rowButton(name: string): HTMLElement {
 	return screen.getByRole("button", { name: `View ${name} on Nov 20, 2026` });
 }
 
-beforeEach(() => {
-	linkState.links = [];
-	linkState.dataAvailable = true;
-	linkState.isError = false;
-	linkState.enabled = true;
-});
-
 describe("transactions panel business logos", () => {
 	it.each([
 		{
@@ -109,7 +84,7 @@ describe("transactions panel business logos", () => {
 			tone: "bg-success-bg",
 		},
 	])(
-		"keeps the $name arrow while loading and adds a visible sign with the logo",
+		"keeps the $name fallback arrow while the logo loads and adds a visible sign",
 		({ overrides, arrow, amount, tone }) => {
 			const { container } = renderPanel([
 				transaction("Spotify", {
@@ -140,83 +115,7 @@ describe("transactions panel business logos", () => {
 		},
 	);
 
-	it("keeps the generic arrow and unsigned amount until transfer links are available", () => {
-		linkState.dataAvailable = false;
-		const { container, rerender } = renderPanel([
-			transaction("Spotify", { recognizedBusinessKey: "spotify" }),
-		]);
-		const icon = container.querySelector(
-			"[data-transaction-icon]",
-		) as HTMLElement;
-		expect(icon.querySelector("img")).toBeNull();
-		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
-		expect(screen.getByText("$25")).toBeTruthy();
-
-		linkState.dataAvailable = true;
-		rerender(
-			<TransactionsPanel
-				transactions={[
-					transaction("Spotify", { recognizedBusinessKey: "spotify" }),
-				]}
-				accounts={accounts}
-				startDate="2026-11-01"
-				readOnly={false}
-			/>,
-		);
-		expect(icon.querySelector("img")).not.toBeNull();
-		expect(screen.getByText("−$25")).toBeTruthy();
-	});
-
-	it("keeps generic arrows after a transfer-link error without data, then accepts cached data", () => {
-		linkState.dataAvailable = false;
-		linkState.isError = true;
-		const { container, rerender } = renderPanel([
-			transaction("Spotify", { recognizedBusinessKey: "spotify" }),
-		]);
-		expect(linkState.enabled).toBe(true);
-		expect(container.querySelector("[data-transaction-icon] img")).toBeNull();
-		expect(container.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
-		expect(screen.getByText("$25")).toBeTruthy();
-
-		linkState.dataAvailable = true;
-		rerender(
-			<TransactionsPanel
-				transactions={[
-					transaction("Spotify", { recognizedBusinessKey: "spotify" }),
-				]}
-				accounts={accounts}
-				startDate="2026-11-01"
-				readOnly={false}
-			/>,
-		);
-		expect(
-			container.querySelector("[data-transaction-icon] img"),
-		).not.toBeNull();
-		expect(screen.getByText("−$25")).toBeTruthy();
-	});
-
-	it.each([
-		{ name: "empty", rows: [] },
-		{
-			name: "recurring",
-			rows: [
-				transaction("schedule", {
-					kind: "schedule",
-					recognizedBusinessKey: "chase",
-				}),
-			],
-		},
-		{ name: "all-unknown", rows: [transaction("unknown")] },
-	])("does not request transfer links for an $name page", ({ rows }) => {
-		renderPanel(rows);
-		expect(linkState.enabled).toBe(false);
-	});
-
-	it("uses cached transfer links after an error and suppresses every confirmed leg without changing direction or subtitles", () => {
-		linkState.isError = true;
-		linkState.links = [
-			{ legA: "linked-out", legB: "linked-in" } as TransferLink,
-		];
+	it("shows logos on recognized transactions while keeping the two-sided transfer arrow and schedule cadence", () => {
 		const { container } = renderPanel(
 			[
 				transaction("transfer", {
@@ -224,7 +123,6 @@ describe("transactions panel business logos", () => {
 					fromId: "checking",
 					toId: "savings",
 					amount: 40,
-					recognizedBusinessKey: "chase",
 				}),
 				transaction("linked-out", {
 					name: "Linked out",
@@ -242,7 +140,6 @@ describe("transactions panel business logos", () => {
 					name: "Schedule",
 					kind: "schedule",
 					amount: 50,
-					recognizedBusinessKey: "chase",
 				}),
 				transaction("unknown", {
 					name: "Unknown",
@@ -253,10 +150,16 @@ describe("transactions panel business logos", () => {
 			],
 			{ ruleCadence: new Map([["schedule", "Monthly"]]) },
 		);
-		expect(container.querySelector("[data-transaction-icon] img")).toBeNull();
 		const icons = Array.from(
 			container.querySelectorAll("[data-transaction-icon]"),
 		);
+		const images = icons.flatMap((icon) =>
+			Array.from(icon.querySelectorAll("img")),
+		);
+		expect(images.map((image) => image.getAttribute("src"))).toEqual([
+			"/v1/assets/business-logos/paypal",
+			"/v1/assets/business-logos/paypal",
+		]);
 		expect(
 			icons.map((icon) => icon.querySelector("svg")?.classList[1]),
 		).toEqual([
@@ -266,15 +169,26 @@ describe("transactions panel business logos", () => {
 			"lucide-arrow-up-right",
 			"lucide-arrow-down-left",
 		]);
+
+		for (const image of images) fireEvent.load(image);
+		expect(
+			icons.map((icon) => icon.querySelector("svg")?.classList[1] ?? null),
+		).toEqual([
+			"lucide-arrow-right",
+			null,
+			null,
+			"lucide-arrow-up-right",
+			"lucide-arrow-down-left",
+		]);
 		const transferRow = rowButton("Transfer").closest("tr")!;
 		expect(within(transferRow).getByText("Checking → Savings")).toBeTruthy();
 		expect(within(transferRow).getByText("$40")).toBeTruthy();
 		const linkedOutRow = rowButton("Linked out").closest("tr")!;
 		expect(within(linkedOutRow).getByText("Checking")).toBeTruthy();
-		expect(within(linkedOutRow).getByText("$30")).toBeTruthy();
+		expect(within(linkedOutRow).getByText("−$30")).toBeTruthy();
 		const linkedInRow = rowButton("Linked in").closest("tr")!;
 		expect(within(linkedInRow).getByText("Checking")).toBeTruthy();
-		expect(within(linkedInRow).getByText("$30")).toBeTruthy();
+		expect(within(linkedInRow).getByText("+$30")).toBeTruthy();
 		const scheduleRow = screen
 			.getByRole("button", { name: "View Schedule on Monthly" })
 			.closest("tr")!;

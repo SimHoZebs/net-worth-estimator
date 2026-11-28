@@ -245,3 +245,9 @@ announcement, remote URL, or account name change results from a logo.
 
 Transaction logos keep their original colors. On dark pages they use a light
 backing instead of the account glyph's monochrome inversion.
+
+A saved row renders the logo whenever it carries a recognized key. Transfer
+links, transfer flow, and record kind do not affect that decision. The
+two-sided-transfer exclusion stays a server recognition rule: it never
+attaches a key to a row with both an account source and account destinations,
+so that row keeps its transfer arrow.

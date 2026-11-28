@@ -53,11 +53,6 @@ export function TransactionRow({
 			? ArrowDownLeft
 			: ArrowUpRight;
 	const directionIcon = <DirectionIcon size={16} aria-hidden="true" />;
-	const showBusinessLogo =
-		transfer.loaded &&
-		!isTransfer &&
-		savedTransaction?.kind === "transaction" &&
-		Boolean(savedTransaction.recognizedBusinessKey);
 	const tone = isTransfer
 		? ("transfer" as const)
 		: transaction.direction === "in"
@@ -102,9 +97,7 @@ export function TransactionRow({
 				</time>
 			}
 			icon={directionIcon}
-			businessKey={
-				showBusinessLogo ? savedTransaction.recognizedBusinessKey : undefined
-			}
+			businessKey={savedTransaction?.recognizedBusinessKey}
 			tone={tone}
 			title={transaction.name}
 			divider={divider}

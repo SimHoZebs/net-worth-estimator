@@ -90,11 +90,18 @@ describe("schedule history transfer display", () => {
 		mocks.links = [{ legA: visible.id, legB: peer.id } as TransferLink];
 		const { container } = renderHistory([visible, peer]);
 
+		const icon = container.querySelector(
+			"[data-transaction-icon]",
+		) as HTMLElement;
+		const image = icon.querySelector("img") as HTMLImageElement;
+		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
 		expect(screen.getByText("To Emergency fund")).toBeTruthy();
-		expect(
-			container.querySelector("svg.lucide-arrow-right-left"),
-		).not.toBeNull();
-		expect(container.querySelector("[data-transaction-icon] img")).toBeNull();
+		expect(icon.querySelector("svg.lucide-arrow-right-left")).not.toBeNull();
+		expect(icon.className).toContain("bg-accent");
+
+		fireEvent.load(image);
+		expect(icon.querySelector("svg")).toBeNull();
+		expect(screen.getByText("To Emergency fund")).toBeTruthy();
 	});
 });
 
@@ -103,7 +110,10 @@ describe("schedule history derived from the canonical list", () => {
 		const older = transaction("older", { startDate: "2026-11-05" });
 		const newer = transaction("newer", { startDate: "2026-11-20" });
 		const unrelated = transaction("unrelated", { claimScheduleId: "other" });
-		const rule = transaction("rule", { kind: "schedule" });
+		const rule = transaction("rule", {
+			kind: "schedule",
+			recognizedBusinessKey: undefined,
+		});
 		renderHistory([older, rule, unrelated, newer]);
 
 		const region = screen.getByRole("region", {
