@@ -54,7 +54,7 @@ export function RetryAlert({
 	return (
 		<Alert
 			variant={alertVariant}
-			role={role}
+			role={role ?? "alert"}
 			aria-label={alertLabel}
 			className={alertClassName}
 		>

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { ReceiptOutputBody } from "@/api/generated/model/index.ts";
 import {
 	receiptDetails,
@@ -175,13 +175,14 @@ function ReceiptEditor({
 		});
 		setError(null);
 	};
+	const lastSaveEvent = useRef<FormEvent<HTMLFormElement> | undefined>(undefined);
 	const form = useSaveForm({
 		initial: receiptDraft(
 			receipt.draft ?? receipt.confirmed ?? receipt.extraction?.details,
 		),
 		validate: () => null,
 		save: async () => {
-			const submitter = (lastSaveEvent?.nativeEvent as SubmitEvent | undefined)
+			const submitter = (lastSaveEvent.current?.nativeEvent as SubmitEvent | undefined)
 				?.submitter;
 			const confirm =
 				submitter instanceof HTMLButtonElement && submitter.value === "confirm";
@@ -209,11 +210,10 @@ function ReceiptEditor({
 		onSaved: () => {},
 	});
 	const { error, setError, submit } = form;
-	let lastSaveEvent: FormEvent<HTMLFormElement> | undefined;
 	const save = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (conflict || readOnly || busy) return;
-		lastSaveEvent = event;
+		lastSaveEvent.current = event;
 		void submit();
 	};
 

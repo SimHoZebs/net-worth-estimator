@@ -87,10 +87,6 @@ export function AddScheduleDialog({
 		...templateFieldsFromAmount(amountTemplateId, initialTemplate?.amount),
 		...amountDraft.fields,
 	};
-	const changeAmountDraft = useCallback((next: AmountDraft) => {
-		setAmountDraft(next);
-		setError(null);
-	}, []);
 	const sourceSchedule =
 		amountTemplateId === "schedule-percent"
 			? schedules.data?.schedules.find(
@@ -214,6 +210,14 @@ export function AddScheduleDialog({
 			"The schedule could not be saved. Review the workspace notice and try again.",
 	});
 	const { error, setError, saving, submit } = form;
+
+	const changeAmountDraft = useCallback(
+		(next: AmountDraft) => {
+			setAmountDraft(next);
+			setError(null);
+		},
+		[setError],
+	);
 
 	return (
 		<EditorDialog
