@@ -2,19 +2,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getUserScope } from "../auth/resourceScope.ts";
 import { acceptTestResource } from "../mocks/resource.ts";
 import { ok } from "../mocks/fetch.ts";
-import {
-	acceptInboxShare,
-	listInbox,
-	markInboxShareRead,
-	ownerResource,
-} from "./inboxApi.ts";
+import { acceptInboxShare, listInbox, markInboxShareRead } from "./inboxApi.ts";
 
 beforeEach(() => acceptTestResource());
 afterEach(() => vi.unstubAllGlobals());
-
-it("converts the store owner form to the user-resource form", () => {
-	expect(ownerResource("user:abc123")).toBe("users/abc123");
-});
 
 it("asserts the verified user for inbox requests", async () => {
 	const fetcher = vi.fn(async () => ok({ items: [], unreadCount: 0 }));

@@ -2,7 +2,7 @@
 id: 180
 title: Use shared analysis finding labels directly
 scope: frontend-domain
-status: needs-review
+status: accepted
 ---
 
 `findingStateLabel` owns the wording for analysis findings. `paymentStatus` and `reviewChipLabel` each bind a single display style and pass the finding through unchanged. Each has one production caller, and the `paymentStatus` name is also used for income findings in tests.

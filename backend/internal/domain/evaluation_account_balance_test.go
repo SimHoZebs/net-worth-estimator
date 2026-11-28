@@ -29,7 +29,7 @@ func TestEvaluateAccountBalanceFindsFirstProjectedCrossing(t *testing.T) {
 		row("2026-06-01", false, 0, map[string]float64{"checking": 20000, "loan": -1500}),
 		row("2026-12-01", false, 0, map[string]float64{"checking": 31000, "loan": -1000}),
 	)
-	result := EvaluateAccountBalance(path, "checking", 30000)
+	result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(path), "checking", 30000)
 	if !result.Reached {
 		t.Fatalf("expected reached, got %+v", result)
 	}
@@ -45,7 +45,7 @@ func TestEvaluateAccountBalanceIgnoresHistoricalRows(t *testing.T) {
 		row("2025-01-01", true, 0, map[string]float64{"checking": 90000}),
 		row("2026-01-01", false, 0, map[string]float64{"checking": 1000}),
 	)
-	result := EvaluateAccountBalance(path, "checking", 30000)
+	result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(path), "checking", 30000)
 	if result.Reached {
 		t.Fatalf("historical balance must not satisfy an evaluation: %+v", result)
 	}
@@ -61,7 +61,7 @@ func TestEvaluateAccountBalanceSkipsRowsWithoutTheAccount(t *testing.T) {
 		row("2026-01-01", false, 0, map[string]float64{"loan": -2000}),
 		row("2026-02-01", false, 0, map[string]float64{"loan": -1500, "checking": 40000}),
 	)
-	result := EvaluateAccountBalance(path, "checking", 30000)
+	result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(path), "checking", 30000)
 	if !result.Reached || result.FirstReachedDate == nil || *result.FirstReachedDate != "2026-02-01" {
 		t.Fatalf("expected first crossing on the row that carries the account, got %+v", result)
 	}
@@ -69,21 +69,21 @@ func TestEvaluateAccountBalanceSkipsRowsWithoutTheAccount(t *testing.T) {
 
 func TestEvaluateAccountBalanceCountsExactTarget(t *testing.T) {
 	path := pathOf(row("2026-03-01", false, 0, map[string]float64{"checking": 30000}))
-	if result := EvaluateAccountBalance(path, "checking", 30000); !result.Reached {
+	if result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(path), "checking", 30000); !result.Reached {
 		t.Fatalf("balance equal to target should satisfy the evaluation: %+v", result)
 	}
 }
 
 func TestEvaluateAccountBalanceNotReached(t *testing.T) {
 	path := pathOf(row("2026-01-01", false, 0, map[string]float64{"checking": 29999.99}))
-	if result := EvaluateAccountBalance(path, "checking", 30000); result.Reached {
+	if result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(path), "checking", 30000); result.Reached {
 		t.Fatalf("expected not reached, got %+v", result)
 	}
 }
 
 // An evaluation on an empty path must not report a crossing.
 func TestEvaluateAccountBalanceEmptyPath(t *testing.T) {
-	if result := EvaluateAccountBalance(pathOf(), "checking", 1); result.Reached {
+	if result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(pathOf()), "checking", 1); result.Reached {
 		t.Fatalf("empty path must not be reached: %+v", result)
 	}
 }

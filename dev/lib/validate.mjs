@@ -1,17 +1,11 @@
-import { slotFromOptions } from "../config.mjs";
-
 // Shared scope guards for dev commands. Each command keeps its own
 // command-specific messages inline; only the repeated mechanical checks
 // live here so behavior and error text stay identical.
 export function rejectPositionals(
-  positionals,
+  positionals = [],
   message = "Unexpected dev arguments. Use scripts/dev --help.",
 ) {
   if (positionals.length > 0) throw new Error(message);
-}
-
-export function checkSlot(values) {
-  slotFromOptions(values);
 }
 
 export function rejectTailnet(values, message = "--tailnet applies only to setup") {

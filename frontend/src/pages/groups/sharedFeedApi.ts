@@ -1,4 +1,5 @@
 import { waypointFetch } from "@/api/waypoint-fetch.ts";
+import { ownerResource } from "@/auth/resourceScope.ts";
 import { mintShareRequestId } from "@/pages/sharingApi.ts";
 
 export type FeedDirection = "in" | "out" | "transfer";
@@ -60,11 +61,6 @@ export interface FeedPage {
 	items: FeedItem[];
 	totals: FeedTotals;
 	page: { nextCursor: string; hasMore: boolean };
-}
-
-/** Owner store IDs (user:<hex>) travel as user resources (users/<hex>). */
-export function ownerResource(ownerUserId: string): string {
-	return `users/${ownerUserId.replace(/^user:/, "")}`;
 }
 
 export async function fetchGroupFeed(

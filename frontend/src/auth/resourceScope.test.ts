@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	acceptUserScope,
 	getUserScope,
+	ownerResource,
 	requireUserRecheck,
 	userScopeKey,
 	subscribeUserScope,
@@ -18,6 +19,10 @@ const input = {
 	},
 	subject: "user-a",
 };
+
+it("converts owner store IDs to user resources", () => {
+	expect(ownerResource("user:abc123")).toBe("users/abc123");
+});
 
 describe("verified user scope", () => {
 	it("starts and remains blocked until the current verification accepts a scope", () => {

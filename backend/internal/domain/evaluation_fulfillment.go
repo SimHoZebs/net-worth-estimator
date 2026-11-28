@@ -34,11 +34,7 @@ func (r *TransactionFulfillmentPathResult) ToJSON() types.JsonValue {
 // halves toward +Infinity for percentile buffers and differs on negative .5.
 func roundAmount(value float64) float64 { return roundCurrency(value) }
 
-// EvaluateTransactionFulfillment evaluates fulfillment over the selected transactions.
-func EvaluateTransactionFulfillment(path *types.ProjectionPath, config types.TransactionFulfillmentConfig) *TransactionFulfillmentPathResult {
-	return EvaluateTransactionFulfillmentTimeline(types.TimelineFromPath(path), config)
-}
-
+// EvaluateTransactionFulfillmentTimeline evaluates fulfillment over the selected transactions.
 func EvaluateTransactionFulfillmentTimeline(timeline *types.EvaluationTimeline, config types.TransactionFulfillmentConfig) *TransactionFulfillmentPathResult {
 	if timeline == nil {
 		return &TransactionFulfillmentPathResult{}
@@ -81,10 +77,6 @@ func EvaluateTransactionFulfillmentTimeline(timeline *types.EvaluationTimeline, 
 	result.CompletionRate = completionRate
 	result.FirstUnderfulfilledDate = firstUnderfulfilledDate
 	return result
-}
-
-func diagnoseFulfillmentConfig(path *types.ProjectionPath, config types.TransactionFulfillmentConfig) []types.EvaluationDiagnostic {
-	return diagnoseFulfillmentConfigTimeline(types.TimelineFromPath(path), config)
 }
 
 func diagnoseFulfillmentConfigTimeline(timeline *types.EvaluationTimeline, config types.TransactionFulfillmentConfig) []types.EvaluationDiagnostic {

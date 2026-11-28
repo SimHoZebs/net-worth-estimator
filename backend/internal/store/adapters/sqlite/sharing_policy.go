@@ -450,14 +450,9 @@ func rewriteSharingPolicyAccounts(tx *userTx, rewrite func([]string) ([]string, 
 	return nil
 }
 
-// stripSharingPolicyAccount removes one deleted account from the owner's
-// policies in the same write, bumping each touched version so stale
-// generations fence immediately. A policy narrowed to zero accounts keeps
-// its row and flag but matches nothing.
-func stripSharingPolicyAccount(tx *userTx, accountID string) error {
-	return stripSharingPolicyAccounts(tx, map[string]bool{accountID: true})
-}
-
+// stripSharingPolicyAccounts removes deleted accounts in the same write and
+// bumps each touched version to fence stale generations. A policy narrowed to
+// zero accounts keeps its row and flag but matches nothing.
 func stripSharingPolicyAccounts(tx *userTx, removed map[string]bool) error {
 	return rewriteSharingPolicyAccounts(tx, func(accounts []string) ([]string, bool) {
 		kept := make([]string, 0, len(accounts))

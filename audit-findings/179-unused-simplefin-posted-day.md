@@ -2,7 +2,7 @@
 id: 179
 title: Remove the unused SimpleFIN date helper
 scope: backend-api-persist
-status: needs-review
+status: accepted
 ---
 
 `Transaction.PostedDay` chooses between the SimpleFIN transaction dates and falls back to the supplied clock. It has no callers; the live mapping reads the timestamp fields directly.

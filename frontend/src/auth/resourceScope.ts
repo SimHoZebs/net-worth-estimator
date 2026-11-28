@@ -28,6 +28,11 @@ export function canonicalApiBaseUrl(baseUrl: string): string {
 	return new URL(baseUrl || "/", location.href).href.replace(/\/+$/, "");
 }
 
+/** Convert a stored owner ID (`user:<hex>`) to an API resource (`users/<hex>`). */
+export function ownerResource(ownerUserId: string): string {
+	return `users/${ownerUserId.replace(/^user:/, "")}`;
+}
+
 export function userScopeKey(input: UserScopeInput): string {
 	return JSON.stringify([
 		input.apiBaseUrl,

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
+import { findingStateLabel } from "./paymentFindings.ts";
 import {
 	groupPatternReviews,
-	reviewChipLabel,
 	reviewChips,
 	reviewSummary,
 	reviewTabFor,
@@ -194,33 +194,36 @@ describe("pattern review rows", () => {
 		]);
 	});
 	it("words chips with the existing finding states", () => {
-		expect(reviewChipLabel(payment("one"))).toBe("income?");
+		expect(findingStateLabel(payment("one"), "chip")).toBe("income?");
 		expect(
-			reviewChipLabel(
+			findingStateLabel(
 				payment("one", {
 					review: { decision: "confirmed", provider: "acme", answeredAt: 1 },
 				}),
+				"chip",
 			),
 		).toBe("income");
 		expect(
-			reviewChipLabel(
+			findingStateLabel(
 				payment("one", {
 					review: { decision: "rejected", provider: "acme", answeredAt: 1 },
 				}),
+				"chip",
 			),
 		).toBe("Not income");
-		expect(reviewChipLabel(payment("one", { dismissed: true }))).toBe(
+		expect(findingStateLabel(payment("one", { dismissed: true }), "chip")).toBe(
 			"Dismissed",
 		);
-		expect(reviewChipLabel(payment("one", { status: "withdrawn" }))).toBe(
-			"Withdrawn",
-		);
-		expect(reviewChipLabel(payment("one", { stale: true }))).toBe(
+		expect(
+			findingStateLabel(payment("one", { status: "withdrawn" }), "chip"),
+		).toBe("Withdrawn");
+		expect(findingStateLabel(payment("one", { stale: true }), "chip")).toBe(
 			"Awaiting analysis",
 		);
 		expect(
-			reviewChipLabel(
+			findingStateLabel(
 				payment("one", { judgment: { requestId: "r", status: "pending" } }),
+				"chip",
 			),
 		).toBe("Review pending");
 	});

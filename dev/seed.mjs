@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { parseArgs } from "node:util";
 import {
   loadConfig,
   slotFromOptions,
@@ -9,15 +8,11 @@ import {
   withLock,
 } from "./config.mjs";
 import { databaseName, snapshotFile, validateSnapshot } from "./database.mjs";
-import { devOptions } from "./lib/args.mjs";
+import { parseDevArgs } from "./lib/args.mjs";
 import { compose } from "./lib/compose.mjs";
 import { rejectCheckPort } from "./lib/validate.mjs";
 import { runIfCli } from "./lib/entry.mjs";
 import { exists, root, run as runCommand } from "./lib/shell.mjs";
-
-export function parseSeedArgs(args) {
-  return parseArgs({ args, allowPositionals: true, options: devOptions });
-}
 
 export function validateSeed(values, positionals = []) {
   if (positionals.length > 0) throw new Error("Unexpected dev arguments. Use scripts/dev --help.");
@@ -104,7 +99,7 @@ export async function run(values, positionals) {
 
 export async function main(args) {
   process.umask(0o077);
-  const { values, positionals } = parseSeedArgs(args);
+  const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log(
       "Usage: scripts/dev seed (--bulk NxM[:seed] | --clear) [--user users/<64hex>] [--slot NAME]",

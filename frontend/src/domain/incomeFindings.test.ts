@@ -3,7 +3,6 @@ import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
 import {
 	findingStateLabel,
 	isMainIncome,
-	paymentStatus as incomeStatus,
 	groupPaymentPatterns,
 	paymentAmount as incomeAmount,
 } from "./paymentFindings.ts";
@@ -35,7 +34,7 @@ describe("income findings", () => {
 			judgment: { requestId: "request", status: "pending" as const },
 		};
 		expect(incomeLabel(pending)).toBe("Review pending");
-		expect(incomeStatus(pending)).toBe("Review pending");
+		expect(findingStateLabel(pending, "status")).toBe("Review pending");
 		expect(
 			incomeLabel({
 				...pending,
@@ -82,14 +81,14 @@ describe("income findings", () => {
 			review: { decision: "confirmed", provider: "acme", answeredAt: 1 },
 		} as AnalysisFinding;
 		expect(incomeLabel(confirmed)).toBe("Confirmed income");
-		expect(incomeStatus(confirmed)).toBe("Confirmed");
+		expect(findingStateLabel(confirmed, "status")).toBe("Confirmed");
 	});
 	it("distinguishes not income", () => {
 		const rejected = {
 			...finding,
 			review: { decision: "rejected", provider: "acme", answeredAt: 1 },
 		} as AnalysisFinding;
-		expect(incomeStatus(rejected)).toBe("Not income");
+		expect(findingStateLabel(rejected, "status")).toBe("Not income");
 		expect(incomeLabel(rejected)).toBe("Not income");
 	});
 	it("keeps withdrawal visible alongside a saved answer", () => {
@@ -99,6 +98,6 @@ describe("income findings", () => {
 			review: { decision: "confirmed", provider: "acme", answeredAt: 1 },
 		};
 		expect(incomeLabel(withdrawn)).toBe("Confirmed income");
-		expect(incomeStatus(withdrawn)).toBe("Withdrawn");
+		expect(findingStateLabel(withdrawn, "status")).toBe("Withdrawn");
 	});
 });

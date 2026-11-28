@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
-import {
-	findingStateLabel,
-	groupPaymentPatterns,
-	paymentStatus,
-} from "./paymentFindings.ts";
+import { findingStateLabel, groupPaymentPatterns } from "./paymentFindings.ts";
 
 const paymentLabel = (finding: AnalysisFinding) =>
 	findingStateLabel(finding, "label");
@@ -62,12 +58,15 @@ describe("payment classifications", () => {
 		).toHaveLength(2);
 	});
 	it("keeps assessment status distinct from review decisions", () => {
-		expect(paymentStatus(rent)).toBe("Needs review");
+		expect(findingStateLabel(rent, "status")).toBe("Needs review");
 		expect(
-			paymentStatus({
-				...rent,
-				review: { decision: "confirmed", provider: "acme", answeredAt: 1 },
-			}),
+			findingStateLabel(
+				{
+					...rent,
+					review: { decision: "confirmed", provider: "acme", answeredAt: 1 },
+				},
+				"status",
+			),
 		).toBe("Confirmed");
 	});
 });

@@ -160,7 +160,7 @@ func TestEvaluateCycleFulfillmentSumsRecordedAndScheduled(t *testing.T) {
 		cycleEvent("2026-10-20", "after-window", card, -500, 4),
 	}
 	path := cyclePath("2026-09-20", transactions, events, buckets)
-	result := EvaluateCycleFulfillment(path, types.CycleFulfillmentConfig{AccountIDs: []string{card}, StatementDay: 15, Budget: 800})
+	result := EvaluateCycleFulfillmentTimeline(types.TimelineFromPath(path), types.CycleFulfillmentConfig{AccountIDs: []string{card}, StatementDay: 15, Budget: 800})
 	if result.CycleStart != "2026-09-15" || result.CycleEnd != "2026-10-14" {
 		t.Fatalf("window = %s/%s", result.CycleStart, result.CycleEnd)
 	}
@@ -188,7 +188,7 @@ func TestEvaluateCycleFulfillmentCombinesAccountSet(t *testing.T) {
 		cycleEvent("2026-09-25", "other-card", "other_card", -999, 4),
 	}
 	path := cyclePath("2026-09-20", nil, events, map[string]map[string]float64{})
-	result := EvaluateCycleFulfillment(path, types.CycleFulfillmentConfig{AccountIDs: []string{"prime_card", "ultimate_card"}, StatementDay: 15, Budget: 800})
+	result := EvaluateCycleFulfillmentTimeline(types.TimelineFromPath(path), types.CycleFulfillmentConfig{AccountIDs: []string{"prime_card", "ultimate_card"}, StatementDay: 15, Budget: 800})
 	if result.Spent != 550 {
 		t.Fatalf("spent = %v, want 550", result.Spent)
 	}
@@ -210,7 +210,7 @@ func TestEvaluateCycleFulfillmentSkipsStartDateDoubleCount(t *testing.T) { // A 
 	buckets := map[string]map[string]float64{"charge-start": {"2026": 25}}
 	events := []types.TransactionEvent{cycleEvent("2026-09-20", "charge-start", card, -25, 1)}
 	path := cyclePath("2026-09-20", transactions, events, buckets)
-	result := EvaluateCycleFulfillment(path, types.CycleFulfillmentConfig{AccountIDs: []string{card}, StatementDay: 15, Budget: 800})
+	result := EvaluateCycleFulfillmentTimeline(types.TimelineFromPath(path), types.CycleFulfillmentConfig{AccountIDs: []string{card}, StatementDay: 15, Budget: 800})
 	if result.Spent != 25 {
 		t.Fatalf("spent = %v, want 25", result.Spent)
 	}
@@ -220,7 +220,7 @@ func TestEvaluateCycleFulfillmentReportsShortfall(t *testing.T) {
 	card := "prime_card"
 	events := []types.TransactionEvent{cycleEvent("2026-09-22", "big-charge", card, -900, 1)}
 	path := cyclePath("2026-09-20", nil, events, map[string]map[string]float64{})
-	result := EvaluateCycleFulfillment(path, types.CycleFulfillmentConfig{AccountIDs: []string{card}, StatementDay: 15, Budget: 800})
+	result := EvaluateCycleFulfillmentTimeline(types.TimelineFromPath(path), types.CycleFulfillmentConfig{AccountIDs: []string{card}, StatementDay: 15, Budget: 800})
 	if result.WithinBudget {
 		t.Fatalf("expected over budget, got %+v", result)
 	}

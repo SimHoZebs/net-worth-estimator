@@ -2,7 +2,7 @@
 id: 169
 title: Use the shared schedule recurrence wording directly
 scope: frontend-domain
-status: needs-review
+status: accepted
 ---
 
 Account details, Recurring Patterns, and Recurring Rules call `recurrenceLabel`, which forwards the same two inputs to `recurrenceSentence`. The schedule editor already calls `recurrenceSentence` directly.

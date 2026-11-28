@@ -41,7 +41,6 @@ import { projectionEvaluationKey } from "./projectionKeys.ts";
 import {
 	normalizedEvaluations,
 	projectionSourceFromModel,
-	projectionStartDateFromRows,
 	type ProjectionSource,
 } from "./projectionSource.ts";
 import {
@@ -623,11 +622,7 @@ function useProjectionSource(enabled: boolean): {
 		].filter((revision): revision is string => Boolean(revision));
 		return {
 			revision: [...new Set(projectionRevisions)].sort().join("|"),
-			startDate: projectionStartDateFromRows({
-				checkpoints: checkpointRows,
-				schedules: scheduleRows,
-				transactions: transactionRows,
-			}),
+			startDate: todayIso(),
 			accounts: balancesData.accounts.map((account) => ({
 				id: account.id,
 				name: account.name,

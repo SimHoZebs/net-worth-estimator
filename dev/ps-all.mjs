@@ -1,17 +1,12 @@
 import { readdir, stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { parseArgs } from "node:util";
 import { projectFor } from "./config.mjs";
-import { devOptions } from "./lib/args.mjs";
+import { parseDevArgs } from "./lib/args.mjs";
 import { composeCommandFor } from "./lib/compose.mjs";
 import { runIfCli } from "./lib/entry.mjs";
 import { exists, root } from "./lib/shell.mjs";
 import { rejectCheckPort } from "./lib/validate.mjs";
 import { readOwner } from "./lib/slots.mjs";
-
-export function parseStatusArgs(args) {
-  return parseArgs({ args, allowPositionals: true, options: devOptions });
-}
 
 export function validateStatus(values, positionals = []) {
   if (positionals.length > 0) throw new Error("Unexpected dev arguments. Use scripts/dev --help.");
@@ -65,7 +60,7 @@ export async function run(values, positionals) {
 
 export async function main(args) {
   process.umask(0o077);
-  const { values, positionals } = parseStatusArgs(args);
+  const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log("Usage: scripts/dev ps-all");
     return;

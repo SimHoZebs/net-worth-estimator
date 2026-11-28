@@ -125,20 +125,6 @@ func (t Transaction) IsPending() bool {
 	return t.Posted == 0
 }
 
-// PostedDay returns the transaction day in UTC, preferring transacted_at.
-// Missing dates fall back to the caller-supplied now so mapping stays
-// deterministic and testable.
-func (t Transaction) PostedDay(now time.Time) string {
-	stamp := t.Posted
-	if t.TransactedAt != nil && *t.TransactedAt > 0 {
-		stamp = *t.TransactedAt
-	}
-	if stamp <= 0 {
-		return now.UTC().Format("2006-01-02")
-	}
-	return time.Unix(stamp, 0).UTC().Format("2006-01-02")
-}
-
 // ParseAmount parses the decimal amount string.
 func (t Transaction) ParseAmount() (float64, error) {
 	amount, err := domain.ParseNumericAmount(t.Amount)

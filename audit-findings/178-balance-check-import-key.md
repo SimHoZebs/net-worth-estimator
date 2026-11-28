@@ -2,7 +2,7 @@
 id: 178
 title: Reuse the balance-check key in model imports
 scope: backend-api-persist
-status: needs-review
+status: accepted
 ---
 
 Model import and account writes both identify a balance check by its account and exact observation time. Both key helpers produce the same bytes from those inputs, but the import path owns a second implementation.

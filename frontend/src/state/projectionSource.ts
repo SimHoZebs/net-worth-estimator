@@ -123,16 +123,6 @@ export function savedRowFingerprint(
 	return parts.join("|");
 }
 
-/** Row-backed projections start today unless the caller supplies an explicit
- * start. Historical rows remain available to the server's history replay. */
-export function projectionStartDateFromRows(_input: {
-	checkpoints: { observedAt: number }[];
-	schedules: { startDate: string }[];
-	transactions: { startDate: string }[];
-}): string {
-	return todayIso();
-}
-
 /** Saved display start from the narrow row queries. This preserves the
  * established checkpoint/schedule/transaction derivation for account
  * activity filtering, independent of the projection fallback. */

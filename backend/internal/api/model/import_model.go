@@ -93,17 +93,13 @@ func mergeStoredLifecycle(candidate *types.FinancialModel, current *types.Financ
 	}
 	checkpoints := map[string]types.Checkpoint{}
 	for _, checkpoint := range current.Checkpoints {
-		checkpoints[importCheckpointKey(checkpoint)] = checkpoint
+		checkpoints[checkpointKey(checkpoint)] = checkpoint
 	}
 	for index := range candidate.Checkpoints {
-		if stored, ok := checkpoints[importCheckpointKey(candidate.Checkpoints[index])]; ok {
+		if stored, ok := checkpoints[checkpointKey(candidate.Checkpoints[index])]; ok {
 			candidate.Checkpoints[index].Source = stored.Source
 		}
 	}
-}
-
-func importCheckpointKey(checkpoint types.Checkpoint) string {
-	return fmt.Sprintf("%s\x00%d", checkpoint.AccountID, checkpoint.ObservedAt)
 }
 
 // rejectLinkedAccountOmission preflights the reviewed document before any row

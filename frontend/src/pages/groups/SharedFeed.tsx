@@ -8,7 +8,7 @@ import {
 import { useId, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { UserScopeError } from "@/api/scopedRequest.ts";
-import { getUserScope } from "@/auth/resourceScope.ts";
+import { getUserScope, ownerResource } from "@/auth/resourceScope.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -43,7 +43,6 @@ import { useGroupDetail } from "../../state/groups.ts";
 import { serverQueryClient } from "../../state/serverQuery.ts";
 import {
 	fetchGroupFeed,
-	ownerResource,
 	saveSharedCopy,
 	type FeedDirection,
 	type FeedItem,

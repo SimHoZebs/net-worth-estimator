@@ -69,7 +69,7 @@ func TestPublicTransactionFulfillmentMatchesEvaluation(t *testing.T) {
 				TransactionEvents: []types.TransactionEvent{event},
 			}
 			public := publicTransactionEvents(path)[0]
-			evaluation := EvaluateTransactionFulfillment(path, types.TransactionFulfillmentConfig{})
+			evaluation := EvaluateTransactionFulfillmentTimeline(types.TimelineFromPath(path), types.TransactionFulfillmentConfig{})
 			if public.Fulfillment == nil {
 				t.Fatal("public event has no fulfillment assessment")
 			}

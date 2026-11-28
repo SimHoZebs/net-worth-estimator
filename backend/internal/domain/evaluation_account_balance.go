@@ -30,14 +30,10 @@ type AccountBalanceProbabilisticResult struct {
 	P90ReachedDate    *string `json:"p90ReachedDate"`
 }
 
-// EvaluateAccountBalance finds the first projected date at which the named
+// EvaluateAccountBalanceTimeline finds the first projected date at which the named
 // account's own balance reaches target. Rows where the account is absent are
 // skipped rather than treated as zero, so a disabled or removed account cannot
 // report a spurious first crossing.
-func EvaluateAccountBalance(path *types.ProjectionPath, accountID string, target float64) AccountBalancePathResult {
-	return EvaluateAccountBalanceTimeline(types.TimelineFromPath(path), accountID, target)
-}
-
 func EvaluateAccountBalanceTimeline(timeline *types.EvaluationTimeline, accountID string, target float64) AccountBalancePathResult {
 	firstReachedDate := (*string)(nil)
 	if timeline == nil {

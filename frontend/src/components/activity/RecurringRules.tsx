@@ -23,8 +23,10 @@ import {
 	useServerStatus,
 } from "../../state/workspaceResources.ts";
 import { scheduleTransaction } from "../../domain/accountActivity.ts";
-import { recurrenceLabel } from "../../domain/recurringPatterns.ts";
-import { recurrenceFromScheduleLike } from "../../domain/recurrence.ts";
+import {
+	recurrenceFromScheduleLike,
+	recurrenceSentence,
+} from "../../domain/recurrence.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import {
 	Empty,
@@ -136,7 +138,7 @@ export function RecurringRules({
 					return [
 						rule.id,
 						recurrence
-							? recurrenceLabel(recurrence, rule.startDate)
+							? recurrenceSentence(recurrence, rule.startDate)
 							: "Recurring",
 					];
 				}),

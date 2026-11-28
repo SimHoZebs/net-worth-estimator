@@ -70,7 +70,3 @@ export function latestCheckpointsThrough(
 	}
 	return latestByAccount;
 }
-
-export function checkpointDay(checkpoint: BackendCheckpoint): string {
-	return isoDateFromEpochSeconds(checkpoint.observedAt);
-}

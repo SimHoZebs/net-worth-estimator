@@ -1,15 +1,6 @@
 import { Toggle } from "@/components/ui/toggle.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { cn } from "@/lib/utils.ts";
-import { exactMoney } from "../../../domain/format.ts";
-
-/**
- * One-line detail shared by income sources and included bills: the amount.
- * Both lists render through TogglePill with different data.
- */
-export function formatRuleDetail({ amount }: { amount: number }): string {
-	return exactMoney(amount);
-}
 
 function TogglePillLabel({ name, detail }: { name: string; detail: string }) {
 	return (

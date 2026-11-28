@@ -2,7 +2,7 @@
 id: 166
 title: Remove the unused JSON storage wrapper
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 `appJsonStorage` only binds the existing application storage to Zustand's `createJSONStorage`. No caller imports it. Delete the wrapper and the import used exclusively by it.

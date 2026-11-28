@@ -2,7 +2,7 @@
 id: 172
 title: Remove obsolete evaluation path wrappers
 scope: backend-domain
-status: needs-review
+status: accepted
 ---
 
 Production evaluations use a projection timeline. Eight older entry points still take a projection path, convert it to a timeline, and call the live implementation. Five have no callers. The other three are called only by tests.

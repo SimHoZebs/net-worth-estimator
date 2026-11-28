@@ -154,11 +154,7 @@ func finalizeReachedDates(acc *thresholdAccumulator) types.JsonValue {
 	}
 }
 
-// EvaluateNetWorthThreshold finds the first projected date at/above target.
-func EvaluateNetWorthThreshold(path *types.ProjectionPath, target float64) NetWorthThresholdPathResult {
-	return EvaluateNetWorthThresholdTimeline(types.TimelineFromPath(path), target)
-}
-
+// EvaluateNetWorthThresholdTimeline finds the first projected date at/above target.
 func EvaluateNetWorthThresholdTimeline(timeline *types.EvaluationTimeline, target float64) NetWorthThresholdPathResult {
 	firstReachedDate := (*string)(nil)
 	if timeline == nil {

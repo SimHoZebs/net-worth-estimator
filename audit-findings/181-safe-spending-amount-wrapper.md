@@ -2,7 +2,7 @@
 id: 181
 title: Format Safe Spending rule amounts directly
 scope: ui-ux
-status: needs-review
+status: accepted
 ---
 
 The Safe Spending configuration panel passes income and bill amounts through `formatRuleDetail`. Both callers create a one-field object, and the helper immediately takes the amount out and calls `exactMoney`.

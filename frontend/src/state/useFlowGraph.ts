@@ -5,14 +5,11 @@ import { buildFlowGraph } from "../api/generated/endpoints.ts";
 import type { FlowsOutputBody } from "../api/generated/model/index.ts";
 import type { FlowGraph } from "../api/flows.ts";
 import { readFlowGraph } from "../api/flows.ts";
-import { isIsoDate } from "../domain/format.ts";
+import { isIsoDate, todayIso } from "../domain/format.ts";
 import type { FlowWindow } from "../domain/flowWindow.ts";
 import { horizonDate } from "../domain/result.ts";
 import { serverQueryClient } from "./serverQuery.ts";
-import {
-	projectionStartDateFromRows,
-	savedRowFingerprint,
-} from "./projectionSource.ts";
+import { savedRowFingerprint } from "./projectionSource.ts";
 import {
 	balancesOptions,
 	checkpointsOptions,
@@ -158,11 +155,7 @@ export function useFlowGraph(window: FlowWindow | null) {
 					throw new Error(
 						"No server financial model is available for money flows. Load or replace a model before calculating.",
 					);
-				const start = projectionStartDateFromRows({
-					checkpoints: checkpoints.data!.checkpoints,
-					schedules: schedules.data!.schedules,
-					transactions: transactions.data!.transactions,
-				});
+				const start = todayIso();
 				const response = await buildFlowGraph(
 					toGeneratedProjectionRequestBody({
 						settings: {

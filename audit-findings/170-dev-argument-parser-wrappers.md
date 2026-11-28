@@ -2,7 +2,7 @@
 id: 170
 title: Use one argument parser for dev commands
 scope: deploy-build-test
-status: needs-review
+status: accepted
 ---
 
 Seven dev command modules each export an identical pass-through to Node's `parseArgs` using the shared dev option table. Each wrapper is called only by its own entry point. `check` inlines the same parser options.

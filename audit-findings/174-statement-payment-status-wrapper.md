@@ -2,7 +2,7 @@
 id: 174
 title: Use named totals directly for statement payment status
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 The statement-payment suggestion calls `statementStatusFromTotals(allocated, remaining)`, which forwards those totals as named fields to `knownStatementStatus`. The suggestion is the only production caller; the positional arguments make two numbers easier to swap.

@@ -1,6 +1,5 @@
-import { parseArgs } from "node:util";
 import { parseLoopbackPort } from "./config.mjs";
-import { devOptions } from "./lib/args.mjs";
+import { devOptions, parseDevArgs } from "./lib/args.mjs";
 import { runIfCli } from "./lib/entry.mjs";
 import { portIsAvailable, usedSlotPorts } from "./lib/slots.mjs";
 
@@ -30,11 +29,7 @@ export async function run(values, positionals) {
 }
 
 export async function main(args) {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: devOptions,
-  });
+  const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log("Usage: scripts/dev check --port N");
     return;

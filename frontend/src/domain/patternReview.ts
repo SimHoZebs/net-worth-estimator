@@ -153,19 +153,11 @@ export function reviewSummary(row: PatternReviewRow): PatternReviewSummary {
 	};
 }
 
-/**
- * One chip per payment classification plus a repetition marker. Unanswered
- * suggestions read as kind questions, confirmed ones as the kind itself;
- * every other state reuses the shared finding-state wording.
- */
-export function reviewChipLabel(finding: AnalysisFinding): string {
-	return findingStateLabel(finding, "chip");
-}
-
+/** One chip per payment classification plus a repetition marker. */
 export function reviewChips(row: PatternReviewRow): PatternReviewChip[] {
 	const chips = row.payments.map((pattern) => ({
 		key: `payment:${pattern.key}`,
-		label: reviewChipLabel(pattern.anchor),
+		label: findingStateLabel(pattern.anchor, "chip"),
 		tone: (pattern.anchor.review?.decision === "confirmed"
 			? "success"
 			: "secondary") as "success" | "secondary",

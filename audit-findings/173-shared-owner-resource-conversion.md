@@ -2,7 +2,7 @@
 id: 173
 title: Share the owner resource conversion
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 Inbox actions and Shared Feed use the same conversion from stored owner IDs such as `user:abc123` to API resource names such as `users/abc123`. Each API module defines the same `ownerResource` function. Shared Feed also uses its copy for the member filter.

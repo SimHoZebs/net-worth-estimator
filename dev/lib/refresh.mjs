@@ -6,6 +6,7 @@ import { loadConfig, slotFromOptions, stateDirFor, withLock } from "../config.mj
 import { compose } from "./compose.mjs";
 import { root, run } from "./shell.mjs";
 import { snapshot } from "./snapshot.mjs";
+import { rejectPositionals } from "./validate.mjs";
 
 export async function refreshData({ config, stateDir, slot, source, sourceUser, user, publishing }) {
   if (!user || !/^users\/[0-9a-f]{64}$/.test(user))
@@ -66,8 +67,9 @@ export async function refreshData({ config, stateDir, slot, source, sourceUser, 
 // resolution, locking, and scoped replacement. Only the publishing flag
 // and the caller's validation differ.
 export async function runRefreshCommand(values, positionals, validate, publishing) {
-  validate(values, positionals);
+  rejectPositionals(positionals);
   const slot = slotFromOptions(values);
+  validate(values);
   const stateDir = stateDirFor(root, slot);
   const source = values.from ? { file: resolve(values.from) } : undefined;
   await withLock(stateDir, async () => {

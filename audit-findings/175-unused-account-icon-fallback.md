@@ -2,7 +2,7 @@
 id: 175
 title: Remove the unused account icon fallback component
 scope: ui-ux
-status: needs-review
+status: accepted
 ---
 
 `AccountIconFallback` renders a styled banknote icon and is the only export from its module. No caller imports or renders it. Delete the module.

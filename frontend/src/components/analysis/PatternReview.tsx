@@ -10,7 +10,7 @@ import {
 	type PatternReviewTab,
 } from "@/domain/patternReview.ts";
 import {
-	paymentStatus,
+	findingStateLabel,
 	type PaymentPattern,
 } from "@/domain/paymentFindings.ts";
 import {
@@ -87,7 +87,7 @@ function ClassificationAnswers({
 			<p className="m-0 text-xs font-semibold">{kindLabel}</p>
 			<div className="flex flex-wrap items-center gap-2">
 				<Badge variant={confirmed ? "success" : "secondary"}>
-					{paymentStatus(finding)}
+					{findingStateLabel(finding, "status")}
 				</Badge>
 			</div>
 			{review.isError && (

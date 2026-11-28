@@ -69,11 +69,7 @@ func ClassifyTransactionConstraints(input transactionConstraintInput) []accountT
 	return constraints
 }
 
-// ReconstructBalancesBeforeEvents rebuilds pre-event balances by sequence.
-func ReconstructBalancesBeforeEvents(path *types.ProjectionPath) map[int]map[string]float64 {
-	return ReconstructBalancesBeforeEventsTimeline(types.TimelineFromPath(path))
-}
-
+// ReconstructBalancesBeforeEventsTimeline rebuilds pre-event balances by sequence.
 func ReconstructBalancesBeforeEventsTimeline(timeline *types.EvaluationTimeline) map[int]map[string]float64 {
 	if timeline == nil {
 		return map[int]map[string]float64{}

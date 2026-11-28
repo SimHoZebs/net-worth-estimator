@@ -102,7 +102,3 @@ export function findingStateLabel(
 	if (isMainIncome(finding)) return "Main income";
 	return `${kind}?`;
 }
-
-export function paymentStatus(finding: AnalysisFinding) {
-	return findingStateLabel(finding, "status");
-}

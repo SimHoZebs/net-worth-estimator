@@ -2,7 +2,7 @@
 id: 177
 title: Remove the unused single-account sharing wrapper
 scope: backend-api-persist
-status: needs-review
+status: accepted
 ---
 
 Account deletion removes every deleted account from sharing policies in one operation. `stripSharingPolicyAccount` builds a one-account set for that same operation, but no code calls it.

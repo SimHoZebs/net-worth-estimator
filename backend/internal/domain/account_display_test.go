@@ -42,7 +42,7 @@ func TestVisibleLoanGoalIncludesOutstandingInterest(t *testing.T) {
 	display := &types.AccountDisplay{Components: []types.AccountComponent{{AccountID: "p", Role: "principal"}, {AccountID: "i", Role: "interest"}}}
 	path := pathOf(row("2026-01-01", false, 0, map[string]float64{"p": 0, "i": -10}), row("2026-02-01", false, 0, map[string]float64{"p": 0, "i": 0}))
 	path.EffectiveModel.Accounts = []types.Account{{ID: "p", Display: display}, {ID: "i"}}
-	result := EvaluateAccountBalance(path, "p", 0)
+	result := EvaluateAccountBalanceTimeline(types.TimelineFromPath(path), "p", 0)
 	if !result.Reached || result.FirstReachedDate == nil || *result.FirstReachedDate != "2026-02-01" {
 		t.Fatalf("goal ignored interest: %+v", result)
 	}

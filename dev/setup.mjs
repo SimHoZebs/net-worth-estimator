@@ -1,6 +1,5 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { parseArgs } from "node:util";
 import { databaseName, validateSnapshot } from "./database.mjs";
 import {
   envFileFor,
@@ -17,7 +16,7 @@ import {
   writeComposeEnv,
 } from "./config.mjs";
 import { checkServe, nodeHostname } from "./tailnet.mjs";
-import { devOptions } from "./lib/args.mjs";
+import { parseDevArgs } from "./lib/args.mjs";
 import { compose, composeCommandFor } from "./lib/compose.mjs";
 import { rejectCheckPort } from "./lib/validate.mjs";
 import { runIfCli } from "./lib/entry.mjs";
@@ -26,10 +25,6 @@ import { pickFreePorts, portIsAvailable, usedSlotPorts, writeOwner } from "./lib
 import { snapshot } from "./lib/snapshot.mjs";
 
 const canonicalStateDir = stateDirFor(root, "");
-
-export function parseSetupArgs(args) {
-  return parseArgs({ args, allowPositionals: true, options: devOptions });
-}
 
 export function validateSetup(values, positionals = []) {
   if (positionals.length > 0) throw new Error("Unexpected dev arguments. Use scripts/dev --help.");
@@ -261,7 +256,7 @@ export async function run(values, positionals) {
 
 export async function main(args) {
   process.umask(0o077);
-  const { values, positionals } = parseSetupArgs(args);
+  const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log(
       "Usage: scripts/dev setup [--tailnet] [--from migrated-app.db] [--source-user SOURCE_ID] [--slot NAME] [--app-port N] [--auth-port N] [--backend-port N]",

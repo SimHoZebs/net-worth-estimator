@@ -2,7 +2,7 @@
 id: 167
 title: Remove the unused reduced-motion hook
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 `usePrefersReducedMotion` forwards its media query to `useMediaQuery`. No caller uses it, and it is the sole reader of the `viewportQueries.reducedMotion` entry. Delete the hook and that entry.

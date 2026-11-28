@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getUserScope } from "../../auth/resourceScope.ts";
 import { ok } from "../../mocks/fetch.ts";
-import {
-	fetchGroupFeed,
-	ownerResource,
-	saveSharedCopy,
-} from "./sharedFeedApi.ts";
+import { fetchGroupFeed, saveSharedCopy } from "./sharedFeedApi.ts";
 import { acceptTestResource } from "../../mocks/resource.ts";
 
 beforeEach(() => acceptTestResource());
@@ -19,10 +15,6 @@ function feedBody() {
 		page: { nextCursor: "", hasMore: false },
 	};
 }
-
-it("converts owner store IDs to user resources", () => {
-	expect(ownerResource("user:abc123")).toBe("users/abc123");
-});
 
 it("passes navigation filters as query parameters", async () => {
 	const fetcher = vi.fn(async () => ok(feedBody()));

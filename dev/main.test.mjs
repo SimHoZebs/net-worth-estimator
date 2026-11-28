@@ -14,3 +14,11 @@ test("Compose owns daily lifecycle commands; the helper only accepts setup and d
   await assert.rejects(() => main(["check"]), /--port N is required/);
   await assert.rejects(() => main(["check", "--port", "80"]), /1024 to 65535/);
 });
+
+test("refresh and publication reject positionals, then slot names, then command options", async () => {
+  for (const command of ["refresh-db", "publish-sample"]) {
+    await assert.rejects(() => main([command, "extra", "--slot", "BAD", "--port", "80"]), /Unexpected/);
+    await assert.rejects(() => main([command, "--slot", "BAD", "--port", "80"]), /Slot names/);
+    await assert.rejects(() => main([command, "--slot", "valid", "--port", "80"]), /applies only to check/);
+  }
+});

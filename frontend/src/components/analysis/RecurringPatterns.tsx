@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import type { PatternToNewSchedulePreview } from "@/api/generated/model/patternToNewSchedulePreview.ts";
-import { recurrenceLabel } from "@/domain/recurringPatterns.ts";
-import { recurrenceFromScheduleLike } from "@/domain/recurrence.ts";
+import {
+	recurrenceFromScheduleLike,
+	recurrenceSentence,
+} from "@/domain/recurrence.ts";
 import {
 	useAddPatternToExistingSchedule,
 	useCreatePatternToNewSchedule,
@@ -335,7 +337,7 @@ function ForecastRows({
 						value: (() => {
 							const recurrence = recurrenceFromScheduleLike(plan.schedule);
 							return recurrence && plan.schedule
-								? recurrenceLabel(recurrence, plan.schedule.startDate)
+								? recurrenceSentence(recurrence, plan.schedule.startDate)
 								: "Repeating";
 						})(),
 					},

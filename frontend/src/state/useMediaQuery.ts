@@ -4,7 +4,6 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 export const viewportQueries = {
 	belowSm: "(width < 40rem)",
 	belowMd: "(width < 48rem)",
-	reducedMotion: "(prefers-reduced-motion: reduce)",
 } as const;
 
 export function useMediaQuery(
@@ -35,9 +34,4 @@ export function useMediaQuery(
 		() => media?.matches ?? false,
 		() => false,
 	);
-}
-
-/** Motion preference for components that own a CSS animation fallback. */
-export function usePrefersReducedMotion(): boolean {
-	return useMediaQuery(viewportQueries.reducedMotion);
 }

@@ -3,7 +3,6 @@ import type { StatementAllocationRead } from "@/api/generated/model/statementAll
 import {
 	hasKnownBalance,
 	statementLabel,
-	statementStatusFromTotals,
 	toDerivedCardStatement,
 	toStatementPaymentSuggestion,
 	type KnownBalanceRead,
@@ -56,9 +55,16 @@ describe("statement payment adapter", () => {
 	});
 
 	it("derives status from the authoritative totals", () => {
-		expect(statementStatusFromTotals(0, 1000)).toBe("open");
-		expect(statementStatusFromTotals(724.45, 275.55)).toBe("partially-paid");
-		expect(statementStatusFromTotals(1000, 0)).toBe("paid-in-full");
+		const statusFor = (allocated: number, remaining: number) =>
+			toStatementPaymentSuggestion({
+				read: known({ allocated, remaining }),
+				paymentAmount: 0,
+				evidence: null,
+				actions,
+			}).status;
+		expect(statusFor(0, 1000)).toBe("open");
+		expect(statusFor(724.45, 275.55)).toBe("partially-paid");
+		expect(statusFor(1000, 0)).toBe("paid-in-full");
 	});
 
 	it("maps a derived statement with its nullable billed amount and due date", () => {

@@ -2,7 +2,7 @@
 id: 165
 title: Use today's date directly for projection starts
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

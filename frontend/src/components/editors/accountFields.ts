@@ -1,26 +1,6 @@
-import { todayIso } from "../../domain/format.ts";
 import type { Account } from "../../domain/model.ts";
 import type { BackendAccount } from "../../api/contracts.ts";
 import type { AccountBody } from "@/api/generated/model/accountBody.ts";
-
-/**
- * System-owned account fields never come from the form. The detail editor
- * preserves them from the canonical saved row; the form only carries
- * name/kind/enabled/balances.
- */
-export function preservedAccountMeta(item: Account | null): {
-	observedOn: string;
-	source: string;
-	color: string | null;
-	archived: boolean;
-} {
-	return {
-		observedOn: item?.observedOn ?? todayIso(),
-		source: item?.source ?? "Manual entry",
-		color: item?.color ?? null,
-		archived: item?.archived ?? false,
-	};
-}
 
 export interface AccountEditValues {
 	name: string;

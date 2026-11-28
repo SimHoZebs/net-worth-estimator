@@ -92,7 +92,7 @@ func cycleOutflow(event *types.TransactionEvent, accountIDs map[string]bool) flo
 	return spent
 }
 
-// EvaluateCycleFulfillment measures realized cycle spend against budget.
+// EvaluateCycleFulfillmentTimeline measures realized cycle spend against budget.
 //
 // Spend has two parts. Recorded spend covers enabled one-time outflows dated
 // in [cycleStart, projectionStart]: for a one-time transaction the yearly
@@ -102,10 +102,6 @@ func cycleOutflow(event *types.TransactionEvent, accountIDs map[string]bool) flo
 // counting. Scheduled spend covers realized outflow in transaction events dated
 // in [windowStart, cycleEnd). Recurring history is checkpoint truth baked
 // into starting balances, not attributable spend, so it stays out.
-func EvaluateCycleFulfillment(path *types.ProjectionPath, config types.CycleFulfillmentConfig) *CycleFulfillmentPathResult {
-	return EvaluateCycleFulfillmentTimeline(types.TimelineFromPath(path), config)
-}
-
 func EvaluateCycleFulfillmentTimeline(timeline *types.EvaluationTimeline, config types.CycleFulfillmentConfig) *CycleFulfillmentPathResult {
 	if timeline == nil {
 		return &CycleFulfillmentPathResult{}
@@ -192,10 +188,6 @@ func maxInt(a, b int) int {
 		return a
 	}
 	return b
-}
-
-func diagnoseCycleConfig(path *types.ProjectionPath, config types.CycleFulfillmentConfig) []types.EvaluationDiagnostic {
-	return diagnoseCycleConfigTimeline(types.TimelineFromPath(path), config)
 }
 
 func diagnoseCycleConfigTimeline(timeline *types.EvaluationTimeline, config types.CycleFulfillmentConfig) []types.EvaluationDiagnostic {

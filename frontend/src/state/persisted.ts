@@ -1,4 +1,4 @@
-import { createJSONStorage, type StateStorage } from "zustand/middleware";
+import type { StateStorage } from "zustand/middleware";
 
 export const THEME_STORAGE_KEY = "waypoint-theme";
 
@@ -54,8 +54,4 @@ export const appLocalStorage: StateStorage = {
 /** Test hook: clears the memory fallback between cases. */
 export function clearPersistedMemory(): void {
 	memory.clear();
-}
-
-export function appJsonStorage<T>() {
-	return createJSONStorage<T>(() => appLocalStorage);
 }

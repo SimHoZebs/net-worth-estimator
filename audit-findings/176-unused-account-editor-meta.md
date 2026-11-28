@@ -2,7 +2,7 @@
 id: 176
 title: Remove the unused account metadata helper
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 The account editor writes updates through `accountUpdateBody`. The same module still exports `preservedAccountMeta`, which reads saved fields or supplies defaults, but has no callers.

@@ -47,6 +47,7 @@ import {
 	normalizedEvaluations,
 	projectionSourceFromModel,
 } from "./projectionSource.ts";
+import { useFlowGraph } from "./useFlowGraph.ts";
 import { useUserScope } from "./useUserScope.ts";
 import { useWorkspaceSyncMonitor } from "./useWorkspaceSyncMonitor.ts";
 import { useSavedAccounts } from "./savedState.ts";
@@ -467,6 +468,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	resetServerQueryCache();
 	toast.close();
@@ -893,6 +895,33 @@ describe("remote projection mapping and SSE", () => {
 			projectionRequest(override!, 2).settings.fallbackProjectionStartDate,
 		).toBe("2026-01-31");
 		vi.useRealTimers();
+	});
+
+	it("defaults row-backed projection and flow starts to today with older saved entries", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-11-25T12:00:00Z"));
+		const server = stubTestServer();
+		renderHook(() => {
+			useRemoteProjection({ years: 2, ranges: false });
+			useFlowGraph({
+				startDate: "2026-11-25",
+				endDate: "2026-12-25",
+			});
+		});
+		const fallbackStart = (suffix: string) => {
+			const body = server.calls.find((call) => call.url.endsWith(suffix))
+				?.body as
+				| { settings?: { fallbackProjectionStartDate?: string } }
+				| undefined;
+			return body?.settings?.fallbackProjectionStartDate;
+		};
+		expect(server.model.checkpoints[0]!.observedAt).toBeLessThan(
+			Date.parse("2026-11-25T00:00:00Z") / 1000,
+		);
+		await waitFor(() => {
+			expect(fallbackStart("/v1/projections/deterministic")).toBe("2026-11-25");
+			expect(fallbackStart("/v1/flows")).toBe("2026-11-25");
+		});
 	});
 
 	it("maps server rows, transaction events, totals, and threshold dates to the local projection", () => {

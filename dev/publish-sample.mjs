@@ -1,24 +1,15 @@
-import { parseArgs } from "node:util";
-import { devOptions } from "./lib/args.mjs";
+import { parseDevArgs } from "./lib/args.mjs";
 import { runIfCli } from "./lib/entry.mjs";
 import { runRefreshCommand } from "./lib/refresh.mjs";
 import {
-  checkSlot,
   rejectBulkClearExceptSeed,
   rejectCheckPort,
   rejectPackExceptDemo,
   rejectPortsAfterCreation,
-  rejectPositionals,
   rejectTailnet,
 } from "./lib/validate.mjs";
 
-export function parsePublishArgs(args) {
-  return parseArgs({ args, allowPositionals: true, options: devOptions });
-}
-
-export function validatePublish(values, positionals = []) {
-  rejectPositionals(positionals);
-  checkSlot(values);
+export function validatePublish(values) {
   rejectCheckPort(values);
   rejectBulkClearExceptSeed(values);
   rejectPackExceptDemo(values);
@@ -39,7 +30,7 @@ export async function run(values, positionals) {
 
 export async function main(args) {
   process.umask(0o077);
-  const { values, positionals } = parsePublishArgs(args);
+  const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log(
       "Usage: scripts/dev publish-sample --user users/<guest-hash> --source-user SOURCE_ID [--from approved-app.db] [--slot NAME]",

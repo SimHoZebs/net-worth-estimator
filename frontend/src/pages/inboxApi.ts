@@ -1,5 +1,6 @@
 import type { Transaction } from "@/api/contracts.ts";
 import { waypointFetch } from "@/api/waypoint-fetch.ts";
+import { ownerResource } from "@/auth/resourceScope.ts";
 
 export type InboxStatus = "pending" | "accepted" | "declined" | "canceled";
 export type InboxFilter = InboxStatus | "all";
@@ -24,13 +25,6 @@ interface InboxListResponse {
 
 interface InboxItemResponse {
 	data: { item: InboxShareItem };
-}
-
-/** The inbox mutation endpoints take the user-resource form (users/<hex>),
- * matching the Waypoint-Resource header. Items carry the store form
- * (user:<hex>), so callers convert with ownerResource. */
-export function ownerResource(ownerUserId: string): string {
-	return `users/${ownerUserId.replace(/^user:/, "")}`;
 }
 
 export async function listInbox(

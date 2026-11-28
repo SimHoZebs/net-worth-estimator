@@ -1,18 +1,13 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
-import { devOptions } from "./lib/args.mjs";
+import { parseDevArgs } from "./lib/args.mjs";
 import { runIfCli } from "./lib/entry.mjs";
 import { rejectCheckPort } from "./lib/validate.mjs";
 import { root } from "./lib/shell.mjs";
 import { pickFreePorts, usedSlotPorts } from "./lib/slots.mjs";
 
 const DEFAULT_PACK = "safe-spending";
-
-export function parseDemoArgs(args) {
-  return parseArgs({ args, allowPositionals: true, options: devOptions });
-}
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -95,7 +90,7 @@ export async function run(values, positionals) {
 }
 
 export async function main(args) {
-  const { values, positionals } = parseDemoArgs(args);
+  const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log("Usage: scripts/dev demo [--pack NAME]");
     return;

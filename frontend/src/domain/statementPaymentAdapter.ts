@@ -53,13 +53,6 @@ export function statementLabel(statement: DerivedStatement): string {
 	return `${dateLabel(statement.closingDate, true)} statement`;
 }
 
-export function statementStatusFromTotals(
-	allocated: number,
-	remaining: number,
-): StatementPaymentSuggestion["status"] {
-	return knownStatementStatus({ remaining, allocated });
-}
-
 /** Map a statement read into one suggestion for a posted card payment. */
 export function toStatementPaymentSuggestion({
 	read,
@@ -89,7 +82,10 @@ export function toStatementPaymentSuggestion({
 		statementBalance: read.statement.balance,
 		remainingBalance: read.remaining,
 		appliedAmount: read.allocated,
-		status: statementStatusFromTotals(read.allocated, read.remaining),
+		status: knownStatementStatus({
+			remaining: read.remaining,
+			allocated: read.allocated,
+		}),
 		paymentAmount,
 		evidence,
 		matcherDetail: paymentEvidence.map((item) => item.reason).join(" ") || null,

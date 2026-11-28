@@ -9,8 +9,9 @@ import {
 } from "@/components/ui/field.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Input } from "@/components/ui/input.tsx";
+import { exactMoney } from "../../../domain/format.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
-import { formatRuleDetail, TogglePill } from "./TogglePill.tsx";
+import { TogglePill } from "./TogglePill.tsx";
 import { SAFE_SPENDING_NUMERIC_FIELDS } from "./safeSpendingDraft.ts";
 import type { useSafeSpendingDraft } from "./useSafeSpendingDraft.ts";
 
@@ -153,7 +154,7 @@ export function SafeSpendingConfigurePanel({
 						<TogglePill
 							key={source.id}
 							name={source.name}
-							detail={formatRuleDetail({ amount: source.amount })}
+							detail={exactMoney(source.amount)}
 							checked={incomeScheduleIds.includes(source.id)}
 							disabled={disabled}
 							dirty={dirtyIncomeIds.has(source.id)}
@@ -193,7 +194,7 @@ export function SafeSpendingConfigurePanel({
 								detail={
 									bill.amount === null
 										? "Calculated amount"
-										: formatRuleDetail({ amount: bill.amount })
+										: exactMoney(bill.amount)
 								}
 								checked={trackedBillIds.includes(bill.id)}
 								disabled={disabled}

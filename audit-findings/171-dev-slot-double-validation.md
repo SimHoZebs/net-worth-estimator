@@ -2,7 +2,7 @@
 id: 171
 title: Validate the dev slot once before refresh
 scope: deploy-build-test
-status: needs-review
+status: accepted
 ---
 
 `refresh-db` and `publish-sample` both call `checkSlot`, which resolves the slot and discards the result. The shared runner immediately resolves it again before taking the operation lock.

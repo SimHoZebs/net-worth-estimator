@@ -33,8 +33,10 @@ import {
 	scheduleToDisplay,
 	transactionToDisplay,
 } from "../../domain/transactionRows.ts";
-import { recurrenceLabel } from "../../domain/recurringPatterns.ts";
-import { recurrenceFromScheduleLike } from "../../domain/recurrence.ts";
+import {
+	recurrenceFromScheduleLike,
+	recurrenceSentence,
+} from "../../domain/recurrence.ts";
 import { useUserReadOnly } from "../../state/useUserScope.ts";
 import { useSavedAccounts, useSavedStartDate } from "../../state/savedState.ts";
 import { useRouter } from "@tanstack/react-router";
@@ -196,7 +198,7 @@ function TransactionsView({
 					return [
 						rule.id,
 						recurrence
-							? recurrenceLabel(recurrence, rule.startDate)
+							? recurrenceSentence(recurrence, rule.startDate)
 							: "Recurring",
 					];
 				}),
