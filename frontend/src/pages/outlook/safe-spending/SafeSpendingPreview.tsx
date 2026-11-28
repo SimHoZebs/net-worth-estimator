@@ -1,4 +1,5 @@
 import { CalendarDays, ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -9,7 +10,10 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card.tsx";
-import { DEFAULT_TRANSACTION_ORDER } from "@/domain/transactionSort.ts";
+import {
+	DEFAULT_TRANSACTION_ORDER,
+	type TransactionOrder,
+} from "@/domain/transactionSort.ts";
 import type { SafeSpendingDetailTab } from "./safeSpendingDetailModel.ts";
 import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
 import {
@@ -51,7 +55,10 @@ export function SafeSpendingPreview({
 	const settingsState = useSafeSpendingSettings();
 	const summary = useSafeSpendingSummary();
 	const settings = settingsState.saved;
-	const activity = useSafeSpendingActivity(DEFAULT_TRANSACTION_ORDER);
+	const [transactionOrder, setTransactionOrder] = useState<TransactionOrder>(
+		DEFAULT_TRANSACTION_ORDER,
+	);
+	const activity = useSafeSpendingActivity(transactionOrder);
 
 	if (settingsState.error)
 		return (
@@ -118,6 +125,8 @@ export function SafeSpendingPreview({
 					tab={detail}
 					onTabChange={onTabChange}
 					onClose={() => onDetail(null)}
+					transactionOrder={transactionOrder}
+					onTransactionOrderChange={setTransactionOrder}
 				/>
 			)}
 		</>

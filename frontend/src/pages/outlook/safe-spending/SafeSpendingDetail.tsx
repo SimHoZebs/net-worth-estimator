@@ -1,11 +1,8 @@
 import { LoaderCircle, Save, X } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
 import { scheduleToDisplay } from "@/domain/transactionRows.ts";
-import {
-	DEFAULT_TRANSACTION_ORDER,
-	type TransactionOrder,
-} from "@/domain/transactionSort.ts";
+import type { TransactionOrder } from "@/domain/transactionSort.ts";
 import {
 	useSavedAccounts,
 	useSavedSchedules,
@@ -36,16 +33,20 @@ import { useSafeSpendingDraft } from "./useSafeSpendingDraft.ts";
 
 /**
  * Connected safe-spending detail sheet. Fetches everything it renders; callers
- * pass only routing (`tab`, `onTabChange`, `onClose`).
+ * pass routing plus the page-session sort order.
  */
 export function SafeSpendingDetail({
 	tab,
 	onTabChange,
 	onClose,
+	transactionOrder,
+	onTransactionOrderChange,
 }: {
 	tab: SafeSpendingDetailTab;
 	onTabChange: (tab: SafeSpendingDetailTab) => void;
 	onClose: () => void;
+	transactionOrder: TransactionOrder;
+	onTransactionOrderChange: (order: TransactionOrder) => void;
 }) {
 	const formId = useId();
 
@@ -61,10 +62,6 @@ export function SafeSpendingDetail({
 
 	const transferLinks = useTransferLinks();
 	const readOnly = useUserReadOnly();
-
-	const [transactionOrder, setTransactionOrder] = useState<TransactionOrder>(
-		DEFAULT_TRANSACTION_ORDER,
-	);
 
 	const accountList = useMemo(() => accounts ?? [], [accounts]);
 	const savedRulesList = useMemo(() => savedRules ?? [], [savedRules]);
@@ -178,7 +175,7 @@ export function SafeSpendingDetail({
 							transactions={savedRows}
 							readOnly={readOnly}
 							transactionOrder={transactionOrder}
-							onTransactionOrderChange={setTransactionOrder}
+							onTransactionOrderChange={onTransactionOrderChange}
 						/>
 					))}
 				{tab === "configure" && (
