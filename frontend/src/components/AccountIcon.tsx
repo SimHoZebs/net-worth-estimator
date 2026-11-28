@@ -63,7 +63,7 @@ export function AccountIcon({
 	const Icon = account.id === "savings" ? PiggyBank : icons[account.kind];
 	const logoKey = account.recognizedBusinessKey;
 	return (
-		<span
+		<BusinessLogo
 			{...props}
 			className={cn(
 				accountIconStyles({
@@ -71,7 +71,6 @@ export function AccountIcon({
 					size,
 					customColor: Boolean(account.color),
 				}),
-				logoKey ? "relative" : undefined,
 				className,
 			)}
 			style={{
@@ -80,15 +79,12 @@ export function AccountIcon({
 					: {}),
 				...style,
 			}}
-		>
-			<BusinessLogo
-				businessKey={logoKey}
-				size={iconSizes[size]}
-				fallback={
-					<Icon size={iconSizes[size]} strokeWidth={1.7} aria-hidden="true" />
-				}
-			/>
-		</span>
+			businessKey={logoKey}
+			size={iconSizes[size]}
+			fallback={
+				<Icon size={iconSizes[size]} strokeWidth={1.7} aria-hidden="true" />
+			}
+		/>
 	);
 }
 

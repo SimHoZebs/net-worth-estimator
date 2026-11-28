@@ -1,22 +1,24 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils.ts";
 import { businessLogoURL } from "../lib/businessLogos.ts";
 
 /**
  * Decorative business mark with the caller's generic glyph as its loading and
- * error fallback. The parent owns positioning, color, and dimensions.
+ * error fallback. Callers supply color and dimensions through className.
  */
 export function BusinessLogo({
 	businessKey,
 	fallback,
 	size,
 	onLightSurface = false,
+	className,
+	...props
 }: {
 	businessKey?: string | null;
 	fallback: ReactNode;
 	size: number;
 	onLightSurface?: boolean;
-}) {
+} & ComponentProps<"span">) {
 	const logoURL = businessLogoURL(businessKey);
 	// A key change starts a fresh load: both outcomes are tagged with the key
 	// they belong to, so an old failure never hides a newly recognized logo.
@@ -30,7 +32,14 @@ export function BusinessLogo({
 			: "loading";
 	const showLogo = Boolean(businessKey) && status === "loaded";
 	return (
-		<>
+		<span
+			{...props}
+			className={cn(
+				"grid shrink-0 place-items-center",
+				businessKey ? "relative" : undefined,
+				className,
+			)}
+		>
 			{businessKey && logoURL && status !== "failed" ? (
 				<img
 					src={logoURL}
@@ -48,6 +57,6 @@ export function BusinessLogo({
 				/>
 			) : null}
 			{showLogo ? null : fallback}
-		</>
+		</span>
 	);
 }

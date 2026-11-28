@@ -74,21 +74,14 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 	} = props;
 	const nameContent = (
 		<>
-			<span
+			<BusinessLogo
 				data-transaction-icon
-				className={cn(transactionIconStyles({ tone }), "relative")}
-			>
-				{businessKey ? (
-					<BusinessLogo
-						businessKey={businessKey}
-						fallback={icon}
-						size={16}
-						onLightSurface
-					/>
-				) : (
-					icon
-				)}
-			</span>
+				className={transactionIconStyles({ tone })}
+				businessKey={businessKey}
+				fallback={icon}
+				size={16}
+				onLightSurface
+			/>
 			<span className="flex min-w-0 flex-1 flex-col gap-1">
 				<strong
 					title={title}
