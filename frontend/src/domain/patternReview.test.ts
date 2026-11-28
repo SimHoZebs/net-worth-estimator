@@ -86,12 +86,41 @@ describe("pattern review grouping", () => {
 		expect(rows).toHaveLength(2);
 		expect(rows.map((row) => row.tab)).toEqual(["review", "review"]);
 	});
-	it("keeps findings without a stream standalone", () => {
+	it("keeps non-recurring findings without a stream standalone", () => {
 		const rows = groupPatternReviews([
 			payment("one", { streamId: undefined }),
 			payment("two", { streamId: undefined }),
 		]);
 		expect(rows).toHaveLength(2);
+	});
+	it("merges recurring findings without a stream by product and occurrence set", () => {
+		const rows = groupPatternReviews([
+			{ ...recurring("rep-one", "one"), streamId: undefined },
+			{ ...recurring("rep-two", "two"), streamId: undefined },
+		]);
+		expect(rows).toHaveLength(1);
+		expect(rows[0]!.findings.map((finding) => finding.id)).toEqual([
+			"rep-one",
+			"rep-two",
+		]);
+		expect(rows[0]!.repetition).toHaveLength(1);
+	});
+	it("saves a merged recurring row when a streamless sibling is confirmed", () => {
+		const rows = groupPatternReviews([
+			{ ...recurring("rep-one", "one"), streamId: undefined },
+			{
+				...recurring("rep-two", "two"),
+				streamId: undefined,
+				status: "withdrawn",
+				review: { decision: "confirmed", provider: "acme", answeredAt: 1 },
+			},
+		]);
+		expect(rows).toHaveLength(1);
+		expect(rows[0]!.tab).toBe("saved");
+		expect(rows[0]!.findings.map((finding) => finding.id)).toEqual([
+			"rep-one",
+			"rep-two",
+		]);
 	});
 	it("ignores findings outside the review queue", () => {
 		expect(

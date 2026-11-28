@@ -14,6 +14,7 @@ import {
 	type PaymentPattern,
 } from "@/domain/paymentFindings.ts";
 import {
+	recurringActionTarget,
 	recurringPatternStatus,
 	type RecurringPattern,
 } from "@/domain/recurringPatterns.ts";
@@ -139,7 +140,10 @@ function RepetitionActions({
 	const dismiss = useDismissAnalysisFinding();
 	const confirmed = pattern.confirmed;
 	const rejected = pattern.anchor.review?.decision === "rejected";
-	const actionable = confirmed ?? pattern.anchor;
+	// Grouping keeps withdrawn members; actions need one active eligible member.
+	const target = recurringActionTarget(pattern);
+	const actionable = target ?? confirmed ?? pattern.anchor;
+	const canMutate = !readOnly && !!target;
 	return (
 		<div className="space-y-2">
 			<p className="m-0 text-xs font-semibold">Repeating</p>
@@ -157,7 +161,7 @@ function RepetitionActions({
 				findingId={actionable.id}
 				title={title}
 				names={names}
-				readOnly={readOnly}
+				readOnly={readOnly || !target}
 				titles={forecastScheduleTitles}
 				before={
 					!readOnly && rejected ? (
@@ -176,16 +180,14 @@ function RepetitionActions({
 					) : undefined
 				}
 				after={
-					!readOnly && !confirmed && !rejected ? (
+					canMutate && !confirmed && !rejected ? (
 						<Button
 							type="button"
 							size="sm"
 							variant="secondary"
 							disabled={feedback.isPending}
 							aria-label={`Reject repeating pattern for ${title}`}
-							onClick={() =>
-								feedback.mutate(answerInput(pattern.anchor, "reject"))
-							}
+							onClick={() => feedback.mutate(answerInput(target!, "reject"))}
 						>
 							Not repeating
 						</Button>

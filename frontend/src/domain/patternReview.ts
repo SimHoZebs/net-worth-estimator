@@ -11,6 +11,7 @@ import {
 	frequencyLabel,
 	groupRecurringPatterns,
 	mostCommonTransactionName,
+	recurringPatternKey,
 	type RecurringPattern,
 } from "./recurringPatterns.ts";
 
@@ -55,9 +56,10 @@ export function reviewTabFor(findings: AnalysisFinding[]): PatternReviewTab {
 }
 
 /**
- * Group findings by stream, keeping current and withdrawn evidence separate.
- * Findings without a stream stay standalone. Payment anchors keep the
- * most-recently-answered eligible occurrence; repetition keeps its
+ * Group streamed findings separately for current and withdrawn evidence.
+ * Recurring findings without a stream share their product and occurrence-set
+ * identity; other findings without a stream stay standalone. Payment anchors
+ * keep the most-recently-answered eligible occurrence; repetition keeps its
  * occurrence-set grouping for dialog actions.
  */
 export function groupPatternReviews(
@@ -68,7 +70,8 @@ export function groupPatternReviews(
 		if (!isPatternReviewFinding(finding)) continue;
 		const key = finding.streamId
 			? JSON.stringify(["stream", finding.streamId, finding.status])
-			: JSON.stringify(["finding", finding.id]);
+			: (recurringPatternKey(finding) ??
+				JSON.stringify(["finding", finding.id]));
 		const group = groups.get(key);
 		if (group) group.push(finding);
 		else groups.set(key, [finding]);

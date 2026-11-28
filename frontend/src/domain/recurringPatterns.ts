@@ -24,7 +24,7 @@ function evidenceIds(finding: AnalysisFinding): string[] {
 	return ordered;
 }
 
-function patternKey(finding: AnalysisFinding): string | null {
+export function recurringPatternKey(finding: AnalysisFinding): string | null {
 	const ids = evidenceIds(finding);
 	if (finding.kind !== "recurring" || ids.length === 0) return null;
 	return ["recurring", finding.product, ...[...ids].sort()].join(" ");
@@ -36,7 +36,7 @@ export function groupRecurringPatterns(
 ): RecurringPattern[] {
 	const groups = new Map<string, AnalysisFinding[]>();
 	for (const finding of findings) {
-		const key = patternKey(finding);
+		const key = recurringPatternKey(finding);
 		if (!key) continue;
 		const group = groups.get(key);
 		if (group) group.push(finding);
@@ -88,6 +88,27 @@ export function mostCommonTransactionName(
 		}
 	}
 	return best;
+}
+
+/**
+ * One active, answerable member for pattern actions. Grouping keeps withdrawn
+ * and dismissed members for display; forecast and review mutations need an
+ * active target. Prefer an active confirmed member, then an active unanswered
+ * one; undefined means no member can be mutated.
+ */
+export function recurringActionTarget(
+	pattern: RecurringPattern,
+): AnalysisFinding | undefined {
+	const eligible = (finding: AnalysisFinding) =>
+		finding.status === "active" &&
+		!finding.dismissed &&
+		finding.review?.decision !== "rejected";
+	return (
+		pattern.findings.find(
+			(finding) =>
+				eligible(finding) && finding.review?.decision === "confirmed",
+		) ?? pattern.findings.find(eligible)
+	);
 }
 
 /** The most common saved transaction name behind a pattern, oldest first on ties. */

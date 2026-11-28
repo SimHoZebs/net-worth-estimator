@@ -5,6 +5,7 @@ import {
 	frequencyLabel,
 	groupRecurringPatterns,
 	patternTitle,
+	recurringActionTarget,
 	recurringPatternStatus,
 } from "./recurringPatterns.ts";
 
@@ -66,6 +67,33 @@ describe("repeating-payment patterns", () => {
 		expect(patterns).toHaveLength(1);
 		expect(patterns[0]!.confirmed?.id).toBe("two");
 		expect(recurringPatternStatus(patterns[0]!)).toBe("Confirmed");
+	});
+	it("targets an active member, never a withdrawn sibling", () => {
+		// Active unanswered sibling + withdrawn confirmed sibling: saved group,
+		// but actions must route to the active member.
+		const [saved] = groupRecurringPatterns([
+			recurringFinding("one", "a"),
+			{
+				...recurringFinding("two", "b", "monthly", {
+					decision: "confirmed",
+					provider: "grocer",
+					answeredAt: 1,
+				}),
+				status: "withdrawn",
+			},
+		]);
+		expect(recurringActionTarget(saved!)?.id).toBe("one");
+		// Withdrawn unanswered ordered first must not become the target.
+		const [mixed] = groupRecurringPatterns([
+			{ ...recurringFinding("one", "a"), status: "withdrawn" },
+			recurringFinding("two", "b"),
+		]);
+		expect(recurringActionTarget(mixed!)?.id).toBe("two");
+		// No active eligible member: mutations disabled.
+		const [dormant] = groupRecurringPatterns([
+			{ ...recurringFinding("one", "a"), status: "withdrawn" },
+		]);
+		expect(recurringActionTarget(dormant!)).toBeUndefined();
 	});
 	it("names the pattern after its recorded transactions", () => {
 		const names = new Map([
