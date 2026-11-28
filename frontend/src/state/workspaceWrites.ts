@@ -10,12 +10,13 @@ import {
 	ApiHttpError,
 	type AmountPreset,
 	type FinancialModel,
+	type ServerStatus,
 	READ_ONLY_IMPORT_MESSAGE,
 	toGeneratedAmountPreset,
 	toGeneratedFinancialModel,
 } from "@/api/index.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
-import { runScopedMutation } from "@/state/scopedState.ts";
+import { refreshQueries, runScopedMutation } from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import {
@@ -262,13 +263,17 @@ export async function importServerModel(
 						.filter(Boolean)
 						.join(" "),
 				);
-			const cache = serverQueryClient();
-			await cache.invalidateQueries({
-				queryKey: userResourceKey("status", scope),
-				refetchType: "none",
+			const refreshed = await refreshQueries<ServerStatus>({
+				scope,
+				invalidate: [userResourceKey("status", scope)],
+				fetch: [statusOptions(scope)],
 			});
-			const status = await cache.fetchQuery(statusOptions(scope));
-			return scope === getUserScope() && status.hasModel === true;
+			const status = refreshed[0];
+			return (
+				scope === getUserScope() &&
+				status?.status === "fulfilled" &&
+				status.value.hasModel === true
+			);
 		})) === true
 	);
 }
@@ -283,12 +288,12 @@ async function changePreset(action: () => Promise<{ saved: boolean }>) {
 			const response = await action();
 			if (!response.saved)
 				throw new Error("The recipe was rejected by the server.");
-			if (scope !== getUserScope()) return false;
-			await serverQueryClient().invalidateQueries({
-				queryKey: userResourceKey("presets", scope),
-				refetchType: "none",
+			const refreshed = await refreshQueries({
+				scope,
+				invalidate: [userResourceKey("presets", scope)],
+				fetch: [presetsOptions(scope)],
 			});
-			await serverQueryClient().fetchQuery(presetsOptions(scope));
+			if (scope !== getUserScope() || refreshed.length === 0) return false;
 			dismissKey("amount-presets");
 			return true;
 		})) === true

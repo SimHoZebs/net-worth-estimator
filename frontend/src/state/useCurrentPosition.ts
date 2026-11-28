@@ -5,21 +5,24 @@ import {
 	generatedPositionRequest,
 	normalizeCurrentPosition,
 } from "../api/contracts.ts";
-import { currentPositionQueryKey, serverQueryClient } from "./serverQuery.ts";
+import { currentPositionQueryKey } from "./serverQuery.ts";
 import { projectionModelKey } from "./projectionKeys.ts";
-import {
-	projectionStartDate,
-	savedRowFingerprint,
-} from "./projectionSource.ts";
+import { projectionStartDate } from "./projectionSource.ts";
 import { todayIso } from "../domain/format.ts";
-import {
-	balancesOptions,
-	checkpointsOptions,
-	schedulesOptions,
-	transactionsOptions,
-} from "./workspaceResources.ts";
+import { useScopedRows } from "./useScopedRows.ts";
 import { useUserScope } from "./useUserScope.ts";
 import type { FinancialModel } from "../api/contracts.ts";
+
+const POSITION_ROWS = [
+	"balances",
+	"checkpoints",
+	"schedules",
+	"transactions",
+] as const;
+const POSITION_FINGERPRINT = {
+	includeEvaluations: false,
+	skipMissingContent: true,
+} as const;
 
 export function useCurrentPosition({
 	model,
@@ -28,27 +31,14 @@ export function useCurrentPosition({
 	model?: FinancialModel | null;
 	enabled?: boolean;
 } = {}) {
-	// Position is backend-owned application of recorded history: it keys on
-	// the saved rows only, never on forecast evaluation preferences.
+	// Position is backend-owned application of recorded history: no forecast
+	// evaluation participates in its key or its readiness.
 	const scope = useUserScope();
-	const rowActive = model === undefined && enabled && scope.status === "ready";
-	const client = serverQueryClient();
-	const balances = useQuery(
-		{ ...balancesOptions(scope), enabled: rowActive },
-		client,
-	);
-	const checkpoints = useQuery(
-		{ ...checkpointsOptions(scope), enabled: rowActive },
-		client,
-	);
-	const schedules = useQuery(
-		{ ...schedulesOptions(scope), enabled: rowActive },
-		client,
-	);
-	const transactions = useQuery(
-		{ ...transactionsOptions(scope), enabled: rowActive },
-		client,
-	);
+	const scoped = useScopedRows(POSITION_ROWS, {
+		enabled: model === undefined && enabled,
+		fingerprintOptions: POSITION_FINGERPRINT,
+	});
+	const { balances, checkpoints, schedules, transactions } = scoped.queries;
 	const overrideModel = model !== undefined ? model : null;
 	const baseModel = scope.status === "ready" ? overrideModel : null;
 	const hasOverride = model !== undefined;
@@ -59,40 +49,12 @@ export function useCurrentPosition({
 	const rowPending =
 		model === undefined &&
 		(checkpoints.isPending || schedules.isPending || transactions.isPending);
-	const rowRevision = useMemo(() => {
-		if (!rowActive) return "";
-		return savedRowFingerprint(
-			{
-				balances: {
-					revision: balances.data?.revision,
-					content: balances.data?.accounts,
-				},
-				checkpoints: {
-					revision: checkpoints.data?.revision,
-					content: checkpoints.data?.checkpoints,
-				},
-				schedules: {
-					revision: schedules.data?.revision,
-					content: schedules.data?.schedules,
-				},
-				transactions: {
-					revision: transactions.data?.revision,
-					content: transactions.data?.transactions,
-				},
-			},
-			{ includeEvaluations: false, skipMissingContent: true },
-		);
-	}, [
-		rowActive,
-		balances.data,
-		checkpoints.data,
-		schedules.data,
-		transactions.data,
-	]);
 	const baseKey = useMemo(
 		() =>
-			hasOverride ? projectionModelKey(baseModel) : rowRevision || "pending",
-		[hasOverride, baseModel, rowRevision],
+			hasOverride
+				? projectionModelKey(baseModel)
+				: scoped.fingerprint || "pending",
+		[hasOverride, baseModel, scoped.fingerprint],
 	);
 	const asOfDate = hasOverride
 		? baseModel

@@ -5,6 +5,27 @@ import { serverQueryClient } from "@/state/serverQuery.ts";
 const RESOURCE_CHANGED =
 	"The active resource changed or the request was canceled.";
 
+export type UserResourceKind =
+	| "status"
+	| "presets"
+	| "resolvers"
+	| "balances"
+	| "transactions"
+	| "rules"
+	| "purchases"
+	| "terms"
+	| "catalog"
+	| "eval-summary"
+	| "checkpoints"
+	| "safe-spending-summary";
+
+export function userResourceKey(
+	kind: UserResourceKind,
+	scope = getUserScope(),
+) {
+	return ["user-resources", scope.key, kind] as const;
+}
+
 /** Guard against a response fetched for a scope that is no longer current. */
 export function assertCurrentScope(
 	scope: UserScope,
@@ -13,6 +34,38 @@ export function assertCurrentScope(
 ): void {
 	if (scope !== getUserScope() || scope.status !== "ready" || signal?.aborted)
 		throw new Error(message);
+}
+
+/**
+ * Wrap one query fetch with the shared scope guards. The endpoint call and
+ * every error/pending/notification decision stay with the caller. `assertBefore`
+ * is for reads that must also reject a stale scope before issuing a request.
+ */
+export function scopedQueryFn<T>({
+	scope,
+	fetch,
+	message = RESOURCE_CHANGED,
+	assertBefore = false,
+	onError,
+}: {
+	scope: UserScope;
+	fetch: (signal: AbortSignal) => Promise<T>;
+	message?: string;
+	assertBefore?: boolean;
+	onError?: (error: unknown, signal: AbortSignal) => void;
+}): (context: { signal: AbortSignal }) => Promise<T> {
+	return async ({ signal }) => {
+		if (assertBefore) assertCurrentScope(scope, signal, message);
+		let result: T;
+		try {
+			result = await fetch(signal);
+		} catch (error) {
+			onError?.(error, signal);
+			throw error;
+		}
+		assertCurrentScope(scope, signal, message);
+		return result;
+	};
 }
 
 /**
@@ -86,4 +139,44 @@ export async function fetchScopedQuery<
 		});
 	if (scope !== getUserScope()) return;
 	await cache.fetchQuery(options);
+}
+
+/** Invalidate the coherent safe-spending summary after a row or settings save. */
+export async function invalidateSafeSpendingSummary(
+	scope = getUserScope(),
+): Promise<void> {
+	await serverQueryClient().invalidateQueries({
+		queryKey: userResourceKey("safe-spending-summary", scope),
+	});
+}
+
+/**
+ * Shared invalidate-then-refetch boilerplate. Each caller keeps its own
+ * enabled condition, error policy and required-row rules. Settled results are
+ * returned so a bulk reload can decide for itself which rows are required.
+ */
+export async function refreshQueries<T = unknown>({
+	scope = getUserScope(),
+	invalidate = [],
+	fetch: fetchOptions = [],
+	refetchType = "none",
+	throwOnError = true,
+}: {
+	scope?: UserScope;
+	invalidate?: readonly (readonly unknown[])[];
+	fetch?: readonly FetchQueryOptions<any, any, any, any>[];
+	refetchType?: "none" | "active" | "inactive" | "all";
+	throwOnError?: boolean;
+}): Promise<PromiseSettledResult<T>[]> {
+	const cache = serverQueryClient();
+	for (const queryKey of invalidate)
+		await cache.invalidateQueries({ queryKey, refetchType });
+	if (scope !== getUserScope() || scope.status !== "ready") return [];
+	const settled = (await Promise.allSettled(
+		fetchOptions.map((options) => cache.fetchQuery(options)),
+	)) as PromiseSettledResult<T>[];
+	if (throwOnError)
+		for (const result of settled)
+			if (result.status === "rejected") throw result.reason;
+	return settled;
 }

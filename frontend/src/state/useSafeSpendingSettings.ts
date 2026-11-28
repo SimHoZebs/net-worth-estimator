@@ -18,9 +18,12 @@ import {
 } from "@/domain/safeSpendingSelection.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { notifyError, dismissKey } from "@/state/notifications.ts";
-import { fetchScopedQuery, runScopedMutation } from "@/state/scopedState.ts";
+import {
+	fetchScopedQuery,
+	invalidateSafeSpendingSummary,
+	runScopedMutation,
+} from "@/state/scopedState.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
-import { userResourceKey } from "@/state/workspaceResources.ts";
 
 // Query caches server-owned safe-spending settings. Settings stay outside
 // the base projection identity, so edits do not rerun the base simulation.
@@ -217,9 +220,7 @@ export function updateSettingsForScope(scope: UserScope = getUserScope()) {
 							: snapshot,
 					);
 				dismissKey("safe-spending-settings");
-				void cache.invalidateQueries({
-					queryKey: userResourceKey("safe-spending-summary", scope),
-				});
+				void invalidateSafeSpendingSummary(scope);
 			},
 			rethrow: true,
 			onError: async (error) => {

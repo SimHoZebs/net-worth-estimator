@@ -9,9 +9,8 @@ import { isoDate, todayIso } from "../domain/format.ts";
 import { ok } from "./fetch.ts";
 import { transactionResponse } from "./transactionResponse.ts";
 
-// Single home for the workspace fetch fake. Migration left a copy of this
-// server inside remoteHooks.test.ts and smaller variants in other test
-// files; extend this module instead of adding another local stub.
+// Single home for the workspace fetch fake. Smaller variants remain in a few
+// focused tests; extend this module instead of adding another local stub.
 
 export function modelFixture(): FinancialModel {
 	return {

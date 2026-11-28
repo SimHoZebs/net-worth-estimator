@@ -4,4 +4,5 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .DS_Store
-src/api/generated/
+src/api/generated/*
+!src/api/generated/endpoints.ts

@@ -9,6 +9,9 @@ import { UserScopeError } from "@/api/scopedRequest.ts";
 import { waypointBlobFetch, waypointFetch } from "@/api/waypoint-fetch.ts";
 import {
 	attachReceipt,
+	getAuthSession,
+	listTransactions,
+	logout,
 	replaceReceiptImage,
 } from "@/api/generated/endpoints.ts";
 
@@ -124,6 +127,36 @@ it("sends a replacement image with its scalar conflict revision", async () => {
 	expect(data.get("revision")).toBe("4");
 	expect(data.get("image")).toBeInstanceOf(File);
 	expect(new Headers(seen[0]?.headers).has("Content-Type")).toBe(false);
+});
+
+it("builds query strings from the route table", async () => {
+	const seen: { url: unknown; init: RequestInit | undefined }[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: unknown, init?: RequestInit) => {
+			seen.push({ url, init });
+			return response({ transactions: [] });
+		}),
+	);
+	await listTransactions({ accountId: "a b" });
+	expect(String(seen[0]?.url)).toBe("/v1/transactions?accountId=a+b");
+	expect(seen[0]?.init?.method).toBe("GET");
+});
+
+it("keeps identity requests scope-free and logout responses live", async () => {
+	suspendUserScope();
+	const seen: RequestInit[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (_url: unknown, options?: RequestInit) => {
+			seen.push(options ?? {});
+			return response({ authenticated: true });
+		}),
+	);
+	expect((await getAuthSession()).data).toEqual({ authenticated: true });
+	expect(new Headers(seen[0]?.headers).has("Waypoint-Resource")).toBe(false);
+	expect(await logout()).toBeInstanceOf(Response);
+	expect(seen[1]?.method).toBe("POST");
 });
 
 it("does not expose binary receipt content after a resource change", async () => {

@@ -1,5 +1,6 @@
 import {
 	keepPreviousData,
+	queryOptions,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
@@ -15,6 +16,8 @@ import {
 	type StochasticProjectionRequest,
 	type StochasticProjectionResult,
 	normalizeProjectionResult,
+	parseSSE,
+	requestStochasticProjection,
 	toGeneratedProjectionRequestBody,
 } from "../api/index.ts";
 import { projectionTransactions } from "../api/projectionTransactions.ts";
@@ -26,6 +29,7 @@ import {
 } from "../api/evalOutcomes.ts";
 import { financialIndependenceRange } from "../api/financialIndependence.ts";
 import { UserScopeError } from "../api/scopedRequest.ts";
+import { getUserScope } from "../auth/resourceScope.ts";
 import { finite } from "../domain/guards.ts";
 import { isoDateFromEpochSeconds, todayIso } from "../domain/format.ts";
 import type { Projection, RangeResult } from "../domain/result.ts";
@@ -43,19 +47,10 @@ import {
 	projectionSourceFromModel,
 	type ProjectionSource,
 } from "./projectionSource.ts";
-import {
-	balancesOptions,
-	checkpointsOptions,
-	evalSummaryOptions,
-	purchasesOptions,
-	schedulesOptions,
-	statusOptions,
-	transactionsOptions,
-} from "./workspaceResources.ts";
+import { useScopedRows } from "./useScopedRows.ts";
 import { useUserScope } from "./useUserScope.ts";
 export { projectionStartDate } from "./projectionSource.ts";
 import { purchaseEvaluationResult } from "./purchaseEvaluation.ts";
-import { stochasticProjectionOptions } from "./stochasticProjectionQuery.ts";
 
 /**
  * Shared projection defaults. Production callers pass explicit years/ranges;
@@ -541,54 +536,46 @@ function isAbortError(cause: unknown): boolean {
 	return false;
 }
 
+const PROJECTION_ROWS = [
+	"status",
+	"balances",
+	"transactions",
+	"schedules",
+	"purchases",
+	"checkpoints",
+	"evaluations",
+] as const;
+
 function useProjectionSource(enabled: boolean): {
 	source: ProjectionSource | null;
 	hasModel: boolean;
 	pending: boolean;
 	error: string | null;
 } {
-	const scope = useUserScope();
-	const active = enabled && scope.status === "ready";
-	const client = serverQueryClient();
-	const status = useQuery({ ...statusOptions(scope), enabled: active }, client);
-	const balances = useQuery(
-		{ ...balancesOptions(scope), enabled: active },
-		client,
-	);
-	const transactions = useQuery(
-		{ ...transactionsOptions(scope), enabled: active },
-		client,
-	);
-	const schedules = useQuery(
-		{ ...schedulesOptions(scope), enabled: active },
-		client,
-	);
-	const purchases = useQuery(
-		{ ...purchasesOptions(scope), enabled: active },
-		client,
-	);
-	const checkpoints = useQuery(
-		{ ...checkpointsOptions(scope), enabled: active },
-		client,
-	);
-	const summary = useQuery(
-		{ ...evalSummaryOptions(scope), enabled: active },
-		client,
-	);
-	const rows = [
+	const scoped = useScopedRows(PROJECTION_ROWS, { enabled });
+	const { status } = scoped.queries;
+	const {
 		balances,
 		transactions,
 		schedules,
 		purchases,
 		checkpoints,
-		summary,
-	];
-	const rowError = rows.find((row) => row.error)?.error ?? null;
+		evaluations,
+	} = scoped.queries;
+	const rowError =
+		[
+			balances,
+			transactions,
+			schedules,
+			purchases,
+			checkpoints,
+			evaluations,
+		].find((row) => row.error)?.error ?? null;
 	// Memoized on the six row-query data values and the scope: the source
 	// object keeps its identity across renders until the server rows change,
 	// so downstream projection keys and mapped results stay stable.
 	const memoizedSource = useMemo<ProjectionSource | null>(() => {
-		if (!active) return null;
+		if (!scoped.active) return null;
 		if (status.error) return null;
 		if (status.data?.hasModel !== true) return null;
 		if (rowError) return null;
@@ -597,7 +584,7 @@ function useProjectionSource(enabled: boolean): {
 		const schedulesData = schedules.data;
 		const purchasesData = purchases.data;
 		const checkpointsData = checkpoints.data;
-		const summaryData = summary.data;
+		const summaryData = evaluations.data;
 		if (
 			balancesData === undefined ||
 			transactionsData === undefined ||
@@ -607,34 +594,24 @@ function useProjectionSource(enabled: boolean): {
 			summaryData === undefined
 		)
 			return null;
-		const transactionRows = transactionsData.transactions;
-		const scheduleRows = schedulesData.schedules;
-		const checkpointRows = checkpointsData.checkpoints;
-		// Distinct from savedRowFingerprint: this cache identifies a projection
-		// by the deduplicated, sorted set of row revisions, not named rows.
-		const projectionRevisions = [
-			balancesData.revision,
-			transactionsData.revision,
-			schedulesData.revision,
-			purchasesData.revision,
-			checkpointsData.revision,
-			summaryData.revision,
-		].filter((revision): revision is string => Boolean(revision));
 		return {
-			revision: [...new Set(projectionRevisions)].sort().join("|"),
+			// Distinct from the named fingerprint: projection identity is the
+			// deduplicated, sorted set of row revisions.
+			revision: scoped.revision,
 			startDate: todayIso(),
 			accounts: balancesData.accounts.map((account) => ({
 				id: account.id,
 				name: account.name,
 			})),
-			transactions: transactionRows,
-			schedules: scheduleRows,
+			transactions: transactionsData.transactions,
+			schedules: schedulesData.schedules,
 			plannedPurchases: purchasesData.plannedPurchases,
-			checkpoints: checkpointRows,
+			checkpoints: checkpointsData.checkpoints,
 			evaluations: normalizedEvaluations(summaryData.evaluations),
 		};
 	}, [
-		active,
+		scoped.active,
+		scoped.revision,
 		status.error,
 		status.data,
 		rowError,
@@ -643,9 +620,9 @@ function useProjectionSource(enabled: boolean): {
 		schedules.data,
 		purchases.data,
 		checkpoints.data,
-		summary.data,
+		evaluations.data,
 	]);
-	if (!active)
+	if (!scoped.active)
 		return { source: null, hasModel: false, pending: false, error: null };
 	if (status.error)
 		return {
@@ -676,6 +653,103 @@ function useProjectionSource(enabled: boolean): {
 		pending: false,
 		error: null,
 	};
+}
+
+interface StreamSnapshot {
+	range: RangeResult | null;
+	progress: number;
+	complete: boolean;
+}
+
+/** The query owns the stream and every published snapshot, not its first observer. */
+function stochasticProjectionOptions({
+	queryKey,
+	request,
+	mapResult,
+}: {
+	queryKey: readonly unknown[];
+	request: StochasticProjectionRequest | null;
+	mapResult: (result: StochasticProjectionResult) => RangeResult;
+}) {
+	return queryOptions<StreamSnapshot>({
+		queryKey,
+		enabled: request !== null,
+		retry: false,
+		// A partial snapshot is never a reusable completed calculation.
+		staleTime: (query) => (query.state.data?.complete ? Infinity : 0),
+		queryFn: async ({ signal, client }): Promise<StreamSnapshot> => {
+			if (!request) throw new Error("No scenario calculation was requested.");
+			const scope = getUserScope();
+			let snapshot: StreamSnapshot = {
+				range: null,
+				progress: 0,
+				complete: false,
+			};
+			const assertCurrent = () => {
+				signal.throwIfAborted();
+				if (getUserScope() !== scope) throw new UserScopeError();
+			};
+			const publish = (update: Partial<StreamSnapshot>) => {
+				assertCurrent();
+				snapshot = { ...snapshot, ...update };
+				client.setQueryData(queryKey, snapshot);
+			};
+			const progress = (fraction: number) =>
+				Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 0;
+			try {
+				publish(snapshot);
+				const response = await requestStochasticProjection(request, {
+					signal,
+				});
+				assertCurrent();
+				let finalRange: RangeResult | null = null;
+				let streamError: string | null = null;
+				const parseError = await parseSSE(
+					response,
+					{
+						onProgress: (data) =>
+							publish({ progress: progress(data.progress.fraction) }),
+						onPartial: (data) =>
+							publish({
+								progress: progress(data.progress.fraction),
+								range: mapResult(data.partial),
+							}),
+						onResult: (data) => {
+							finalRange = mapResult(data.result);
+							publish({ range: finalRange, progress: 1 });
+						},
+						onError: (data) => {
+							streamError = data.error;
+						},
+					},
+					signal,
+				);
+				assertCurrent();
+				if (!finalRange)
+					throw new Error(
+						streamError ??
+							parseError?.message ??
+							"The range stream ended before returning a result. Retry the calculation.",
+					);
+				dismissKey("projection-range");
+				return { range: finalRange, progress: 1, complete: true };
+			} catch (cause) {
+				// Retired sessions and query cancellation never create retry notices.
+				assertCurrent();
+				const error =
+					cause instanceof Error
+						? cause
+						: new Error("The range request failed. Retry the calculation.");
+				if (!(error instanceof UserScopeError))
+					notifyError("projection-range", error.message, {
+						label: "Retry scenario calculation",
+						onAction: () => client.refetchQueries({ queryKey, exact: true }),
+						pendingLabel: "Retrying…",
+					});
+				throw error;
+			}
+		},
+	});
 }
 
 export function useRemoteProjection({

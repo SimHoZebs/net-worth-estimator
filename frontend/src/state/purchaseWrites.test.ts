@@ -11,6 +11,7 @@ import { acceptOwnerResource } from "../mocks/resource.ts";
 import { ok } from "../mocks/fetch.ts";
 import { modelFixture, stubTestServer } from "../mocks/waypointServer.ts";
 import { toast } from "../components/ui/toast.tsx";
+import { setupToastSpy, type ToastRecord } from "../mocks/toastSpy.ts";
 import { resetServerQueryCache } from "./serverQuery.ts";
 import {
 	movePurchaseOperations,
@@ -51,13 +52,7 @@ function wish(
 	};
 }
 
-let published: {
-	id?: string;
-	type?: unknown;
-	description?: unknown;
-	actionProps?: { children?: unknown; onClick?: unknown };
-	onClose?: unknown;
-}[] = [];
+let published: ToastRecord[] = [];
 
 function seedPurchases(): FinancialModel {
 	const model = modelFixture();
@@ -72,11 +67,7 @@ beforeEach(() => {
 	owner();
 	resetServerQueryCache();
 	toast.close();
-	published = [];
-	vi.spyOn(toast, "add").mockImplementation((options) => {
-		published.push(options);
-		return options.id ?? "toast-test";
-	});
+	published = setupToastSpy().published;
 	vi.unstubAllGlobals();
 });
 

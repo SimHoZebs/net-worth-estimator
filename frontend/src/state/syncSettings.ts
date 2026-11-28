@@ -18,9 +18,9 @@ import {
 } from "@/auth/resourceScope.ts";
 import { dismissKey, notifyError } from "@/state/notifications.ts";
 import {
-	assertCurrentScope,
 	fetchScopedQuery,
 	runScopedMutation,
+	scopedQueryFn,
 } from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { integrationsKey } from "@/state/integrations.ts";
@@ -45,15 +45,18 @@ function syncTriggerKey(scope = getUserScope()) {
 }
 
 function credentialOptions(scope = getUserScope()) {
+	// The bank sync panel owns load failures inline. The query stays
+	// silent so one failure keeps one place to find.
+	const fetchCredential = scopedQueryFn({
+		scope,
+		fetch: async (signal) =>
+			(await getSyncCredential({ signal })).data as SyncCredentialBody,
+	});
 	return {
 		queryKey: syncCredentialKey(scope),
 		staleTime: 30_000,
-		queryFn: async ({ signal }: { signal: AbortSignal }) => {
-			// The bank sync panel owns load failures inline. The query stays
-			// silent so one failure keeps one place to find.
-			const data: SyncCredentialBody = (await getSyncCredential({ signal }))
-				.data;
-			assertCurrentScope(scope, signal);
+		queryFn: async (context: { signal: AbortSignal }) => {
+			const data = await fetchCredential(context);
 			dismissKey("sync-credential");
 			return data;
 		},
@@ -61,12 +64,15 @@ function credentialOptions(scope = getUserScope()) {
 }
 
 function linksOptions(scope = getUserScope()) {
+	const fetchLinks = scopedQueryFn({
+		scope,
+		fetch: async (signal) => (await listAccountLinks({ signal })).data,
+	});
 	return {
 		queryKey: syncLinksKey(scope),
 		staleTime: 30_000,
-		queryFn: async ({ signal }: { signal: AbortSignal }) => {
-			const data = (await listAccountLinks({ signal })).data;
-			assertCurrentScope(scope, signal);
+		queryFn: async (context: { signal: AbortSignal }) => {
+			const data = await fetchLinks(context);
 			dismissKey("sync-links");
 			return (data.links ?? []) as AccountLink[];
 		},

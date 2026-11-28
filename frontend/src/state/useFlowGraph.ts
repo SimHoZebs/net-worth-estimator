@@ -9,16 +9,8 @@ import { isIsoDate, todayIso } from "../domain/format.ts";
 import type { FlowWindow } from "../domain/flowWindow.ts";
 import { horizonDate } from "../domain/result.ts";
 import { serverQueryClient } from "./serverQuery.ts";
-import { savedRowFingerprint } from "./projectionSource.ts";
-import {
-	balancesOptions,
-	checkpointsOptions,
-	evalSummaryOptions,
-	schedulesOptions,
-	transactionsOptions,
-} from "./workspaceResources.ts";
 import { normalizedEvaluations } from "./projectionSource.ts";
-import { useUserScope } from "./useUserScope.ts";
+import { useScopedRows } from "./useScopedRows.ts";
 
 /** Horizon years covering the window end from the projection start. The
  * range selects response dates; the horizon must still reach the window
@@ -65,76 +57,35 @@ export function readFlowGraphResponse(body: FlowsOutputBody): FlowGraph {
 	}
 }
 
+const FLOW_ROWS = [
+	"balances",
+	"checkpoints",
+	"schedules",
+	"transactions",
+	"evaluations",
+] as const;
+const FLOW_FINGERPRINT = { includeEvaluations: true } as const;
+
 /** Time-bounded money-flow graph for the saved model. Date-filter changes
  * move the query key and refetch; the account focus stays client-side so
  * totals keep describing the whole window. Draft keystrokes never issue
  * backend queries: callers pass committed window state. */
 export function useFlowGraph(window: FlowWindow | null) {
-	const scope = useUserScope();
-	const active = scope.status === "ready";
-	const client = serverQueryClient();
-	const balances = useQuery(
-		{ ...balancesOptions(scope), enabled: active },
-		client,
-	);
-	const checkpoints = useQuery(
-		{ ...checkpointsOptions(scope), enabled: active },
-		client,
-	);
-	const schedules = useQuery(
-		{ ...schedulesOptions(scope), enabled: active },
-		client,
-	);
-	const transactions = useQuery(
-		{ ...transactionsOptions(scope), enabled: active },
-		client,
-	);
-	const summary = useQuery(
-		{ ...evalSummaryOptions(scope), enabled: active },
-		client,
-	);
+	const scoped = useScopedRows(FLOW_ROWS, {
+		fingerprintOptions: FLOW_FINGERPRINT,
+	});
+	const { scope } = scoped;
 	const rowsReady =
-		active &&
-		balances.data !== undefined &&
-		checkpoints.data !== undefined &&
-		schedules.data !== undefined &&
-		transactions.data !== undefined &&
-		summary.data !== undefined;
-	const baseKey = useMemo(() => {
-		if (!rowsReady) return "pending";
-		return savedRowFingerprint(
-			{
-				balances: {
-					revision: balances.data!.revision,
-					content: balances.data!.accounts,
-				},
-				checkpoints: {
-					revision: checkpoints.data!.revision,
-					content: checkpoints.data!.checkpoints,
-				},
-				schedules: {
-					revision: schedules.data!.revision,
-					content: schedules.data!.schedules,
-				},
-				transactions: {
-					revision: transactions.data!.revision,
-					content: transactions.data!.transactions,
-				},
-				evaluations: {
-					revision: summary.data!.revision,
-					content: summary.data!.evaluations,
-				},
-			},
-			{ includeEvaluations: true },
-		);
-	}, [
-		rowsReady,
-		balances.data,
-		checkpoints.data,
-		schedules.data,
-		transactions.data,
-		summary.data,
-	]);
+		scoped.active &&
+		scoped.rows.balances !== undefined &&
+		scoped.rows.checkpoints !== undefined &&
+		scoped.rows.schedules !== undefined &&
+		scoped.rows.transactions !== undefined &&
+		scoped.rows.evaluations !== undefined;
+	const baseKey = useMemo(
+		() => (rowsReady ? scoped.fingerprint : "pending"),
+		[rowsReady, scoped.fingerprint],
+	);
 	const startDate = window?.startDate;
 	const endDate = window?.endDate;
 	return useQuery<FlowGraph, Error>(
@@ -161,7 +112,9 @@ export function useFlowGraph(window: FlowWindow | null) {
 						settings: {
 							fallbackProjectionStartDate: start,
 							horizonYears: flowHorizonYears(start, endDate!),
-							evaluations: normalizedEvaluations(summary.data!.evaluations),
+							evaluations: normalizedEvaluations(
+								scoped.rows.evaluations!.evaluations,
+							),
 						},
 						range: { startDate, endDate },
 					}),

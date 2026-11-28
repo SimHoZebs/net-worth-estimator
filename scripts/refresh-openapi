@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Export the served contract offline, format it, then regenerate the client.
+# Refresh the committed OpenAPI contract from the server, then regenerate the
+# model types. The endpoint client in frontend/src/api/generated/endpoints.ts
+# is hand-maintained; clientBoundary.test.ts checks its route table against
+# this snapshot. Run from the repo root, or use `bun run openapi:refresh`
+# inside frontend/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OPENAPI_SNAPSHOT="$PWD/frontend/openapi.snapshot.json" CGO_ENABLED=0 \

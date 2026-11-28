@@ -5,6 +5,7 @@ import {
 	suspendUserScope,
 } from "@/auth/resourceScope.ts";
 import { toast } from "@/components/ui/toast.tsx";
+import { setupToastSpy, type ToastRecord } from "../mocks/toastSpy.ts";
 import {
 	pinnedEvaluationsKey,
 	refreshPins,
@@ -15,13 +16,7 @@ import { serverQueryClient } from "@/state/serverQuery.ts";
 
 const scopeId = `users/${"a".repeat(64)}`;
 
-let published: {
-	id?: string;
-	type?: unknown;
-	description?: unknown;
-	actionProps?: { children?: unknown; onClick?: unknown };
-	onClose?: unknown;
-}[] = [];
+let published: ToastRecord[] = [];
 
 function stubPins(initial: string[] = [], failWrite = false) {
 	const seen: { url: string; init?: RequestInit }[] = [];
@@ -62,11 +57,7 @@ const pins = () =>
 
 beforeEach(() => {
 	toast.close();
-	published = [];
-	vi.spyOn(toast, "add").mockImplementation((options) => {
-		published.push(options);
-		return options.id ?? "toast-test";
-	});
+	published = setupToastSpy().published;
 	resetPinnedEvaluationsClient();
 	vi.unstubAllGlobals();
 	acceptUserScope(

@@ -1,6 +1,12 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getUserScope } from "@/auth/resourceScope.ts";
-import { assertCurrentScope } from "@/state/scopedState.ts";
+import {
+	invalidateSafeSpendingSummary,
+	refreshQueries,
+	scopedQueryFn,
+	userResourceKey,
+} from "@/state/scopedState.ts";
+export { userResourceKey } from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { notifyError } from "@/state/notifications.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
@@ -34,31 +40,8 @@ import {
 	type EvaluationConfig,
 	type EvaluationInstance,
 	type EvaluationTables,
-	type FinancialModelResponse,
 	type ServerStatus,
 } from "@/api/index.ts";
-
-/** @deprecated Row queries own the workspace; this alias remains for fixture types. */
-export type ServerModel = FinancialModelResponse;
-
-export function userResourceKey(
-	kind:
-		| "status"
-		| "presets"
-		| "resolvers"
-		| "balances"
-		| "transactions"
-		| "rules"
-		| "purchases"
-		| "terms"
-		| "catalog"
-		| "eval-summary"
-		| "checkpoints"
-		| "safe-spending-summary",
-	scope = getUserScope(),
-) {
-	return ["user-resources", scope.key, kind] as const;
-}
 
 const USER_CHANGED = "The active user changed or the request was canceled.";
 
@@ -72,11 +55,12 @@ export function statusOptions(scope = getUserScope()) {
 	return queryOptions({
 		...defaults,
 		queryKey: userResourceKey("status", scope),
-		queryFn: async ({ signal }) => {
-			const result: ServerStatus = (await fetchServerStatus({ signal })).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return result;
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal) =>
+				(await fetchServerStatus({ signal })).data as ServerStatus,
+		}),
 	});
 }
 
@@ -121,25 +105,25 @@ function normalizePurchase(
 }
 
 export function presetsOptions(scope = getUserScope()) {
+	const fetchPresets = scopedQueryFn({
+		scope,
+		message: USER_CHANGED,
+		fetch: async (signal) => (await listAmountPresets({ signal })).data,
+		onError: (error, signal) => {
+			if (scope === getUserScope() && !signal.aborted)
+				notifyError(
+					"amount-presets",
+					error instanceof Error
+						? error.message
+						: "The amount presets could not be loaded.",
+				);
+		},
+	});
 	return queryOptions({
 		...defaults,
 		queryKey: userResourceKey("presets", scope),
-		queryFn: async ({ signal }) => {
-			try {
-				const result = (await listAmountPresets({ signal })).data;
-				assertCurrentScope(scope, signal, USER_CHANGED);
-				return (result.presets ?? []).map(normalizePreset);
-			} catch (error) {
-				if (scope === getUserScope() && !signal.aborted)
-					notifyError(
-						"amount-presets",
-						error instanceof Error
-							? error.message
-							: "The amount presets could not be loaded.",
-					);
-				throw error;
-			}
-		},
+		queryFn: async (context) =>
+			(await fetchPresets(context)).presets?.map(normalizePreset) ?? [],
 	});
 }
 
@@ -147,12 +131,12 @@ export function resolversOptions(scope = getUserScope()) {
 	return queryOptions({
 		...defaults,
 		queryKey: userResourceKey("resolvers", scope),
-		queryFn: async ({ signal }) => {
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			const result = (await getAmountResolvers({ signal })).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return result;
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			assertBefore: true,
+			fetch: async (signal) => (await getAmountResolvers({ signal })).data,
+		}),
 	});
 }
 
@@ -230,32 +214,35 @@ export async function reloadWorkspace(
 			});
 		});
 	if (scope !== getUserScope() || scope.status !== "ready") return false;
-	await cache.invalidateQueries({
-		queryKey: ["user-resources", scope.key],
-		refetchType: "none",
+	const results = await refreshQueries({
+		scope,
+		invalidate: [["user-resources", scope.key]],
+		fetch: [
+			statusOptions(scope),
+			presetsOptions(scope),
+			catalogOptions(scope),
+			evalSummaryOptions(scope),
+			transactionsOptions(scope),
+			schedulesOptions(scope),
+			checkpointsOptions(scope),
+			purchasesOptions(scope),
+			paymentTermsOptions(scope),
+		],
+		throwOnError: false,
 	});
-	const results = await Promise.allSettled([
-		cache.fetchQuery(statusOptions(scope)),
-		cache.fetchQuery(presetsOptions(scope)),
-		cache.fetchQuery(catalogOptions(scope)),
-		cache.fetchQuery(evalSummaryOptions(scope)),
-		cache.fetchQuery(transactionsOptions(scope)),
-		cache.fetchQuery(schedulesOptions(scope)),
-		cache.fetchQuery(checkpointsOptions(scope)),
-		cache.fetchQuery(purchasesOptions(scope)),
-		cache.fetchQuery(paymentTermsOptions(scope)),
-	]);
 	if (scope !== getUserScope() || scope.status !== "ready") return false;
 	// Balance rows decide whether the current account detail stays mounted.
 	// Finish the projection reads it observes before publishing a deletion,
 	// otherwise unmounting that view cancels their in-flight fetches.
-	const [balances] = await Promise.allSettled([
-		cache.fetchQuery(balancesOptions(scope)),
-	]);
+	const [balances] = await refreshQueries({
+		scope,
+		fetch: [balancesOptions(scope)],
+		throwOnError: false,
+	});
 	const requiredIdx = [0, 3, 4, 5, 6, 7] as const;
 	const requiredOk =
 		requiredIdx.every((index) => results[index]?.status === "fulfilled") &&
-		balances.status === "fulfilled";
+		balances?.status === "fulfilled";
 	const statusOk = results[0]?.status === "fulfilled";
 	if (scope === getUserScope() && statusOk) {
 		// A successful explicit reload resets a temporary permission guard.
@@ -321,17 +308,20 @@ export function balancesOptions(scope = getUserScope(), asOf?: string) {
 			asOf === undefined
 				? nextUtcMidnight(query.state.dataUpdatedAt) - query.state.dataUpdatedAt
 				: Infinity,
-		queryFn: async ({ signal }): Promise<AccountBalances> => {
-			const result = (
-				await listAccountBalances({ asOf: currentDate }, { signal })
-			).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return {
-				accounts: result.accounts ?? [],
-				asOf: result.asOf ?? "",
-				revision: result.revision ?? null,
-			};
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal): Promise<AccountBalances> => {
+				const result = (
+					await listAccountBalances({ asOf: currentDate }, { signal })
+				).data;
+				return {
+					accounts: result.accounts ?? [],
+					asOf: result.asOf ?? "",
+					revision: result.revision ?? null,
+				};
+			},
+		}),
 	});
 }
 
@@ -343,18 +333,21 @@ export function transactionsOptions(
 	return queryOptions({
 		...defaults,
 		queryKey: [...userResourceKey("transactions", scope), accountId ?? ""],
-		queryFn: async ({ signal }): Promise<TransactionList> => {
-			const result = (
-				await listTransactions(accountId ? { accountId } : {}, {
-					signal,
-				})
-			).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return {
-				transactions: result.transactions ?? [],
-				revision: result.revision ?? null,
-			};
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal): Promise<TransactionList> => {
+				const result = (
+					await listTransactions(accountId ? { accountId } : {}, {
+						signal,
+					})
+				).data;
+				return {
+					transactions: result.transactions ?? [],
+					revision: result.revision ?? null,
+				};
+			},
+		}),
 	});
 }
 
@@ -366,16 +359,19 @@ export function schedulesOptions(
 	return queryOptions({
 		...defaults,
 		queryKey: [...userResourceKey("rules", scope), accountId ?? ""],
-		queryFn: async ({ signal }): Promise<ScheduleList> => {
-			const result = (
-				await listSchedules(accountId ? { accountId } : {}, { signal })
-			).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return {
-				schedules: result.schedules ?? [],
-				revision: result.revision ?? null,
-			};
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal): Promise<ScheduleList> => {
+				const result = (
+					await listSchedules(accountId ? { accountId } : {}, { signal })
+				).data;
+				return {
+					schedules: result.schedules ?? [],
+					revision: result.revision ?? null,
+				};
+			},
+		}),
 	});
 }
 
@@ -383,16 +379,19 @@ export function purchasesOptions(scope = getUserScope()) {
 	return queryOptions({
 		...defaults,
 		queryKey: userResourceKey("purchases", scope),
-		queryFn: async ({ signal }): Promise<PurchaseList> => {
-			const result = (await listPlannedPurchases({ signal })).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return {
-				plannedPurchases: (result.plannedPurchases ?? []).map(
-					normalizePurchase,
-				),
-				revision: result.revision ?? null,
-			};
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal): Promise<PurchaseList> => {
+				const result = (await listPlannedPurchases({ signal })).data;
+				return {
+					plannedPurchases: (result.plannedPurchases ?? []).map(
+						normalizePurchase,
+					),
+					revision: result.revision ?? null,
+				};
+			},
+		}),
 	});
 }
 
@@ -400,14 +399,17 @@ export function catalogOptions(scope = getUserScope()) {
 	return queryOptions({
 		...defaults,
 		queryKey: userResourceKey("catalog", scope),
-		queryFn: async ({ signal }): Promise<TransactionCatalog> => {
-			const result = (await listTransactionCatalog({ signal })).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return {
-				items: result.items ?? [],
-				revision: result.revision ?? null,
-			};
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal): Promise<TransactionCatalog> => {
+				const result = (await listTransactionCatalog({ signal })).data;
+				return {
+					items: result.items ?? [],
+					revision: result.revision ?? null,
+				};
+			},
+		}),
 	});
 }
 
@@ -425,14 +427,17 @@ export function paymentTermsOptions(scope = getUserScope()) {
 	return queryOptions({
 		...defaults,
 		queryKey: userResourceKey("terms", scope),
-		queryFn: async ({ signal }): Promise<PaymentTermsList> => {
-			const result = (await getFinancialModel({ signal })).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return {
-				paymentTerms: result.model?.paymentTerms ?? [],
-				revision: result.revision ?? null,
-			};
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal): Promise<PaymentTermsList> => {
+				const result = (await getFinancialModel({ signal })).data;
+				return {
+					paymentTerms: result.model?.paymentTerms ?? [],
+					revision: result.revision ?? null,
+				};
+			},
+		}),
 	});
 }
 
@@ -460,23 +465,15 @@ export function getAccountBalances(scope = getUserScope()) {
  */
 export async function refreshAccounts(): Promise<void> {
 	const scope = getUserScope();
-	const cache = serverQueryClient();
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("safe-spending-summary", scope),
+	await invalidateSafeSpendingSummary(scope);
+	await refreshQueries({
+		scope,
+		invalidate: [
+			userResourceKey("balances", scope),
+			userResourceKey("checkpoints", scope),
+		],
+		fetch: [balancesOptions(scope)],
 	});
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("balances", scope),
-	});
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("checkpoints", scope),
-	});
-	if (scope !== getUserScope() || scope.status !== "ready") return;
-	// Refetch so new rows are visible immediately without waiting for remount.
-	const settled = await Promise.allSettled([
-		cache.fetchQuery(balancesOptions(scope)),
-	]);
-	for (const result of settled)
-		if (result.status === "rejected") throw result.reason;
 }
 
 export function useTransactions(filters: { accountId?: string } = {}) {
@@ -541,17 +538,11 @@ export function usePaymentTerms(options: { enabled?: boolean } = {}) {
  */
 export async function refreshPaymentTerms(): Promise<void> {
 	const scope = getUserScope();
-	const cache = serverQueryClient();
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("terms", scope),
+	await refreshQueries({
+		scope,
+		invalidate: [userResourceKey("terms", scope)],
+		fetch: [paymentTermsOptions(scope)],
 	});
-	if (scope !== getUserScope() || scope.status !== "ready") return;
-	// Refetch so the new row is visible immediately; failures throw instead of hiding.
-	const settled = await Promise.allSettled([
-		cache.fetchQuery(paymentTermsOptions(scope)),
-	]);
-	for (const result of settled)
-		if (result.status === "rejected") throw result.reason;
 }
 
 /**
@@ -561,27 +552,16 @@ export async function refreshPaymentTerms(): Promise<void> {
  */
 export async function refreshTransactions(): Promise<void> {
 	const scope = getUserScope();
-	const cache = serverQueryClient();
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("safe-spending-summary", scope),
+	await invalidateSafeSpendingSummary(scope);
+	await refreshQueries({
+		scope,
+		invalidate: [
+			userResourceKey("transactions", scope),
+			userResourceKey("rules", scope),
+			userResourceKey("catalog", scope),
+		],
+		fetch: [transactionsOptions(scope), schedulesOptions(scope)],
 	});
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("transactions", scope),
-	});
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("rules", scope),
-	});
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("catalog", scope),
-	});
-	if (scope !== getUserScope() || scope.status !== "ready") return;
-	// Refetch so new rows are visible immediately; failures throw instead of hiding.
-	const settled = await Promise.allSettled([
-		cache.fetchQuery(transactionsOptions(scope)),
-		cache.fetchQuery(schedulesOptions(scope)),
-	]);
-	for (const result of settled)
-		if (result.status === "rejected") throw result.reason;
 }
 
 export function checkpointsOptions(
@@ -597,23 +577,26 @@ export function checkpointsOptions(
 			since ?? "",
 			until ?? "",
 		],
-		queryFn: async ({ signal }): Promise<CheckpointList> => {
-			const result = (
-				await listCheckpoints(
-					{
-						...(accountId ? { accountId } : {}),
-						...(since ? { since } : {}),
-						...(until ? { until } : {}),
-					},
-					{ signal },
-				)
-			).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			return {
-				checkpoints: result.checkpoints ?? [],
-				revision: result.revision ?? null,
-			};
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal): Promise<CheckpointList> => {
+				const result = (
+					await listCheckpoints(
+						{
+							...(accountId ? { accountId } : {}),
+							...(since ? { since } : {}),
+							...(until ? { until } : {}),
+						},
+						{ signal },
+					)
+				).data;
+				return {
+					checkpoints: result.checkpoints ?? [],
+					revision: result.revision ?? null,
+				};
+			},
+		}),
 	});
 }
 
@@ -621,25 +604,29 @@ export function evalSummaryOptions(scope = getUserScope()) {
 	return queryOptions({
 		...defaults,
 		queryKey: userResourceKey("eval-summary", scope),
-		queryFn: async ({ signal }): Promise<EvaluationSummary> => {
-			const result = (await listEvaluationSummary({ signal })).data;
-			assertCurrentScope(scope, signal, USER_CHANGED);
-			const tables = result.evaluations;
-			const normalize = (
-				rows: EvaluationInstanceInterface[] | null | undefined,
-			): EvaluationInstance[] => (rows ?? []).map(normalizeEvaluationInstance);
-			return {
-				evaluations: {
-					financialIndependence: normalize(tables.financialIndependence),
-					netWorthThreshold: normalize(tables.netWorthThreshold),
-					accountBalance: normalize(tables.accountBalance),
-					transactionFulfillment: normalize(tables.transactionFulfillment),
-					cycleFulfillment: normalize(tables.cycleFulfillment),
-					plannedPurchases: normalize(tables.plannedPurchases),
-				},
-				revision: result.revision ?? null,
-			};
-		},
+		queryFn: scopedQueryFn({
+			scope,
+			message: USER_CHANGED,
+			fetch: async (signal): Promise<EvaluationSummary> => {
+				const result = (await listEvaluationSummary({ signal })).data;
+				const tables = result.evaluations;
+				const normalize = (
+					rows: EvaluationInstanceInterface[] | null | undefined,
+				): EvaluationInstance[] =>
+					(rows ?? []).map(normalizeEvaluationInstance);
+				return {
+					evaluations: {
+						financialIndependence: normalize(tables.financialIndependence),
+						netWorthThreshold: normalize(tables.netWorthThreshold),
+						accountBalance: normalize(tables.accountBalance),
+						transactionFulfillment: normalize(tables.transactionFulfillment),
+						cycleFulfillment: normalize(tables.cycleFulfillment),
+						plannedPurchases: normalize(tables.plannedPurchases),
+					},
+					revision: result.revision ?? null,
+				};
+			},
+		}),
 	});
 }
 
@@ -695,17 +682,11 @@ export function getEvaluationSummary(scope = getUserScope()) {
  */
 export async function refreshEvaluations(): Promise<void> {
 	const scope = getUserScope();
-	const cache = serverQueryClient();
-	await cache.invalidateQueries({
-		queryKey: userResourceKey("eval-summary", scope),
+	await refreshQueries({
+		scope,
+		invalidate: [userResourceKey("eval-summary", scope)],
+		fetch: [evalSummaryOptions(scope)],
 	});
-	if (scope !== getUserScope() || scope.status !== "ready") return;
-	// Refetch so the new row is visible immediately.
-	const settled = await Promise.allSettled([
-		cache.fetchQuery(evalSummaryOptions(scope)),
-	]);
-	for (const result of settled)
-		if (result.status === "rejected") throw result.reason;
 }
 
 export function getScheduleList(scope = getUserScope()) {

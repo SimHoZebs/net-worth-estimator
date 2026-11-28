@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiNetworkError } from "../api/http.ts";
-import { toast } from "../components/ui/toast.tsx";
+import { setupToastSpy, type ToastRecord } from "../mocks/toastSpy.ts";
 import type { SafeSpendingSettings } from "../api/contracts.ts";
 import {
 	acceptUserScope,
@@ -79,13 +79,7 @@ const server = {
 	puts: [] as unknown[],
 };
 
-let published: {
-	id?: string;
-	type?: unknown;
-	description?: unknown;
-	actionProps?: { children?: unknown; onClick?: unknown };
-	onClose?: unknown;
-}[] = [];
+let published: ToastRecord[] = [];
 let closed: (string | undefined)[] = [];
 
 function backendKey() {
@@ -115,13 +109,9 @@ function stubSettingsFetch() {
 }
 
 beforeEach(async () => {
-	vi.spyOn(toast, "add").mockImplementation((options) => {
-		published.push(options);
-		return options.id ?? "toast-test";
-	});
-	vi.spyOn(toast, "close").mockImplementation((id) => {
-		closed.push(id);
-	});
+	const spy = setupToastSpy();
+	published = spy.published;
+	closed = spy.closed;
 	vi.unstubAllGlobals();
 	suspendUserScope();
 	stubStorage(memoryStorage());
@@ -140,8 +130,6 @@ beforeEach(async () => {
 		// Ignore.
 	}
 	await verifyOwner();
-	published = [];
-	closed = [];
 });
 
 afterEach(() => {

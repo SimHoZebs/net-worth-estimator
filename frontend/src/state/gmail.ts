@@ -17,9 +17,9 @@ import type {
 import { getUserScope, subscribeUserScope } from "@/auth/resourceScope.ts";
 import { dismissKey, notifyError } from "@/state/notifications.ts";
 import {
-	assertCurrentScope,
 	fetchScopedQuery,
 	runScopedMutation,
+	scopedQueryFn,
 } from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { refreshIntegrations } from "@/state/integrations.ts";
@@ -30,15 +30,18 @@ export function gmailCredentialKey(scope = getUserScope()) {
 }
 
 function credentialOptions(scope = getUserScope()) {
+	// The Gmail panel owns load failures inline. The query stays
+	// silent so one failure keeps one place to find.
+	const fetchCredential = scopedQueryFn({
+		scope,
+		fetch: async (signal) =>
+			(await getGmailCredential({ signal })).data as GmailCredentialBody,
+	});
 	return {
 		queryKey: gmailCredentialKey(scope),
 		staleTime: 30_000,
-		queryFn: async ({ signal }: { signal: AbortSignal }) => {
-			// The Gmail panel owns load failures inline. The query stays
-			// silent so one failure keeps one place to find.
-			const data: GmailCredentialBody = (await getGmailCredential({ signal }))
-				.data;
-			assertCurrentScope(scope, signal);
+		queryFn: async (context: { signal: AbortSignal }) => {
+			const data = await fetchCredential(context);
 			dismissKey("gmail-credential");
 			return data;
 		},
@@ -137,16 +140,18 @@ export function gmailReceiptsKey(scope = getUserScope()) {
 }
 
 function receiptsOptions(scope = getUserScope()) {
+	// The receipts section owns load failures inline. The query stays
+	// silent so one failure keeps one place to find.
+	const fetchReceipts = scopedQueryFn({
+		scope,
+		fetch: async (signal) =>
+			(await listGmailReceipts({ verdict: "receipt,refund" }, { signal })).data,
+	});
 	return {
 		queryKey: gmailReceiptsKey(scope),
 		staleTime: 30_000,
-		queryFn: async ({ signal }: { signal: AbortSignal }) => {
-			// The receipts section owns load failures inline. The query stays
-			// silent so one failure keeps one place to find.
-			const data = (
-				await listGmailReceipts({ verdict: "receipt,refund" }, { signal })
-			).data;
-			assertCurrentScope(scope, signal);
+		queryFn: async (context: { signal: AbortSignal }) => {
+			const data = await fetchReceipts(context);
 			dismissKey("gmail-receipts");
 			return data.receipts as EmailReceipt[];
 		},

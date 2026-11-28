@@ -3,18 +3,13 @@ import { useEffect } from "react";
 import { getSafeSpendingSummary } from "@/api/generated/endpoints.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { nextUtcMidnight } from "@/domain/format.ts";
+import { userResourceKey } from "./scopedState.ts";
 import { serverQueryClient } from "./serverQuery.ts";
-import { useUserScope } from "./useUserScope.ts";
+import { useScopedRows } from "./useScopedRows.ts";
 import {
 	getSafeSpendingSettings,
 	safeSpendingSettingsKey,
 } from "./useSafeSpendingSettings.ts";
-import {
-	useAccountBalances,
-	useTransactions,
-	useSchedules,
-	userResourceKey,
-} from "./workspaceResources.ts";
 
 /**
  * One coherent read of the server-owned before-payday summary. The endpoint
@@ -44,21 +39,17 @@ export function safeSpendingSummaryOptions(
 	});
 }
 
+const SUMMARY_ROWS = ["balances", "transactions", "schedules"] as const;
+
 export function useSafeSpendingSummary() {
-	const scope = useUserScope();
+	const scoped = useScopedRows(SUMMARY_ROWS);
+	const { scope } = scoped;
 	const savingSettings =
 		useIsMutating(
 			{ mutationKey: safeSpendingSettingsKey(scope) },
 			serverQueryClient(),
 		) > 0;
-	const balances = useAccountBalances();
-	const transactions = useTransactions();
-	const schedules = useSchedules();
-	const revisions = [
-		balances.data?.revision,
-		transactions.data?.revision,
-		schedules.data?.revision,
-	];
+	const revisions = scoped.revisions;
 	const coherent = revisions.every(
 		(revision) => revision != null && revision === revisions[0],
 	);

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { routes } from "./generated/endpoints.ts";
 
 const networkNames = new Set([
 	"fetch",
@@ -245,7 +246,14 @@ function scanCode(
 				word += source[state.index];
 				state.index++;
 			}
-			if (networkNames.has(word)) found.push(word);
+			// Object keys such as a query option's `fetch:` are not network
+			// references, and neither are property reads like `client.fetch`.
+			let next = state.index;
+			while (next < source.length && isWhitespace(source[next]!)) next++;
+			const key = source[next] === ":";
+			const property =
+				state.index > 0 && source[state.index - 1] === ".";
+			if (networkNames.has(word) && !key && !property) found.push(word);
 			expressionEnd = !nonEndingKeywords.has(word);
 			prevWord = word;
 			continue;
@@ -303,6 +311,9 @@ it("keeps application network transport inside the Orval mutator", () => {
 		if (
 			/\/(generated|mocks)\//.test(path) ||
 			/\.(test|spec)\.tsx?$/.test(path) ||
+			// This helper calls an injected `fetch` callback; it never reaches
+			// a network global itself.
+			path === "../state/scopedState.ts" ||
 			["../api/waypoint-fetch.ts", "./waypoint-fetch.ts"].includes(path)
 		)
 			continue;
@@ -310,4 +321,37 @@ it("keeps application network transport inside the Orval mutator", () => {
 			violations.push(`${path}: ${reference}`);
 	}
 	expect(violations).toEqual([]);
+});
+
+it("keeps every route-table operation in the OpenAPI contract", () => {
+	const sources = import.meta.glob<string>("../../openapi.snapshot.json", {
+		query: "?raw",
+		import: "default",
+		eager: true,
+	});
+	const raw = Object.values(sources)[0];
+	if (!raw) throw new Error("frontend/openapi.snapshot.json is missing");
+	const snapshot = JSON.parse(raw) as {
+		paths: Record<string, Record<string, unknown>>;
+	};
+	// Hand-described social routes would need an explicit entry here; the
+	// generated contract currently describes every operation in the table.
+	const handDescribed = new Set<string>();
+	const documented = new Set<string>();
+	const failures: string[] = [];
+	for (const [operation, route] of Object.entries(routes)) {
+		const method = route.method.toLowerCase();
+		const key = `${method} ${route.path}`;
+		if (!(route.path in snapshot.paths) || !(method in snapshot.paths[route.path]!))
+			failures.push(`${operation}: ${key}`);
+		documented.add(key);
+	}
+	for (const [path, methods] of Object.entries(snapshot.paths)) {
+		for (const method of Object.keys(methods)) {
+			const key = `${method} ${path}`;
+			if (!documented.has(key) && !handDescribed.has(key))
+				failures.push(`contract only: ${key}`);
+		}
+	}
+	expect(failures).toEqual([]);
 });
