@@ -75,6 +75,7 @@ describe("transactions panel business logos", () => {
 			arrow: "lucide-arrow-up-right",
 			amount: "−$25",
 			tone: "bg-warning-bg",
+			textTone: "text-warning-text",
 		},
 		{
 			name: "inflow",
@@ -82,10 +83,11 @@ describe("transactions panel business logos", () => {
 			arrow: "lucide-arrow-down-left",
 			amount: "+$25",
 			tone: "bg-success-bg",
+			textTone: "text-success-text",
 		},
 	])(
 		"keeps the $name fallback arrow while the logo loads and adds a visible sign",
-		({ overrides, arrow, amount, tone }) => {
+		({ overrides, arrow, amount, tone, textTone }) => {
 			const { container } = renderPanel([
 				transaction("Spotify", {
 					...overrides,
@@ -96,21 +98,24 @@ describe("transactions panel business logos", () => {
 				"[data-transaction-icon]",
 			) as HTMLElement;
 			const image = icon.querySelector("img") as HTMLImageElement;
-			expect(icon.className).toContain("size-8");
+			expect(icon.className).toContain("h-8");
+			expect(icon.className).toContain("min-w-8");
 			expect(icon.className).toContain("rounded-full");
 			expect(icon.className).toContain(tone);
 			expect(icon.querySelector(`svg.${arrow}`)).not.toBeNull();
-			expect(image.getAttribute("width")).toBe("16");
-			expect(image.getAttribute("height")).toBe("16");
+			expect(image.style.height).toBe("16px");
+			expect(image.style.width).toBe("auto");
 			expect(image.getAttribute("alt")).toBe("");
 			expect(image.getAttribute("aria-hidden")).toBe("true");
 			expect(screen.getByText(amount)).toBeTruthy();
 
 			fireEvent.load(image);
 			expect(icon.querySelector("svg")).toBeNull();
-			expect(icon.className).toContain("size-8");
-			expect(icon.className).not.toContain("rounded-full");
-			expect(icon.className).not.toContain(tone);
+			expect(icon.className).toContain("h-8");
+			expect(icon.className).toContain("min-w-8");
+			expect(icon.className).toContain("rounded-full");
+			expect(icon.className).toContain(tone);
+			expect(icon.className).toContain(textTone);
 			expect(screen.getByText(amount)).toBeTruthy();
 		},
 	);
@@ -230,7 +235,8 @@ describe("transactions panel business logos", () => {
 		) as HTMLElement;
 		expect(icon.querySelector("img")).toBeNull();
 		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
-		expect(icon.className).toContain("size-8");
+		expect(icon.className).toContain("h-8");
+		expect(icon.className).toContain("min-w-8");
 		expect(icon.className).toContain("rounded-full");
 		expect(icon.className).toContain("bg-warning-bg");
 		expect(screen.getByText("$0")).toBeTruthy();

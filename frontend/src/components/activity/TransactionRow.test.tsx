@@ -107,15 +107,16 @@ describe("transaction row business logos", () => {
 		) as HTMLElement;
 		const image = icon.querySelector("img") as HTMLImageElement;
 		expect(icon.className).toContain("relative");
-		expect(icon.className).toContain("size-8");
+		expect(icon.className).toContain("h-8");
+		expect(icon.className).toContain("min-w-8");
 		expect(icon.className).toContain("rounded-full");
 		expect(icon.className).toContain("bg-warning-bg");
 		expect(icon.className).toContain("text-warning-text");
 		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
 		expect(image.getAttribute("alt")).toBe("");
 		expect(image.getAttribute("aria-hidden")).toBe("true");
-		expect(image.getAttribute("width")).toBe("16");
-		expect(image.getAttribute("height")).toBe("16");
+		expect(image.style.height).toBe("16px");
+		expect(image.style.width).toBe("auto");
 		expect(image.className).toContain("opacity-0");
 		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
 		expect(screen.getByText("−$12.00")).toBeTruthy();
@@ -124,13 +125,31 @@ describe("transaction row business logos", () => {
 		expect(icon.querySelector("svg")).toBeNull();
 		expect(icon.querySelector("img")?.className).not.toContain("opacity-0");
 		expect(icon.className).toContain("relative");
-		expect(icon.className).toContain("size-8");
-		expect(icon.className).not.toContain("rounded-full");
-		expect(icon.className).not.toContain("bg-warning-bg");
-		expect(icon.className).not.toContain("text-warning-text");
+		expect(icon.className).toContain("h-8");
+		expect(icon.className).toContain("min-w-8");
+		expect(icon.className).toContain("rounded-full");
+		expect(icon.className).toContain("bg-warning-bg");
+		expect(icon.className).toContain("text-warning-text");
 		expect(
 			screen.getByRole("button", { name: "View Spotify on Nov 20, 2026" }),
 		).toBeTruthy();
+	});
+
+	it("keeps the tone badge when a keyed logo loads", () => {
+		const { container } = renderRow(
+			occurrence({ direction: "in", flow: "income" }),
+		);
+		const icon = container.querySelector(
+			"[data-transaction-icon]",
+		) as HTMLElement;
+		const image = icon.querySelector("img") as HTMLImageElement;
+		expect(icon.className).toContain("bg-success-bg");
+		fireEvent.load(image);
+		expect(container.querySelector("svg")).toBeNull();
+		expect(icon.querySelector("img")?.className).not.toContain("opacity-0");
+		expect(icon.className).toContain("rounded-full");
+		expect(icon.className).toContain("bg-success-bg");
+		expect(icon.className).toContain("text-success-text");
 	});
 
 	it("shows the logo before transfer-link data exists", () => {
@@ -206,7 +225,8 @@ describe("transaction row business logos", () => {
 		) as HTMLElement;
 		expect(icon.querySelector("img")).toBeNull();
 		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
-		expect(icon.className).toContain("size-8");
+		expect(icon.className).toContain("h-8");
+		expect(icon.className).toContain("min-w-8");
 		expect(icon.className).toContain("rounded-full");
 		expect(icon.className).toContain("bg-warning-bg");
 		expect(icon.className).toContain("text-warning-text");

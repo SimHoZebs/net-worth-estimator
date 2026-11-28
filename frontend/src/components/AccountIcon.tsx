@@ -37,7 +37,11 @@ export const accountIconStyles = cva(
 				credit_card: "border-transparent bg-danger-bg text-danger-text",
 				debt: "border-transparent bg-danger-bg text-danger-text",
 			},
-			size: { sm: "size-8", md: "size-9", lg: "size-12 rounded-xl" },
+			size: {
+				sm: "h-8 min-w-8",
+				md: "h-9 min-w-9",
+				lg: "h-12 min-w-12 rounded-xl",
+			},
 			customColor: {
 				true: "border-[color-mix(in_srgb,var(--account-color)_42%,var(--border))] bg-[color-mix(in_srgb,var(--account-color)_22%,var(--card))] text-(--account-color)",
 			},
@@ -61,7 +65,6 @@ export function AccountIcon({
 	size?: NonNullable<VariantProps<typeof accountIconStyles>["size"]>;
 } & ComponentProps<"span">) {
 	const Icon = account.id === "savings" ? PiggyBank : icons[account.kind];
-	const logoKey = account.recognizedBusinessKey;
 	return (
 		<BusinessLogo
 			{...props}
@@ -79,7 +82,7 @@ export function AccountIcon({
 					: {}),
 				...style,
 			}}
-			businessKey={logoKey}
+			businessKey={account.recognizedBusinessKey}
 			size={iconSizes[size]}
 			fallback={
 				<Icon size={iconSizes[size]} strokeWidth={1.7} aria-hidden="true" />

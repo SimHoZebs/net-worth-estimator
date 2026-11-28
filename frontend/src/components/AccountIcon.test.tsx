@@ -51,8 +51,8 @@ describe("AccountIcon", () => {
 		const image = container.querySelector("img") as HTMLImageElement;
 		expect(image.getAttribute("alt")).toBe("");
 		expect(image.getAttribute("aria-hidden")).toBe("true");
-		expect(image.getAttribute("width")).toBe("19");
-		expect(image.getAttribute("height")).toBe("19");
+		expect(image.style.height).toBe("19px");
+		expect(image.style.width).toBe("auto");
 		expect(image.className).toContain("opacity-0");
 		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
 
@@ -61,6 +61,24 @@ describe("AccountIcon", () => {
 		expect(container.querySelector("img")?.className).not.toContain(
 			"opacity-0",
 		);
+	});
+
+	it("keeps the badge classes on a keyed logo after it loads", () => {
+		const { container } = render(
+			<AccountIcon account={{ ...base, recognizedBusinessKey: "chase" }} />,
+		);
+		const span = container.firstElementChild as HTMLElement;
+		expect(span.className).toContain("bg-accent");
+		fireEvent.load(container.querySelector("img") as HTMLImageElement);
+		expect(container.querySelector("svg")).toBeNull();
+		expect(container.querySelector("img")?.className).not.toContain(
+			"opacity-0",
+		);
+		expect(span.className).toContain("rounded-md");
+		expect(span.className).toContain("h-9");
+		expect(span.className).toContain("min-w-9");
+		expect(span.className).toContain("bg-accent");
+		expect(span.className).toContain("text-muted-foreground");
 	});
 
 	it("falls back on asset failure and resets when the key changes", () => {
