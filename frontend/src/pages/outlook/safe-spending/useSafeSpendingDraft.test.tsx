@@ -15,6 +15,14 @@ const defaults: SafeSpendingSettings = {
 	incomeScheduleIds: [],
 	transactionIds: null,
 };
+const checking = financialModelFixture.accounts[0]!;
+const card: Account = {
+	...checking,
+	id: "card",
+	name: "Test card",
+	kind: "credit_card",
+};
+const accounts = [checking, card];
 
 type DraftProps = {
 	saved: SafeSpendingSettings;
@@ -41,10 +49,7 @@ function renderDraft(
 				settingsMutating,
 				settingsRevision,
 				updateSettings,
-				accounts: [],
-				rules: [],
-				savedRules: [],
-				displayToday: "2026-11-25",
+				accounts,
 			}),
 		{ initialProps: { saved: settings } as DraftProps },
 	);
@@ -53,45 +58,25 @@ function renderDraft(
 describe("safe spending draft lifecycle", () => {
 	it("adopts settings that load after a clean URL-restored modal opens", async () => {
 		const { result, rerender } = renderDraft();
-		expect(result.current.numericInputs.cycleStartDay).toBe("20");
+		expect(result.current.selections.trackedIds).toEqual(["card"]);
 
-		rerender({
-			saved: {
-				...defaults,
-				cycleStartDay: 7,
-				paydayDay: 15,
-				savingsTarget: 250,
-			},
-		});
-
-		await waitFor(() => {
-			expect(result.current.numericInputs).toEqual({
-				cycleStartDay: "7",
-				paydayDay: "15",
-				savingsTarget: "250",
-			});
-		});
+		rerender({ saved: { ...defaults, accountIds: [] } });
+		await waitFor(() =>
+			expect(result.current.selections.trackedIds).toEqual([]),
+		);
 		expect(result.current.dirty).toBe(false);
 
-		act(() => result.current.setNumericValue("savingsTarget", "300"));
-		expect(result.current.numericInputs).toEqual({
-			cycleStartDay: "7",
-			paydayDay: "15",
-			savingsTarget: "300",
-		});
-		expect(result.current.dirtyNumericFields).toEqual({
-			cycleStartDay: false,
-			paydayDay: false,
-			savingsTarget: true,
-		});
+		act(() => result.current.selections.toggleAccount(card.id));
+		expect(result.current.draft.accountIds).toEqual(["card"]);
+		expect(result.current.dirty).toBe(true);
 	});
 
 	it("preserves a dirty draft when saved settings change", () => {
 		const { result, rerender } = renderDraft();
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
-		rerender({ saved: { ...defaults, savingsTarget: 900 } });
+		act(() => result.current.selections.toggleAccount(card.id));
+		rerender({ saved: { ...defaults, accountIds: ["other-card"] } });
 
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
+		expect(result.current.draft.accountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
 	});
 
@@ -104,7 +89,7 @@ describe("safe spending draft lifecycle", () => {
 				}),
 		);
 		const { result, rerender } = renderDraft(updateSettings);
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
+		act(() => result.current.selections.toggleAccount(card.id));
 		let first!: Promise<void>;
 		let second!: Promise<void>;
 		act(() => {
@@ -113,13 +98,12 @@ describe("safe spending draft lifecycle", () => {
 		});
 		expect(updateSettings).toHaveBeenCalledTimes(1);
 		expect(updateSettings).toHaveBeenCalledWith(
-			expect.objectContaining({ savingsTarget: 450 }),
+			expect.objectContaining({ accountIds: [] }),
 			{ retry: false },
 		);
 		expect(result.current.saving).toBe(true);
 
-		rerender({ saved: { ...defaults, savingsTarget: 450 } });
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
+		rerender({ saved: { ...defaults, accountIds: [] } });
 		expect(result.current.dirty).toBe(true);
 
 		await act(async () => {
@@ -136,11 +120,11 @@ describe("safe spending draft lifecycle", () => {
 			throw new Error("Offline");
 		});
 		const { result } = renderDraft(updateSettings);
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
+		act(() => result.current.selections.toggleAccount(card.id));
 		await act(async () => result.current.save());
 
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
-		expect(result.current.dirtyNumericFields.savingsTarget).toBe(true);
+		expect(result.current.draft.accountIds).toEqual([]);
+		expect(result.current.dirtyTrackedIds.has(card.id)).toBe(true);
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
 		expect(result.current.saving).toBe(false);
@@ -151,71 +135,50 @@ describe("safe spending draft lifecycle", () => {
 			throw new Error("Offline");
 		});
 		const { result, rerender } = renderDraft(updateSettings);
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
+		act(() => result.current.selections.toggleAccount(card.id));
 		await act(async () => result.current.save());
-		expect(result.current.dirty).toBe(true);
 
 		rerender({
-			saved: { ...defaults, savingsTarget: 450 },
+			saved: { ...defaults, accountIds: [] },
 			settingsRevision: 0,
 		});
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
 
 		rerender({ saved: defaults, settingsRevision: 1 });
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
+		expect(result.current.draft.accountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
 
 		rerender({
-			saved: { ...defaults, savingsTarget: 450 },
+			saved: { ...defaults, accountIds: [] },
 			settingsRevision: 2,
 			settingsMutating: true,
 		});
 		expect(result.current.dirty).toBe(true);
 
 		rerender({
-			saved: { ...defaults, savingsTarget: 450 },
+			saved: { ...defaults, accountIds: [] },
 			settingsRevision: 3,
 		});
 		await waitFor(() => expect(result.current.dirty).toBe(false));
-		expect(result.current.baseline.savingsTarget).toBe(450);
+		expect(result.current.baseline.accountIds).toEqual([]);
 		expect(result.current.saveFailed).toBe(false);
 
 		rerender({
-			saved: { ...defaults, savingsTarget: 900 },
+			saved: { ...defaults, accountIds: ["other-card"] },
 			settingsRevision: 4,
 		});
 		await waitFor(() =>
-			expect(result.current.numericInputs.savingsTarget).toBe("900"),
+			expect(result.current.baseline.accountIds).toEqual(["other-card"]),
 		);
-		expect(result.current.baseline.savingsTarget).toBe(900);
 		expect(result.current.dirty).toBe(false);
 	});
 
 	it("keeps an all-cards-deselected draft dirty when recovery restores null cards", async () => {
-		const card: Account = {
-			...financialModelFixture.accounts[5]!,
-			id: "card",
-			name: "Test card",
-			kind: "credit_card",
-		};
 		const updateSettings = vi.fn(async () => {
 			throw new Error("Offline");
 		});
-		const { result, rerender } = renderHook(
-			({ saved }) =>
-				useSafeSpendingDraft({
-					settings: saved,
-					settingsMutating: false,
-					settingsRevision: 0,
-					updateSettings,
-					accounts: [card],
-					rules: [],
-					savedRules: [],
-					displayToday: "2026-11-25",
-				}),
-			{ initialProps: { saved: defaults } as DraftProps },
-		);
+		const { result, rerender } = renderDraft(updateSettings);
 		act(() => result.current.selections.toggleAccount(card.id));
 		expect(result.current.draft.accountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
@@ -230,11 +193,10 @@ describe("safe spending draft lifecycle", () => {
 	it("keeps the dirty draft when the mutation resolves with a null scope-change result", async () => {
 		const updateSettings = vi.fn(async () => null);
 		const { result } = renderDraft(updateSettings);
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
+		act(() => result.current.selections.toggleAccount(card.id));
 		await act(async () => result.current.save());
 
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
-		expect(result.current.dirtyNumericFields.savingsTarget).toBe(true);
+		expect(result.current.draft.accountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
 		expect(result.current.saving).toBe(false);

@@ -1,7 +1,6 @@
 import { LoaderCircle, Save, X } from "lucide-react";
 import { useId, useMemo } from "react";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
 import { useUserReadOnly } from "@/state/useUserScope.ts";
 import type { useTransferLinks } from "@/state/analyses.ts";
 import type { SafeSpendingSettingsState } from "@/state/useSafeSpendingSettings.ts";
@@ -16,13 +15,12 @@ import {
 	useDiscardGuard,
 } from "../../../components/editors/EditorDialog.tsx";
 import { SafeSpendingConfigurePanel } from "./SafeSpendingConfigurePanel.tsx";
-import { SafeSpendingCyclePanel } from "./SafeSpendingCyclePanel.tsx";
 import { SafeSpendingDetailShell } from "./SafeSpendingDetailShell.tsx";
 import {
-	activeCycleCaption,
 	isSafeSpendingTransactionsTab,
 	type SafeSpendingDetailTab,
 } from "./safeSpendingDetailModel.ts";
+import { SafeSpendingEvidencePanel } from "./SafeSpendingEvidencePanel.tsx";
 import type { SafeSpendingActivity } from "./safeSpendingActivity.ts";
 import { useSafeSpendingDraft } from "./useSafeSpendingDraft.ts";
 
@@ -39,7 +37,6 @@ export function SafeSpendingDetail({
 	activity,
 	accounts,
 	rules,
-	savedRules,
 	transactions,
 	transferLinks,
 	transactionOrder,
@@ -53,7 +50,6 @@ export function SafeSpendingDetail({
 	activity: SafeSpendingActivity | undefined;
 	accounts: Account[];
 	rules: Transaction[];
-	savedRules: Schedule[];
 	transactions: Transaction[] | null;
 	transferLinks: Pick<
 		ReturnType<typeof useTransferLinks>,
@@ -77,17 +73,8 @@ export function SafeSpendingDetail({
 		settingsRevision: settingsState.revision,
 		updateSettings: settingsState.updateSettings,
 		accounts,
-		rules,
-		savedRules,
-		displayToday: summary?.cashAsOf ?? "",
 	});
 	const guard = useDiscardGuard({ dirty: draft.dirty, busy: draft.saving });
-	const caption = summary
-		? activeCycleCaption({
-				start: summary.cycleStart,
-				end: summary.cycleEnd,
-			})
-		: undefined;
 
 	return (
 		<>
@@ -95,7 +82,6 @@ export function SafeSpendingDetail({
 				tab={tab}
 				onTabChange={onTabChange}
 				counts={{ transactions: activity?.count }}
-				caption={caption}
 				onClose={() => guard.requestClose(onClose)}
 				showCloseButton={false}
 				headerStatus={
@@ -144,7 +130,7 @@ export function SafeSpendingDetail({
 						>
 							<AlertTitle>Transactions unavailable</AlertTitle>
 							<AlertDescription>
-								Transactions could not be loaded. The Safe Spending budget is
+								Transactions could not be loaded. The Safe Spending evidence is
 								still available.
 							</AlertDescription>
 							<Button
@@ -163,7 +149,7 @@ export function SafeSpendingDetail({
 							</p>
 						</div>
 					) : (
-						<SafeSpendingCyclePanel
+						<SafeSpendingEvidencePanel
 							key={tab}
 							activity={activity}
 							summary={summary}

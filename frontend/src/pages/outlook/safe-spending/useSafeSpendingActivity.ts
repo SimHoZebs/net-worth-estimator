@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
 import type { ListTransferLinksResponse } from "@/api/generated/model/listTransferLinksResponse.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import {
 	DEFAULT_TRANSACTION_ORDER,
@@ -22,8 +21,6 @@ import { resolveSafeSpendingSelections } from "./useSafeSpendingSelections.ts";
 export function useSafeSpendingActivity({
 	accounts,
 	transactions,
-	savedRules,
-	rules,
 	settings,
 	summary,
 	transferLinks,
@@ -32,8 +29,6 @@ export function useSafeSpendingActivity({
 }: {
 	accounts: Account[] | null;
 	transactions: Transaction[] | null;
-	savedRules: Schedule[];
-	rules: Transaction[];
 	settings: SafeSpendingSettings;
 	summary: SafeSpendingSummary | undefined;
 	transferLinks: ListTransferLinksResponse | undefined;
@@ -53,10 +48,7 @@ export function useSafeSpendingActivity({
 			return undefined;
 		const { trackedIds, spendingIds } = resolveSafeSpendingSelections({
 			accounts: accountList,
-			rules,
-			savedRules,
 			settings,
-			displayToday: summary.cashAsOf,
 		});
 		return buildSafeSpendingActivity({
 			accounts,
@@ -72,8 +64,6 @@ export function useSafeSpendingActivity({
 		accounts,
 		accountList,
 		transactions,
-		rules,
-		savedRules,
 		settings,
 		transferLinks,
 		transferLinksError,

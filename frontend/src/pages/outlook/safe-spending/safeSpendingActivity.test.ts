@@ -60,13 +60,7 @@ function activity(
 		transactions,
 		trackedIds: [card.id],
 		spendingIds: [checking.id],
-		summary: summaryFixture({
-			cycleStart: "2026-11-01",
-			cycleEnd: "2026-11-30",
-			paymentPeriodStart: "2026-10-01",
-			payoffDate: "2026-12-31",
-			cashAsOf: "2026-11-30",
-		}),
+		summary: summaryFixture({ cashAsOf: "2026-11-30" }),
 		...overrides,
 	});
 }
@@ -75,7 +69,7 @@ const ids = (rows: { transactionId: string }[]) =>
 	rows.map((row) => row.transactionId);
 
 describe("safe spending recorded activity", () => {
-	it("uses selected cards and cash accounts with inclusive window and as-of bounds", () => {
+	it("uses selected cards and cash accounts capped at the evidence day", () => {
 		const result = activity([
 			transaction("before", { startDate: "2026-10-31" }),
 			transaction("start", { startDate: "2026-11-01" }),
@@ -94,9 +88,9 @@ describe("safe spending recorded activity", () => {
 				startDate: "2026-11-15",
 			}),
 		]);
-		expect(ids(result.spending)).toEqual(["end", "cash", "start"]);
-		expect(result.count).toBe(3);
-		expect(result.summary.total).toBe(30);
+		expect(ids(result.spending)).toEqual(["end", "cash", "start", "before"]);
+		expect(result.count).toBe(4);
+		expect(result.summary.total).toBe(40);
 
 		const earlierCut = activity(
 			[
@@ -104,11 +98,7 @@ describe("safe spending recorded activity", () => {
 				transaction("after-cut", { startDate: "2026-11-16" }),
 			],
 			{
-				summary: summaryFixture({
-					cycleStart: "2026-11-01",
-					cycleEnd: "2026-11-30",
-					cashAsOf: "2026-11-15",
-				}),
+				summary: summaryFixture({ cashAsOf: "2026-11-15" }),
 			},
 		);
 		expect(ids(earlierCut.spending)).toEqual(["at-cut"]);
@@ -142,11 +132,7 @@ describe("safe spending recorded activity", () => {
 				transaction("untimed", { startDate: "2026-11-15" }),
 			],
 			{
-				summary: summaryFixture({
-					cycleStart: "2026-11-01",
-					cycleEnd: "2026-11-30",
-					cashAsOf: "2026-11-15",
-				}),
+				summary: summaryFixture({ cashAsOf: "2026-11-15" }),
 			},
 		);
 		expect(ids(result.spending)).toEqual([
@@ -156,46 +142,38 @@ describe("safe spending recorded activity", () => {
 		]);
 	});
 
-	it("uses the transactionTime UTC day for the active-cycle start", () => {
+	it("uses the transactionTime UTC day for the evidence cut", () => {
 		const result = activity([
-			transaction("instant-before-cycle", {
-				startDate: "2026-11-01",
+			transaction("instant-before", {
+				startDate: "2026-10-31",
 				transactionTime: Date.parse("2026-10-31T23:59:00Z") / 1000,
 			}),
-			transaction("instant-at-cycle", {
+			transaction("instant-at-cut", {
 				startDate: "2026-11-01",
 				transactionTime: Date.parse("2026-11-01T00:00:00Z") / 1000,
 			}),
 		]);
-		expect(ids(result.spending)).toEqual(["instant-at-cycle"]);
+		expect(ids(result.spending)).toEqual(["instant-at-cut", "instant-before"]);
 	});
 
-	it("uses the active cycle instead of the payment window and caps at cashAsOf", () => {
-		const summary = summaryFixture({
-			cycleStart: "2026-11-01",
-			cycleEnd: "2026-11-19",
-			paymentPeriodStart: "2026-10-31",
-			payoffDate: "2026-11-30",
-			cashAsOf: "2026-11-30",
-		});
+	it("caps recorded activity at cashAsOf without a cycle or payment window", () => {
+		const summary = summaryFixture({ cashAsOf: "2026-11-19" });
 		const result = activity(
 			[
-				transaction("before-cycle", { startDate: "2026-10-31" }),
-				transaction("cycle-start-payment", {
+				transaction("before-payment-window", { startDate: "2026-10-31" }),
+				transaction("cash-payment", {
 					fromId: checking.id,
 					toId: card.id,
 					startDate: "2026-11-01",
 				}),
-				transaction("cycle-end", { startDate: "2026-11-19" }),
-				transaction("next-cycle-in-payment-window", {
-					startDate: "2026-11-20",
-				}),
+				transaction("at-cut", { startDate: "2026-11-19" }),
+				transaction("after-cut", { startDate: "2026-11-20" }),
 			],
 			{ summary },
 		);
-		expect(ids(result.spending)).toEqual(["cycle-end"]);
-		expect(ids(result.cashPayments)).toEqual(["cycle-start-payment"]);
-		expect(result.count).toBe(2);
+		expect(ids(result.spending)).toEqual(["at-cut", "before-payment-window"]);
+		expect(ids(result.cashPayments)).toEqual(["cash-payment"]);
+		expect(result.count).toBe(3);
 
 		const earlierCut = activity(
 			[

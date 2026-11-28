@@ -156,9 +156,9 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 			}
 			assertMoney(t, s.OutstandingBillsTotal, 100)
 
-			// The same debt appears once in the dated cash timing check.
+			// The same debt is reserved once by the near-term cash read.
 			atCut := BuildAtCut(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}, stamp("2026-11-15T12:00:00Z"))
-			assertMoney(t, atCut.PrePaydayBills, 100)
+			assertMoney(t, atCut.SafeToSpend, tc.wantAvail-100)
 			assertMoney(t, atCut.CheckingAvailable, tc.wantAvail)
 		})
 	}

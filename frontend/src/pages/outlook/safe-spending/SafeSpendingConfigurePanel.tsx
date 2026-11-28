@@ -1,24 +1,14 @@
 import { useId } from "react";
 import { AccountToggle } from "../../../components/AccountToggle.tsx";
-import { Badge } from "@/components/ui/badge.tsx";
-import {
-	Field,
-	FieldError,
-	FieldLegend,
-	FieldSet,
-} from "@/components/ui/field.tsx";
-import { Label } from "@/components/ui/label.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { exactMoney } from "../../../domain/format.ts";
+import { FieldLegend, FieldSet } from "@/components/ui/field.tsx";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
-import { TogglePill } from "./TogglePill.tsx";
-import { SAFE_SPENDING_NUMERIC_FIELDS } from "./safeSpendingDraft.ts";
 import type { useSafeSpendingDraft } from "./useSafeSpendingDraft.ts";
 
 /**
  * Configure view over the single draft owned by the detail sheet. The header
  * Save button submits this form through `formId`, so the draft stays in one
- * place across tab switches and discard handling.
+ * place across tab switches and discard handling. Only the owner's account
+ * selections are editable; statement closing days are account settings.
  */
 export function SafeSpendingConfigurePanel({
 	formId,
@@ -31,34 +21,23 @@ export function SafeSpendingConfigurePanel({
 }) {
 	const fieldId = useId();
 	const {
-		numericInputs,
-		dirtyNumericFields,
 		dirtyTrackedIds,
 		dirtySpendingIds,
-		dirtyIncomeIds,
-		dirtyBillIds,
 		saveFailed,
-		setNumericValue,
 		save,
 		selections: {
 			cards,
 			trackedIds,
 			spendableAccounts,
 			spendingIds,
-			incomeCandidates,
-			billCandidates,
-			trackedBillIds,
-			toggleIncomeSource,
-			toggleBill,
 			toggleAccount,
 			toggleSpendingAccount,
 		},
-		draft: { incomeScheduleIds },
 	} = draft;
 	return (
 		<form
 			id={formId}
-			aria-labelledby={`${fieldId}-budget`}
+			aria-label="Evidence settings"
 			className="grid content-start gap-3"
 			onSubmit={(event) => {
 				event.preventDefault();
@@ -66,59 +45,14 @@ export function SafeSpendingConfigurePanel({
 			}}
 		>
 			{saveFailed && (
-				<FieldError>
+				<p role="alert" className="m-0 text-sm text-danger-text">
 					Changes were not saved. Review the values and try again.
-				</FieldError>
+				</p>
 			)}
 			<FieldSet>
-				<FieldLegend
-					id={`${fieldId}-budget`}
-					variant="label"
-					className="sr-only"
-				>
-					Budget settings
+				<FieldLegend id={`${fieldId}-cash`} variant="label">
+					{labels.cashAccounts}
 				</FieldLegend>
-				{SAFE_SPENDING_NUMERIC_FIELDS.map(
-					({ key, label, min, step, ...limits }) => {
-						const id = `${fieldId}-${key}`;
-						const dirty = dirtyNumericFields[key];
-						return (
-							<Field key={key}>
-								<div className="flex items-center justify-between gap-2">
-									<Label htmlFor={id}>{label}</Label>
-									{dirty && (
-										<Badge
-											id={`${id}-unsaved`}
-											variant="outline"
-											className="border-warning-border bg-warning-bg text-warning-text"
-										>
-											Unsaved
-										</Badge>
-									)}
-								</div>
-								<Input
-									id={id}
-									name={key}
-									type="number"
-									min={min}
-									step={step}
-									{...limits}
-									required
-									disabled={disabled}
-									aria-describedby={dirty ? `${id}-unsaved` : undefined}
-									value={numericInputs[key]}
-									onChange={(event) => setNumericValue(key, event.target.value)}
-									className={
-										dirty ? "border-warning-border bg-warning-bg" : undefined
-									}
-								/>
-							</Field>
-						);
-					},
-				)}
-			</FieldSet>
-			<FieldSet>
-				<FieldLegend variant="label">{labels.cashAccounts}</FieldLegend>
 				<div className="flex flex-wrap gap-2">
 					{spendableAccounts.map((account) => (
 						<AccountToggle
@@ -146,68 +80,9 @@ export function SafeSpendingConfigurePanel({
 						/>
 					))}
 				</div>
-			</FieldSet>
-			<FieldSet>
-				<FieldLegend variant="label">Recurring income sources</FieldLegend>
-				<div className="flex flex-wrap gap-2">
-					{incomeCandidates.map((source) => (
-						<TogglePill
-							key={source.id}
-							name={source.name}
-							detail={exactMoney(source.amount)}
-							checked={incomeScheduleIds.includes(source.id)}
-							disabled={disabled}
-							dirty={dirtyIncomeIds.has(source.id)}
-							onToggle={() => toggleIncomeSource(source.id)}
-						/>
-					))}
-					{incomeScheduleIds
-						.filter(
-							(id) => !incomeCandidates.some((source) => source.id === id),
-						)
-						.map((id) => (
-							<TogglePill
-								key={id}
-								name={`Unavailable source (${id})`}
-								detail="Remove selection"
-								checked
-								disabled={disabled}
-								dirty={dirtyIncomeIds.has(id)}
-								onToggle={() => toggleIncomeSource(id)}
-							/>
-						))}
-				</div>
-				{!incomeScheduleIds.length && (
-					<p className="text-sm leading-relaxed text-muted-foreground">
-						Select a recurring income source.
-					</p>
-				)}
-			</FieldSet>
-			<FieldSet>
-				<FieldLegend variant="label">Included bills</FieldLegend>
-				{billCandidates.length ? (
-					<div className="flex flex-wrap gap-2">
-						{billCandidates.map((bill) => (
-							<TogglePill
-								key={bill.id}
-								name={bill.name}
-								detail={
-									bill.amount === null
-										? "Calculated amount"
-										: exactMoney(bill.amount)
-								}
-								checked={trackedBillIds.includes(bill.id)}
-								disabled={disabled}
-								dirty={dirtyBillIds.has(bill.id)}
-								onToggle={() => toggleBill(bill.id)}
-							/>
-						))}
-					</div>
-				) : (
-					<p className="text-sm leading-relaxed text-muted-foreground">
-						No recurring bills found for the selected cash accounts.
-					</p>
-				)}
+				<p className="m-0 text-sm leading-relaxed text-muted-foreground">
+					Card statement closing days are set in account details.
+				</p>
 			</FieldSet>
 		</form>
 	);

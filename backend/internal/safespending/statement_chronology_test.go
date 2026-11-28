@@ -116,13 +116,15 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 			cut := stamp("2026-11-15T12:00:00Z")
 			derived := derivedStatementAt(t, DeriveStatements(model, settings, cut), "card-a", "2026-10-19")
 			summary := BuildAtCut(model, settings, cut)
-			safe := statementAmount(t, summary, "card-a", "closed", "2026-10-19")
+			var safe *float64
+			for _, row := range summary.Statements {
+				if row.AccountID == "card-a" && row.ClosingDate == "2026-10-19" {
+					safe = row.Amount
+				}
+			}
 			if tc.unknown {
 				if derived.Kind != "unknown" || derived.Balance != nil || safe != nil {
 					t.Fatalf("missing in-cycle check invented a balance: derived=%+v safe=%v", derived, safe)
-				}
-				if summary.StatementReserve != nil {
-					t.Fatalf("unknown closed statement produced reserve %v", *summary.StatementReserve)
 				}
 				return
 			}
@@ -131,7 +133,6 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 			}
 			assertMoney(t, derived.Balance, tc.want)
 			assertMoney(t, safe, tc.want)
-			assertMoney(t, summary.StatementReserve, tc.reserve)
 		})
 	}
 }

@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import type { TransferLink } from "@/api/generated/model/transferLink.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import type { TransactionOrder } from "@/domain/transactionSort.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
-import { SafeSpendingCyclePanel } from "./SafeSpendingCyclePanel.tsx";
+import { SafeSpendingEvidencePanel } from "./SafeSpendingEvidencePanel.tsx";
 import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
 
 const queryState = vi.hoisted(() => ({
@@ -95,9 +96,11 @@ function transaction(
 function Panel({
 	rows,
 	onOrder,
+	evidence = summary,
 }: {
 	rows: Transaction[];
 	onOrder: (order: TransactionOrder) => void;
+	evidence?: SafeSpendingSummary;
 }) {
 	const [order, setOrder] = useState<TransactionOrder>("newest");
 	const activity = buildSafeSpendingActivity({
@@ -105,14 +108,14 @@ function Panel({
 		transactions: rows,
 		trackedIds: [card.id],
 		spendingIds: [checking.id],
-		summary,
+		summary: evidence,
 		transferLinks: queryState.links,
 		order,
 	});
 	return (
-		<SafeSpendingCyclePanel
+		<SafeSpendingEvidencePanel
 			activity={activity}
-			summary={summary}
+			summary={evidence}
 			accounts={accounts}
 			transactions={rows}
 			readOnly={false}
@@ -125,9 +128,12 @@ function Panel({
 	);
 }
 
-function renderPanel(rows: Transaction[]) {
+function renderPanel(rows: Transaction[], evidence = summary) {
 	const onOrder = vi.fn();
-	return { ...render(<Panel rows={rows} onOrder={onOrder} />), onOrder };
+	return {
+		...render(<Panel rows={rows} onOrder={onOrder} evidence={evidence} />),
+		onOrder,
+	};
 }
 
 beforeEach(() => {
@@ -135,7 +141,67 @@ beforeEach(() => {
 	queryState.analysisBatches = [];
 });
 
-describe("safe spending transactions panel", () => {
+describe("safe spending evidence panel", () => {
+	it("shows observed cash, obligations and statements without derived amounts", () => {
+		renderPanel(
+			[],
+			summaryFixture({
+				...summary,
+				baselines: [
+					{
+						accountId: checking.id,
+						accountName: "Everyday checking",
+						basis: "available",
+						observedAt: Date.parse("2026-11-15T12:00:00Z") / 1000,
+						postedBalance: 1000,
+						availableBalance: 900,
+						reasons: [],
+						status: "available",
+					},
+				],
+				bills: [
+					{
+						id: "bill",
+						transactionId: null,
+						scheduleId: null,
+						accountId: checking.id,
+						actualDate: null,
+						name: "Synthetic bill",
+						date: "2026-11-20",
+						amount: 40,
+						status: "pending",
+					},
+				],
+				statements: [
+					{
+						accountId: card.id,
+						name: "Test card",
+						closingDate: "2026-11-19",
+						kind: "closed",
+						amount: 125,
+					},
+				],
+			}),
+		);
+		expect(screen.getByText("Everyday checking")).toBeTruthy();
+		expect(screen.getByText("available · Nov 15")).toBeTruthy();
+		expect(screen.getByText("$900.00")).toBeTruthy();
+		expect(screen.getByText("Synthetic bill")).toBeTruthy();
+		expect(screen.getByRole("list", { name: "Bills" }).textContent).toContain(
+			"Pending · Estimated",
+		);
+		expect(
+			screen.getByRole("list", { name: "Card statements" }).textContent,
+		).toContain("Closed statement");
+		for (const text of [
+			"With cash cushion",
+			"Next cycle spending",
+			"Payment progress",
+			"paycheck",
+		])
+			expect(screen.queryByText(text)).toBeNull();
+	});
+
 	it("shows spent and per-card totals, sorted spending, and the recorded transfer section", () => {
 		const { onOrder } = renderPanel([
 			transaction("older-card", {
@@ -158,24 +224,12 @@ describe("safe spending transactions panel", () => {
 		expect(screen.getByText("$75.00")).toBeTruthy();
 		expect(screen.getByText("Test card")).toBeTruthy();
 		expect(screen.getByText("$50.00")).toBeTruthy();
-		expect(
-			screen.getByRole("heading", { name: "Spending this cycle" }),
-		).toBeTruthy();
-		const spendingHeader = screen.getByRole("heading", {
-			name: "Spending this cycle",
-		}).parentElement!.parentElement!;
-		expect(
-			within(spendingHeader).getByRole("button", {
-				name: /^Sort transactions: Newest first/,
-			}),
-		).toBeTruthy();
-		expect(
-			screen.getByRole("heading", { name: "Cash payments this cycle" }),
-		).toBeTruthy();
-		expect(screen.getByText("Recorded amounts · Oct 20 – Nov 19")).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Spending" })).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Cash payments" })).toBeTruthy();
+		expect(screen.getByText("Recorded through Nov 30")).toBeTruthy();
 		expect(screen.getByText("$80.00")).toBeTruthy();
 		const spendingTable = screen.getByRole("table", {
-			name: "Spending this cycle, newest first",
+			name: "Spending, newest first",
 		});
 		expect(
 			within(spendingTable)
@@ -190,7 +244,7 @@ describe("safe spending transactions panel", () => {
 		);
 		expect(onOrder).toHaveBeenCalledWith("oldest");
 		const oldestTable = screen.getByRole("table", {
-			name: "Spending this cycle, oldest first",
+			name: "Spending, oldest first",
 		});
 		expect(
 			within(oldestTable)
@@ -202,16 +256,17 @@ describe("safe spending transactions panel", () => {
 		]);
 	});
 
-	it("renders the exact empty state and a proven zero summary", () => {
+	it("renders exact empty states without inventing amounts", () => {
 		renderPanel([]);
-		expect(screen.getByText("No spending this cycle yet.")).toBeTruthy();
-		expect(screen.getAllByText("$0.00")).toHaveLength(2);
+		expect(screen.getByText("No recorded spending yet.")).toBeTruthy();
 		expect(
-			screen.queryByRole("heading", { name: "Cash payments this cycle" }),
-		).toBeNull();
+			screen.getByText("No cash evidence for the selected accounts."),
+		).toBeTruthy();
+		expect(screen.getByText("No bill details")).toBeTruthy();
+		expect(screen.getByText("No statement details")).toBeTruthy();
 	});
 
-	it("keeps shared badges, signed amounts, transfer peers, batch analysis, and row click-through", () => {
+	it("keeps shared badges, transfer peers, batch analysis, and row click-through", () => {
 		const rows = [
 			transaction("pending", {
 				name: "Pending charge",

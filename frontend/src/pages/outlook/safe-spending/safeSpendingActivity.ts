@@ -13,10 +13,7 @@ import {
 	type TransactionOrder,
 } from "@/domain/transactionSort.ts";
 
-type SummaryWindow = Pick<
-	SafeSpendingSummary,
-	"cycleStart" | "cycleEnd" | "cashAsOf"
->;
+type SummaryWindow = Pick<SafeSpendingSummary, "cashAsOf">;
 
 export interface SafeSpendingActivitySummary {
 	total: number | null;
@@ -116,9 +113,8 @@ function sortRows(
 }
 
 /**
- * Recorded activity for the server-owned active spending cycle. The cycle is
- * reset-day inclusive through the day before the next reset, capped at the full
- * `cashAsOf` UTC day because the summary does not expose an exact instant.
+ * Recorded activity at the server's cash evidence cut. Rows are capped at the
+ * full `cashAsOf` UTC day because the summary does not expose an exact instant.
  * This adapter only selects and groups saved rows for display; it does not
  * recreate allowance, bill, payoff, or threshold calculations.
  */
@@ -149,8 +145,7 @@ export function buildSafeSpendingActivity({
 		linkById.set(link.legB, link);
 	}
 
-	const end =
-		summary.cycleEnd < summary.cashAsOf ? summary.cycleEnd : summary.cashAsOf;
+	const end = summary.cashAsOf;
 	const spendingById = new Map<string, AccountTransaction>();
 	const cashByEdge = new Map<string, AccountTransaction>();
 	const selections = [
@@ -173,7 +168,6 @@ export function buildSafeSpendingActivity({
 				saved.void ||
 				(!saved.enabled && !saved.pending) ||
 				(!saved.pending && row.excluded) ||
-				day < summary.cycleStart ||
 				day > end
 			)
 				continue;
