@@ -247,6 +247,26 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		});
 	});
 
+	it("resets edited fields when switching templates and submits the new amount", async () => {
+		renderScheduleEditor();
+		const user = userEvent.setup();
+		await user.clear(screen.getByLabelText("Dollars each time"));
+		await user.type(screen.getByLabelText("Dollars each time"), "725");
+		await selectOption("What kind of amount?", "Percent of account");
+		expect(
+			(screen.getByLabelText("Percent (0.04 = 4%)") as HTMLInputElement).value,
+		).toBe("0.04");
+
+		await selectOption("What kind of amount?", "Fixed amount");
+		expect(
+			(screen.getByLabelText("Dollars each time") as HTMLInputElement).value,
+		).toBe("500");
+		const body = await submitSchedule("Reset amount", "Checking");
+		expect(body.amount).toMatchObject({
+			config: { expression: "500" },
+		});
+	});
+
 	it("keeps the selected preset across entry rerenders and preset refreshes", async () => {
 		const editor = renderScheduleEditor();
 		await selectOption("What kind of amount?", "Investment growth");

@@ -22,6 +22,7 @@ import { toneToken } from "../../components/texture/texture.ts";
 import {
 	describeLaneTooltip,
 	describeNodeTooltip,
+	type SankeyFlowInput,
 	type SankeyFlowLane,
 	type SankeyFlowNode,
 } from "../../domain/flowDiagram.ts";
@@ -121,8 +122,7 @@ function labelWidth(label: string): number {
  * still resolve in the band middle. A decorative wrapper cannot carry the
  * halo here because Sankey child marks reject post-domain filtering. */
 export function FlowSankey({
-	nodes,
-	lanes,
+	input,
 	height,
 	selectedLaneId,
 	ariaLabel,
@@ -130,8 +130,7 @@ export function FlowSankey({
 	nameOf,
 	onSelectLane,
 }: {
-	nodes: SankeyFlowNode[];
-	lanes: SankeyFlowLane[];
+	input: SankeyFlowInput;
 	height: number;
 	selectedLaneId: string | null;
 	ariaLabel: string;
@@ -139,6 +138,7 @@ export function FlowSankey({
 	nameOf: (id: string) => string;
 	onSelectLane: (laneId: string | null) => void;
 }) {
+	const { nodes, lanes } = input;
 	const labelRoom = labelRoomFor(nodes);
 	const chartMinWidth = Math.max(
 		MIN_CHART_WIDTH,

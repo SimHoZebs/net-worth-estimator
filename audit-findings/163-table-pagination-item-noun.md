@@ -2,7 +2,7 @@
 id: 163
 title: Remove TablePagination's unused itemNoun prop
 scope: ui-ux
-status: needs-review
+status: accepted
 ---
 
 ## Background

@@ -1,7 +1,5 @@
 import { useCallback, useId, useMemo, useState } from "react";
 import { createSchedule } from "@/api/generated/endpoints.ts";
-import { isGroupedDisplay } from "../../domain/accountDisplay.ts";
-import { isLiability } from "../../domain/accountKinds.ts";
 import { visibleAccounts } from "../../domain/model.ts";
 import { todayIso } from "../../domain/format.ts";
 import {
@@ -15,19 +13,14 @@ import { performSave } from "../../state/workspaceWrites.ts";
 import {
 	refreshTransactions,
 	useSchedules,
-	useTransactionCatalog,
 } from "../../state/workspaceResources.ts";
 import { useSavedAccounts, useSavedStartDate } from "../../state/savedState.ts";
-import {
-	toGeneratedAmountResolution,
-	type TransactionAmountResolution,
-} from "../../api/contracts.ts";
+import { toGeneratedAmountResolution } from "../../api/contracts.ts";
 import {
 	scheduleTermsBody,
 	validateScheduleTerms,
 	type ScheduleTerms,
 } from "./transactionBodies.ts";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { EditorDialog } from "./EditorDialog.tsx";
@@ -39,7 +32,11 @@ import {
 } from "./editorFields.tsx";
 import { RecurrenceFields } from "./RecurrenceFields.tsx";
 import { templateFieldsFromAmount } from "./amountDraft.ts";
-import { AmountBuilder } from "./AmountBuilder.tsx";
+import {
+	AmountBuilder,
+	resolveTemplateAmount,
+	type AmountDraft,
+} from "./AmountBuilder.tsx";
 import { useAmountTemplates } from "./amountTemplates.ts";
 import { validateScheduleAmountDraft } from "../../domain/scheduleAmountValidation.ts";
 
@@ -67,68 +64,31 @@ export function AddScheduleDialog({
 	const [name, setName] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const templates = useAmountTemplates();
-	const [amountTemplateId, setAmountTemplateId] = useState("fixed");
+	const [amountDraft, setAmountDraft] = useState<AmountDraft>({
+		templateId: "fixed",
+		fields: {},
+	});
+	const amountTemplateId = amountDraft.templateId;
 	const initialTemplate =
 		templates.find((entry) => entry.id === amountTemplateId) ?? templates[0];
-	const [amount, setAmount] = useState<TransactionAmountResolution | null>(
-		initialTemplate?.amount ?? null,
-	);
-	const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
 	const schedules = useSchedules();
-	const catalog = useTransactionCatalog();
-	const amountAccounts = useMemo(() => {
-		const assetTemplate =
-			amountTemplateId === "account-percent" ||
-			amountTemplateId === "investment-growth";
-		const debtTemplate = amountTemplateId === "owed-balance";
-		const accounts =
-			assetTemplate || debtTemplate
-				? savedAccounts.filter(
-						(account) =>
-							!isGroupedDisplay(account) &&
-							isLiability(account) === debtTemplate,
+	const amount = useMemo(
+		() =>
+			initialTemplate
+				? resolveTemplateAmount(
+						initialTemplate,
+						amountDraft.fields,
+						savedAccounts,
 					)
-				: savedAccounts;
-		return accounts.map((account) => ({
-			id: account.id,
-			name: account.name,
-			kind: account.kind,
-		}));
-	}, [amountTemplateId, savedAccounts]);
-	const amountSchedules = useMemo(
-		() =>
-			(schedules.data?.schedules ?? []).map((schedule) => ({
-				id: schedule.id,
-				name: schedule.name,
-			})),
-		[schedules.data],
-	);
-	const amountTransactions = useMemo(
-		() =>
-			(catalog.data?.items ?? []).map((transaction) => ({
-				id: transaction.id,
-				name: transaction.name,
-			})),
-		[catalog.data],
+				: null,
+		[amountDraft.fields, initialTemplate, savedAccounts],
 	);
 	const amountFields = {
 		...templateFieldsFromAmount(amountTemplateId, initialTemplate?.amount),
-		...amountDrafts,
+		...amountDraft.fields,
 	};
-	const changeAmountTemplate = useCallback(
-		(id: string) => {
-			if (id !== amountTemplateId) setAmountDrafts({});
-			setAmountTemplateId(id);
-			setError(null);
-		},
-		[amountTemplateId],
-	);
-	const changeAmount = useCallback((next: TransactionAmountResolution) => {
-		setAmount(next);
-		setError(null);
-	}, []);
-	const changeAmountFields = useCallback((fields: Record<string, string>) => {
-		setAmountDrafts(fields);
+	const changeAmountDraft = useCallback((next: AmountDraft) => {
+		setAmountDraft(next);
 		setError(null);
 	}, []);
 	const sourceSchedule =
@@ -174,7 +134,7 @@ export function AddScheduleDialog({
 		JSON.stringify(amount) !== JSON.stringify(initialTemplate?.amount);
 	const dirty =
 		name !== "" ||
-		Object.keys(amountDrafts).length > 0 ||
+		Object.keys(amountDraft.fields).length > 0 ||
 		amountChanged ||
 		amountTemplateId !== "fixed" ||
 		annualCap !== "" ||
@@ -286,15 +246,8 @@ export function AddScheduleDialog({
 					</EditorField>
 					<div className="col-span-full">
 						<AmountBuilder
-							accounts={amountAccounts}
-							transactions={amountTransactions}
-							schedules={amountSchedules}
-							templates={templates}
-							initialTemplateId={amountTemplateId}
-							fields={amountDrafts}
-							onFieldsChange={changeAmountFields}
-							onTemplateChange={changeAmountTemplate}
-							onAmountChange={changeAmount}
+							draft={amountDraft}
+							onDraftChange={changeAmountDraft}
 						/>
 						{sourceSchedule && (
 							<div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -326,24 +279,6 @@ export function AddScheduleDialog({
 									Use source timing
 								</Button>
 							</div>
-						)}
-						{amountTemplateId === "schedule-percent" && schedules.isPending && (
-							<p role="status">Loading schedules…</p>
-						)}
-						{amountTemplateId === "schedule-percent" && schedules.isError && (
-							<Alert variant="destructive">
-								<AlertDescription>
-									Schedules could not be loaded.{" "}
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() => void schedules.refetch()}
-									>
-										Retry
-									</Button>
-								</AlertDescription>
-							</Alert>
 						)}
 					</div>
 					<div className="col-span-full">

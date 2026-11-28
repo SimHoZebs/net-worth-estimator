@@ -68,15 +68,10 @@ function WorkspaceNavLink({
 	);
 }
 
-export function WorkspaceSidebar({
-	page,
-	pending = false,
-}: {
-	page: Page | null;
-	pending?: boolean;
-}) {
+export function WorkspaceSidebar({ page }: { page: Page | null }) {
 	// Saved data subscribes here so navigation never waits on props.
-	const status = useServerStatus().data;
+	const statusQuery = useServerStatus();
+	const status = statusQuery.data;
 	// The inbox badge reflects persisted unread state; a failed load hides
 	// the badge instead of blocking navigation.
 	const unreadCount = useInboxUnreadCount().data ?? 0;
@@ -171,7 +166,7 @@ export function WorkspaceSidebar({
 				</SidebarMenu>
 				<ThemeToggle />
 				<div className="px-2 pt-1 pb-2 text-xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
-					{pending ? (
+					{statusQuery.isPending ? (
 						<Skeleton className="h-3 w-28" />
 					) : (
 						<LastSync status={status ?? null} />

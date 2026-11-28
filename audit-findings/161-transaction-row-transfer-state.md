@@ -2,7 +2,7 @@
 id: 161
 title: Group TransactionRow's transfer display state
 scope: ui-ux
-status: needs-review
+status: accepted
 ---
 
 ## Background

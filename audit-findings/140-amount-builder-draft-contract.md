@@ -2,7 +2,7 @@
 id: 140
 title: Give AmountBuilder one controlled draft contract
 scope: ui-ux
-status: needs-review
+status: accepted
 ---
 
 ## Background

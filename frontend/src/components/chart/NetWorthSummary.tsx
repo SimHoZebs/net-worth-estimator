@@ -1,5 +1,6 @@
 import type { BackendCheckpoint } from "../../api/contracts.ts";
 import type { ReactNode } from "react";
+import { useCheckpoints } from "../../state/workspaceResources.ts";
 import {
 	dateLabel,
 	isoDateFromEpochSeconds,
@@ -9,6 +10,8 @@ import { netWorthChangeSinceFirstSync } from "../../domain/netWorthChange.ts";
 import type { Projection } from "../../domain/result.ts";
 import { CardAction, CardHeader } from "@/components/ui/card.tsx";
 
+const EMPTY_CHECKPOINTS: readonly BackendCheckpoint[] = [];
+
 const changePercent = new Intl.NumberFormat("en-US", {
 	style: "percent",
 	maximumFractionDigits: 1,
@@ -17,13 +20,12 @@ const changePercent = new Intl.NumberFormat("en-US", {
 
 export function NetWorthSummary({
 	projection,
-	checkpoints,
 	actions,
 }: {
 	projection: Projection;
-	checkpoints: readonly BackendCheckpoint[];
 	actions?: ReactNode;
 }) {
+	const checkpoints = useCheckpoints().data?.checkpoints ?? EMPTY_CHECKPOINTS;
 	const change = netWorthChangeSinceFirstSync(projection, checkpoints);
 	const asOf = checkpoints
 		.map((checkpoint) => isoDateFromEpochSeconds(checkpoint.observedAt))

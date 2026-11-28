@@ -2,7 +2,7 @@
 id: 157
 title: Pass FlowSankey its SankeyFlowInput directly
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

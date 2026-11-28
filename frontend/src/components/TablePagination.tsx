@@ -10,7 +10,6 @@ export function TablePagination({
 	pageCount,
 	total,
 	pageSize,
-	itemNoun = "transactions",
 	onPage,
 	topBorder = false,
 	className,
@@ -19,7 +18,6 @@ export function TablePagination({
 	pageCount: number;
 	total: number;
 	pageSize: number;
-	itemNoun?: string;
 	onPage: (next: number) => void;
 	topBorder?: boolean;
 	className?: string;
@@ -38,8 +36,8 @@ export function TablePagination({
 		>
 			<span className="text-xs text-muted-foreground" role="status">
 				{total === 0
-					? `No ${itemNoun}`
-					: `Showing ${currentPage * pageSize + 1}–${Math.min((currentPage + 1) * pageSize, total)} of ${total} ${itemNoun}`}
+					? "No transactions"
+					: `Showing ${currentPage * pageSize + 1}–${Math.min((currentPage + 1) * pageSize, total)} of ${total} transactions`}
 			</span>
 			<div className="flex items-center gap-3 max-sm:gap-1">
 				<Button

@@ -74,29 +74,29 @@ const categoryIcons: Record<TransactionCategoryKey, LucideIcon> = {
  */
 export function TransactionCategory({
 	transactionId,
-	category,
-	source,
 	readOnly,
 }: {
 	transactionId: string;
-	category: string | null | undefined;
-	source: string | null | undefined;
 	readOnly?: boolean;
 }) {
 	const [draft, setDraft] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
-	// Follow the saved rows after a save so the control reflects the server
-	// result without copying props into state through an effect.
-	const saved = useSavedTransactions()?.find((row) => row.id === transactionId);
-	const currentCategory = saved ? saved.category : category;
-	const currentSource = saved ? saved.categorySource : source;
-	const normalizedSource = transactionCategorySourceOf(currentSource);
-	const selected = draft ?? currentCategory ?? "";
-	const selectedLabel = transactionCategoryLabel(selected) ?? "Not categorized";
+	const savedTransactions = useSavedTransactions();
+	const loading = savedTransactions === null;
+	const saved = savedTransactions?.find((row) => row.id === transactionId);
+	const unavailable = !loading && !saved;
+	const normalizedSource = transactionCategorySourceOf(saved?.categorySource);
+	const selected = draft ?? saved?.category ?? "";
+	const selectedLabel = loading
+		? "Loading category…"
+		: unavailable
+			? "Category unavailable"
+			: (transactionCategoryLabel(selected) ?? "Not categorized");
 	const sourceLabel = normalizedSource
 		? transactionCategorySourceLabel(normalizedSource)
 		: null;
-	const canReset = normalizedSource === "user";
+	const canReset = !loading && !unavailable && normalizedSource === "user";
+	const disabled = readOnly || saving || loading || unavailable;
 	const id = useId();
 	const labelId = `${id}-label`;
 	const triggerId = `${id}-trigger`;
@@ -104,7 +104,7 @@ export function TransactionCategory({
 	const sourceId = `${id}-source`;
 
 	const save = async (next: string | null) => {
-		if (saving) return;
+		if (saving || loading || !saved) return;
 		setSaving(true);
 		await performSave({
 			call: () => categorizeTransaction(transactionId, { category: next }),
@@ -131,7 +131,7 @@ export function TransactionCategory({
 			<div className="flex min-w-0 flex-col items-start gap-2">
 				<Select
 					value={selected}
-					disabled={readOnly || saving}
+					disabled={disabled}
 					onValueChange={(next) => {
 						setDraft(next);
 						void save(next);
@@ -142,7 +142,7 @@ export function TransactionCategory({
 						aria-labelledby={[labelId, valueId, sourceLabel ? sourceId : ""]
 							.filter(Boolean)
 							.join(" ")}
-						aria-busy={saving}
+						aria-busy={saving || loading}
 						className={`${transactionDetailControlStyles} w-full min-w-0`}
 					>
 						<span id={valueId} className="min-w-0 flex-1">
@@ -185,7 +185,7 @@ export function TransactionCategory({
 						type="button"
 						variant="link"
 						size="sm"
-						disabled={readOnly || saving}
+						disabled={disabled}
 						onClick={() => void save(null)}
 						className="shrink-0"
 					>

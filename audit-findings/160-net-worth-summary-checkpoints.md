@@ -2,7 +2,7 @@
 id: 160
 title: Move NetWorthSummary's checkpoint query into NetWorthSummary
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

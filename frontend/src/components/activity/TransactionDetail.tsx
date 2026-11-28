@@ -130,7 +130,6 @@ import { TransactionAnalysisPanel } from "../analysis/TransactionAnalysis.tsx";
 import { TransferLinkSection } from "./TransferLinkSection.tsx";
 import { AppliedStatementPayment } from "./AppliedStatementPayment.tsx";
 import { useStatementPaymentReview } from "./useStatementPaymentReview.ts";
-import { scheduleHistoryTransactions } from "../../domain/scheduleHistory.ts";
 import { ScheduleHistory } from "./ScheduleHistory.tsx";
 import { TransactionSharing } from "./TransactionSharing.tsx";
 import {
@@ -154,6 +153,7 @@ type AccountRef = Pick<
 >;
 
 const EMPTY_SETTLE_CANDIDATES: SettleCandidateRow[] = [];
+const EMPTY_TRANSACTIONS: Transaction[] = [];
 
 function accountFor(
 	accounts: AccountRef[],
@@ -530,7 +530,6 @@ export function TransactionDetail({
 	transaction,
 	savedTransaction,
 	accounts,
-	transactions,
 	readOnly,
 	claimScheduleName,
 	shortfallLabel,
@@ -539,11 +538,6 @@ export function TransactionDetail({
 	transaction: AccountTransaction;
 	savedTransaction: Transaction;
 	accounts: AccountRef[];
-	/**
-	 * Rows the entry point had at hand; the detail prefers the canonical
-	 * saved list and uses these only while it loads (and in fixtures).
-	 */
-	transactions?: Transaction[];
 	readOnly?: boolean;
 	claimScheduleName?: string | null;
 	shortfallLabel?: string;
@@ -595,30 +589,21 @@ export function TransactionDetail({
 		locked: !canEdit,
 		onDone: onClose,
 	});
-	// Claim options and name lookups use the canonical saved list, so the
-	// detail never depends on which rows the entry point happened to pass.
-	// The prop (or the row itself) covers loading and test fixtures.
+	// Claim targets and related-rule lookups use only canonical saved rows.
+	// Dependent controls stay gated until both row sources have loaded.
 	const savedTransactions = useSavedTransactions();
+	const canonicalTransactions = savedTransactions ?? EMPTY_TRANSACTIONS;
+	const transactionsLoaded = savedTransactions !== null && savedRules !== null;
 	// Claim targets and void candidates span both row kinds; rules arrive
 	// from their own endpoint and are mapped to the shared display shape.
 	const allTransactions = useMemo(() => {
 		const rows = [
-			...(savedTransactions ?? transactions ?? [savedTransaction]),
+			...canonicalTransactions,
 			...(savedRules ?? []).map(scheduleToDisplay),
 		];
 		const byId = new Map(rows.map((row) => [row.id, row]));
 		return [...byId.values()];
-	}, [savedTransactions, transactions, savedTransaction, savedRules]);
-	const scheduleHistory = useMemo(
-		() =>
-			savedTransaction.kind === "schedule"
-				? scheduleHistoryTransactions({
-						scheduleId: savedTransaction.id,
-						transactions: allTransactions,
-					})
-				: [],
-		[allTransactions, savedTransaction.kind, savedTransaction.id],
-	);
+	}, [canonicalTransactions, savedRules]);
 	// Claim candidates come from the server occurrence list for the selected
 	// schedule, closest to the day the transaction actually happened first.
 	// The row's own saved claim always stays listed.
@@ -1285,6 +1270,7 @@ export function TransactionDetail({
 						<MoreOptions
 							savedTransaction={savedTransaction}
 							transactions={allTransactions}
+							transactionsLoaded={transactionsLoaded}
 							draft={edit.draft}
 							updateDraft={edit.updateDraft}
 							locked={!canEdit}
@@ -1292,16 +1278,21 @@ export function TransactionDetail({
 							occurrenceOptions={occurrenceOptions}
 							staleClaimName={linkedScheduleName}
 						/>
-						{savedTransaction.kind === "schedule" && (
-							<ScheduleHistory
-								transactions={scheduleHistory}
-								allTransactions={allTransactions}
-								accounts={fullAccounts}
-								startDate={savedTransaction.startDate}
-								onSelect={setHistorySelection}
-								readOnly={Boolean(readOnly)}
-							/>
-						)}
+						{savedTransaction.kind === "schedule" &&
+							(savedTransactions === null ? (
+								<p role="status" className="mt-4 text-sm text-muted-foreground">
+									Loading recorded transactions…
+								</p>
+							) : (
+								<ScheduleHistory
+									scheduleId={savedTransaction.id}
+									allTransactions={canonicalTransactions}
+									accounts={fullAccounts}
+									startDate={savedTransaction.startDate}
+									onSelect={setHistorySelection}
+									readOnly={Boolean(readOnly)}
+								/>
+							))}
 						{saveError && <FieldError>{saveError}</FieldError>}
 						{edit.saving && (
 							<p className="mt-2 text-xs text-muted-foreground" role="status">
@@ -1322,7 +1313,6 @@ export function TransactionDetail({
 					{once && (
 						<div id={`${edit.formId}-receipts`} className="scroll-mt-4">
 							<ReceiptPanel
-								transactionId={savedTransaction.id}
 								transaction={savedTransaction}
 								readOnly={Boolean(readOnly ?? savedTransaction.readOnly)}
 							/>
@@ -1476,7 +1466,6 @@ export function TransactionDetail({
 					})}
 					savedTransaction={historySelection}
 					accounts={accounts}
-					transactions={allTransactions}
 					readOnly={readOnly}
 					onClose={() => setHistorySelection(null)}
 				/>

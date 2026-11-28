@@ -2,7 +2,7 @@
 id: 158
 title: Keep flow date-window state in one controlled contract
 scope: ui-ux
-status: needs-review
+status: accepted
 ---
 
 ## Background

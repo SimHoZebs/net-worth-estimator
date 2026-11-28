@@ -38,7 +38,7 @@ import { recurrenceFromScheduleLike } from "../../domain/recurrence.ts";
 import { useUserReadOnly } from "../../state/useUserScope.ts";
 import { useSavedAccounts, useSavedStartDate } from "../../state/savedState.ts";
 import { useRouter } from "@tanstack/react-router";
-import { useWorkspaceOverlays } from "../../workspace/useWorkspaceOverlays.ts";
+import { useWorkspaceOverlayActions } from "../../workspace/useWorkspaceOverlayActions.ts";
 import { AccountsPanel } from "./AccountsPanel.tsx";
 import { TransactionsPanel } from "./TransactionsPanel.tsx";
 import { consumeAccountSearchFocus } from "./accountSearchFocus.ts";
@@ -56,7 +56,7 @@ type ScheduleFilter = "all" | "recurring";
 const TRANSACTIONS_PAGE_SIZE = 10;
 
 export function AccountSections({ view }: { view: AccountSectionView }) {
-	const overlays = useWorkspaceOverlays();
+	const overlays = useWorkspaceOverlayActions();
 	const router = useRouter();
 	const onEdit = overlays.openEditor;
 	const onAccount = (id: string) =>

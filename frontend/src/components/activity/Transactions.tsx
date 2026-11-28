@@ -23,7 +23,10 @@ import { TransactionTable } from "./TransactionTable.tsx";
 import { TablePagination } from "../TablePagination.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { TransactionAnalysisProvider } from "../analysis/TransactionAnalysis.tsx";
-import { useTransferPeers } from "./useTransferPeers.ts";
+import {
+	transactionTransferState,
+	useTransferPeers,
+} from "./useTransferPeers.ts";
 
 const PAGE_SIZE = 10;
 export function Transactions({
@@ -179,14 +182,10 @@ export function Transactions({
 									savedTransaction={
 										savedState.get(transaction.transactionId) ?? null
 									}
-									transferPeer={
-										transferState.peersById.get(transaction.transactionId) ??
-										null
-									}
-									hasTransferLink={transferState.linkedIds.has(
+									transfer={transactionTransferState(
+										transferState,
 										transaction.transactionId,
 									)}
-									transferLinksLoaded={transferState.loaded}
 									onEdit={() => {
 										const savedTransaction = savedState.get(
 											transaction.transactionId,
@@ -209,7 +208,6 @@ export function Transactions({
 							transaction={selected.transaction}
 							savedTransaction={selected.savedTransaction}
 							accounts={accounts}
-							transactions={rows}
 							readOnly={readOnly}
 							claimScheduleName={
 								selected.savedTransaction.claimScheduleId

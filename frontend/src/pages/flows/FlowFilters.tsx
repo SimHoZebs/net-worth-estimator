@@ -16,11 +16,10 @@ import {
 } from "@/components/ui/select.tsx";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group.tsx";
 import type { MovementFilter } from "../../domain/flowDiagram.ts";
+import type { FlowWindow } from "../../domain/flowWindow.ts";
 import { FlowDateRangePicker } from "./FlowDateRangePicker.tsx";
 
 export interface FlowFilterState {
-	startDate: string;
-	endDate: string;
 	movement: MovementFilter;
 	accountId: string | null;
 }
@@ -29,12 +28,16 @@ export interface FlowFilterState {
  * and movement re-render client-side with window totals unchanged. */
 export function FlowFilters({
 	graph,
+	window,
 	filters,
-	onChange,
+	onWindowChange,
+	onFiltersChange,
 }: {
 	graph: FlowGraph | null;
+	window: FlowWindow;
 	filters: FlowFilterState;
-	onChange: (change: Partial<FlowFilterState>) => void;
+	onWindowChange: (window: FlowWindow) => void;
+	onFiltersChange: (change: Partial<FlowFilterState>) => void;
 }) {
 	const id = useId();
 	const accounts = (graph?.nodes ?? [])
@@ -47,11 +50,7 @@ export function FlowFilters({
 	for (const account of accounts) accountItems[account.id] = account.name;
 	return (
 		<div className="flex flex-col gap-3">
-			<FlowDateRangePicker
-				startDate={filters.startDate}
-				endDate={filters.endDate}
-				onApply={(range) => onChange({ ...range })}
-			/>
+			<FlowDateRangePicker value={window} onApply={onWindowChange} />
 			<div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
 				<Field>
 					<FieldLabel htmlFor={`${id}-account`}>Account</FieldLabel>
@@ -59,7 +58,7 @@ export function FlowFilters({
 						value={filters.accountId ?? "all"}
 						items={accountItems}
 						onValueChange={(value) =>
-							onChange({
+							onFiltersChange({
 								accountId: value === "all" ? null : value,
 							})
 						}
@@ -82,7 +81,7 @@ export function FlowFilters({
 					<RadioGroup
 						value={filters.movement}
 						onValueChange={(value) =>
-							onChange({ movement: value as MovementFilter })
+							onFiltersChange({ movement: value as MovementFilter })
 						}
 					>
 						{[

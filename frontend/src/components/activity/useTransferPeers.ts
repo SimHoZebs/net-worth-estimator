@@ -13,6 +13,24 @@ export interface TransferListState {
 	loaded: boolean;
 }
 
+export type TransactionTransferState =
+	| { loaded: false }
+	| { loaded: true; peer: TransferPeerSummary | null; linked: boolean };
+
+/** Project one row from the owning list's batched transfer lookup. */
+export function transactionTransferState(
+	state: TransferListState,
+	transactionId: string,
+): TransactionTransferState {
+	return state.loaded
+		? {
+				loaded: true,
+				peer: state.peersById.get(transactionId) ?? null,
+				linked: state.linkedIds.has(transactionId),
+			}
+		: { loaded: false };
+}
+
 /** Resolve transfer display state once from the shared cached link query. */
 export function useTransferPeers(
 	transactions: Transaction[],

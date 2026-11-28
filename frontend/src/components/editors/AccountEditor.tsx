@@ -34,6 +34,23 @@ import { LoanEditor } from "./LoanEditor.tsx";
 import { OrdinaryAccountEditor } from "./OrdinaryAccountEditor.tsx";
 import { isGroupedDisplay } from "../../domain/accountDisplay.ts";
 
+/** State owned by the active detail form, reported through one contract. */
+export type AccountDetailState = {
+	dirty: boolean;
+	saving: boolean;
+	loading: boolean;
+};
+
+export type AccountDetailEditorProps = {
+	item: Account | null;
+	onSaved: () => void;
+	formId: string;
+	name: string;
+	enabled: boolean;
+	detailState: AccountDetailState;
+	onDetailStateChange: (state: AccountDetailState) => void;
+};
+
 /** One stable dialog and identity section; account type owns the detail fields. */
 export function AccountEditor(props: {
 	item: Account | null;
@@ -48,11 +65,12 @@ export function AccountEditor(props: {
 	const [type, setType] = useState<Account["kind"] | "loan">(initialType);
 	const [name, setName] = useState(item?.name ?? "");
 	const [enabled, setEnabled] = useState(item?.enabled ?? true);
-	const [saving, setSaving] = useState(false);
 	const [typeError, setTypeError] = useState<string | null>(null);
-	const [detailDirty, setDetailDirty] = useState(false);
-	// The detail form owns the exact save guards; the dialog footer mirrors them.
-	const [saveDisabled, setSaveDisabled] = useState(true);
+	const [detailState, setDetailState] = useState<AccountDetailState>({
+		dirty: false,
+		saving: false,
+		loading: initialType === "loan",
+	});
 	const formId = useId();
 	const enabledId = useId();
 	const nameId = useId();
@@ -61,10 +79,10 @@ export function AccountEditor(props: {
 		name !== (item?.name ?? "") ||
 		enabled !== (item?.enabled ?? true) ||
 		(!readOnly && type !== initialType);
-	const guard = useDiscardGuard({
-		dirty: identityDirty || detailDirty,
-		busy: saving,
-	});
+	const dirty = identityDirty || detailState.dirty;
+	const saveDisabled =
+		readOnly || detailState.saving || detailState.loading || !dirty;
+	const guard = useDiscardGuard({ dirty, busy: detailState.saving });
 
 	// The kind selector stays available on synced accounts: kind is a
 	// user-configured label, and changing it here persists immediately
@@ -73,7 +91,12 @@ export function AccountEditor(props: {
 	// refused with the same message instead of written.
 	const changeType = (next: Account["kind"] | "loan") => {
 		setTypeError(null);
-		if (next !== type) setDetailDirty(false);
+		if (next !== type)
+			setDetailState({
+				dirty: false,
+				saving: false,
+				loading: next === "loan",
+			});
 		if (!item || !readOnly || next === "loan" || type === "loan") {
 			setType(next);
 			return;
@@ -153,7 +176,7 @@ export function AccountEditor(props: {
 									changeType(next as Account["kind"] | "loan");
 								}
 							}}
-							disabled={isGroupedDisplay(item) || saving}
+							disabled={isGroupedDisplay(item) || detailState.saving}
 						>
 							<SelectTrigger id={`${formId}-kind`} className="min-w-0 flex-1">
 								<span className="flex min-w-0 flex-1 items-center gap-2">
@@ -183,7 +206,7 @@ export function AccountEditor(props: {
 					</Field>
 					{typeError ? <FieldError>{typeError}</FieldError> : null}
 					<fieldset
-						disabled={readOnly || saving}
+						disabled={readOnly || detailState.saving}
 						className="m-0 mb-5 grid grid-cols-2 gap-5 border-0 p-0 max-sm:grid-cols-1"
 					>
 						<legend className="sr-only">Account</legend>
@@ -200,7 +223,7 @@ export function AccountEditor(props: {
 								placeholder={
 									type === "loan" ? "e.g. Sallie Mae" : "e.g. Savings account"
 								}
-								disabled={readOnly || saving}
+								disabled={readOnly || detailState.saving}
 							/>
 						</Field>
 						<EditorCheckbox
@@ -208,7 +231,7 @@ export function AccountEditor(props: {
 							label="Include in net worth and projections"
 							checked={enabled}
 							onChange={setEnabled}
-							disabled={readOnly || saving}
+							disabled={readOnly || detailState.saving}
 						/>
 					</fieldset>
 					{type === "loan" ? (
@@ -218,9 +241,8 @@ export function AccountEditor(props: {
 							formId={formId}
 							name={name}
 							enabled={enabled}
-							onDirtyChange={setDetailDirty}
-							onSavingChange={setSaving}
-							onSaveDisabledChange={setSaveDisabled}
+							detailState={detailState}
+							onDetailStateChange={setDetailState}
 						/>
 					) : (
 						<OrdinaryAccountEditor
@@ -230,10 +252,8 @@ export function AccountEditor(props: {
 							name={name}
 							kind={type}
 							enabled={enabled}
-							dirtyOutside={identityDirty}
-							onDirtyChange={setDetailDirty}
-							onSavingChange={setSaving}
-							onSaveDisabledChange={setSaveDisabled}
+							detailState={detailState}
+							onDetailStateChange={setDetailState}
 						/>
 					)}
 				</DialogBody>
@@ -246,7 +266,11 @@ export function AccountEditor(props: {
 						Cancel
 					</Button>
 					<Button type="submit" form={formId} disabled={saveDisabled}>
-						{saving ? "Saving…" : item ? "Save account" : "Add account"}
+						{detailState.saving
+							? "Saving…"
+							: item
+								? "Save account"
+								: "Add account"}
 					</Button>
 				</DialogFooter>
 				<DiscardConfirm

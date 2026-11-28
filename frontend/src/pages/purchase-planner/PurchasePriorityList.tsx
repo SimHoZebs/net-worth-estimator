@@ -28,11 +28,17 @@ export function PurchasePriorityList({
 					<PurchaseRow
 						key={item.purchase.id}
 						item={item}
-						locked={locked}
 						onInspect={onInspect}
-						onMove={onMove}
-						canMoveUp={index > 0}
-						canMoveDown={index < items.length - 1}
+						reorder={
+							onMove
+								? {
+										onMove,
+										canMoveUp: index > 0,
+										canMoveDown: index < items.length - 1,
+										locked,
+									}
+								: undefined
+						}
 					/>
 				))}
 			</ol>

@@ -2,11 +2,7 @@ import type { EditorTarget } from "../domain/accountEdits.ts";
 import { scheduleTransaction } from "../domain/accountActivity.ts";
 import { todayIso } from "../domain/format.ts";
 import type { Transaction } from "../domain/model.ts";
-import {
-	useSavedAccounts,
-	useSavedStartDate,
-	useSavedTransactions,
-} from "../state/savedState.ts";
+import { useSavedAccounts, useSavedStartDate } from "../state/savedState.ts";
 import { useUserReadOnly } from "../state/useUserScope.ts";
 import { TransactionDetail } from "./activity/TransactionDetail.tsx";
 import { AccountEditor } from "./editors/AccountEditor.tsx";
@@ -25,11 +21,9 @@ function ExistingTransactionDetail({
 	onClose: () => void;
 }) {
 	const accounts = useSavedAccounts();
-	const transactions = useSavedTransactions();
 	const startDate = useSavedStartDate();
 	const readOnly = useUserReadOnly();
 	const accountList = accounts ?? [];
-	const savedState = transactions ?? [item];
 	return (
 		<TransactionDetail
 			key={item.id}
@@ -40,7 +34,6 @@ function ExistingTransactionDetail({
 			})}
 			savedTransaction={item}
 			accounts={accountList}
-			transactions={savedState}
 			readOnly={readOnly}
 			onClose={onClose}
 		/>

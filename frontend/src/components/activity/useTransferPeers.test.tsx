@@ -4,7 +4,10 @@ import type { TransferLink } from "../../api/generated/model/transferLink.ts";
 import type { Transaction } from "../../domain/model.ts";
 import { financialModelFixture } from "../../mocks/financialModel.ts";
 import { useTransferLinks } from "../../state/analyses.ts";
-import { useTransferPeers } from "./useTransferPeers.ts";
+import {
+	transactionTransferState,
+	useTransferPeers,
+} from "./useTransferPeers.ts";
 
 const linkState = vi.hoisted(() => ({
 	data: undefined as { links: TransferLink[] } | undefined,
@@ -80,6 +83,52 @@ describe("useTransferPeers", () => {
 			peerId: "missing",
 			peerName: null,
 			accountName: null,
+		});
+	});
+});
+
+describe("transactionTransferState", () => {
+	it("keeps each row's peer and link on the loaded snapshot", () => {
+		const state = {
+			peersById: new Map([
+				[
+					"payment",
+					{
+						peerId: "card-leg",
+						peerName: "Card payment",
+						accountName: "Savings",
+					},
+				],
+			]),
+			linkedIds: new Set(["payment", "card-leg"]),
+			loaded: true,
+		};
+		expect(transactionTransferState(state, "payment")).toEqual({
+			loaded: true,
+			peer: {
+				peerId: "card-leg",
+				peerName: "Card payment",
+				accountName: "Savings",
+			},
+			linked: true,
+		});
+		expect(transactionTransferState(state, "card-leg")).toEqual({
+			loaded: true,
+			peer: null,
+			linked: true,
+		});
+	});
+
+	it("discards stale peer and link data while links load", () => {
+		const state = {
+			peersById: new Map([
+				["payment", { peerId: "stale", peerName: null, accountName: null }],
+			]),
+			linkedIds: new Set(["payment"]),
+			loaded: false,
+		};
+		expect(transactionTransferState(state, "payment")).toEqual({
+			loaded: false,
 		});
 	});
 });

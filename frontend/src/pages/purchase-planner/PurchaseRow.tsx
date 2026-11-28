@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { cn } from "@/lib/utils.ts";
 import { money } from "../../domain/format.ts";
 import type { PlannedPurchase } from "../../domain/model.ts";
-import type { PurchaseViewItem } from "./purchase.types.ts";
+import type { PurchaseReorder, PurchaseViewItem } from "./purchase.types.ts";
 import { PurchaseStatus } from "./PurchaseStatus.tsx";
 
 /**
@@ -14,19 +14,13 @@ import { PurchaseStatus } from "./PurchaseStatus.tsx";
 export function PurchaseRow({
 	item,
 	onInspect,
-	onMove,
-	canMoveUp = false,
-	canMoveDown = false,
-	locked = false,
+	reorder,
 }: {
 	item: PurchaseViewItem;
 	onInspect: (purchase: PlannedPurchase) => void;
-	onMove?: (purchase: PlannedPurchase, direction: -1 | 1) => void;
-	canMoveUp?: boolean;
-	canMoveDown?: boolean;
-	locked?: boolean;
+	reorder?: PurchaseReorder;
 }) {
-	const disabledMove = locked || item.purchase.readOnly;
+	const disabledMove = reorder?.locked || item.purchase.readOnly;
 	return (
 		<li
 			className="group/purchase grid grid-cols-[--spacing(8)_minmax(0,1fr)_auto_auto] items-center gap-4 border-b border-border py-5 @max-xl/wish-list:grid-cols-[--spacing(6)_minmax(0,1fr)_auto] @max-xl/wish-list:gap-3"
@@ -62,7 +56,7 @@ export function PurchaseRow({
 					{!item.purchase.enabled && " · Excluded"}
 				</span>
 			</div>
-			{onMove ? (
+			{reorder ? (
 				<div className="flex flex-wrap gap-1 @max-xl/wish-list:col-[2/-1]">
 					<Button
 						type="button"
@@ -70,8 +64,8 @@ export function PurchaseRow({
 						size="icon"
 						title={`Move ${item.purchase.name} up`}
 						aria-label={`Move ${item.purchase.name} up`}
-						disabled={disabledMove || !canMoveUp}
-						onClick={() => onMove(item.purchase, -1)}
+						disabled={disabledMove || !reorder.canMoveUp}
+						onClick={() => reorder.onMove(item.purchase, -1)}
 						className={cn(
 							"min-h-8 min-w-8 max-sm:min-h-9 max-sm:min-w-9 [@media(pointer:coarse)]:min-h-12 [@media(pointer:coarse)]:min-w-12",
 						)}
@@ -84,8 +78,8 @@ export function PurchaseRow({
 						size="icon"
 						title={`Move ${item.purchase.name} down`}
 						aria-label={`Move ${item.purchase.name} down`}
-						disabled={disabledMove || !canMoveDown}
-						onClick={() => onMove(item.purchase, 1)}
+						disabled={disabledMove || !reorder.canMoveDown}
+						onClick={() => reorder.onMove(item.purchase, 1)}
 						className={cn(
 							"min-h-8 min-w-8 max-sm:min-h-9 max-sm:min-w-9 [@media(pointer:coarse)]:min-h-12 [@media(pointer:coarse)]:min-w-12",
 						)}

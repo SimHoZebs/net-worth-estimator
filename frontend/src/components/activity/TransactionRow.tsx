@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { TransactionItemRow } from "./TransactionItem.tsx";
 import { useTransactionBNPL } from "../analysis/TransactionAnalysis.tsx";
-import type { TransferPeerSummary } from "./TransferLinkSection.tsx";
+import type { TransactionTransferState } from "./useTransferPeers.ts";
 import { findingLabel } from "../../domain/analysisFindings.ts";
 import { transactionAmountStyles } from "./activityStyles.ts";
 import { cn } from "@/lib/utils.ts";
@@ -27,28 +27,26 @@ export function TransactionRow({
 	shortfall,
 	onRemove,
 	removing,
-	transferPeer,
-	hasTransferLink,
-	transferLinksLoaded,
+	transfer,
 }: {
 	transaction: AccountTransaction;
 	savedTransaction: Transaction | null;
 	onEdit: (savedTransaction: Transaction) => void;
 	shortfallLabel?: string;
-	divider?: { tone: "warning" | "danger"; label: string };
+	divider?: { tone: "warning" | "danger"; label?: string };
 	shortfall?: boolean;
 	/** Direct removal that keeps the row click-through intact. */
 	onRemove?: () => void;
 	removing?: boolean;
 	/** Transfer display state resolved once by the owning list. */
-	transferPeer: TransferPeerSummary | null;
-	hasTransferLink: boolean;
-	transferLinksLoaded: boolean;
+	transfer: TransactionTransferState;
 }) {
-	const linkedName =
-		transferPeer?.accountName ?? transferPeer?.peerName ?? null;
+	const linkedName = transfer.loaded
+		? (transfer.peer?.accountName ?? transfer.peer?.peerName ?? null)
+		: null;
 	const isTransfer =
-		Boolean(transferPeer || hasTransferLink) || transaction.flow === "transfer";
+		Boolean(transfer.loaded && (transfer.peer || transfer.linked)) ||
+		transaction.flow === "transfer";
 	const DirectionIcon = isTransfer
 		? ArrowRightLeft
 		: transaction.direction === "in"
@@ -56,7 +54,7 @@ export function TransactionRow({
 			: ArrowUpRight;
 	const directionIcon = <DirectionIcon size={16} aria-hidden="true" />;
 	const showBusinessLogo =
-		transferLinksLoaded &&
+		transfer.loaded &&
 		!isTransfer &&
 		savedTransaction?.kind === "transaction" &&
 		Boolean(savedTransaction.recognizedBusinessKey);
@@ -109,8 +107,7 @@ export function TransactionRow({
 			}
 			tone={tone}
 			title={transaction.name}
-			divider={divider?.tone}
-			dividerLabel={divider?.label}
+			divider={divider}
 			shortfall={transaction.shortfall > 0.01 && shortfall}
 			slots={{
 				subtitle: labelCounterparty && (
@@ -189,7 +186,7 @@ export function TransactionRow({
 					)}
 				</>
 			}
-			actionLabel={`${action} ${transaction.name} on ${dateLabel(transaction.date, true)}${labelCounterparty ? `; ${transaction.direction === "in" ? "money in from" : "money out to"} ${labelCounterparty}` : ""}${transaction.shortfall > 0.01 ? "; shortfall" : ""}${divider ? `; ${divider.label}` : ""}${transaction.void ? "; did not post" : transaction.pending ? "; pending" : transaction.excluded ? "; excluded from account" : ""}${analysisBadge && finding ? `; ${findingLabel(finding)}` : ""}`}
+			actionLabel={`${action} ${transaction.name} on ${dateLabel(transaction.date, true)}${labelCounterparty ? `; ${transaction.direction === "in" ? "money in from" : "money out to"} ${labelCounterparty}` : ""}${transaction.shortfall > 0.01 ? "; shortfall" : ""}${divider?.label ? `; ${divider.label}` : ""}${transaction.void ? "; did not post" : transaction.pending ? "; pending" : transaction.excluded ? "; excluded from account" : ""}${analysisBadge && finding ? `; ${findingLabel(finding)}` : ""}`}
 			onSelect={() => {
 				if (savedTransaction) onEdit(savedTransaction);
 			}}

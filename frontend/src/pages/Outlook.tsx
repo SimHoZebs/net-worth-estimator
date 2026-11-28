@@ -12,6 +12,7 @@ import {
 import { useSavedAccounts } from "../state/savedState.ts";
 import { useAccountBalances } from "../state/workspaceResources.ts";
 import { useUserReadOnly } from "../state/useUserScope.ts";
+import { useWorkspaceOverlayActions } from "../workspace/useWorkspaceOverlayActions.ts";
 import { useWorkspaceOverlays } from "../workspace/useWorkspaceOverlays.ts";
 import { PinnedEvaluations } from "./outlook/PinnedEvaluations.tsx";
 import { SafeSpendingPreview } from "./outlook/safe-spending/SafeSpendingPreview.tsx";
@@ -26,6 +27,22 @@ export function Outlook() {
 	);
 }
 
+function SafeSpendingPreviewPanel() {
+	const overlays = useWorkspaceOverlays();
+	return (
+		<div className="min-w-0">
+			<SafeSpendingPreview
+				detail={overlays.safeSpendingDetail}
+				onDetail={(tab) => {
+					if (tab) overlays.openSafeSpendingDetail(tab);
+					else overlays.closeSafeSpendingDetail();
+				}}
+				onTabChange={overlays.switchSafeSpendingTab}
+			/>
+		</div>
+	);
+}
+
 function OutlookContent() {
 	// Overlay actions subscribe where they are used. Saved rows arrive
 	// through the row hooks; null means not loaded yet, [] means loaded
@@ -35,7 +52,7 @@ function OutlookContent() {
 	// whole page on all three row sources would mount their hooks in a second
 	// wave after data arrives, and every "always" refetch policy would then
 	// duplicate the first request.
-	const overlays = useWorkspaceOverlays();
+	const overlays = useWorkspaceOverlayActions();
 	const accounts = useSavedAccounts();
 	const balances = useAccountBalances();
 	const writeBlocked = useUserReadOnly();
@@ -86,16 +103,7 @@ function OutlookContent() {
 			<div className="grid grid-cols-1 gap-6 @3xl/outlook:grid-cols-2">
 				{/* Each card owns its cell so sibling alerts, status text, and
 				    the portaled detail sheet never become grid items. */}
-				<div className="min-w-0">
-					<SafeSpendingPreview
-						detail={overlays.safeSpendingDetail}
-						onDetail={(tab) => {
-							if (tab) overlays.openSafeSpendingDetail(tab);
-							else overlays.closeSafeSpendingDetail();
-						}}
-						onTabChange={overlays.switchSafeSpendingTab}
-					/>
-				</div>
+				<SafeSpendingPreviewPanel />
 				<div className="min-w-0">
 					<ProjectionChart
 						onEvidence={() => overlays.openEvidence({ kind: "position" })}

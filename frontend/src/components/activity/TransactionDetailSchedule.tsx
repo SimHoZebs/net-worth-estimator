@@ -231,6 +231,7 @@ export function ClaimFields({
 export function MoreOptions({
 	savedTransaction,
 	transactions,
+	transactionsLoaded,
 	draft,
 	updateDraft,
 	locked,
@@ -240,6 +241,7 @@ export function MoreOptions({
 }: {
 	savedTransaction: Transaction;
 	transactions: Transaction[];
+	transactionsLoaded: boolean;
 	draft: TransactionDraft;
 	updateDraft: (patch: Partial<TransactionDraft>, field: EditField) => void;
 	locked: boolean;
@@ -252,7 +254,8 @@ export function MoreOptions({
 	const claimSchedules = transactions.filter(
 		(item) => item.kind === "schedule" && item.id !== savedTransaction.id,
 	);
-	const claimEditable = !locked || canClaimOccurrence(savedTransaction);
+	const claimEditable =
+		transactionsLoaded && (!locked || canClaimOccurrence(savedTransaction));
 	const schedule = savedTransaction.kind === "schedule";
 	return (
 		<section
@@ -262,8 +265,6 @@ export function MoreOptions({
 			{!schedule && (
 				<TransactionCategory
 					transactionId={savedTransaction.id}
-					category={savedTransaction.category}
-					source={savedTransaction.categorySource}
 					readOnly={categoryReadOnly}
 				/>
 			)}

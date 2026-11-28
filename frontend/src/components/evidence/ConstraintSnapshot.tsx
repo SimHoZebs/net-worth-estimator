@@ -8,7 +8,10 @@ import { TransactionDetail } from "../activity/TransactionDetail.tsx";
 import { transactionSelectionKey } from "../entrySelection.ts";
 import { TransactionRow } from "../activity/TransactionRow.tsx";
 import { TransactionTable } from "../activity/TransactionTable.tsx";
-import { useTransferPeers } from "../activity/useTransferPeers.ts";
+import {
+	transactionTransferState,
+	useTransferPeers,
+} from "../activity/useTransferPeers.ts";
 
 // The failure month as the shared transaction table: real TransactionRow
 // entries with the failing savedTransaction riding inline, its Shortfall badge
@@ -66,13 +69,10 @@ export function ConstraintSnapshot({
 						key={transaction.id}
 						transaction={transaction}
 						savedTransaction={savedTransaction}
-						transferPeer={
-							transferState.peersById.get(transaction.transactionId) ?? null
-						}
-						hasTransferLink={transferState.linkedIds.has(
+						transfer={transactionTransferState(
+							transferState,
 							transaction.transactionId,
 						)}
-						transferLinksLoaded={transferState.loaded}
 						onEdit={() => setSelectedId(transactionSelectionKey(transaction))}
 						shortfallLabel={failing ? `Shortfall ${money(gap)}` : undefined}
 					/>
@@ -88,7 +88,6 @@ export function ConstraintSnapshot({
 					transaction={selected.transaction}
 					savedTransaction={selectedSavedTransaction}
 					accounts={accounts}
-					transactions={transactions}
 					readOnly={readOnly}
 					shortfallLabel={
 						selected.failing ? `Shortfall ${money(gap)}` : undefined

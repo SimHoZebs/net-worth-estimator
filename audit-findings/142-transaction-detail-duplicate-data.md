@@ -2,7 +2,7 @@
 id: 142
 title: Remove TransactionDetail's duplicate transaction fallback
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

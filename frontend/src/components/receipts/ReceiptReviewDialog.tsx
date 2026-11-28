@@ -34,8 +34,14 @@ import { cn } from "@/lib/utils.ts";
 import { ReceiptItems } from "./ReceiptItems.tsx";
 import { ReceiptPreview } from "./ReceiptPreview.tsx";
 import { ReceiptExtractionEvidence } from "./ReceiptExtractionEvidence.tsx";
-import { ReceiptExtractionAction } from "./ReceiptExtractionAction.tsx";
-import { ReceiptImageActions } from "./ReceiptImageActions.tsx";
+import {
+	ReceiptExtractionAction,
+	type ReceiptExtractionStatus,
+} from "./ReceiptExtractionAction.tsx";
+import {
+	ReceiptImageActions,
+	type ReceiptImageMutationState,
+} from "./ReceiptImageActions.tsx";
 
 function ReceiptField({
 	id,
@@ -145,6 +151,21 @@ function ReceiptEditor({
 		actions.remove.isPending ||
 		actions.replace.isPending;
 	const extracting = receipt.status === "extracting";
+	const imageMutation: ReceiptImageMutationState = actions.replace.isPending
+		? "replace"
+		: actions.remove.isPending
+			? "delete"
+			: actions.extract.isPending || actions.review.isPending
+				? "other"
+				: "idle";
+	const extractionStatus: ReceiptExtractionStatus =
+		actions.extract.isPending || extracting
+			? "extracting"
+			: !extractionAvailable
+				? "unavailable"
+				: receipt.status === "ready" && receipt.extraction
+					? "complete"
+					: "ready";
 	const fieldPrefix = useId();
 	const guard = useDiscardGuard({ dirty, busy });
 	const update = (patch: Partial<ReceiptDraft>) => {
@@ -252,9 +273,7 @@ function ReceiptEditor({
 							<ReceiptImageActions
 								revision={receipt.revision}
 								readOnly={readOnly}
-								busy={busy}
-								replacing={actions.replace.isPending}
-								deleting={actions.remove.isPending}
+								mutationState={imageMutation}
 								onReplace={async (image, revision) => {
 									await actions.replace.mutateAsync({
 										id: receipt.id,
@@ -277,11 +296,7 @@ function ReceiptEditor({
 					<div className="flex min-w-0 flex-col gap-5">
 						{!readOnly && (
 							<ReceiptExtractionAction
-								available={extractionAvailable}
-								pending={actions.extract.isPending || extracting}
-								complete={
-									receipt.status === "ready" && Boolean(receipt.extraction)
-								}
+								status={extractionStatus}
 								disabled={busy || dirty}
 								onExtract={() => {
 									setError(null);

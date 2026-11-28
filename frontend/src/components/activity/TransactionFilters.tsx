@@ -21,58 +21,50 @@ const sources = ["all", "historical", "projected"] as const;
 const directions = ["all", "in", "out", "transfer"] as const;
 const periods = ["all", "30-days", "12-months"] as const;
 
-const sourceLabels: Record<string, string> = {
-	all: "All transactions",
-	historical: "Historical",
-	projected: "Projected",
-};
+type FilterOption = { value: string; label: string };
 
-const directionLabels: Record<string, string> = {
-	all: "All types",
-	in: "Money in",
-	out: "Money out",
-	transfer: "Transfers",
-};
+const directionOptions: readonly FilterOption[] = [
+	{ value: "all", label: "All types" },
+	{ value: "in", label: "Money in" },
+	{ value: "out", label: "Money out" },
+	{ value: "transfer", label: "Transfers" },
+];
 
-const periodLabels: Record<string, string> = {
-	all: "All dates",
-	"30-days": "Next 30 days",
-	"12-months": "Next 12 months",
-};
+const periodOptions: readonly FilterOption[] = [
+	{ value: "all", label: "All dates" },
+	{ value: "30-days", label: "Next 30 days" },
+	{ value: "12-months", label: "Next 12 months" },
+];
 
 function FilterSelect({
 	id,
 	label,
 	value,
 	options,
-	labels,
-	optionLabels,
 	onPick,
 }: {
 	id: string;
 	label: string;
 	value: string;
-	options: readonly string[];
-	labels?: Record<string, string>;
-	optionLabels?: (value: string) => string;
+	options: readonly FilterOption[];
 	onPick: (value: string) => void;
 }) {
 	const handleChange = (next: string | null) => {
 		if (next !== null) onPick(next);
 	};
+	const selectedLabel =
+		options.find((option) => option.value === value)?.label ?? value;
 	return (
 		<Field className="min-w-0">
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			<Select value={value} onValueChange={handleChange}>
 				<SelectTrigger id={id} aria-label={label} className="w-full">
-					<SelectValue>
-						{labels?.[value] ?? optionLabels?.(value) ?? value}
-					</SelectValue>
+					<SelectValue>{selectedLabel}</SelectValue>
 				</SelectTrigger>
 				<SelectContent>
 					{options.map((option) => (
-						<SelectItem key={option} value={option}>
-							{labels?.[option] ?? optionLabels?.(option) ?? option}
+						<SelectItem key={option.value} value={option.value}>
+							{option.label}
 						</SelectItem>
 					))}
 				</SelectContent>
@@ -96,6 +88,17 @@ export function TransactionFilters({
 }) {
 	const id = useId();
 	const searchId = `${id}-search`;
+	const sourceOptions: readonly FilterOption[] = [
+		{ value: "all", label: "All transactions" },
+		{
+			value: "historical",
+			label: `Historical (${recordedCount})`,
+		},
+		{
+			value: "projected",
+			label: `Projected (${totalCount - recordedCount})`,
+		},
+	];
 	return (
 		<>
 			<div className="flex items-center justify-between gap-4 max-sm:flex-wrap max-sm:gap-2">
@@ -132,14 +135,7 @@ export function TransactionFilters({
 					id={`${id}-source`}
 					label="Activity"
 					value={filters.source}
-					options={sources}
-					optionLabels={(value) =>
-						value === "historical"
-							? `Historical (${recordedCount})`
-							: value === "projected"
-								? `Projected (${totalCount - recordedCount})`
-								: (sourceLabels[value] ?? value)
-					}
+					options={sourceOptions}
 					onPick={(value) => {
 						const source = parseUnion(value, sources);
 						if (source) onChange({ source });
@@ -149,8 +145,7 @@ export function TransactionFilters({
 					id={`${id}-direction`}
 					label="Direction"
 					value={filters.direction}
-					options={directions}
-					labels={directionLabels}
+					options={directionOptions}
 					onPick={(value) => {
 						const direction = parseUnion(value, directions);
 						if (direction) onChange({ direction });
@@ -160,8 +155,7 @@ export function TransactionFilters({
 					id={`${id}-period`}
 					label="Dates"
 					value={filters.period}
-					options={periods}
-					labels={periodLabels}
+					options={periodOptions}
 					onPick={(value) => {
 						const period = parseUnion(value, periods);
 						if (period) onChange({ period });

@@ -27,33 +27,34 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog.tsx";
 import { cn } from "@/lib/utils.ts";
+import { useSavedStartDate } from "@/state/savedState.ts";
 
 export function SafeSpendingEvidence({
-	startDate,
 	projection,
 	onClose,
 }: {
-	startDate: string;
 	projection: Projection;
 	onClose: () => void;
 }) {
-	const { end, events } = upcomingTransactions({
-		startDate,
-		projection,
-	});
+	const startDate = useSavedStartDate();
 	const [order, setOrder] = useState<TransactionOrder>(
 		DEFAULT_TRANSACTION_ORDER,
+	);
+	const window = useMemo(
+		() => (startDate ? upcomingTransactions({ startDate, projection }) : null),
+		[startDate, projection],
 	);
 	const ordered = useMemo(
 		() =>
 			sortTransactionsByDate({
-				items: events,
+				items: window?.events ?? [],
 				getDate: (event) => event.date,
 				getId: (event) => event.transactionId,
 				order,
 			}),
-		[events, order],
+		[window, order],
 	);
+	if (!startDate || !window) return null;
 	return (
 		<Dialog
 			open
@@ -64,7 +65,7 @@ export function SafeSpendingEvidence({
 			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
 				<DialogHeader>
 					<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-						{`${dateLabel(startDate, true)} to ${dateLabel(end, true)}`}
+						{`${dateLabel(startDate, true)} to ${dateLabel(window.end, true)}`}
 					</p>
 					<DialogTitle>The next 30 days</DialogTitle>
 				</DialogHeader>
@@ -118,7 +119,9 @@ export function SafeSpendingEvidence({
 						))}
 					</TableBody>
 				</Table>
-				{!events.length && <p>No transactions scheduled in this period.</p>}
+				{!window.events.length && (
+					<p>No transactions scheduled in this period.</p>
+				)}
 				<Alert
 					role="note"
 					className={cn(

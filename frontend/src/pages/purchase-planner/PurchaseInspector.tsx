@@ -25,7 +25,7 @@ export function PurchaseInspector({
 	onEdit?: () => void;
 	onRemove?: () => void;
 }) {
-	const { purchase, timing, outcome } = item;
+	const { purchase, outcome } = item;
 	const canEdit = !locked && !purchase.readOnly;
 	return (
 		<Dialog
@@ -58,7 +58,7 @@ export function PurchaseInspector({
 						<dd className="text-right font-medium">Automatically deferred</dd>
 						<dt className="text-muted-foreground">Earliest allowed</dt>
 						<dd className="text-right font-medium">
-							{dateLabel(timing.earliestDate, true)}
+							{dateLabel(purchase.startDate, true)}
 						</dd>
 						{outcome.kind === "scheduled" && (
 							<>

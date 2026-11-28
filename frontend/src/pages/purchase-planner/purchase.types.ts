@@ -1,10 +1,5 @@
 import type { PlannedPurchase } from "../../domain/model.ts";
 
-/** The earliest date the engine may schedule the purchase. */
-export type PurchaseTiming = {
-	earliestDate: string;
-};
-
 /** These are UI facts, not rules computed in React. The engine is authoritative. */
 export type PurchaseOutcome =
 	| { kind: "scheduled"; date: string }
@@ -16,8 +11,18 @@ export interface PurchaseViewItem {
 	purchase: PlannedPurchase;
 	priority: number;
 	accountName: string;
-	timing: PurchaseTiming;
 	outcome: PurchaseOutcome;
+}
+
+export type PurchasePlannerData =
+	| { status: "loading" }
+	| { status: "ready"; items: PurchaseViewItem[]; forecastEnd: string };
+
+export interface PurchaseReorder {
+	onMove: (purchase: PlannedPurchase, direction: -1 | 1) => void;
+	canMoveUp: boolean;
+	canMoveDown: boolean;
+	locked?: boolean;
 }
 
 export interface PurchasePlannerActions {

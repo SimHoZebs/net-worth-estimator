@@ -26,11 +26,11 @@ import {
 } from "@/state/workspaceResources.ts";
 import { EvaluationCard } from "@/pages/evaluations/EvaluationCard.tsx";
 import { OtherEvaluationCard } from "@/pages/evaluations/OtherEvaluationCard.tsx";
-import { useWorkspaceOverlays } from "@/workspace/useWorkspaceOverlays.ts";
+import { useWorkspaceOverlayActions } from "@/workspace/useWorkspaceOverlayActions.ts";
 import { DEFAULT_PROJECTION_YEARS } from "@/state/useRemoteProjection.ts";
 
 export function EvaluationsPage() {
-	const overlays = useWorkspaceOverlays();
+	const overlays = useWorkspaceOverlayActions();
 	const onEdit = (evaluation: Evaluation | null) =>
 		overlays.openEditor({ kind: "evaluation", item: evaluation });
 	// The grid subscribes to its own queries. Saved-row gates would hide

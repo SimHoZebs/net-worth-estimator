@@ -2,7 +2,7 @@
 id: 152
 title: Derive TransactionCategory's category and source from the canonical row
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

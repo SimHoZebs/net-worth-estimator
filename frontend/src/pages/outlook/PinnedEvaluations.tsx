@@ -5,11 +5,6 @@ import { EvaluationCard } from "@/pages/evaluations/EvaluationCard.tsx";
 import { OtherEvaluationCard } from "@/pages/evaluations/OtherEvaluationCard.tsx";
 import { usePinnedEvaluations } from "@/state/pinnedEvaluations.ts";
 import { useOutlookProjection } from "./useOutlookProjection.ts";
-import {
-	useSavedAccounts,
-	useSavedStartDate,
-	useSavedTransactions,
-} from "@/state/savedState.ts";
 import { useServerStatus } from "@/state/workspaceResources.ts";
 
 type PinnedItem =
@@ -20,9 +15,6 @@ export function PinnedEvaluations() {
 	const headingId = useId();
 	// The card subscribes to its own queries; TanStack caches share the
 	// Outlook forecast instead of receiving it as props.
-	const accounts = useSavedAccounts();
-	const transactions = useSavedTransactions();
-	const startDate = useSavedStartDate();
 	const {
 		ids: pinnedIds,
 		toggle: togglePin,
@@ -34,7 +26,6 @@ export function PinnedEvaluations() {
 	const onPinChange = (id: string) => {
 		void togglePin(id);
 	};
-	if (!accounts || !transactions || !startDate) return null;
 	// Only persisted pins select Outlook cards. Missing and unknown IDs never
 	// create implicit or fallback evaluations.
 	if (pending || !pinnedIds?.length || !projection) return null;

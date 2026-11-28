@@ -85,7 +85,7 @@ export function ServerApp({ invalidLink = false }: { invalidLink?: boolean }) {
 		<>
 			{guest && <GuestFrame />}
 			<WorkspaceLayout
-				navigation={<WorkspaceSidebar page={page} pending={status.isPending} />}
+				navigation={<WorkspaceSidebar page={page} />}
 				header={<WorkspaceTopbar page={currentPage} />}
 			>
 				{!recovery && !blocked && (

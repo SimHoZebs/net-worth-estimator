@@ -2,7 +2,7 @@
 id: 144
 title: Remove PinnedEvaluations' redundant saved-row loading gate
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

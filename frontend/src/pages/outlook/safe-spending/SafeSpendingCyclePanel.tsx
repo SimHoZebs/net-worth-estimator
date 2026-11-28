@@ -108,7 +108,6 @@ export function SafeSpendingCyclePanel({
 						transaction={selected.transaction}
 						savedTransaction={selected.savedTransaction}
 						accounts={accounts}
-						transactions={transactions}
 						readOnly={readOnly}
 						claimScheduleName={
 							selected.savedTransaction.claimScheduleId

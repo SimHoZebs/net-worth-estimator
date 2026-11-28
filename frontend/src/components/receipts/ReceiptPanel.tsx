@@ -22,18 +22,16 @@ import {
 import { ReceiptReviewDialog } from "./ReceiptReviewDialog.tsx";
 
 export function ReceiptPanel({
-	transactionId,
 	transaction,
 	readOnly,
 }: {
-	transactionId: string;
 	transaction: Transaction;
 	readOnly: boolean;
 }) {
 	const scope = useUserScope();
 	const status = useServerStatus({ enabled: false });
-	const collection = useReceipts(transactionId, true);
-	const actions = useReceiptActions(transactionId);
+	const collection = useReceipts(transaction.id, true);
+	const actions = useReceiptActions(transaction.id);
 	const camera = useRef<HTMLInputElement>(null);
 	const upload = useRef<HTMLInputElement>(null);
 	const [selection, setSelection] = useState<{

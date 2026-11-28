@@ -18,6 +18,7 @@ import {
 import { money } from "../../domain/format.ts";
 import type {
 	PurchasePlannerActions,
+	PurchasePlannerData,
 	PurchaseViewItem,
 } from "./purchase.types.ts";
 import { PurchaseInspector } from "./PurchaseInspector.tsx";
@@ -25,18 +26,16 @@ import { PurchasePriorityList } from "./PurchasePriorityList.tsx";
 import { PurchaseScheduleView } from "./PurchaseScheduleView.tsx";
 
 export function PurchasePlanner({
-	items,
-	forecastEnd,
+	data,
 	locked = false,
-	loading = false,
 	...actions
 }: {
-	items: PurchaseViewItem[];
-	forecastEnd: string;
+	data: PurchasePlannerData;
 	locked?: boolean;
-	loading?: boolean;
 } & PurchasePlannerActions) {
 	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const { items, forecastEnd } =
+		data.status === "ready" ? data : { items: [], forecastEnd: "" };
 	const selected =
 		items.find((item) => item.purchase.id === selectedId) ?? null;
 	const included = items.filter((item) => item.purchase.enabled);
@@ -74,7 +73,7 @@ export function PurchasePlanner({
 					</Button>
 				)}
 			</div>
-			{loading ? (
+			{data.status === "loading" ? (
 				<div
 					className="space-y-5"
 					aria-label="Loading planned purchases"

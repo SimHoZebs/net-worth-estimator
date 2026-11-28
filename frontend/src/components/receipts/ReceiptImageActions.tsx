@@ -13,20 +13,27 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx";
 
+export type ReceiptImageMutationState = "idle" | "replace" | "delete" | "other";
+
+const mutationLabels: Record<
+	Exclude<ReceiptImageMutationState, "idle">,
+	string
+> = {
+	replace: "Replacing receipt…",
+	delete: "Deleting receipt…",
+	other: "Updating receipt…",
+};
+
 export function ReceiptImageActions({
 	revision,
 	readOnly,
-	busy,
-	replacing,
-	deleting,
+	mutationState,
 	onReplace,
 	onDelete,
 }: {
 	revision: number;
 	readOnly: boolean;
-	busy: boolean;
-	replacing: boolean;
-	deleting: boolean;
+	mutationState: ReceiptImageMutationState;
 	onReplace: (image: File, revision: number) => Promise<void>;
 	onDelete: () => Promise<void>;
 }) {
@@ -37,6 +44,9 @@ export function ReceiptImageActions({
 		| null
 	>(null);
 	const [error, setError] = useState<string | null>(null);
+	const busy = mutationState !== "idle";
+	const pendingLabel =
+		mutationState === "idle" ? null : mutationLabels[mutationState];
 	const select = (event: ChangeEvent<HTMLInputElement>) => {
 		const image = event.target.files?.[0];
 		event.target.value = "";
@@ -50,7 +60,6 @@ export function ReceiptImageActions({
 			<Button
 				variant="secondary"
 				size="sm"
-
 				disabled={busy}
 				onClick={() => picker.current?.click()}
 			>
@@ -71,7 +80,6 @@ export function ReceiptImageActions({
 			<Button
 				variant="destructive"
 				size="sm"
-
 				disabled={busy}
 				onClick={() => {
 					setError(null);
@@ -113,8 +121,7 @@ export function ReceiptImageActions({
 							</AlertDialogCancel>
 							<AlertDialogAction
 								variant="destructive"
-								disabled={busy || replacing || deleting}
-
+								disabled={busy}
 								onClick={() => {
 									if (busy) return;
 									const operation =
@@ -132,13 +139,10 @@ export function ReceiptImageActions({
 										);
 								}}
 							>
-								{busy || replacing || deleting
-									? replacing
-										? "Replacing receipt…"
-										: "Deleting receipt…"
-									: prompt.kind === "replace"
+								{pendingLabel ??
+									(prompt.kind === "replace"
 										? "Replace receipt"
-										: "Delete receipt"}
+										: "Delete receipt")}
 							</AlertDialogAction>
 						</AlertDialogFooter>
 					</AlertDialogContent>

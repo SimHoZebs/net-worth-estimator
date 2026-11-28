@@ -2,7 +2,7 @@
 id: 150
 title: Replace ReceiptImageActions' mutation booleans with one mutation state
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

@@ -1,5 +1,5 @@
 import { LockKeyhole } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { createAccount, updateAccount } from "@/api/generated/endpoints.ts";
 import type { Account } from "../../domain/model.ts";
 import { performSave } from "../../state/workspaceWrites.ts";
@@ -8,6 +8,23 @@ import { parseDisplayNumber } from "./formValues.ts";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { FieldError } from "@/components/ui/field.tsx";
 import { MoneyField } from "./editorFields.tsx";
+import type { AccountDetailEditorProps } from "./AccountEditor.tsx";
+
+function ordinaryDetailDirty(
+	item: Account | null,
+	balance: string,
+	minBalance: string,
+	maxBalance: string,
+): boolean {
+	return (
+		balance !== String(item?.balance ?? 0) ||
+		minBalance !== String(item?.minBalance ?? 0) ||
+		maxBalance !==
+			(item?.maxBalance === null || item?.maxBalance === undefined
+				? ""
+				: String(item.maxBalance))
+	);
+}
 
 /** Row-first account editor. Saves straight to the server; no draft involved. */
 export function OrdinaryAccountEditor({
@@ -17,22 +34,9 @@ export function OrdinaryAccountEditor({
 	name,
 	kind,
 	enabled,
-	dirtyOutside = false,
-	onDirtyChange,
-	onSavingChange,
-	onSaveDisabledChange,
-}: {
-	item: Account | null;
-	onSaved: () => void;
-	formId: string;
-	name: string;
-	kind: Account["kind"];
-	enabled: boolean;
-	dirtyOutside?: boolean;
-	onDirtyChange?: (dirty: boolean) => void;
-	onSavingChange: (saving: boolean) => void;
-	onSaveDisabledChange?: (disabled: boolean) => void;
-}) {
+	detailState,
+	onDetailStateChange,
+}: AccountDetailEditorProps & { kind: Account["kind"] }) {
 	const [balance, setBalance] = useState(String(item?.balance ?? 0));
 	const [minBalance, setMinBalance] = useState(String(item?.minBalance ?? 0));
 	const [maxBalance, setMaxBalance] = useState(
@@ -40,36 +44,32 @@ export function OrdinaryAccountEditor({
 			? ""
 			: String(item.maxBalance),
 	);
-	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const balanceId = useId();
 	const minBalanceId = useId();
 	const maxBalanceId = useId();
 
-	const ownDirty =
-		name !== (item?.name ?? "") ||
-		kind !== (item?.kind ?? "cash") ||
-		enabled !== (item?.enabled ?? true) ||
-		balance !== String(item?.balance ?? 0) ||
-		minBalance !== String(item?.minBalance ?? 0) ||
-		maxBalance !==
-			(item?.maxBalance === null || item?.maxBalance === undefined
-				? ""
-				: String(item.maxBalance));
-	const dirty = ownDirty || dirtyOutside;
-
 	const readOnly = item?.readOnly ?? false;
-	const locked = readOnly || saving;
-	useEffect(() => {
-		onDirtyChange?.(ownDirty);
-	}, [ownDirty, onDirtyChange]);
-	useEffect(() => {
-		onSaveDisabledChange?.(locked || !dirty);
-	}, [locked, dirty, onSaveDisabledChange]);
+	const locked = readOnly || detailState.saving;
+	const reportDirty = (
+		nextBalance: string,
+		nextMinBalance: string,
+		nextMaxBalance: string,
+	) => {
+		onDetailStateChange({
+			...detailState,
+			dirty: ordinaryDetailDirty(
+				item,
+				nextBalance,
+				nextMinBalance,
+				nextMaxBalance,
+			),
+		});
+	};
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
-		if (readOnly || saving) return;
+		if (readOnly || detailState.saving) return;
 		const trimmedName = name.trim();
 		if (!trimmedName) {
 			setError("Give the account a name.");
@@ -80,8 +80,7 @@ export function OrdinaryAccountEditor({
 			setError("Enter debt as a negative balance.");
 			return;
 		}
-		setSaving(true);
-		onSavingChange(true);
+		onDetailStateChange({ ...detailState, saving: true });
 		setError(null);
 		const body = {
 			name: trimmedName,
@@ -125,8 +124,7 @@ export function OrdinaryAccountEditor({
 					refresh: refreshAccounts,
 					failureMessage: "The account could not be saved.",
 				});
-		setSaving(false);
-		onSavingChange(false);
+		onDetailStateChange({ ...detailState, saving: false });
 		if (ok) onSaved();
 		else
 			setError(
@@ -161,7 +159,11 @@ export function OrdinaryAccountEditor({
 						max="10000000000"
 						step="0.01"
 						value={balance}
-						onChange={(event) => setBalance(event.target.value)}
+						onChange={(event) => {
+							const next = event.target.value;
+							setBalance(next);
+							reportDirty(next, minBalance, maxBalance);
+						}}
 						disabled={locked}
 					/>
 					<MoneyField
@@ -172,7 +174,11 @@ export function OrdinaryAccountEditor({
 						max="10000000000"
 						step="0.01"
 						value={minBalance}
-						onChange={(event) => setMinBalance(event.target.value)}
+						onChange={(event) => {
+							const next = event.target.value;
+							setMinBalance(next);
+							reportDirty(balance, next, maxBalance);
+						}}
 						disabled={locked}
 					/>
 					<MoneyField
@@ -182,7 +188,11 @@ export function OrdinaryAccountEditor({
 						max="10000000000"
 						step="0.01"
 						value={maxBalance}
-						onChange={(event) => setMaxBalance(event.target.value)}
+						onChange={(event) => {
+							const next = event.target.value;
+							setMaxBalance(next);
+							reportDirty(balance, minBalance, next);
+						}}
 						placeholder="No ceiling"
 						disabled={locked}
 					/>

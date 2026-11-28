@@ -2,7 +2,7 @@
 id: 143
 title: Replace mirrored account-editor state callbacks with one detail-state contract
 scope: ui-ux
-status: needs-review
+status: accepted
 ---
 
 ## Background

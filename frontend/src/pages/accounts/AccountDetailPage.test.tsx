@@ -1,30 +1,61 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account } from "../../domain/model.ts";
 import { financialModelFixture } from "../../mocks/financialModel.ts";
-import { AccountDetailView } from "./AccountDetailPage.tsx";
+import { AccountDetailPage, AccountDetailView } from "./AccountDetailPage.tsx";
 
-const accountEditMock = vi.hoisted(() => vi.fn());
+const {
+	accountEditMock,
+	projectionMock,
+	schedulesMock,
+	readOnlyMock,
+	savedRows,
+	navigateMock,
+	focusSearchMock,
+	transactionsRenderMock,
+	openEditorMock,
+} = vi.hoisted(() => ({
+	accountEditMock: vi.fn(),
+	projectionMock: vi.fn(),
+	schedulesMock: vi.fn(),
+	readOnlyMock: vi.fn(),
+	savedRows: {
+		accounts: vi.fn(),
+		transactions: vi.fn(),
+		startDate: vi.fn(),
+	},
+	navigateMock: vi.fn(),
+	focusSearchMock: vi.fn(),
+	transactionsRenderMock: vi.fn(),
+	openEditorMock: vi.fn(),
+}));
 
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({
+		children,
+		to,
+		...props
+	}: {
+		children: ReactNode;
+		to: string;
+		[key: string]: unknown;
+	}) => (
+		<a href={to} {...props}>
+			{children}
+		</a>
+	),
+	useRouter: () => ({ navigate: navigateMock }),
+}));
 vi.mock("../../components/activity/useAccountEdit.ts", () => ({
 	useAccountEdit: accountEditMock,
 }));
 vi.mock("../../state/useRemoteProjection.ts", () => ({
 	DEFAULT_PROJECTION_YEARS: 10,
-	useRemoteProjection: () => ({
-		base: null,
-		loading: false,
-		baseError: null,
-		retryProjection: vi.fn(),
-	}),
+	useRemoteProjection: projectionMock,
 }));
 vi.mock("../../state/workspaceResources.ts", () => ({
-	useSchedules: () => ({
-		data: { schedules: [] },
-		isPending: false,
-		isError: false,
-		refetch: vi.fn(),
-	}),
+	useSchedules: schedulesMock,
 }));
 vi.mock("../../state/cardKindSuggestion.ts", () => ({
 	useCardKindSuggestion: () => ({
@@ -34,21 +65,23 @@ vi.mock("../../state/cardKindSuggestion.ts", () => ({
 	}),
 }));
 vi.mock("../../state/useUserScope.ts", () => ({
-	useUserReadOnly: () => false,
+	useUserReadOnly: readOnlyMock,
 }));
 vi.mock("../../state/savedState.ts", () => ({
-	useSavedAccounts: vi.fn(),
-	useSavedStartDate: vi.fn(),
-	useSavedTransactions: vi.fn(),
+	useSavedAccounts: savedRows.accounts,
+	useSavedTransactions: savedRows.transactions,
+	useSavedStartDate: savedRows.startDate,
 }));
-vi.mock("../../workspace/useWorkspaceOverlays.ts", () => ({
-	useWorkspaceOverlays: () => ({ openEditor: vi.fn() }),
+vi.mock("../../workspace/useWorkspaceOverlayActions.ts", () => ({
+	useWorkspaceOverlayActions: () => ({ openEditor: openEditorMock }),
 }));
 vi.mock("../../components/activity/AccountDetails.tsx", () => ({
 	AccountDetails: () => <div>Account settings</div>,
 }));
-vi.mock("../../components/activity/AccountStatements.tsx", () => ({
-	AccountStatements: () => <div>Account statements</div>,
+vi.mock("../../components/activity/CardStatementsList.tsx", () => ({
+	CardStatementsList: ({ accountId }: { accountId: string }) => (
+		<div>Account statements for {accountId}</div>
+	),
 }));
 vi.mock("../../components/activity/LoanDetails.tsx", () => ({
 	LoanDetails: () => <div>Loan settings</div>,
@@ -61,15 +94,45 @@ vi.mock("../../components/activity/RecurringRules.tsx", () => ({
 	RecurringRules: () => <div>Recurring rules</div>,
 }));
 vi.mock("../../components/activity/Transactions.tsx", () => ({
-	Transactions: ({ occurrences }: { occurrences: { name: string }[] }) => (
-		<section aria-label="Account transactions">
-			<ul>
-				{occurrences.map((occurrence) => (
-					<li key={occurrence.name}>{occurrence.name}</li>
-				))}
-			</ul>
-		</section>
+	Transactions: ({
+		occurrences,
+		onSourceChange,
+		canRequestForecast,
+		projected,
+	}: {
+		occurrences: { name: string }[];
+		onSourceChange?: (source: string) => void;
+		canRequestForecast?: boolean;
+		projected?: { loading: boolean; error: string | null; requested: boolean };
+	}) => {
+		transactionsRenderMock({ canRequestForecast, projected });
+		return (
+			<section aria-label="Account transactions">
+				<ul>
+					{occurrences.map((occurrence) => (
+						<li key={occurrence.name}>{occurrence.name}</li>
+					))}
+				</ul>
+				{canRequestForecast && (
+					<button type="button" onClick={() => onSourceChange?.("projected")}>
+						Request forecast
+					</button>
+				)}
+				{projected?.loading && <p role="status">Loading projected activity…</p>}
+				{projected?.error && <p role="alert">{projected.error}</p>}
+			</section>
+		);
+	},
+}));
+vi.mock("./AccountDeleteSection.tsx", () => ({
+	AccountDeleteSection: ({ onDeleted }: { onDeleted: () => void }) => (
+		<button type="button" onClick={onDeleted}>
+			Delete account fixture
+		</button>
 	),
+}));
+vi.mock("./accountSearchFocus.ts", () => ({
+	focusAccountSearchOnNextMount: focusSearchMock,
 }));
 
 function editStub(account: Account) {
@@ -122,11 +185,105 @@ const transaction = financialModelFixture.transactions.find(
 		(row.fromId === baseAccount.id || row.toId === baseAccount.id),
 )!;
 
+function setAccount(account: Account) {
+	savedRows.accounts.mockReturnValue([account]);
+	accountEditMock.mockImplementation((current: Account) => editStub(current));
+}
+
+function renderView(account: Account) {
+	setAccount(account);
+	return render(
+		<AccountDetailView
+			accountId={account.id}
+			onClose={vi.fn()}
+			onEdit={vi.fn()}
+		/>,
+	);
+}
+
 beforeEach(() => {
 	accountEditMock.mockReset();
+	projectionMock.mockReset();
+	schedulesMock.mockReset();
+	readOnlyMock.mockReset();
+	navigateMock.mockReset();
+	focusSearchMock.mockReset();
+	transactionsRenderMock.mockReset();
+	openEditorMock.mockReset();
+	savedRows.accounts.mockReset();
+	savedRows.transactions.mockReset();
+	savedRows.startDate.mockReset();
+	savedRows.accounts.mockReturnValue([baseAccount]);
+	savedRows.transactions.mockReturnValue([transaction]);
+	savedRows.startDate.mockReturnValue(financialModelFixture.startDate);
+	readOnlyMock.mockReturnValue(false);
+	accountEditMock.mockImplementation((account: Account) => editStub(account));
+	projectionMock.mockReturnValue({
+		base: null,
+		loading: false,
+		baseError: null,
+		retryProjection: vi.fn(),
+	});
+	schedulesMock.mockReturnValue({
+		data: { schedules: [] },
+		isPending: false,
+		isError: false,
+		refetch: vi.fn(),
+	});
 });
 
-describe("account detail authoritative balances", () => {
+describe("account detail data ownership", () => {
+	it.each(["accounts", "transactions", "startDate"] as const)(
+		"waits for %s before rendering the detail",
+		(source) => {
+			savedRows[source].mockReturnValue(null);
+			render(<AccountDetailPage accountId={baseAccount.id} />);
+			expect(screen.getByRole("status").textContent).toBe("Loading accounts…");
+			expect(savedRows.accounts).toHaveBeenCalledTimes(1);
+			const detailSubscriptions = source === "accounts" ? 0 : 1;
+			expect(savedRows.transactions).toHaveBeenCalledTimes(detailSubscriptions);
+			expect(savedRows.startDate).toHaveBeenCalledTimes(detailSubscriptions);
+		},
+	);
+
+	it("shows not found for a missing or archived ID and navigates back", () => {
+		const { unmount } = render(<AccountDetailPage accountId="missing" />);
+		expect(
+			screen.getByRole("heading", { name: "Account not found" }),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Back to accounts" }));
+		expect(navigateMock).toHaveBeenCalledWith({ to: "/accounts" });
+		unmount();
+		savedRows.accounts.mockReturnValue([
+			{ ...baseAccount, id: "old", archived: true },
+		]);
+		render(<AccountDetailPage accountId="old" />);
+		expect(
+			screen.getByRole("heading", { name: "Account not found" }),
+		).toBeTruthy();
+	});
+
+	it("remounts on account navigation so a dirty draft does not carry over", () => {
+		const first = { ...baseAccount, id: "checking", name: "First" };
+		const second = { ...baseAccount, id: "savings", name: "Second" };
+		savedRows.accounts.mockReturnValue([first, second]);
+		const firstEdit = editStub(first);
+		firstEdit.draft.name = "Unsaved first";
+		accountEditMock.mockReturnValueOnce(firstEdit);
+		accountEditMock.mockReturnValueOnce(editStub(second));
+		const { rerender } = render(<AccountDetailPage accountId="checking" />);
+		expect(
+			(screen.getByLabelText("Account name") as HTMLInputElement).value,
+		).toBe("Unsaved first");
+		rerender(<AccountDetailPage accountId="savings" />);
+		expect(
+			(screen.getByLabelText("Account name") as HTMLInputElement).value,
+		).toBe("Second");
+		expect(accountEditMock).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("account detail behavior", () => {
 	it.each(["available", "posted"] as const)(
 		"styles both recorded balances identically with %s basis",
 		(displayBasis) => {
@@ -140,18 +297,7 @@ describe("account detail authoritative balances", () => {
 				displayBasis,
 				readOnly: true,
 			};
-			accountEditMock.mockReturnValue(editStub(account));
-			const { container } = render(
-				<AccountDetailView
-					account={account}
-					accounts={[account]}
-					transactions={[]}
-					startDate={financialModelFixture.startDate}
-					readOnly={false}
-					onClose={vi.fn()}
-					onEdit={vi.fn()}
-				/>,
-			);
+			const { container } = renderView(account);
 			const labels = Array.from(container.querySelectorAll("dt"));
 			expect(labels.map((label) => label.textContent)).toEqual([
 				"Available balance",
@@ -176,18 +322,7 @@ describe("account detail authoritative balances", () => {
 			availableBalance: null,
 			readOnly: false,
 		};
-		accountEditMock.mockReturnValue(editStub(account));
-		const { container } = render(
-			<AccountDetailView
-				account={account}
-				accounts={[account]}
-				transactions={[transaction]}
-				startDate={financialModelFixture.startDate}
-				readOnly={false}
-				onClose={vi.fn()}
-				onEdit={vi.fn()}
-			/>,
-		);
+		const { container } = renderView(account);
 		expect(
 			(screen.getByLabelText("Balance (USD)") as HTMLInputElement).value,
 		).toBe("1250");
@@ -213,18 +348,7 @@ describe("account detail authoritative balances", () => {
 			source: "Synced balance check",
 			institution: "Fixture Bank",
 		};
-		accountEditMock.mockReturnValue(editStub(account));
-		const { container } = render(
-			<AccountDetailView
-				account={account}
-				accounts={[account]}
-				transactions={[transaction]}
-				startDate={financialModelFixture.startDate}
-				readOnly={false}
-				onClose={vi.fn()}
-				onEdit={vi.fn()}
-			/>,
-		);
+		const { container } = renderView(account);
 		expect(screen.getByText("Posted balance")).toBeTruthy();
 		expect(screen.queryByLabelText("Balance (USD)")).toBeNull();
 		expect(
@@ -234,5 +358,77 @@ describe("account detail authoritative balances", () => {
 			/adjustment|previous balance|balance history|manual entry|synced balance check|bank balance/i,
 		);
 		expect(accountEditMock).toHaveBeenCalledWith(account, true, true);
+	});
+
+	it("locks editing in a read-only workspace", () => {
+		readOnlyMock.mockReturnValue(true);
+		const account: Account = {
+			...baseAccount,
+			balance: 100,
+			observedBalance: 100,
+			availableBalance: null,
+			readOnly: false,
+		};
+		renderView(account);
+		expect(
+			(screen.getByLabelText("Account name") as HTMLInputElement).readOnly,
+		).toBe(true);
+		expect(
+			(screen.getByLabelText("Balance (USD)") as HTMLInputElement).readOnly,
+		).toBe(true);
+		expect(accountEditMock).toHaveBeenCalledWith(account, true, false);
+	});
+
+	it("renders all four tabs for an eligible card", () => {
+		const account: Account = {
+			...baseAccount,
+			kind: "credit_card",
+			balance: -125,
+			observedBalance: -125,
+			availableBalance: null,
+		};
+		renderView(account);
+		expect(screen.getByText(transaction.name)).toBeTruthy();
+		fireEvent.click(screen.getByRole("tab", { name: /Recurring/ }));
+		expect(screen.getByText("Recurring rules")).toBeTruthy();
+		fireEvent.click(screen.getByRole("tab", { name: "Statements" }));
+		expect(
+			screen.getByText(`Account statements for ${account.id}`),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+		expect(screen.getByText("Account settings")).toBeTruthy();
+	});
+
+	it("requests the forecast only after projected activity is asked for", () => {
+		const account: Account = {
+			...baseAccount,
+			balance: 100,
+			observedBalance: 100,
+			availableBalance: null,
+		};
+		savedRows.transactions.mockReturnValue([
+			{ ...transaction, startDate: "2099-01-01" },
+		]);
+		renderView(account);
+		expect(projectionMock.mock.lastCall?.[0]).toMatchObject({ enabled: false });
+		expect(transactionsRenderMock.mock.lastCall?.[0]).toMatchObject({
+			projected: { requested: false, loading: false, error: null },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Request forecast" }));
+		expect(projectionMock.mock.lastCall?.[0]).toMatchObject({ enabled: true });
+		expect(transactionsRenderMock.mock.lastCall?.[0]).toMatchObject({
+			projected: { requested: true, loading: false, error: null },
+		});
+		expect(projectionMock).toHaveBeenCalledTimes(2);
+	});
+
+	it("returns to the accounts list after a successful deletion", () => {
+		render(<AccountDetailPage accountId={baseAccount.id} />);
+		fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+		fireEvent.click(
+			screen.getByRole("button", { name: "Delete account fixture" }),
+		);
+		expect(focusSearchMock).toHaveBeenCalledOnce();
+		expect(navigateMock).toHaveBeenCalledWith({ to: "/accounts" });
 	});
 });

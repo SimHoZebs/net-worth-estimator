@@ -1,8 +1,13 @@
 import { TriangleAlert } from "lucide-react";
 import { dateLabel } from "../../domain/format.ts";
 import { failureLedger } from "../../domain/constraintSnapshot.ts";
-import type { Account, Transaction } from "../../domain/model.ts";
-import type { TransactionResult, Projection } from "../../domain/result.ts";
+import type { Projection } from "../../domain/result.ts";
+import {
+	useSavedAccounts,
+	useSavedStartDate,
+	useSavedTransactions,
+} from "../../state/savedState.ts";
+import { useUserReadOnly } from "../../state/useUserScope.ts";
 import {
 	Dialog,
 	DialogContent,
@@ -12,22 +17,18 @@ import {
 import { ConstraintSnapshot } from "./ConstraintSnapshot.tsx";
 
 export function FailureEvidence({
-	accounts,
-	transactions,
-	startDate,
-	readOnly,
 	projection,
-	failure,
 	onClose,
 }: {
-	accounts: Account[];
-	transactions: Transaction[];
-	startDate: string;
-	readOnly: boolean;
 	projection: Projection;
-	failure: TransactionResult | null;
 	onClose: () => void;
 }) {
+	const accounts = useSavedAccounts();
+	const transactions = useSavedTransactions();
+	const startDate = useSavedStartDate();
+	const readOnly = useUserReadOnly();
+	const failure = projection.firstFailure;
+	if (!accounts || !transactions || !startDate) return null;
 	if (!failure)
 		return (
 			<Dialog

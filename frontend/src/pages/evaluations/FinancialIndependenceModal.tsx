@@ -23,17 +23,20 @@ import { IndependenceDataTable } from "./IndependenceDataTable.tsx";
 import { IndependenceEvidence } from "./IndependenceEvidence.tsx";
 import { IndependenceOverview } from "./IndependenceOverview.tsx";
 
+type FinancialIndependenceItem = OtherEvaluation & {
+	financialIndependence: FinancialIndependenceAnalysis;
+};
+
 export function FinancialIndependenceModal({
 	item,
-	analysis,
 	range,
 	onClose,
 }: {
-	item: OtherEvaluation;
-	analysis: FinancialIndependenceAnalysis;
+	item: FinancialIndependenceItem;
 	range: FinancialIndependenceRange | null;
 	onClose: () => void;
 }) {
+	const analysis = item.financialIndependence;
 	const candidate =
 		analysis.candidates.find((row) => row.date === analysis.defaultDate) ??
 		analysis.candidates[0];

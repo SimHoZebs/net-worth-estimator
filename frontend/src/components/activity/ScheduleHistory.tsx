@@ -1,14 +1,18 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { History } from "lucide-react";
 import { releaseOccurrence } from "@/api/generated/endpoints.ts";
 import { scheduleTransaction } from "../../domain/accountActivity.ts";
+import { scheduleHistoryTransactions } from "../../domain/scheduleHistory.ts";
 import type { Account, Transaction } from "../../domain/model.ts";
 import { refreshTransactions } from "../../state/workspaceResources.ts";
 import { performSave } from "../../state/workspaceWrites.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { TransactionRow } from "./TransactionRow.tsx";
 import { TransactionTable } from "./TransactionTable.tsx";
-import { useTransferPeers } from "./useTransferPeers.ts";
+import {
+	transactionTransferState,
+	useTransferPeers,
+} from "./useTransferPeers.ts";
 
 /**
  * Pending bank rows stay owner-editable for the occurrence claim even when
@@ -29,14 +33,14 @@ function canRemoveOccurrence(transaction: Transaction): boolean {
  * Remove from history that releases the occurrence without opening the row.
  */
 export function ScheduleHistory({
-	transactions,
+	scheduleId,
 	allTransactions,
 	accounts,
 	startDate,
 	onSelect,
 	readOnly,
 }: {
-	transactions: Transaction[];
+	scheduleId: string;
 	allTransactions: Transaction[];
 	accounts: Account[];
 	startDate: string;
@@ -44,6 +48,14 @@ export function ScheduleHistory({
 	readOnly?: boolean;
 }) {
 	const [removingId, setRemovingId] = useState<string | null>(null);
+	const transactions = useMemo(
+		() =>
+			scheduleHistoryTransactions({
+				scheduleId,
+				transactions: allTransactions,
+			}),
+		[allTransactions, scheduleId],
+	);
 	const transferState = useTransferPeers(allTransactions, accounts);
 	const remove = async (transaction: Transaction) => {
 		if (removingId !== null || readOnly) return;
@@ -89,9 +101,7 @@ export function ScheduleHistory({
 								},
 							})}
 							savedTransaction={transaction}
-							transferPeer={transferState.peersById.get(transaction.id) ?? null}
-							hasTransferLink={transferState.linkedIds.has(transaction.id)}
-							transferLinksLoaded={transferState.loaded}
+							transfer={transactionTransferState(transferState, transaction.id)}
 							onEdit={onSelect}
 							onRemove={
 								!readOnly && canRemoveOccurrence(transaction)

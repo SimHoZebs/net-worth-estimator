@@ -39,6 +39,7 @@ import {
 } from "@/domain/format.ts";
 import { literalAmountOf } from "@/domain/transactionRows.ts";
 import { notifyError, notifySuccess } from "../../state/notifications.ts";
+import { useGroupDetail } from "../../state/groups.ts";
 import { serverQueryClient } from "../../state/serverQuery.ts";
 import {
 	fetchGroupFeed,
@@ -48,11 +49,6 @@ import {
 	type FeedItem,
 } from "./sharedFeedApi.ts";
 import { mintShareRequestId } from "@/pages/sharingApi.ts";
-
-export interface FeedMember {
-	accountId: string;
-	displayName: string;
-}
 
 const DIRECTION_LABELS: Record<FeedDirection, string> = {
 	in: "Money in",
@@ -77,14 +73,9 @@ function audienceLabel(item: FeedItem): string {
 		.join(" · ");
 }
 
-export function SharedFeed({
-	groupId,
-	members,
-}: {
-	groupId: string;
-	members: FeedMember[];
-}) {
+export function SharedFeed({ groupId }: { groupId: string }) {
 	const scope = useFeedScope();
+	const members = useGroupDetail(groupId).data?.members ?? [];
 	const [startDate, setStartDate] = useState("");
 	const [endDate, setEndDate] = useState("");
 	const [member, setMember] = useState("");

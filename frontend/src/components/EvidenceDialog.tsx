@@ -2,12 +2,6 @@ import {
 	DEFAULT_PROJECTION_YEARS,
 	useRemoteProjection,
 } from "../state/useRemoteProjection.ts";
-import {
-	useSavedAccounts,
-	useSavedStartDate,
-	useSavedTransactions,
-} from "../state/savedState.ts";
-import { useUserReadOnly } from "../state/useUserScope.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { FailureEvidence } from "./evidence/FailureEvidence.tsx";
 import { SafeSpendingEvidence } from "./evidence/SafeSpendingEvidence.tsx";
@@ -24,12 +18,7 @@ export function EvidenceDialog({
 	target: Exclude<EvidenceTarget, { kind: "position" }>;
 	onClose: () => void;
 }) {
-	// Each evidence view subscribes to its own queries; only the target
-	// selection and UI callbacks arrive as props.
-	const accounts = useSavedAccounts();
-	const transactions = useSavedTransactions();
-	const startDate = useSavedStartDate();
-	const readOnly = useUserReadOnly();
+	// The projection is shared; each target subscribes to the saved rows it uses.
 	const projectionQuery = useRemoteProjection({
 		years: DEFAULT_PROJECTION_YEARS,
 		ranges: false,
@@ -40,7 +29,6 @@ export function EvidenceDialog({
 	const projectionLoading = projectionQuery.loading;
 	const projectionError = projectionQuery.baseError;
 	const retryProjection = projectionQuery.retryProjection;
-	if (!accounts || !transactions || !startDate) return null;
 	switch (target.kind) {
 		case "failure":
 		case "safe-spending": {
@@ -60,25 +48,9 @@ export function EvidenceDialog({
 				);
 			}
 			if (target.kind === "failure") {
-				return (
-					<FailureEvidence
-						accounts={accounts}
-						transactions={transactions}
-						startDate={startDate}
-						readOnly={readOnly}
-						projection={projection}
-						failure={projection.firstFailure}
-						onClose={onClose}
-					/>
-				);
+				return <FailureEvidence projection={projection} onClose={onClose} />;
 			}
-			return (
-				<SafeSpendingEvidence
-					startDate={startDate}
-					projection={projection}
-					onClose={onClose}
-				/>
-			);
+			return <SafeSpendingEvidence projection={projection} onClose={onClose} />;
 		}
 	}
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import type { ReactNode } from "react";
 import {
 	patchTemplateAmount,
@@ -13,7 +13,17 @@ import {
 	FALLBACK_TEMPLATES,
 	plainLanguageForAmount,
 } from "../../domain/amountCatalog.ts";
+import { isGroupedDisplay } from "../../domain/accountDisplay.ts";
 import { isLiability } from "../../domain/accountKinds.ts";
+import type { Account } from "../../domain/model.ts";
+import { visibleAccounts } from "../../domain/model.ts";
+import { useSavedAccounts } from "../../state/savedState.ts";
+import {
+	useSchedules,
+	useTransactionCatalog,
+} from "../../state/workspaceResources.ts";
+import { useAmountTemplates } from "./amountTemplates.ts";
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
@@ -49,8 +59,52 @@ function parseBrackets(value: string): JsonValue[] {
 
 type Option = { id: string; name: string; kind?: string };
 
+const EMPTY_ACCOUNTS: Account[] = [];
+
+export type AmountDraft = {
+	templateId: string;
+	fields: Record<string, string>;
+};
+
 function optionList(list: Option[]): EditorSelectOption[] {
 	return list.map((item) => ({ value: item.id, label: item.name }));
+}
+
+/** Workspace accounts eligible for the selected amount recipe. */
+export function amountAccountsForTemplate(
+	templateId: string,
+	accounts: Account[],
+): Account[] {
+	const assets =
+		templateId === "account-percent" || templateId === "investment-growth";
+	const debt = templateId === "owed-balance";
+	return visibleAccounts(accounts).filter(
+		(account) =>
+			!isGroupedDisplay(account) &&
+			(!(assets || debt) || isLiability(account) === debt),
+	);
+}
+
+/** Resolve a controlled draft without giving the parent a second fields owner. */
+export function resolveTemplateAmount(
+	template: AmountTemplate,
+	fields: Record<string, string>,
+	accounts: Account[],
+	initialAmount?: TransactionAmountResolution,
+): TransactionAmountResolution {
+	const source = initialAmount ?? template.amount ?? undefined;
+	const currentFields = {
+		...templateFieldsFromAmount(template.id, source),
+		...fields,
+	};
+	const built = buildTemplateAmount(
+		template.id,
+		currentFields,
+		amountAccountsForTemplate(template.id, accounts),
+	);
+	return source
+		? patchTemplateAmount(template.id, source, built, fields)
+		: built;
 }
 
 export function buildTemplateAmount(
@@ -614,7 +668,7 @@ function TemplateFields({
 								className="type-code"
 								name="brackets"
 								rows={4}
-								defaultValue={fields["brackets"] ?? DEFAULT_BRACKETS_JSON}
+								value={fields["brackets"] ?? DEFAULT_BRACKETS_JSON}
 								onChange={(event) => onField("brackets", event.target.value)}
 							/>
 						)}
@@ -627,66 +681,74 @@ function TemplateFields({
 }
 
 export function AmountBuilder({
-	accounts,
-	transactions,
-	schedules = [],
-	templates,
-	initialTemplateId,
+	draft,
+	onDraftChange,
 	hidePicker,
 	fixedAmount,
 	initialAmount,
-	fields: controlledFields,
-	onChange,
-	onAmountChange,
-	onTemplateChange,
-	onFieldsChange,
+	onCommit,
 }: {
-	accounts: Option[];
-	transactions: Option[];
-	schedules?: Option[];
-	templates?: AmountTemplate[];
-	initialTemplateId?: string;
+	draft: AmountDraft;
+	onDraftChange: (draft: AmountDraft) => void;
 	hidePicker?: boolean;
 	fixedAmount?: TransactionAmountResolution;
 	initialAmount?: TransactionAmountResolution;
-	fields?: Record<string, string>;
-	onChange?: (amount: TransactionAmountResolution) => void;
-	onAmountChange?: (amount: TransactionAmountResolution) => void;
-	onTemplateChange?: (templateId: string) => void;
-	onFieldsChange?: (fields: Record<string, string>) => void;
+	onCommit?: (amount: TransactionAmountResolution) => void;
 }) {
-	const list = templates?.length ? templates : FALLBACK_TEMPLATES;
-	const [templateId, setTemplateId] = useState(initialTemplateId ?? "fixed");
-	const [internalFields, setInternalFields] = useState<Record<string, string>>(
-		{},
+	const queriedTemplates = useAmountTemplates();
+	const list = queriedTemplates.length ? queriedTemplates : FALLBACK_TEMPLATES;
+	const savedAccounts = useSavedAccounts();
+	const schedulesQuery = useSchedules();
+	const catalogQuery = useTransactionCatalog();
+	const workspaceAccounts = savedAccounts ?? EMPTY_ACCOUNTS;
+	const template =
+		list.find((item) => item.id === draft.templateId) ?? list[0]!;
+	const accounts = useMemo(
+		() =>
+			amountAccountsForTemplate(template.id, workspaceAccounts).map(
+				(account) => ({
+					id: account.id,
+					name: account.name,
+					kind: account.kind,
+				}),
+			),
+		[template.id, workspaceAccounts],
 	);
-	const fields = controlledFields ?? internalFields;
-	const updateFields = (next: Record<string, string>) => {
-		if (controlledFields === undefined) setInternalFields(next);
-		onFieldsChange?.(next);
-	};
-	const template = list.find((item) => item.id === templateId) ?? list[0]!;
+	const transactions = useMemo(
+		() =>
+			(catalogQuery.data?.items ?? []).map((item) => ({
+				id: item.id,
+				name: item.name,
+			})),
+		[catalogQuery.data],
+	);
+	const schedules = useMemo(
+		() =>
+			(schedulesQuery.data?.schedules ?? []).map((schedule) => ({
+				id: schedule.id,
+				name: schedule.name,
+			})),
+		[schedulesQuery.data],
+	);
 	const source = initialAmount ?? template.amount ?? undefined;
 	const currentFields = useMemo(
 		() => ({
 			...templateFieldsFromAmount(template.id, source),
-			...fields,
+			...draft.fields,
 		}),
-		[fields, source, template.id],
+		[draft.fields, source, template.id],
 	);
-	const amount = useMemo(() => {
-		if (fixedAmount) return fixedAmount;
-		const built = buildTemplateAmount(template.id, currentFields, accounts);
-		return source
-			? patchTemplateAmount(template.id, source, built, fields)
-			: built;
-	}, [currentFields, fixedAmount, fields, source, template.id, accounts]);
-	useEffect(() => {
-		onTemplateChange?.(template.id);
-	}, [onTemplateChange, template.id]);
-	useEffect(() => {
-		onAmountChange?.(amount);
-	}, [amount, onAmountChange]);
+	const amount = useMemo(
+		() =>
+			fixedAmount ??
+			resolveTemplateAmount(
+				template,
+				draft.fields,
+				workspaceAccounts,
+				initialAmount,
+			),
+		[draft.fields, fixedAmount, initialAmount, template, workspaceAccounts],
+	);
 	const plain = plainLanguageForAmount(amount);
 	const wire = JSON.stringify(amount, null, 2);
 	const templatePickerId = useId();
@@ -703,10 +765,9 @@ export function AmountBuilder({
 								<EditorSelect
 									id={templatePickerId}
 									value={template.id}
-									onValueChange={(next) => {
-										setTemplateId(next);
-										updateFields({});
-									}}
+									onValueChange={(next) =>
+										onDraftChange({ templateId: next, fields: {} })
+									}
 									options={list.map((item) => ({
 										value: item.id,
 										label: item.label,
@@ -723,18 +784,41 @@ export function AmountBuilder({
 					</>
 				)}
 				{!fixedAmount && (
-					<div className="grid grid-cols-2 gap-5 max-sm:grid-cols-1">
-						<TemplateFields
-							templateId={template.id}
-							accounts={accounts}
-							transactions={transactions}
-							schedules={schedules}
-							fields={currentFields}
-							onField={(key, value) =>
-								updateFields({ ...fields, [key]: value })
-							}
-						/>
-					</div>
+					<>
+						<div className="grid grid-cols-2 gap-5 max-sm:grid-cols-1">
+							<TemplateFields
+								templateId={template.id}
+								accounts={accounts}
+								transactions={transactions}
+								schedules={schedules}
+								fields={currentFields}
+								onField={(key, value) =>
+									onDraftChange({
+										...draft,
+										fields: { ...draft.fields, [key]: value },
+									})
+								}
+							/>
+						</div>
+						{template.id === "schedule-percent" && schedulesQuery.isPending && (
+							<p role="status">Loading schedules…</p>
+						)}
+						{template.id === "schedule-percent" && schedulesQuery.isError && (
+							<Alert variant="destructive">
+								<AlertDescription>
+									Schedules could not be loaded.{" "}
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={() => void schedulesQuery.refetch()}
+									>
+										Retry
+									</Button>
+								</AlertDescription>
+							</Alert>
+						)}
+					</>
 				)}
 				<p className="text-muted-foreground">{plain}</p>
 				<details>
@@ -743,9 +827,9 @@ export function AmountBuilder({
 						{wire}
 					</pre>
 				</details>
-				{onChange && (
+				{onCommit && (
 					<div className="flex flex-wrap items-center justify-end gap-3">
-						<Button type="button" onClick={() => onChange(amount)}>
+						<Button type="button" onClick={() => onCommit(amount)}>
 							Use this amount
 						</Button>
 					</div>

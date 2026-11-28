@@ -2,7 +2,7 @@
 id: 141
 title: Move AmountBuilder workspace queries into AmountBuilder
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

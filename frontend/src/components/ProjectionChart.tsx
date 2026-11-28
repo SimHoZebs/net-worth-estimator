@@ -5,8 +5,6 @@ import {
 	trailingDailyPoints,
 } from "../domain/chart.ts";
 import { todayIso } from "../domain/format.ts";
-import type { BackendCheckpoint } from "../api/contracts.ts";
-import { useCheckpoints } from "../state/workspaceResources.ts";
 import { useOutlookProjection } from "../pages/outlook/useOutlookProjection.ts";
 import { useSavedAccounts } from "../state/savedState.ts";
 import { visibleAccounts } from "../domain/model.ts";
@@ -53,8 +51,6 @@ function preloadPlots() {
 	else setTimeout(load, 200);
 }
 
-const EMPTY_CHECKPOINTS: BackendCheckpoint[] = [];
-
 function TrailingWindowControl({
 	value,
 	onChange,
@@ -86,7 +82,6 @@ export function ProjectionChart({ onEvidence }: { onEvidence: () => void }) {
 	const [days, setDays] = useState<number>(TRAILING_NET_WORTH_DAYS);
 	const [view, setView] = useState<"total" | "accounts">("total");
 	useEffect(preloadPlots, []);
-	const checkpoints = useCheckpoints().data?.checkpoints ?? EMPTY_CHECKPOINTS;
 	const savedAccounts = useSavedAccounts();
 	const trendAccounts = useMemo(
 		() =>
@@ -198,7 +193,6 @@ export function ProjectionChart({ onEvidence }: { onEvidence: () => void }) {
 				{projection && (
 					<NetWorthSummary
 						projection={projection}
-						checkpoints={checkpoints}
 						actions={
 							<>
 								<TrailingWindowControl

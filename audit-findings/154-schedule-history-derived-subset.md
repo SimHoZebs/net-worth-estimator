@@ -2,7 +2,7 @@
 id: 154
 title: Derive ScheduleHistory's transaction subset inside the component
 scope: ui-ux
-status: needs-review
+status: accepted
 ---
 
 ## Background

@@ -2,7 +2,7 @@
 id: 151
 title: Group PurchaseRow's reorder controls into one optional contract
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

@@ -2,7 +2,7 @@
 id: 137
 title: Move account detail data fetching into the detail view
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

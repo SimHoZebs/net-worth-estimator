@@ -2,7 +2,7 @@
 id: 162
 title: Replace FilterSelect's parallel label props with options
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

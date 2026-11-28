@@ -183,7 +183,6 @@ export function TransactionsPanel({
 					})}
 					savedTransaction={selected}
 					accounts={accounts}
-					transactions={transactions}
 					readOnly={readOnly}
 					claimScheduleName={selectedClaimRuleName}
 					onClose={() => setSelectedId(null)}

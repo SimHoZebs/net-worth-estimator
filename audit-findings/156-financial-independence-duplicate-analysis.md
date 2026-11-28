@@ -2,7 +2,7 @@
 id: 156
 title: Derive FinancialIndependenceModal's analysis from its evaluation item
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

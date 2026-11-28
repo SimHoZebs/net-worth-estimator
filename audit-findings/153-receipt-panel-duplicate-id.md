@@ -2,7 +2,7 @@
 id: 153
 title: Remove ReceiptPanel's duplicate transactionId
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

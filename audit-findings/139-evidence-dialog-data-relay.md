@@ -2,7 +2,7 @@
 id: 139
 title: Let evidence targets own their saved-data queries
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

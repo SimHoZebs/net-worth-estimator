@@ -1,27 +1,65 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import type { DerivedCardStatement } from "@/domain/derivedStatement.ts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { StatementAllocationRead } from "@/api/generated/model/statementAllocationRead.ts";
 import { CardStatementsList } from "./CardStatementsList.tsx";
 
-function statement(
-	overrides: Partial<DerivedCardStatement> = {},
-): DerivedCardStatement {
+const { cardStatementsMock } = vi.hoisted(() => ({
+	cardStatementsMock: vi.fn(),
+}));
+
+vi.mock("@/state/cardStatements.ts", () => ({
+	useCardStatements: cardStatementsMock,
+}));
+
+type Query = {
+	data?: StatementAllocationRead[];
+	isPending: boolean;
+	isError: boolean;
+	refetch: () => void;
+};
+
+function query(
+	data: StatementAllocationRead[] = [],
+	overrides: Partial<Query> = {},
+): Query {
 	return {
-		id: "stmt-oct",
-		accountId: "card-a",
-		closingDate: "2026-10-19",
-		billedAmount: 125.55,
-		remaining: 125.55,
-		allocated: 0,
-		dueDate: "2026-11-10",
-		status: "open",
+		data,
+		isPending: false,
+		isError: false,
+		refetch: vi.fn(),
 		...overrides,
 	};
 }
 
-describe("derived card statements list", () => {
-	it("shows the close, billed amount, remaining, status, and due date when known", () => {
-		render(<CardStatementsList statements={[statement()]} state="ready" />);
+function statement(
+	overrides: Partial<StatementAllocationRead> = {},
+): StatementAllocationRead {
+	return {
+		allocated: 0,
+		allocations: null,
+		remaining: 125.55,
+		statement: {
+			accountId: "card-a",
+			balance: 125.55,
+			closingDate: "2026-10-19",
+			currency: "USD",
+			dueDate: "2026-11-10",
+			id: "stmt-oct",
+			kind: "statement",
+		},
+		...overrides,
+	};
+}
+
+beforeEach(() => {
+	cardStatementsMock.mockReset();
+});
+
+describe("card statements list", () => {
+	it("reads statements for its account and shows known dates and amounts", () => {
+		cardStatementsMock.mockReturnValue(query([statement()]));
+		render(<CardStatementsList accountId="card-a" />);
+		expect(cardStatementsMock).toHaveBeenCalledWith("card-a");
 		expect(
 			screen.getByRole("region", { name: "Card statements" }),
 		).toBeTruthy();
@@ -38,20 +76,19 @@ describe("derived card statements list", () => {
 	});
 
 	it("states unknown amounts, due date, and status explicitly", () => {
-		render(
-			<CardStatementsList
-				statements={[
-					statement({
-						billedAmount: null,
-						remaining: null,
-						allocated: null,
+		cardStatementsMock.mockReturnValue(
+			query([
+				statement({
+					remaining: 0,
+					statement: {
+						...statement().statement,
+						balance: null,
 						dueDate: null,
-						status: "unknown",
-					}),
-				]}
-				state="ready"
-			/>,
+					},
+				}),
+			]),
 		);
+		render(<CardStatementsList accountId="card-a" />);
 		expect(
 			screen.getByText("Due date unknown · Billed amount unknown"),
 		).toBeTruthy();
@@ -60,17 +97,21 @@ describe("derived card statements list", () => {
 		expect(screen.queryByRole("button")).toBeNull();
 	});
 
-	it("shows loading, empty, and error states", () => {
-		const retry = vi.fn();
-		const { rerender } = render(
-			<CardStatementsList statements={[]} state="pending" />,
-		);
+	it("keeps loading, empty, and error states distinct", () => {
+		cardStatementsMock.mockReturnValue(query([], { isPending: true }));
+		const { rerender } = render(<CardStatementsList accountId="card-a" />);
 		expect(screen.getByText("Loading statements…")).toBeTruthy();
-		rerender(<CardStatementsList statements={[]} state="ready" />);
+		expect(screen.queryByText("No recorded statements.")).toBeNull();
+		cardStatementsMock.mockReturnValue(query());
+		rerender(<CardStatementsList accountId="card-a" />);
+		expect(screen.queryByText("Loading statements…")).toBeNull();
 		expect(screen.getByText("No recorded statements.")).toBeTruthy();
-		rerender(
-			<CardStatementsList statements={[]} state="error" onRetry={retry} />,
+		const retry = vi.fn();
+		cardStatementsMock.mockReturnValue(
+			query([], { isError: true, refetch: retry }),
 		);
+		rerender(<CardStatementsList accountId="card-a" />);
+		expect(screen.queryByText("No recorded statements.")).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 		expect(retry).toHaveBeenCalledOnce();
 	});

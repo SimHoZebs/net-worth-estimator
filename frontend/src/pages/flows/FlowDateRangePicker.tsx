@@ -21,6 +21,7 @@ import {
 	flowPresetRange,
 	matchFlowPreset,
 	type FlowRangePresetId,
+	type FlowWindow,
 } from "../../domain/flowWindow.ts";
 import { dateLabel, todayIso } from "../../domain/format.ts";
 import { useMediaQuery, viewportQueries } from "../../state/useMediaQuery.ts";
@@ -40,10 +41,10 @@ function localDateToIso(date: Date): string {
 	return `${year}-${month}-${day}`;
 }
 
-function isoWindowToDraft(startDate: string, endDate: string): DateRange {
+function isoWindowToDraft(window: FlowWindow): DateRange {
 	return {
-		from: isoToLocalDate(startDate),
-		to: isoToLocalDate(endDate),
+		from: isoToLocalDate(window.startDate),
+		to: isoToLocalDate(window.endDate),
 	};
 }
 
@@ -54,23 +55,22 @@ function isoWindowToDraft(startDate: string, endDate: string): DateRange {
  * a Popover; small screens use a modal Dialog.
  */
 export function FlowDateRangePicker({
-	startDate,
-	endDate,
+	value,
 	onApply,
 }: {
-	startDate: string;
-	endDate: string;
-	onApply: (range: { startDate: string; endDate: string }) => void;
+	value: FlowWindow;
+	onApply: (window: FlowWindow) => void;
 }) {
+	const { startDate, endDate } = value;
 	const captionId = useId();
 	const [open, setOpen] = useState(false);
 	const [draft, setDraft] = useState<DateRange | undefined>(() =>
-		isoWindowToDraft(startDate, endDate),
+		isoWindowToDraft(value),
 	);
 	const compact = useMediaQuery(viewportQueries.belowSm);
 
 	const today = todayIso();
-	const matched = matchFlowPreset({ startDate, endDate }, today);
+	const matched = matchFlowPreset(value, today);
 	const label =
 		FLOW_RANGE_PRESETS.find((preset) => preset.id === matched)?.label ??
 		`${dateLabel(startDate, true)} – ${dateLabel(endDate, true)}`;
@@ -86,7 +86,7 @@ export function FlowDateRangePicker({
 			: null;
 
 	const openPanel = () => {
-		setDraft(isoWindowToDraft(startDate, endDate));
+		setDraft(isoWindowToDraft(value));
 		setOpen(true);
 	};
 

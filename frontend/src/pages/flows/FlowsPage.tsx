@@ -21,7 +21,7 @@ import {
 	type AggregatedEdge,
 } from "../../domain/flowDiagram.ts";
 import { money, todayIso } from "../../domain/format.ts";
-import { defaultFlowWindow } from "../../domain/flowWindow.ts";
+import { defaultFlowWindow, type FlowWindow } from "../../domain/flowWindow.ts";
 import { useFlowGraph } from "../../state/useFlowGraph.ts";
 import { FlowEdgePanel } from "./FlowEdgePanel.tsx";
 import { FlowFilters, type FlowFilterState } from "./FlowFilters.tsx";
@@ -31,7 +31,7 @@ import { FlowTable } from "./FlowTable.tsx";
 type FlowView = "diagram" | "table";
 
 // The default window is the current calendar month.
-function defaultWindow(): { startDate: string; endDate: string } {
+function defaultWindow(): FlowWindow {
 	return defaultFlowWindow(todayIso());
 }
 
@@ -97,10 +97,11 @@ function TotalsSummary({ graph }: { graph: FlowGraph }) {
  * date/account/movement filters, edge selection with source transactions,
  * aggregation with drilldowns, and a text/table alternative. */
 export function FlowsPage() {
-	const [window, setWindow] = useState(defaultWindow);
-	const [filters, setFilters] = useState<
-		Omit<FlowFilterState, "startDate" | "endDate">
-	>({ movement: "all", accountId: null });
+	const [window, setWindow] = useState<FlowWindow>(defaultWindow);
+	const [filters, setFilters] = useState<FlowFilterState>({
+		movement: "all",
+		accountId: null,
+	});
 	const [view, setView] = useState<FlowView>("diagram");
 	const [selection, setSelection] = useState<{
 		owner: FlowGraph | null;
@@ -165,24 +166,12 @@ export function FlowsPage() {
 		[graph],
 	);
 	const chartDescription = `${input?.lanes.length ?? 0} money flows. Arrow keys move between flows; Enter inspects the focused flow's transactions. The focused flow is also announced directly.`;
-	const changeFilters = (
-		change: Partial<Omit<FlowFilterState, "startDate" | "endDate">>,
-	) => {
+	const changeFilters = (change: Partial<FlowFilterState>) => {
 		setFilters((current) => ({ ...current, ...change }));
 		setSelection({ owner: graph, key: null });
 		setExpanded(false);
 	};
-	const changeWindow = (change: Partial<typeof window>) => {
-		const next = { ...window, ...change };
-		// An inverted range issues no request: clamp the far bound instead.
-		if (
-			next.startDate !== "" &&
-			next.endDate !== "" &&
-			next.startDate > next.endDate
-		) {
-			if (change.startDate !== undefined) next.endDate = change.startDate;
-			else if (change.endDate !== undefined) next.startDate = change.endDate;
-		}
+	const changeWindow = (next: FlowWindow) => {
 		setWindow(next);
 		setSelection({ owner: graph, key: null });
 		setExpanded(false);
@@ -195,17 +184,10 @@ export function FlowsPage() {
 		<div className="flex flex-col gap-4">
 			<FlowFilters
 				graph={graph}
-				filters={{ ...filters, ...window }}
-				onChange={(change) => {
-					const { startDate, endDate, ...rest } = change;
-					if (startDate !== undefined || endDate !== undefined) {
-						changeWindow({
-							...(startDate !== undefined ? { startDate } : {}),
-							...(endDate !== undefined ? { endDate } : {}),
-						});
-					}
-					if (Object.keys(rest).length > 0) changeFilters(rest);
-				}}
+				window={window}
+				filters={filters}
+				onWindowChange={changeWindow}
+				onFiltersChange={changeFilters}
 			/>
 			{query.isPending && window.startDate !== "" && window.endDate !== "" && (
 				<Skeleton
@@ -305,8 +287,7 @@ export function FlowsPage() {
 					) : (
 						<>
 							<FlowSankey
-								nodes={input.nodes}
-								lanes={input.lanes}
+								input={input}
 								height={sankeyHeight}
 								selectedLaneId={selectedKey}
 								ariaLabel={`Money-flow diagram from ${graph.startDate} through ${graph.endDate}`}

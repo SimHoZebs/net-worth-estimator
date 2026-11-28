@@ -1,18 +1,92 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FLOW_NODE_ID_EXTERNAL, type FlowGraph } from "../../api/flows.ts";
+import {
+	FLOW_NODE_ID_EXTERNAL,
+	type FlowEdge,
+	type FlowGraph,
+} from "../../api/flows.ts";
+import type { SankeyFlowInput } from "../../domain/flowDiagram.ts";
+import type { FlowWindow } from "../../domain/flowWindow.ts";
+import type { FlowFilterState } from "./FlowFilters.tsx";
 import { FlowsPage } from "./FlowsPage.tsx";
 
+interface FlowFiltersProps {
+	window: FlowWindow;
+	filters: FlowFilterState;
+	onWindowChange: (window: FlowWindow) => void;
+	onFiltersChange: (change: Partial<FlowFilterState>) => void;
+}
+
+interface FlowSankeyProps {
+	input: SankeyFlowInput;
+	selectedLaneId: string | null;
+	onSelectLane: (laneId: string) => void;
+}
+
 const flowGraphMock = vi.hoisted(() => vi.fn());
+const flowFiltersMock = vi.hoisted(() => vi.fn());
+const flowSankeyMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../../state/useFlowGraph.ts", () => ({
 	useFlowGraph: flowGraphMock,
 }));
-vi.mock("./FlowFilters.tsx", () => ({ FlowFilters: () => null }));
-vi.mock("./FlowSankey.tsx", () => ({
-	FlowSankey: () => <div>Money-flow diagram</div>,
+vi.mock("./FlowFilters.tsx", () => ({
+	FlowFilters: (props: FlowFiltersProps) => {
+		flowFiltersMock(props);
+		return (
+			<div>
+				<button
+					type="button"
+					onClick={() =>
+						props.onWindowChange({
+							startDate: "2025-01-01",
+							endDate: "2025-01-31",
+						})
+					}
+				>
+					Change dates
+				</button>
+				<button
+					type="button"
+					onClick={() => props.onFiltersChange({ accountId: "new-account" })}
+				>
+					Focus new account
+				</button>
+				<button
+					type="button"
+					onClick={() => props.onFiltersChange({ movement: "projected" })}
+				>
+					Planned only
+				</button>
+			</div>
+		);
+	},
 }));
-vi.mock("./FlowEdgePanel.tsx", () => ({ FlowEdgePanel: () => null }));
+vi.mock("./FlowSankey.tsx", () => ({
+	FlowSankey: (props: FlowSankeyProps) => {
+		flowSankeyMock(props);
+		return (
+			<div>
+				<p>Money-flow diagram</p>
+				{props.input.lanes.map((lane) => (
+					<button
+						key={lane.laneId}
+						type="button"
+						onClick={() => props.onSelectLane(lane.laneId)}
+					>
+						Select flow {lane.laneId}
+					</button>
+				))}
+				{props.selectedLaneId && <p>Selected lane {props.selectedLaneId}</p>}
+			</div>
+		);
+	},
+}));
+vi.mock("./FlowEdgePanel.tsx", () => ({
+	FlowEdgePanel: ({ item }: { item: { edge: FlowEdge } }) => (
+		<div>Flow inspector for {item.edge.kind}</div>
+	),
+}));
 
 function graph(): FlowGraph {
 	return {
@@ -96,6 +170,8 @@ function graph(): FlowGraph {
 
 beforeEach(() => {
 	flowGraphMock.mockReset();
+	flowFiltersMock.mockReset();
+	flowSankeyMock.mockReset();
 	flowGraphMock.mockReturnValue({
 		data: graph(),
 		isPending: false,
@@ -119,5 +195,64 @@ describe("flows without balance corrections", () => {
 		expect(
 			screen.queryByText(/correction|balance checks|unobserved money/i),
 		).toBeNull();
+	});
+});
+
+describe("flow filter contracts", () => {
+	it("passes one SankeyFlowInput to the diagram", () => {
+		render(<FlowsPage />);
+
+		const props = flowSankeyMock.mock.calls.at(-1)![0] as FlowSankeyProps;
+		expect(props.input.nodes.length).toBeGreaterThan(0);
+		expect(props.input.lanes).toHaveLength(1);
+		expect(props).not.toHaveProperty("nodes");
+		expect(props).not.toHaveProperty("lanes");
+	});
+
+	it("keeps account and movement filters client-side with full-window totals", () => {
+		render(<FlowsPage />);
+		const window = flowGraphMock.mock.calls.at(-1)![0] as FlowWindow;
+
+		fireEvent.click(screen.getByRole("button", { name: /^Select flow / }));
+		expect(screen.getByText("Flow inspector for outflow")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Focus new account" }));
+		expect(screen.queryByText("Flow inspector for outflow")).toBeNull();
+		expect(
+			screen.getByText(/Flows involving New account: 0 of 1/),
+		).toBeTruthy();
+		expect(screen.getByText("$100")).toBeTruthy();
+		expect(screen.getByText("$40")).toBeTruthy();
+		expect(flowGraphMock.mock.calls.at(-1)![0]).toBe(window);
+
+		fireEvent.click(screen.getByRole("button", { name: "Planned only" }));
+		expect(screen.getByText("No money movement in this view")).toBeTruthy();
+		expect(screen.getByText("$100")).toBeTruthy();
+		expect(screen.getByText("$40")).toBeTruthy();
+		expect(flowGraphMock.mock.calls.at(-1)![0]).toBe(window);
+		expect(
+			(flowFiltersMock.mock.calls.at(-1)![0] as FlowFiltersProps).filters,
+		).toEqual({ accountId: "new-account", movement: "projected" });
+	});
+
+	it("changes the controlled date window and resets lane selection", () => {
+		render(<FlowsPage />);
+		fireEvent.click(screen.getByRole("button", { name: /^Select flow / }));
+		expect(screen.getByText("Flow inspector for outflow")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Change dates" }));
+
+		const nextWindow = {
+			startDate: "2025-01-01",
+			endDate: "2025-01-31",
+		};
+		expect(flowGraphMock.mock.calls.at(-1)![0]).toEqual(nextWindow);
+		expect(
+			(flowFiltersMock.mock.calls.at(-1)![0] as FlowFiltersProps).window,
+		).toEqual(nextWindow);
+		expect(
+			(flowSankeyMock.mock.calls.at(-1)![0] as FlowSankeyProps).selectedLaneId,
+		).toBeNull();
+		expect(screen.queryByText("Flow inspector for outflow")).toBeNull();
 	});
 });

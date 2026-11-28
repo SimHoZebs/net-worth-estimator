@@ -95,10 +95,12 @@ export function PlannedPurchasePanel() {
 	return (
 		<>
 			<PurchasePlanner
-				items={items}
-				forecastEnd={end}
+				data={
+					savedPending
+						? { status: "loading" }
+						: { status: "ready", items, forecastEnd: end }
+				}
 				locked={locked || savedPending}
-				loading={savedPending}
 				onAdd={() => setEditor({ item: null })}
 				onEdit={(purchase) => setEditor({ item: purchase })}
 				onRemove={setRemove}

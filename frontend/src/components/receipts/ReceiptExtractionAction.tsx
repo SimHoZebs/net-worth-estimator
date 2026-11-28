@@ -1,28 +1,32 @@
 import { Check, LoaderCircle, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 
+export type ReceiptExtractionStatus =
+	| "unavailable"
+	| "ready"
+	| "extracting"
+	| "complete";
+
 export function ReceiptExtractionAction({
-	available,
-	pending,
-	complete,
+	status,
 	disabled,
 	onExtract,
 }: {
-	available: boolean;
-	pending: boolean;
-	complete: boolean;
+	status: ReceiptExtractionStatus;
 	disabled: boolean;
 	onExtract: () => void;
 }) {
+	const extracting = status === "extracting";
+	const complete = status === "complete";
 	return (
 		<div className="flex flex-col gap-2">
 			<Button
-				variant={pending ? "default" : "secondary"}
-				disabled={!available || disabled || pending}
-				aria-busy={pending}
+				variant={extracting ? "default" : "secondary"}
+				disabled={status === "unavailable" || disabled || extracting}
+				aria-busy={extracting}
 				onClick={onExtract}
 			>
-				{pending ? (
+				{extracting ? (
 					<LoaderCircle
 						size={16}
 						aria-hidden="true"
@@ -33,15 +37,15 @@ export function ReceiptExtractionAction({
 				) : (
 					<ScanLine size={16} aria-hidden="true" />
 				)}
-				{pending ? "Extracting details…" : "Extract details"}
+				{extracting ? "Extracting details…" : "Extract details"}
 			</Button>
 			<p
-				className={`text-xs ${complete && !pending ? "text-success-text" : "text-muted-foreground"}`}
+				className={`text-xs ${complete ? "text-success-text" : "text-muted-foreground"}`}
 				role="status"
 			>
-				{pending
+				{extracting
 					? "Scanning the receipt. Your attachment is saved."
-					: !available
+					: status === "unavailable"
 						? "Extraction is not configured. Enter the details below."
 						: complete
 							? "Receipt details extracted. Review them before you confirm."

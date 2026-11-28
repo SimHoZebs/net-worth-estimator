@@ -2,7 +2,7 @@
 id: 145
 title: Let SharedFeed read its own group members
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

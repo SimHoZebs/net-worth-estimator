@@ -17,11 +17,7 @@ import {
 } from "@/components/ui/alert-dialog.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { accountTransactions } from "../../domain/accountActivity.ts";
-import {
-	isHistoricalTransaction,
-	type Account,
-	type Transaction,
-} from "../../domain/model.ts";
+import { isHistoricalTransaction, type Account } from "../../domain/model.ts";
 import type { EditorTarget } from "../../domain/accountEdits.ts";
 import {
 	DEFAULT_PROJECTION_YEARS,
@@ -31,7 +27,7 @@ import { useSchedules } from "../../state/workspaceResources.ts";
 import { scheduleToDisplay } from "../../domain/transactionRows.ts";
 import { AccountIcon } from "../../components/AccountIcon.tsx";
 import { AccountDetails } from "../../components/activity/AccountDetails.tsx";
-import { AccountStatements } from "../../components/activity/AccountStatements.tsx";
+import { CardStatementsList } from "../../components/activity/CardStatementsList.tsx";
 import { LoanDetails } from "../../components/activity/LoanDetails.tsx";
 import {
 	CardKindSuggestion,
@@ -61,33 +57,26 @@ import {
 	useSavedTransactions,
 } from "../../state/savedState.ts";
 import { useUserReadOnly } from "../../state/useUserScope.ts";
-import { useWorkspaceOverlays } from "../../workspace/useWorkspaceOverlays.ts";
+import { useWorkspaceOverlayActions } from "../../workspace/useWorkspaceOverlayActions.ts";
 import { useBreadcrumbSlot } from "../../workspace/breadcrumbSlot.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ArrowLeft } from "lucide-react";
 
-/**
- * Presentational account detail. Renders the transaction, recurring,
- * and settings tabs in the main window. The topbar renders the
- * breadcrumb trail.
- */
-export function AccountDetailView({
+/** Resolved account detail with editing, forecasts, and all account tabs. */
+function AccountDetailContent({
 	account,
 	accounts,
-	transactions,
-	startDate,
-	readOnly,
 	onClose,
 	onEdit,
 }: {
 	account: Account;
 	accounts: Account[];
-	transactions: Transaction[];
-	startDate: string;
-	readOnly: boolean;
 	onClose: () => void;
 	onEdit: (target: EditorTarget) => void;
 }) {
+	const transactions = useSavedTransactions();
+	const startDate = useSavedStartDate();
+	const readOnly = useUserReadOnly();
 	const locked = readOnly || account.readOnly || isGroupedDisplay(account);
 	// A synced account's name is owner config, so the owner may rename it.
 	// Grouped loan displays stay locked, as does a shared workspace's view.
@@ -159,13 +148,15 @@ export function AccountDetailView({
 			: forecast.base;
 	const occurrences = useMemo(
 		() =>
-			accountTransactions({
-				accountId: account.id,
-				accounts,
-				transactions,
-				startDate,
-				projection,
-			}),
+			transactions && startDate
+				? accountTransactions({
+						accountId: account.id,
+						accounts,
+						transactions,
+						startDate,
+						projection,
+					})
+				: [],
 		[account.id, accounts, transactions, startDate, projection],
 	);
 	const rulesQuery = useSchedules();
@@ -191,7 +182,7 @@ export function AccountDetailView({
 	// The activity tab maps projected occurrences back to their saved
 	// definition, and both transactions and rules own occurrences.
 	const savedState = useMemo(
-		() => [...transactions, ...recurring],
+		() => [...(transactions ?? []), ...recurring],
 		[transactions, recurring],
 	);
 	// Saved rows alone decide whether projected activity can exist: a
@@ -201,19 +192,23 @@ export function AccountDetailView({
 	const canRequestForecast = useMemo(
 		() =>
 			accountRules.length > 0 ||
-			transactions.some(
-				(transaction) =>
-					!isHistoricalTransaction(transaction, startDate) &&
-					componentIds(account).some(
-						(id) => transaction.fromId === id || transaction.toId === id,
-					),
-			),
+			(!!startDate &&
+				!!transactions?.some(
+					(transaction) =>
+						!isHistoricalTransaction(transaction, startDate) &&
+						componentIds(account).some(
+							(id) => transaction.fromId === id || transaction.toId === id,
+						),
+				)),
 		[accountRules, transactions, account, startDate],
 	);
 	// Card statements own a dedicated tab for eligible cards. Grouped loan
 	// displays and every other kind keep the original three-tab layout.
 	const showStatementsTab =
 		account.kind === "credit_card" && !isGroupedDisplay(account);
+	if (!transactions || !startDate) {
+		return <p role="status">Loading accounts…</p>;
+	}
 	return (
 		<section
 			aria-label="Account details"
@@ -346,7 +341,7 @@ export function AccountDetailView({
 						value="statements"
 						className="flex min-w-0 flex-col gap-4"
 					>
-						<AccountStatements
+						<CardStatementsList
 							key={`statements-${account.id}`}
 							accountId={account.id}
 						/>
@@ -452,20 +447,19 @@ export function AccountDetailView({
 	);
 }
 
-/**
- * Route-level account page. Resolves the account from saved rows and
- * renders the detail in the main window. The topbar renders the
- * breadcrumb link to the accounts list. Editors open as overlays
- * above this page.
- */
-export function AccountDetailPage({ accountId }: { accountId: string }) {
+/** Resolve the account before mounting its detail. */
+export function AccountDetailView({
+	accountId,
+	onClose,
+	onEdit,
+}: {
+	accountId: string;
+	onClose: () => void;
+	onEdit: (target: EditorTarget) => void;
+}) {
 	const router = useRouter();
-	const overlays = useWorkspaceOverlays();
 	const accounts = useSavedAccounts();
-	const transactions = useSavedTransactions();
-	const startDate = useSavedStartDate();
-	const readOnly = useUserReadOnly();
-	if (!accounts || !transactions || !startDate) {
+	if (!accounts) {
 		return <p role="status">Loading accounts…</p>;
 	}
 	const account = accounts.find(
@@ -489,13 +483,23 @@ export function AccountDetailPage({ accountId }: { accountId: string }) {
 		);
 	}
 	return (
-		<AccountDetailView
-			key={account.id}
+		<AccountDetailContent
 			account={account}
 			accounts={accounts}
-			transactions={transactions}
-			startDate={startDate}
-			readOnly={readOnly}
+			onClose={onClose}
+			onEdit={onEdit}
+		/>
+	);
+}
+
+/** Route wrapper supplies routing callbacks and preserves keyed account remounts. */
+export function AccountDetailPage({ accountId }: { accountId: string }) {
+	const router = useRouter();
+	const overlays = useWorkspaceOverlayActions();
+	return (
+		<AccountDetailView
+			key={accountId}
+			accountId={accountId}
 			onClose={() => {
 				focusAccountSearchOnNextMount();
 				void router.navigate({ to: "/accounts" });

@@ -1,6 +1,9 @@
 import { TransactionRow } from "../../../components/activity/TransactionRow.tsx";
 import { TransactionTable } from "../../../components/activity/TransactionTable.tsx";
-import type { TransferListState } from "../../../components/activity/useTransferPeers.ts";
+import {
+	transactionTransferState,
+	type TransferListState,
+} from "../../../components/activity/useTransferPeers.ts";
 import type { AccountTransaction } from "../../../domain/accountActivity.ts";
 import type { Transaction } from "../../../domain/model.ts";
 import type { TransactionOrder } from "../../../domain/transactionSort.ts";
@@ -73,13 +76,10 @@ export function TransactionSectionView({
 					savedTransaction={
 						savedTransactions.get(transaction.transactionId) ?? null
 					}
-					transferPeer={
-						transferState.peersById.get(transaction.transactionId) ?? null
-					}
-					hasTransferLink={transferState.linkedIds.has(
+					transfer={transactionTransferState(
+						transferState,
 						transaction.transactionId,
 					)}
-					transferLinksLoaded={transferState.loaded}
 					onEdit={() => onInspect(transaction)}
 				/>
 			))}

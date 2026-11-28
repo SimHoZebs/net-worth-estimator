@@ -2,7 +2,7 @@
 id: 148
 title: Make TransactionItemRow's mode explicit and group divider props
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

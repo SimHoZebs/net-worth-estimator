@@ -2,7 +2,7 @@
 id: 138
 title: Split overlay navigation actions from saved-row resolution
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

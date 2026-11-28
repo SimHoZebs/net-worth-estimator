@@ -1,7 +1,8 @@
 import { FileText } from "lucide-react";
 import { dateLabel, exactMoney } from "@/domain/format.ts";
-import type { DerivedCardStatement } from "@/domain/derivedStatement.ts";
 import { statementStatusLabel } from "@/domain/statementPayment.ts";
+import { toDerivedCardStatement } from "@/domain/statementPaymentAdapter.ts";
+import { useCardStatements } from "@/state/cardStatements.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { cn } from "@/lib/utils.ts";
@@ -10,39 +11,31 @@ import { TransactionItemRow } from "./TransactionItem.tsx";
 import { TransactionTable } from "./TransactionTable.tsx";
 
 /**
- * Presentational list of statements derived from recorded cycle ends. It owns
- * no transport: the caller supplies the statements and the load state, so the
- * same view works with any backend contract mapped into the view model.
+ * Card statements derived from recorded cycle ends. The list owns its query
+ * and maps the API rows into the display model.
  *
  * Ready rows reuse the account activity table and row directly. Statements are
  * derived, read-only records, so the row is rendered statically with no button.
  * The tab already names this panel, so the section keeps only its accessible
  * name and no redundant visible heading.
  */
-export function CardStatementsList({
-	statements,
-	state,
-	onRetry,
-}: {
-	statements: readonly DerivedCardStatement[];
-	state: "pending" | "error" | "ready";
-	onRetry?: () => void;
-}) {
+export function CardStatementsList({ accountId }: { accountId: string }) {
+	const query = useCardStatements(accountId);
+	const state = query.isError ? "error" : query.isPending ? "pending" : "ready";
+	const statements = query.data?.map(toDerivedCardStatement) ?? [];
 	return (
 		<section aria-label="Card statements" className="grid gap-4">
 			{state === "error" ? (
 				<p role="alert">
 					Card statements could not be loaded.{" "}
-					{onRetry && (
-						<Button
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={onRetry}
-						>
-							Retry
-						</Button>
-					)}
+					<Button
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void query.refetch()}
+					>
+						Retry
+					</Button>
 				</p>
 			) : state === "pending" ? (
 				<p className="text-sm text-muted-foreground">Loading statements…</p>

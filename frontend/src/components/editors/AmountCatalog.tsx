@@ -8,11 +8,8 @@ import {
 import {
 	useAmountPresets,
 	useAmountResolvers,
-	useSchedules,
-	useTransactionCatalog,
 } from "../../state/workspaceResources.ts";
 import { useUserReadOnly, useUserScope } from "../../state/useUserScope.ts";
-import { useSavedAccounts } from "../../state/savedState.ts";
 import {
 	createPreset,
 	updatePreset,
@@ -41,7 +38,7 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx";
 import { textValue } from "./formValues.ts";
-import { AmountBuilder } from "./AmountBuilder.tsx";
+import { AmountBuilder, type AmountDraft } from "./AmountBuilder.tsx";
 import { useAmountTemplates } from "./amountTemplates.ts";
 import { EditorCheckbox } from "./editorFields.tsx";
 
@@ -143,27 +140,38 @@ function CatalogField({
 	);
 }
 
+/** Each catalog form owns its builder draft; the builder owns workspace data. */
+function CatalogAmountBuilder({
+	initialTemplateId,
+	hidePicker,
+	fixedAmount,
+	onCommit,
+}: {
+	initialTemplateId: string;
+	hidePicker?: boolean;
+	fixedAmount?: TransactionAmountResolution;
+	onCommit?: (amount: TransactionAmountResolution) => void;
+}) {
+	const [draft, setDraft] = useState<AmountDraft>({
+		templateId: initialTemplateId,
+		fields: {},
+	});
+	return (
+		<AmountBuilder
+			draft={draft}
+			onDraftChange={setDraft}
+			hidePicker={hidePicker}
+			fixedAmount={fixedAmount}
+			onCommit={onCommit}
+		/>
+	);
+}
+
 export function AmountCatalog() {
 	const id = useId();
 	const enabled = useUserScope().status === "ready";
 	const remote = useAmountResolvers().data;
 	const serverPresets = useAmountPresets({ enabled }).data ?? null;
-	const savedAccounts = useSavedAccounts();
-	const catalog = useTransactionCatalog().data;
-	const schedules = useSchedules().data?.schedules ?? [];
-	const scheduleOptions = schedules.map((schedule) => ({
-		id: schedule.id,
-		name: schedule.name,
-	}));
-	const accounts = (savedAccounts ?? []).map((account) => ({
-		id: account.id,
-		name: account.name,
-		kind: account.kind,
-	}));
-	const transactions = (catalog?.items ?? []).map((item) => ({
-		id: item.id,
-		name: item.name,
-	}));
 	const presetThunks = { createPreset, updatePreset, deletePreset, movePreset };
 	const readOnly = useUserReadOnly();
 
@@ -377,13 +385,9 @@ export function AmountCatalog() {
 								checked={createEnabled}
 								onChange={setCreateEnabled}
 							/>
-							<AmountBuilder
-								accounts={accounts}
-								transactions={transactions}
-								schedules={scheduleOptions}
-								templates={templates}
+							<CatalogAmountBuilder
 								initialTemplateId="fixed"
-								onChange={setStagedAmount}
+								onCommit={setStagedAmount}
 							/>
 							{stagedAmount && (
 								<p className="text-muted-foreground">Amount ready to save.</p>
@@ -441,17 +445,13 @@ export function AmountCatalog() {
 							/>
 							<details>
 								<summary>Replace amount</summary>
-								<AmountBuilder
-									accounts={accounts}
-									transactions={transactions}
-									schedules={scheduleOptions}
-									templates={templates}
+								<CatalogAmountBuilder
 									initialTemplateId={
 										BUILT_IN_TEMPLATE_IDS.has(selectedPreset.name)
 											? selectedPreset.name
 											: "fixed"
 									}
-									onChange={setStagedAmount}
+									onCommit={setStagedAmount}
 								/>
 							</details>
 						</CardContent>
@@ -501,12 +501,8 @@ export function AmountCatalog() {
 				</AlertDialog>
 			)}
 			{selected && !creating && !editing && (
-				<AmountBuilder
+				<CatalogAmountBuilder
 					key={selected.id}
-					accounts={accounts}
-					transactions={transactions}
-					schedules={scheduleOptions}
-					templates={templates}
 					initialTemplateId={selected.id}
 					hidePicker
 					fixedAmount={customAmount}

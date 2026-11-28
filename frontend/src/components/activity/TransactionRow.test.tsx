@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { AccountTransaction } from "../../domain/accountActivity.ts";
 import type { Transaction } from "../../domain/model.ts";
@@ -56,6 +57,11 @@ function savedTransaction(overrides: Partial<Transaction> = {}): Transaction {
 	};
 }
 
+type RowProps = Omit<
+	ComponentProps<typeof TransactionRow>,
+	"transaction" | "savedTransaction" | "transfer" | "onEdit"
+>;
+
 function renderRow(
 	transaction: AccountTransaction,
 	saved: Transaction | null = savedTransaction(),
@@ -64,21 +70,33 @@ function renderRow(
 		hasLink?: boolean;
 		loaded?: boolean;
 	} = {},
+	rowProps: RowProps = {},
 ) {
-	return render(
-		<table>
-			<tbody>
-				<TransactionRow
-					transaction={transaction}
-					savedTransaction={saved}
-					transferPeer={transferState.peer ?? null}
-					hasTransferLink={transferState.hasLink ?? false}
-					transferLinksLoaded={transferState.loaded ?? true}
-					onEdit={vi.fn()}
-				/>
-			</tbody>
-		</table>,
-	);
+	const onEdit = vi.fn();
+	return {
+		onEdit,
+		...render(
+			<table>
+				<tbody>
+					<TransactionRow
+						transaction={transaction}
+						savedTransaction={saved}
+						transfer={
+							transferState.loaded === false
+								? { loaded: false }
+								: {
+										loaded: true,
+										peer: transferState.peer ?? null,
+										linked: transferState.hasLink ?? false,
+									}
+						}
+						{...rowProps}
+						onEdit={onEdit}
+					/>
+				</tbody>
+			</table>,
+		),
+	};
 }
 
 describe("transaction row business logos", () => {
@@ -223,5 +241,105 @@ describe("transaction row business logos", () => {
 		expect(icon.querySelector("img")).toBeNull();
 		expect(icon.querySelector("svg.lucide-arrow-right-left")).not.toBeNull();
 		expect(screen.getByText("−$12.00")).toBeTruthy();
+	});
+
+	it("ignores stale peer and link state until the batched lookup loads", () => {
+		const { container } = renderRow(occurrence(), savedTransaction(), {
+			loaded: false,
+			peer: {
+				peerId: "peer",
+				peerName: "Card payment",
+				accountName: "Savings",
+			},
+			hasLink: true,
+		});
+		expect(container.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
+		expect(container.querySelector("[data-transaction-icon] img")).toBeNull();
+		expect(screen.queryByText("To Savings")).toBeNull();
+	});
+});
+
+describe("transaction row divider and action states", () => {
+	it.each([
+		{
+			tone: "warning" as const,
+			className: "[border-bottom-style:dashed]",
+			labelClass: "text-warning-text",
+		},
+		{
+			tone: "danger" as const,
+			className: "border-danger-text",
+			labelClass: "text-danger-text",
+		},
+	])(
+		"renders a labeled $tone divider with an accessible action name",
+		({ tone, className, labelClass }) => {
+			const { container } = renderRow(
+				occurrence(),
+				savedTransaction(),
+				{},
+				{
+					divider: { tone, label: "Spending limit reached" },
+				},
+			);
+			const row = container.querySelector("tbody tr") as HTMLElement;
+			const divider = container.querySelector(
+				`[data-spending-divider="${tone}"]`,
+			) as HTMLElement;
+			expect(row.className).toContain(className);
+			expect(row.className).toContain("border-b-0");
+			expect(divider.textContent).toBe("Spending limit reached");
+			expect(divider.querySelector(`span.${labelClass}`)).not.toBeNull();
+			expect(
+				screen.getByRole("button", {
+					name: "View Spotify on Nov 20, 2026; Spending limit reached",
+				}),
+			).toBeTruthy();
+		},
+	);
+
+	it("styles an unlabeled divider without a floating label", () => {
+		const { container } = renderRow(
+			occurrence(),
+			savedTransaction(),
+			{},
+			{
+				divider: { tone: "danger" },
+			},
+		);
+		const row = container.querySelector("tbody tr") as HTMLElement;
+		expect(row.className).toContain("border-danger-text");
+		expect(row.className).not.toContain("border-b-0");
+		expect(container.querySelector("[data-spending-divider]")).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "View Spotify on Nov 20, 2026" }),
+		).toBeTruthy();
+	});
+
+	it("marks a shortfall row and names the shortfall in the button", () => {
+		const { container } = renderRow(
+			occurrence({ shortfall: 5, requested: 17 }),
+			savedTransaction(),
+			{},
+			{ shortfall: true, shortfallLabel: "Shortfall $5" },
+		);
+		const row = container.querySelector("tbody tr") as HTMLElement;
+		expect(row.className).toContain("bg-warning-bg");
+		expect(screen.getByText("Shortfall $5")).toBeTruthy();
+		expect(
+			screen.getByRole("button", {
+				name: "View Spotify on Nov 20, 2026; shortfall",
+			}),
+		).toBeTruthy();
+	});
+
+	it("disables projected rows without a saved record", () => {
+		const { onEdit } = renderRow(occurrence(), null);
+		const button = screen.getByRole("button", {
+			name: "View Spotify on Nov 20, 2026",
+		}) as HTMLButtonElement;
+		expect(button.disabled).toBe(true);
+		fireEvent.click(button);
+		expect(onEdit).not.toHaveBeenCalled();
 	});
 });

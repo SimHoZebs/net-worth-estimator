@@ -2,7 +2,7 @@
 id: 146
 title: Fold AccountStatements into CardStatementsList
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

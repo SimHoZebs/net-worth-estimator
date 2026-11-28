@@ -17,6 +17,7 @@ import { EditorField, EditorSelect, MoneyField } from "./editorFields.tsx";
 import { AccountIcon } from "../AccountIcon.tsx";
 import { isGroupedDisplay } from "../../domain/accountDisplay.ts";
 import { isLiability } from "../../domain/accountKinds.ts";
+import type { AccountDetailEditorProps } from "./AccountEditor.tsx";
 
 const frequencies = [
 	"daily",
@@ -47,27 +48,20 @@ const frequencyOptions = frequencies.map((frequency) => ({
 	label: frequency,
 }));
 
-type LoanEditorProps = {
-	item: Account | null;
-	onSaved: () => void;
-	formId: string;
-	name: string;
-	enabled: boolean;
-	onDirtyChange?: (dirty: boolean) => void;
-	onSavingChange: (saving: boolean) => void;
-	onSaveDisabledChange?: (disabled: boolean) => void;
-};
+type LoanEditorProps = AccountDetailEditorProps;
 
 export function LoanEditor(props: LoanEditorProps) {
-	const { item, onSaveDisabledChange } = props;
+	const { item, detailState, onDetailStateChange } = props;
 	const schedules = useSchedules();
 	const accounts = useSavedAccounts();
-	const waiting =
-		!accounts || (item && (schedules.isPending || schedules.isError));
+	const waiting = Boolean(
+		!accounts || (item && (schedules.isPending || schedules.isError)),
+	);
 	// No form exists while terms load, so the shared footer cannot submit.
 	useEffect(() => {
-		if (waiting) onSaveDisabledChange?.(true);
-	}, [waiting, onSaveDisabledChange]);
+		if (detailState.loading !== waiting)
+			onDetailStateChange({ ...detailState, loading: waiting });
+	}, [detailState, onDetailStateChange, waiting]);
 	if (!accounts || (item && schedules.isPending))
 		return <p role="status">Loading loan terms…</p>;
 	if (item && schedules.isError)
@@ -93,9 +87,8 @@ function LoanForm({
 	formId,
 	name,
 	enabled,
-	onDirtyChange,
-	onSavingChange,
-	onSaveDisabledChange,
+	detailState,
+	onDetailStateChange,
 }: LoanEditorProps & {
 	accounts: Account[];
 	schedules: NonNullable<ReturnType<typeof useSchedules>["data"]>["schedules"];
@@ -150,7 +143,6 @@ function LoanForm({
 	};
 	const [baseline] = useState(initial);
 	const [values, setValues] = useState(initial);
-	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const principalId = useId();
 	const interestId = useId();
@@ -161,30 +153,27 @@ function LoanForm({
 	const paymentFrequencyId = useId();
 	const interestStartId = useId();
 	const paymentStartId = useId();
-	const ownDirty = JSON.stringify(values) !== JSON.stringify(baseline);
-	useEffect(() => {
-		onDirtyChange?.(ownDirty);
-	}, [ownDirty, onDirtyChange]);
-	const locked = saving || item?.readOnly;
-	useEffect(() => {
-		onSaveDisabledChange?.(Boolean(locked));
-	}, [locked, onSaveDisabledChange]);
+	const locked = detailState.saving || item?.readOnly;
 	const change = <K extends keyof typeof values>(
 		key: K,
 		value: (typeof values)[K],
 	) => {
-		setValues((old) => ({ ...old, [key]: value }));
+		const next = { ...values, [key]: value };
+		setValues(next);
+		onDetailStateChange({
+			...detailState,
+			dirty: JSON.stringify(next) !== JSON.stringify(baseline),
+		});
 		setError(null);
 	};
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
-		if (saving || item?.readOnly) return;
+		if (detailState.saving || item?.readOnly) return;
 		if (isGroupedDisplay(item) && (!charge || !paymentRule)) {
 			setError("The loan's account rules are missing.");
 			return;
 		}
-		setSaving(true);
-		onSavingChange(true);
+		onDetailStateChange({ ...detailState, saving: true });
 		setError(null);
 		const body = {
 			name: name.trim(),
@@ -216,8 +205,7 @@ function LoanForm({
 			},
 			failureMessage: "The loan could not be saved.",
 		});
-		setSaving(false);
-		onSavingChange(false);
+		onDetailStateChange({ ...detailState, saving: false });
 		if (ok) onSaved();
 		else
 			setError(

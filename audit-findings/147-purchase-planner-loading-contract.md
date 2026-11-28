@@ -2,7 +2,7 @@
 id: 147
 title: Make PurchasePlanner loading a discriminated state
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

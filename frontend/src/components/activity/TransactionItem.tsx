@@ -19,6 +19,38 @@ export type TransactionItemSlots = {
 	badges?: ReactNode;
 };
 
+type TransactionItemRowBaseProps = {
+	date: ReactNode;
+	icon: ReactNode;
+	/** Recognized personal-transaction mark; omitted rows keep their generic icon. */
+	businessKey?: string;
+	tone: TransactionTone;
+	title: string;
+	amount: ReactNode;
+	dimmed?: boolean;
+	divider?: { tone: "warning" | "danger"; label?: string };
+	shortfall?: boolean;
+	slots?: TransactionItemSlots;
+};
+
+export type TransactionItemRowProps = TransactionItemRowBaseProps &
+	(
+		| {
+				/** Static records have no action or interaction state. */
+				readOnly: true;
+				actionLabel?: never;
+				onSelect?: never;
+				selectDisabled?: never;
+		  }
+		| {
+				/** Interactive rows always expose an accessible action. */
+				readOnly?: false;
+				actionLabel: string;
+				onSelect: () => void;
+				selectDisabled?: boolean;
+		  }
+	);
+
 /**
  * Single visual transaction row. Domain mapping stays with the callers
  * (saved definitions vs projected occurrences); this owns only the shared
@@ -27,44 +59,19 @@ export type TransactionItemSlots = {
  * Read-only records (such as derived statements) use the same layout and
  * styling but render no button, because there is nothing to open.
  */
-export function TransactionItemRow({
-	date,
-	icon,
-	businessKey,
-	tone,
-	title,
-	amount,
-	actionLabel,
-	onSelect,
-	selectDisabled = false,
-	readOnly = false,
-	dimmed = false,
-	divider,
-	dividerLabel,
-	shortfall,
-	slots,
-}: {
-	date: ReactNode;
-	icon: ReactNode;
-	/** Recognized personal-transaction mark; omitted rows keep their generic icon. */
-	businessKey?: string;
-	tone: TransactionTone;
-	title: string;
-	amount: ReactNode;
-	/** Required for interactive rows; ignored when readOnly is set. */
-	actionLabel?: string;
-	/** Required for interactive rows; ignored when readOnly is set. */
-	onSelect?: () => void;
-	selectDisabled?: boolean;
-	/** Render the name cell as static content with no button or handler. */
-	readOnly?: boolean;
-	dimmed?: boolean;
-	divider?: "warning" | "danger";
-	/** Centered in this row's existing divider, without a spacer row. */
-	dividerLabel?: string;
-	shortfall?: boolean;
-	slots?: TransactionItemSlots;
-}) {
+export function TransactionItemRow(props: TransactionItemRowProps) {
+	const {
+		date,
+		icon,
+		businessKey,
+		tone,
+		title,
+		amount,
+		dimmed = false,
+		divider,
+		shortfall,
+		slots,
+	} = props;
 	const nameContent = (
 		<>
 			<span
@@ -111,8 +118,8 @@ export function TransactionItemRow({
 	return (
 		<TableRow
 			className={cn(
-				transactionRowStyles({ dimmed, divider }),
-				dividerLabel && "relative border-b-0",
+				transactionRowStyles({ dimmed, divider: divider?.tone }),
+				divider?.label && "relative border-b-0",
 				shortfall && transactionShortfallRowStyles(),
 			)}
 		>
@@ -123,7 +130,7 @@ export function TransactionItemRow({
 				scope="row"
 				className={transactionCellStyles({ column: "name" })}
 			>
-				{readOnly ? (
+				{props.readOnly ? (
 					<div className="flex w-full items-center gap-3 px-2 py-1 text-left max-sm:gap-2 max-sm:px-0">
 						{nameContent}
 					</div>
@@ -132,9 +139,9 @@ export function TransactionItemRow({
 						type="button"
 						variant="ghost"
 						className="h-auto w-full items-center justify-start gap-3 px-2 py-1 text-left has-disabled:opacity-60 max-sm:gap-2 max-sm:px-0"
-						aria-label={actionLabel}
-						onClick={onSelect}
-						disabled={selectDisabled}
+						aria-label={props.actionLabel}
+						onClick={props.onSelect}
+						disabled={props.selectDisabled}
 					>
 						{nameContent}
 					</Button>
@@ -142,16 +149,16 @@ export function TransactionItemRow({
 			</TableHead>
 			<TableCell className={transactionCellStyles({ column: "amount" })}>
 				<span className="flex flex-col items-end gap-0.5">{amount}</span>
-				{divider && dividerLabel && (
+				{divider?.label && (
 					<span
-						data-spending-divider={divider}
+						data-spending-divider={divider.tone}
 						className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex translate-y-1/2 items-center gap-3"
 					>
 						<span
 							aria-hidden="true"
 							className={cn(
 								"flex-1 border-t-2",
-								divider === "danger"
+								divider.tone === "danger"
 									? "border-danger-text"
 									: "[border-top-style:dashed] border-warning-text",
 							)}
@@ -159,16 +166,18 @@ export function TransactionItemRow({
 						<span
 							className={cn(
 								"text-xs font-semibold whitespace-nowrap",
-								divider === "danger" ? "text-danger-text" : "text-warning-text",
+								divider.tone === "danger"
+									? "text-danger-text"
+									: "text-warning-text",
 							)}
 						>
-							{dividerLabel}
+							{divider.label}
 						</span>
 						<span
 							aria-hidden="true"
 							className={cn(
 								"flex-1 border-t-2",
-								divider === "danger"
+								divider.tone === "danger"
 									? "border-danger-text"
 									: "[border-top-style:dashed] border-warning-text",
 							)}

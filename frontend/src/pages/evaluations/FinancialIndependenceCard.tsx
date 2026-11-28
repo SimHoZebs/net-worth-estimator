@@ -208,11 +208,13 @@ export function FinancialIndependenceCard({
 					)}
 				</CardContent>
 			</Card>
-			{item.enabled && analysis && inspector !== null && (
+			{item.enabled && item.financialIndependence && inspector !== null && (
 				<Suspense fallback={null}>
 					<FinancialIndependenceModal
-						item={item}
-						analysis={analysis}
+						item={{
+							...item,
+							financialIndependence: item.financialIndependence,
+						}}
 						range={range}
 						onClose={() => setInspector(null)}
 					/>

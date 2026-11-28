@@ -317,15 +317,7 @@ export function GroupsPage({
 							))}
 						</ItemGroup>
 
-						{selected && (
-							<SharedFeed
-								groupId={selected}
-								members={members.map((member) => ({
-									accountId: member.accountId,
-									displayName: member.displayName,
-								}))}
-							/>
-						)}
+						{selected && <SharedFeed groupId={selected} />}
 
 						{canManageInvites && (
 							<InlineError

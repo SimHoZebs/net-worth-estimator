@@ -2,7 +2,7 @@
 id: 164
 title: Remove PurchaseTiming's one-field wrapper
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

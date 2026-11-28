@@ -2,7 +2,7 @@
 id: 149
 title: Replace ReceiptExtractionAction's status booleans with one status
 scope: contracts-types
-status: needs-review
+status: accepted
 ---
 
 ## Background

@@ -2,7 +2,7 @@
 id: 159
 title: Remove WorkspaceSidebar's forwarded pending prop
 scope: frontend-state
-status: needs-review
+status: accepted
 ---
 
 ## Background

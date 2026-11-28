@@ -26,9 +26,6 @@ export function toPurchaseViewItems({
 		plannedPurchases: purchases,
 		accounts,
 	}).map((purchase: PlannedPurchase, index): PurchaseViewItem => {
-		const timing = {
-			earliestDate: purchase.startDate,
-		};
 		let outcome: PurchaseOutcome;
 		if (!purchase.enabled) {
 			outcome = { kind: "excluded" };
@@ -46,7 +43,6 @@ export function toPurchaseViewItems({
 			accountName:
 				accounts.find((account) => account.id === purchase.fromId)?.name ??
 				"Funding account unavailable",
-			timing,
 			outcome,
 		};
 	});
