@@ -157,10 +157,7 @@ func (s *sqliteStore) UpdateTransaction(transaction types.Transaction) (types.Tr
 		} else if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE transaction_id = ? AND user_id = :user_id`, transaction.ID); err != nil {
 			return err
 		}
-		// Owner edits reshape automatic visibility in the same write:
-		// moving or re-dating a row updates its index slice on commit,
-		// and an independent manual grant is never touched by this.
-		return refreshVisibilityForTransactionTx(tx, transaction.ID)
+		return nil
 	})
 	if err != nil {
 		return types.Transaction{}, err
@@ -197,11 +194,6 @@ func (s *sqliteStore) DeleteTransaction(id string) error {
 		// Sync keys cascade with the row: transaction_sync_keys references
 		// transactions ON DELETE CASCADE.
 		if _, err := tx.Exec(`DELETE FROM transactions WHERE id = ? AND user_id = :user_id`, id); err != nil {
-			return err
-		}
-		// A deleted transaction authorizes nothing afterwards: explicit
-		// consent rows for it go in the same transaction.
-		if err := deleteSharingForTransaction(tx, id); err != nil {
 			return err
 		}
 		return releaseRowID(tx, id)

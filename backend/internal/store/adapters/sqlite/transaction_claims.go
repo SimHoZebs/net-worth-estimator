@@ -64,9 +64,6 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 				item.TransactionID, item.Claim.ScheduleID, item.Claim.OccurrenceDate); err != nil {
 				return fmt.Errorf("set transaction claim %s: %w", item.TransactionID, err)
 			}
-			if err := refreshVisibilityForTransactionTx(tx, item.TransactionID); err != nil {
-				return err
-			}
 		}
 		return nil
 	})

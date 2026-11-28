@@ -2,11 +2,9 @@ import {
 	ArrowRightLeft,
 	type Compass,
 	Flag,
-	Inbox,
 	LayoutDashboard,
 	Settings,
 	ShoppingBag,
-	Users,
 	Wallet,
 	Waves,
 } from "lucide-react";
@@ -18,8 +16,6 @@ export type Page =
 	| "flows"
 	| "purchases"
 	| "evaluations"
-	| "groups"
-	| "inbox"
 	| "sources";
 export type PageDefinition = {
 	id: Page;
@@ -66,18 +62,6 @@ export const pages: PageDefinition[] = [
 		title: "Check what your accounts support",
 	},
 	{
-		id: "groups",
-		label: "Groups",
-		icon: Users,
-		title: "Manage your groups",
-	},
-	{
-		id: "inbox",
-		label: "Inbox",
-		icon: Inbox,
-		title: "Transactions shared with you",
-	},
-	{
 		id: "sources",
 		label: "Configs",
 		icon: Settings,
@@ -99,8 +83,6 @@ export const pagePaths = {
 	flows: "/flows",
 	purchases: "/purchases",
 	evaluations: "/evaluations",
-	groups: "/groups",
-	inbox: "/inbox",
 	sources: "/sources",
 } as const;
 

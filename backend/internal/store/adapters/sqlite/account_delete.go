@@ -579,9 +579,6 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 	}); err != nil {
 		return err
 	}
-	if err := stripSharingPolicyAccounts(tx, plan.accounts); err != nil {
-		return err
-	}
 	result, err := tx.Exec(`DELETE FROM accounts WHERE id IN (`+placeholders+`) AND user_id = :user_id`, args...)
 	if err != nil {
 		return fmt.Errorf("delete accounts: %w", err)

@@ -13,16 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as EvaluationsRouteImport } from './routes/evaluations'
 import { Route as FlowsRouteImport } from './routes/flows'
-import { Route as GroupsRouteImport } from './routes/groups'
-import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as OutlookRouteImport } from './routes/outlook'
 import { Route as PurchasesRouteImport } from './routes/purchases'
 import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as AccountsIndexRouteImport } from './routes/accounts/index'
 import { Route as AccountsAccountIdRouteImport } from './routes/accounts/$accountId'
-import { Route as GroupsIndexRouteImport } from './routes/groups/index'
-import { Route as GroupsGroupIdRouteImport } from './routes/groups/$groupId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -42,16 +38,6 @@ const EvaluationsRoute = EvaluationsRouteImport.update({
 const FlowsRoute = FlowsRouteImport.update({
   id: '/flows',
   path: '/flows',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GroupsRoute = GroupsRouteImport.update({
-  id: '/groups',
-  path: '/groups',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InboxRoute = InboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OutlookRoute = OutlookRouteImport.update({
@@ -84,46 +70,29 @@ const AccountsAccountIdRoute = AccountsAccountIdRouteImport.update({
   path: '/$accountId',
   getParentRoute: () => AccountsRoute,
 } as any)
-const GroupsIndexRoute = GroupsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => GroupsRoute,
-} as any)
-const GroupsGroupIdRoute = GroupsGroupIdRouteImport.update({
-  id: '/$groupId',
-  path: '/$groupId',
-  getParentRoute: () => GroupsRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRouteWithChildren
   '/evaluations': typeof EvaluationsRoute
   '/flows': typeof FlowsRoute
-  '/groups': typeof GroupsRouteWithChildren
-  '/inbox': typeof InboxRoute
   '/outlook': typeof OutlookRoute
   '/purchases': typeof PurchasesRoute
   '/sources': typeof SourcesRoute
   '/transactions': typeof TransactionsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
-  '/groups/$groupId': typeof GroupsGroupIdRoute
   '/accounts/': typeof AccountsIndexRoute
-  '/groups/': typeof GroupsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/evaluations': typeof EvaluationsRoute
   '/flows': typeof FlowsRoute
-  '/inbox': typeof InboxRoute
   '/outlook': typeof OutlookRoute
   '/purchases': typeof PurchasesRoute
   '/sources': typeof SourcesRoute
   '/transactions': typeof TransactionsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
-  '/groups/$groupId': typeof GroupsGroupIdRoute
   '/accounts': typeof AccountsIndexRoute
-  '/groups': typeof GroupsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -131,16 +100,12 @@ export interface FileRoutesById {
   '/accounts': typeof AccountsRouteWithChildren
   '/evaluations': typeof EvaluationsRoute
   '/flows': typeof FlowsRoute
-  '/groups': typeof GroupsRouteWithChildren
-  '/inbox': typeof InboxRoute
   '/outlook': typeof OutlookRoute
   '/purchases': typeof PurchasesRoute
   '/sources': typeof SourcesRoute
   '/transactions': typeof TransactionsRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
-  '/groups/$groupId': typeof GroupsGroupIdRoute
   '/accounts/': typeof AccountsIndexRoute
-  '/groups/': typeof GroupsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -149,46 +114,35 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/evaluations'
     | '/flows'
-    | '/groups'
-    | '/inbox'
     | '/outlook'
     | '/purchases'
     | '/sources'
     | '/transactions'
     | '/accounts/$accountId'
-    | '/groups/$groupId'
     | '/accounts/'
-    | '/groups/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/evaluations'
     | '/flows'
-    | '/inbox'
     | '/outlook'
     | '/purchases'
     | '/sources'
     | '/transactions'
     | '/accounts/$accountId'
-    | '/groups/$groupId'
     | '/accounts'
-    | '/groups'
   id:
     | '__root__'
     | '/'
     | '/accounts'
     | '/evaluations'
     | '/flows'
-    | '/groups'
-    | '/inbox'
     | '/outlook'
     | '/purchases'
     | '/sources'
     | '/transactions'
     | '/accounts/$accountId'
-    | '/groups/$groupId'
     | '/accounts/'
-    | '/groups/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -196,8 +150,6 @@ export interface RootRouteChildren {
   AccountsRoute: typeof AccountsRouteWithChildren
   EvaluationsRoute: typeof EvaluationsRoute
   FlowsRoute: typeof FlowsRoute
-  GroupsRoute: typeof GroupsRouteWithChildren
-  InboxRoute: typeof InboxRoute
   OutlookRoute: typeof OutlookRoute
   PurchasesRoute: typeof PurchasesRoute
   SourcesRoute: typeof SourcesRoute
@@ -232,20 +184,6 @@ declare module '@tanstack/react-router' {
       path: '/flows'
       fullPath: '/flows'
       preLoaderRoute: typeof FlowsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/groups': {
-      id: '/groups'
-      path: '/groups'
-      fullPath: '/groups'
-      preLoaderRoute: typeof GroupsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/inbox': {
-      id: '/inbox'
-      path: '/inbox'
-      fullPath: '/inbox'
-      preLoaderRoute: typeof InboxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/outlook': {
@@ -290,20 +228,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountsAccountIdRouteImport
       parentRoute: typeof AccountsRoute
     }
-    '/groups/': {
-      id: '/groups/'
-      path: '/'
-      fullPath: '/groups/'
-      preLoaderRoute: typeof GroupsIndexRouteImport
-      parentRoute: typeof GroupsRoute
-    }
-    '/groups/$groupId': {
-      id: '/groups/$groupId'
-      path: '/$groupId'
-      fullPath: '/groups/$groupId'
-      preLoaderRoute: typeof GroupsGroupIdRouteImport
-      parentRoute: typeof GroupsRoute
-    }
   }
 }
 
@@ -321,26 +245,11 @@ const AccountsRouteWithChildren = AccountsRoute._addFileChildren(
   AccountsRouteChildren,
 )
 
-interface GroupsRouteChildren {
-  GroupsGroupIdRoute: typeof GroupsGroupIdRoute
-  GroupsIndexRoute: typeof GroupsIndexRoute
-}
-
-const GroupsRouteChildren: GroupsRouteChildren = {
-  GroupsGroupIdRoute: GroupsGroupIdRoute,
-  GroupsIndexRoute: GroupsIndexRoute,
-}
-
-const GroupsRouteWithChildren =
-  GroupsRoute._addFileChildren(GroupsRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRouteWithChildren,
   EvaluationsRoute: EvaluationsRoute,
   FlowsRoute: FlowsRoute,
-  GroupsRoute: GroupsRouteWithChildren,
-  InboxRoute: InboxRoute,
   OutlookRoute: OutlookRoute,
   PurchasesRoute: PurchasesRoute,
   SourcesRoute: SourcesRoute,

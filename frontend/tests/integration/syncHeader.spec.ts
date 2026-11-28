@@ -163,16 +163,6 @@ for (const width of [320, 390]) {
 			);
 		});
 
-		test("inbox tabs keep every tab reachable", async ({ page }) => {
-			await page.goto("/inbox");
-			await expectEndsReachable(
-				page,
-				"Inbox status",
-				"Pending",
-				"Canceled",
-				"Pending",
-			);
-		});
 	});
 }
 
@@ -213,10 +203,6 @@ test.describe("scrollable tab strips have no vertical scroll", () => {
 		await expectNoVerticalScroll(page, "Configuration sections");
 	});
 
-	test("inbox strip never scrolls vertically", async ({ page }) => {
-		await page.goto("/inbox");
-		await expectNoVerticalScroll(page, "Inbox status");
-	});
 
 	test("account strip never scrolls vertically", async ({ page }) => {
 		await page.goto("/accounts");
@@ -301,14 +287,4 @@ test.describe("scrollable tab strips have no vertical scroll on desktop", () => 
 		expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight);
 	});
 
-	test("inbox strip never scrolls vertically", async ({ page }) => {
-		await page.goto("/inbox");
-		const list = page.getByRole("tablist", { name: "Inbox status" });
-		await expect(list).toBeVisible();
-		const metrics = await list.evaluate((el) => ({
-			scrollHeight: el.scrollHeight,
-			clientHeight: el.clientHeight,
-		}));
-		expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight);
-	});
 });

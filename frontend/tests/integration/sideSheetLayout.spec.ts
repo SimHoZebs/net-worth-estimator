@@ -1248,33 +1248,6 @@ test.describe("exception indicators without a status row", () => {
 	});
 });
 
-test("nested sharing sheet shares the canonical shell with Escape stack", async ({
-	page,
-}) => {
-	const { sheet } = await openTransactionDetail(page);
-	const sharing = sheet.getByRole("button", {
-		name: /Open sharing settings/,
-	});
-	await sharing.click();
-	const nested = page.locator('[data-slot="sheet-content"]', {
-		has: page.locator('[data-slot="sheet-title"]', { hasText: "Sharing" }),
-	});
-	await expect(nested).toBeVisible();
-	// Same geometry as the parent sheet, not a narrower copy.
-	const parentBox = await sheet.boundingBox();
-	const nestedBox = await nested.boundingBox();
-	expect(parentBox).not.toBeNull();
-	expect(nestedBox).not.toBeNull();
-	expect(nestedBox!.width).toBe(576);
-	expect(nestedBox!.width).toBe(parentBox!.width);
-	// Escape closes only the nested sheet; the parent stays open and focus
-	// returns to the sharing button.
-	await page.keyboard.press("Escape");
-	await expect(nested).toHaveCount(0);
-	await expect(sheet).toBeVisible();
-	await expect(sharing).toBeFocused();
-});
-
 test("transaction detail sheet keeps the dirty-close guard", async ({
 	page,
 }) => {

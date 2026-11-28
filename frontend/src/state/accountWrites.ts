@@ -23,22 +23,6 @@ async function refreshAfterAccountDeletion(): Promise<void> {
 	const cache = serverQueryClient();
 	await Promise.all([
 		cache.invalidateQueries({
-			queryKey: ["user-resources", scope.key, "sharing-policy"],
-			refetchType: "none",
-		}),
-		cache.invalidateQueries({
-			queryKey: ["user-resources", scope.key, "sharing-grants"],
-			refetchType: "none",
-		}),
-		cache.invalidateQueries({
-			queryKey: ["user-resources", scope.key, "sharing-preview"],
-			refetchType: "none",
-		}),
-		cache.invalidateQueries({
-			queryKey: ["user-resources", scope.key, "group-feed"],
-			refetchType: "none",
-		}),
-		cache.invalidateQueries({
 			queryKey: ["user-resources", scope.key, "card-statements"],
 			refetchType: "none",
 		}),

@@ -308,10 +308,7 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 	if err := setTransactionProvisionalPosting(tx, id, provisional); err != nil {
 		return err
 	}
-	// Settled conversions and bank refreshes reshape automatic visibility
-	// in the same write, including pending-to-posted transitions and
-	// backdated late inserts, which qualify exactly like pre-existing rows.
-	return refreshVisibilityForTransactionTx(tx, id)
+	return nil
 }
 
 func checkBankTransaction(transaction types.Transaction) error {

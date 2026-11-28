@@ -131,8 +131,8 @@ func TestAdoptReplacesPassthroughWithGrouped(t *testing.T) {
 }
 
 func TestSupersedeKeepsSyncedDisplayRenamed(t *testing.T) {
-	d := openSharingTestDB(t)
-	_, scoped := policyMember(t, d, "alice", "manual", "synced")
+	d := openSupersedeTestDB(t)
+	_, scoped := supersedeMember(t, d, "alice", "manual", "synced")
 	for _, id := range []string{"checking", "manual", "synced"} {
 		if _, err := scoped.UpdateAccount(types.Account{ID: id, Name: id, Kind: types.AccountKindCash, Enabled: true}); err != nil {
 			t.Fatalf("profile %s: %v", id, err)

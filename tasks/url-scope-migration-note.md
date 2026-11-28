@@ -29,8 +29,7 @@ more client logic, not less.
 
 - Path form: `/v1/accounts/{ref}/...`, ref = `<64hex>` or `sample`.
   Server maps to `accounts/<ref>` (policy) and `user:<ref>`/`sample`
-  (store). `GET /v1/auth/session`, `/v1/auth/*`, `/v1/groups/*`,
-  `/healthz`, `/v1/status` stay top-level.
+  (store). `GET /v1/auth/session`, `/v1/auth/*`, `/healthz`, `/v1/status` stay top-level.
 - Middleware parses the ref, validates shape, authorizes
   (session actor, path resource, action) via the policy check. No session-equals
   shortcut, or the purity argument collapses.

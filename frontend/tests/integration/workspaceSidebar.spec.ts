@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from "./base.ts";
-import { seedInboxFixture } from "./fixture.ts";
 
 const NAV_LABELS = [
 	"Outlook",
@@ -8,8 +7,6 @@ const NAV_LABELS = [
 	"Money flows",
 	"Planned purchases",
 	"Evaluations",
-	"Groups",
-	"Inbox",
 	"Configs",
 ] as const;
 
@@ -80,12 +77,9 @@ async function expectDesktopGeometry(page: Page, width: 256 | 48) {
 	await expectNoHorizontalOverflow(page);
 }
 
-async function expectIconNavigation(sidebar: Locator, inboxName = "Inbox") {
+async function expectIconNavigation(sidebar: Locator) {
 	for (const name of NAV_LABELS) {
-		const link = sidebar.getByRole("link", {
-			name: name === "Inbox" ? inboxName : name,
-			exact: true,
-		});
+		const link = sidebar.getByRole("link", { name, exact: true });
 		await expect(link).toBeVisible();
 		await expect(link.locator("svg").first()).toBeVisible();
 	}
@@ -104,14 +98,10 @@ type NavigationGeometry = {
 
 async function readNavigationGeometry(
 	sidebar: Locator,
-	inboxName = "Inbox",
 ): Promise<NavigationGeometry[]> {
 	return Promise.all(
 		NAV_LABELS.map(async (name) => {
-			const link = sidebar.getByRole("link", {
-				name: name === "Inbox" ? inboxName : name,
-				exact: true,
-			});
+			const link = sidebar.getByRole("link", { name, exact: true });
 			return link.evaluate((element) => {
 				const button = element.getBoundingClientRect();
 				const icon = element.querySelector("svg")?.getBoundingClientRect();
@@ -211,7 +201,6 @@ async function expectSidebarLabelVisibility(
 test("desktop navigation collapses to accessible icons and expands again", async ({
 	page,
 }) => {
-	await seedInboxFixture([{ name: "Sidebar unread share", amount: "42.00" }]);
 	await page.goto("/transactions");
 	const sidebar = desktopSidebar(page);
 	const header = sidebarHeader(sidebar);
@@ -228,17 +217,8 @@ test("desktop navigation collapses to accessible icons and expands again", async
 	await expectDesktopGeometry(page, 256);
 	await expectMainContentClickThrough(page, closeNavigation);
 	await expectSidebarLabelVisibility(sidebar, true);
-	await expectIconNavigation(sidebar, "Inbox, 1 unread");
-	const inboxLink = sidebar.getByRole("link", {
-		name: "Inbox, 1 unread",
-		exact: true,
-	});
-	await expect(inboxLink).toHaveAccessibleName("Inbox, 1 unread");
-	await expect(inboxLink.getByText("Inbox", { exact: true })).toBeVisible();
-	const expandedNavigation = await readNavigationGeometry(
-		sidebar,
-		"Inbox, 1 unread",
-	);
+	await expectIconNavigation(sidebar);
+	const expandedNavigation = await readNavigationGeometry(sidebar);
 
 	await closeNavigation.click();
 	await expectDesktopGeometry(page, 48);
@@ -253,13 +233,8 @@ test("desktop navigation collapses to accessible icons and expands again", async
 	await expectToggleWithinSidebar(sidebar, openNavigation);
 	await expectMainContentClickThrough(page, openNavigation);
 	await expectSidebarLabelVisibility(sidebar, false);
-	await expectIconNavigation(sidebar, "Inbox, 1 unread");
-	await expect(inboxLink).toHaveAccessibleName("Inbox, 1 unread");
-	await expect(inboxLink.getByText("Inbox", { exact: true })).toBeHidden();
-	const collapsedNavigation = await readNavigationGeometry(
-		sidebar,
-		"Inbox, 1 unread",
-	);
+	await expectIconNavigation(sidebar);
+	const collapsedNavigation = await readNavigationGeometry(sidebar);
 	expectNavigationGeometryPreserved(expandedNavigation, collapsedNavigation);
 
 	const accounts = sidebar.getByRole("link", {
@@ -279,11 +254,6 @@ test("desktop navigation collapses to accessible icons and expands again", async
 	await expect(
 		page.getByRole("tooltip", { name: "Open navigation", exact: true }),
 	).toBeVisible();
-	await inboxLink.hover();
-	await expect(
-		page.getByRole("tooltip", { name: "Inbox, 1 unread", exact: true }),
-	).toBeVisible();
-
 	await openNavigation.click();
 	await expectDesktopGeometry(page, 256);
 	await expect(openNavigation).toHaveCount(0);

@@ -32,5 +32,4 @@ type IdentityStore interface {
 	DeleteSubjectGrants(issuer, subject string) error
 	ListGrants(issuer, subject string) ([]Grant, error)
 	RevokeGrants(issuer, subject, sid, jti string, lifetime time.Duration) error
-	RemoveGroupMemberships(issuer, subject string) error
 }

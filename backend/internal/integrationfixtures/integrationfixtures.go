@@ -4,8 +4,8 @@
 // synthetic by construction: no production rows, no real credentials, no
 // real counterparties. A pack is an ordered sequence of seeds. The loader
 // applies the model and safe-spending settings seeds; harness-specific seeds
-// (bank feeds, sharing scripts, invite scripts, sync state, and ledger
-// expectations) are exposed to the harnesses that drive those paths.
+// (bank feeds, sync state, and ledger expectations) are exposed to the
+// harnesses that drive those paths.
 package integrationfixtures
 
 import (
@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -37,9 +38,6 @@ const (
 	PackBackdated             = "backdated"
 	PackCursors               = "cursors"
 	PackMissingData           = "missing-data"
-	PackRevocation            = "revocation"
-	PackInvites               = "invites"
-	PackExclusions            = "exclusions"
 	PackLedger                = "ledger"
 	PackNegativeNetWorth      = "negative-net-worth"
 	PackSafeSpending          = "safe-spending"
@@ -58,8 +56,6 @@ const (
 	SeedKindModel          = "model"
 	SeedKindSettings       = "settings"
 	SeedKindSyncState      = "syncState"
-	SeedKindSharingScript  = "sharingScript"
-	SeedKindInviteScript   = "inviteScript"
 	SeedKindBankFeeds      = "bankFeeds"
 	SeedKindLedgerExpected = "ledgerExpected"
 )
@@ -83,11 +79,6 @@ type Seed struct {
 	Settings   *types.SafeSpendingSettings `json:"settings,omitempty"`
 	// SyncState pins sync cursors to stale positions.
 	SyncState *SyncState `json:"syncState,omitempty"`
-	// SharingScript is an ordered run of grants, exclusions, revocations,
-	// and re-grants.
-	SharingScript []SharingStep `json:"sharingScript,omitempty"`
-	// InviteScript describes invites at their limits.
-	InviteScript []InviteStep `json:"inviteScript,omitempty"`
 	// BankFeeds is an ordered run of bank states for the completeness
 	// ledger: each feed applies through the real sync reconcile in order,
 	// so rows can settle, stay pending, vanish into voids, and re-sync
@@ -108,23 +99,6 @@ type SyncState struct {
 type GmailCursor struct {
 	HistoryID string `json:"historyId"`
 	ScannedAt string `json:"scannedAt"`
-}
-
-// SharingStep is one grant, exclusion, revocation, or re-grant applied in
-// order by the loader. AudienceID is empty for wildcard steps.
-type SharingStep struct {
-	Action        string `json:"action"`
-	AudienceType  string `json:"audienceType"`
-	AudienceID    string `json:"audienceId"`
-	TransactionID string `json:"transactionId"`
-}
-
-// InviteStep describes one invite the loader creates: expired invites are
-// expired through the real row after creation, exhausted ones are used up,
-// fresh ones are left redeemable.
-type InviteStep struct {
-	MaxUses int    `json:"maxUses"`
-	State   string `json:"state"`
 }
 
 // BankRowSeed is one synthetic bank transaction for the lifecycle path.
@@ -213,14 +187,6 @@ func (s Seed) validate() error {
 	case SeedKindSyncState:
 		if s.SyncState == nil {
 			return fmt.Errorf("syncState seed has no state")
-		}
-	case SeedKindSharingScript:
-		if len(s.SharingScript) == 0 {
-			return fmt.Errorf("sharingScript seed has no steps")
-		}
-	case SeedKindInviteScript:
-		if len(s.InviteScript) == 0 {
-			return fmt.Errorf("inviteScript seed has no steps")
 		}
 	case SeedKindBankFeeds:
 		if len(s.BankFeeds) == 0 {
@@ -372,26 +338,6 @@ func (p Pack) SyncState() *SyncState {
 	return nil
 }
 
-// SharingScript returns the sharing steps seed, if present.
-func (p Pack) SharingScript() []SharingStep {
-	for _, seed := range p.Seeds {
-		if seed.Kind == SeedKindSharingScript {
-			return seed.SharingScript
-		}
-	}
-	return nil
-}
-
-// InviteScript returns the invite steps seed, if present.
-func (p Pack) InviteScript() []InviteStep {
-	for _, seed := range p.Seeds {
-		if seed.Kind == SeedKindInviteScript {
-			return seed.InviteScript
-		}
-	}
-	return nil
-}
-
 // BankFeeds returns the bank feeds seed, if present.
 func (p Pack) BankFeeds() [][]BankRowSeed {
 	for _, seed := range p.Seeds {
@@ -441,11 +387,7 @@ func SeedUser(db store.Database, issuer, subject, name string) (store.Store, Pac
 	if err != nil {
 		return nil, Pack{}, err
 	}
-	user, err := db.EnsureGroupUser(issuer, subject)
-	if err != nil {
-		return nil, Pack{}, fmt.Errorf("integrationfixtures: ensure group user: %w", err)
-	}
-	scoped, err := db.EnsureUser(user, issuer, subject)
+	scoped, err := db.EnsureUser(authorization.ActorKey(issuer, subject), issuer, subject)
 	if err != nil {
 		return nil, Pack{}, fmt.Errorf("integrationfixtures: ensure user: %w", err)
 	}

@@ -14,7 +14,7 @@ import (
 
 // QA-03 journey 5: model integrity across the other journeys' operations.
 //
-// Receipt review, sharing grants, and inbox decisions must never move the
+// Receipt review and consumer decisions must never move the
 // financial model or its forecast; only a genuine model edit may. Bank
 // source rows stay byte-identical unless the bank itself sends new rows,
 // and no flow may mint duplicate accounts, transactions, rules, or receipts.
@@ -35,7 +35,7 @@ func qa03CountRows(model *types.FinancialModel) (accounts, transactions, rules i
 	return len(model.Accounts), len(model.Transactions), len(model.Schedules)
 }
 
-func TestQA03ModelIntegrityAcrossReviewSharingAndForecast(t *testing.T) {
+func TestQA03ModelIntegrityAcrossReviewAndForecast(t *testing.T) {
 	scoped := openAPIStore(t)
 	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
 		t.Fatal(err)

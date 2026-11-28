@@ -200,8 +200,8 @@ export async function triggerSyncNow(): Promise<boolean> {
 
 // supersedeSyncedAccount retires one manual account in favor of the synced
 // account already linked to this bridge account. The server moves the manual
-// profile, configuration, and sharing-policy selections onto the synced
-// account, then deletes the manual account and its history. The workspace
+// profile and configuration onto the synced account, then deletes the manual
+// account and its history. The workspace
 // reload runs inside the guarded model mutation, but the mutation is already
 // waiting on this callback, so it must not wait for itself.
 export async function supersedeSyncedAccount(

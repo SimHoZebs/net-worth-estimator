@@ -59,16 +59,12 @@ missing. The runtime connection uses SQLite `mode=rw`, which cannot
 create a missing database. Normal SQLite WAL/SHM journaling remains
 part of database operation.
 
-Additive sidecar tables and sharing indexes self-heal on first use
+Additive sidecar tables self-heal on first use
 after a schema upgrade, with no row conversion: `transaction_categories`,
 `category_scan_progress`, `category_evaluations`, `category_feedback`,
-`gmail_credentials`, and `email_receipts`,
-plus sharing indexes such as `sharing_grants_grantee`,
-`sharing_copies_source`, `sharing_visibility_group`,
-`sharing_audit_owner`, and `sharing_policies_group`. Fresh databases
+`gmail_credentials`, and `email_receipts`. Fresh databases
 create them from the shared schema; pre-existing databases gain a
-missing sidecar or sharing index through its `ensure*` helper or
-`CREATE INDEX IF NOT EXISTS` when the feature is first read or
+missing sidecar through its `ensure*` helper when the feature is first read or
 written. `suppressed_sync_keys` and `checkpoint_available_balances` are
 required current-schema tables instead: fresh databases create them from
 the shared schema, and the offline deployment migration provisions them

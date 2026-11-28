@@ -52,8 +52,6 @@ export const E2E_STEPS = Object.freeze([
   "images",
   "stack",
   "isolation",
-  "direct-share",
-  "group-feed",
   "receipts",
   "migration",
   "proxy-headers",
@@ -67,7 +65,7 @@ export function planSteps(selected = null) {
   const boundary = infrastructure.indexOf(selected);
   if (boundary !== -1) return [...infrastructure.slice(0, boundary + 1), "teardown"];
   if (selected === "teardown") return ["teardown"];
-  const needsIdentity = ["isolation", "direct-share", "group-feed", "receipts"].includes(selected);
+  const needsIdentity = ["isolation", "receipts"].includes(selected);
   return [...infrastructure, ...(needsIdentity ? ["isolation"] : []),
     ...(selected === "isolation" ? [] : [selected]), "teardown"];
 }

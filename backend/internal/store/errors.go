@@ -17,7 +17,7 @@ import (
 	"errors"
 )
 
-// ErrNotFound reports a missing row, plan, group, or member. Backends map
+// ErrNotFound reports a missing row or plan. Backends map
 // their native miss signal (sql.ErrNoRows, missing file, …) to this error.
 // Handlers map it to 404 without leaking internals.
 var ErrNotFound = errors.New("not found")
@@ -52,24 +52,6 @@ var ErrPatternToExistingScheduleConflict = errors.New("recurring pattern changed
 // settled single-sided opposite-leg rule. Handlers map it to 422 and may
 // show its message.
 var ErrTransferLinkInvalid = errors.New("transfer pair cannot be confirmed")
-
-// ErrGroupForbidden reports a group action the caller's role may not perform.
-// It distinguishes denial (403) from unknown groups or members (404,
-// ErrNotFound).
-var ErrGroupForbidden = errors.New("forbidden")
-
-// ErrGroupInvalid reports a rejected group request: bad names, unknown
-// roles, unusable invites, or violated ownership guards. Handlers map it to
-// 400 and may show its message; anything else from the store maps to 503
-// without leaking internals.
-var ErrGroupInvalid = errors.New("invalid group request")
-
-// ErrSharingConflict reports a social write that lost a race: a request ID
-// already completed a different action, or an expected version went stale.
-// Handlers map it to 409. The message carries no row content or identities,
-// so it is safe to show. Callers retry with a fresh read (and, for a new
-// attempt, a new request ID).
-var ErrSharingConflict = errors.New("the sharing request conflicts with a committed change")
 
 // ErrSettlementConflict reports a settlement write refused for retry
 // safety: a request ID reused for a different settlement, or a real

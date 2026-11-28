@@ -21,28 +21,22 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/analysis"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/blobstore/adapters/memory"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/businesslogos"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/categorization"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/groups"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/inbox"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/integrationfixtures"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/obs"
 	receiptmock "github.com/simhozebs/net-worth-estimator/backend/internal/receipts/adapters/mock"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 const resetPath = "/__fixture/reset"
@@ -79,21 +73,6 @@ func fixtureHandler(next http.Handler) http.Handler {
 			return
 		}
 		next.ServeHTTP(w, r)
-	})
-}
-
-// withFixturePrincipal supplies the synthetic fixture identity to the
-// social handlers, which read the verified principal from context like the
-// production identity middleware provides. Group and sharing routes need no
-// other identity service in this harness.
-func withFixturePrincipal(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := identity.PrincipalContext(r.Context(), identity.Principal{
-			Subject:       fixtureSubject,
-			Name:          "Browser test",
-			Authenticated: true,
-		})
-		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -261,8 +240,8 @@ func main() {
 	}
 	cancelSeed()
 	// A reset must not interleave with an in-flight request holding the store.
-	// Normal requests share the read side; reset and social seeds take the
-	// write side so they never clear rows under a projection build.
+	// Normal requests share the read side; reset takes the write side so it
+	// never clears rows under a projection build.
 	var mu sync.RWMutex
 	live := &switcher{}
 
@@ -295,22 +274,6 @@ func main() {
 		}
 		if err := database.Clear(); err != nil {
 			return fmt.Errorf("clear store: %w", err)
-		}
-		// Group tables are global, not per-user, so the plan clear above
-		// leaves them behind. This harness has a single user: removing
-		// their memberships deletes groups left with no members with
-		// their invites and group-scoped consent, restoring the empty
-		// baseline between tests.
-		if err := application.RemoveGroupMembershipsForUser(fixtureActor); err != nil {
-			return fmt.Errorf("clear fixture groups: %w", err)
-		}
-		// Direct shares name the fixture user as audience on grants owned
-		// by seed users, so the user-scoped clear above leaves them behind
-		// and they would re-sight as new on the next inbox list. Reset
-		// drops them here; group-audience seeds go quiet on their own once
-		// the membership above is gone.
-		if _, err := application.SQL().Exec(`DELETE FROM sharing_grants WHERE audience_type = 'user' AND audience_id = ?`, fixtureActor); err != nil {
-			return fmt.Errorf("clear fixture direct shares: %w", err)
 		}
 		pack, err := loadFixturePack()
 		if err != nil {
@@ -354,39 +317,7 @@ func main() {
 			ResourceID:     fixtureResourceID,
 			AssetService:   assetService,
 		})
-		// Social routes ride the same fixture database as the plan API so
-		// browser tests exercise real group and sharing behavior. The
-		// read-only guard is rebuilt with every restore like the plan API.
-		groupRoutes := withFixturePrincipal(groups.New(application, fixtureIssuer, groups.Config{
-			AllowedOrigins: allowedOrigins,
-			ReadOnly:       readOnly,
-		}).Routes())
-		sharingRoutes := withFixturePrincipal(sharing.New(application, fixtureIssuer, sharing.Config{
-			AllowedOrigins: allowedOrigins,
-			ReadOnly:       readOnly,
-		}).Routes())
-		// Inbox routes ride the same seam: the handler reads the verified
-		// principal from context, which the fixture supplies, and the
-		// read-only guard is rebuilt with every restore like the plan API.
-		inboxRoutes := withFixturePrincipal(inbox.New(application, fixtureIssuer, inbox.Config{
-			AllowedOrigins: allowedOrigins,
-			ReadOnly:       readOnly,
-		}).Routes())
-		live.set(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if identity.IsGroupRoute(r.URL.Path) {
-				groupRoutes.ServeHTTP(w, r)
-				return
-			}
-			if identity.IsSharingRoute(r.URL.Path) {
-				sharingRoutes.ServeHTTP(w, r)
-				return
-			}
-			if identity.IsInboxRoute(r.URL.Path) {
-				inboxRoutes.ServeHTTP(w, r)
-				return
-			}
-			apiHandler.ServeHTTP(w, r)
-		}))
+		live.set(apiHandler)
 		return nil
 	}
 
@@ -408,69 +339,6 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle(cashObservationsPath, cashObservationsHandler(database, &mu))
-	// Sharing seed provisions a fresh second user, a group with the fixture
-	// user as a member, and group-granted transactions for shared-feed browser
-	// tests. Every call mints a new owner, so seeds never collide with state
-	// surviving the user-scoped reset; group names must be distinct per call
-	// within a run so the UI lists one matching group.
-	mux.Handle("/__fixture/sharing", http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodPost {
-			writer.WriteHeader(http.StatusMethodNotAllowed)
-			return
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		var body struct {
-			GroupName    string                   `json:"groupName"`
-			OwnerDisplay string                   `json:"ownerDisplay"`
-			Transactions []fixtureSeedTransaction `json:"transactions"`
-		}
-		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
-			writer.WriteHeader(http.StatusBadRequest)
-			fmt.Fprintln(writer, "invalid sharing seed")
-			return
-		}
-		if body.GroupName == "" || body.OwnerDisplay == "" || len(body.Transactions) == 0 {
-			writer.WriteHeader(http.StatusBadRequest)
-			fmt.Fprintln(writer, "groupName, ownerDisplay, and transactions are required")
-			return
-		}
-		if err := seedFixtureSharing(application, body.GroupName, body.OwnerDisplay, body.Transactions, writer); err != nil {
-			http.Error(writer, err.Error(), http.StatusInternalServerError)
-			return
-		}
-	}))
-	// Inbox seed provisions a fresh second user owning the requested
-	// transactions and grants each one directly to the fixture user, so inbox
-	// browser tests exercise real received shares. Every call mints a new
-	// owner, so seeds never collide with state surviving the user-scoped
-	// reset; named transactions revoked here surface on the canceled tab.
-	mux.Handle("/__fixture/inbox", http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodPost {
-			writer.WriteHeader(http.StatusMethodNotAllowed)
-			return
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		var body struct {
-			Transactions []fixtureSeedTransaction `json:"transactions"`
-			Revoked      []string                 `json:"revoked"`
-		}
-		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
-			writer.WriteHeader(http.StatusBadRequest)
-			fmt.Fprintln(writer, "invalid inbox seed")
-			return
-		}
-		if len(body.Transactions) == 0 {
-			writer.WriteHeader(http.StatusBadRequest)
-			fmt.Fprintln(writer, "transactions are required")
-			return
-		}
-		if err := seedFixtureInbox(application, body.Transactions, body.Revoked, writer); err != nil {
-			http.Error(writer, err.Error(), http.StatusInternalServerError)
-			return
-		}
-	}))
 	mux.Handle(resetPath, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
 			writer.WriteHeader(http.StatusMethodNotAllowed)
@@ -566,175 +434,6 @@ func main() {
 		log.Fatalf("server: %v", err)
 	}
 	<-closed
-}
-
-// fixtureSeedTransaction describes one seeded shared transaction: a display name,
-// an amount recipe (a plain number counts as fixed, anything else stays
-// calculated), a transaction day, and whether the row is a pending bank
-// row.
-type fixtureSeedTransaction struct {
-	Name    string `json:"name"`
-	Amount  string `json:"amount"`
-	Day     string `json:"day"`
-	Pending bool   `json:"pending"`
-}
-
-// seedFixtureSharing provisions the shared-feed browser fixture: a second
-// user owning an account and the requested transactions, a group naming the
-// fixture user as a member, and one group grant per transaction. Pending rows
-// flip through the same lifecycle columns bank sync writes. It answers the
-// seed request with the group ID, the owner resource, and the transaction IDs.
-var fixtureSeedOwners int64
-
-func seedFixtureSharing(application *sqlite.Database, groupName, ownerDisplay string, transactions []fixtureSeedTransaction, writer http.ResponseWriter) error {
-	subject := fmt.Sprintf("sharing-owner-%d", atomic.AddInt64(&fixtureSeedOwners, 1))
-	ownerID, err := application.EnsureGroupUser(fixtureIssuer, subject)
-	if err != nil {
-		return err
-	}
-	scoped, err := application.EnsureUser(ownerID, fixtureIssuer, subject)
-	if err != nil {
-		return err
-	}
-	source := "checking"
-	if _, err := scoped.CreateAccount(types.Account{ID: source, Name: "Checking", Enabled: true}); err != nil {
-		return err
-	}
-	group, err := application.CreateGroup(ownerID, groupName, ownerDisplay)
-	if err != nil {
-		return err
-	}
-	_, code, err := application.CreateInvite(group.ID, ownerID, 5, time.Hour)
-	if err != nil {
-		return err
-	}
-	if _, err := application.AcceptInvite(code, fixtureActor, "Browser test"); err != nil {
-		return err
-	}
-	seeded := []map[string]string{}
-	for _, seed := range transactions {
-		if seed.Name == "" || seed.Amount == "" {
-			return fmt.Errorf("seeded transactions require a name and an amount")
-		}
-		day := seed.Day
-		if day == "" {
-			day = "2026-06-15"
-		}
-		stamp, err := time.ParseInLocation("2006-01-02", day, time.UTC)
-		if err != nil {
-			return fmt.Errorf("seeded day %q is not YYYY-MM-DD", seed.Day)
-		}
-		posted, err := scoped.CreateTransaction(types.Transaction{
-			Name: seed.Name, SourceAccountID: &source,
-			Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": seed.Amount}, Inputs: map[string]types.AmountInputBinding{}},
-			PostedTime:      stamp.Unix(),
-			TransactionTime: stamp.Unix(),
-			Enabled:         true,
-		})
-		if err != nil {
-			return err
-		}
-		if seed.Pending {
-			if _, err := application.SQL().Exec(`UPDATE transactions SET pending = 1, source = 'simplefin' WHERE user_id = ? AND id = ?`, ownerID, posted.ID); err != nil {
-				return err
-			}
-		}
-		if _, err := application.GrantSharedTransaction(ownerID, posted.ID, store.SharingAudienceGroup, group.ID, uuid.NewString()); err != nil {
-			return err
-		}
-		seeded = append(seeded, map[string]string{"id": posted.ID, "name": seed.Name})
-	}
-	writer.Header().Set("Content-Type", "application/json")
-	return json.NewEncoder(writer).Encode(map[string]any{
-		"groupId":      group.ID,
-		"owner":        "users/" + ownerID[len("user:"):],
-		"transactions": seeded,
-	})
-}
-
-// seedFixtureInbox provisions the inbox browser fixture: a second user
-// owning an account and the requested transactions, with one direct grant per
-// transaction to the fixture user. Named transactions are revoked after a sighting
-// pass so they surface on the canceled tab without content; the rest stay
-// pending. It answers the seed request with the owner resource and the
-// transaction IDs.
-var fixtureInboxOwners int64
-
-func seedFixtureInbox(application *sqlite.Database, transactions []fixtureSeedTransaction, revoked []string, writer http.ResponseWriter) error {
-	subject := fmt.Sprintf("inbox-owner-%d", atomic.AddInt64(&fixtureInboxOwners, 1))
-	ownerID, err := application.EnsureGroupUser(fixtureIssuer, subject)
-	if err != nil {
-		return err
-	}
-	scoped, err := application.EnsureUser(ownerID, fixtureIssuer, subject)
-	if err != nil {
-		return err
-	}
-	source := "checking"
-	if _, err := scoped.CreateAccount(types.Account{ID: source, Name: "Checking", Enabled: true}); err != nil {
-		return err
-	}
-	seeded := []map[string]string{}
-	byName := map[string]string{}
-	for _, seed := range transactions {
-		if seed.Name == "" || seed.Amount == "" {
-			return fmt.Errorf("seeded transactions require a name and an amount")
-		}
-		if _, dup := byName[seed.Name]; dup {
-			return fmt.Errorf("seeded transaction %q is not unique", seed.Name)
-		}
-		day := seed.Day
-		if day == "" {
-			day = "2026-06-15"
-		}
-		stamp, err := time.ParseInLocation("2006-01-02", day, time.UTC)
-		if err != nil {
-			return fmt.Errorf("seeded day %q is not YYYY-MM-DD", seed.Day)
-		}
-		posted, err := scoped.CreateTransaction(types.Transaction{
-			Name: seed.Name, SourceAccountID: &source,
-			Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": seed.Amount}, Inputs: map[string]types.AmountInputBinding{}},
-			PostedTime:      stamp.Unix(),
-			TransactionTime: stamp.Unix(),
-			Enabled:         true,
-		})
-		if err != nil {
-			return err
-		}
-		if seed.Pending {
-			if _, err := application.SQL().Exec(`UPDATE transactions SET pending = 1, source = 'simplefin' WHERE user_id = ? AND id = ?`, ownerID, posted.ID); err != nil {
-				return err
-			}
-		}
-		if _, err := application.GrantSharedTransaction(ownerID, posted.ID, store.SharingAudienceUser, fixtureActor, uuid.NewString()); err != nil {
-			return err
-		}
-		seeded = append(seeded, map[string]string{"id": posted.ID, "name": seed.Name})
-		byName[seed.Name] = posted.ID
-	}
-	// Canceled shares derive from sightings that lost authorization, so
-	// record the grants before revoking: otherwise a share revoked before
-	// its first list never surfaces anywhere.
-	if _, err := application.ListInboxItems(fixtureActor); err != nil {
-		return err
-	}
-	unshared := []map[string]string{}
-	for _, name := range revoked {
-		id, ok := byName[name]
-		if !ok {
-			return fmt.Errorf("revoked transaction %q is not a seeded transaction", name)
-		}
-		if err := application.RevokeSharedTransaction(ownerID, id, store.SharingAudienceUser, fixtureActor, uuid.NewString()); err != nil {
-			return err
-		}
-		unshared = append(unshared, map[string]string{"id": id, "name": name})
-	}
-	writer.Header().Set("Content-Type", "application/json")
-	return json.NewEncoder(writer).Encode(map[string]any{
-		"owner":        "users/" + ownerID[len("user:"):],
-		"transactions": seeded,
-		"revoked":      unshared,
-	})
 }
 
 type switcher struct {

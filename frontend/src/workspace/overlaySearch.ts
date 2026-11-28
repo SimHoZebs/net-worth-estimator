@@ -7,8 +7,8 @@ import {
 
 // Every page shares one overlay search shape: the pathname names the page
 // (`/accounts`) and dialogs live in query params instead of pseudo nested
-// paths. Group and account details are path segments (`/groups/<id>`,
-// `/accounts/<id>`). The workspace consumes the post-OAuth `gmail` flag once.
+// paths. Account details are path segments (`/accounts/<id>`). The workspace
+// consumes the post-OAuth `gmail` flag once.
 
 const evidenceKind = z.enum(["position", "shortfall", "safe-spending"]);
 const editorKind = z.enum(["account", "transaction", "schedule", "evaluation"]);

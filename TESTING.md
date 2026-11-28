@@ -119,13 +119,13 @@ That command checks install drift, generates the API client, runs backend, front
 
 ### Cross-feature journeys
 
-The release bar for the cross-feature journeys (QA-03) lives in [release gates](docs/release-gates.md). They compose receipt review, recurring promotion, group sharing, flow drilldowns, and model integrity over production code paths and temporary databases. Run each journey three times to rule out flakes:
+The release bar for the cross-feature journeys (QA-03) lives in [release gates](docs/release-gates.md). They compose receipt review, recurring promotion, flow drilldowns, and model integrity over production code paths and temporary databases. Run each journey three times to rule out flakes:
 
 ```bash
 CGO_ENABLED=0 go -C backend test ./internal/api/integration/ -run 'TestQA03' -count=3
 ```
 
-Completeness journeys join them: one fixed synthetic ledger (`backend/testdata/integration/v1/ledger.json`, hand-computed numbers in its extras) proved present on every surface — diagram, list, recurring proposal, receipts, sharing, inbox — with bank re-syncs adding nothing:
+Completeness journeys join them: one fixed synthetic ledger (`backend/testdata/integration/v1/ledger.json`, hand-computed numbers in its extras) proved present on every surface — diagram, list, recurring proposal, receipts — with bank re-syncs adding nothing:
 
 ```bash
 CGO_ENABLED=0 go -C backend test ./internal/integrationledger/ -count=3
@@ -158,7 +158,7 @@ bun --filter @waypoint/auth test
 
 `scripts/smoke-compose.sh` checks the provisioned guest user on the authenticated stack; its viewer grants allow reads and projections on its own data. Run its request-contract regressions with `node --test scripts/smoke-compose.test.mjs`, and the real-Nginx provider-header regression with `NGINX_TEST_IMAGE=nginx:alpine node --test scripts/nginx-provider.test.mjs` (Docker required; it skips without the image). See [the authentication guide](auth/README.md) for provider setup and offline recovery.
 
-`E2E_TEST_MUTATIONS=1 scripts/test --e2e` runs the disposable end-to-end gate against real images and a real browser: owner, provisioned guest, and second-user isolation; OIDC, CSRF, restart persistence, private writes, guest projection/SSE, cross-user rejection, stale resource headers, logout, provider grants and revocation, plus share/inbox, group feed, receipt, migration, and proxy legs. See [the e2e gate](docs/e2e-gate.md). Physical passkeys and phone recovery use the [manual checklist](docs/authentication.md#manual-physical-device-and-recovery-checklist).
+`E2E_TEST_MUTATIONS=1 scripts/test --e2e` runs the disposable end-to-end gate against real images and a real browser: owner, provisioned guest, and second-user isolation; OIDC, CSRF, restart persistence, private writes, guest projection/SSE, cross-user rejection, stale resource headers, logout, provider grants and revocation, plus receipt, migration, and proxy legs. See [the e2e gate](docs/e2e-gate.md). Physical passkeys and phone recovery use the [manual checklist](docs/authentication.md#manual-physical-device-and-recovery-checklist).
 
 Browser-origin identity checks:
 
@@ -211,12 +211,6 @@ CGO_ENABLED=0 go test ./internal/domain/... -run 'TestGolden'
 CGO_ENABLED=0 go test ./internal/api/... -run 'TestRowWriteReadOnlyMatrix|TestCORSMiddleware'
 CGO_ENABLED=0 go test ./internal/store/... -run 'TestStoreConformance|TestPurgeSyncScriptClearsSyncRows'
 CGO_ENABLED=0 go build ./...
-```
-
-Race-detector suite for sharing retries:
-
-```bash
-go -C backend test -race ./internal/store/adapters/sqlite/ ./internal/sharing/ -run 'SharingDoubleAccept|SharingConcurrent' -count=1
 ```
 
 Run the production packages with the race detector where the CGO toolchain supports it:

@@ -13,13 +13,11 @@ import {
 	SidebarGroupContent,
 	SidebarHeader,
 	SidebarMenu,
-	SidebarMenuBadge,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	useSidebar,
 } from "@/components/ui/sidebar.tsx";
 import { useServerStatus } from "../state/workspaceResources.ts";
-import { useInboxUnreadCount } from "../state/inbox.ts";
 import { LastSync } from "./LastSync.tsx";
 import { pagePaths, pages, type Page } from "./navigation.ts";
 
@@ -27,15 +25,11 @@ function WorkspaceNavLink({
 	to,
 	active,
 	label,
-	accessibleName = label,
-	tooltip = label,
 	children,
 }: {
 	to: (typeof pagePaths)[Page];
 	active: boolean;
 	label: string;
-	accessibleName?: string;
-	tooltip?: string;
 	children: ReactNode;
 }) {
 	const { setOpenMobile } = useSidebar();
@@ -43,8 +37,8 @@ function WorkspaceNavLink({
 		<SidebarMenuButton
 			isActive={active}
 			size="lg"
-			tooltip={tooltip}
-			aria-label={accessibleName}
+			tooltip={label}
+			aria-label={label}
 			aria-current={active ? "page" : undefined}
 			className="h-12 text-base group-data-[collapsible=icon]:justify-center [&>svg]:size-5"
 			onClick={(event) => {
@@ -72,11 +66,6 @@ export function WorkspaceSidebar({ page }: { page: Page | null }) {
 	// Saved data subscribes here so navigation never waits on props.
 	const statusQuery = useServerStatus();
 	const status = statusQuery.data;
-	// The inbox badge reflects persisted unread state; a failed load hides
-	// the badge instead of blocking navigation.
-	const unreadCount = useInboxUnreadCount().data ?? 0;
-	const inboxAccessibleName =
-		unreadCount > 0 ? `Inbox, ${unreadCount} unread` : "Inbox";
 	const { open, setOpen, setOpenMobile } = useSidebar();
 	const navigationToggleLabel = open ? "Close navigation" : "Open navigation";
 	return (
@@ -125,23 +114,12 @@ export function WorkspaceSidebar({ page }: { page: Page | null }) {
 												to={pagePaths[item.id]}
 												active={page === item.id}
 												label={item.label}
-												accessibleName={
-													item.id === "inbox" ? inboxAccessibleName : undefined
-												}
-												tooltip={
-													item.id === "inbox" ? inboxAccessibleName : undefined
-												}
 											>
 												<item.icon aria-hidden="true" />
 												<span className="group-data-[collapsible=icon]:hidden">
 													{item.label}
 												</span>
 											</WorkspaceNavLink>
-											{item.id === "inbox" && unreadCount > 0 && (
-												<SidebarMenuBadge aria-label={`${unreadCount} unread`}>
-													{unreadCount}
-												</SidebarMenuBadge>
-											)}
 										</SidebarMenuItem>
 									))}
 							</SidebarMenu>

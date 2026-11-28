@@ -12,7 +12,6 @@ import {
 	Repeat,
 	Trash2,
 	TriangleAlert,
-	UsersRound,
 	X,
 	type LucideIcon,
 } from "lucide-react";
@@ -130,7 +129,6 @@ import { TransferLinkSection } from "./TransferLinkSection.tsx";
 import { AppliedStatementPayment } from "./AppliedStatementPayment.tsx";
 import { useStatementPaymentReview } from "./useStatementPaymentReview.ts";
 import { ScheduleHistory } from "./ScheduleHistory.tsx";
-import { TransactionSharing } from "./TransactionSharing.tsx";
 import {
 	buildInsightSuggestions,
 	TransactionInsightsPanel,
@@ -145,7 +143,6 @@ import {
 } from "../../state/savedState.ts";
 import { useUserReadOnly } from "../../state/useUserScope.ts";
 import { scheduleToDisplay } from "../../domain/transactionRows.ts";
-import { useSharingGrants } from "../../state/sharing.ts";
 import { useSettleCandidates } from "../../state/settleCandidates.ts";
 import { useClaimOccurrenceOptions } from "../../state/scheduleOccurrences.ts";
 
@@ -767,11 +764,7 @@ export function TransactionDetail({
 		null,
 	);
 	const [insightsOpen, setInsightsOpen] = useState(false);
-	// Sharing lives in its own sheet above the detail, mirroring the
-	// suggestions sheet: the footer status reports the state and opens it.
-	const [sharingOpen, setSharingOpen] = useState(false);
 	const findingsQuery = useAnalysisFindings(once ? [savedTransaction.id] : []);
-	const grantsQuery = useSharingGrants();
 	const insightNames = useMemo(() => {
 		return new Map(allTransactions.map((row) => [row.id, row.name]));
 	}, [allTransactions]);
@@ -806,22 +799,6 @@ export function TransactionDetail({
 	const insightReadOnly = savedTransaction.void
 		? Boolean(readOnly)
 		: Boolean(readOnly ?? savedTransaction.readOnly);
-	const sharedIntents = useMemo(
-		() =>
-			(grantsQuery.data ?? []).filter(
-				(grant) => grant.transactionId === savedTransaction.id,
-			),
-		[grantsQuery.data, savedTransaction.id],
-	);
-	const sharedCount = sharedIntents.filter(
-		(intent) => intent.intent === "shared",
-	).length;
-	const sharingLabel =
-		sharedCount > 0
-			? `Shared · ${sharedCount}`
-			: sharedIntents.length > 0
-				? "Hidden"
-				: "Private";
 	const scheduleSectionRef = useRef<HTMLDivElement | null>(null);
 	const scheduleControlRef = useRef<HTMLInputElement | null>(null);
 	const scrollToSchedule = () => {
@@ -1330,22 +1307,6 @@ export function TransactionDetail({
 				</SheetBody>
 				<SheetFooter className="flex-row flex-wrap items-center justify-between gap-3 border-t border-border">
 					<div className="flex flex-wrap items-center gap-4">
-						{once && (
-							<Button
-								type="button"
-								variant="link"
-								onClick={() => setSharingOpen(true)}
-								aria-label={`Sharing status: ${sharingLabel}. Open sharing settings`}
-								aria-haspopup="dialog"
-							>
-								{sharedCount > 0 ? (
-									<UsersRound size={14} aria-hidden="true" />
-								) : (
-									<LockKeyhole size={14} aria-hidden="true" />
-								)}
-								<span>{sharingLabel}</span>
-							</Button>
-						)}
 						{savedTransaction.kind === "schedule" && (
 							<Button
 								type="button"
@@ -1415,29 +1376,6 @@ export function TransactionDetail({
 								onApplyStatement={statementReview.apply}
 								onChooseStatement={statementReview.choose}
 								onDismissStatement={statementReview.dismiss}
-							/>
-						</SheetBody>
-					</SheetContent>
-				</Sheet>
-			)}
-			{once && sharingOpen && (
-				<Sheet
-					open
-					onOpenChange={(open) => {
-						if (!open) setSharingOpen(false);
-					}}
-				>
-					<SheetContent side="right">
-						<SheetHeader>
-							<SheetTitle>Sharing</SheetTitle>
-							<SheetDescription className="sr-only">
-								Sharing settings for this transaction
-							</SheetDescription>
-						</SheetHeader>
-						<SheetBody>
-							<TransactionSharing
-								transactionId={savedTransaction.id}
-								readOnly={Boolean(readOnly ?? savedTransaction.readOnly)}
 							/>
 						</SheetBody>
 					</SheetContent>

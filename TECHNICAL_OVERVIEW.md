@@ -313,8 +313,7 @@ Each row write validates the resulting state at its finance or evaluation bounda
 2. Updates replace one owner row by ID; deletes remove it; moves rewrite positions.
 3. Transaction IDs are canonical UUIDs. Incoming `source`, `pending`, and `void` values are ignored and recomputed. Stored lifecycle treats every bank row as owner-editable; the owner may clear pending or void to settle or restore it, and the sync may set pending or void on arrival. ID prefixes carry no policy or lifecycle meaning.
 4. Owner checkpoints win same-instant key collisions (several observations per account/day survive); a later synchronization skips the owner-owned instant until owner data is removed, retains backdated instants as their own rows, and replaces a same-instant sync row idempotently. Databases that predate the required instant fail schema validation; the server never migrates them.
-5. Deleting an account is allowed only for manual accounts. A bridge link, bank-owned checkpoint, or bank-owned transaction touching the account blocks the entire cascade with 409. The cascade removes dependent checkpoints, transactions, schedules, payment terms, planned purchases, statement allocations, evaluations, sharing consent, and Safe Spending references, then invalidates projections in the same transaction. Deleting any component of a grouped loan removes the whole visible loan. Historical sharing audit and idempotency records remain append-only.
-
+5. Deleting an account is allowed only for manual accounts. A bridge link, bank-owned checkpoint, or bank-owned transaction touching the account blocks the entire cascade with 409. The cascade removes dependent checkpoints, transactions, schedules, payment terms, planned purchases, statement allocations, evaluations, and Safe Spending references, then invalidates projections in the same transaction. Deleting any component of a grouped loan removes the whole visible loan. 
 ### Amount presets
 
 Amount presets are saved amount recipes managed through `GET /v1/amount-presets`, `POST`/`PATCH`/`DELETE /v1/amount-presets`, and `POST /v1/amount-presets/reorder`. Each write runs one transaction without touching the canonical model: creates generate UUIDv7 IDs when omitted; names are unique (duplicates return 409) and immutable; deletes and moves return the affected ID. Validation is shape-only (non-empty name and label, `ValidateAmountDescriptor` with no references so placeholder IDs pass); failures return issues with `saved: false`. The table seeds 8 factory presets at migration time and survives `Clear` and model replacement: presets are user configuration, not model data.
@@ -338,41 +337,6 @@ persistent storage for its database loses canonical edits on replacement.
 The `Projection-Source` header stays `computed` or `shared`; it does not
 carry a stored marker. See [unified projection](docs/unified-projection.md)
 for slice lifecycle, revision validity, and canonical bypass rules.
-
-### Social operations
-
-Cross-user transaction sharing (`backend/internal/sharing`, store consent
-methods, `docs/authorization.md`) is retry-safe and traceable:
-
-- Every mutating social request (grant, revoke, exclusion, removal,
-  accept) carries a client-generated UUID request ID in
-  canonical lowercase form: over HTTP (`requestId`) and at the store
-  boundary for all five. The store records one outcome row per (actor, request ID):
-  a retry with the same key returns the recorded outcome byte-for-byte
-  without re-executing, while a key reused for a different action or
-  target fails with `store.ErrSharingConflict` (HTTP 409, no
-  session-discovery code). Failed attempts never consume the key.
-- A source revision landing mid-accept fails explicitly with
-  `store.ErrSharingConflict` and rolls the copy back instead of recording
-  a torn link. Concurrent accepts losing the deterministic link-identity
-  race resolve to the winner's copy instead of leaking a uniqueness
-  error. The four consent mutations each run in one transaction on the
-  store's single connection, so grant/revoke/exclude ordering is total.
-  Accept commits in the documented statement order
-  (link/provenance update, then audit, then key), so an interrupted
-  request retries as a new execution converging to current rather than
-  returning an unapplied outcome.
-- Committed mutations append one `sharing_audit` row carrying actor,
-  action, target identities, link, outcome status, request ID, and time.
-  Retries and heals append none. There is no audit read route; see
-  [authorization](docs/authorization.md#social-operation-audit-and-idempotency) for the full audit contract. Audit payloads
-  never carry transaction evidence (no amounts, names, accounts, memos,
-  or transaction content). Retries return the recorded result to its own
-  actor only; the accept retry is the recipient's own copy, never a
-  cross-user read.
-
-Concurrency coverage (QA-02) asserts idempotent retry plus share/revoke
-ordering at the store boundary.
 
 ## 4. Result Identity
 
@@ -659,7 +623,7 @@ A residual below 0.5 is not reportable. Deterministic output includes first unde
 
 Samples are created sequentially from one sampler. Worker completion order does not change accumulation order. Percentiles require all configured runs; an interrupted run is not a successful partial result.
 
-The seed controls the state sequence. Run-count normalization and seed-null behavior are part of the sharing contract.
+The seed controls the state sequence. Run-count normalization and seed-null behavior are part of the deterministic stochastic contract.
 
 ### Numeric precision
 
@@ -740,7 +704,7 @@ the user correction overlay.
 - The client sends SimpleFIN protocol version 2 and rejects a response without both `errlist` and `connections`. General and authentication errors fail the run, except the verified `gen.api` notices for the 90-day cap and 45-day recommendation. Those notices accompany usable data and remain visible while the database accepts the data. Connection and account errors exclude only the affected rows, so an incomplete snapshot never voids healthy pending holds. The last condition is stored on the provider connection row and exposed as `syncError` on `/v1/status`; a clean success clears it. Structured response logs record requested dates, connection/account/transaction counts, and notice codes before error classification. Applied-sync logs record provisioning and row-change counts. Neither log contains credentials, balances, account names, or transaction details.
 - Bank mirroring covers every mapped account, independent of safe-spending account selection.
 - Bridge accounts with no link are auto-provisioned as model accounts (investment when holdings are reported, cash otherwise) with an `auto` link; `GET /v1/sync/simplefin/accounts` lists links and snapshots for user relinking. Disaster recovery is a database backup: links live in `account_links` beside the data.
-- The synced-account list offers one account-mapping action: `POST /v1/sync/simplefin/accounts/{bridgeAccountId}/supersede` retires one manual account in favor of the synced account already linked to that bridge account. The synced account keeps its link and bank facts. The manual account's list slot, name, color, kind, balance limits, payment terms, recurrence routes, planned-purchase funding, safe-spending selections, evaluation references, and sharing-policy account selections move to it. The manual account and all of its dependent financial history are deleted through the same transactional cascade as ordinary account deletion. A manual account that already carries bank checkpoints or bank transactions is rejected, as is a stale bridge link. The candidate is validated before commit; a rejected candidate returns issues with `saved: false` and changes nothing.
+- The synced-account list offers one account-mapping action: `POST /v1/sync/simplefin/accounts/{bridgeAccountId}/supersede` retires one manual account in favor of the synced account already linked to that bridge account. The synced account keeps its link and bank facts. The manual account's list slot, name, color, kind, balance limits, payment terms, recurrence routes, planned-purchase funding, safe-spending selections, evaluation references move to it. The manual account and all of its dependent financial history are deleted through the same transactional cascade as ordinary account deletion. A manual account that already carries bank checkpoints or bank transactions is rejected, as is a stale bridge link. The candidate is validated before commit; a rejected candidate returns issues with `saved: false` and changes nothing.
 - A bridge account that vanishes keeps its link, rows, and data (stale, never deleted by sync).
 
 `Runner.Sync` delegates to the ingest orchestrator with the SimpleFIN adapter. Until the workspace records its first successful sync, the orchestrator requests the previous 90 days. Later runs request a rolling 30 days, even after longer gaps or new bank connections. Both windows end at the current instant and include pending data, within the Bridge's 90-day request limit. It resolves bridge accounts through stored links, provisions unmapped USD accounts, then `Translate` preserves the bridge balance-date as the observation instant (falling back to arrival time when the bridge reports none) and emits every instant as its own checkpoint row plus pending and posted transactions on every mapped USD account. The checkpoint also carries the Bridge's `available-balance` when present in the additive `checkpoint_available_balances` sidecar. The posted balance remains the sole net-worth authority; available balance is nullable evidence for safe-spending and card headroom. Unmapped, non-USD, and invalid-amount rows are counted by reason without logging descriptions or amounts.

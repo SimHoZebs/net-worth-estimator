@@ -30,13 +30,10 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/analysis"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/gmail"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/groups"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	authcontract "github.com/simhozebs/net-worth-estimator/backend/internal/identity/contracts"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/inbox"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/integrationfixtures"
 	receiptmock "github.com/simhozebs/net-worth-estimator/backend/internal/receipts/adapters/mock"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
@@ -50,18 +47,11 @@ const ledgerIssuer = "https://issuer.test"
 const ledgerNow = 1777550400 // 2026-04-30 12:00 UTC
 
 type ledgerWorld struct {
-	db      *sqlite.Database
-	plan    http.Handler
-	groups  *groups.Handler
-	sharing *sharing.Handler
-	inbox   *inbox.Handler
+	db   *sqlite.Database
+	plan http.Handler
 
-	ownerSubject  string
-	secondSubject string
-	owner         string
-	second        string
-	ownerSC       store.Store
-	secondSC      store.Store
+	ownerSubject string
+	ownerSC      store.Store
 
 	pack     integrationfixtures.Pack
 	expected *integrationfixtures.LedgerExpected
@@ -124,51 +114,30 @@ func ledgerSetup(t *testing.T, gmailService *gmail.Service) *ledgerWorld {
 		t.Fatal(err)
 	}
 	world.ownerSubject = "ledger-owner-" + tag.String()
-	world.secondSubject = "ledger-second-" + tag.String()
-	world.owner, world.ownerSC, world.pack = ledgerSeedUser(t, db, world.ownerSubject)
+	world.ownerSC, world.pack = ledgerSeedUser(t, db, world.ownerSubject)
 	if world.pack.LedgerExpected() == nil {
 		t.Fatal("ledger pack carries no hand-computed expected numbers")
 	}
 	world.expected = world.pack.LedgerExpected()
-	second, err := db.EnsureGroupUser(ledgerIssuer, world.secondSubject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	world.second = second
-	secondSC, err := db.EnsureUser(second, ledgerIssuer, world.secondSubject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	world.secondSC = secondSC
-	if _, err := secondSC.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
 
 	source, err := receiptmock.New()
 	if err != nil {
 		t.Fatal(err)
 	}
 	world.plan = api.New(world.ownerSC, api.Config{ReceiptSource: source, GmailService: gmailService, GmailFrontendBaseURL: "https://app.example"})
-	world.groups = groups.New(db, ledgerIssuer, groups.Config{})
-	world.sharing = sharing.New(db, ledgerIssuer, sharing.Config{})
-	world.inbox = inbox.New(db, ledgerIssuer, inbox.Config{})
 	// Apply every bank feed but the last: the pack repeats its final feed
 	// so the re-sync spec can prove the repeat adds nothing.
 	ledgerApplyFeeds(t, world, 0, len(world.pack.BankFeeds())-1)
 	return world
 }
 
-func ledgerSeedUser(t *testing.T, db *sqlite.Database, subject string) (string, store.Store, integrationfixtures.Pack) {
+func ledgerSeedUser(t *testing.T, db *sqlite.Database, subject string) (store.Store, integrationfixtures.Pack) {
 	t.Helper()
 	scoped, pack, err := integrationfixtures.SeedUser(db, ledgerIssuer, subject, integrationfixtures.PackLedger)
 	if err != nil {
 		t.Fatalf("seed ledger: %v", err)
 	}
-	user, err := db.EnsureGroupUser(ledgerIssuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return user, scoped, pack
+	return scoped, pack
 }
 
 // ledgerApplyFeeds runs pack bank feeds [from, to) through the real sync

@@ -222,7 +222,7 @@ func (d *Database) ensureUser(userID, issuer, subject string) (store.Store, erro
 	}
 	// Only the creator seeds: the users insert reports RowsAffected,
 	// so concurrent ensures for one new ID seed exactly once. A row first
-	// created by EnsureGroupUser carries no financial tables yet; the
+	// created by an identity-only path carries no financial tables yet; the
 	// first EnsureUser seeds it while its metadata row is still absent.
 	// Seeding runs in the same transaction, so a commit means both user
 	// and seed persist. Within this handle the single open connection

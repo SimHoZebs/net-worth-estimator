@@ -20,9 +20,6 @@ type (
 	BankUpsert           = store.BankUpsert
 	BankConvert          = store.BankConvert
 	BankObservation      = store.BankObservation
-	Group                = store.Group
-	GroupMember          = store.GroupMember
-	GroupInvite          = store.GroupInvite
 	AccountLink          = store.AccountLink
 	EvaluationUpdate     = store.EvaluationUpdate
 	GeneratedTransaction = store.GeneratedTransaction
@@ -35,15 +32,10 @@ const (
 	ProviderSimpleFIN   = store.ProviderSimpleFIN
 	LinkOriginManual    = store.LinkOriginManual
 	LinkOriginAuto      = store.LinkOriginAuto
-	GroupRoleOwner      = store.GroupRoleOwner
-	GroupRoleAdmin      = store.GroupRoleAdmin
-	GroupRoleMember     = store.GroupRoleMember
 	ReceiptStorageLimit = store.ReceiptStorageLimit
 )
 
 var (
-	ErrGroupForbidden    = store.ErrGroupForbidden
-	ErrGroupInvalid      = store.ErrGroupInvalid
 	ErrReceiptNotFound   = store.ErrReceiptNotFound
 	ErrReceiptConflict   = store.ErrReceiptConflict
 	ErrReceiptDuplicate  = store.ErrReceiptDuplicate

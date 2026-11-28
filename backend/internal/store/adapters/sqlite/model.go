@@ -49,11 +49,6 @@ func deleteModelRows(tx *userTx) error {
 	if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE user_id = :user_id`); err != nil {
 		return err
 	}
-	// Model replacement invalidates explicit consent for the replaced rows:
-	// post-import IDs are new rows, and old grants must not attach to them.
-	if err := clearSharingForUser(tx); err != nil {
-		return err
-	}
 	return nil
 }
 
@@ -360,11 +355,7 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 			return fmt.Errorf("insert transaction claim %s: %w", transaction.ID, err)
 		}
 	}
-	// Group-share discovery stays consistent in the same write: every
-	// insert path (owner create, rule conversion, bank sync, seed import)
-	// funnels here, so late-imported and backdated rows qualify exactly
-	// like pre-existing ones with no extra review step.
-	return refreshVisibilityForTransactionTx(tx, transaction.ID)
+	return nil
 }
 
 func insertRule(tx *userTx, position int, rule *types.Schedule) error {

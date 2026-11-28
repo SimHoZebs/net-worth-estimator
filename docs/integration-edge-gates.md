@@ -31,8 +31,8 @@ Versioned synthetic datasets under `backend/testdata/integration/v1`, one
 concern per file. Synthetic by construction: no production rows, no real
 credentials, no real counterparties. A pack is an ordered sequence of seeds:
 a model seed, an optional safe-spending settings seed, and optional
-harness-specific seeds for sync state, sharing, invites, bank
-feeds, and ledger expectations. The loader applies the model and settings
+harness-specific seeds for sync state and bank
+feeds. The loader applies the model and settings
 seeds and exposes the rest by kind. Every pack documents its concern and what
 breaks if mishandled; the loader refuses packs whose version envelope is not
 v2, so a format change mints a new version alongside — loaders never migrate
@@ -52,10 +52,7 @@ old packs in place.
 | backdated | Transaction times months before posted times | Reordered history shifts balances, checkpoints, and intervals |
 | cursors | Stale sync and mail-scan cursors with newer rows present | Reprocesses duplicate rows or resurrect dead ones |
 | missing-data | Outflow-only model, debt account with no terms | Missing income read as zero; unknown liabilities dropped from totals |
-| revocation | Shared, revoked, then re-shared rows | Revoked rows stay visible (consent leak) or re-grants stay dead |
-| invites | Expired, exhausted, and fresh single-use codes | Expired/used codes admit members without consent |
-| exclusions | Wildcard (audience all) exclusion before later rows arrive | Exclusions evaluated at write time leak rows to later audiences |
-| ledger | Fixed household ledger with hand-computed sums for completeness journeys: every surface must show the seed's known rows | Dropped, duplicated, or miscounted seed rows; merged lookalikes; resurrected phantoms; leaked revocations |
+| ledger | Fixed household ledger with hand-computed sums for completeness journeys: every surface must show the seed's known rows | Dropped, duplicated, or miscounted seed rows; merged lookalikes; resurrected phantoms |
 | negative-net-worth | Sustained negative net worth with volatile debt-driven swings below zero | Charts or domains assuming a $0 floor; backwards compact signs; dropped negative layers or unformattable sub-zero tooltips |
 | safe-spending | Card spending thresholds, pace projection, and a savings-goal crossing | Missing income selection, card charges, or savings goal hides the dividers and pace |
 | safe-spending-shortfall | A recurring bill the cash balance cannot fulfill | Missing raised savings goal or income selection hides the unfulfilled row |
@@ -71,7 +68,7 @@ Loading per harness:
   `integrationfixtures.Model` plus the harness's own setup. The edge-case
   suite seeds `INTEGRATION_PACK` automatically when set. Harness-specific
   seeds are read through the pack accessors (`BankFeeds`, `LedgerExpected`,
-  `SyncState`, `SharingScript`, `InviteScript`).
+  `SyncState`).
 - Browser harness (observed regression specs only):
   `INTEGRATION_PACK=<pack>` in the environment. The
   fixtureapi harness applies the pack's model and settings seeds on its own isolated ports and throwaway database; the
@@ -86,32 +83,6 @@ Loading per harness:
   the pack baseline through the same additive builder the Go leg
   uses (`InjectBulk`); reset clears them with the baseline. Per-call
   overrides beat the environment; empty disables bulk.
-
-## Edge-case suite
-
-`backend/internal/integrationedge`, run by the existing backend suites
-(`backend/scripts/verify.sh ./internal/integrationedge/` and the
-repository-wide gate). Every case crosses real SQLite; handler cases also
-cross the real production routers over real HTTP through httptest. The one
-named stand-in is identity: tests inject the verified principal through
-the same principal-in-context seam the production middleware provides, so
-there is no OIDC round trip. Storm suites loop internally and are built
-for `go test -count=N -race` repetition: green means hostile, not lucky.
-
-| Case | Real boundary crossed | Stand-in |
-| ---- | --------------------- | -------- |
-| Grant retry storm, 16 racers × 3 rounds: retry returns an identical outcome, key reuse 409 | Real SQLite, real router over real HTTP | Identity seam only |
-| Copy retry storm: one share, exactly one recipient row | Real SQLite, real router over real HTTP | Identity seam only |
-| Revocation mid-pagination / mid-copy-save / mid-inbox-decide | Real SQLite, real router over real HTTP | Identity seam only |
-| Void-marking mid-share | Real SQLite, real router over real HTTP | Identity seam only |
-| Forged owner/transaction/account/group IDs on every cross-user route | Real SQLite, real router over real HTTP | Identity seam only |
-| Membership removed mid-feed; policy narrowed to off; account deleted mid-policy; group deleted; model cleared | Real SQLite, real router over real HTTP | Identity seam only |
-| Single-use invite accept storm (exactly one wins) + spent-code retries | Real SQLite, real router over real HTTP | Identity seam only |
-| Expired and revoked invites (expiry forced through the real row) | Real SQLite, real router over real HTTP | Identity seam only |
-| Future-dated and timezone-edge transactions vs sharing intervals + leap day | Real SQLite, real router over real HTTP | Identity seam only |
-| Unicode names through feed, totals, copies, stored rows | Real SQLite, real router over real HTTP | Identity seam only |
-| 10k-row feed: set-wide totals agreement + head-page chaining | Real SQLite, real router over real HTTP | Identity seam only |
-| 1k-row exhaustive page walk: 10 pages, 1000 unique rows, per-page totals | Real SQLite, real router over real HTTP | Identity seam only |
 
 ## Matrix runner
 
@@ -136,14 +107,7 @@ Isolation: the Go leg uses throwaway SQLite files and httptest HTTP only —
 no servers, no fixed ports, no canonical stack, no tailnet or issuer
 changes. The `--browser` leg runs observed regression specs per pack (or
 reports an empty baseline if none exist). Use `--specs=` to select a spec;
-duo/full/group journeys run in the Go suite.
-
-## Known findings (not failures)
-
-- Feed pagination costs about 2ms a row per page: every page re-authorizes
-  the whole listed set row by row. A full 10k walk is correct but too slow
-  for a gate, so the suite proves set-wide totals agreement at 10k and the
-  exhaustive walk at 1k. Treat feed latency at scale as a product finding.
+duo/full journeys run in the Go suite.
 
 ## Uncovered by automation (never faked green)
 
