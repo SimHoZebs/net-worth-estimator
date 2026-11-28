@@ -1,5 +1,4 @@
 import { dateLabel } from "../../../domain/format.ts";
-import type { SafeSpendingSettings } from "@/api/contracts.ts";
 
 export const SAFE_SPENDING_DETAIL_TABS = [
 	{ id: "transactions", label: "Transactions", view: "transactions" },
@@ -36,16 +35,6 @@ export interface ObligationRow {
 	amount: number | null;
 	/** Status wording for estimated statement rows. */
 	detail: string | null;
-}
-
-export interface SafeSpendingConfigHints extends Pick<
-	SafeSpendingSettings,
-	"cycleStartDay" | "paydayDay" | "savingsTarget"
-> {
-	cards: { id: string; name: string }[];
-	trackedIds: string[];
-	spendingAccounts: { id: string; name: string }[];
-	trackedSpendingIds: string[];
 }
 
 export type { BillCandidate } from "../../../domain/safeSpendingBills.ts";

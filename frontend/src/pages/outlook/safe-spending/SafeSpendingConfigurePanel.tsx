@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId } from "react";
 import { AccountToggle } from "../../../components/AccountToggle.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import {
@@ -9,69 +9,51 @@ import {
 } from "@/components/ui/field.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Input } from "@/components/ui/input.tsx";
-import type { Account, Transaction } from "../../../domain/model.ts";
-import type {
-	BillCandidate,
-	SafeSpendingConfigHints,
-} from "./safeSpendingDetailModel.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 import { formatRuleDetail, TogglePill } from "./TogglePill.tsx";
-import {
-	SAFE_SPENDING_NUMERIC_FIELDS,
-	type SafeSpendingNumericInputs,
-	type SafeSpendingNumericKey,
-} from "./safeSpendingDraft.ts";
+import { SAFE_SPENDING_NUMERIC_FIELDS } from "./safeSpendingDraft.ts";
+import type { useSafeSpendingDraft } from "./useSafeSpendingDraft.ts";
 
+/**
+ * Configure view over the single draft owned by the detail sheet. The header
+ * Save button submits this form through `formId`, so the draft stays in one
+ * place across tab switches and discard handling.
+ */
 export function SafeSpendingConfigurePanel({
 	formId,
-	config,
-	numericInputs,
-	dirtyNumericFields,
-	dirtyTrackedIds,
-	dirtySpendingIds,
-	dirtyIncomeIds,
-	dirtyBillIds,
-	billCandidates,
-	trackedBillIds,
-	accounts,
-	incomeCandidates,
-	incomeScheduleIds,
+	draft,
 	disabled,
-	saveFailed,
-	onNumericChange,
-	onToggleIncomeSource,
-	onToggleBill,
-	onToggleAccount,
-	onToggleSpendingAccount,
-	onSave,
 }: {
 	formId: string;
-	config: SafeSpendingConfigHints;
-	numericInputs: SafeSpendingNumericInputs;
-	dirtyNumericFields: Record<SafeSpendingNumericKey, boolean>;
-	dirtyTrackedIds: ReadonlySet<string>;
-	dirtySpendingIds: ReadonlySet<string>;
-	dirtyIncomeIds: ReadonlySet<string>;
-	dirtyBillIds: ReadonlySet<string>;
-	billCandidates: BillCandidate[];
-	trackedBillIds: string[];
-	accounts: Account[];
-	incomeCandidates: Transaction[];
-	incomeScheduleIds: string[];
+	draft: ReturnType<typeof useSafeSpendingDraft>;
 	disabled: boolean;
-	saveFailed: boolean;
-	onNumericChange: (key: SafeSpendingNumericKey, value: string) => void;
-	onToggleIncomeSource: (id: string) => void;
-	onToggleBill: (transactionId: string) => void;
-	onToggleAccount: (accountId: string) => void;
-	onToggleSpendingAccount: (accountId: string) => void;
-	onSave: () => Promise<void>;
 }) {
-	const accountsById = useMemo(
-		() => new Map(accounts.map((account) => [account.id, account])),
-		[accounts],
-	);
 	const fieldId = useId();
+	const {
+		numericInputs,
+		dirtyNumericFields,
+		dirtyTrackedIds,
+		dirtySpendingIds,
+		dirtyIncomeIds,
+		dirtyBillIds,
+		saveFailed,
+		setNumericValue,
+		save,
+		selections: {
+			cards,
+			trackedIds,
+			spendableAccounts,
+			spendingIds,
+			incomeCandidates,
+			billCandidates,
+			trackedBillIds,
+			toggleIncomeSource,
+			toggleBill,
+			toggleAccount,
+			toggleSpendingAccount,
+		},
+		draft: { incomeScheduleIds },
+	} = draft;
 	return (
 		<form
 			id={formId}
@@ -79,7 +61,7 @@ export function SafeSpendingConfigurePanel({
 			className="grid content-start gap-3"
 			onSubmit={(event) => {
 				event.preventDefault();
-				void onSave();
+				void save();
 			}}
 		>
 			{saveFailed && (
@@ -124,7 +106,7 @@ export function SafeSpendingConfigurePanel({
 									disabled={disabled}
 									aria-describedby={dirty ? `${id}-unsaved` : undefined}
 									value={numericInputs[key]}
-									onChange={(event) => onNumericChange(key, event.target.value)}
+									onChange={(event) => setNumericValue(key, event.target.value)}
 									className={
 										dirty ? "border-warning-border bg-warning-bg" : undefined
 									}
@@ -137,41 +119,31 @@ export function SafeSpendingConfigurePanel({
 			<FieldSet>
 				<FieldLegend variant="label">{labels.cashAccounts}</FieldLegend>
 				<div className="flex flex-wrap gap-2">
-					{config.spendingAccounts.map((account) => {
-						const full = accountsById.get(account.id);
-						const checked = config.trackedSpendingIds.includes(account.id);
-						if (!full) return null;
-						return (
-							<AccountToggle
-								key={account.id}
-								account={full}
-								checked={checked}
-								disabled={disabled}
-								dirty={dirtySpendingIds.has(account.id)}
-								onToggle={() => onToggleSpendingAccount(account.id)}
-							/>
-						);
-					})}
+					{spendableAccounts.map((account) => (
+						<AccountToggle
+							key={account.id}
+							account={account}
+							checked={spendingIds.includes(account.id)}
+							disabled={disabled}
+							dirty={dirtySpendingIds.has(account.id)}
+							onToggle={() => toggleSpendingAccount(account.id)}
+						/>
+					))}
 				</div>
 			</FieldSet>
 			<FieldSet>
 				<FieldLegend variant="label">Tracked cards</FieldLegend>
 				<div className="flex flex-wrap gap-2">
-					{config.cards.map((card) => {
-						const full = accountsById.get(card.id);
-						const checked = config.trackedIds.includes(card.id);
-						if (!full) return null;
-						return (
-							<AccountToggle
-								key={card.id}
-								account={full}
-								checked={checked}
-								disabled={disabled}
-								dirty={dirtyTrackedIds.has(card.id)}
-								onToggle={() => onToggleAccount(card.id)}
-							/>
-						);
-					})}
+					{cards.map((account) => (
+						<AccountToggle
+							key={account.id}
+							account={account}
+							checked={trackedIds.includes(account.id)}
+							disabled={disabled}
+							dirty={dirtyTrackedIds.has(account.id)}
+							onToggle={() => toggleAccount(account.id)}
+						/>
+					))}
 				</div>
 			</FieldSet>
 			<FieldSet>
@@ -185,7 +157,7 @@ export function SafeSpendingConfigurePanel({
 							checked={incomeScheduleIds.includes(source.id)}
 							disabled={disabled}
 							dirty={dirtyIncomeIds.has(source.id)}
-							onToggle={() => onToggleIncomeSource(source.id)}
+							onToggle={() => toggleIncomeSource(source.id)}
 						/>
 					))}
 					{incomeScheduleIds
@@ -200,7 +172,7 @@ export function SafeSpendingConfigurePanel({
 								checked
 								disabled={disabled}
 								dirty={dirtyIncomeIds.has(id)}
-								onToggle={() => onToggleIncomeSource(id)}
+								onToggle={() => toggleIncomeSource(id)}
 							/>
 						))}
 				</div>
@@ -226,7 +198,7 @@ export function SafeSpendingConfigurePanel({
 								checked={trackedBillIds.includes(bill.id)}
 								disabled={disabled}
 								dirty={dirtyBillIds.has(bill.id)}
-								onToggle={() => onToggleBill(bill.id)}
+								onToggle={() => toggleBill(bill.id)}
 							/>
 						))}
 					</div>

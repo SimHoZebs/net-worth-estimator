@@ -181,39 +181,8 @@ export function SafeSpendingDetail({
 				{tab === "configure" && (
 					<SafeSpendingConfigurePanel
 						formId={formId}
-						config={{
-							cycleStartDay: draft.draft.cycleStartDay,
-							paydayDay: draft.draft.paydayDay,
-							savingsTarget: draft.draft.savingsTarget,
-							cards: draft.selections.cards.map((account) => ({
-								id: account.id,
-								name: account.name,
-							})),
-							trackedIds: draft.selections.trackedIds,
-							spendingAccounts: draft.selections.spendableAccounts.map(
-								(account) => ({ id: account.id, name: account.name }),
-							),
-							trackedSpendingIds: draft.selections.spendingIds,
-						}}
-						numericInputs={draft.numericInputs}
-						dirtyNumericFields={draft.dirtyNumericFields}
-						dirtyTrackedIds={draft.dirtyTrackedIds}
-						dirtySpendingIds={draft.dirtySpendingIds}
-						dirtyIncomeIds={draft.dirtyIncomeIds}
-						dirtyBillIds={draft.dirtyBillIds}
-						billCandidates={draft.selections.billCandidates}
-						trackedBillIds={draft.selections.trackedBillIds}
-						accounts={accountList}
-						incomeCandidates={draft.selections.incomeCandidates}
-						incomeScheduleIds={draft.draft.incomeScheduleIds}
+						draft={draft}
 						disabled={!settingsReady || draft.saving}
-						saveFailed={draft.saveFailed}
-						onNumericChange={draft.setNumericValue}
-						onToggleIncomeSource={draft.selections.toggleIncomeSource}
-						onToggleBill={draft.selections.toggleBill}
-						onToggleAccount={draft.selections.toggleAccount}
-						onToggleSpendingAccount={draft.selections.toggleSpendingAccount}
-						onSave={draft.save}
 					/>
 				)}
 			</SafeSpendingDetailShell>
