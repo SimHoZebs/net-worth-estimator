@@ -13,29 +13,6 @@ export function useUserScope(): UserScope {
 	return useSyncExternalStore(subscribeUserScope, getUserScope);
 }
 
-/** Verified user scope for the mounted session. */
-export const useVerifiedResource = useUserScope;
-
-/** Verified user id (`users/*`) or null while pending. */
-export function useVerifiedUserId(): string | null {
-	return useUserScope().resource?.id ?? null;
-}
-
-/** True while the user scope is still verifying. */
-export function useUserPending(): boolean {
-	return useUserScope().status === "pending";
-}
-
-/**
- * User-model presence for shell routing. New screens should prefer row
- * hooks (`useSavedAccounts`/`useSavedTransactions`) plus projection slices;
- * this only answers "is user data available yet?".
- */
-export function useUserModelAvailable(): boolean {
-	const status = useServerStatus();
-	return status.data?.hasModel === true;
-}
-
 /** Read-only state from server policy and the latest write denial. */
 export function useUserReadOnly() {
 	const status = useServerStatus();
