@@ -35,8 +35,7 @@ var financialTables = []string{
 	"analysis_fact_dirty", "analysis_payment_streams",
 	"provider_connections", "projection_states", "projection_slices", "monte_carlo_statistics",
 	"projection_rows",
-	"net_worth_threshold_outputs", "account_balance_outputs", "transaction_fulfillment_outputs",
-	"cycle_fulfillment_outputs", "planned_purchases_outputs", "financial_independence_outputs", "whatif_outputs",
+	"evaluation_outputs",
 }
 
 func main() {
@@ -182,7 +181,7 @@ func refresh(target, source, sourceUser, targetUser string, financialOnly bool) 
 				continue
 			}
 		}
-		if financialOnly && (table.name == "account_links" || table.name == "transaction_sync_keys" || table.name == "suppressed_sync_keys" || table.name == "transaction_source_facts" || table.name == "category_scan_progress" || table.name == "category_evaluations" || table.name == "category_feedback" || table.name == "email_receipts" || strings.HasPrefix(table.name, "analysis_") || table.name == "provider_connections" || table.name == "projection_states" || table.name == "projection_slices" || table.name == "monte_carlo_statistics" || table.name == "projection_rows" || table.name == "net_worth_threshold_outputs" || table.name == "account_balance_outputs" || table.name == "transaction_fulfillment_outputs" || table.name == "cycle_fulfillment_outputs" || table.name == "planned_purchases_outputs" || table.name == "financial_independence_outputs" || table.name == "whatif_outputs") {
+		if financialOnly && (table.name == "account_links" || table.name == "transaction_sync_keys" || table.name == "suppressed_sync_keys" || table.name == "transaction_source_facts" || table.name == "category_scan_progress" || table.name == "category_evaluations" || table.name == "category_feedback" || table.name == "email_receipts" || strings.HasPrefix(table.name, "analysis_") || table.name == "provider_connections" || table.name == "projection_states" || table.name == "projection_slices" || table.name == "monte_carlo_statistics" || table.name == "projection_rows" || table.name == "evaluation_outputs") {
 			// Guest publication carries no sync identity: the provisioned
 			// guest never syncs, so bank keys and the do-not-import list
 			// stay behind with the credentials. Full refresh copies both.

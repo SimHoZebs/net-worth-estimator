@@ -14,6 +14,7 @@ const releaseWorkflows = [
   "../.github/workflows/northflank-release.yml",
   "../.github/workflows/vercel-release.yml",
 ].map(read);
+const guardWorkflow = read("../.github/workflows/code-guard.yml");
 
 function classify(input) {
   const result = spawnSync(process.execPath, [classifier], { input, encoding: "utf8" });
@@ -208,19 +209,27 @@ test("shard gate fails closed on failed classification or invalid output", () =>
 });
 
 test("release workflows watch Tests and skip docs-only runs but keep dispatch", () => {
+  // The guard itself is shared: one job decides whether the code gates ran.
+  assert.match(guardWorkflow, /^on:\n  workflow_call:/m);
+  assert.match(guardWorkflow, /value: \$\{\{ jobs\.code-guard\.outputs\.code \}\}/);
+  const guard = jobBlock(guardWorkflow, "code-guard");
+  assert.match(guard, /^    if: >-\n/m);
+  assert.match(guard, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(guard, /github\.event\.workflow_run\.event == 'push'/);
+  assert.match(guard, /github\.event\.workflow_run\.head_branch == 'main'/);
+  assert.match(guard, /github\.event\.workflow_run\.conclusion == 'success'/);
+  assert.match(guard, /TESTS_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/);
+  assert.match(guard, /node scripts\/ci-code-gate\.mjs --tests-run "\$TESTS_RUN_ID"/);
+  assert.match(guard, /timeout-minutes: 5/);
+
   for (const [index, workflow] of releaseWorkflows.entries()) {
     assert.match(workflow, /workflows: \["Tests"\]/, `workflow ${index}`);
     assert.doesNotMatch(workflow, /workflows: \["Publish container images"\]/, `workflow ${index}`);
     assert.match(workflow, /^  workflow_dispatch:$/m, `workflow ${index}`);
-    assert.match(workflow, /^  code-guard:$/m, `workflow ${index}`);
-    assert.match(workflow, /TESTS_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/, `workflow ${index}`);
-    assert.match(workflow, /node scripts\/ci-code-gate\.mjs --tests-run "\$TESTS_RUN_ID"/, `workflow ${index}`);
+    assert.match(jobBlock(workflow, "code-guard"), /uses: \.\/\.github\/workflows\/code-guard\.yml/, `workflow ${index}`);
     assert.match(workflow, /github\.event\.workflow_run\.event == 'push'/, `workflow ${index}`);
     assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/, `workflow ${index}`);
     assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'/, `workflow ${index}`);
-    // Guard runners must not start for ineligible workflow_run events.
-    const guard = workflow.match(/^  code-guard:\n([\s\S]*?)^  \w[\w-]+:/m)?.[1] ?? "";
-    assert.match(guard, /^    if: >-\n/m, `workflow ${index}`);
     assert.equal((workflow.match(/^    needs: code-guard$/gm) ?? []).length, 1, `workflow ${index}`);
     assert.equal(
       (workflow.match(/needs\.code-guard\.outputs\.code == 'true'/g) ?? []).length,
@@ -228,10 +237,13 @@ test("release workflows watch Tests and skip docs-only runs but keep dispatch", 
       `workflow ${index}`,
     );
     assert.match(workflow, /github\.event_name == 'workflow_dispatch'/, `workflow ${index}`);
-  }
-  for (const workflow of releaseWorkflows) {
     assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'\)\)/);
   }
+
+  // Vercel skips its guard when no project is configured, in addition to the
+  // shared dispatch and docs-only checks.
+  assert.match(jobBlock(releaseWorkflows[2], "code-guard"), /^    if: vars\.VERCEL_PROJECT_ID != ''$/m);
+  assert.equal((releaseWorkflows[2].match(/vars\.VERCEL_PROJECT_ID != ''/g) ?? []).length, 2);
 });
 
 test("Tests-run guard reads the gate conclusion through the API", async () => {

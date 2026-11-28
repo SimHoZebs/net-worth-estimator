@@ -113,9 +113,11 @@ export function accountQuery(userId, includeNames) {
 }
 
 export function ruleQuery(userId, includeNames) {
+	const recurrence =
+		"recurrence_unit, recurrence_interval, recurrence_weekdays, recurrence_month_mode";
 	const columns = includeNames
-		? "id, name, source_account_id, destinations, start_date, end_date, enabled, frequency"
-		: "id, source_account_id, destinations, start_date, end_date, enabled, frequency";
+		? `id, name, source_account_id, destinations, start_date, end_date, enabled, ${recurrence}`
+		: `id, source_account_id, destinations, start_date, end_date, enabled, ${recurrence}`;
 	return `SELECT ${columns} FROM recurrence_rules WHERE user_id = ${sqlQuote(userId)} ORDER BY position`;
 }
 

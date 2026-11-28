@@ -2,7 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -11,30 +10,14 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Evaluation runtime. Definitions register by type; central coordinators
-// never import evaluator-specific logic.
+// Evaluation runtime. One ordered slice of concrete definitions carries
+// every shipped check; the core loop never imports evaluator-specific logic.
 //
-// Plugin contract: a new check adds one type plus one definition, core loop
-// untouched. Every evaluator extends the generic Evaluator and falls under
-// one of two subtypes — ReaderDefinition or SimulatorDefinition — chosen at
-// registration. Core hooks are shared: ParseConfig parses once and returns
-// a typed config or error; EvaluatePath answers over one path; Accumulate
-// plus Finalize aggregate sampled paths; Status drives the UI verdict.
-// The subtypes differ only in simulation permission: a reader answers from
-// the cached path and never simulates; a simulator runs branch simulations
-// against shared base path state and needs DescribeStochasticWork and
-// MeasureStochasticWork for progress. NewReachedDateReader builds the
-// reached-date reader family; NewReachedDateSimulator builds the same shape
-// as a simulator (purchases).
-//
-// Simulation contract: rerunning the base simulation is NOT the default.
-// Reader evaluations run against the cached ProjectionPath shared by all
-// evaluations; while a reader EvaluatePath runs, PrepareSimulationRequest,
-// Simulate, simulateScheduled, and simulatePurchases refuse to run and report
-// a reader violation. Simulator evaluations (purchases, FI) reuse the shared
-// base path state and run simulations only — never a fresh Prepare per eval.
-// There is no runtime split: one EvaluationRuntimeSet evaluates every
-// evaluator in input order with one context; the guard is per-instance.
+// A definition declares its type, name, config handling, path evaluation,
+// status verdict, and optional accumulation hooks. Simulator is the single
+// flag that grants simulation permission; readers keep that flag false and
+// answer from the cached path. The runtime holds every definition in input
+// order and evaluates them with one context and one per-instance guard.
 
 // EvaluationContext is passed to every evaluation hook.
 type EvaluationContext struct {
@@ -43,15 +26,6 @@ type EvaluationContext struct {
 	MonteCarloSample *types.MonteCarloSample
 	Timeline         *types.EvaluationTimeline
 	DetailLevel      string // "detailed" | "summary"
-	// DirtyFrom is the inclusive ISO date from which the projection was
-	// dirtied (empty = clean / unknown). Evaluators with declared
-	// Dependents may skip when their window excludes the dirty suffix.
-	DirtyFrom string
-	// ChangedAccountIDs / ChangedTransactionIDs name the rows touched by the
-	// edit that dirtied the projection. Evaluators whose Dependents.AccountIDs
-	// do not intersect this set may skip.
-	ChangedAccountIDs     []string
-	ChangedTransactionIDs []string
 }
 
 // GetTimeline returns a source-agnostic timeline for deterministic readers.
@@ -66,19 +40,6 @@ func (c *EvaluationContext) GetTimeline() *types.EvaluationTimeline {
 	}
 	return types.TimelineFromPath(c.Path)
 }
-
-// EvaluationDependents declares the evaluator's dependency window. FromDate
-// is the earliest date inspected; AccountIDs and TransactionIDs narrow to
-// specific accounts/transactions. Nil means depends on nothing (default).
-// Shipped evaluators declare DependsOnEverything() explicitly so reruns are
-// never silently skipped.
-type EvaluationDependents struct {
-	AccountIDs     []string
-	TransactionIDs []string
-	FromDate       types.IsoDate
-}
-
-func DependsOnEverything() *EvaluationDependents { return &EvaluationDependents{} }
 
 // EvaluationFinalizeContext is passed to stochastic finalization.
 type EvaluationFinalizeContext struct {
@@ -111,37 +72,43 @@ type PathResult interface {
 // Accumulator consumes per-sample path results.
 type Accumulator interface{}
 
-// Evaluator is the generic base every evaluator extends. The runtime and
-// the registry hold Definitions; each definition embeds one Evaluator.
-// All evaluators share the deterministic and accumulation hooks; the
-// Reader vs Simulator subtype alone decides simulation permission.
-type Evaluator struct {
-	Type string
-	Name string
+// binaryOutcomeAccumulator is shared by evaluations whose stochastic result
+// is a success ratio plus percentiles of one measured amount.
+type binaryOutcomeAccumulator struct {
+	runCount     int
+	successCount int
+	amounts      []float64
+}
 
-	// RequiresProjectionPath declares whether the evaluator needs a
-	// non-nil ctx.Path. Nil means required (zero-value safe, preserves
-	// behavior for all existing definitions). Future projection-free
-	// evaluations opt out explicitly; existing evaluators stay required.
-	RequiresProjectionPath *bool
+func (a *binaryOutcomeAccumulator) add(success bool, amount float64) {
+	a.runCount++
+	if success {
+		a.successCount++
+	}
+	a.amounts = append(a.amounts, amount)
+}
+
+func (a *binaryOutcomeAccumulator) successProbability() float64 {
+	if a.runCount == 0 {
+		return 0
+	}
+	return float64(a.successCount) / float64(a.runCount)
+}
+
+// Evaluator is one concrete shipped evaluation definition.
+type Evaluator struct {
+	Type      string
+	Name      string
+	Simulator bool
 
 	ValidateConfig func(config any) error
 	ParseConfig    func(config any) (any, error)
 
 	EvaluatePath func(ctx *EvaluationContext, config any) (PathResult, error)
-
-	// Dependents declares the evaluator's dependency window. Nil means
-	// depends on NOTHING so omission never silently becomes "everything".
-	// Every shipped evaluator must declare non-nil to guarantee reruns when
-	// shared state changes. Validate enforces this at registration.
-	Dependents func(ctx *EvaluationContext, config any) *EvaluationDependents
-
-	Status func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus
+	Status       func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus
 
 	DiagnoseConfig func(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic
 
-	// Accumulation hooks aggregate sampled paths into a probabilistic
-	// result. Both subtypes use them; they do not imply simulation.
 	CreateAccumulator func(config any, deterministicResult PathResult) (Accumulator, error)
 	Accumulate        func(accumulator Accumulator, pathResult PathResult) error
 	Finalize          func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error)
@@ -150,128 +117,39 @@ type Evaluator struct {
 	MeasureStochasticWork  func(accumulator Accumulator) *EvaluationWorkloadMeasurement
 }
 
-// Definition is the registered form of an evaluator: one generic Evaluator
-// wrapped by exactly one subtype. The runtime set holds every Definition in
-// a single slice and evaluates them in input order.
-type Definition interface {
-	IsSimulator() bool
-	NeedsProjectionPath() bool
-	Base() *Evaluator
-}
+// Base returns the definition itself; model validation calls through this
+// seam so it never needs to know the concrete registration shape.
+func (e *Evaluator) Base() *Evaluator { return e }
 
-// ReaderDefinition is an Evaluator that answers from the cached path.
-// It never simulates.
-type ReaderDefinition struct {
-	Evaluator
-}
+// IsSimulator reports whether this definition may run simulations.
+func (e *Evaluator) IsSimulator() bool { return e != nil && e.Simulator }
 
-func (r *ReaderDefinition) Base() *Evaluator {
-	if r == nil {
-		return nil
-	}
-	return &r.Evaluator
-}
-
-func (r *ReaderDefinition) IsSimulator() bool { return false }
-
-func (r *ReaderDefinition) NeedsProjectionPath() bool {
-	if r == nil {
-		return true
-	}
-	return r.Evaluator.NeedsProjectionPath()
-}
-
-// SimulatorDefinition is an Evaluator that runs branch simulations
-// against shared base path state.
-type SimulatorDefinition struct {
-	Evaluator
-}
-
-func (s *SimulatorDefinition) Base() *Evaluator {
-	if s == nil {
-		return nil
-	}
-	return &s.Evaluator
-}
-
-func (s *SimulatorDefinition) IsSimulator() bool { return true }
-
-func (s *SimulatorDefinition) NeedsProjectionPath() bool {
-	if s == nil {
-		return true
-	}
-	return s.Evaluator.NeedsProjectionPath()
-}
-
-// NeedsProjectionPath reports whether the evaluator requires a non-nil path.
-// Nil or unspecified means required (preserves behavior for all existing evaluators).
-func (d *Evaluator) NeedsProjectionPath() bool {
-	if d == nil || d.RequiresProjectionPath == nil {
-		return true
-	}
-	return *d.RequiresProjectionPath
-}
-
-// EvaluationRegistry holds registered definitions keyed by type.
+// EvaluationRegistry is the process-wide ordered definition set.
 type EvaluationRegistry struct {
-	definitions map[string]Definition
-	order       []string
+	definitions []*Evaluator
 }
 
-// NewEvaluationRegistry creates an empty registry.
-func NewEvaluationRegistry() *EvaluationRegistry {
-	return &EvaluationRegistry{definitions: map[string]Definition{}}
-}
+func NewEvaluationRegistry() *EvaluationRegistry { return &EvaluationRegistry{} }
 
-// Register adds a definition; duplicate registration panics. The definition
-// must be a ReaderDefinition or a SimulatorDefinition extending the generic
-// Evaluator; a bare Evaluator cannot register.
-func (r *EvaluationRegistry) Register(definition Definition) {
-	base := definition.Base()
-	evaluationType := ""
-	if base != nil {
-		evaluationType = base.Type
+// Register appends one definition. Duplicate types panic.
+func (r *EvaluationRegistry) Register(definition *Evaluator) {
+	if definition == nil {
+		panic("Evaluation definition must not be nil.")
 	}
-	if _, exists := r.definitions[evaluationType]; exists {
-		panic(fmt.Sprintf("Evaluation definition %q is already registered.", evaluationType))
+	if _, exists := r.Get(definition.Type); exists {
+		panic(fmt.Sprintf("Evaluation definition %q is already registered.", definition.Type))
 	}
-	if base == nil || base.Dependents == nil {
-		panic(fmt.Sprintf("Evaluation definition %q must declare Dependents (nil means depends on nothing).", evaluationType))
-	}
-	r.definitions[evaluationType] = definition
-	r.order = append(r.order, evaluationType)
-	sort.Strings(r.order) // keep deterministic iteration; type order comes from tables
-}
-
-// Validate reports misconfigured definitions without mutating the registry.
-func (r *EvaluationRegistry) Validate() error {
-	for _, evaluationType := range r.order {
-		base := r.definitions[evaluationType].Base()
-		if base == nil || base.Dependents == nil {
-			return fmt.Errorf("Evaluation definition %q must declare Dependents (nil means depends on nothing).", evaluationType)
-		}
-	}
-	return nil
+	r.definitions = append(r.definitions, definition)
 }
 
 // Get returns the definition for a type, if registered.
-func (r *EvaluationRegistry) Get(evaluationType string) (Definition, bool) {
-	definition, ok := r.definitions[evaluationType]
-	return definition, ok
-}
-
-// List returns registered type/name pairs.
-func (r *EvaluationRegistry) List() []struct{ Type, Name string } {
-	out := make([]struct{ Type, Name string }, 0, len(r.order))
-	for _, evaluationType := range r.order {
-		base := r.definitions[evaluationType].Base()
-		name := ""
-		if base != nil {
-			name = base.Name
+func (r *EvaluationRegistry) Get(evaluationType string) (*Evaluator, bool) {
+	for _, definition := range r.definitions {
+		if definition.Type == evaluationType {
+			return definition, true
 		}
-		out = append(out, struct{ Type, Name string }{evaluationType, name})
 	}
-	return out
+	return nil, false
 }
 
 // readerSimGuard counts active reader EvaluatePath calls. While
@@ -379,8 +257,8 @@ func requireResimulationAllowed(caller string) error {
 // withReaderGuard runs fn with resimulation refused when the definition
 // is a reader. Simulator evaluations run unguarded and mark their own
 // depth so concurrent readers in other requests never block them.
-func withReaderGuard(definition Definition, evalType string, fn func() (PathResult, error)) (PathResult, error) {
-	if definition != nil && definition.IsSimulator() {
+func withReaderGuard(definition *Evaluator, evalType string, fn func() (PathResult, error)) (PathResult, error) {
+	if definition != nil && definition.Simulator {
 		atomic.AddInt32(&simulatorSimDepth, 1)
 		defer atomic.AddInt32(&simulatorSimDepth, -1)
 		return fn()
@@ -400,7 +278,7 @@ type instanceRuntime struct {
 	instanceID     string
 	name           string
 	enabled        bool
-	definition     Definition
+	definition     *Evaluator
 	diagnostics    []types.EvaluationDiagnostic
 
 	deterministic    PathResult
@@ -427,7 +305,7 @@ func (r *instanceRuntime) evaluateDeterministic(ctx *EvaluationContext) {
 	if r.definition == nil || r.hasErrors() {
 		return
 	}
-	if r.definition.Base().NeedsProjectionPath() && ctx.GetTimeline() == nil {
+	if ctx.GetTimeline() == nil {
 		r.diagnostics = append(r.diagnostics, types.EvaluationDiagnostic{
 			Code:     "projection-unavailable",
 			Severity: "info",
@@ -435,89 +313,11 @@ func (r *instanceRuntime) evaluateDeterministic(ctx *EvaluationContext) {
 		})
 		return
 	}
-	// Nil Dependents means depends on nothing. When a dirty marker is present,
-	// the evaluator is skipped instead of recomputing. Cold evaluations
-	// (no dirty marker) always run so a fresh evaluator still produces output.
-	if r.definition.Base().Dependents == nil && ctx.DirtyFrom != "" {
-		r.diagnostics = append(r.diagnostics, types.EvaluationDiagnostic{
-			Code:     "evaluation-skipped",
-			Severity: "info",
-			Message:  "Skipped; no Dependents declared (nil means depends on nothing).",
-		})
-		return
-	}
-	if r.definition.Base().Dependents != nil && ctx.DirtyFrom != "" {
-		deps := r.definition.Base().Dependents(ctx, r.configuredRaw)
-		if deps == nil {
-			r.diagnostics = append(r.diagnostics, types.EvaluationDiagnostic{
-				Code:     "evaluation-skipped",
-				Severity: "info",
-				Message:  "Skipped; Dependents declares no affected window.",
-			})
-			return
-		}
-		if deps.FromDate != "" && deps.FromDate > types.IsoDate(ctx.DirtyFrom) {
-			// Dirty suffix is after the evaluator's earliest interest date and
-			// no overlap: reader can keep its stored envelope (skip).
-			// Timeline window check is conservative: if Timeline.StartDate is
-			// already after DirtyFrom, skip; else run.
-			if tl := ctx.GetTimeline(); tl != nil && tl.StartDate < types.IsoDate(ctx.DirtyFrom) {
-				r.diagnostics = append(r.diagnostics, types.EvaluationDiagnostic{
-					Code:     "evaluation-skipped",
-					Severity: "info",
-					Message:  "Skipped; dependents window excludes dirty suffix.",
-				})
-				return
-			}
-		}
-		if len(deps.AccountIDs) > 0 && len(ctx.ChangedAccountIDs) > 0 {
-			intersects := false
-			changed := map[string]bool{}
-			for _, id := range ctx.ChangedAccountIDs {
-				changed[id] = true
-			}
-			for _, id := range deps.AccountIDs {
-				if changed[id] {
-					intersects = true
-					break
-				}
-			}
-			if !intersects {
-				r.diagnostics = append(r.diagnostics, types.EvaluationDiagnostic{
-					Code:     "evaluation-skipped",
-					Severity: "info",
-					Message:  "Skipped; dependents accounts exclude changed accounts.",
-				})
-				return
-			}
-		}
-		if len(deps.TransactionIDs) > 0 && len(ctx.ChangedTransactionIDs) > 0 {
-			intersects := false
-			changed := map[string]bool{}
-			for _, id := range ctx.ChangedTransactionIDs {
-				changed[id] = true
-			}
-			for _, id := range deps.TransactionIDs {
-				if changed[id] {
-					intersects = true
-					break
-				}
-			}
-			if !intersects {
-				r.diagnostics = append(r.diagnostics, types.EvaluationDiagnostic{
-					Code:     "evaluation-skipped",
-					Severity: "info",
-					Message:  "Skipped; dependents transactions exclude changed transactions.",
-				})
-				return
-			}
-		}
-	}
-	if r.definition.Base().DiagnoseConfig != nil {
-		r.diagnostics = append(r.diagnostics, r.definition.Base().DiagnoseConfig(ctx, r.configuredRaw)...)
+	if r.definition.DiagnoseConfig != nil {
+		r.diagnostics = append(r.diagnostics, r.definition.DiagnoseConfig(ctx, r.configuredRaw)...)
 	}
 	result, err := withReaderGuard(r.definition, r.evaluationType, func() (PathResult, error) {
-		return r.definition.Base().EvaluatePath(ctx, r.configuredRaw)
+		return r.definition.EvaluatePath(ctx, r.configuredRaw)
 	})
 	if err != nil {
 		r.diagnostics = append(r.diagnostics, errorDiagnostic("evaluation-runtime-error", err))
@@ -527,23 +327,20 @@ func (r *instanceRuntime) evaluateDeterministic(ctx *EvaluationContext) {
 }
 
 func (r *instanceRuntime) prepareStochasticWork(ctx *EvaluationContext) {
-	if r.definition == nil || r.hasErrors() {
+	if r.definition == nil || r.hasErrors() || ctx.GetTimeline() == nil {
 		return
 	}
-	if r.definition.Base().NeedsProjectionPath() && ctx.GetTimeline() == nil {
+	if r.definition.DescribeStochasticWork == nil {
 		return
 	}
-	if r.definition.Base().DescribeStochasticWork == nil {
-		return
-	}
-	r.workloadPlan = r.definition.Base().DescribeStochasticWork(ctx, r.configuredRaw)
+	r.workloadPlan = r.definition.DescribeStochasticWork(ctx, r.configuredRaw)
 }
 
 func (r *instanceRuntime) startStochastic(configuredConfig any) {
 	if r.definition == nil || r.deterministic == nil || r.hasErrors() {
 		return
 	}
-	accumulator, err := r.definition.Base().CreateAccumulator(configuredConfig, r.deterministic)
+	accumulator, err := r.definition.CreateAccumulator(configuredConfig, r.deterministic)
 	if err != nil {
 		r.stochasticFailed = true
 		r.diagnostics = append(r.diagnostics, errorDiagnostic("evaluation-accumulator-error", err))
@@ -553,17 +350,14 @@ func (r *instanceRuntime) startStochastic(configuredConfig any) {
 }
 
 func (r *instanceRuntime) consume(ctx *EvaluationContext) {
-	if r.definition == nil || r.accumulator == nil || r.stochasticFailed {
-		return
-	}
-	if r.definition.Base().NeedsProjectionPath() && ctx.GetTimeline() == nil {
+	if r.definition == nil || r.accumulator == nil || r.stochasticFailed || ctx.GetTimeline() == nil {
 		return
 	}
 	pathResult, err := withReaderGuard(r.definition, r.evaluationType, func() (PathResult, error) {
-		return r.definition.Base().EvaluatePath(ctx, r.configuredRaw)
+		return r.definition.EvaluatePath(ctx, r.configuredRaw)
 	})
 	if err == nil {
-		err = r.definition.Base().Accumulate(r.accumulator, pathResult)
+		err = r.definition.Accumulate(r.accumulator, pathResult)
 	}
 	if err != nil {
 		r.stochasticFailed = true
@@ -576,7 +370,7 @@ func (r *instanceRuntime) finalize(ctx *EvaluationFinalizeContext) {
 	if r.definition == nil || r.accumulator == nil || r.stochasticFailed {
 		return
 	}
-	result, err := r.definition.Base().Finalize(r.accumulator, ctx)
+	result, err := r.definition.Finalize(r.accumulator, ctx)
 	if err != nil {
 		r.stochasticFailed = true
 		r.probabilistic = nil
@@ -591,7 +385,7 @@ func (r *instanceRuntime) envelope() types.EvaluationResultEnvelope {
 	if r.hasErrors() {
 		status = types.StatusWarning
 	} else if r.definition != nil {
-		status = r.definition.Base().Status(r.deterministic, r.probabilistic)
+		status = r.definition.Status(r.deterministic, r.probabilistic)
 	}
 	envelope := types.EvaluationResultEnvelope{
 		InstanceID:    r.instanceID,
@@ -693,7 +487,7 @@ func NewEvaluationRuntimeSet(tables *types.EvaluationTables, registry *Evaluatio
 			set.runtimes = append(set.runtimes, runtimeInstance)
 			continue
 		}
-		parsedConfig, err := definition.Base().ParseConfig(instance.rawConfig)
+		parsedConfig, err := definition.ParseConfig(instance.rawConfig)
 		if err != nil {
 			runtimeInstance.diagnostics = append(runtimeInstance.diagnostics, errorDiagnostic("invalid-evaluation-config", err))
 			set.runtimes = append(set.runtimes, runtimeInstance)

@@ -101,13 +101,7 @@ func diagnoseFulfillmentConfigTimeline(timeline *types.EvaluationTimeline, confi
 	return diagnostics
 }
 
-type fulfillmentAccumulator struct {
-	runCount           int
-	fulfilledRunCount  int
-	unfulfilledAmounts []float64
-}
-
-var transactionFulfillmentDefinition = &ReaderDefinition{Evaluator: Evaluator{
+var transactionFulfillmentDefinition = &Evaluator{
 	Type: types.EvaluationTypeTransactionFulfillment,
 	Name: "Transaction fulfillment",
 
@@ -121,7 +115,6 @@ var transactionFulfillmentDefinition = &ReaderDefinition{Evaluator: Evaluator{
 		}
 		return parsed, nil
 	},
-	Dependents: func(ctx *EvaluationContext, config any) *EvaluationDependents { return DependsOnEverything() },
 
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.TransactionFulfillmentConfig)
@@ -134,29 +127,21 @@ var transactionFulfillmentDefinition = &ReaderDefinition{Evaluator: Evaluator{
 	},
 
 	CreateAccumulator: func(config any, deterministic PathResult) (Accumulator, error) {
-		return &fulfillmentAccumulator{unfulfilledAmounts: []float64{}}, nil
+		return &binaryOutcomeAccumulator{amounts: []float64{}}, nil
 	},
 	Accumulate: func(accumulator Accumulator, pathResult PathResult) error {
-		acc := accumulator.(*fulfillmentAccumulator)
+		acc := accumulator.(*binaryOutcomeAccumulator)
 		result := pathResult.(*TransactionFulfillmentPathResult)
-		acc.runCount++
-		if result.FirstUnderfulfilledDate == nil {
-			acc.fulfilledRunCount++
-		}
-		acc.unfulfilledAmounts = append(acc.unfulfilledAmounts, result.UnfulfilledAmount)
+		acc.add(result.FirstUnderfulfilledDate == nil, result.UnfulfilledAmount)
 		return nil
 	},
 	Finalize: func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error) {
-		acc := accumulator.(*fulfillmentAccumulator)
-		probability := 0.0
-		if acc.runCount > 0 {
-			probability = float64(acc.fulfilledRunCount) / float64(acc.runCount)
-		}
-		percentiles := ComputePercentiles(acc.unfulfilledAmounts)
+		acc := accumulator.(*binaryOutcomeAccumulator)
+		percentiles := ComputePercentiles(acc.amounts)
 		return map[string]any{
 			"runCount":                     acc.runCount,
-			"fulfilledRunCount":            acc.fulfilledRunCount,
-			"fullFulfillmentProbability":   probability,
+			"fulfilledRunCount":            acc.successCount,
+			"fullFulfillmentProbability":   acc.successProbability(),
 			"unfulfilledAmountPercentiles": percentilesToJSON(percentiles),
 		}, nil
 	},
@@ -180,4 +165,4 @@ var transactionFulfillmentDefinition = &ReaderDefinition{Evaluator: Evaluator{
 		}
 		return types.StatusNotSatisfied
 	},
-}}
+}

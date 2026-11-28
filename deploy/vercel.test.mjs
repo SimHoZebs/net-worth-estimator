@@ -127,7 +127,11 @@ test("Vercel production deploys wait for a green main Tests run", async () => {
   assert.doesNotMatch(workflow, /vercel@\d|npx --yes vercel|git rev-parse HEAD/);
 
   assert.match(workflow, /node scripts\/verify-release-sha\.mjs/);
-  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 2);
+  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 1);
+  for (const shared of [".github/workflows/code-guard.yml", ".github/actions/toolchain/action.yml"]) {
+    const sharedBody = readFileSync(new URL(`../${shared}`, import.meta.url), "utf8");
+    assert.match(sharedBody, /persist-credentials: false/);
+  }
   const gateScript = readFileSync(new URL("../scripts/verify-release-sha.mjs", import.meta.url), "utf8");
   assert.match(gateScript, /tests\.yml/);
   const source = gateScript.replace(/^#![^\n]*\n/, "");

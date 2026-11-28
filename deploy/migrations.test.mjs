@@ -1,71 +1,12 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { promisify } from "node:util";
-import test, { after } from "node:test";
+import test from "node:test";
+import { backups, migrate, migrateScript, rows, run, sha256File, sqlite, tools } from "./migration-test-fixture.mjs";
 
-const run = promisify(execFile);
-const script = new URL("./migrate.sh", import.meta.url);
 const readJSON = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
 
-const tools = await mkdtemp(join(tmpdir(), "waypoint-migration-tools-"));
-after(() => rm(tools, { recursive: true, force: true }));
-await run("go", ["build", "-o", join(tools, "setupdb"), "./cmd/setupdb"], {
-  cwd: new URL("../backend/", import.meta.url).pathname,
-  env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "upgrade-transaction-sim-split"), "./scripts/one-time/transaction-sim-split"], {
-  cwd: new URL("../backend/", import.meta.url).pathname,
-  env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "upgrade-planned-purchases"), "./scripts/one-time/planned-purchases"], {
-  cwd: new URL("../backend/", import.meta.url).pathname,
-  env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "simplefin-v2-keys"), "./scripts/one-time/simplefin-v2-keys"], {
-  cwd: new URL("../backend/", import.meta.url).pathname,
-  env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "prune-noop-checkpoints"), "./scripts/one-time/noop-checkpoints"], {
-  cwd: new URL("../backend/", import.meta.url).pathname,
-  env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "upgrade-statement-closing-day"), "./scripts/one-time/statement-closing-day"], {
-  cwd: new URL("../backend/", import.meta.url).pathname,
-  env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "upgrade-provisional-postings"), "./scripts/one-time/provisional-postings"], {
-  cwd: new URL("../backend/", import.meta.url).pathname,
-  env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "repair-claimed-posted-time"), "./scripts/one-time/repair-claimed-posted-time"], {
-  cwd: new URL("../backend/", import.meta.url).pathname,
-  env: { ...process.env, CGO_ENABLED: "0" },
-});
-
-const sqlite = (db, sql) => run("sqlite3", [db, sql]);
-const rows = async (db, sql) => (await sqlite(db, sql)).stdout.trim();
-const sha256File = async (path) => createHash("sha256").update(await readFile(path)).digest("hex");
-const migrate = async (db, extraEnv) => {
-  let mapping = "";
-  try {
-    await stat(db);
-    const users = (await run("sqlite3", ["-readonly", db, "SELECT id FROM users ORDER BY id;"])).stdout.trim().split("\n").filter(Boolean);
-    if (users.length > 0) {
-      mapping = join(db + ".simplefin-map.json");
-      const usersMap = Object.fromEntries(users.map((id) => [id, { connections: [{ connId: "CON-TEST", name: "Test Bank" }], accounts: {} }]));
-      await writeFile(mapping, JSON.stringify({ version: 1, users: usersMap }), { mode: 0o600 });
-    }
-  } catch {
-    mapping = "";
-  }
-  return run("/bin/sh", [script.pathname], {
-    env: { ...process.env, PATH: `${tools}${delimiter}${process.env.PATH}`, SIMPLEFIN_V2_MAPPING: mapping, ...extraEnv, NET_WORTH_ESTIMATOR_DB: db },
-  });
-};
 const migrateFails = async (db, extraEnv) => {
   const error = await migrate(db, extraEnv).then(
     () => null,
@@ -74,7 +15,6 @@ const migrateFails = async (db, extraEnv) => {
   assert.ok(error, `migration unexpectedly succeeded for ${db}`);
   return error;
 };
-const backups = async (directory) => (await readdir(directory)).filter((name) => name.includes(".analysis-backup."));
 
 const DAY_CLOSE_0310 = 1773187199; // 2026-03-10 23:59:59 UTC
 const DAY_CLOSE_0311 = 1773273599; // 2026-03-11 23:59:59 UTC
@@ -96,13 +36,7 @@ async function removeProjection(db) {
     "DROP INDEX IF EXISTS transactions_projection_slice;",
     "DROP INDEX IF EXISTS projection_slices_state;",
     "DROP INDEX IF EXISTS monte_carlo_statistics_slice;",
-    "DROP TABLE IF EXISTS whatif_outputs;",
-    "DROP TABLE IF EXISTS financial_independence_outputs;",
-    "DROP TABLE IF EXISTS planned_purchases_outputs;",
-    "DROP TABLE IF EXISTS cycle_fulfillment_outputs;",
-    "DROP TABLE IF EXISTS transaction_fulfillment_outputs;",
-    "DROP TABLE IF EXISTS account_balance_outputs;",
-    "DROP TABLE IF EXISTS net_worth_threshold_outputs;",
+    "DROP TABLE IF EXISTS evaluation_outputs;",
     "DROP TABLE IF EXISTS monte_carlo_statistics;",
     "DROP TABLE IF EXISTS projection_rows;",
     "DROP TABLE IF EXISTS projection_slices;",
@@ -1144,7 +1078,7 @@ test("final checkpoints gain the additive unified projection schema", async (t) 
   const result = await migrate(db);
   assert.doesNotMatch(result.stdout, /verified, nothing to do/);
 
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name IN ('provider_connections','projection_states','projection_slices','projection_rows','monte_carlo_statistics','net_worth_threshold_outputs','account_balance_outputs','transaction_fulfillment_outputs','cycle_fulfillment_outputs','planned_purchases_outputs','financial_independence_outputs','whatif_outputs');"), "12");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name IN ('provider_connections','projection_states','projection_slices','projection_rows','monte_carlo_statistics','evaluation_outputs');"), "6");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('checkpoints') WHERE name='provider';"), "1");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');"), "4");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM projection_states;"), "0");
@@ -1543,9 +1477,9 @@ test("downgrade recovery restores the verified backup with users and rows intact
 });
 
 test("shared hook stays shell plus setupdb/sqlite3 and outside server startup", async () => {
-  await run("bash", ["-n", script.pathname]);
-  await run("/bin/sh", ["-n", script.pathname]);
-  const body = await readFile(script, "utf8");
+  await run("bash", ["-n", migrateScript]);
+  await run("/bin/sh", ["-n", migrateScript]);
+  const body = await readFile(migrateScript, "utf8");
   assert.match(body, /^#!/);
   for (const runtime of ["python", "node ", "ruby", "perl"]) {
     assert.doesNotMatch(body, new RegExp(runtime));
@@ -1690,7 +1624,11 @@ test("Northflank release waits for a green main Tests run and rejects unsafe cal
   assert.match(workflow, /github\.event\.workflow_run\.event == 'push'/);
   assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/);
   assert.match(workflow, /node scripts\/verify-release-sha\.mjs/);
-  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 2);
+  // Only the release job checks out here; the shared guard owns its own
+  // checkout in .github/workflows/code-guard.yml.
+  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 1);
+  const guard = await readFile(new URL("../.github/workflows/code-guard.yml", import.meta.url), "utf8");
+  assert.match(guard, /persist-credentials: false/);
   assert.match(workflow, /ghcr\.io\/token/);
   assert.match(workflow, /manifests\/\$\{tag\}/);
   assert.match(workflow, /IMAGE_POLL_INTERVAL_MS/);
@@ -1848,13 +1786,7 @@ sqlite3 "$NET_WORTH_ESTIMATOR_DB" "DROP TRIGGER analysis_transaction_lifecycle;
   DROP INDEX IF EXISTS transactions_projection_slice;
   DROP INDEX IF EXISTS projection_slices_state;
   DROP INDEX IF EXISTS monte_carlo_statistics_slice;
-  DROP TABLE whatif_outputs;
-  DROP TABLE financial_independence_outputs;
-  DROP TABLE planned_purchases_outputs;
-  DROP TABLE cycle_fulfillment_outputs;
-  DROP TABLE transaction_fulfillment_outputs;
-  DROP TABLE account_balance_outputs;
-  DROP TABLE net_worth_threshold_outputs;
+  DROP TABLE evaluation_outputs;
   DROP TABLE monte_carlo_statistics;
   DROP TABLE projection_rows;
   DROP TABLE projection_slices;
@@ -1893,6 +1825,6 @@ test "$(sqlite3 -readonly "$NET_WORTH_ESTIMATOR_DB" "SELECT COUNT(*) FROM sqlite
 test "$(sqlite3 -readonly "$NET_WORTH_ESTIMATOR_DB" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('analysis_fact_dirty','analysis_payment_streams');")" = 2
 sha256sum /app/migrate.sh
 `]);
-  const expected = createHash("sha256").update(await readFile(script)).digest("hex");
+  const expected = createHash("sha256").update(await readFile(migrateScript)).digest("hex");
   assert.equal(stdout.trim().split(/\s+/)[0], expected);
 });

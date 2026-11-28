@@ -1,61 +1,13 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
-import { promisify } from "node:util";
 import test, { after } from "node:test";
+import { backups, migrate, run, sha256File, tools } from "./migration-test-fixture.mjs";
 
-const run = promisify(execFile);
-const root = new URL("../", import.meta.url).pathname;
-const script = new URL("./migrate.sh", import.meta.url).pathname;
-const tools = await mkdtemp(join(tmpdir(), "bnpl-migration-tools-"));
-const owned = new Set([tools]);
+const owned = new Set();
 after(async () => { for (const directory of owned) await rm(directory, { recursive: true, force: true }); });
-await run("go", ["build", "-o", join(tools, "setupdb"), "./cmd/setupdb"], {
-  cwd: join(root, "backend"), env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "upgrade-transaction-sim-split"), "./scripts/one-time/transaction-sim-split"], {
-  cwd: join(root, "backend"), env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "upgrade-planned-purchases"), "./scripts/one-time/planned-purchases"], {
-  cwd: join(root, "backend"), env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "simplefin-v2-keys"), "./scripts/one-time/simplefin-v2-keys"], {
-  cwd: join(root, "backend"), env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "prune-noop-checkpoints"), "./scripts/one-time/noop-checkpoints"], {
-  cwd: join(root, "backend"), env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "upgrade-statement-closing-day"), "./scripts/one-time/statement-closing-day"], {
-  cwd: join(root, "backend"), env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "upgrade-provisional-postings"), "./scripts/one-time/provisional-postings"], {
-  cwd: join(root, "backend"), env: { ...process.env, CGO_ENABLED: "0" },
-});
-await run("go", ["build", "-o", join(tools, "repair-claimed-posted-time"), "./scripts/one-time/repair-claimed-posted-time"], {
-  cwd: join(root, "backend"), env: { ...process.env, CGO_ENABLED: "0" },
-});
 const sql = async (db, query) => (await run("sqlite3", [db, query])).stdout.trim();
-const sha256File = async (path) => (await run("sha256sum", [path])).stdout.trim().split(/\s+/)[0];
-const migrate = async (db, env = {}) => {
-  let mapping = "";
-  try {
-    await stat(db);
-    const users = (await run("sqlite3", ["-readonly", db, "SELECT id FROM users ORDER BY id;"])).stdout.trim().split("\n").filter(Boolean);
-    if (users.length > 0) {
-      mapping = join(db + ".simplefin-map.json");
-      const usersMap = Object.fromEntries(users.map((id) => [id, { connections: [{ connId: "CON-TEST", name: "Test Bank" }], accounts: {} }]));
-      await writeFile(mapping, JSON.stringify({ version: 1, users: usersMap }), { mode: 0o600 });
-    }
-  } catch {
-    mapping = "";
-  }
-  return run("/bin/sh", [script], {
-    env: { ...process.env, PATH: tools + delimiter + process.env.PATH, SIMPLEFIN_V2_MAPPING: mapping, NET_WORTH_ESTIMATOR_DB: db, ...env },
-  });
-};
-const backups = async (directory) => (await readdir(directory)).filter((name) => name.includes(".analysis-backup."));
 const dropAnalysisSchema = `DROP TRIGGER IF EXISTS analysis_transaction_lifecycle;
     DROP TRIGGER IF EXISTS analysis_transaction_sim_lifecycle;
     DROP TABLE analysis_transfer_link_members; DROP TABLE analysis_transfer_links;

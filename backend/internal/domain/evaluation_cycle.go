@@ -222,13 +222,7 @@ func diagnoseCycleConfigTimeline(timeline *types.EvaluationTimeline, config type
 	return diagnostics
 }
 
-type cycleAccumulator struct {
-	runCount          int
-	withinBudgetCount int
-	spentTotals       []float64
-}
-
-var cycleFulfillmentDefinition = &ReaderDefinition{Evaluator: Evaluator{
+var cycleFulfillmentDefinition = &Evaluator{
 	Type: types.EvaluationTypeCycleFulfillment,
 	Name: "Cycle fulfillment",
 
@@ -242,7 +236,6 @@ var cycleFulfillmentDefinition = &ReaderDefinition{Evaluator: Evaluator{
 		}
 		return parsed, nil
 	},
-	Dependents: func(ctx *EvaluationContext, config any) *EvaluationDependents { return DependsOnEverything() },
 
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.CycleFulfillmentConfig)
@@ -253,29 +246,21 @@ var cycleFulfillmentDefinition = &ReaderDefinition{Evaluator: Evaluator{
 	},
 
 	CreateAccumulator: func(config any, deterministic PathResult) (Accumulator, error) {
-		return &cycleAccumulator{spentTotals: []float64{}}, nil
+		return &binaryOutcomeAccumulator{amounts: []float64{}}, nil
 	},
 	Accumulate: func(accumulator Accumulator, pathResult PathResult) error {
-		acc := accumulator.(*cycleAccumulator)
+		acc := accumulator.(*binaryOutcomeAccumulator)
 		result := pathResult.(*CycleFulfillmentPathResult)
-		acc.runCount++
-		if result.WithinBudget {
-			acc.withinBudgetCount++
-		}
-		acc.spentTotals = append(acc.spentTotals, roundAmount(result.Spent))
+		acc.add(result.WithinBudget, roundAmount(result.Spent))
 		return nil
 	},
 	Finalize: func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error) {
-		acc := accumulator.(*cycleAccumulator)
-		probability := 0.0
-		if acc.runCount > 0 {
-			probability = float64(acc.withinBudgetCount) / float64(acc.runCount)
-		}
-		percentiles := ComputePercentiles(acc.spentTotals)
+		acc := accumulator.(*binaryOutcomeAccumulator)
+		percentiles := ComputePercentiles(acc.amounts)
 		return map[string]any{
 			"runCount":                acc.runCount,
-			"withinBudgetRunCount":    acc.withinBudgetCount,
-			"withinBudgetProbability": probability,
+			"withinBudgetRunCount":    acc.successCount,
+			"withinBudgetProbability": acc.successProbability(),
 			"spentPercentiles":        percentilesToJSON(percentiles),
 		}, nil
 	},
@@ -299,4 +284,4 @@ var cycleFulfillmentDefinition = &ReaderDefinition{Evaluator: Evaluator{
 		}
 		return types.StatusNotSatisfied
 	},
-}}
+}

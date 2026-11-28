@@ -5,8 +5,8 @@ terminates the deployment so the platform restarts both processes together.
 
 Seeded learner: when ML_SEED_PATH points at a baked seed database, it is
 installed as ML_MODEL_PATH only if the live database is missing or shows
-zero learning (empty events table, no drift review pending). A database
-that already recorded feedback is never overwritten. ML_SEED_DISABLE=1
+zero learning (empty events table). A database that already recorded
+feedback is never overwritten. ML_SEED_DISABLE=1
 skips seeding. A corrupt live database fails loud so an operator decides.
 
 Maintenance marker: /data/waypoint-maintenance is the release contract.
@@ -65,20 +65,10 @@ def maybe_install_seed():
             db = sqlite3.connect(f"file:{target}?mode=ro", uri=True)
             try:
                 events = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-                try:
-                    row = db.execute(
-                        "SELECT pending FROM drift WHERE id=1"
-                    ).fetchone()
-                    pending = row[0] if row else 0
-                except sqlite3.Error:
-                    pending = 0
             finally:
                 db.close()
             if events > 0:
                 print("northflank runtime: live learner has recorded feedback; keeping it", flush=True)
-                return False
-            if pending:
-                print("northflank runtime: live learner has a pending drift review; keeping it", flush=True)
                 return False
     except sqlite3.Error as exc:
         print(f"northflank runtime: live learner database unreadable ({exc}); refusing to overwrite", flush=True)

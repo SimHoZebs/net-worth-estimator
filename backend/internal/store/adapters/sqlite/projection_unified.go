@@ -508,15 +508,7 @@ func deleteMonteCarloStatistics(db projectionExecer, sliceIDs []string) error {
 	return nil
 }
 
-var projectionOutputTables = []string{
-	"net_worth_threshold_outputs",
-	"account_balance_outputs",
-	"transaction_fulfillment_outputs",
-	"cycle_fulfillment_outputs",
-	"planned_purchases_outputs",
-	"financial_independence_outputs",
-	"whatif_outputs",
-}
+var projectionOutputTables = []string{"evaluation_outputs"}
 
 // purgeProjectionArtifactsTx removes every derived projection and evaluation
 // output for the scope. Model replacement and account deletion share this

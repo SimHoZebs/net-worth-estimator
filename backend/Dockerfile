@@ -45,7 +45,8 @@ COPY --from=build --chown=app:app /out/ /app/
 COPY --chown=app:app deploy/api-boot.sh /app/api-boot.sh
 COPY --chown=app:app deploy/migrate.sh /app/migrate.sh
 COPY --chown=app:app deploy/analysis-schema.sql /app/analysis-schema.sql
-RUN chmod 0555 /app/api-boot.sh /app/migrate.sh
+COPY --chown=app:app deploy/one-time/ /app/one-time/
+RUN chmod 0555 /app/api-boot.sh /app/migrate.sh /app/one-time/evaluation-outputs/migrate-evaluation-outputs.sh
 
 ENV HOST=0.0.0.0 \
     PORT=8787 \

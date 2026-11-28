@@ -16,38 +16,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A docs-only Tests run finishes green with its code jobs skipped. Do not
-  # publish images for it even though workflow_run still fires.
+  # A docs-only Tests run finishes green with its code jobs skipped. The shared
+  # guard keeps images from being published for it even though workflow_run
+  # still fires, and keeps dispatch behavior unchanged.
   code-guard:
     name: Code change guard
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.conclusion == 'success')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.guard.outputs.code }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check whether the code gates ran
-        id: guard
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          TESTS_RUN_ID: ${{ github.event.workflow_run.id }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            code=true
-          else
-            code="$(node scripts/ci-code-gate.mjs --tests-run "$TESTS_RUN_ID")"
-          fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
+    uses: ./.github/workflows/code-guard.yml
 
   publish:
     needs: code-guard
@@ -112,10 +86,10 @@ jobs:
           set -euo pipefail
           case "$COMPONENT" in
             backend)
-              paths=(.dockerignore backend deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh)
+              paths=(.dockerignore backend deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh deploy/one-time)
               ;;
             backend-northflank)
-              paths=(.dockerignore backend ml deploy/northflank deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh)
+              paths=(.dockerignore backend ml deploy/northflank deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh deploy/one-time)
               ;;
             frontend)
               paths=(.dockerignore frontend package.json bun.lock extension/package.json auth/better-auth/package.json)

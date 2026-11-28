@@ -873,7 +873,7 @@ type FIProbabilisticResult struct {
 	SelfSustainingProbability *float64 `json:"selfSustainingProbability"`
 }
 
-var financialIndependenceDefinition = &SimulatorDefinition{Evaluator: Evaluator{
+var financialIndependenceDefinition = &Evaluator{Simulator: true,
 	Type: types.EvaluationTypeFinancialIndependence,
 	Name: "Financial independence",
 
@@ -888,7 +888,6 @@ var financialIndependenceDefinition = &SimulatorDefinition{Evaluator: Evaluator{
 		}
 		return parsed, nil
 	},
-	Dependents: func(ctx *EvaluationContext, config any) *EvaluationDependents { return DependsOnEverything() },
 
 	DescribeStochasticWork: func(ctx *EvaluationContext, config any) *EvaluationWorkloadPlan {
 		typed := config.(types.FIPlan)
@@ -1059,4 +1058,4 @@ var financialIndependenceDefinition = &SimulatorDefinition{Evaluator: Evaluator{
 		}
 		return types.StatusNotSatisfied
 	},
-}}
+}

@@ -230,7 +230,7 @@ func TestEvaluateCycleFulfillmentReportsShortfall(t *testing.T) {
 }
 
 func TestCycleFulfillmentDefinitionIsRegistered(t *testing.T) {
-	definition, ok := EvaluationRegistryInstance.Get(types.EvaluationTypeCycleFulfillment)
+	definition, ok := evaluationRegistryInstance.Get(types.EvaluationTypeCycleFulfillment)
 	if !ok {
 		t.Fatalf("cycle fulfillment evaluator is not registered")
 	}
@@ -240,7 +240,7 @@ func TestCycleFulfillmentDefinitionIsRegistered(t *testing.T) {
 }
 
 func TestCycleFulfillmentFinalizeReportsProbability(t *testing.T) {
-	definition, _ := EvaluationRegistryInstance.Get(types.EvaluationTypeCycleFulfillment)
+	definition, _ := evaluationRegistryInstance.Get(types.EvaluationTypeCycleFulfillment)
 	acc, err := definition.Base().CreateAccumulator(nil, nil)
 	if err != nil {
 		t.Fatalf("accumulator: %v", err)

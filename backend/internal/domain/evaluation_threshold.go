@@ -58,8 +58,9 @@ func NewReachedDateReader(
 	parse func(config any) (any, error),
 	evaluate func(ctx *EvaluationContext, config any) (PathResult, error),
 	satisfied func(deterministic PathResult) bool,
-) *ReaderDefinition {
-	return &ReaderDefinition{Evaluator: newReachedDateEvaluator(evalType, name, validate, parse, evaluate, satisfied)}
+) *Evaluator {
+	definition := newReachedDateEvaluator(evalType, name, validate, parse, evaluate, satisfied)
+	return &definition
 }
 
 // NewReachedDateSimulator is the simulator variant of NewReachedDateReader for
@@ -71,8 +72,10 @@ func NewReachedDateSimulator(
 	parse func(config any) (any, error),
 	evaluate func(ctx *EvaluationContext, config any) (PathResult, error),
 	satisfied func(deterministic PathResult) bool,
-) *SimulatorDefinition {
-	return &SimulatorDefinition{Evaluator: newReachedDateEvaluator(evalType, name, validate, parse, evaluate, satisfied)}
+) *Evaluator {
+	definition := newReachedDateEvaluator(evalType, name, validate, parse, evaluate, satisfied)
+	definition.Simulator = true
+	return &definition
 }
 
 func newReachedDateEvaluator(
@@ -89,7 +92,6 @@ func newReachedDateEvaluator(
 		ValidateConfig: validate,
 		ParseConfig:    parse,
 		EvaluatePath:   evaluate,
-		Dependents:     func(ctx *EvaluationContext, config any) *EvaluationDependents { return DependsOnEverything() },
 
 		CreateAccumulator: func(config any, deterministic PathResult) (Accumulator, error) {
 			return &thresholdAccumulator{reachedDates: []string{}}, nil

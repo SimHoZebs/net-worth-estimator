@@ -258,19 +258,13 @@ check_projection() {
     SELECT user_id, id, projection_state_id, from_at, to_at, built_revision, status FROM projection_slices LIMIT 0;
     SELECT user_id, projection_slice_id, date, payload FROM projection_rows LIMIT 0;
     SELECT user_id, id, projection_slice_id, account_id, as_of_at, p10, p25, p50, p75, p90 FROM monte_carlo_statistics LIMIT 0;
-    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, has_deterministic, has_probabilistic, reached, first_reached_date, prob_probability, prob_p10_date, prob_median_date, prob_p90_date FROM net_worth_threshold_outputs LIMIT 0;
-    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, has_deterministic, has_probabilistic, reached, first_reached_date, prob_probability, prob_p10_date, prob_median_date, prob_p90_date FROM account_balance_outputs LIMIT 0;
-    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, has_deterministic, has_probabilistic, requested_amount, realized_amount, destination_limited_amount, unfulfilled_amount, completion_rate, first_underfulfilled_date, events_json, dates_json, transactions_json, prob_run_count, prob_fulfilled_count, prob_full_probability, prob_unfulfilled_p10, prob_unfulfilled_p25, prob_unfulfilled_p50, prob_unfulfilled_p75, prob_unfulfilled_p90 FROM transaction_fulfillment_outputs LIMIT 0;
-    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, has_deterministic, has_probabilistic, account_ids_json, statement_day, budget, cycle_start, cycle_end, window_start, days_total, days_left, recorded_spend, scheduled_spend, spent, remaining, within_budget, shortfall, prob_run_count, prob_within_count, prob_within_probability, prob_spent_p10, prob_spent_p25, prob_spent_p50, prob_spent_p75, prob_spent_p90 FROM cycle_fulfillment_outputs LIMIT 0;
-    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, has_deterministic, has_probabilistic, all_funded, first_reached_date, purchases_json, prob_probability, prob_p10_date, prob_median_date, prob_p90_date FROM planned_purchases_outputs LIMIT 0;
-    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, has_deterministic, has_probabilistic, first_coverage_date, first_self_sustaining_date, detail_json, prob_success, prob_median_date, prob_self_sustaining_date, prob_self_sustaining_prob FROM financial_independence_outputs LIMIT 0;
-    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, has_deterministic, has_probabilistic, final_net_worth, transaction_count, first_unfulfilled_date, all_funded, prob_full_probability, prob_sample_count FROM whatif_outputs LIMIT 0;' || return 1
+    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, deterministic_json, probabilistic_json FROM evaluation_outputs LIMIT 0;' || return 1
   test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('checkpoints') WHERE name='provider';")" = 1 || return 1
   test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');")" = 4
 }
 
 projection_count() {
-  sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('provider_connections','projection_states','projection_slices','projection_rows','monte_carlo_statistics','net_worth_threshold_outputs','account_balance_outputs','transaction_fulfillment_outputs','cycle_fulfillment_outputs','planned_purchases_outputs','financial_independence_outputs','whatif_outputs');"
+  sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('provider_connections','projection_states','projection_slices','projection_rows','monte_carlo_statistics','evaluation_outputs');"
 }
 
 projection_state() {
@@ -281,27 +275,79 @@ projection_state() {
     || fail "Cannot inspect transaction projection columns; refusing to guess."
   case "$tables:$provider:$transaction_cols" in
     0:0:0) echo 0 ;;
-    12:1:4)
+    6:1:4)
       check_projection "$1" || fail "Incomplete unified projection schema. Refusing automatic repair."
       echo 1 ;;
+    5:1:4)
+      echo 2 ;;
     *) fail "Partial unified projection schema. Refusing automatic repair." ;;
   esac
+}
+
+# Shared shape check for provision-if-missing sidecars. Absent sources print
+# $4; present sources with the exact table, column, key, and cascade shape
+# print $5. Anything partial fails closed. Per-table key targets stay explicit
+# in the callers so conversion and postcondition behavior is unchanged:
+#   $1 db, $2 table, $3 label, $4 absent value, $5 present value,
+#   $6 probe columns, $7 quoted NOT NULL names ("-" skips),
+#   $8 PK columns ("-" skips), $9 FK count ("-" skips)
+sidecar_state() {
+  sidecar_db=$1
+  sidecar_table=$2
+  sidecar_label=$3
+  sidecar_absent=$4
+  sidecar_present=$5
+  sidecar_columns=$6
+  sidecar_notnull=$7
+  sidecar_pk=$8
+  sidecar_fk_count=$9
+
+  sidecar_count=$(sqlite3 -readonly "$sidecar_db" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='$sidecar_table';") \
+    || fail "Cannot inspect $sidecar_label schema; refusing to guess."
+  case "$sidecar_count" in
+    0) echo "$sidecar_absent"; return 0 ;;
+    1) ;;
+    *) fail "Partial $sidecar_label schema. Refusing automatic repair." ;;
+  esac
+  sqlite3 -readonly "$sidecar_db" "SELECT $sidecar_columns FROM $sidecar_table LIMIT 0;" \
+    || fail "Incomplete $sidecar_label schema. Refusing automatic repair."
+
+  if [ "$sidecar_notnull" != - ]; then
+    sidecar_bad=$(sqlite3 -readonly "$sidecar_db" "SELECT COUNT(*) FROM pragma_table_info('$sidecar_table') WHERE name IN ($sidecar_notnull) AND \"notnull\" != 1;") \
+      || fail "Cannot inspect $sidecar_label column constraints; refusing to guess."
+    test "$sidecar_bad" = 0 || fail "Incomplete $sidecar_label schema. Refusing automatic repair."
+  fi
+  if [ "$sidecar_pk" != - ]; then
+    sidecar_pk_count=0
+    sidecar_pk_conditions=""
+    for sidecar_column in $sidecar_pk; do
+      sidecar_pk_count=$((sidecar_pk_count + 1))
+      if [ "$sidecar_pk_count" -gt 1 ]; then
+        sidecar_pk_conditions="$sidecar_pk_conditions AND "
+      fi
+      sidecar_pk_conditions="$sidecar_pk_conditions(SELECT name FROM pragma_index_info(i.name) WHERE seqno = $((sidecar_pk_count - 1))) = '$sidecar_column'"
+    done
+    sidecar_pk_ok=$(sqlite3 -readonly "$sidecar_db" "SELECT COUNT(*) FROM pragma_index_list('$sidecar_table') i WHERE i.origin = 'pk' AND (SELECT COUNT(*) FROM pragma_index_info(i.name)) = $sidecar_pk_count AND $sidecar_pk_conditions;") \
+      || fail "Incomplete $sidecar_label schema. Refusing automatic repair."
+    test "$sidecar_pk_ok" = 1 || fail "Incomplete $sidecar_label schema. Refusing automatic repair."
+  fi
+  if [ "$sidecar_fk_count" != - ]; then
+    sidecar_fk=$(sqlite3 -readonly "$sidecar_db" "SELECT COUNT(*) FROM pragma_foreign_key_list('$sidecar_table');") \
+      || fail "Cannot inspect $sidecar_label foreign keys; refusing to guess."
+    test "$sidecar_fk" = "$sidecar_fk_count" || fail "Incomplete $sidecar_label schema. Refusing automatic repair."
+    sidecar_cascade=$(sqlite3 -readonly "$sidecar_db" "SELECT COUNT(*) FROM pragma_foreign_key_list('$sidecar_table') WHERE on_delete != 'CASCADE';") \
+      || fail "Cannot inspect $sidecar_label foreign keys; refusing to guess."
+    test "$sidecar_cascade" = 0 || fail "Incomplete $sidecar_label schema. Refusing automatic repair."
+  fi
+  echo "$sidecar_present"
 }
 
 # Friendships are provision-if-missing like the Analysis schema: absent is
 # expected on pre-friend databases, present requires the exact accepted-edge
 # shape, and anything partial fails closed.
 friendships_state() {
-  count=$(sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='friendships';") \
-    || fail "Cannot inspect friendships schema; refusing to guess."
-  case "$count" in
-    0) echo 0; return 0 ;;
-    1) ;;
-    *) fail "Partial friendships schema. Refusing automatic repair." ;;
-  esac
-  sqlite3 -readonly "$1" 'SELECT user_id, friend_user_id, display_name, created_at FROM friendships LIMIT 0;' \
-    || fail "Incomplete friendships schema. Refusing automatic repair."
-  echo 1
+  sidecar_state "$1" friendships friendships 0 1 \
+    'user_id, friend_user_id, display_name, created_at' - - -
 }
 
 # Account displays are provision-if-missing like friendships: absent is
@@ -309,94 +355,48 @@ friendships_state() {
 # shape, and anything partial fails closed. Existing loan relationships are
 # never inferred here; operators link them explicitly with upgrade.py.
 account_displays_state() {
-  count=$(sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='account_displays';") \
-    || fail "Cannot inspect account displays schema; refusing to guess."
-  case "$count" in
-    0) echo 0; return 0 ;;
-    1) ;;
-    *) fail "Partial account displays schema. Refusing automatic repair." ;;
-  esac
-  sqlite3 -readonly "$1" 'SELECT user_id, account_id, display_json FROM account_displays LIMIT 0;' \
-    || fail "Incomplete account displays schema. Refusing automatic repair."
-  pk=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_index_list('account_displays') i WHERE i.origin = 'pk' AND (SELECT COUNT(*) FROM pragma_index_info(i.name)) = 2 AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 0) = 'user_id' AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 1) = 'account_id';") \
-    || fail "Incomplete account displays schema. Refusing automatic repair."
-  test "$pk" = 1 || fail "Incomplete account displays schema. Refusing automatic repair."
-  fk=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('account_displays');") \
-    || fail "Incomplete account displays schema. Refusing automatic repair."
-  test "$fk" = 3 || fail "Incomplete account displays schema. Refusing automatic repair."
+  state=$(sidecar_state "$1" account_displays 'account displays' 0 1 \
+    'user_id, account_id, display_json' - 'user_id account_id' 3) || return 1
+  if [ "$state" != 1 ]; then echo "$state"; return 0; fi
   matched=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('account_displays') WHERE (\"table\", \"from\", \"to\") IN (('users', 'user_id', 'id'), ('accounts', 'user_id', 'user_id'), ('accounts', 'account_id', 'id'));") \
     || fail "Incomplete account displays schema. Refusing automatic repair."
   test "$matched" = 3 || fail "Incomplete account displays schema. Refusing automatic repair."
   grouped=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM (SELECT id FROM pragma_foreign_key_list('account_displays') WHERE \"table\" = 'accounts' GROUP BY id HAVING COUNT(*) = 2);") \
     || fail "Incomplete account displays schema. Refusing automatic repair."
   test "$grouped" = 1 || fail "Incomplete account displays schema. Refusing automatic repair."
-  cascade=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('account_displays') WHERE on_delete != 'CASCADE';") \
-    || fail "Incomplete account displays schema. Refusing automatic repair."
-  test "$cascade" = 0 || fail "Incomplete account displays schema. Refusing automatic repair."
   echo 1
 }
+
 # Suppression keys and checkpoint available balances are required current
 # sidecars. Absent is the pre-sidecar source state handled by provisioning;
 # present requires the exact constrained table shape.
 suppressed_state() {
-  count=$(sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='suppressed_sync_keys';") \
-    || fail "Cannot inspect suppression-key schema; refusing to guess."
-  case "$count" in
-    0) echo 0; return 0 ;;
-    1) ;;
-    *) fail "Partial suppression-key schema. Refusing automatic repair." ;;
-  esac
-  sqlite3 -readonly "$1" 'SELECT user_id, provider, bridge_account_id, bank_transaction_id, suppressed_at FROM suppressed_sync_keys LIMIT 0;' \
-    || fail "Incomplete suppression-key schema. Refusing automatic repair."
-  notnull=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('suppressed_sync_keys') WHERE name IN ('user_id','provider','bridge_account_id','bank_transaction_id','suppressed_at') AND \"notnull\" != 1;") \
-    || fail "Cannot inspect suppression-key column constraints; refusing to guess."
-  test "$notnull" = 0 || fail "Incomplete suppression-key schema. Refusing automatic repair."
-  pk=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_index_list('suppressed_sync_keys') i WHERE i.origin = 'pk' AND (SELECT COUNT(*) FROM pragma_index_info(i.name)) = 4 AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 0) = 'user_id' AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 1) = 'provider' AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 2) = 'bridge_account_id' AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 3) = 'bank_transaction_id';") \
-    || fail "Incomplete suppression-key schema. Refusing automatic repair."
-  test "$pk" = 1 || fail "Incomplete suppression-key schema. Refusing automatic repair."
-  fk=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('suppressed_sync_keys');") \
-    || fail "Incomplete suppression-key schema. Refusing automatic repair."
-  test "$fk" = 1 || fail "Incomplete suppression-key schema. Refusing automatic repair."
+  state=$(sidecar_state "$1" suppressed_sync_keys suppression-key 0 1 \
+    'user_id, provider, bridge_account_id, bank_transaction_id, suppressed_at' \
+    "'user_id','provider','bridge_account_id','bank_transaction_id','suppressed_at'" \
+    'user_id provider bridge_account_id bank_transaction_id' 1) || return 1
+  if [ "$state" != 1 ]; then echo "$state"; return 0; fi
   matched=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('suppressed_sync_keys') WHERE (\"table\", \"from\", \"to\") = ('users', 'user_id', 'id');") \
     || fail "Incomplete suppression-key schema. Refusing automatic repair."
   test "$matched" = 1 || fail "Incomplete suppression-key schema. Refusing automatic repair."
   grouped=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM (SELECT id FROM pragma_foreign_key_list('suppressed_sync_keys') WHERE \"table\" = 'users' GROUP BY id HAVING COUNT(*) = 1);") \
     || fail "Incomplete suppression-key schema. Refusing automatic repair."
   test "$grouped" = 1 || fail "Incomplete suppression-key schema. Refusing automatic repair."
-  cascade=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('suppressed_sync_keys') WHERE on_delete != 'CASCADE';") \
-    || fail "Incomplete suppression-key schema. Refusing automatic repair."
-  test "$cascade" = 0 || fail "Incomplete suppression-key schema. Refusing automatic repair."
   echo 1
 }
 
 available_state() {
-  count=$(sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='checkpoint_available_balances';") \
-    || fail "Cannot inspect available-balance schema; refusing to guess."
-  case "$count" in
-    0) echo 0; return 0 ;;
-    1) ;;
-    *) fail "Partial available-balance schema. Refusing automatic repair." ;;
-  esac
-  sqlite3 -readonly "$1" 'SELECT user_id, model_account_id, observed_at, available_balance FROM checkpoint_available_balances LIMIT 0;' \
-    || fail "Incomplete available-balance schema. Refusing automatic repair."
-  notnull=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('checkpoint_available_balances') WHERE name IN ('user_id','model_account_id','observed_at','available_balance') AND \"notnull\" != 1;") \
-    || fail "Cannot inspect available-balance column constraints; refusing to guess."
-  test "$notnull" = 0 || fail "Incomplete available-balance schema. Refusing automatic repair."
-  pk=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_index_list('checkpoint_available_balances') i WHERE i.origin = 'pk' AND (SELECT COUNT(*) FROM pragma_index_info(i.name)) = 3 AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 0) = 'user_id' AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 1) = 'model_account_id' AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 2) = 'observed_at';") \
-    || fail "Incomplete available-balance schema. Refusing automatic repair."
-  test "$pk" = 1 || fail "Incomplete available-balance schema. Refusing automatic repair."
-  fk=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('checkpoint_available_balances');") \
-    || fail "Incomplete available-balance schema. Refusing automatic repair."
-  test "$fk" = 1 || fail "Incomplete available-balance schema. Refusing automatic repair."
+  state=$(sidecar_state "$1" checkpoint_available_balances available-balance 0 1 \
+    'user_id, model_account_id, observed_at, available_balance' \
+    "'user_id','model_account_id','observed_at','available_balance'" \
+    'user_id model_account_id observed_at' 1) || return 1
+  if [ "$state" != 1 ]; then echo "$state"; return 0; fi
   matched=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('checkpoint_available_balances') WHERE (\"table\", \"from\", \"to\") = ('users', 'user_id', 'id');") \
     || fail "Incomplete available-balance schema. Refusing automatic repair."
   test "$matched" = 1 || fail "Incomplete available-balance schema. Refusing automatic repair."
   grouped=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM (SELECT id FROM pragma_foreign_key_list('checkpoint_available_balances') WHERE \"table\" = 'users' GROUP BY id HAVING COUNT(*) = 1);") \
     || fail "Incomplete available-balance schema. Refusing automatic repair."
   test "$grouped" = 1 || fail "Incomplete available-balance schema. Refusing automatic repair."
-  cascade=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('checkpoint_available_balances') WHERE on_delete != 'CASCADE';") \
-    || fail "Incomplete available-balance schema. Refusing automatic repair."
-  test "$cascade" = 0 || fail "Incomplete available-balance schema. Refusing automatic repair."
   echo 1
 }
 
@@ -404,24 +404,9 @@ available_state() {
 # legacy source; current requires the exact scoped key and cascade shape. The
 # one-time pending-evidence backfill runs only while creating an absent table.
 provisional_postings_state() {
-  count=$(sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='transaction_provisional_postings';") \
-    || fail "Cannot inspect provisional posting schema; refusing to guess."
-  case "$count" in
-    0) echo absent; return 0 ;;
-    1) ;;
-    *) fail "Partial provisional posting schema. Refusing automatic repair." ;;
-  esac
-  sqlite3 -readonly "$1" 'SELECT user_id, transaction_id FROM transaction_provisional_postings LIMIT 0;' \
-    || fail "Incomplete provisional posting schema. Refusing automatic repair."
-  notnull=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('transaction_provisional_postings') WHERE name IN ('user_id','transaction_id') AND \"notnull\" != 1;") \
-    || fail "Cannot inspect provisional posting constraints; refusing to guess."
-  test "$notnull" = 0 || fail "Incomplete provisional posting schema. Refusing automatic repair."
-  pk=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_index_list('transaction_provisional_postings') i WHERE i.origin = 'pk' AND (SELECT COUNT(*) FROM pragma_index_info(i.name)) = 2 AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 0) = 'user_id' AND (SELECT name FROM pragma_index_info(i.name) WHERE seqno = 1) = 'transaction_id';") \
-    || fail "Cannot inspect provisional posting key; refusing to guess."
-  test "$pk" = 1 || fail "Incomplete provisional posting schema. Refusing automatic repair."
-  fk=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('transaction_provisional_postings');") \
-    || fail "Cannot inspect provisional posting foreign keys; refusing to guess."
-  test "$fk" = 3 || fail "Incomplete provisional posting schema. Refusing automatic repair."
+  state=$(sidecar_state "$1" transaction_provisional_postings 'provisional posting' absent current \
+    'user_id, transaction_id' "'user_id','transaction_id'" 'user_id transaction_id' 3) || return 1
+  if [ "$state" != current ]; then echo "$state"; return 0; fi
   matched=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('transaction_provisional_postings') WHERE on_delete = 'CASCADE' AND ((\"table\" = 'users' AND \"from\" = 'user_id' AND \"to\" = 'id') OR (\"table\" = 'transactions' AND \"from\" = 'transaction_id' AND \"to\" = 'id') OR (\"table\" = 'transactions' AND \"from\" = 'user_id' AND \"to\" = 'user_id'));") \
     || fail "Cannot inspect provisional posting foreign keys; refusing to guess."
   test "$matched" = 3 || fail "Incomplete provisional posting schema. Refusing automatic repair."
@@ -1843,7 +1828,7 @@ CREATE TABLE IF NOT EXISTS monte_carlo_statistics (
 			PRIMARY KEY(user_id, id)
 		);
 CREATE INDEX IF NOT EXISTS monte_carlo_statistics_slice ON monte_carlo_statistics(user_id, projection_slice_id, account_id, as_of_at);
-CREATE TABLE IF NOT EXISTS net_worth_threshold_outputs (
+CREATE TABLE IF NOT EXISTS evaluation_outputs (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			projection_state_id TEXT NOT NULL,
 			kind TEXT NOT NULL,
@@ -1853,163 +1838,8 @@ CREATE TABLE IF NOT EXISTS net_worth_threshold_outputs (
 			status TEXT NOT NULL DEFAULT '',
 			diagnostics_json TEXT NOT NULL DEFAULT '[]',
 			built_revision INTEGER NOT NULL DEFAULT 0,
-			has_deterministic INTEGER NOT NULL DEFAULT 0,
-			has_probabilistic INTEGER NOT NULL DEFAULT 0,
-			reached INTEGER,
-			first_reached_date TEXT,
-			prob_probability REAL,
-			prob_p10_date TEXT,
-			prob_median_date TEXT,
-			prob_p90_date TEXT,
-			PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
-		);
-CREATE TABLE IF NOT EXISTS account_balance_outputs (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_state_id TEXT NOT NULL,
-			kind TEXT NOT NULL,
-			instance_id TEXT NOT NULL,
-			position INTEGER NOT NULL,
-			name TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT '',
-			diagnostics_json TEXT NOT NULL DEFAULT '[]',
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			has_deterministic INTEGER NOT NULL DEFAULT 0,
-			has_probabilistic INTEGER NOT NULL DEFAULT 0,
-			reached INTEGER,
-			first_reached_date TEXT,
-			prob_probability REAL,
-			prob_p10_date TEXT,
-			prob_median_date TEXT,
-			prob_p90_date TEXT,
-			PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
-		);
-CREATE TABLE IF NOT EXISTS transaction_fulfillment_outputs (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_state_id TEXT NOT NULL,
-			kind TEXT NOT NULL,
-			instance_id TEXT NOT NULL,
-			position INTEGER NOT NULL,
-			name TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT '',
-			diagnostics_json TEXT NOT NULL DEFAULT '[]',
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			has_deterministic INTEGER NOT NULL DEFAULT 0,
-			has_probabilistic INTEGER NOT NULL DEFAULT 0,
-			requested_amount REAL,
-			realized_amount REAL,
-			destination_limited_amount REAL,
-			unfulfilled_amount REAL,
-			completion_rate REAL,
-			first_underfulfilled_date TEXT,
-			events_json TEXT NOT NULL DEFAULT '[]',
-			dates_json TEXT NOT NULL DEFAULT '[]',
-			transactions_json TEXT NOT NULL DEFAULT '[]',
-			prob_run_count INTEGER,
-			prob_fulfilled_count INTEGER,
-			prob_full_probability REAL,
-			prob_unfulfilled_p10 REAL,
-			prob_unfulfilled_p25 REAL,
-			prob_unfulfilled_p50 REAL,
-			prob_unfulfilled_p75 REAL,
-			prob_unfulfilled_p90 REAL,
-			PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
-		);
-CREATE TABLE IF NOT EXISTS cycle_fulfillment_outputs (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_state_id TEXT NOT NULL,
-			kind TEXT NOT NULL,
-			instance_id TEXT NOT NULL,
-			position INTEGER NOT NULL,
-			name TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT '',
-			diagnostics_json TEXT NOT NULL DEFAULT '[]',
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			has_deterministic INTEGER NOT NULL DEFAULT 0,
-			has_probabilistic INTEGER NOT NULL DEFAULT 0,
-			account_ids_json TEXT NOT NULL DEFAULT '[]',
-			statement_day INTEGER,
-			budget REAL,
-			cycle_start TEXT,
-			cycle_end TEXT,
-			window_start TEXT,
-			days_total INTEGER,
-			days_left INTEGER,
-			recorded_spend REAL,
-			scheduled_spend REAL,
-			spent REAL,
-			remaining REAL,
-			within_budget INTEGER,
-			shortfall REAL,
-			prob_run_count INTEGER,
-			prob_within_count INTEGER,
-			prob_within_probability REAL,
-			prob_spent_p10 REAL,
-			prob_spent_p25 REAL,
-			prob_spent_p50 REAL,
-			prob_spent_p75 REAL,
-			prob_spent_p90 REAL,
-			PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
-		);
-CREATE TABLE IF NOT EXISTS planned_purchases_outputs (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_state_id TEXT NOT NULL,
-			kind TEXT NOT NULL,
-			instance_id TEXT NOT NULL,
-			position INTEGER NOT NULL,
-			name TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT '',
-			diagnostics_json TEXT NOT NULL DEFAULT '[]',
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			has_deterministic INTEGER NOT NULL DEFAULT 0,
-			has_probabilistic INTEGER NOT NULL DEFAULT 0,
-			all_funded INTEGER,
-			first_reached_date TEXT,
-			purchases_json TEXT NOT NULL DEFAULT '[]',
-			prob_probability REAL,
-			prob_p10_date TEXT,
-			prob_median_date TEXT,
-			prob_p90_date TEXT,
-			PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
-		);
-CREATE TABLE IF NOT EXISTS financial_independence_outputs (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_state_id TEXT NOT NULL,
-			kind TEXT NOT NULL,
-			instance_id TEXT NOT NULL,
-			position INTEGER NOT NULL,
-			name TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT '',
-			diagnostics_json TEXT NOT NULL DEFAULT '[]',
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			has_deterministic INTEGER NOT NULL DEFAULT 0,
-			has_probabilistic INTEGER NOT NULL DEFAULT 0,
-			first_coverage_date TEXT,
-			first_self_sustaining_date TEXT,
-			detail_json TEXT NOT NULL DEFAULT '{}',
-			prob_success REAL,
-			prob_median_date TEXT,
-			prob_self_sustaining_date TEXT,
-			prob_self_sustaining_prob REAL,
-			PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
-		);
-CREATE TABLE IF NOT EXISTS whatif_outputs (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_state_id TEXT NOT NULL,
-			kind TEXT NOT NULL,
-			instance_id TEXT NOT NULL,
-			position INTEGER NOT NULL,
-			name TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT '',
-			diagnostics_json TEXT NOT NULL DEFAULT '[]',
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			has_deterministic INTEGER NOT NULL DEFAULT 0,
-			has_probabilistic INTEGER NOT NULL DEFAULT 0,
-			final_net_worth REAL,
-			transaction_count INTEGER,
-			first_unfulfilled_date TEXT,
-			all_funded INTEGER,
-			prob_full_probability REAL,
-			prob_sample_count INTEGER,
+			deterministic_json TEXT NOT NULL DEFAULT '',
+			probabilistic_json TEXT NOT NULL DEFAULT '',
 			PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
 		);
 ALTER TABLE checkpoints ADD COLUMN provider TEXT NOT NULL DEFAULT '';
@@ -2023,6 +1853,19 @@ DDL
     printf 'migrate: projection upgrade failed: %s\n' "$(cat "$backup/projection.log")" >&2
     fail "Candidate unified projection upgrade failed. Original unchanged; backup retained at $backup. Keep the API stopped."
   fi
+  check_projection "$candidate" || fail "Candidate unified projection schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+
+# A legacy projection keeps the five core tables and the seven retired typed
+# evaluation-output tables. The standalone operator tool copies those rows
+# into the single table before validation. It is idempotent and keeps its own
+# backup; no conversion runs in server startup or normal import paths.
+if [ "$projection" = 2 ]; then
+  if ! NET_WORTH_ESTIMATOR_DB="$candidate" "$script_dir/one-time/evaluation-outputs/migrate-evaluation-outputs.sh" > "$backup/evaluation-outputs.log" 2>&1; then
+    printf 'migrate: evaluation output conversion failed: %s\n' "$(cat "$backup/evaluation-outputs.log")" >&2
+    fail "Candidate evaluation output conversion failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+  fi
+  info "$(cat "$backup/evaluation-outputs.log")"
   check_projection "$candidate" || fail "Candidate unified projection schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
 

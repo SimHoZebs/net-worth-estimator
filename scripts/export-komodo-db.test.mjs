@@ -25,6 +25,7 @@ test("export script prints usage on --help", async () => {
   assert.equal(code, 0);
   assert.match(stdout, /Usage: scripts\/export-komodo-db/);
   assert.match(stdout, /--stop/);
+  assert.match(stdout, /db=\/data\/waypoint\.db/);
 });
 
 test("export script rejects unknown options", async () => {

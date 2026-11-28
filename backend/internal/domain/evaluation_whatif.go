@@ -197,13 +197,12 @@ func whatIfStatus(deterministic PathResult, probabilistic types.JsonValue) types
 	return types.StatusNotSatisfied
 }
 
-var whatIfDefinition = &SimulatorDefinition{Evaluator: Evaluator{
+var whatIfDefinition = &Evaluator{Simulator: true,
 	Type:              types.EvaluationTypeWhatIf,
 	Name:              "What-if",
 	ValidateConfig:    validateWhatIfConfig,
 	ParseConfig:       parseWhatIfConfig,
 	EvaluatePath:      evaluateWhatIf,
-	Dependents:        func(ctx *EvaluationContext, config any) *EvaluationDependents { return DependsOnEverything() },
 	CreateAccumulator: createWhatIfAccumulator,
 	Accumulate:        accumulateWhatIf,
 	Finalize:          finalizeWhatIf,
@@ -220,4 +219,4 @@ var whatIfDefinition = &SimulatorDefinition{Evaluator: Evaluator{
 		}
 		return &EvaluationWorkloadMeasurement{}
 	},
-}}
+}

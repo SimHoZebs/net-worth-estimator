@@ -28,6 +28,7 @@ const receiptTransactionID = "01900000-0000-7000-8000-000000000099"
 // sqlite adapter tests.
 func Run(t *testing.T, newStore func(*testing.T) store.Store) {
 	t.Helper()
+	t.Run("EvaluationOutputs", func(t *testing.T) { testEvaluationOutputs(t, newStore) })
 	t.Run("PlannedPurchases", func(t *testing.T) { testPlannedPurchases(t, newStore) })
 	t.Run("ReceiptEvidence", func(t *testing.T) { testReceiptConformance(t, newStore) })
 	t.Run("AnalysisEvidence", func(t *testing.T) { testAnalysisConformance(t, newStore) })
@@ -91,6 +92,53 @@ func Run(t *testing.T, newStore func(*testing.T) store.Store) {
 	t.Run("AmountPresetsRoundTripAndReorder", func(t *testing.T) {
 		testAmountPresetConformanceRoundTrip(t, newStore)
 	})
+}
+
+func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.Store) {
+	t.Helper()
+	st := newStore(t)
+	const stateID = "contract-evaluations"
+	first := types.EvaluationOutput{
+		StateID: stateID, Kind: "deterministic", InstanceID: "second", Position: 1,
+		Name: "Second", Status: "satisfied", DiagnosticsJSON: `[]`, BuiltRevision: 4,
+		DeterministicJSON: `{"reached":true,"firstReachedDate":null}`,
+		ProbabilisticJSON: `{"probability":0.5}`,
+	}
+	second := types.EvaluationOutput{
+		StateID: stateID, Kind: "deterministic", InstanceID: "first", Position: 0,
+		Name: "First", Status: "not-satisfied", DiagnosticsJSON: `[{"code":"x","severity":"info","message":"m"}]`,
+		BuiltRevision: 4, DeterministicJSON: `{"reached":false,"firstReachedDate":null}`,
+	}
+	if err := st.SaveEvaluationOutputs(stateID, "deterministic", []types.EvaluationOutput{first, second}, 4); err != nil {
+		t.Fatalf("save evaluation outputs: %v", err)
+	}
+	rows, err := st.ListEvaluationOutputs(stateID, "deterministic")
+	if err != nil {
+		t.Fatalf("list evaluation outputs: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("evaluation outputs = %d, want 2", len(rows))
+	}
+	if rows[0].InstanceID != "first" || rows[1].InstanceID != "second" {
+		t.Fatalf("evaluation outputs are not in position order: %+v", rows)
+	}
+	if rows[1].DeterministicJSON != first.DeterministicJSON || rows[1].ProbabilisticJSON != first.ProbabilisticJSON ||
+		rows[0].DiagnosticsJSON != second.DiagnosticsJSON || rows[0].BuiltRevision != 4 {
+		t.Fatalf("evaluation payloads changed on round trip: %+v", rows)
+	}
+	if served, err := st.ListEvaluationOutputs(stateID, "stochastic"); err != nil || len(served) != 0 {
+		t.Fatalf("kind isolation failed: %+v, %v", served, err)
+	}
+	// A later save replaces the whole kind, leaving no stale instances.
+	replacement := second
+	replacement.InstanceID = "replacement"
+	if err := st.SaveEvaluationOutputs(stateID, "deterministic", []types.EvaluationOutput{replacement}, 5); err != nil {
+		t.Fatalf("replace evaluation outputs: %v", err)
+	}
+	rows, err = st.ListEvaluationOutputs(stateID, "deterministic")
+	if err != nil || len(rows) != 1 || rows[0].InstanceID != "replacement" || rows[0].BuiltRevision != 5 {
+		t.Fatalf("stale evaluation outputs survived: %+v, %v", rows, err)
+	}
 }
 
 func testSyncCredentialConformance(t *testing.T, newStore func(*testing.T) store.Store) {

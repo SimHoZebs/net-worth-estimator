@@ -62,19 +62,39 @@ type MonteCarloStatistic struct {
 }
 
 // EvaluationOutputBase carries the envelope identity every stored output
-// table shares. One row per state, kind, and instance; kind separates the
-// deterministic build from the stochastic build.
+// shares. One row per state, kind, and instance; kind separates the
+// deterministic build from the stochastic build. DeterministicJSON and
+// ProbabilisticJSON hold the final wire payload verbatim; an empty value
+// means that side is absent.
 type EvaluationOutputBase struct {
-	StateID          string `json:"stateId"`
-	Kind             string `json:"kind"`
-	InstanceID       string `json:"instanceId"`
-	Name             string `json:"name"`
-	Position         int    `json:"position"`
-	Status           string `json:"status"`
-	DiagnosticsJSON  string `json:"diagnosticsJson"`
-	BuiltRevision    int64  `json:"builtRevision"`
-	HasDeterministic bool   `json:"hasDeterministic"`
-	HasProbabilistic bool   `json:"hasProbabilistic"`
+	StateID           string `json:"stateId"`
+	Kind              string `json:"kind"`
+	InstanceID        string `json:"instanceId"`
+	Name              string `json:"name"`
+	Position          int    `json:"position"`
+	Status            string `json:"status"`
+	DiagnosticsJSON   string `json:"diagnosticsJson"`
+	BuiltRevision     int64  `json:"builtRevision"`
+	HasDeterministic  bool   `json:"hasDeterministic"`
+	HasProbabilistic  bool   `json:"hasProbabilistic"`
+	DeterministicJSON string `json:"deterministicJson,omitempty"`
+	ProbabilisticJSON string `json:"probabilisticJson,omitempty"`
+}
+
+// EvaluationOutput is one evaluation result stored in its final wire shape.
+// The two JSON columns are the exact payloads the domain produced; reads
+// serve them without re-encoding.
+type EvaluationOutput struct {
+	StateID           string `json:"stateId"`
+	Kind              string `json:"kind"`
+	InstanceID        string `json:"instanceId"`
+	Position          int    `json:"position"`
+	Name              string `json:"name"`
+	Status            string `json:"status"`
+	DiagnosticsJSON   string `json:"diagnosticsJson"`
+	BuiltRevision     int64  `json:"builtRevision"`
+	DeterministicJSON string `json:"deterministicJson"`
+	ProbabilisticJSON string `json:"probabilisticJson"`
 }
 
 // NetWorthThresholdOutput is one stored net-worth threshold result.

@@ -211,23 +211,12 @@ type Store interface {
 	SaveProjectionRows(rows []ProjectionRowPayload) error
 	ListProjectionRows(sliceIDs []string) ([]ProjectionRowPayload, error)
 	DeleteProjectionRows(sliceIDs []string) error
-	// Each evaluation persists in its own table with typed result columns.
-	// Variable-length evidence stays verbatim JSON. Reader evals and
-	// simulator evals persist separately by kind.
-	SaveNetWorthThresholdOutputs(stateID, kind string, outputs []types.NetWorthThresholdOutput, builtRevision int64) error
-	ListNetWorthThresholdOutputs(stateID, kind string) ([]types.NetWorthThresholdOutput, error)
-	SaveAccountBalanceOutputs(stateID, kind string, outputs []types.AccountBalanceOutput, builtRevision int64) error
-	ListAccountBalanceOutputs(stateID, kind string) ([]types.AccountBalanceOutput, error)
-	SaveTransactionFulfillmentOutputs(stateID, kind string, outputs []types.TransactionFulfillmentOutput, builtRevision int64) error
-	ListTransactionFulfillmentOutputs(stateID, kind string) ([]types.TransactionFulfillmentOutput, error)
-	SaveCycleFulfillmentOutputs(stateID, kind string, outputs []types.CycleFulfillmentOutput, builtRevision int64) error
-	ListCycleFulfillmentOutputs(stateID, kind string) ([]types.CycleFulfillmentOutput, error)
-	SavePlannedPurchasesOutputs(stateID, kind string, outputs []types.PlannedPurchasesOutput, builtRevision int64) error
-	ListPlannedPurchasesOutputs(stateID, kind string) ([]types.PlannedPurchasesOutput, error)
-	SaveFinancialIndependenceOutputs(stateID, kind string, outputs []types.FinancialIndependenceOutput, builtRevision int64) error
-	ListFinancialIndependenceOutputs(stateID, kind string) ([]types.FinancialIndependenceOutput, error)
-	SaveWhatIfOutputs(stateID, kind string, outputs []types.WhatIfOutput, builtRevision int64) error
-	ListWhatIfOutputs(stateID, kind string) ([]types.WhatIfOutput, error)
+	// Evaluation outputs are one user-scoped table keyed by state, kind, and
+	// instance. Both JSON payload columns are the domain's final wire bytes;
+	// reads return them unchanged. Kind separates deterministic and stochastic
+	// builds.
+	SaveEvaluationOutputs(stateID, kind string, outputs []types.EvaluationOutput, builtRevision int64) error
+	ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error)
 	ListProviderConnections() ([]types.ProviderConnection, error)
 	SaveProviderConnection(conn types.ProviderConnection) (types.ProviderConnection, error)
 	Clear() error

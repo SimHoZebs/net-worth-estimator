@@ -99,7 +99,9 @@ test("publishes commit-addressed images only after a green main Tests run", () =
   assert.match(workflow, /sha-\$\{\{ github\.event_name == 'workflow_run'/);
   assert.match(workflow, /head_sha \|\| github\.sha/);
   assert.doesNotMatch(workflow, /:latest\b/);
-  for (const [, ref] of workflow.matchAll(/uses: (\S+)/g)) assert.match(ref, /@[a-f0-9]{40}$/);
+  for (const [, ref] of workflow.matchAll(/uses: (\S+)/g)) {
+    assert.match(ref, /^(?:\.\/\S+|[^@\s]+@[a-f0-9]{40})$/);
+  }
 });
 
 test("build exclusions and Dockerfile inputs invalidate every image while unrelated Markdown can reuse", () => {

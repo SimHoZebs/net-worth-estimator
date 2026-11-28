@@ -429,18 +429,26 @@ func fulfillmentOutcome(fulfillment *types.TransactionFulfillment) string {
 	return "fulfilled"
 }
 
-// decodeResult re-parses a computed result payload into its typed shape.
-// Computed payloads always originate from the matching ToJSON shape.
-func decodeResult[T any](value types.JsonValue) (T, error) {
-	var out T
-	encoded, err := json.Marshal(value)
+// evaluationRow is the wire payload of one stored evaluation result. The
+// deterministic and probabilistic strings are the exact bytes the domain
+// produced; no typed result struct is involved on either side of storage.
+func evaluationRow(stateID, kind string, tableType string, position int, envelope types.EvaluationResultEnvelope, revision int64) (types.EvaluationOutput, error) {
+	diagnostics, err := json.Marshal(envelope.Diagnostics)
 	if err != nil {
-		return out, err
+		return types.EvaluationOutput{}, err
 	}
-	if err := json.Unmarshal(encoded, &out); err != nil {
-		return out, err
+	row := types.EvaluationOutput{
+		StateID: stateID, Kind: kind, InstanceID: envelope.InstanceID, Position: position,
+		Name: envelope.Name, Status: string(envelope.Status), DiagnosticsJSON: string(diagnostics),
+		BuiltRevision: revision,
 	}
-	return out, nil
+	if envelope.Deterministic != nil {
+		row.DeterministicJSON = marshalJSON(envelope.Deterministic)
+	}
+	if envelope.Probabilistic != nil {
+		row.ProbabilisticJSON = marshalJSON(envelope.Probabilistic)
+	}
+	return row, nil
 }
 
 func marshalJSON(value types.JsonValue) string {
@@ -454,646 +462,194 @@ func marshalJSON(value types.JsonValue) string {
 	return string(encoded)
 }
 
-// writeEvaluationOutputs persists one typed row per instance for deterministic
-// builds. Stochastic builds use the same conversion and publish atomically.
+// writeEvaluationOutputs stores the domain's final wire payloads verbatim.
 func (s *handler) writeEvaluationOutputs(stateID, kind string, tables types.EvaluationResultTables, builtRevision int64) error {
-	outputs, err := s.buildEvaluationOutputs(stateID, kind, tables, builtRevision)
+	rows, err := evaluationRows(stateID, kind, tables, builtRevision)
 	if err != nil {
 		return err
 	}
-	if err := s.store.SaveNetWorthThresholdOutputs(stateID, kind, outputs.NetWorthThreshold, builtRevision); err != nil {
-		return err
-	}
-	if err := s.store.SaveAccountBalanceOutputs(stateID, kind, outputs.AccountBalance, builtRevision); err != nil {
-		return err
-	}
-	if err := s.store.SaveTransactionFulfillmentOutputs(stateID, kind, outputs.TransactionFulfillment, builtRevision); err != nil {
-		return err
-	}
-	if err := s.store.SaveCycleFulfillmentOutputs(stateID, kind, outputs.CycleFulfillment, builtRevision); err != nil {
-		return err
-	}
-	if err := s.store.SavePlannedPurchasesOutputs(stateID, kind, outputs.PlannedPurchases, builtRevision); err != nil {
-		return err
-	}
-	if err := s.store.SaveFinancialIndependenceOutputs(stateID, kind, outputs.FinancialIndependence, builtRevision); err != nil {
-		return err
-	}
-	return s.store.SaveWhatIfOutputs(stateID, kind, outputs.WhatIf, builtRevision)
+	return s.store.SaveEvaluationOutputs(stateID, kind, rows, builtRevision)
 }
 
+func evaluationRows(stateID, kind string, tables types.EvaluationResultTables, builtRevision int64) ([]types.EvaluationOutput, error) {
+	rows := []types.EvaluationOutput{}
+	for _, table := range tables.Tables() {
+		for position, envelope := range *table.Rows {
+			row, err := evaluationRow(stateID, kind, table.Type, position, envelope, builtRevision)
+			if err != nil {
+				return nil, err
+			}
+			rows = append(rows, row)
+		}
+	}
+	return rows, nil
+}
+
+// buildEvaluationOutputs bridges the verbatim payloads into the legacy typed
+// snapshot the stochastic atomic writer expects. The raw JSON fields carry
+// the payload; no result struct is decoded or rebuilt.
 func (s *handler) buildEvaluationOutputs(stateID, kind string, tables types.EvaluationResultTables, builtRevision int64) (store.StochasticEvaluationOutputs, error) {
 	outputs := store.StochasticEvaluationOutputs{}
 	for _, table := range tables.Tables() {
-		var err error
-		switch table.Type {
-		case types.EvaluationTypeNetWorthThreshold:
-			outputs.NetWorthThreshold, err = s.buildThresholdOutputs(stateID, kind, *table.Rows, builtRevision)
-		case types.EvaluationTypeAccountBalance:
-			outputs.AccountBalance, err = s.buildBalanceOutputs(stateID, kind, *table.Rows, builtRevision)
-		case types.EvaluationTypeTransactionFulfillment:
-			outputs.TransactionFulfillment, err = s.buildFulfillmentOutputs(stateID, kind, *table.Rows, builtRevision)
-		case types.EvaluationTypeCycleFulfillment:
-			outputs.CycleFulfillment, err = s.buildCycleOutputs(stateID, kind, *table.Rows, builtRevision)
-		case types.EvaluationTypePlannedPurchases:
-			outputs.PlannedPurchases, err = s.buildPurchasesOutputs(stateID, kind, *table.Rows, builtRevision)
-		case types.EvaluationTypeFinancialIndependence:
-			outputs.FinancialIndependence, err = s.buildFIOutputs(stateID, kind, *table.Rows, builtRevision)
-		case types.EvaluationTypeWhatIf:
-			outputs.WhatIf, err = s.buildWhatIfOutputs(stateID, kind, *table.Rows, builtRevision)
-		default:
-			return outputs, fmt.Errorf("unknown evaluation type %q", table.Type)
-		}
-		if err != nil {
-			return outputs, err
+		for position, envelope := range *table.Rows {
+			row, err := evaluationRow(stateID, kind, table.Type, position, envelope, builtRevision)
+			if err != nil {
+				return outputs, err
+			}
+			base := types.EvaluationOutputBase{
+				StateID: row.StateID, Kind: row.Kind, InstanceID: row.InstanceID, Name: row.Name,
+				Position: row.Position, Status: row.Status, DiagnosticsJSON: row.DiagnosticsJSON,
+				BuiltRevision: row.BuiltRevision, HasDeterministic: row.DeterministicJSON != "",
+				HasProbabilistic: row.ProbabilisticJSON != "", DeterministicJSON: row.DeterministicJSON,
+				ProbabilisticJSON: row.ProbabilisticJSON,
+			}
+			switch table.Type {
+			case types.EvaluationTypeNetWorthThreshold:
+				outputs.NetWorthThreshold = append(outputs.NetWorthThreshold, types.NetWorthThresholdOutput{EvaluationOutputBase: base})
+			case types.EvaluationTypeAccountBalance:
+				outputs.AccountBalance = append(outputs.AccountBalance, types.AccountBalanceOutput{EvaluationOutputBase: base})
+			case types.EvaluationTypeTransactionFulfillment:
+				outputs.TransactionFulfillment = append(outputs.TransactionFulfillment, types.TransactionFulfillmentOutput{EvaluationOutputBase: base})
+			case types.EvaluationTypeCycleFulfillment:
+				outputs.CycleFulfillment = append(outputs.CycleFulfillment, types.CycleFulfillmentOutput{EvaluationOutputBase: base})
+			case types.EvaluationTypePlannedPurchases:
+				outputs.PlannedPurchases = append(outputs.PlannedPurchases, types.PlannedPurchasesOutput{EvaluationOutputBase: base})
+			case types.EvaluationTypeFinancialIndependence:
+				outputs.FinancialIndependence = append(outputs.FinancialIndependence, types.FinancialIndependenceOutput{EvaluationOutputBase: base})
+			case types.EvaluationTypeWhatIf:
+				outputs.WhatIf = append(outputs.WhatIf, types.WhatIfOutput{EvaluationOutputBase: base})
+			}
 		}
 	}
 	return outputs, nil
 }
 
-func baseFromEnvelope(stateID, kind string, envelope types.EvaluationResultEnvelope, position int, builtRevision int64) (types.EvaluationOutputBase, error) {
-	diagnostics, err := json.Marshal(envelope.Diagnostics)
-	if err != nil {
-		return types.EvaluationOutputBase{}, err
-	}
-	return types.EvaluationOutputBase{
-		StateID: stateID, Kind: kind, InstanceID: envelope.InstanceID, Position: position,
-		Name: envelope.Name, Status: string(envelope.Status), DiagnosticsJSON: string(diagnostics),
-		BuiltRevision:    builtRevision,
-		HasDeterministic: envelope.Deterministic != nil, HasProbabilistic: envelope.Probabilistic != nil,
-	}, nil
-}
-
-// assignReachedDate copies a deterministic reached flag plus optional first date.
-func assignReachedDate(reached **bool, firstDate **string, detReached bool, detFirstDate *string) {
-	reachedCopy := detReached
-	*reached = &reachedCopy
-	if detFirstDate != nil {
-		date := *detFirstDate
-		*firstDate = &date
-	}
-}
-
-func (s *handler) buildThresholdOutputs(stateID, kind string, rows []types.EvaluationResultEnvelope, builtRevision int64) ([]types.NetWorthThresholdOutput, error) {
-	outputs := make([]types.NetWorthThresholdOutput, 0, len(rows))
-	for i, envelope := range rows {
-		base, err := baseFromEnvelope(stateID, kind, envelope, i, builtRevision)
-		if err != nil {
-			return nil, err
-		}
-		output := types.NetWorthThresholdOutput{EvaluationOutputBase: base}
-		if envelope.Deterministic != nil {
-			det, err := decodeResult[domain.NetWorthThresholdPathResult](envelope.Deterministic)
-			if err != nil {
-				return nil, err
-			}
-			assignReachedDate(&output.Reached, &output.FirstReachedDate, det.Reached, det.FirstReachedDate)
-		}
-		if envelope.Probabilistic != nil {
-			prob, err := decodeResult[domain.NetWorthThresholdProbabilisticResult](envelope.Probabilistic)
-			if err != nil {
-				return nil, err
-			}
-			output.ProbProbability = &prob.Probability
-			output.ProbP10Date = prob.P10ReachedDate
-			output.ProbMedianDate = prob.MedianReachedDate
-			output.ProbP90Date = prob.P90ReachedDate
-		}
-		outputs = append(outputs, output)
-	}
-	return outputs, nil
-}
-
-func (s *handler) buildBalanceOutputs(stateID, kind string, rows []types.EvaluationResultEnvelope, builtRevision int64) ([]types.AccountBalanceOutput, error) {
-	outputs := make([]types.AccountBalanceOutput, 0, len(rows))
-	for i, envelope := range rows {
-		base, err := baseFromEnvelope(stateID, kind, envelope, i, builtRevision)
-		if err != nil {
-			return nil, err
-		}
-		output := types.AccountBalanceOutput{EvaluationOutputBase: base}
-		if envelope.Deterministic != nil {
-			det, err := decodeResult[domain.AccountBalancePathResult](envelope.Deterministic)
-			if err != nil {
-				return nil, err
-			}
-			assignReachedDate(&output.Reached, &output.FirstReachedDate, det.Reached, det.FirstReachedDate)
-		}
-		if envelope.Probabilistic != nil {
-			prob, err := decodeResult[domain.AccountBalanceProbabilisticResult](envelope.Probabilistic)
-			if err != nil {
-				return nil, err
-			}
-			output.ProbProbability = &prob.Probability
-			output.ProbP10Date = prob.P10ReachedDate
-			output.ProbMedianDate = prob.MedianReachedDate
-			output.ProbP90Date = prob.P90ReachedDate
-		}
-		outputs = append(outputs, output)
-	}
-	return outputs, nil
-}
-
-type fulfillmentProbabilistic struct {
-	RunCount                   int                   `json:"runCount"`
-	FulfilledRunCount          int                   `json:"fulfilledRunCount"`
-	FullFulfillmentProbability float64               `json:"fullFulfillmentProbability"`
-	UnfulfilledPercentiles     types.PercentileBands `json:"unfulfilledAmountPercentiles"`
-}
-
-type cycleProbabilistic struct {
-	RunCount                int                   `json:"runCount"`
-	WithinBudgetRunCount    int                   `json:"withinBudgetRunCount"`
-	WithinBudgetProbability float64               `json:"withinBudgetProbability"`
-	SpentPercentiles        types.PercentileBands `json:"spentPercentiles"`
-}
-
-func (s *handler) buildFulfillmentOutputs(stateID, kind string, rows []types.EvaluationResultEnvelope, builtRevision int64) ([]types.TransactionFulfillmentOutput, error) {
-	outputs := make([]types.TransactionFulfillmentOutput, 0, len(rows))
-	for i, envelope := range rows {
-		base, err := baseFromEnvelope(stateID, kind, envelope, i, builtRevision)
-		if err != nil {
-			return nil, err
-		}
-		output := types.TransactionFulfillmentOutput{EvaluationOutputBase: base}
-		if envelope.Deterministic != nil {
-			det, err := decodeResult[domain.TransactionFulfillmentPathResult](envelope.Deterministic)
-			if err != nil {
-				return nil, err
-			}
-			output.RequestedAmount = &det.RequestedAmount
-			output.RealizedAmount = &det.RealizedAmount
-			output.UnfulfilledAmount = &det.UnfulfilledAmount
-			output.CompletionRate = &det.CompletionRate
-			if det.FirstUnderfulfilledDate != nil {
-				date := string(*det.FirstUnderfulfilledDate)
-				output.FirstUnderfulfilledDate = &date
-			}
-		}
-		if envelope.Probabilistic != nil {
-			prob, err := decodeResult[fulfillmentProbabilistic](envelope.Probabilistic)
-			if err != nil {
-				return nil, err
-			}
-			output.ProbRunCount = &prob.RunCount
-			output.ProbFulfilledCount = &prob.FulfilledRunCount
-			output.ProbFullProbability = &prob.FullFulfillmentProbability
-			output.ProbUnfulfilledP10 = &prob.UnfulfilledPercentiles.P10
-			output.ProbUnfulfilledP25 = &prob.UnfulfilledPercentiles.P25
-			output.ProbUnfulfilledP50 = &prob.UnfulfilledPercentiles.P50
-			output.ProbUnfulfilledP75 = &prob.UnfulfilledPercentiles.P75
-			output.ProbUnfulfilledP90 = &prob.UnfulfilledPercentiles.P90
-		}
-		outputs = append(outputs, output)
-	}
-	return outputs, nil
-}
-
-func (s *handler) buildCycleOutputs(stateID, kind string, rows []types.EvaluationResultEnvelope, builtRevision int64) ([]types.CycleFulfillmentOutput, error) {
-	outputs := make([]types.CycleFulfillmentOutput, 0, len(rows))
-	for i, envelope := range rows {
-		base, err := baseFromEnvelope(stateID, kind, envelope, i, builtRevision)
-		if err != nil {
-			return nil, err
-		}
-		output := types.CycleFulfillmentOutput{EvaluationOutputBase: base}
-		if envelope.Deterministic != nil {
-			det, err := decodeResult[domain.CycleFulfillmentPathResult](envelope.Deterministic)
-			if err != nil {
-				return nil, err
-			}
-			accountIDs, err := json.Marshal(det.AccountIDs)
-			if err != nil {
-				return nil, err
-			}
-			output.AccountIDsJSON = string(accountIDs)
-			output.StatementDay = &det.StatementDay
-			output.Budget = &det.Budget
-			start := string(det.CycleStart)
-			output.CycleStart = &start
-			end := string(det.CycleEnd)
-			output.CycleEnd = &end
-			window := string(det.WindowStart)
-			output.WindowStart = &window
-			output.DaysTotal = &det.DaysTotal
-			output.DaysLeft = &det.DaysLeft
-			output.RecordedSpend = &det.RecordedSpend
-			output.ScheduledSpend = &det.ScheduledSpend
-			output.Spent = &det.Spent
-			output.Remaining = &det.Remaining
-			within := det.WithinBudget
-			output.WithinBudget = &within
-			output.Shortfall = &det.Shortfall
-		}
-		if envelope.Probabilistic != nil {
-			prob, err := decodeResult[cycleProbabilistic](envelope.Probabilistic)
-			if err != nil {
-				return nil, err
-			}
-			output.ProbRunCount = &prob.RunCount
-			output.ProbWithinCount = &prob.WithinBudgetRunCount
-			output.ProbWithinProbability = &prob.WithinBudgetProbability
-			output.ProbSpentP10 = &prob.SpentPercentiles.P10
-			output.ProbSpentP25 = &prob.SpentPercentiles.P25
-			output.ProbSpentP50 = &prob.SpentPercentiles.P50
-			output.ProbSpentP75 = &prob.SpentPercentiles.P75
-			output.ProbSpentP90 = &prob.SpentPercentiles.P90
-		}
-		outputs = append(outputs, output)
-	}
-	return outputs, nil
-}
-
-type reachedDateProbabilistic struct {
-	Probability       float64 `json:"probability"`
-	P10ReachedDate    *string `json:"p10ReachedDate"`
-	MedianReachedDate *string `json:"medianReachedDate"`
-	P90ReachedDate    *string `json:"p90ReachedDate"`
-}
-
-func (s *handler) buildPurchasesOutputs(stateID, kind string, rows []types.EvaluationResultEnvelope, builtRevision int64) ([]types.PlannedPurchasesOutput, error) {
-	outputs := make([]types.PlannedPurchasesOutput, 0, len(rows))
-	for i, envelope := range rows {
-		base, err := baseFromEnvelope(stateID, kind, envelope, i, builtRevision)
-		if err != nil {
-			return nil, err
-		}
-		output := types.PlannedPurchasesOutput{EvaluationOutputBase: base}
-		if envelope.Deterministic != nil {
-			det, err := decodeResult[domain.PlannedPurchasesPathResult](envelope.Deterministic)
-			if err != nil {
-				return nil, err
-			}
-			purchases, err := json.Marshal(det.Purchases)
-			if err != nil {
-				return nil, err
-			}
-			output.AllFunded = &det.AllFunded
-			if det.FirstReachedDate != nil {
-				date := *det.FirstReachedDate
-				output.FirstReachedDate = &date
-			}
-			output.PurchasesJSON = string(purchases)
-		}
-		if envelope.Probabilistic != nil {
-			prob, err := decodeResult[reachedDateProbabilistic](envelope.Probabilistic)
-			if err != nil {
-				return nil, err
-			}
-			output.ProbProbability = &prob.Probability
-			output.ProbP10Date = prob.P10ReachedDate
-			output.ProbMedianDate = prob.MedianReachedDate
-			output.ProbP90Date = prob.P90ReachedDate
-		}
-		outputs = append(outputs, output)
-	}
-	return outputs, nil
-}
-
-func (s *handler) buildFIOutputs(stateID, kind string, rows []types.EvaluationResultEnvelope, builtRevision int64) ([]types.FinancialIndependenceOutput, error) {
-	outputs := make([]types.FinancialIndependenceOutput, 0, len(rows))
-	for i, envelope := range rows {
-		base, err := baseFromEnvelope(stateID, kind, envelope, i, builtRevision)
-		if err != nil {
-			return nil, err
-		}
-		output := types.FinancialIndependenceOutput{EvaluationOutputBase: base}
-		if envelope.Deterministic != nil {
-			det, err := decodeResult[domain.FIAnalysisResult](envelope.Deterministic)
-			if err != nil {
-				return nil, err
-			}
-			if det.Milestones.FirstCoverageDate != nil {
-				date := string(*det.Milestones.FirstCoverageDate)
-				output.FirstCoverageDate = &date
-			}
-			if det.Milestones.FirstSelfSustainingDate != nil {
-				date := string(*det.Milestones.FirstSelfSustainingDate)
-				output.FirstSelfSustainingDate = &date
-			}
-			output.DetailJSON = marshalJSON(envelope.Deterministic)
-		}
-		if envelope.Probabilistic != nil {
-			prob, err := decodeResult[domain.FIProbabilisticResult](envelope.Probabilistic)
-			if err != nil {
-				return nil, err
-			}
-			output.ProbSuccess = &prob.FiCycleSuccessProbability
-			if prob.MedianCoverageDate != nil {
-				date := string(*prob.MedianCoverageDate)
-				output.ProbMedianDate = &date
-			}
-			if prob.SelfSustainingDate != nil {
-				date := string(*prob.SelfSustainingDate)
-				output.ProbSelfSustainingDate = &date
-			}
-			output.ProbSelfSustainingProb = prob.SelfSustainingProbability
-		}
-		outputs = append(outputs, output)
-	}
-	return outputs, nil
-}
-
-func (s *handler) buildWhatIfOutputs(stateID, kind string, rows []types.EvaluationResultEnvelope, builtRevision int64) ([]types.WhatIfOutput, error) {
-	outputs := make([]types.WhatIfOutput, 0, len(rows))
-	for i, envelope := range rows {
-		base, err := baseFromEnvelope(stateID, kind, envelope, i, builtRevision)
-		if err != nil {
-			return nil, err
-		}
-		output := types.WhatIfOutput{EvaluationOutputBase: base}
-		if envelope.Deterministic != nil {
-			det, err := decodeResult[domain.WhatIfPathResult](envelope.Deterministic)
-			if err != nil {
-				return nil, err
-			}
-			output.FinalNetWorth = &det.FinalNetWorth
-			output.TransactionCount = &det.TransactionCount
-			if det.FirstUnfulfilledDate != nil {
-				date := *det.FirstUnfulfilledDate
-				output.FirstUnfulfilledDate = &date
-			}
-			output.AllFunded = &det.AllFunded
-		}
-		if envelope.Probabilistic != nil {
-			var prob struct {
-				FullFundingProbability float64 `json:"fullFundingProbability"`
-				SampleCount            int     `json:"sampleCount"`
-			}
-			encoded, err := json.Marshal(envelope.Probabilistic)
-			if err != nil {
-				return nil, err
-			}
-			if err := json.Unmarshal(encoded, &prob); err != nil {
-				return nil, err
-			}
-			output.ProbFullProbability = &prob.FullFundingProbability
-			output.ProbSampleCount = &prob.SampleCount
-		}
-		outputs = append(outputs, output)
-	}
-	return outputs, nil
-}
-
-// evaluationOutputReader lets stored and snapshot-backed ranges share the same
-// completeness and revision checks while assembling evaluation envelopes.
+// evaluationOutputReader lets stored and snapshot-backed ranges share the
+// same completeness and revision checks while assembling envelopes.
 type evaluationOutputReader interface {
-	ListNetWorthThresholdOutputs(stateID, kind string) ([]types.NetWorthThresholdOutput, error)
-	ListAccountBalanceOutputs(stateID, kind string) ([]types.AccountBalanceOutput, error)
-	ListTransactionFulfillmentOutputs(stateID, kind string) ([]types.TransactionFulfillmentOutput, error)
-	ListCycleFulfillmentOutputs(stateID, kind string) ([]types.CycleFulfillmentOutput, error)
-	ListPlannedPurchasesOutputs(stateID, kind string) ([]types.PlannedPurchasesOutput, error)
-	ListFinancialIndependenceOutputs(stateID, kind string) ([]types.FinancialIndependenceOutput, error)
-	ListWhatIfOutputs(stateID, kind string) ([]types.WhatIfOutput, error)
+	ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error)
 }
 
-type stochasticSnapshotReader struct {
+type storeEvaluationReader struct{ store store.Store }
+
+func (r storeEvaluationReader) ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error) {
+	return r.store.ListEvaluationOutputs(stateID, kind)
+}
+
+type snapshotEvaluationReader struct {
 	outputs store.StochasticEvaluationOutputs
 }
 
-func (r stochasticSnapshotReader) ListNetWorthThresholdOutputs(string, string) ([]types.NetWorthThresholdOutput, error) {
-	return r.outputs.NetWorthThreshold, nil
-}
-func (r stochasticSnapshotReader) ListAccountBalanceOutputs(string, string) ([]types.AccountBalanceOutput, error) {
-	return r.outputs.AccountBalance, nil
-}
-func (r stochasticSnapshotReader) ListTransactionFulfillmentOutputs(string, string) ([]types.TransactionFulfillmentOutput, error) {
-	return r.outputs.TransactionFulfillment, nil
-}
-func (r stochasticSnapshotReader) ListCycleFulfillmentOutputs(string, string) ([]types.CycleFulfillmentOutput, error) {
-	return r.outputs.CycleFulfillment, nil
-}
-func (r stochasticSnapshotReader) ListPlannedPurchasesOutputs(string, string) ([]types.PlannedPurchasesOutput, error) {
-	return r.outputs.PlannedPurchases, nil
-}
-func (r stochasticSnapshotReader) ListFinancialIndependenceOutputs(string, string) ([]types.FinancialIndependenceOutput, error) {
-	return r.outputs.FinancialIndependence, nil
-}
-func (r stochasticSnapshotReader) ListWhatIfOutputs(string, string) ([]types.WhatIfOutput, error) {
-	return r.outputs.WhatIf, nil
+func (r snapshotEvaluationReader) ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error) {
+	rows := []types.EvaluationOutput{}
+	seen := map[string]bool{}
+	add := func(base types.EvaluationOutputBase) {
+		// Every typed slice is filled from the same unified table, so an
+		// instance appears in each of them. Serve each row once.
+		if seen[base.InstanceID] {
+			return
+		}
+		seen[base.InstanceID] = true
+		rows = append(rows, types.EvaluationOutput{
+			StateID: base.StateID, Kind: base.Kind, InstanceID: base.InstanceID,
+			Position: base.Position, Name: base.Name, Status: base.Status,
+			DiagnosticsJSON: base.DiagnosticsJSON, BuiltRevision: base.BuiltRevision,
+			DeterministicJSON: base.DeterministicJSON, ProbabilisticJSON: base.ProbabilisticJSON,
+		})
+	}
+	for _, output := range r.outputs.NetWorthThreshold {
+		add(output.EvaluationOutputBase)
+	}
+	for _, output := range r.outputs.AccountBalance {
+		add(output.EvaluationOutputBase)
+	}
+	for _, output := range r.outputs.TransactionFulfillment {
+		add(output.EvaluationOutputBase)
+	}
+	for _, output := range r.outputs.CycleFulfillment {
+		add(output.EvaluationOutputBase)
+	}
+	for _, output := range r.outputs.PlannedPurchases {
+		add(output.EvaluationOutputBase)
+	}
+	for _, output := range r.outputs.FinancialIndependence {
+		add(output.EvaluationOutputBase)
+	}
+	for _, output := range r.outputs.WhatIf {
+		add(output.EvaluationOutputBase)
+	}
+	return rows, nil
 }
 
-// assembleEvaluations rebuilds result tables from stored typed rows.
+// assembleEvaluations rebuilds result tables from stored wire payloads. The
+// payload strings are decoded straight into envelopes, preserving the bytes
+// the domain emitted.
 func (s *handler) assembleEvaluations(stateID, kind string, tables *types.EvaluationTables, revision int64) (types.EvaluationResultTables, bool, error) {
-	return assembleEvaluationRows(s.store, stateID, kind, tables, revision)
+	return assembleEvaluationRows(storeEvaluationReader{store: s.store}, stateID, kind, tables, revision)
 }
 
 func assembleEvaluationRows(reader evaluationOutputReader, stateID, kind string, tables *types.EvaluationTables, revision int64) (types.EvaluationResultTables, bool, error) {
-	empty := types.EvaluationResultTables{
+	out := types.EvaluationResultTables{
 		FinancialIndependence:  []types.EvaluationResultEnvelope{},
 		NetWorthThreshold:      []types.EvaluationResultEnvelope{},
 		AccountBalance:         []types.EvaluationResultEnvelope{},
 		TransactionFulfillment: []types.EvaluationResultEnvelope{},
 		CycleFulfillment:       []types.EvaluationResultEnvelope{},
 	}
-	want := 0
-	for _, table := range tables.Tables() {
-		want += len(*table.Rows)
-	}
+	want := wantInstances(tables)
 	if want == 0 {
-		return empty, true, nil
+		return out, true, nil
 	}
-	out := empty
+	instanceTypes := map[string]string{}
+	for _, table := range tables.Tables() {
+		for _, instance := range *table.Rows {
+			instanceTypes[instance.InstanceID] = table.Type
+		}
+	}
+	rows, err := reader.ListEvaluationOutputs(stateID, kind)
+	if err != nil {
+		return out, false, err
+	}
 	count := 0
-	envelopeOf := func(base types.EvaluationOutputBase) (types.EvaluationResultEnvelope, error) {
-		var diagnostics []types.EvaluationDiagnostic
-		raw := base.DiagnosticsJSON
+	for _, row := range rows {
+		if row.BuiltRevision != revision {
+			return out, false, nil
+		}
+		tableType, known := instanceTypes[row.InstanceID]
+		if !known {
+			continue
+		}
+		raw := row.DiagnosticsJSON
 		if raw == "" {
 			raw = "[]"
 		}
+		var diagnostics []types.EvaluationDiagnostic
 		if err := json.Unmarshal([]byte(raw), &diagnostics); err != nil {
-			return types.EvaluationResultEnvelope{}, err
+			return out, false, err
 		}
 		if diagnostics == nil {
 			diagnostics = []types.EvaluationDiagnostic{}
 		}
-		return types.EvaluationResultEnvelope{
-			InstanceID: base.InstanceID, Name: base.Name, Status: types.EvaluationResultStatus(base.Status),
-			Diagnostics: diagnostics,
-		}, nil
-	}
-	thresholds, err := reader.ListNetWorthThresholdOutputs(stateID, kind)
-	if err != nil {
-		return out, false, err
-	}
-	for _, row := range thresholds {
-		if row.BuiltRevision != revision {
-			return out, false, nil
+		envelope := types.EvaluationResultEnvelope{
+			InstanceID: row.InstanceID, Name: row.Name,
+			Status: types.EvaluationResultStatus(row.Status), Diagnostics: diagnostics,
 		}
-		envelope, err := envelopeOf(row.EvaluationOutputBase)
-		if err != nil {
-			return out, false, err
-		}
-		if row.HasDeterministic {
-			envelope.Deterministic = map[string]any{"reached": row.Reached != nil && *row.Reached, "firstReachedDate": optString(row.FirstReachedDate)}
-		}
-		if row.HasProbabilistic {
-			envelope.Probabilistic = map[string]any{"probability": optFloat(row.ProbProbability), "p10ReachedDate": optString(row.ProbP10Date), "medianReachedDate": optString(row.ProbMedianDate), "p90ReachedDate": optString(row.ProbP90Date)}
-		}
-		out.NetWorthThreshold = append(out.NetWorthThreshold, envelope)
-		count++
-	}
-	balances, err := reader.ListAccountBalanceOutputs(stateID, kind)
-	if err != nil {
-		return out, false, err
-	}
-	for _, row := range balances {
-		if row.BuiltRevision != revision {
-			return out, false, nil
-		}
-		envelope, err := envelopeOf(row.EvaluationOutputBase)
-		if err != nil {
-			return out, false, err
-		}
-		if row.HasDeterministic {
-			envelope.Deterministic = map[string]any{"reached": row.Reached != nil && *row.Reached, "firstReachedDate": optString(row.FirstReachedDate)}
-		}
-		if row.HasProbabilistic {
-			envelope.Probabilistic = map[string]any{"probability": optFloat(row.ProbProbability), "p10ReachedDate": optString(row.ProbP10Date), "medianReachedDate": optString(row.ProbMedianDate), "p90ReachedDate": optString(row.ProbP90Date)}
-		}
-		out.AccountBalance = append(out.AccountBalance, envelope)
-		count++
-	}
-	fulfillments, err := reader.ListTransactionFulfillmentOutputs(stateID, kind)
-	if err != nil {
-		return out, false, err
-	}
-	for _, row := range fulfillments {
-		if row.BuiltRevision != revision {
-			return out, false, nil
-		}
-		envelope, err := envelopeOf(row.EvaluationOutputBase)
-		if err != nil {
-			return out, false, err
-		}
-		if row.HasDeterministic {
-			envelope.Deterministic = map[string]any{
-				"requestedAmount": optFloat(row.RequestedAmount), "realizedAmount": optFloat(row.RealizedAmount),
-				"unfulfilledAmount": optFloat(row.UnfulfilledAmount),
-				"completionRate":    optFloat(row.CompletionRate), "firstUnderfulfilledDate": optString(row.FirstUnderfulfilledDate),
+		if row.DeterministicJSON != "" {
+			if err := json.Unmarshal([]byte(row.DeterministicJSON), &envelope.Deterministic); err != nil {
+				return out, false, err
 			}
 		}
-		if row.HasProbabilistic {
-			envelope.Probabilistic = map[string]any{
-				"runCount": optInt(row.ProbRunCount), "fulfilledRunCount": optInt(row.ProbFulfilledCount),
-				"fullFulfillmentProbability": optFloat(row.ProbFullProbability),
-				"unfulfilledAmountPercentiles": map[string]any{
-					"p10": optFloat(row.ProbUnfulfilledP10), "p25": optFloat(row.ProbUnfulfilledP25), "p50": optFloat(row.ProbUnfulfilledP50),
-					"p75": optFloat(row.ProbUnfulfilledP75), "p90": optFloat(row.ProbUnfulfilledP90),
-				},
+		if row.ProbabilisticJSON != "" {
+			if err := json.Unmarshal([]byte(row.ProbabilisticJSON), &envelope.Probabilistic); err != nil {
+				return out, false, err
 			}
 		}
-		out.TransactionFulfillment = append(out.TransactionFulfillment, envelope)
+		if table := out.ByType(tableType); table != nil {
+			*table = append(*table, envelope)
+		}
 		count++
 	}
-	cycles, err := reader.ListCycleFulfillmentOutputs(stateID, kind)
-	if err != nil {
-		return out, false, err
-	}
-	for _, row := range cycles {
-		if row.BuiltRevision != revision {
-			return out, false, nil
-		}
-		envelope, err := envelopeOf(row.EvaluationOutputBase)
-		if err != nil {
-			return out, false, err
-		}
-		if row.HasDeterministic {
-			envelope.Deterministic = map[string]any{
-				"accountIds": json.RawMessage(row.AccountIDsJSON), "statementDay": optInt(row.StatementDay), "budget": optFloat(row.Budget),
-				"cycleStart": optString(row.CycleStart), "cycleEnd": optString(row.CycleEnd), "windowStart": optString(row.WindowStart),
-				"daysTotal": optInt(row.DaysTotal), "daysLeft": optInt(row.DaysLeft),
-				"recordedSpend": optFloat(row.RecordedSpend), "scheduledSpend": optFloat(row.ScheduledSpend),
-				"spent": optFloat(row.Spent), "remaining": optFloat(row.Remaining),
-				"withinBudget": optBool(row.WithinBudget), "shortfall": optFloat(row.Shortfall),
-			}
-		}
-		if row.HasProbabilistic {
-			envelope.Probabilistic = map[string]any{
-				"runCount": optInt(row.ProbRunCount), "withinBudgetRunCount": optInt(row.ProbWithinCount),
-				"withinBudgetProbability": optFloat(row.ProbWithinProbability),
-				"spentPercentiles": map[string]any{
-					"p10": optFloat(row.ProbSpentP10), "p25": optFloat(row.ProbSpentP25), "p50": optFloat(row.ProbSpentP50),
-					"p75": optFloat(row.ProbSpentP75), "p90": optFloat(row.ProbSpentP90),
-				},
-			}
-		}
-		out.CycleFulfillment = append(out.CycleFulfillment, envelope)
-		count++
-	}
-	purchases, err := reader.ListPlannedPurchasesOutputs(stateID, kind)
-	if err != nil {
-		return out, false, err
-	}
-	for _, row := range purchases {
-		if row.BuiltRevision != revision {
-			return out, false, nil
-		}
-		envelope, err := envelopeOf(row.EvaluationOutputBase)
-		if err != nil {
-			return out, false, err
-		}
-		if row.HasDeterministic {
-			envelope.Deterministic = map[string]any{
-				"purchases": json.RawMessage(row.PurchasesJSON), "allFunded": optBool(row.AllFunded),
-				"firstReachedDate": optString(row.FirstReachedDate),
-			}
-		}
-		if row.HasProbabilistic {
-			envelope.Probabilistic = map[string]any{"probability": optFloat(row.ProbProbability), "p10ReachedDate": optString(row.ProbP10Date), "medianReachedDate": optString(row.ProbMedianDate), "p90ReachedDate": optString(row.ProbP90Date)}
-		}
-		out.PlannedPurchases = append(out.PlannedPurchases, envelope)
-		count++
-	}
-	fis, err := reader.ListFinancialIndependenceOutputs(stateID, kind)
-	if err != nil {
-		return out, false, err
-	}
-	for _, row := range fis {
-		if row.BuiltRevision != revision {
-			return out, false, nil
-		}
-		envelope, err := envelopeOf(row.EvaluationOutputBase)
-		if err != nil {
-			return out, false, err
-		}
-		if row.HasDeterministic {
-			envelope.Deterministic = json.RawMessage(row.DetailJSON)
-		}
-		if row.HasProbabilistic {
-			envelope.Probabilistic = map[string]any{
-				"fiCycleSuccessProbability": optFloat(row.ProbSuccess), "medianCoverageDate": optString(row.ProbMedianDate),
-				"selfSustainingDate": optString(row.ProbSelfSustainingDate), "selfSustainingProbability": row.ProbSelfSustainingProb,
-			}
-		}
-		out.FinancialIndependence = append(out.FinancialIndependence, envelope)
-		count++
-	}
-	whatifs, err := reader.ListWhatIfOutputs(stateID, kind)
-	if err != nil {
-		return out, false, err
-	}
-	for _, row := range whatifs {
-		if row.BuiltRevision != revision {
-			return out, false, nil
-		}
-		envelope, err := envelopeOf(row.EvaluationOutputBase)
-		if err != nil {
-			return out, false, err
-		}
-		if row.HasDeterministic {
-			envelope.Deterministic = map[string]any{
-				"finalNetWorth": optFloat(row.FinalNetWorth), "transactionCount": optInt(row.TransactionCount),
-				"firstUnfulfilledDate": optString(row.FirstUnfulfilledDate), "allFunded": optBool(row.AllFunded),
-			}
-		}
-		if row.HasProbabilistic {
-			envelope.Probabilistic = map[string]any{"fullFundingProbability": optFloat(row.ProbFullProbability), "sampleCount": optInt(row.ProbSampleCount)}
-		}
-		out.WhatIf = append(out.WhatIf, envelope)
-		count++
-	}
-	if count != wantInstances(tables) {
+	if count != want {
 		return out, false, nil
 	}
 	return out, true, nil
@@ -1105,34 +661,6 @@ func wantInstances(tables *types.EvaluationTables) int {
 		want += len(*table.Rows)
 	}
 	return want
-}
-
-func optString(s *string) any {
-	if s == nil {
-		return nil
-	}
-	return *s
-}
-
-func optBool(b *bool) any {
-	if b == nil {
-		return nil
-	}
-	return *b
-}
-
-func optFloat(f *float64) any {
-	if f == nil {
-		return nil
-	}
-	return *f
-}
-
-func optInt(i *int) any {
-	if i == nil {
-		return nil
-	}
-	return *i
 }
 
 // readDeterministic assembles the complete result from stored rows.
@@ -1418,7 +946,7 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 		date := stat.AsOfAt[:10]
 		byDate[date] = append(byDate[date], stat)
 	}
-	tables, served, err := assembleEvaluationRows(stochasticSnapshotReader{outputs: snapshot.Outputs}, state.ID, "stochastic", &settings.Evaluations, state.Revision)
+	tables, served, err := assembleEvaluationRows(snapshotEvaluationReader{outputs: snapshot.Outputs}, state.ID, "stochastic", &settings.Evaluations, state.Revision)
 	if err != nil {
 		return nil, false, err
 	}

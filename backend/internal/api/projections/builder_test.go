@@ -6,6 +6,7 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/apitest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -108,19 +109,13 @@ func TestSummarizeSamplesUsesDomainPercentilesExactly(t *testing.T) {
 
 func TestAssembleEvaluationsRoundTrip(t *testing.T) {
 	h := &handler{store: apitest.OpenStore(t), resourceID: t.Name()}
-	reached := true
-	prob := 0.75
-	date := "2027-01-01"
-	rows := []types.NetWorthThresholdOutput{{
-		EvaluationOutputBase: types.EvaluationOutputBase{
-			StateID: "s", Kind: "deterministic", InstanceID: "t", Position: 0,
-			Name: "T", Status: "satisfied", DiagnosticsJSON: "[]",
-			BuiltRevision: 2, HasDeterministic: true, HasProbabilistic: true,
-		},
-		Reached: &reached, FirstReachedDate: &date,
-		ProbProbability: &prob, ProbP10Date: &date, ProbMedianDate: &date, ProbP90Date: &date,
+	rows := []types.EvaluationOutput{{
+		StateID: "s", Kind: "deterministic", InstanceID: "t", Position: 0,
+		Name: "T", Status: "satisfied", DiagnosticsJSON: "[]", BuiltRevision: 2,
+		DeterministicJSON: `{"firstReachedDate":"2027-01-01","reached":true}`,
+		ProbabilisticJSON: `{"medianReachedDate":"2027-01-01","p10ReachedDate":"2027-01-01","p90ReachedDate":"2027-01-01","probability":0.75}`,
 	}}
-	if err := h.store.SaveNetWorthThresholdOutputs("s", "deterministic", rows, 2); err != nil {
+	if err := h.store.SaveEvaluationOutputs("s", "deterministic", rows, 2); err != nil {
 		t.Fatal(err)
 	}
 	tables := types.EmptyEvaluationTables()
@@ -165,20 +160,19 @@ func TestOutputsSatisfy(t *testing.T) {
 	if served, err := h.outputsSatisfy("s", "deterministic", &tables, 3); err != nil || served {
 		t.Fatal("configured tables with no outputs must not satisfy")
 	}
-	reached := true
-	if err := h.store.SaveNetWorthThresholdOutputs("s", "deterministic", []types.NetWorthThresholdOutput{{
-		EvaluationOutputBase: types.EvaluationOutputBase{StateID: "s", Kind: "deterministic", InstanceID: "t", BuiltRevision: 2, HasDeterministic: true},
-		Reached:              &reached,
-	}}, 2); err != nil {
+	save := func(revision int64) error {
+		return h.store.SaveEvaluationOutputs("s", "deterministic", []types.EvaluationOutput{{
+			StateID: "s", Kind: "deterministic", InstanceID: "t", BuiltRevision: revision,
+			DeterministicJSON: `{"reached":true,"firstReachedDate":null}`,
+		}}, revision)
+	}
+	if err := save(2); err != nil {
 		t.Fatal(err)
 	}
 	if served, err := h.outputsSatisfy("s", "deterministic", &tables, 3); err != nil || served {
 		t.Fatal("stale revision must not satisfy")
 	}
-	if err := h.store.SaveNetWorthThresholdOutputs("s", "deterministic", []types.NetWorthThresholdOutput{{
-		EvaluationOutputBase: types.EvaluationOutputBase{StateID: "s", Kind: "deterministic", InstanceID: "t", BuiltRevision: 3, HasDeterministic: true},
-		Reached:              &reached,
-	}}, 3); err != nil {
+	if err := save(3); err != nil {
 		t.Fatal(err)
 	}
 	if served, err := h.outputsSatisfy("s", "deterministic", &tables, 3); err != nil || !served {
@@ -192,5 +186,32 @@ func TestFulfillmentOutcome(t *testing.T) {
 	}
 	if fulfillmentOutcome(&types.TransactionFulfillment{UnfulfilledAmount: 10}) != "unfulfilled" {
 		t.Fatal("positive unfulfilled must report unfulfilled")
+	}
+}
+
+func TestSnapshotEvaluationReaderServesEachInstanceOnce(t *testing.T) {
+	fi := types.EvaluationOutputBase{StateID: "state", Kind: "stochastic", InstanceID: "fi", Position: 0, BuiltRevision: 7}
+	threshold := types.EvaluationOutputBase{StateID: "state", Kind: "stochastic", InstanceID: "threshold", Position: 1, BuiltRevision: 7}
+	reader := snapshotEvaluationReader{outputs: store.StochasticEvaluationOutputs{
+		NetWorthThreshold:     []types.NetWorthThresholdOutput{{EvaluationOutputBase: threshold}},
+		FinancialIndependence: []types.FinancialIndependenceOutput{{EvaluationOutputBase: fi}},
+		WhatIf:                []types.WhatIfOutput{{EvaluationOutputBase: fi}},
+	}}
+	rows, err := reader.ListEvaluationOutputs("state", "stochastic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("served %d rows, want each configured instance once", len(rows))
+	}
+	seen := map[string]bool{}
+	for _, row := range rows {
+		if seen[row.InstanceID] {
+			t.Fatalf("instance %s served twice", row.InstanceID)
+		}
+		seen[row.InstanceID] = true
+	}
+	if !seen["fi"] || !seen["threshold"] {
+		t.Fatalf("missing configured instance: %v", seen)
 	}
 }

@@ -32,7 +32,7 @@ case "$cmd" in
   *"FROM accounts"*)
     case "$cmd" in *"id, name,"*) echo '[{"id":"a1","name":"Checking","kind":"cash","enabled":1}]';; *) echo '[{"id":"a1","kind":"cash","enabled":1}]';; esac ;;
   *"FROM recurrence_rules"*)
-    case "$cmd" in *"id, name, source"*) echo '[{"id":"r1","name":"Pay","source_account_id":null,"destinations":"[\\"a1\\"]","start_date":"2026-11-30","end_date":null,"enabled":1,"frequency":"monthly"}]';; *) echo '[{"id":"r1","source_account_id":null,"destinations":"[\\"a1\\"]","start_date":"2026-11-30","end_date":null,"enabled":1,"frequency":"monthly"}]';; esac ;;
+    case "$cmd" in *"id, name, source"*) echo '[{"id":"r1","name":"Pay","source_account_id":null,"destinations":"[\\"a1\\"]","start_date":"2026-11-30","end_date":null,"enabled":1,"recurrence_unit":"month","recurrence_interval":1,"recurrence_weekdays":"[]","recurrence_month_mode":"byDate"}]';; *) echo '[{"id":"r1","source_account_id":null,"destinations":"[\\"a1\\"]","start_date":"2026-11-30","end_date":null,"enabled":1,"recurrence_unit":"month","recurrence_interval":1,"recurrence_weekdays":"[]","recurrence_month_mode":"byDate"}]';; esac ;;
   *"FROM account_links"*)
     case "$cmd" in *"bridge_name"*) echo '[{"bridge_account_id":"b1","model_account_id":"a1","bridge_name":"Checking 1234","institution":"Bank","currency":"USD","origin":"auto","last_seen_at":"2026-11-10"}]';; *) echo '[{"model_account_id":"a1","origin":"auto"}]';; esac ;;
   *"FROM safe_spending_settings"*) echo '[{"settings_json":"{\\"savingsTarget\\":725}"}]' ;;
@@ -118,6 +118,21 @@ test("generated queries never touch balances, amounts, or history tables", () =>
 	}
 });
 
+test("rule queries select current recurrence columns, not retired frequency", () => {
+	for (const includeNames of [false, true]) {
+		const query = ruleQuery("user:abc", includeNames);
+		for (const column of [
+			"recurrence_unit",
+			"recurrence_interval",
+			"recurrence_weekdays",
+			"recurrence_month_mode",
+		]) {
+			assert.match(query, new RegExp(column));
+		}
+		assert.doesNotMatch(query, /frequency/);
+	}
+});
+
 test("resolveUser needs a unique fragment", () => {
 	assert.equal(resolveUser(["user:aaa", "user:bbb"], "aaa"), "user:aaa");
 	assert.throws(() => resolveUser(["user:aaa"], "zzz"), /No user matches/);
@@ -159,8 +174,11 @@ test("diag redacts names and bridge details by default", async (t) => {
 		"destinations",
 		"enabled",
 		"end_date",
-		"frequency",
 		"id",
+		"recurrence_interval",
+		"recurrence_month_mode",
+		"recurrence_unit",
+		"recurrence_weekdays",
 		"source_account_id",
 		"start_date",
 	]);

@@ -125,7 +125,7 @@ func TestParseAccountBalanceConfig(t *testing.T) {
 }
 
 func TestAccountBalanceDefinitionIsRegistered(t *testing.T) {
-	definition, ok := EvaluationRegistryInstance.Get(types.EvaluationTypeAccountBalance)
+	definition, ok := evaluationRegistryInstance.Get(types.EvaluationTypeAccountBalance)
 	if !ok {
 		t.Fatalf("account balance evaluator is not registered")
 	}

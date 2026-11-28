@@ -60,26 +60,6 @@ type ProjectionAccountSummary struct {
 	EndingBalance   float64 `json:"endingBalance"`
 }
 
-type ProjectionCoreResult struct {
-	Timeline struct {
-		Rows []ProjectionRow `json:"rows"`
-	} `json:"timeline"`
-	AccountSummaries []ProjectionAccountSummary `json:"accountSummaries"`
-	Totals           struct {
-		ExternalInflowAmount   float64 `json:"externalInflowAmount"`
-		ExternalOutflowAmount  float64 `json:"externalOutflowAmount"`
-		InternalTransferAmount float64 `json:"internalTransferAmount"`
-	} `json:"totals"`
-	Milestones struct {
-		LatestHistoricalDate *IsoDate `json:"latestHistoricalDate"`
-		ProjectionStartDate  IsoDate  `json:"projectionStartDate"`
-	} `json:"milestones"`
-	Summary struct {
-		CurrentNetWorth float64 `json:"currentNetWorth"`
-		FinalNetWorth   float64 `json:"finalNetWorth"`
-	} `json:"summary"`
-}
-
 type ProjectionResult struct {
 	Timeline struct {
 		Rows []ProjectionRow `json:"rows"`

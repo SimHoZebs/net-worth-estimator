@@ -8,13 +8,13 @@
 set -eu
 
 container=${KOMODO_API_CONTAINER:-net-worth-estimator}
-db=${KOMODO_API_DB:-/data/net-worth-estimator.db}
+db=${KOMODO_API_DB:-/data/waypoint.db}
 dest=
 stop=0
 
 usage() {
   echo "Usage: scripts/export-komodo-db [--container NAME] [--db /container/path.db] [--dest /host/dir] [--stop]"
-  echo "  Defaults: container=net-worth-estimator db=/data/net-worth-estimator.db"
+  echo "  Defaults: container=net-worth-estimator db=/data/waypoint.db"
   echo "  dest=<waypoint-production>/backups/pre-northflank-YYYYMMDDTHHMMSSZ (host-specific)"
   echo "  --stop stops the container, copies, then restarts it"
 }

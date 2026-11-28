@@ -10,63 +10,43 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Rerunning the base simulation must NOT be the default: the generic
-// Evaluator falls under ReaderDefinition unless registered as
-// SimulatorDefinition, the type itself decides simulation permission.
+// Rerunning the base simulation must NOT be the default: the Simulator flag
+// alone grants permission, and readers keep it false.
 
-func TestEvaluationKindDefaultsToReader(t *testing.T) {
-	var def *ReaderDefinition
-	if def.IsSimulator() {
-		t.Fatal("nil definition must default to reader")
+func TestEvaluationKindIsExplicit(t *testing.T) {
+	if (&Evaluator{}).IsSimulator() {
+		t.Fatal("zero-value definition must be a reader")
 	}
-	def = &ReaderDefinition{Evaluator: Evaluator{}}
-	if def.IsSimulator() {
-		t.Fatal("zero-value reader must not be a simulator")
-	}
-	simulator := &SimulatorDefinition{Evaluator: Evaluator{}}
-	if !simulator.IsSimulator() {
-		t.Fatal("simulator subtype must opt into simulation")
-	}
-	halfOptIn := &ReaderDefinition{Evaluator: Evaluator{}}
-	if halfOptIn.IsSimulator() {
-		t.Fatal("reader subtype must not opt into simulation")
+	if !(&Evaluator{Simulator: true}).IsSimulator() {
+		t.Fatal("simulator flag must grant simulation permission")
 	}
 }
 
-func TestEvaluationRegistryRejectsMissingDependents(t *testing.T) {
-	// Any definition, whatever its subtype, must declare Dependents.
-	// Omitting it panics at registration so a missing gate never silently
-	// becomes "everything" or "nothing" by accident.
+func TestEvaluationRegistryRejectsDuplicateType(t *testing.T) {
 	registry := NewEvaluationRegistry()
+	registry.Register(&Evaluator{Type: "duplicate", Name: "first"})
 	defer func() {
-		recovered := recover()
-		if recovered == nil {
-			t.Fatal("registering without Dependents must panic")
-		}
-		if message, ok := recovered.(string); !ok || !strings.Contains(message, "Dependents") {
-			t.Fatalf("panic must name the missing Dependents, got %v", recovered)
+		if recover() == nil {
+			t.Fatal("duplicate registration must panic")
 		}
 	}()
-	registry.Register(&ReaderDefinition{Evaluator: Evaluator{
-		Type: "missing-dependents",
-		Name: "missing dependents",
-	}})
+	registry.Register(&Evaluator{Type: "duplicate", Name: "second"})
 }
 
-func TestEvaluationRegistryValidatesKnownDefinitions(t *testing.T) {
-	if err := evaluationRegistryInstance.Validate(); err != nil {
-		t.Fatalf("known definitions must declare Dependents: %v", err)
-	}
-	for _, entry := range evaluationRegistryInstance.List() {
-		definition, _ := evaluationRegistryInstance.Get(entry.Type)
-		switch entry.Type {
+func TestEvaluationRegistryClassifiesShippedDefinitions(t *testing.T) {
+	for _, entry := range types.EvaluationTypeOrder {
+		definition, ok := evaluationRegistryInstance.Get(entry)
+		if !ok {
+			t.Fatalf("missing shipped definition for %s", entry)
+		}
+		switch entry {
 		case types.EvaluationTypePlannedPurchases, types.EvaluationTypeFinancialIndependence, types.EvaluationTypeWhatIf:
 			if !definition.IsSimulator() {
-				t.Fatalf("%s must be an explicit simulator", entry.Type)
+				t.Fatalf("%s must be an explicit simulator", entry)
 			}
 		default:
 			if definition.IsSimulator() {
-				t.Fatalf("%s must be a reader", entry.Type)
+				t.Fatalf("%s must be a reader", entry)
 			}
 		}
 	}
@@ -96,13 +76,12 @@ func TestReaderEvaluationCannotResimulate(t *testing.T) {
 	oldTries, oldPause := resimGuardTries, resimGuardPause
 	resimGuardTries, resimGuardPause = 3, time.Millisecond
 	defer func() { resimGuardTries, resimGuardPause = oldTries, oldPause }()
-	resimulating := &ReaderDefinition{Evaluator: Evaluator{
+	resimulating := &Evaluator{
 		Type: "test-resimulate",
 		Name: "test resimulate",
 		// Reader subtype: resimulation is refused by the guard.
 		ValidateConfig: func(any) error { return nil },
 		ParseConfig:    func(config any) (any, error) { return config, nil },
-		Dependents:     func(ctx *EvaluationContext, cfg any) *EvaluationDependents { return DependsOnEverything() },
 		EvaluatePath: func(ctx *EvaluationContext, _ any) (PathResult, error) {
 			if _, err := Simulate(types.SimulationRequest{}); err != nil {
 				return nil, err
@@ -113,7 +92,7 @@ func TestReaderEvaluationCannotResimulate(t *testing.T) {
 		Accumulate:        func(Accumulator, PathResult) error { return nil },
 		Finalize:          func(Accumulator, *EvaluationFinalizeContext) (types.JsonValue, error) { return nil, nil },
 		Status:            func(PathResult, types.JsonValue) types.EvaluationResultStatus { return types.StatusSatisfied },
-	}}
+	}
 	registry := NewEvaluationRegistry()
 	registry.Register(resimulating)
 	// Drive the runtime directly: ParseConfig then guarded EvaluatePath.
@@ -154,7 +133,7 @@ func TestResimulationGuardToleratesBriefCrossRequestOverlap(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		withReaderGuard(
-			&ReaderDefinition{Evaluator: Evaluator{Type: "test-reader", Name: "test reader"}},
+			&Evaluator{Type: "test-reader", Name: "test reader"},
 			"test-reader",
 			func() (PathResult, error) {
 				close(release)
@@ -284,7 +263,7 @@ func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
 	var once sync.Once
 	unblock := func() { once.Do(func() { close(release) }) }
 	defer unblock()
-	blockingReader := &ReaderDefinition{Evaluator: Evaluator{
+	blockingReader := &Evaluator{
 		Type:           "test-blocking-reader",
 		Name:           "test blocking reader",
 		ValidateConfig: func(any) error { return nil },
@@ -297,7 +276,7 @@ func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
 		Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus {
 			return types.StatusSatisfied
 		},
-	}}
+	}
 	readerSet := &EvaluationRuntimeSet{runtimes: []*instanceRuntime{{
 		evaluationType: blockingReader.Type,
 		configuredRaw:  map[string]any{},
@@ -311,7 +290,7 @@ func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
 		readerSet.EvaluateDeterministic(&EvaluationContext{Path: path, Model: &path.EffectiveModel})
 	}()
 	<-entered
-	simulator := &SimulatorDefinition{Evaluator: Evaluator{
+	simulator := &Evaluator{Simulator: true,
 		Type:           "test-concurrent-simulator",
 		Name:           "test concurrent simulator",
 		ValidateConfig: func(any) error { return nil },
@@ -325,7 +304,7 @@ func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
 		Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus {
 			return types.StatusSatisfied
 		},
-	}}
+	}
 	simulatorSet := &EvaluationRuntimeSet{runtimes: []*instanceRuntime{{
 		evaluationType: simulator.Type,
 		configuredRaw:  map[string]any{},
