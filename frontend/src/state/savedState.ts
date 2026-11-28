@@ -7,7 +7,10 @@ import {
 	balanceRowToDisplay,
 	plannedPurchaseRowToDisplay,
 } from "../api/adapter.ts";
-import { transactionToDisplay } from "../domain/transactionRows.ts";
+import {
+	transactionStartDateOf,
+	transactionToDisplay,
+} from "../domain/transactionRows.ts";
 import type { Schedule } from "@/api/generated/model/schedule.ts";
 import type {
 	Account,
@@ -71,8 +74,7 @@ export function useSavedTransactions(): Transaction[] | null {
  * scheduleToDisplay and read cadence directly from the rule.
  */
 export function useSavedSchedules(): Schedule[] | null {
-	const list = useSchedules().data;
-	return useMemo(() => (list ? list.schedules : null), [list]);
+	return useSchedules().data?.schedules ?? null;
 }
 
 /** Saved evaluation summary rows as display evaluations. */
@@ -98,15 +100,18 @@ export function useSavedPurchases(): PlannedPurchase[] | null {
 /** Saved projection start date from the narrow row queries. */
 export function useSavedStartDate(): string | null {
 	const checkpoints = useCheckpoints().data?.checkpoints ?? null;
-	const schedules = useSavedSchedules();
-	const transactions = useSavedTransactions();
+	const schedules = useSchedules().data?.schedules ?? null;
+	const transactions = useTransactions().data?.transactions ?? null;
 	return useMemo(() => {
 		if (checkpoints === null || schedules === null || transactions === null)
 			return null;
+		const firstTransaction = transactions[0];
 		return savedStartDateFromRows({
 			checkpoints,
 			schedules,
-			transactions,
+			firstTransactionStartDate: firstTransaction
+				? transactionStartDateOf(firstTransaction)
+				: undefined,
 		});
 	}, [checkpoints, schedules, transactions]);
 }

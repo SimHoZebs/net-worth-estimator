@@ -9,13 +9,16 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@/components/ui/empty.tsx";
-import { useSavedAccounts } from "../state/savedState.ts";
+import type { Account } from "../domain/model.ts";
+import { usePinnedEvaluations } from "../state/pinnedEvaluations.ts";
+import { useSavedAccounts, useSavedEvaluations } from "../state/savedState.ts";
 import { useAccountBalances } from "../state/workspaceResources.ts";
 import { useUserReadOnly } from "../state/useUserScope.ts";
 import { useWorkspaceOverlayActions } from "../workspace/useWorkspaceOverlayActions.ts";
 import { useWorkspaceOverlays } from "../workspace/useWorkspaceOverlays.ts";
 import { PinnedEvaluations } from "./outlook/PinnedEvaluations.tsx";
 import { SafeSpendingPreview } from "./outlook/safe-spending/SafeSpendingPreview.tsx";
+import { useOutlookProjection } from "./outlook/useOutlookProjection.ts";
 
 export function Outlook() {
 	// The route renders this page directly; overlay actions subscribe
@@ -40,6 +43,48 @@ function SafeSpendingPreviewPanel() {
 				onTabChange={overlays.switchSafeSpendingTab}
 			/>
 		</div>
+	);
+}
+
+// The projection-consuming sections share one explicit owner. Saved display
+// accounts, evaluations and pins are read here, once, and the mapped result
+// is passed down instead of each section mapping the same response again.
+function OutlookProjectionSections({
+	accounts,
+	onEvidence,
+}: {
+	accounts: Account[] | null;
+	onEvidence: () => void;
+}) {
+	const evaluations = useSavedEvaluations();
+	const pins = usePinnedEvaluations();
+	// A stochastic range is only useful to a pinned evaluation card. Require
+	// a saved evaluation that is actually pinned so removing the last such
+	// pin disables the range request without another projection chain.
+	const ranges =
+		evaluations?.some((evaluation) =>
+			(pins.ids ?? []).includes(evaluation.id),
+		) ?? false;
+	const projection = useOutlookProjection({
+		enabled: (accounts?.length ?? 0) > 0,
+		ranges,
+	});
+	return (
+		<>
+			<div className="grid grid-cols-1 gap-6 @3xl/outlook:grid-cols-2">
+				{/* Each card owns its cell so sibling alerts, status text, and
+				    the portaled detail sheet never become grid items. */}
+				<SafeSpendingPreviewPanel />
+				<div className="min-w-0">
+					<ProjectionChart
+						accounts={accounts}
+						outlookProjection={projection}
+						onEvidence={onEvidence}
+					/>
+				</div>
+			</div>
+			<PinnedEvaluations projection={projection} pins={pins} />
+		</>
 	);
 }
 
@@ -100,17 +145,10 @@ function OutlookContent() {
 	return (
 		<div className="mx-auto w-full max-w-xl @3xl/outlook:max-w-6xl">
 			{balancesError}
-			<div className="grid grid-cols-1 gap-6 @3xl/outlook:grid-cols-2">
-				{/* Each card owns its cell so sibling alerts, status text, and
-				    the portaled detail sheet never become grid items. */}
-				<SafeSpendingPreviewPanel />
-				<div className="min-w-0">
-					<ProjectionChart
-						onEvidence={() => overlays.openEvidence({ kind: "position" })}
-					/>
-				</div>
-			</div>
-			<PinnedEvaluations />
+			<OutlookProjectionSections
+				accounts={accounts}
+				onEvidence={() => overlays.openEvidence({ kind: "position" })}
+			/>
 		</div>
 	);
 }

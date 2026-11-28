@@ -1,85 +1,82 @@
 import { useMemo } from "react";
-import { scheduleToDisplay } from "@/domain/transactionRows.ts";
+import type { SafeSpendingSettings } from "@/api/contracts.ts";
+import type { ListTransferLinksResponse } from "@/api/generated/model/listTransferLinksResponse.ts";
+import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
+import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { Account, Transaction } from "@/domain/model.ts";
 import {
 	DEFAULT_TRANSACTION_ORDER,
 	type TransactionOrder,
 } from "@/domain/transactionSort.ts";
 import {
-	useSavedAccounts,
-	useSavedSchedules,
-	useSavedTransactions,
-} from "@/state/savedState.ts";
-import { useTransferLinks } from "@/state/analyses.ts";
-import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
-import { useSafeSpendingSummary } from "@/state/useSafeSpendingSummary.ts";
-import {
 	buildSafeSpendingActivity,
 	type SafeSpendingActivity,
 } from "./safeSpendingActivity.ts";
-import { useSafeSpendingSelections } from "./useSafeSpendingSelections.ts";
-
-const noopUpdateSettings = () => {};
+import { resolveSafeSpendingSelections } from "./useSafeSpendingSelections.ts";
 
 /**
- * Recorded activity for the server-owned active cycle. Fetches its own inputs
- * (saved rows, summary, transfer links, saved settings) and resolves selections
- * for saved settings; shared so callers don't prop-drill a derived value.
+ * Derive the recorded activity once from already-resolved inputs. The preview
+ * owns the settings, summary, saved rows and transfer links, so the normal
+ * preview/detail tree keeps one observer of each and one revision effect.
  */
-export function useSafeSpendingActivity(
-	order: TransactionOrder = DEFAULT_TRANSACTION_ORDER,
-): SafeSpendingActivity | undefined {
-	const accounts = useSavedAccounts();
-	const transactions = useSavedTransactions();
-	const savedRules = useSavedSchedules();
-	const summary = useSafeSpendingSummary().data;
-	const transferLinks = useTransferLinks();
-	const settings = useSafeSpendingSettings().saved;
-
+export function useSafeSpendingActivity({
+	accounts,
+	transactions,
+	savedRules,
+	rules,
+	settings,
+	summary,
+	transferLinks,
+	transferLinksError = false,
+	order = DEFAULT_TRANSACTION_ORDER,
+}: {
+	accounts: Account[] | null;
+	transactions: Transaction[] | null;
+	savedRules: Schedule[];
+	rules: Transaction[];
+	settings: SafeSpendingSettings;
+	summary: SafeSpendingSummary | undefined;
+	transferLinks: ListTransferLinksResponse | undefined;
+	transferLinksError?: boolean;
+	order?: TransactionOrder;
+}): SafeSpendingActivity | undefined {
 	const accountList = useMemo(() => accounts ?? [], [accounts]);
-	const savedRulesList = useMemo(() => savedRules ?? [], [savedRules]);
-	const rules = useMemo(
-		() => savedRulesList.map(scheduleToDisplay),
-		[savedRulesList],
-	);
-
-	const selections = useSafeSpendingSelections({
-		accounts: accountList,
-		rules,
-		savedRules: savedRulesList,
-		settings,
-		displayToday: summary?.cashAsOf ?? "",
-		updateSettings: noopUpdateSettings,
-	});
-
-	const trackedIds = selections.trackedIds;
-	const spendingIds = selections.spendingIds;
 
 	return useMemo(() => {
 		if (
 			!summary ||
 			accounts === null ||
 			transactions === null ||
-			transferLinks.data === undefined ||
-			transferLinks.isError
+			transferLinks === undefined ||
+			transferLinksError
 		)
 			return undefined;
+		const { trackedIds, spendingIds } = resolveSafeSpendingSelections({
+			accounts: accountList,
+			rules,
+			savedRules,
+			settings,
+			displayToday: summary.cashAsOf,
+		});
 		return buildSafeSpendingActivity({
 			accounts,
 			transactions,
 			trackedIds,
 			spendingIds,
 			summary,
-			transferLinks: transferLinks.data.links ?? [],
+			transferLinks: transferLinks.links ?? [],
 			order,
 		});
 	}, [
 		summary,
 		accounts,
+		accountList,
 		transactions,
-		trackedIds,
-		spendingIds,
-		transferLinks.data,
-		transferLinks.isError,
+		rules,
+		savedRules,
+		settings,
+		transferLinks,
+		transferLinksError,
 		order,
 	]);
 }

@@ -1,21 +1,30 @@
 import { useMemo } from "react";
 import type { AccountKind } from "@/api/contracts.ts";
 import { UserScopeError } from "@/api/scopedRequest.ts";
-import { cardKindFinding } from "@/domain/cardKindSuggestion.ts";
-import { useAllAnalysisFindings } from "./allAnalysisFindings.ts";
+import {
+	CARD_KIND_SUGGESTION,
+	cardKindFinding,
+} from "@/domain/cardKindSuggestion.ts";
 import { useDismissAnalysisFinding } from "./analyses.ts";
+import { useAnalysisFindingsFeed } from "./analysisFindingsFeed.ts";
 import { dismissKey, notifyError } from "./notifications.ts";
 
 /**
- * Reads the account's card-kind finding from the shared findings feed and
- * dismisses through the existing finding endpoint. No kind write lives here:
- * the suggestion only points the owner at the existing account type picker.
+ * Reads the account's card-kind finding from the account-scoped findings feed
+ * and dismisses through the existing finding endpoint. An account already
+ * marked as a card needs neither a request nor polling. No kind write lives
+ * here: the suggestion only points the owner at the existing account type
+ * picker.
  */
 export function useCardKindSuggestion(
 	accountId: string,
 	currentKind: AccountKind,
 ) {
-	const query = useAllAnalysisFindings();
+	const needsSuggestion = currentKind !== CARD_KIND_SUGGESTION;
+	const query = useAnalysisFindingsFeed({
+		accountId,
+		enabled: needsSuggestion,
+	});
 	const dismiss = useDismissAnalysisFinding();
 	const finding = useMemo(
 		() => cardKindFinding(query.data ?? [], accountId, currentKind),
@@ -40,7 +49,7 @@ export function useCardKindSuggestion(
 
 	return {
 		finding,
-		loading: query.isPending,
+		loading: needsSuggestion && query.isPending,
 		dismissing: dismiss.isPending,
 		dismiss: dismissFinding,
 	};

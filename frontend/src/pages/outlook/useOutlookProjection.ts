@@ -1,13 +1,8 @@
 import type { Projection, RangeResult } from "../../domain/result.ts";
-import { usePinnedEvaluations } from "../../state/pinnedEvaluations.ts";
 import {
 	DEFAULT_PROJECTION_YEARS,
 	useRemoteProjection,
 } from "../../state/useRemoteProjection.ts";
-import {
-	useSavedAccounts,
-	useSavedEvaluations,
-} from "../../state/savedState.ts";
 
 export type OutlookProjection = {
 	base: Projection | null;
@@ -19,24 +14,24 @@ export type OutlookProjection = {
 	status: "disabled" | "pending" | "error" | "success";
 };
 
-// Single-sourced outlook projection inputs. The chart, the pinned cards,
-// and the safe-spending preview each subscribe through this hook where
-// they use the data, so the outlook page never subscribes or passes the
-// result down. Identical inputs keep one shared fetch.
-export function useOutlookProjection(): OutlookProjection {
-	const accounts = useSavedAccounts();
-	const evaluations = useSavedEvaluations();
-	const { ids: pinnedIds } = usePinnedEvaluations();
+/**
+ * The single outlook projection chain. The chart and pinned cards' common
+ * owner supplies `enabled` from saved display accounts and `ranges` from
+ * saved evaluations that match persisted pins, then passes the mapped result
+ * to each section. Explicit inputs keep one request and one result mapping
+ * while both sections stay mounted.
+ */
+export function useOutlookProjection({
+	enabled,
+	ranges,
+}: {
+	enabled: boolean;
+	ranges: boolean;
+}): OutlookProjection {
 	const projection = useRemoteProjection({
-		enabled: (accounts?.length ?? 0) > 0,
-		// The chart no longer offers horizon or range switches, so Outlook
-		// pins the shared horizon. The stochastic range only feeds pinned
-		// threshold cards, so it is requested only while one is pinned.
+		enabled,
 		years: DEFAULT_PROJECTION_YEARS,
-		ranges:
-			evaluations?.some((evaluation) =>
-				(pinnedIds ?? []).includes(evaluation.id),
-			) ?? false,
+		ranges,
 	});
 	// Previous-input placeholders are not forecasts for the active model.
 	const base =

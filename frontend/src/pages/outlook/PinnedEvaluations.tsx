@@ -3,24 +3,31 @@ import { useId } from "react";
 import type { EvaluationResult, OtherEvaluation } from "@/domain/result.ts";
 import { EvaluationCard } from "@/pages/evaluations/EvaluationCard.tsx";
 import { OtherEvaluationCard } from "@/pages/evaluations/OtherEvaluationCard.tsx";
-import { usePinnedEvaluations } from "@/state/pinnedEvaluations.ts";
-import { useOutlookProjection } from "./useOutlookProjection.ts";
+import type { usePinnedEvaluations } from "@/state/pinnedEvaluations.ts";
+import type { OutlookProjection } from "./useOutlookProjection.ts";
 import { useServerStatus } from "@/state/workspaceResources.ts";
+
+type OutlookPins = Pick<
+	ReturnType<typeof usePinnedEvaluations>,
+	"ids" | "toggle" | "loading"
+>;
 
 type PinnedItem =
 	| { kind: "evaluation"; result: EvaluationResult }
 	| { kind: "other"; result: OtherEvaluation };
 
-export function PinnedEvaluations() {
+export function PinnedEvaluations({
+	projection: outlookProjection,
+	pins,
+}: {
+	projection: OutlookProjection;
+	pins: OutlookPins;
+}) {
 	const headingId = useId();
-	// The card subscribes to its own queries; TanStack caches share the
-	// Outlook forecast instead of receiving it as props.
-	const {
-		ids: pinnedIds,
-		toggle: togglePin,
-		loading: pinsLoading,
-	} = usePinnedEvaluations();
-	const { base: projection, range, pending } = useOutlookProjection();
+	// The Outlook owner reads the projection and pins once for both sections
+	// and passes the results here; this card only renders and toggles them.
+	const { base: projection, range, pending } = outlookProjection;
+	const { ids: pinnedIds, toggle: togglePin, loading: pinsLoading } = pins;
 	const status = useServerStatus().data;
 	const pinsDisabled = pinsLoading || (status?.readOnly ?? false);
 	const onPinChange = (id: string) => {

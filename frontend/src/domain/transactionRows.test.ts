@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	growthPercentOf,
 	literalAmountOf,
+	transactionStartDateOf,
 	transactionToDisplay,
 } from "./transactionRows.ts";
 import { transactionSchema } from "./modelSchemas.ts";
@@ -55,6 +56,53 @@ describe("transaction rows", () => {
 				inputs: {},
 			}),
 		).toBe(0);
+	});
+
+	it("normalizes a row start day from its date or timestamps", () => {
+		const stamp = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+		const row = {
+			amount: {
+				resolver: "expression",
+				config: { expression: "10" },
+				inputs: {},
+			},
+			destinations: null,
+			enabled: true,
+			endDate: null,
+			name: "Row",
+			readOnly: false,
+			sourceAccountId: null,
+			syncOwned: false,
+		};
+		expect(
+			transactionStartDateOf({
+				...row,
+				id: "dated",
+				startDate: "2026-05-01",
+				transactionTime: stamp("2026-04-12T00:00:00Z"),
+				postedTime: stamp("2026-04-14T00:00:00Z"),
+			}),
+		).toBe("2026-05-01");
+		expect(
+			transactionStartDateOf({
+				...row,
+				id: "transaction-stamp",
+				startDate: "",
+				transactionTime: stamp("2026-04-12T00:00:00Z"),
+				postedTime: stamp("2026-04-14T00:00:00Z"),
+			}),
+		).toBe("2026-04-12");
+		expect(
+			transactionStartDateOf({
+				...row,
+				id: "posted-stamp",
+				startDate: "",
+				postedTime: stamp("2026-04-14T00:00:00Z"),
+			}),
+		).toBe("2026-04-14");
+		expect(
+			transactionStartDateOf({ ...row, id: "untimed", startDate: "" }),
+		).toBe("");
 	});
 
 	it("maps narrow rows to display transactions", () => {

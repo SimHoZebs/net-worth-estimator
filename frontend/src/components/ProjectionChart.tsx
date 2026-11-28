@@ -5,9 +5,8 @@ import {
 	trailingDailyPoints,
 } from "../domain/chart.ts";
 import { todayIso } from "../domain/format.ts";
-import { useOutlookProjection } from "../pages/outlook/useOutlookProjection.ts";
-import { useSavedAccounts } from "../state/savedState.ts";
-import { visibleAccounts } from "../domain/model.ts";
+import type { OutlookProjection } from "../pages/outlook/useOutlookProjection.ts";
+import { visibleAccounts, type Account } from "../domain/model.ts";
 import { Button } from "@/components/ui/button.tsx";
 import {
 	Card,
@@ -78,24 +77,31 @@ function TrailingWindowControl({
 	);
 }
 
-export function ProjectionChart({ onEvidence }: { onEvidence: () => void }) {
+export function ProjectionChart({
+	accounts,
+	outlookProjection,
+	onEvidence,
+}: {
+	accounts: Account[] | null;
+	outlookProjection: OutlookProjection;
+	onEvidence: () => void;
+}) {
 	const [days, setDays] = useState<number>(TRAILING_NET_WORTH_DAYS);
 	const [view, setView] = useState<"total" | "accounts">("total");
 	useEffect(preloadPlots, []);
-	const savedAccounts = useSavedAccounts();
 	const trendAccounts = useMemo(
 		() =>
-			visibleAccounts(savedAccounts ?? [])
+			visibleAccounts(accounts ?? [])
 				.filter((account) => account.enabled)
 				.map((account) => ({
 					id: account.id,
 					name: account.name,
 					display: account.display,
 				})),
-		[savedAccounts],
+		[accounts],
 	);
-	// Outlook pins the horizon; the chart subscribes to the same cached
-	// forecast instead of receiving it as a prop.
+	// The Outlook owner mounts the projection once and passes its mapped
+	// result to every consumer. The chart only renders the result it receives.
 	const {
 		base: projection,
 		pending,
@@ -103,7 +109,7 @@ export function ProjectionChart({ onEvidence }: { onEvidence: () => void }) {
 		baseError,
 		retryProjection,
 		status,
-	} = useOutlookProjection();
+	} = outlookProjection;
 	// The graph covers only the trailing window ending today: sparse engine
 	// rows expand into one daily point per day via latest-known fill. The
 	// past already happened, so there is one observed line and no scenarios.
@@ -115,7 +121,7 @@ export function ProjectionChart({ onEvidence }: { onEvidence: () => void }) {
 	);
 	if (!daily || !projection) {
 		// Only data slots skeletonize, and only while data is absent.
-		if (!pending && savedAccounts !== null)
+		if (!pending && accounts !== null)
 			return status === "error" ? (
 				<ShadcnAlert variant="destructive" className="mb-4">
 					<ShadcnAlertDescription>
@@ -254,7 +260,7 @@ export function ProjectionChart({ onEvidence }: { onEvidence: () => void }) {
 					</CardContent>
 				) : (
 					<CardContent>
-						{savedAccounts === null ? (
+						{accounts === null ? (
 							<div aria-busy="true">
 								<Skeleton className="h-56 w-full" />
 							</div>

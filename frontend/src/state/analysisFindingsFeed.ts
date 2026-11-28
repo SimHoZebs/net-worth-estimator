@@ -7,13 +7,27 @@ import { analysisFindingsKey } from "./analyses.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 import { useUserScope } from "./useUserScope.ts";
 
-/** Pattern review needs complete membership, independent of the flags pager. */
-export function useAllAnalysisFindings() {
+/**
+ * Walks every findings page so membership is complete regardless of page
+ * boundaries. An account id narrows the feed through the endpoint's existing
+ * `accountIds` filter; both variants live under the shared findings key so a
+ * dismissal invalidates the account view and pattern review together.
+ */
+export function useAnalysisFindingsFeed({
+	accountId,
+	enabled = true,
+}: {
+	accountId?: string;
+	enabled?: boolean;
+} = {}) {
 	const scope = useUserScope();
 	return useQuery(
 		{
-			queryKey: [...analysisFindingsKey(scope), "complete"],
-			enabled: scope.status === "ready",
+			queryKey:
+				accountId === undefined
+					? [...analysisFindingsKey(scope), "complete"]
+					: [...analysisFindingsKey(scope), "account", accountId],
+			enabled: enabled && scope.status === "ready",
 			queryFn: async ({ signal }) => {
 				const findings: AnalysisFinding[] = [];
 				const seen = new Set<string>();
@@ -22,7 +36,10 @@ export function useAllAnalysisFindings() {
 					if (seen.has(cursor)) throw new Error("Findings cursor repeated");
 					seen.add(cursor);
 					const result = (
-						await listAnalysisFindings({ cursor, limit: 100 }, { signal })
+						await listAnalysisFindings(
+							{ accountIds: accountId, cursor, limit: 100 },
+							{ signal },
+						)
 					).data;
 					if (scope !== getUserScope()) throw new UserScopeError();
 					findings.push(...(result.findings ?? []));

@@ -8,7 +8,7 @@ import {
 import { useAnalyses, useDismissAnalysisFinding } from "@/state/analyses.ts";
 import { useTransactionCatalog } from "@/state/workspaceResources.ts";
 import { useUserReadOnly } from "@/state/useUserScope.ts";
-import { useAllAnalysisFindings } from "@/state/allAnalysisFindings.ts";
+import { useAnalysisFindingsFeed } from "@/state/analysisFindingsFeed.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { PatternReview } from "@/components/analysis/PatternReview.tsx";
@@ -27,7 +27,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 
 export function AnalysisFindings() {
 	const [page, setPage] = useState(0);
-	const complete = useAllAnalysisFindings();
+	const complete = useAnalysisFindingsFeed();
 	const analyses = useAnalyses();
 	const review = useDismissAnalysisFinding();
 	const catalog = useTransactionCatalog().data;

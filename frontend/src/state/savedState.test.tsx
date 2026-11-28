@@ -86,6 +86,43 @@ describe("saved rows", () => {
 		expect(startDate.result.current).toBe("2026-01-31");
 	});
 
+	it("derives the saved start date without requesting balances", async () => {
+		const server = stubTestServer();
+		const startDate = renderHook(() => useSavedStartDate());
+		await waitFor(() => expect(startDate.result.current).toBe("2026-01-31"));
+		expect(
+			server.calls.filter((call) => call.url.includes("/v1/accounts/balances")),
+		).toEqual([]);
+	});
+
+	it("uses the transaction timestamp when the first row has no date", async () => {
+		const transactionTime = Math.floor(
+			Date.parse("2026-04-12T00:00:00Z") / 1000,
+		);
+		const postedTime = Math.floor(Date.parse("2026-04-14T00:00:00Z") / 1000);
+		stubTestServer(undefined, {
+			...emptyModel(),
+			transactions: [
+				{
+					id: "stamp-only",
+					name: "Stamp only",
+					sourceAccountId: null,
+					destinations: null,
+					amount: {
+						resolver: "expression",
+						config: { expression: "10" },
+						inputs: {},
+					},
+					transactionTime,
+					postedTime,
+					enabled: true,
+				},
+			],
+		});
+		const startDate = renderHook(() => useSavedStartDate());
+		await waitFor(() => expect(startDate.result.current).toBe("2026-04-12"));
+	});
+
 	it("keeps the same output reference across rerenders with unchanged data", async () => {
 		stubTestServer();
 		const accounts = renderHook(() => useSavedAccounts());
@@ -107,6 +144,7 @@ describe("saved rows", () => {
 		const firstEvaluations = evaluations.result.current;
 		const firstPurchases = purchases.result.current;
 		accounts.rerender();
+		rules.rerender();
 		transactions.rerender();
 		evaluations.rerender();
 		purchases.rerender();

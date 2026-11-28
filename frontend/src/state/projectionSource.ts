@@ -129,7 +129,7 @@ export function savedRowFingerprint(
 export function savedStartDateFromRows(input: {
 	checkpoints: { observedAt: number }[];
 	schedules: { startDate: string }[];
-	transactions: { startDate: string }[];
+	firstTransactionStartDate: string | undefined;
 }): string {
 	const latest = input.checkpoints
 		.map((checkpoint) => isoDateFromEpochSeconds(checkpoint.observedAt))
@@ -138,7 +138,7 @@ export function savedStartDateFromRows(input: {
 	return (
 		latest ??
 		input.schedules[0]?.startDate ??
-		input.transactions[0]?.startDate ??
+		input.firstTransactionStartDate ??
 		todayIso()
 	);
 }

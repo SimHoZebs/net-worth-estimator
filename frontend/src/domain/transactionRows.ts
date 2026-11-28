@@ -85,6 +85,19 @@ function settledDayOf(postedTime: unknown): string | null {
 }
 
 /**
+ * Effective start day of a stored transaction row. An explicit date wins;
+ * otherwise the transaction instant or the posted instant supplies the day.
+ */
+export function transactionStartDateOf(row: TransactionRow): string {
+	const extra = row as TransactionRow & TransactionQueryExtras;
+	return (
+		row.startDate ||
+		dayFromStamps(extra.transactionTime, extra.postedTime) ||
+		""
+	);
+}
+
+/**
  * Narrow query transaction to display transaction. Non-literal amounts resolve
  * through the caller's projection figure; without one the transaction stays
  * Varies.
@@ -107,10 +120,7 @@ export function transactionToDisplay(
 		amountKnown: amount !== null,
 		fromId: row.sourceAccountId,
 		toId: row.destinations?.[0] ?? null,
-		startDate:
-			row.startDate ||
-			dayFromStamps(extra.transactionTime, extra.postedTime) ||
-			"",
+		startDate: transactionStartDateOf(row),
 		endDate: row.endDate,
 		annualIncrease: growthPercentOf(row.amount),
 		enabled: row.enabled,

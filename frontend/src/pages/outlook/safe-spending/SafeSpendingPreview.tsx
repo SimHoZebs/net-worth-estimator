@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -10,10 +10,17 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card.tsx";
+import { scheduleToDisplay } from "@/domain/transactionRows.ts";
 import {
 	DEFAULT_TRANSACTION_ORDER,
 	type TransactionOrder,
 } from "@/domain/transactionSort.ts";
+import {
+	useSavedAccounts,
+	useSavedSchedules,
+	useSavedTransactions,
+} from "@/state/savedState.ts";
+import { useTransferLinks } from "@/state/analyses.ts";
 import type { SafeSpendingDetailTab } from "./safeSpendingDetailModel.ts";
 import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
 import {
@@ -52,13 +59,33 @@ export function SafeSpendingPreview({
 	onDetail: (tab: SafeSpendingDetailTab | null) => void;
 	onTabChange: (tab: SafeSpendingDetailTab) => void;
 }) {
+	const accounts = useSavedAccounts();
+	const transactions = useSavedTransactions();
+	const savedRules = useSavedSchedules();
 	const settingsState = useSafeSpendingSettings();
 	const summary = useSafeSpendingSummary();
+	const transferLinks = useTransferLinks();
 	const settings = settingsState.saved;
 	const [transactionOrder, setTransactionOrder] = useState<TransactionOrder>(
 		DEFAULT_TRANSACTION_ORDER,
 	);
-	const activity = useSafeSpendingActivity(transactionOrder);
+	const accountList = useMemo(() => accounts ?? [], [accounts]);
+	const savedRulesList = useMemo(() => savedRules ?? [], [savedRules]);
+	const rules = useMemo(
+		() => savedRulesList.map(scheduleToDisplay),
+		[savedRulesList],
+	);
+	const activity = useSafeSpendingActivity({
+		accounts,
+		transactions,
+		savedRules: savedRulesList,
+		rules,
+		settings,
+		summary: summary.data,
+		transferLinks: transferLinks.data,
+		transferLinksError: transferLinks.isError,
+		order: transactionOrder,
+	});
 
 	if (settingsState.error)
 		return (
@@ -125,6 +152,14 @@ export function SafeSpendingPreview({
 					tab={detail}
 					onTabChange={onTabChange}
 					onClose={() => onDetail(null)}
+					settingsState={settingsState}
+					summary={summary.data}
+					activity={activity}
+					accounts={accountList}
+					rules={rules}
+					savedRules={savedRulesList}
+					transactions={transactions}
+					transferLinks={transferLinks}
 					transactionOrder={transactionOrder}
 					onTransactionOrderChange={setTransactionOrder}
 				/>

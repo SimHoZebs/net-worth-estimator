@@ -1,17 +1,12 @@
 import { LoaderCircle, Save, X } from "lucide-react";
 import { useId, useMemo } from "react";
-import type { SafeSpendingSettings } from "@/api/contracts.ts";
-import { scheduleToDisplay } from "@/domain/transactionRows.ts";
-import type { TransactionOrder } from "@/domain/transactionSort.ts";
-import {
-	useSavedAccounts,
-	useSavedSchedules,
-	useSavedTransactions,
-} from "@/state/savedState.ts";
-import { useTransferLinks } from "@/state/analyses.ts";
+import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
+import type { Schedule } from "@/api/generated/model/schedule.ts";
 import { useUserReadOnly } from "@/state/useUserScope.ts";
-import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
-import { useSafeSpendingSummary } from "@/state/useSafeSpendingSummary.ts";
+import type { useTransferLinks } from "@/state/analyses.ts";
+import type { SafeSpendingSettingsState } from "@/state/useSafeSpendingSettings.ts";
+import type { Account, Transaction } from "@/domain/model.ts";
+import type { TransactionOrder } from "@/domain/transactionSort.ts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { SheetClose } from "@/components/ui/sheet.tsx";
@@ -28,61 +23,62 @@ import {
 	isSafeSpendingTransactionsTab,
 	type SafeSpendingDetailTab,
 } from "./safeSpendingDetailModel.ts";
-import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
+import type { SafeSpendingActivity } from "./safeSpendingActivity.ts";
 import { useSafeSpendingDraft } from "./useSafeSpendingDraft.ts";
 
 /**
- * Connected safe-spending detail sheet. Fetches everything it renders; callers
- * pass routing plus the page-session sort order.
+ * Connected safe-spending detail sheet. Its preview owns the shared settings,
+ * summary, saved rows and activity; callers pass routing plus the shared sort.
  */
 export function SafeSpendingDetail({
 	tab,
 	onTabChange,
 	onClose,
+	settingsState,
+	summary,
+	activity,
+	accounts,
+	rules,
+	savedRules,
+	transactions,
+	transferLinks,
 	transactionOrder,
 	onTransactionOrderChange,
 }: {
 	tab: SafeSpendingDetailTab;
 	onTabChange: (tab: SafeSpendingDetailTab) => void;
 	onClose: () => void;
+	settingsState: SafeSpendingSettingsState;
+	summary: SafeSpendingSummary | undefined;
+	activity: SafeSpendingActivity | undefined;
+	accounts: Account[];
+	rules: Transaction[];
+	savedRules: Schedule[];
+	transactions: Transaction[] | null;
+	transferLinks: Pick<
+		ReturnType<typeof useTransferLinks>,
+		"isError" | "isFetching" | "refetch"
+	>;
 	transactionOrder: TransactionOrder;
 	onTransactionOrderChange: (order: TransactionOrder) => void;
 }) {
 	const formId = useId();
-
-	const accounts = useSavedAccounts();
-	const transactions = useSavedTransactions();
-	const savedRules = useSavedSchedules();
-
-	const settingsState = useSafeSpendingSettings();
-	const settings: SafeSpendingSettings = settingsState.saved;
-	const settingsReady = !settingsState.pending && !settingsState.error;
-
-	const summary = useSafeSpendingSummary().data;
-
-	const transferLinks = useTransferLinks();
 	const readOnly = useUserReadOnly();
-
-	const accountList = useMemo(() => accounts ?? [], [accounts]);
-	const savedRulesList = useMemo(() => savedRules ?? [], [savedRules]);
-	const rules = useMemo(
-		() => savedRulesList.map(scheduleToDisplay),
-		[savedRulesList],
-	);
 	const savedRows = useMemo(
 		() => [...(transactions ?? []), ...rules],
 		[transactions, rules],
 	);
-	const activity = useSafeSpendingActivity(transactionOrder);
 
+	const settings = settingsState.saved;
+	const settingsReady = !settingsState.pending && !settingsState.error;
 	const draft = useSafeSpendingDraft({
 		settings,
 		settingsMutating: settingsState.mutating,
 		settingsRevision: settingsState.revision,
 		updateSettings: settingsState.updateSettings,
-		accounts: accountList,
+		accounts,
 		rules,
-		savedRules: savedRulesList,
+		savedRules,
 		displayToday: summary?.cashAsOf ?? "",
 	});
 	const guard = useDiscardGuard({ dirty: draft.dirty, busy: draft.saving });
@@ -171,7 +167,7 @@ export function SafeSpendingDetail({
 							key={tab}
 							activity={activity}
 							summary={summary}
-							accounts={accountList}
+							accounts={accounts}
 							transactions={savedRows}
 							readOnly={readOnly}
 							transactionOrder={transactionOrder}
