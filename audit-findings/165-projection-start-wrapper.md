@@ -2,7 +2,7 @@
 id: 165
 title: Use today's date directly for projection starts
 scope: frontend-state
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Replace both calls with the existing `todayIso()` helper. Delete `projectionStar
 Run the frontend typecheck, `useFlowGraph.test.ts`, and `remoteHooks.test.ts`. With a fixed clock and older saved entries, confirm that both requests still use today's date as their default start.
 
 References: `frontend/src/state/projectionSource.ts:126-139`; `frontend/src/state/useFlowGraph.ts:161-165`; `frontend/src/state/useRemoteProjection.ts:626-630`.
+
+Implemented in commit `86a40a68`; see [shared verification result](README.md#verification-of-findings-165-181).

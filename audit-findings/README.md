@@ -44,23 +44,27 @@ Finding IDs are stable and are never reused. This index includes the current dec
 | [162](162-filter-select-label-contract.md) | Replace FilterSelect's parallel label props with options | contracts-types | accepted |
 | [163](163-table-pagination-item-noun.md) | Remove TablePagination's unused itemNoun prop | ui-ux | accepted |
 | [164](164-purchase-timing-wrapper.md) | Remove PurchaseTiming's one-field wrapper | contracts-types | accepted |
-| [165](165-projection-start-wrapper.md) | Use today's date directly for projection starts | frontend-state | accepted |
-| [166](166-unused-json-storage-wrapper.md) | Remove the unused JSON storage wrapper | frontend-state | accepted |
-| [167](167-unused-reduced-motion-hook.md) | Remove the unused reduced-motion hook | frontend-state | accepted |
-| [168](168-unused-balance-check-day.md) | Remove the unused balance-check day helper | frontend-domain | accepted |
-| [169](169-schedule-recurrence-wrapper.md) | Use the shared schedule recurrence wording directly | frontend-domain | accepted |
-| [170](170-dev-argument-parser-wrappers.md) | Use one argument parser for dev commands | deploy-build-test | accepted |
-| [171](171-dev-slot-double-validation.md) | Validate the dev slot once before refresh | deploy-build-test | accepted |
-| [172](172-evaluation-path-wrappers.md) | Remove obsolete evaluation path wrappers | backend-domain | accepted |
-| [173](173-shared-owner-resource-conversion.md) | Share the owner resource conversion | contracts-types | accepted |
-| [174](174-statement-payment-status-wrapper.md) | Use named totals directly for statement payment status | contracts-types | accepted |
-| [175](175-unused-account-icon-fallback.md) | Remove the unused account icon fallback component | ui-ux | accepted |
-| [176](176-unused-account-editor-meta.md) | Remove the unused account metadata helper | frontend-state | accepted |
-| [177](177-unused-single-account-sharing-wrapper.md) | Remove the unused single-account sharing wrapper | backend-api-persist | accepted |
-| [178](178-balance-check-import-key.md) | Reuse the balance-check key in model imports | backend-api-persist | accepted |
-| [179](179-unused-simplefin-posted-day.md) | Remove the unused SimpleFIN date helper | backend-api-persist | accepted |
-| [180](180-finding-status-wording-wrappers.md) | Use shared analysis finding labels directly | frontend-domain | accepted |
-| [181](181-safe-spending-amount-wrapper.md) | Format Safe Spending rule amounts directly | ui-ux | accepted |
+| [165](165-projection-start-wrapper.md) | Use today's date directly for projection starts | frontend-state | implemented |
+| [166](166-unused-json-storage-wrapper.md) | Remove the unused JSON storage wrapper | frontend-state | implemented |
+| [167](167-unused-reduced-motion-hook.md) | Remove the unused reduced-motion hook | frontend-state | implemented |
+| [168](168-unused-balance-check-day.md) | Remove the unused balance-check day helper | frontend-domain | implemented |
+| [169](169-schedule-recurrence-wrapper.md) | Use the shared schedule recurrence wording directly | frontend-domain | implemented |
+| [170](170-dev-argument-parser-wrappers.md) | Use one argument parser for dev commands | deploy-build-test | implemented |
+| [171](171-dev-slot-double-validation.md) | Validate the dev slot once before refresh | deploy-build-test | implemented |
+| [172](172-evaluation-path-wrappers.md) | Remove obsolete evaluation path wrappers | backend-domain | implemented |
+| [173](173-shared-owner-resource-conversion.md) | Share the owner resource conversion | contracts-types | implemented |
+| [174](174-statement-payment-status-wrapper.md) | Use named totals directly for statement payment status | contracts-types | implemented |
+| [175](175-unused-account-icon-fallback.md) | Remove the unused account icon fallback component | ui-ux | implemented |
+| [176](176-unused-account-editor-meta.md) | Remove the unused account metadata helper | frontend-state | implemented |
+| [177](177-unused-single-account-sharing-wrapper.md) | Remove the unused single-account sharing wrapper | backend-api-persist | implemented |
+| [178](178-balance-check-import-key.md) | Reuse the balance-check key in model imports | backend-api-persist | implemented |
+| [179](179-unused-simplefin-posted-day.md) | Remove the unused SimpleFIN date helper | backend-api-persist | implemented |
+| [180](180-finding-status-wording-wrappers.md) | Use shared analysis finding labels directly | frontend-domain | implemented |
+| [181](181-safe-spending-amount-wrapper.md) | Format Safe Spending rule amounts directly | ui-ux | implemented |
+
+## Verification of findings 165-181
+
+Implemented in `86a40a68`. Before rebasing, 202 focused frontend tests, 40 dev tests, the targeted Go checks, and the [end-to-end workflow](https://github.com/SimHoZebs/net-worth-estimator/actions/runs/46183869104) passed. After rebasing, 59 Safe Spending tests, the frontend typecheck, and [hosted Tests](https://github.com/SimHoZebs/net-worth-estimator/actions/runs/46184516856) passed.
 
 ## Retired aliases
 
