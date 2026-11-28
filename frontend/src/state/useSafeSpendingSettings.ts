@@ -133,13 +133,15 @@ function mergeSettings(
 	return merged;
 }
 
-interface SafeSpendingSettingsState extends SafeSpendingSettings {
+export interface SafeSpendingSettingsState extends SafeSpendingSettings {
 	pending: boolean;
 	error: boolean;
 	mutating: boolean;
 	revision: number;
 	updateSettings: SafeSpendingSettingsUpdate;
 	retry: () => void;
+	/** Clean, referentially stable saved snapshot (no functions), safe to clone. */
+	saved: SafeSpendingSettings;
 }
 
 export type SafeSpendingSettingsUpdateOptions = {
@@ -296,6 +298,7 @@ export function useSafeSpendingSettings(): SafeSpendingSettingsState {
 		error: query.isError,
 		mutating,
 		revision: query.dataUpdatedAt,
+		saved: settings,
 		retry: () => {
 			void query.refetch();
 		},

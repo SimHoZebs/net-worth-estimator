@@ -1,11 +1,20 @@
 import { LoaderCircle, Save, X } from "lucide-react";
-import { useId } from "react";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
-import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
+import { useId, useMemo, useState } from "react";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
-import type { Account, Transaction } from "@/domain/model.ts";
-import type { TransactionOrder } from "@/domain/transactionSort.ts";
-import type { SafeSpendingSettingsUpdate } from "@/state/useSafeSpendingSettings.ts";
+import { scheduleToDisplay } from "@/domain/transactionRows.ts";
+import {
+	DEFAULT_TRANSACTION_ORDER,
+	type TransactionOrder,
+} from "@/domain/transactionSort.ts";
+import {
+	useSavedAccounts,
+	useSavedSchedules,
+	useSavedTransactions,
+} from "@/state/savedState.ts";
+import { useTransferLinks } from "@/state/analyses.ts";
+import { useUserReadOnly } from "@/state/useUserScope.ts";
+import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
+import { useSafeSpendingSummary } from "@/state/useSafeSpendingSummary.ts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { SheetClose } from "@/components/ui/sheet.tsx";
@@ -22,61 +31,61 @@ import {
 	isSafeSpendingTransactionsTab,
 	type SafeSpendingDetailTab,
 } from "./safeSpendingDetailModel.ts";
-import type { SafeSpendingActivity } from "./safeSpendingActivity.ts";
+import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
 import { useSafeSpendingDraft } from "./useSafeSpendingDraft.ts";
 
+/**
+ * Connected safe-spending detail sheet. Fetches everything it renders; callers
+ * pass only routing (`tab`, `onTabChange`, `onClose`).
+ */
 export function SafeSpendingDetail({
 	tab,
 	onTabChange,
 	onClose,
-	settings,
-	settingsReady,
-	settingsMutating,
-	settingsRevision,
-	updateSettings,
-	accounts,
-	rules,
-	savedRules,
-	transactions,
-	summary,
-	activity,
-	transferLinksError,
-	transferLinksFetching,
-	onRetryTransferLinks,
-	readOnly,
-	transactionOrder,
-	onTransactionOrderChange,
 }: {
 	tab: SafeSpendingDetailTab;
 	onTabChange: (tab: SafeSpendingDetailTab) => void;
 	onClose: () => void;
-	settings: SafeSpendingSettings;
-	settingsReady: boolean;
-	settingsMutating: boolean;
-	settingsRevision: number;
-	updateSettings: SafeSpendingSettingsUpdate;
-	accounts: Account[];
-	rules: Transaction[];
-	savedRules: Schedule[];
-	transactions: Transaction[];
-	summary: SafeSpendingSummary | undefined;
-	activity: SafeSpendingActivity | undefined;
-	transferLinksError: boolean;
-	transferLinksFetching: boolean;
-	onRetryTransferLinks: () => void;
-	readOnly: boolean;
-	transactionOrder: TransactionOrder;
-	onTransactionOrderChange: (order: TransactionOrder) => void;
 }) {
 	const formId = useId();
+
+	const accounts = useSavedAccounts();
+	const transactions = useSavedTransactions();
+	const savedRules = useSavedSchedules();
+
+	const settingsState = useSafeSpendingSettings();
+	const settings: SafeSpendingSettings = settingsState.saved;
+	const settingsReady = !settingsState.pending && !settingsState.error;
+
+	const summary = useSafeSpendingSummary().data;
+
+	const transferLinks = useTransferLinks();
+	const readOnly = useUserReadOnly();
+
+	const [transactionOrder, setTransactionOrder] = useState<TransactionOrder>(
+		DEFAULT_TRANSACTION_ORDER,
+	);
+
+	const accountList = useMemo(() => accounts ?? [], [accounts]);
+	const savedRulesList = useMemo(() => savedRules ?? [], [savedRules]);
+	const rules = useMemo(
+		() => savedRulesList.map(scheduleToDisplay),
+		[savedRulesList],
+	);
+	const savedRows = useMemo(
+		() => [...(transactions ?? []), ...rules],
+		[transactions, rules],
+	);
+	const activity = useSafeSpendingActivity(transactionOrder);
+
 	const draft = useSafeSpendingDraft({
 		settings,
-		settingsMutating,
-		settingsRevision,
-		updateSettings,
-		accounts,
+		settingsMutating: settingsState.mutating,
+		settingsRevision: settingsState.revision,
+		updateSettings: settingsState.updateSettings,
+		accounts: accountList,
 		rules,
-		savedRules,
+		savedRules: savedRulesList,
 		displayToday: summary?.cashAsOf ?? "",
 	});
 	const guard = useDiscardGuard({ dirty: draft.dirty, busy: draft.saving });
@@ -135,7 +144,7 @@ export function SafeSpendingDetail({
 				}
 			>
 				{isSafeSpendingTransactionsTab(tab) &&
-					(transferLinksError ? (
+					(transferLinks.isError ? (
 						<Alert
 							variant="destructive"
 							aria-label="Safe spending transactions"
@@ -147,8 +156,8 @@ export function SafeSpendingDetail({
 							</AlertDescription>
 							<Button
 								variant="link"
-								disabled={transferLinksFetching}
-								onClick={onRetryTransferLinks}
+								disabled={transferLinks.isFetching}
+								onClick={() => void transferLinks.refetch()}
 							>
 								Retry transactions
 							</Button>
@@ -165,11 +174,11 @@ export function SafeSpendingDetail({
 							key={tab}
 							activity={activity}
 							summary={summary}
-							accounts={accounts}
-							transactions={transactions}
+							accounts={accountList}
+							transactions={savedRows}
 							readOnly={readOnly}
 							transactionOrder={transactionOrder}
-							onTransactionOrderChange={onTransactionOrderChange}
+							onTransactionOrderChange={setTransactionOrder}
 						/>
 					))}
 				{tab === "configure" && (
@@ -197,7 +206,7 @@ export function SafeSpendingDetail({
 						dirtyBillIds={draft.dirtyBillIds}
 						billCandidates={draft.selections.billCandidates}
 						trackedBillIds={draft.selections.trackedBillIds}
-						accounts={accounts}
+						accounts={accountList}
 						incomeCandidates={draft.selections.incomeCandidates}
 						incomeScheduleIds={draft.draft.incomeScheduleIds}
 						disabled={!settingsReady || draft.saving}

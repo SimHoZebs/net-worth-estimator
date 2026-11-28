@@ -1,5 +1,4 @@
 import { CalendarDays, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -10,19 +9,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card.tsx";
-import {
-	useSavedAccounts,
-	useSavedSchedules,
-	useSavedTransactions,
-} from "@/state/savedState.ts";
-import { scheduleToDisplay } from "@/domain/transactionRows.ts";
-import {
-	DEFAULT_TRANSACTION_ORDER,
-	type TransactionOrder,
-} from "@/domain/transactionSort.ts";
-import { useTransferLinks } from "@/state/analyses.ts";
-import { useUserReadOnly } from "@/state/useUserScope.ts";
-import type { SafeSpendingSettings } from "@/api/contracts.ts";
+import { DEFAULT_TRANSACTION_ORDER } from "@/domain/transactionSort.ts";
 import type { SafeSpendingDetailTab } from "./safeSpendingDetailModel.ts";
 import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
 import {
@@ -31,9 +18,8 @@ import {
 } from "./safeSpendingLabels.ts";
 import { useSafeSpendingSummary } from "@/state/useSafeSpendingSummary.ts";
 import { SafeSpendingBudget } from "./SafeSpendingBudget.tsx";
-import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
-import { useSafeSpendingSelections } from "./useSafeSpendingSelections.ts";
 import { SafeSpendingDetail } from "./SafeSpendingDetail.tsx";
+import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
 
 function SafeSpendingCardHeader({ action }: { action?: React.ReactNode }) {
 	return (
@@ -62,82 +48,10 @@ export function SafeSpendingPreview({
 	onDetail: (tab: SafeSpendingDetailTab | null) => void;
 	onTabChange: (tab: SafeSpendingDetailTab) => void;
 }) {
-	const accounts = useSavedAccounts();
-	const transactions = useSavedTransactions();
-	const savedRules = useSavedSchedules();
 	const settingsState = useSafeSpendingSettings();
-	const updateSettings = settingsState.updateSettings;
-	const settings = useMemo<SafeSpendingSettings>(
-		() => ({
-			cycleStartDay: settingsState.cycleStartDay,
-			paydayDay: settingsState.paydayDay,
-			savingsTarget: settingsState.savingsTarget,
-			accountIds: settingsState.accountIds,
-			spendingAccountIds: settingsState.spendingAccountIds,
-			incomeScheduleIds: settingsState.incomeScheduleIds,
-			transactionIds: settingsState.transactionIds,
-		}),
-		[
-			settingsState.cycleStartDay,
-			settingsState.paydayDay,
-			settingsState.savingsTarget,
-			settingsState.accountIds,
-			settingsState.spendingAccountIds,
-			settingsState.incomeScheduleIds,
-			settingsState.transactionIds,
-		],
-	);
 	const summary = useSafeSpendingSummary();
-	const readOnly = useUserReadOnly();
-	const transferLinks = useTransferLinks();
-	const [transactionOrder, setTransactionOrder] = useState<TransactionOrder>(
-		DEFAULT_TRANSACTION_ORDER,
-	);
-
-	const rules = useMemo(
-		() => (savedRules ?? []).map(scheduleToDisplay),
-		[savedRules],
-	);
-	const savedRows = useMemo(
-		() => [...(transactions ?? []), ...rules],
-		[transactions, rules],
-	);
-	const selections = useSafeSpendingSelections({
-		accounts: accounts ?? [],
-		rules,
-		savedRules: savedRules ?? [],
-		settings,
-		displayToday: summary.data?.cashAsOf ?? "",
-		updateSettings,
-	});
-	const activity = useMemo(
-		() =>
-			summary.data &&
-			accounts !== null &&
-			transactions !== null &&
-			transferLinks.data !== undefined &&
-			!transferLinks.isError
-				? buildSafeSpendingActivity({
-						accounts,
-						transactions,
-						trackedIds: selections.trackedIds,
-						spendingIds: selections.spendingIds,
-						summary: summary.data,
-						transferLinks: transferLinks.data.links ?? [],
-						order: transactionOrder,
-					})
-				: undefined,
-		[
-			summary.data,
-			accounts,
-			transactions,
-			selections.trackedIds,
-			selections.spendingIds,
-			transferLinks.data,
-			transferLinks.isError,
-			transactionOrder,
-		],
-	);
+	const settings = settingsState.saved;
+	const activity = useSafeSpendingActivity(DEFAULT_TRANSACTION_ORDER);
 
 	if (settingsState.error)
 		return (
@@ -204,23 +118,6 @@ export function SafeSpendingPreview({
 					tab={detail}
 					onTabChange={onTabChange}
 					onClose={() => onDetail(null)}
-					settings={settings}
-					settingsReady={!settingsState.pending && !settingsState.error}
-					settingsMutating={settingsState.mutating}
-					settingsRevision={settingsState.revision}
-					updateSettings={updateSettings}
-					accounts={accounts ?? []}
-					rules={rules}
-					savedRules={savedRules ?? []}
-					transactions={savedRows}
-					summary={summary.data}
-					activity={activity}
-					transferLinksError={transferLinks.isError}
-					transferLinksFetching={transferLinks.isFetching}
-					onRetryTransferLinks={() => void transferLinks.refetch()}
-					readOnly={readOnly}
-					transactionOrder={transactionOrder}
-					onTransactionOrderChange={setTransactionOrder}
 				/>
 			)}
 		</>
