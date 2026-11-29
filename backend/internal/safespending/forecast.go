@@ -70,13 +70,7 @@ func (f cashFlow) net() *float64 {
 func computeForecast(st *cutState, incomes, cycleIncomes []paydayForecast, nextIncomeDate, end string, reserves []statementPayoff, carriedDebt, outsideHorizonDebt *float64, cycle, following cycleBudgetScope) {
 	s := st.s
 	today, payoff := s.CashAsOf, s.PayoffDate
-	timeline, current, next := cashFlow{}, cashFlow{}, cashFlow{}
-	bucket := func(date string) cashFlow {
-		if date < nextIncomeDate {
-			return current
-		}
-		return next
-	}
+	timeline := cashFlow{}
 	for _, bill := range s.Bills {
 		// Posted payments are reflected in cash. A pending payment debits
 		// only the part of the estimate not already covered by its hold.
@@ -86,26 +80,22 @@ func computeForecast(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 		}
 		date := max(today, bill.Date)
 		timeline.at(date).debit(amount)
-		bucket(date).at(date).debit(amount)
 	}
 	for _, income := range incomes {
 		if income.date > end {
 			break
 		}
-		for _, flow := range []cashFlow{timeline, bucket(income.date)} {
-			day := flow.at(income.date)
-			if income.income == nil {
-				day.incomeUnknown = true
-			} else {
-				day.income += *income.income
-			}
+		day := timeline.at(income.date)
+		if income.income == nil {
+			day.incomeUnknown = true
+		} else {
+			day.income += *income.income
 		}
 	}
 	beforeIncome := previousIsoDay(*s.Payday)
 	s.CardPayoffCapacity, _ = timeline.checkpoint(s.CheckingAvailable, payoff)
 	for _, reserve := range reserves {
 		timeline.at(reserve.date).debit(reserve.amount)
-		bucket(reserve.date).at(reserve.date).debit(reserve.amount)
 	}
 
 	cashBeforeIncome, _ := timeline.checkpoint(s.CheckingAvailable, beforeIncome)
@@ -128,16 +118,6 @@ func computeForecast(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 	// bucket, without adding another bank withdrawal. Current-funded
 	// payoffs and explicit card payments are already present on the timeline.
 	fundingThrough := previousIsoDay(nextIncomeDate)
-	carryoverDate := max(fundingThrough, *s.Payday)
-	current.at(carryoverDate).debit(carriedDebt)
-	// The payoff is outside both funding buckets; only the reservation belongs
-	// here. There is no debit in next to offset.
-	current.at(carryoverDate).debit(outsideHorizonDebt)
-	if carriedDebt == nil {
-		next.at(carryoverDate).debit(nil)
-	} else {
-		next.at(carryoverDate).debit(money(-*carriedDebt))
-	}
 	timeline.at(fundingThrough).debit(carriedDebt)
 	timeline.at(fundingThrough).debit(outsideHorizonDebt)
 	fundingBalance, fundingMinimum := timeline.checkpoint(s.CheckingAvailable, fundingThrough)
@@ -159,18 +139,4 @@ func computeForecast(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 
 func sortedBillsThrough(bills []types.SafeSpendingBill, date string) int {
 	return sort.Search(len(bills), func(i int) bool { return bills[i].Date > date })
-}
-
-// obligationStart fixes the occurrence ledger at the current payment period.
-// An occurrence due before that boundary belongs to an earlier period. Being
-// unlinked is not evidence that it was paid, and it does not make the bill an
-// unpaid obligation either, so observation history must not pull it back into
-// the forecast. An exact posted settlement inside the current window is carried
-// separately into the ledger by buildObligations, where it bars its occurrence.
-func obligationStart(st *cutState, paymentStart string) (start string, accounts map[string]string) {
-	accounts = make(map[string]string, len(st.selected))
-	for id := range st.selected {
-		accounts[id] = paymentStart
-	}
-	return paymentStart, accounts
 }

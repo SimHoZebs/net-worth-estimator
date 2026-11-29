@@ -49,10 +49,7 @@ func effectiveCards(model *types.FinancialModel, settings *types.SafeSpendingSet
 }
 
 func accountClosingDay(account types.Account) int {
-	if day := account.StatementClosingDay; day >= 1 && day <= 31 {
-		return day
-	}
-	return defaultClosingDay
+	return calendarDay(account.StatementClosingDay, defaultClosingDay)
 }
 
 // statementCloses assigns a statement to the first payoff strictly after its
@@ -143,7 +140,7 @@ func buildStatements(st *cutState, payoff string) *float64 {
 
 func followingStatementReserves(st *cutState, payoffs []string, nextFundingDate string) ([]statementPayoff, *float64, *float64) {
 	totals := make([]float64, len(payoffs))
-	followingKnown, carriedKnown, outsideKnown := true, true, true
+	followingKnown, carryKnown := true, true
 	carried, outsideHorizon := 0.0, 0.0
 	first, last := payoffs[0], payoffs[len(payoffs)-1]
 	cards := effectiveCards(st.model, st.settings)
@@ -168,8 +165,7 @@ func followingStatementReserves(st *cutState, payoffs []string, nextFundingDate 
 			continue
 		}
 		rows, exact, beyond := cardStatementRows(st, card.ID, closes, tracked, payoffs, &scope)
-		carriedKnown = carriedKnown && exact
-		outsideKnown = outsideKnown && exact
+		carryKnown = carryKnown && exact
 		outsideHorizon += beyond
 		if exact {
 			for i, close := range closes {
@@ -191,12 +187,9 @@ func followingStatementReserves(st *cutState, payoffs []string, nextFundingDate 
 			reserves[i].amount = money(totals[i])
 		}
 	}
-	var carriedAmount *float64
-	if carriedKnown {
+	var carriedAmount, outsideAmount *float64
+	if carryKnown {
 		carriedAmount = money(carried)
-	}
-	var outsideAmount *float64
-	if outsideKnown {
 		outsideAmount = money(outsideHorizon)
 	}
 	return reserves, carriedAmount, outsideAmount

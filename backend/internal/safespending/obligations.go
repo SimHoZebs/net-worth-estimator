@@ -129,7 +129,7 @@ func (a *amounts) record(tx types.Transaction, value float64) {
 
 // Expand selected schedules first so claims enrich the same occurrence identity
 // even when a payment posts outside the period or for a different amount.
-func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool, ctx *amounts, claims claimStateResult, start, end string, accountStarts map[string]string) *float64 {
+func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool, ctx *amounts, claims claimStateResult, start, end string) {
 	// A posted settlement that happens inside the current payment window bars
 	// its exact occurrence even when that occurrence came due in an earlier
 	// period. Keeping the row prevents a payment the bar already knows about
@@ -151,31 +151,20 @@ func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel,
 		occurrenceStart = min(occurrenceStart, claim.OccurrenceDate)
 	}
 	schedules := effectiveBills(model.Schedules, selected, settings.TransactionIDs)
-	total := 0.0
-	exact := true
 	for date, occurrences := range domain.ResolveOccurrences(schedules, nil, occurrenceStart, end, true).ByDate {
 		for _, o := range occurrences {
 			claim := types.TransactionClaim{ScheduleID: o.Rule.ID, OccurrenceDate: date}
-			if earliest := accountStarts[*o.Rule.SourceAccountID]; earliest != "" && date < earliest && !barred[claim] {
+			if date < start && !barred[claim] {
 				continue
 			}
 			row, cause := billEvidence(o, date, claims.byClaim[claim], selected, ctx)
 			if cause != "" {
 				reason(&s.Reasons, cause)
-				exact = false
-			}
-			if amount, outstanding := billCashDebit(*row); outstanding {
-				addPaymentAmount(&total, &exact, amount)
 			}
 			s.Bills = append(s.Bills, *row)
 		}
 	}
 	sortBills(s.Bills)
-	sort.Strings(s.Reasons)
-	if exact {
-		return money(total)
-	}
-	return nil
 }
 
 func sortBills(bills []types.SafeSpendingBill) {

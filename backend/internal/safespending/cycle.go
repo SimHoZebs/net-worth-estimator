@@ -14,13 +14,12 @@ type cycleBudgetScope struct {
 // on the reset itself. The funding payday is the actual scheduled income on or
 // after the cycle's payoff; without income evidence the configured payoff is
 // kept for arithmetic but the scope is not reported as known.
-func cycleScopes(cycleDay, payoffDay int, today, reset string, incomes []paydayForecast, incomeScheduleKnown bool) (cycleBudgetScope, cycleBudgetScope) {
-	start := lastClosingBefore(cycleDay, nextIsoDay(today))
+func cycleScopes(cycleDay, payoffDay int, start, reset string, incomes []paydayForecast, incomeScheduleKnown bool) (cycleBudgetScope, cycleBudgetScope) {
 	end := previousIsoDay(reset)
 	current := cycleBudgetScope{start: start, end: end, payoff: nextClosingAfter(payoffDay, end)}
 	current.payday, current.known = fundingDate(incomes, incomeScheduleKnown, current.payoff)
 
-	followingStart := nextIsoDay(end)
+	followingStart := reset
 	followingEnd := previousIsoDay(nextClosingAfter(cycleDay, followingStart))
 	following := cycleBudgetScope{start: followingStart, end: followingEnd, payoff: nextClosingAfter(payoffDay, followingEnd)}
 	following.payday, following.known = fundingDate(incomes, incomeScheduleKnown, following.payoff)

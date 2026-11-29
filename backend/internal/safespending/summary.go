@@ -55,6 +55,7 @@ type cutState struct {
 	claims         claimStateResult
 	categories     map[string]types.TransactionCategory
 	reconciliation incomeReconciliation
+	cycleStart     string
 	cut            int64
 	knownAvailable bool
 }
@@ -67,6 +68,7 @@ func cashEvidenceWithCategories(model *types.FinancialModel, settings *types.Saf
 	day := domain.FormatIsoDate(time.Unix(cut, 0))
 	s := types.SafeSpendingSummary{CashAsOf: day, Status: "available", Reasons: []string{}, Baselines: []types.SafeSpendingBaseline{}, Bills: []types.SafeSpendingBill{}, Statements: []types.SafeSpendingStatement{}}
 	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, basis: map[string]types.DisplayBasis{}, categories: categories, cut: cut}
+	st.cycleStart = st.incomeCycleStart()
 	st.claims = claimState(model, cut)
 	st.applyConfirmedFacts()
 	st.reconciliation = st.reconcileIncome()

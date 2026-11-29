@@ -138,13 +138,12 @@ func (st *cutState) reconcileIncome() incomeReconciliation {
 		byTransaction: map[string]*incomeReceipt{},
 		settlements:   map[string]checkpointIncome{},
 	}
-	cycleStart := st.incomeCycleStart()
 	pending := map[string][]*incomeReceipt{}
 	for _, tx := range st.transactions {
 		if !st.selectedCashRoute(tx) || !recordedByCut(tx, st.cut) {
 			continue
 		}
-		categorized := st.incomeRoute(tx, cycleStart) && st.categorizedIncome(tx)
+		categorized := st.incomeRoute(tx, st.cycleStart) && st.categorizedIncome(tx)
 		accountID := tx.Destinations[0]
 		if tx.Pending {
 			if !categorized {

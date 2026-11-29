@@ -38,7 +38,6 @@ func computePaymentProgress(st *cutState) {
 		}
 		addPaymentAmount(&unpaid, &unpaidKnown, bill.Amount)
 	}
-	sortBills(kept)
 	if paidKnown {
 		s.PaidByPayday = money(paid)
 	}

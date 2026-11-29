@@ -31,7 +31,8 @@ func buildEvidence(m *types.FinancialModel, c *types.SafeSpendingSettings, start
 		m = &types.FinancialModel{}
 	}
 	st := cashEvidence(m, c, cut)
-	total := buildObligations(st.s, m, c, st.selected, st.ctx, st.claims, start, end, nil)
+	buildObligations(st.s, m, c, st.selected, st.ctx, st.claims, start, end)
+	total := outstandingBillsTotal(st.s.Bills)
 	st.gateStatus()
 	out := testEvidence{SafeSpendingSummary: *st.s, Start: start, End: end, OutstandingBillsTotal: total}
 	if total != nil && st.s.CheckingAvailable != nil {
@@ -39,6 +40,20 @@ func buildEvidence(m *types.FinancialModel, c *types.SafeSpendingSettings, start
 	}
 	return out
 }
+
+func outstandingBillsTotal(bills []types.SafeSpendingBill) *float64 {
+	total, exact := 0.0, true
+	for _, bill := range bills {
+		if amount, outstanding := billCashDebit(bill); outstanding {
+			addPaymentAmount(&total, &exact, amount)
+		}
+	}
+	if exact {
+		return money(total)
+	}
+	return nil
+}
+
 func stamp(day string) int64 { v, _ := time.Parse(time.RFC3339, day); return v.Unix() }
 func ptr[T any](v T) *T      { return &v }
 func fixed(v float64) types.TransactionAmountResolution {

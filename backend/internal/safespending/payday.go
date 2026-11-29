@@ -42,14 +42,13 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 	st.s.PaymentPeriodStart = nextIsoDay(lastClosingBefore(payoffDay, payoff))
 	incomes, _ := forecastPaydays(st, today, payoff)
 	st.s.Payday, st.s.ExpectedPay = &incomes[0].date, incomes[0].income
-	cycleStart := st.incomeCycleStart()
-	cycleIncomes, cycleIncomeScheduleKnown := forecastCyclePaydays(st, cycleStart, payoff)
+	cycleIncomes, cycleIncomeScheduleKnown := forecastCyclePaydays(st, st.cycleStart, payoff)
 	// Funding boundaries and the forecast horizon keep scheduled occurrences
 	// even when an early posted claim removes them from the future cash timeline.
 	boundaryIncomes := cycleIncomes[sort.Search(len(cycleIncomes), func(i int) bool {
 		return cycleIncomes[i].date >= today
 	}):]
-	cycle, following := cycleScopes(cycleDay, payoffDay, today, st.s.CycleReset, cycleIncomes, cycleIncomeScheduleKnown)
+	cycle, following := cycleScopes(cycleDay, payoffDay, st.cycleStart, st.s.CycleReset, cycleIncomes, cycleIncomeScheduleKnown)
 	st.s.CycleStart, st.s.CycleEnd = cycle.start, cycle.end
 	if cycle.known {
 		st.s.CycleFundingPayday = &cycle.payday
@@ -57,10 +56,13 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 
 	// The payment period owns the ledger. An unlinked bill from an earlier
 	// period is outside its scope, not an unpaid obligation to carry forward.
-	start, accountStarts := obligationStart(st, st.s.PaymentPeriodStart)
+	nextIncomeDate := nextPayoff
 	horizon := max(nextPayoff, st.s.NextCycleEnd)
 	if len(boundaryIncomes) > 1 {
-		horizon = max(horizon, boundaryIncomes[1].date)
+		// Keep the second scheduled funding boundary even when the first
+		// paycheck posts early and drops out of the future-only cash timeline.
+		nextIncomeDate = boundaryIncomes[1].date
+		horizon = max(horizon, nextIncomeDate)
 		for _, income := range boundaryIncomes[2:] {
 			if income.date > horizon {
 				// Include the bills owned by the final included paycheck, but
@@ -70,17 +72,11 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 			}
 		}
 	}
-	buildObligations(st.s, model, settings, st.selected, st.ctx, st.claims, start, horizon, accountStarts)
+	buildObligations(st.s, model, settings, st.selected, st.ctx, st.claims, st.s.PaymentPeriodStart, horizon)
 	flagPossibleHoldOverlap(st)
 	st.s.PrePaydayBills, st.s.PaydayBills = splitObligations(st.s, payoff)
 	st.s.StatementReserve = buildStatements(st, payoff)
 
-	nextIncomeDate := nextPayoff
-	if len(boundaryIncomes) > 1 {
-		// Keep the second scheduled funding boundary even when the first
-		// paycheck posts early and drops out of the future-only cash timeline.
-		nextIncomeDate = boundaryIncomes[1].date
-	}
 	payoffs := []string{payoff}
 	for date := nextPayoff; date <= horizon; date = nextClosingAfter(payoffDay, date) {
 		payoffs = append(payoffs, date)
@@ -140,7 +136,7 @@ func splitObligations(s *types.SafeSpendingSummary, payday string) (*float64, *f
 	if preExact {
 		before = money(pre)
 	}
-	if payday != "" && paydayExact {
+	if paydayExact {
 		on = money(onPayday)
 	}
 	return before, on
