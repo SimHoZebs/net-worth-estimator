@@ -16,13 +16,19 @@ const defaultClosingDay = 19
 // BuildAtCut forecasts from one factual cut, with independent reset, income
 // and card payoff dates.
 func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSettings, factualCut int64) types.SafeSpendingSummary {
+	return BuildAtCutWithTransactionCategories(model, settings, factualCut, nil)
+}
+
+// BuildAtCutWithTransactionCategories adds the editable category sidecar as
+// receipt evidence without changing the canonical financial model.
+func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *types.SafeSpendingSettings, factualCut int64, categories map[string]types.TransactionCategory) types.SafeSpendingSummary {
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
 	}
 	if model == nil {
 		model = &types.FinancialModel{}
 	}
-	st := cashEvidence(model, settings, factualCut)
+	st := cashEvidenceWithCategories(model, settings, factualCut, categories)
 	today := st.s.CashAsOf
 	cycleDay := calendarDay(settings.CycleStartDay, types.DefaultSafeSpendingCycleStartDay)
 	st.s.CycleReset = nextClosingAfter(cycleDay, today)

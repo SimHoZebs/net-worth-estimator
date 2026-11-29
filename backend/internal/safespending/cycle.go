@@ -41,9 +41,10 @@ func fundingDate(incomes []paydayForecast, incomeScheduleKnown bool, payoff stri
 
 // computeCycleBudget derives the paycheck-funded amounts from the dated bill
 // ledger, the statement payoff due on the configured payoff date, and the
-// scheduled income on the funding payday. Settled cycle paychecks are removed
-// from observed cash before earlier deficits are applied, so they can offset
-// commitments without their surplus raising the cushion. The following
+// scheduled income on the funding payday. Settled cycle paychecks, active-cycle
+// posted income, and uniquely verified pending income already embedded in
+// available cash are removed before earlier deficits are applied, so they can
+// offset commitments without their surplus raising the cushion. The following
 // cycle's funding receipt is also removed because that budget adds it back.
 // An unknown income, bill, or payoff leaves the dependent total unknown.
 func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []statementPayoff, carriedDebt, outsideHorizonDebt *float64, nextIncomeDate string, scope, following cycleBudgetScope) {
@@ -71,6 +72,7 @@ func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []
 		}
 	}
 	received, receiptsKnown := 0.0, true
+	accountedReceipts := map[string]bool{}
 	for _, income := range cycleIncomes {
 		switch {
 		case income.date == scope.payday:
@@ -80,9 +82,17 @@ func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []
 		}
 		if income.date <= scope.payday || (following.known && income.date == following.payday) {
 			received += income.received
+			for id := range income.receivedTransactions {
+				accountedReceipts[id] = true
+			}
 			receiptsKnown = receiptsKnown && !income.receiptUnknown
 		}
 	}
+	// Active-cycle posted income is already in cash even without a claim, and
+	// a pending credit can be embedded in available cash. Exact scheduled
+	// receipts above remain the single deduction for the same transaction.
+	received += st.additionalCycleIncome(accountedReceipts)
+	receiptsKnown = receiptsKnown && !st.cycleIncomeUnknown
 	if !scope.known {
 		cycle.at(scope.payday).incomeUnknown = true
 	}
@@ -111,9 +121,10 @@ func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []
 	if st.s.IncomeFunded != nil {
 		st.s.SavingsAllowance = money(*st.s.IncomeFunded - st.settings.SavingsTarget)
 	}
-	// FundingRoom starts with observed cash after removing paychecks already
-	// represented in this cycle's income ledger. Earlier income can offset an
-	// earlier deficit, but a positive earlier flow cannot lift the cushion.
+	// FundingRoom starts with observed cash after removing receipts already
+	// represented in this cycle's income ledger or available checkpoint. Earlier
+	// income can offset an earlier deficit, but a positive earlier flow cannot
+	// lift the cushion.
 	// When an earlier flow is unknown its deficit is not invented: the cushion
 	// stays at adjusted observed cash, leaving FundingRoom an upper bound rather
 	// than a verified shortfall. Missing cash leaves the cushion unknown without

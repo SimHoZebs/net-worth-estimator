@@ -13,6 +13,97 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *testing.T) {
+	scoped := openAPIStore(t)
+	now := time.Now().UTC()
+	today := now.Format("2006-01-02")
+	fundingDate := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	amount := func(value string) types.TransactionAmountResolution {
+		return types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": value}, Inputs: map[string]types.AmountInputBinding{}}
+	}
+	if _, err := scoped.CreateSchedule(types.Schedule{
+		ID: "funding", Name: "Selected funding schedule", Destinations: []string{"checking"},
+		Amount: amount("7458.34"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: fundingDate, Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scoped.CreateSchedule(types.Schedule{
+		ID: "commitments", Name: "Cycle commitments", SourceAccountID: ptr("checking"),
+		Amount: amount("5845.45"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: today, EndDate: &today, Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	available := 7768.96
+	occurredAt := now.Add(-2 * time.Hour).Unix()
+	historicalAt := now.AddDate(0, 0, -45).Unix()
+	if _, err := scoped.ApplySync([]store.SyncCheckpoint{{
+		AccountID: "checking", Balance: 345.33, AvailableBalance: &available,
+		ObservedAt: now.Add(-time.Hour).Unix(), Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN,
+	}}, []store.BankDirective{
+		{Upsert: &store.BankUpsert{
+			Transaction: types.Transaction{
+				Name: "Unrelated bank descriptor", Source: store.SourceBankSync, Destinations: []string{"checking"},
+				Amount: amount("7423.63"), TransactionTime: occurredAt, Enabled: false, Pending: true,
+			},
+			Keys: []store.BankKey{{Provider: store.ProviderSimpleFIN, AccountID: "bridge-checking", TransactionID: "pending-income"}},
+			Facts: &types.TransactionFacts{
+				Description: "Unrelated bank descriptor", Amount: "7423.63", Currency: "USD", PostedTime: occurredAt,
+				Metadata: map[string]string{"category": "PAYROLL"},
+			},
+		}},
+		{Upsert: &store.BankUpsert{
+			Transaction: types.Transaction{
+				Name: "Prior payroll", Source: store.SourceBankSync, Destinations: []string{"checking"},
+				Amount: amount("500"), TransactionTime: historicalAt, PostedTime: historicalAt, Enabled: true,
+			},
+			Keys: []store.BankKey{{Provider: store.ProviderSimpleFIN, AccountID: "bridge-checking", TransactionID: "historical-income"}},
+			Facts: &types.TransactionFacts{
+				Description: "Prior payroll", Amount: "500", Currency: "USD", PostedTime: historicalAt,
+				Metadata: map[string]string{"category": "PAYROLL"},
+			},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cycleStartDay := now.Day() + 1
+	if cycleStartDay > 31 {
+		cycleStartDay = 31
+	}
+	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{
+		CycleStartDay: cycleStartDay, PaydayDay: 1, SpendingAccountIDs: []string{"checking"},
+		IncomeScheduleIDs: []string{"funding"}, TransactionIDs: []string{"commitments"}, AccountIDs: []string{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	response := doRowRequest(t, New(scoped, Config{}), http.MethodGet, "/v1/safe-spending-summary", "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("summary status = %d, body %s", response.Code, response.Body.String())
+	}
+	var got types.SafeSpendingSummary
+	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.CheckingAvailable == nil || *got.CheckingAvailable != available ||
+		got.IncomeFunded == nil || *got.IncomeFunded != 1612.89 ||
+		got.FundingRoom == nil || *got.FundingRoom != 1958.22 ||
+		got.NextCycleCarryover == nil || *got.NextCycleCarryover != 1958.22 {
+		value := func(v *float64) any {
+			if v == nil {
+				return nil
+			}
+			return *v
+		}
+		t.Fatalf("embedded income summary: checking=%v incomeFunded=%v fundingRoom=%v carryover=%v full=%+v",
+			value(got.CheckingAvailable), value(got.IncomeFunded), value(got.FundingRoom), value(got.NextCycleCarryover), got)
+	}
+}
+
 func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 	db, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "summary-shared.db"))
 	if err != nil {

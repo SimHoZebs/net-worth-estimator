@@ -142,6 +142,17 @@ amounts describe that cycle:
   commitments. A posted paycheck linked to a selected income schedule still
   appears in checking. Deposits linked to earlier paychecks in the active
   cycle or to either displayed funding payday do not increase the cushion.
+  An active-cycle bank credit with current sidecar category `INCOME` and one
+  selected destination is excluded once. A posted receipt uses its resolved
+  amount whether or not it has a claim. A pending receipt qualifies only when
+  its account uses the available basis, the checkpoint follows its occurred
+  instant, and its unique positive available-minus-posted gap matches the
+  credit to the cent. Exact scheduled receipts are not deducted twice. The
+  checking total stays unchanged, later settlement does not apply an embedded
+  credit again, and historical out-of-cycle rows, refunds, transfers, ambiguous,
+  or non-exact pending matches do not qualify. This cushion evidence does not
+  infer which scheduled occurrence an unclaimed credit replaces in the dated
+  cash timeline.
 - **After savings goal** deducts the savings target from the paycheck-funded
   amount, not from existing cash. The projected extra cash saved is a change
   to the cash cushion, not to net worth.

@@ -43,24 +43,32 @@ func recordedByCut(t types.Transaction, cut int64) bool {
 // helpers below advance it through checkpoint selection, confirmed-fact application,
 // baseline derivation and the final availability gate.
 type cutState struct {
-	s              *types.SafeSpendingSummary
-	model          *types.FinancialModel
-	settings       *types.SafeSpendingSettings
-	latest         map[string]types.Checkpoint
-	selected       map[string]bool
-	balances       map[string]float64
-	basis          map[string]types.DisplayBasis
-	transactions   []types.Transaction
-	ctx            *amounts
-	claims         claimStateResult
-	cut            int64
-	knownAvailable bool
+	s                   *types.SafeSpendingSummary
+	model               *types.FinancialModel
+	settings            *types.SafeSpendingSettings
+	latest              map[string]types.Checkpoint
+	selected            map[string]bool
+	balances            map[string]float64
+	basis               map[string]types.DisplayBasis
+	transactions        []types.Transaction
+	ctx                 *amounts
+	claims              claimStateResult
+	categories          map[string]types.TransactionCategory
+	cycleIncome         []incomeReceipt
+	cycleIncomeUnknown  bool
+	embeddedSettlements map[string][]incomeReceipt
+	cut                 int64
+	knownAvailable      bool
 }
 
 func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) *cutState {
+	return cashEvidenceWithCategories(model, settings, cut, nil)
+}
+
+func cashEvidenceWithCategories(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64, categories map[string]types.TransactionCategory) *cutState {
 	day := domain.FormatIsoDate(time.Unix(cut, 0))
 	s := types.SafeSpendingSummary{CashAsOf: day, Status: "available", Reasons: []string{}, Baselines: []types.SafeSpendingBaseline{}, Bills: []types.SafeSpendingBill{}, Statements: []types.SafeSpendingStatement{}}
-	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, basis: map[string]types.DisplayBasis{}, cut: cut}
+	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, basis: map[string]types.DisplayBasis{}, categories: categories, cut: cut}
 	st.claims = claimState(model, cut)
 	st.applyConfirmedFacts()
 	st.deriveBaselines()
@@ -110,6 +118,8 @@ func (st *cutState) applyConfirmedFacts() {
 	})
 	// Recorded amounts resolve against observed facts only, never schedule application.
 	st.ctx = newAmounts(st.model, st.balances)
+	cycleStart := st.incomeCycleStart()
+	settlementCandidates := map[string][]incomeReceipt{}
 	invalidate := func(tx types.Transaction, instant int64, cause string) {
 		for _, account := range st.model.Accounts {
 			id := account.ID
@@ -133,8 +143,13 @@ func (st *cutState) applyConfirmedFacts() {
 		if len(tx.Destinations) > 1 {
 			invalidate(tx, instant, ReasonPostedRoutingUnknown)
 		}
+		incomeCandidate := st.incomeRoute(tx, cycleStart) && st.categorizedIncome(tx)
 		amount, err := st.ctx.resolveFact(tx)
 		if err != nil {
+			if incomeCandidate {
+				st.cycleIncomeUnknown = true
+				reason(&st.s.Reasons, ReasonIncomeUnavailable)
+			}
 			st.ctx.invalidateRecorded(tx)
 			invalidate(tx, instant, ReasonPostedAmountUnavailable)
 			continue
@@ -143,6 +158,17 @@ func (st *cutState) applyConfirmedFacts() {
 		if len(tx.Destinations) > 1 {
 			continue
 		}
+		if incomeCandidate && amount >= 0 {
+			receipt := incomeReceipt{transaction: tx, amount: amount}
+			st.cycleIncome = append(st.cycleIncome, receipt)
+			if st.postedSettlementEmbedded(tx, amount) {
+				accountID := tx.Destinations[0]
+				settlementCandidates[accountID] = append(settlementCandidates[accountID], receipt)
+			}
+		}
+		// Keep normal posted replay: later amount providers may depend on the
+		// applied posted balance. A proven stale-checkpoint embedding is removed
+		// once when the available basis is derived below.
 		for _, account := range st.model.Accounts {
 			id := account.ID
 			cp, ok := st.latest[id]
@@ -161,6 +187,8 @@ func (st *cutState) applyConfirmedFacts() {
 			}
 		}
 	}
+	st.embeddedSettlements = settlementCandidates
+	st.cycleIncome = append(st.cycleIncome, st.findPendingEmbeddedIncome(cycleStart, settlementCandidates)...)
 }
 
 // deriveBaselines records the observed cash per selected account and decides
@@ -190,6 +218,16 @@ func (st *cutState) deriveBaselines() {
 			accountCash := st.balances[a.ID]
 			if basis == types.DisplayBasisAvailable {
 				accountCash += *cp.AvailableBalance - cp.Balance
+				// Normal replay applied a settlement after this checkpoint. If
+				// its exact amount already explains the available gap, remove
+				// that duplicate while preserving the raw baseline evidence.
+				switch matches := st.embeddedSettlements[a.ID]; len(matches) {
+				case 1:
+					accountCash -= matches[0].amount
+				case 0:
+				default:
+					reason(&b.Reasons, ReasonIncomeUnavailable)
+				}
 			}
 			available += accountCash
 			holds, exactHolds := 0.0, true

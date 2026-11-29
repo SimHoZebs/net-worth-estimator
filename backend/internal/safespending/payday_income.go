@@ -62,10 +62,11 @@ func incomeRules(st *cutState, model *types.FinancialModel, settings *types.Safe
 }
 
 type paydayForecast struct {
-	date           string
-	income         *float64
-	received       float64
-	receiptUnknown bool
+	date                 string
+	income               *float64
+	received             float64
+	receivedTransactions map[string]bool
+	receiptUnknown       bool
 }
 
 // forecastPaydays is the future-only cash-timeline input. A posted claim has
@@ -100,6 +101,10 @@ func forecastIncome(st *cutState, windowStart, today, payoff string, includeSett
 				if amount, ok := recordedIncomeAmount(st, *st.claims.byClaim[claim]); ok {
 					total += amount
 					item.received += amount
+					if item.receivedTransactions == nil {
+						item.receivedTransactions = map[string]bool{}
+					}
+					item.receivedTransactions[st.claims.byClaim[claim].ID] = true
 				} else {
 					known = false
 					item.receiptUnknown = true
