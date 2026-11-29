@@ -101,7 +101,7 @@ The product must make these concepts understandable without specialist documenta
 | **Financial independence**  | A configurable goal check combining a minimum-net-worth gate, configured annual-expense coverage, selected funding sources, a withdrawal policy, explicitly selected continuing transactions, a principal policy, and required confidence. Continuing transactions are user-selected and never inferred from labels, categories, identity, or rates. |
 | **Evidence analysis**       | An independent inference from transaction-derived external inflows, such as an estimate of transaction-derived net pay. It does not independently verify bank provenance.                                                                                                                                                                              |
 | **Comparison**              | A descriptive snapshot of selected measures. It does not store or restore another saved model.                                                                                                                                                                                                                                                 |
-| **Household safe spending** | Optional near-term context about cash, commitments, replenishment, and conservative room to spend. It is separate from longer-term structural constraints unless an explicit product rule combines them.                                                                                                                                       |
+| **Household safe spending** | Near-term context about cash, commitments, replenishment, and conservative room to spend, available when saved state supports it. It is separate from longer-term structural constraints unless an explicit product rule combines them.                                                                                                                                       |
 
 ## 5. Required product knowledge
 
@@ -378,10 +378,10 @@ The product is not intended to become:
 - a bank-connection management console;
 - a tax or legal advice product;
 - an automated investment or trading system;
-- a collaborative advisor or client platform;
+- a professional advisor or client workspace beyond household group sharing;
+- a specialist-facing calculation laboratory that exposes internal model machinery;
 - a multi-household or institutional portfolio manager;
-- a multi-currency reporting platform;
-- a specialist calculation laboratory; or
+- a multi-currency reporting platform; or
 - a place where multiple alternative models are silently stored and restored.
 
 The product should keep authoritative financial data separate from what-if scenarios and should not expose internal calculation machinery as the primary experience.
@@ -407,15 +407,16 @@ Feature count is not a product goal. Trustworthy understanding and deliberate ac
 
 ## 12. Open product decisions
 
-The product does not settle the following questions:
+The product does not settle the following questions. An open question does not
+authorize removing a shipped capability; it requires an explicit decision.
 
 - Is this primarily a personal planning tool, or should it support a less technical self-service audience?
 - Should model and source onboarding be part of the product experience?
 - Which goal check or diagnosis should receive primary emphasis when several are configured?
 - What rule, if any, should combine near-term safe spending constraints and longer-term structural constraints?
+- Should household safe spending become a reusable household concept or remain a personal extension?
 - How much record-level evidence should be available for transaction-derived inference?
 - How many what-if scenarios should persist, and should comparisons ever become durable records?
-- Should household safe spending become a reusable household concept or remain a personal extension?
 - Which approximation labels are acceptable for debt payoff and other derived dates?
 - What level of scenario detail is useful without overwhelming the user?
 - What future audiences, currencies, household structures, or privacy requirements should shape the product?

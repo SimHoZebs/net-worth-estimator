@@ -4,7 +4,7 @@
 
 **Coverage:** Open records after removing completed work packages, plus one export-only proposed benchmark task (PERF-01). Completed packages were removed on 2026-11-05.
 
-This is a planning export, not an implementation status report. The group-sharing task descriptions below reflect the shipped decisions in [the authorization contract](../docs/authorization.md) rather than only the older master backlog draft.
+This is a planning export, not an implementation status report. Authorization decisions follow [the authorization contract](../docs/authorization.md).
 
 ## Index
 
@@ -15,9 +15,6 @@ This is a planning export, not an implementation status report. The group-sharin
 ### Integrations
 - [INT-02 — Implement Gmail read-only connection](./INT-02.md) (Backlog)
 - [INT-04 — Match email receipt evidence to existing transactions](./INT-04.md) (Backlog)
-
-### Groups & sharing
-- [GRP-01 — Add group admission policy: friends-only or invite-link](./GRP-01.md) (Backlog)
 
 ### Quality & delivery
 - [QA-02 — Add multi-user security and concurrency test coverage](./QA-02.md) (Backlog)
@@ -118,31 +115,6 @@ Gmail is the first provider; review provider verification/privacy requirements b
 #### Implementation notes and boundaries
 
 Use existing private receipt attachments; do not assume bank coverage is complete.
-
-**Scope:** Planning / not implemented in this export. Do not infer completed code from these checklists.
-
----
-
-### GRP-01 — Add group admission policy: friends-only or invite-link
-
-**Status:** Backlog  
-**Area:** Groups & sharing  
-**Source:** [https://app.notion.com/p/40bee37bd02881e89007c673c2e1b0a3](https://app.notion.com/p/40bee37bd02881e89007c673c2e1b0a3)  
-**Depends on:** SOC-01 (complete)
-
-**User story:** As an administrator, I want friends-only or link-enabled group admission.
-
-#### Acceptance criteria
-
-- [ ] Support friends-only and anyone-with-valid-invite-link modes.
-- [ ] Check policy at invite acceptance.
-- [ ] Preserve expiry, use-count and revocation constraints.
-- [ ] Switching mode does not expel existing members.
-- [ ] Test blocked contacts and stale links.
-
-#### Implementation notes and boundaries
-
-Extend existing group/invite implementation rather than create another subsystem.
 
 **Scope:** Planning / not implemented in this export. Do not infer completed code from these checklists.
 

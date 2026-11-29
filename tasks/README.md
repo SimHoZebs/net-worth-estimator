@@ -33,6 +33,5 @@ unbenchmarked invalidation rewrite.
 
 - Branding: `BRD-01.md`, `BRD-02.md`
 - Integrations: `INT-02.md`, `INT-04.md`
-- Groups & sharing: `GRP-01.md`
 - Quality & delivery: `QA-02.md`
 - Architecture validation (proposed, not in Notion): `PERF-01.md`
