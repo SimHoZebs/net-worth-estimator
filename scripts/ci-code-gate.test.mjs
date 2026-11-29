@@ -86,7 +86,7 @@ test("documentation is prose plus diagram assets under docs only", () => {
     "README.md",
     "AGENTS.md",
     "docs/release-gates.md",
-    "audit-findings/001-muted-token.md",
+    "TECHNICAL_OVERVIEW.md",
     "docs/diagrams/architecture-overview.mmd",
     "docs/diagrams/architecture-overview.svg",
     "docs/primitives.html",
