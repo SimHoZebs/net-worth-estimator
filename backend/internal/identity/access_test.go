@@ -13,26 +13,15 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
-func openFinancialStore(t *testing.T) *sqlite.SQLiteStore {
-	t.Helper()
-	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "financial.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	const issuer, subject = "https://identity.test", "financial-test-user"
-	scoped, err := database.EnsureUser(subject, issuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return scoped
-}
-
 func TestResourceCapabilitiesDriveAPIReadOnlyStatus(t *testing.T) {
 	p := newIDP(t)
 	p.subject = "new-user-with-no-grant"
 	s := newService(t, p, filepath.Join(t.TempDir(), "sessions.db"))
-	database := openFinancialStore(t)
+	database, err := sqlite.Open(filepath.Join(t.TempDir(), "financial.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
 	server := httptest.NewServer(s.Wrap(api.New(database, api.Config{CanWrite: CanWrite})))
 	defer server.Close()
 	client := testClient(t)

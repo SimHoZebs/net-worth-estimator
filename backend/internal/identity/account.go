@@ -26,6 +26,7 @@ func (s *Service) currentGrant(r *http.Request) (store.Grant, string, error) {
 
 func (s *Service) revoked(w http.ResponseWriter, r *http.Request, g store.Grant) {
 	_ = s.store.DeleteGrant(g.ID, s.config.Issuer)
+	_ = s.store.RemoveGroupMemberships(s.config.Issuer, g.Subject)
 	_ = s.sessions.Destroy(r.Context())
 	failure(w, 401, "The account is no longer active. Start sign-in again.")
 }

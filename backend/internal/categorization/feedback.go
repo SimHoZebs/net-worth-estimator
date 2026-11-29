@@ -17,7 +17,7 @@ import (
 const CategoryFeedbackRunID = "category-feedback"
 
 // journalStore is the scoped journal read the feedback source pages
-// through. store.CategoryStore implements it; the source keeps the narrow seam so
+// through. store.Store implements it; the source keeps the narrow seam so
 // Page stays testable without a database.
 type journalStore interface {
 	ListCategoryFeedback(after string, limit int) ([]types.CategoryFeedback, error)

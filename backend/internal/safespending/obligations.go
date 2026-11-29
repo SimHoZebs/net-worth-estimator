@@ -127,17 +127,38 @@ func (a *amounts) record(tx types.Transaction, value float64) {
 	}
 }
 
-// Expand selected schedules into the inclusive near-term date window. Claims
-// enrich the same occurrence identity even when a payment posts for a different
-// amount. An occurrence due before the window is not an unpaid near-term
-// commitment: a missing link is not proof of payment either way.
-func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool, ctx *amounts, claims claimStateResult, start, end string) *float64 {
+// Expand selected schedules first so claims enrich the same occurrence identity
+// even when a payment posts outside the period or for a different amount.
+func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool, ctx *amounts, claims claimStateResult, start, end string, accountStarts map[string]string) *float64 {
+	// A posted settlement that happens inside the current payment window bars
+	// its exact occurrence even when that occurrence came due in an earlier
+	// period. Keeping the row prevents a payment the bar already knows about
+	// from resurfacing as an unpaid bill. An unlinked older occurrence has no
+	// such evidence and stays outside the forecast: its missing link says
+	// nothing about whether the bill was paid.
+	barred := map[types.TransactionClaim]bool{}
+	for claim, tx := range claims.byClaim {
+		if tx.Pending {
+			continue
+		}
+		day := postingDay(*tx)
+		if day >= s.PaymentPeriodStart && day <= s.PayoffDate && claim.OccurrenceDate < s.PaymentPeriodStart {
+			barred[claim] = true
+		}
+	}
+	occurrenceStart := start
+	for claim := range barred {
+		occurrenceStart = min(occurrenceStart, claim.OccurrenceDate)
+	}
 	schedules := effectiveBills(model.Schedules, selected, settings.TransactionIDs)
 	total := 0.0
 	exact := true
-	for date, occurrences := range domain.ResolveOccurrences(schedules, nil, start, end, true).ByDate {
+	for date, occurrences := range domain.ResolveOccurrences(schedules, nil, occurrenceStart, end, true).ByDate {
 		for _, o := range occurrences {
 			claim := types.TransactionClaim{ScheduleID: o.Rule.ID, OccurrenceDate: date}
+			if earliest := accountStarts[*o.Rule.SourceAccountID]; earliest != "" && date < earliest && !barred[claim] {
+				continue
+			}
 			row, cause := billEvidence(o, date, claims.byClaim[claim], selected, ctx)
 			if cause != "" {
 				reason(&s.Reasons, cause)
@@ -178,7 +199,7 @@ func billEvidence(o domain.DatedTransactionOccurrence, date string, claim *types
 	row := &types.SafeSpendingBill{ID: "schedule:" + rule.ID + ":" + date, ScheduleID: &rule.ID, Date: date, Name: rule.Name, AccountID: *rule.SourceAccountID, Status: "unpaid"}
 	// A pending transaction may claim an occurrence without sharing its route.
 	// Only a hold on the same cash movement can stand in for the bill in the
-	// near-term ledger. The cash baseline independently checks whether it covers that hold.
+	// forecast. The cash baseline independently checks whether it covers that hold.
 	if claim != nil && (!claim.Pending || pendingBillRouteMatches(rule, claim)) {
 		row.TransactionID = &claim.ID
 		if !claim.Pending {
@@ -243,8 +264,8 @@ func pendingBillRouteMatches(rule *types.Schedule, hold *types.Transaction) bool
 }
 
 // flagPossibleHoldOverlap warns about a plausible hold without converting it
-// into a claim or dropping the scheduled bill from the near-term ledger.
-func flagPossibleHoldOverlap(st *cutState, end string) {
+// into a claim or dropping the scheduled payment from the forecast.
+func flagPossibleHoldOverlap(st *cutState) {
 	rules := map[string]*types.Schedule{}
 	for i := range st.model.Schedules {
 		rule := &st.model.Schedules[i]
@@ -265,7 +286,7 @@ func flagPossibleHoldOverlap(st *cutState, end string) {
 		}
 		heldOn := domain.MustParseIsoDate(transactionDay(tx))
 		for _, bill := range st.s.Bills {
-			if bill.Date > end || bill.Status != "unpaid" || bill.AccountID != *tx.SourceAccountID ||
+			if bill.Date > st.s.PayoffDate || bill.Status != "unpaid" || bill.AccountID != *tx.SourceAccountID ||
 				bill.ScheduleID == nil || bill.Amount == nil || *bill.Amount != *amount {
 				continue
 			}
@@ -292,12 +313,4 @@ func (a *amounts) holdAmount(tx types.Transaction) *float64 {
 		return nil
 	}
 	return money(amount)
-}
-
-func addPaymentAmount(total *float64, known *bool, amount *float64) {
-	if amount == nil || *amount < 0 {
-		*known = false
-		return
-	}
-	*total += *amount
 }

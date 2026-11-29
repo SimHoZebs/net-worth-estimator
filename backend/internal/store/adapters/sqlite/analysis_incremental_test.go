@@ -27,9 +27,9 @@ func TestAnalysisDirtyTracksSyncChanges(t *testing.T) {
 	if got := dirtyByID(t, s, 0); len(got) != 0 {
 		t.Fatalf("fresh dirty = %v, want empty", got)
 	}
-	applyDirectives(t, s, []store.BankDirective{
-		bankUpsertDirective(bankSeedTransaction("Corner Store", "checking", "42.10", false), store.ProviderSimpleFIN, "bridge-checking", "post1"),
-		{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE", Amount: "42.10", Currency: "USD", PostedTime: 1785628800}}},
+	applyDirectives(t, s, []BankDirective{
+		bankUpsertDirective(bankSeedTransaction("Corner Store", "checking", "42.10", false), ProviderSimpleFIN, "bridge-checking", "post1"),
+		{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE", Amount: "42.10", Currency: "USD", PostedTime: 1785628800}}},
 	})
 	rows, err := s.LoadBankTransactions()
 	if err != nil || len(rows) != 1 {
@@ -45,15 +45,15 @@ func TestAnalysisDirtyTracksSyncChanges(t *testing.T) {
 		t.Fatalf("added revision = %d, want positive", rev)
 	}
 	// Identical re-observe writes no row change, so no new dirty revision.
-	applyDirectives(t, s, []store.BankDirective{
-		{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE", Amount: "42.10", Currency: "USD", PostedTime: 1785628800}}},
+	applyDirectives(t, s, []BankDirective{
+		{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE", Amount: "42.10", Currency: "USD", PostedTime: 1785628800}}},
 	})
 	if got := dirtyByID(t, s, rev); len(got) != 0 {
 		t.Fatalf("identical observe dirtied %+v", got)
 	}
 	// Amount correction records distinctly from other fact edits.
-	applyDirectives(t, s, []store.BankDirective{
-		{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE", Amount: "43.00", Currency: "USD", PostedTime: 1785628800}}},
+	applyDirectives(t, s, []BankDirective{
+		{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE", Amount: "43.00", Currency: "USD", PostedTime: 1785628800}}},
 	})
 	dirty = dirtyByID(t, s, rev)
 	if dirty[id].Kind != "amount-corrected" {
@@ -61,8 +61,8 @@ func TestAnalysisDirtyTracksSyncChanges(t *testing.T) {
 	}
 	rev = dirty[id].Revision
 	// Non-amount fact edit records separately.
-	applyDirectives(t, s, []store.BankDirective{
-		{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE RENAMED", Amount: "43.00", Currency: "USD", PostedTime: 1785628800}}},
+	applyDirectives(t, s, []BankDirective{
+		{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE RENAMED", Amount: "43.00", Currency: "USD", PostedTime: 1785628800}}},
 	})
 	dirty = dirtyByID(t, s, rev)
 	if dirty[id].Kind != "facts-changed" {
@@ -74,14 +74,14 @@ func TestAnalysisDirtyTracksSyncChanges(t *testing.T) {
 	pending := settled
 	pending.Pending = true
 	pending.Enabled = false
-	applyDirectives(t, s, []store.BankDirective{{Upsert: &store.BankUpsert{Transaction: pending, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "post1")}}})
+	applyDirectives(t, s, []BankDirective{{Upsert: &BankUpsert{Transaction: pending, Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "post1")}}})
 	dirty = dirtyByID(t, s, rev)
 	if dirty[id].Kind != "pending-flipped" {
 		t.Fatalf("pending dirty = %+v", dirty)
 	}
 	rev = dirty[id].Revision
 	// Void flip records distinctly.
-	if got := applyDirectives(t, s, []store.BankDirective{{Void: id}}); got.PendingDeleted != 1 {
+	if got := applyDirectives(t, s, []BankDirective{{Void: id}}); got.PendingDeleted != 1 {
 		t.Fatalf("void = %+v", got)
 	}
 	dirty = dirtyByID(t, s, rev)
@@ -110,11 +110,11 @@ func TestAnalysisDirtySurvivesRestart(t *testing.T) {
 		d.Close()
 		t.Fatal(err)
 	}
-	scoped := s
+	scoped := s.(*sqliteStore)
 	seedAccount(t, scoped, "checking")
-	applyDirectives(t, scoped, []store.BankDirective{
-		bankUpsertDirective(bankSeedTransaction("Corner Store", "checking", "42.10", false), store.ProviderSimpleFIN, "bridge-checking", "post1"),
-		{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE", Amount: "42.10", Currency: "USD"}}},
+	applyDirectives(t, scoped, []BankDirective{
+		bankUpsertDirective(bankSeedTransaction("Corner Store", "checking", "42.10", false), ProviderSimpleFIN, "bridge-checking", "post1"),
+		{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "post1"), Facts: types.TransactionFacts{Description: "CORNER STORE", Amount: "42.10", Currency: "USD"}}},
 	})
 	before := dirtyByID(t, scoped, 0)
 	if len(before) != 1 {

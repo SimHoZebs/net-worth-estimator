@@ -47,6 +47,10 @@ changes an assignment to member, viewer, or none. Revocation takes effect on the
 next request, including across API processes. Already admitted streams can finish.
 The policy database belongs to the application and needs its own safe backup.
 
+Sharing, exclusions, and current social-group membership are transactional
+authorization rules that stay beside the data they protect across releases.
+They do not grant access to another user's full workspace.
+
 ## Data isolation
 
 `NET_WORTH_ESTIMATOR_DB` names one shared application database. `users`
@@ -75,6 +79,14 @@ publishes reviewed rows into the provisioned guest user. It
 removes private projection history, Bridge links, sync timestamps, and the source
 filesystem path from the copy. Later private edits do not change the published guest data.
 Replacing that data requires another explicit publication.
+
+## Friend relationships
+
+Accepted friendships live in the `friendships` table, keyed by stable
+issuer/subject user IDs in both directions. The table is inert data: there
+is no friends handler, friend discovery, or friend read, and no
+friend-request lifecycle (send, accept, decline, remove). Friendship
+never grants financial data access.
 
 ## Browser isolation
 
@@ -128,13 +140,210 @@ for the provisioned guest; see
 
 ## Scope limits
 
-The resource boundary is the whole user. Accounts, transactions, rules,
-checkpoints, evaluations, receipts, and projections stay inside one user's
-scope; no route serves another user's data. A user picker, an IAM management
-screen, and a collaborative advisor or client platform are non-goals. New
-action/resource policies belong in the application Casbin model. New resource
+The first resource boundary is the whole user. Transaction-level sharing
+(FND-02) grants explicitly named transactions to explicit audiences without
+widening that boundary: a shared read returns one owner-scoped transaction in
+the existing transaction shape only, never accounts, balances, models,
+secrets, or receipts. A user picker, an IAM management screen, and
+cross-user collaboration beyond explicit transaction grants remain out of
+scope. New action/resource policies belong in the application Casbin model. New resource
 visibility must also pass the API's resource-resolution and
 storage-isolation boundary.
+
+Explicit sharing rules:
+
+- Only the source owner may grant, exclude, or revoke their own transactions;
+  a group administrator cannot grant for another member.
+- Group-audience grants authorize only while both requester and source
+  owner hold current membership; removal denies immediately.
+- Explicit share and exclusion cannot coexist for one transaction plus one
+  audience; a user exclusion denies that person even through group
+  grants, a group exclusion denies its current members, and a wildcard
+  exclusion denies all current and future audiences.
+- Revocation deletes the grant; later reads deny unless another
+  independent valid grant survives. There is no positive auth cache.
+- Accepted copies are recipient-owned rows: independently editable, never
+  rewritten or erased by revocation. Delegated writes to another
+  member's original stay deferred.
+- Forged owner, transaction, account, and audience IDs fail closed as
+  not-found so shared data is not enumerable.
+
+## Group shared transaction feed (GRP-03)
+
+The per-group feed (`GET /v1/shared/groups/{groupId}/feed`) shows one
+member's authorized transactions in one group, each listed once with the
+source member's group display name and every path authorizing the viewer
+(group names plus direct share). A transaction belongs in the group feed when
+the viewer reaches it through the group (manual group grant or automatic
+policy) or through a direct share from one of the group's current
+members. Discovery reads the indexed references plus the explicit manual
+grants; `CheckSharedTransactionAccess` re-validates membership and policy
+version on every candidate with no index shortcut, so leaving or removal
+revokes source-original access immediately. Per-user,
+group, and wildcard exclusions deny the feed, the detail read, and the
+counts alike; pending transactions qualify exactly like posted ones. Date,
+member, and movement-direction filters narrow the authorized set for
+navigation only and never widen eligibility. Viewer-specific totals (one
+count per transaction, the rounded sum of fixed amounts, plus the pending and
+calculated-amount rows inside the count but outside the sum) derive from
+the same filtered set as the listing, so they always agree. Keyset pages
+walk the owner-then-transaction order with an opaque cursor. Saving a copy
+reuses the SOC-02 accept flow, yielding an independently editable
+recipient row; source edits by recipients stay deferred, and
+read-only-permission is not a separate representation.
+## Linked transactions (FND-04)
+
+A link binds one source-owner transaction to one recipient-owned private copy
+through immutable identities stored in `sharing_copies`. The copy stays
+an ordinary recipient-owned transaction; the link is its provenance, not a
+shared-transaction response DTO (reads still return the existing
+transaction shape only).
+
+Identities on one share link:
+
+- Source transaction ID: `sourceOwnerId` plus `sourceTransactionId`.
+- Link ID: `link_` plus 64 lowercase hex characters, derived as
+  `SHA-256("nwe-sharing-link/v1" || sourceOwnerId || sourceTransactionId ||
+  recipientUserId)` with `0x00` separators (`store.SharingLinkID`). One
+  link per source-plus-recipient triple: repeat accepts return the
+  existing recipient row instead of minting duplicates, so the link ID is
+  stable across revocation, re-grant, and retries. The
+  `link_` prefix keeps links out of the row-ID registry shared by
+  accounts, transactions, rules, and evaluations. A future scheme change must
+  use a new namespace.
+- Source revision: opaque hex content hash of the source transaction snapshot
+  observed at the authorized copy
+  (`store.SharingSourceRevision`). Compare revisions for staleness; never
+  parse them.
+- Recipient owner: `recipientUserId` plus `copyTransactionId`.
+- Sharing-grant identifiers: `grantAudienceType`, `grantAudienceId`, and
+  `grantReason` naming the concrete surviving grant (direct user grant,
+  or the first group grant in group-ID order where both parties hold
+  current membership).
+
+`CopySharedTransaction` records the link at accept time and is idempotent per
+triple. Copies are always owner-authored with no bank sync key, so
+accepting a share never manufactures a duplicate bank transaction.
+
+Dependents (SOC-02 recipient copies, consent audit) should
+key on `linkId` for idempotency and reference, compare `sourceRevision`
+for staleness, and re-check authorization at read time rather than
+caching link state.
+## Received-share inbox (FND-03)
+
+The inbox is the one place for transaction shares the viewer received.
+Entries derive from the ListSharedTransactions primitive on every list; inbox
+rows only record the viewer's own decision, read, and dismissed state and
+never authorize. Every preview re-checks current membership, exclusion,
+and revocation state, and revoked shares surface as canceled without
+transaction content. Sighting rows are not an auth cache: a row only
+records that a share was visible at one time so a later loss of
+authorization reads as canceled.
+
+Recipient rules:
+
+- Accepting saves one personal editable copy and records acceptance.
+  Retries never mint a second copy: an already-recorded acceptance
+  returns its item, and a copy saved through the shared-copies path
+  first is adopted.
+- Declining a directly shared transaction also withdraws the viewer's own
+  grant, so they leave the sender's sharing list; there is deliberately
+  no notification beyond the updated list. Declining a group-audience
+  share keeps the owner's grant and stays viewer-local.
+- A recorded acceptance never reverts; acceptance may follow a decline
+  while the share stays authorized.
+- A fresh grant after a decline re-opens the share as pending unread;
+  standing grants never reset a recorded decline.
+- Concurrent accepts converge on one copy: the loser removes its orphan.
+  Sequential retries never mint twice.
+- Dismissing hides an item without changing its decision; unhiding
+  restores it.
+- Unread state changes only through explicit mark-read/mark-unread.
+  Listing, viewing, and deciding never clear it.
+- Clearing the viewer's model resets their inbox state; currently shared
+  transactions re-sight as new on the next list.
+
+Inbox mutations stay idempotent under retry.
+
+SOC-02 HTTP contract (recipient scope, existing shapes only):
+
+- `POST /v1/shared/copies` accepts `{owner, transactionId, requestId}` and
+  returns the recipient-owned copy as `{"transaction": <transaction>}`. The copy is an
+  ordinary owner-authored row (`source: "user"`, never pending or void,
+  no bank sync key); repeat accepts return the existing row with its
+  edits intact. Recipient edits to the copy never reach the source, and
+  there is still no path that edits another member's original (405).
+
+## Social-operation audit and idempotency
+
+Every mutating consent and accept request carries a
+client-generated UUID request ID (`requestId` over HTTP on the grant,
+exclusion, and copy routes). The store records one outcome row per
+(actor, request ID): a retry returns the recorded outcome without
+re-executing, a key reused for a different action or target fails with
+`ErrSharingConflict` (HTTP 409, no session-discovery code), and failed
+attempts never consume the key. A source revision landing mid-accept
+fails explicitly and rolls the copy back; concurrent accepts resolve to
+the winner's copy. Committed mutations append one `sharing_audit` row
+each — consent kinds (`grant`, `revoke`, `exclude`, `unexclude`) with
+the request key in the detail payload, `copy-accepted` with the link
+and key — carrying
+actor, action, target identities, and time only, never transaction
+evidence. Retries and heals append none. There is no audit read route.
+Model replacement and scope clears drop the keys and user-touching
+audit rows the cleared user executed or owns, so a cleared scope
+restarts with an empty trace.
+## Automatic sharing policies
+
+Per-group automatic preferences (GRP-02) let each member opt their own
+transactions into group visibility without per-transaction grants. Absence of a
+preference row means off; administrators cannot set another member's
+preference. Enabling requires one or more owner-held accounts; an empty
+selection matches nothing. One transaction-date interval governs, with the
+start fixed at the setup day by default and an open end; both stay
+editable. Pending transactions qualify exactly like posted ones; void and
+deleted rows never authorize. Eligibility always derives from the
+transaction's current accounts and current transaction date, so owner edits,
+bank sync, and late imports reshape visibility without touching the
+preference. Every committed preference change bumps its version, and
+disabling or narrowing revokes automatic access on commit with no cache.
+Manual grants, exclusions, independent copies, and the union-minus-
+exclusions composition keep their FND-02 behavior alongside the
+`automatic-group` reason. Preference reads and the counts-only exposure
+preview stay owner-scoped; other members never read the preference rows.
+
+Policy contract for the server authorization path (GRP-05): `store.SharingPolicy`
+rows plus `store.PolicyCoversTransaction` stay the single eligibility rule.
+`CheckSharedTransactionAccess` alone decides every shared list and detail
+read from live rows on each call — current membership both sides,
+owner consent (manual grant union automatic policy), exclusions, void
+and deleted state, and revocation — with no positive auth cache.
+`ListSharedTransactions` discovers automatic candidates from the
+write-maintained `sharing_visibility` reference index (one row per
+transaction plus group at the current policy version, no payload copied, one
+listing per transaction however many accounts, groups, or reasons match) and
+re-authorizes each through `CheckSharedTransactionAccess`, so a stale or
+missing reference under-shares a list but never over-shares a read.
+Every write that changes transactions, policies, accounts, memberships, or
+consent maintains or fences the index in the same transaction: inserts,
+owner edits, bank-sync conversions and late inserts, policy sets and
+account-strip narrowing (with version bumps), membership leave and
+removal, group deletion, and model replacement; voided rows retain their
+reference while the live gate denies them, and deleted rows drop theirs.
+Policy, grant, and exclusion mutations append one `sharing_audit` row
+with actor, timestamp, and before/after coverage (policies) or the
+request key (consent) in the same
+transaction; keyed consent retries and heals audit nothing (policy
+writes carry no request key and audit every PUT). Operator recovery uses
+`RebuildSharingIndex`, which re-derives one owner's slice from live rows
+in one transaction for current memberships only and never over-shares. Consumers (feed,
+consent UI): list results order by owner then transaction with the existing
+transaction shape; keyset pagination over the index belongs to the
+consumer, not this path. Statement caution: the SQLite
+driver binds arguments to placeholders sequentially by index and ignores
+`sql.Named` wrapping, so the auto-appended `:user_id` argument binds to
+whatever placeholder stands last — keep `:named` placeholders textually
+last or values silently misbind with no error.
 
 Embedded Go Casbin evaluates the model and stored policy rows.
 Use `authzctl --role none` to revoke

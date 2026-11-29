@@ -98,8 +98,8 @@ export default defineConfig({
 				PORT: String(apiPort),
 				NET_WORTH_ESTIMATOR_DB: databasePath,
 				// INTEGRATION_PACK seeds the harness from an integration
-				// fixture pack so these specs can run against any dataset.
-				// Empty selects the baseline pack;
+				// fixture pack, so the matrix runner can drive these specs
+				// against any edge dataset. Empty selects the baseline pack;
 				// see docs/integration-edge-gates.md. INTEGRATION_BULK adds
 				// tagged synthetic accounts on top of that baseline.
 				INTEGRATION_PACK: process.env.INTEGRATION_PACK ?? "",

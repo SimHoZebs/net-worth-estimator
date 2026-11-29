@@ -1,3 +1,5 @@
+import { dateLabel } from "../../../domain/format.ts";
+
 export const SAFE_SPENDING_DETAIL_TABS = [
 	{ id: "transactions", label: "Transactions", view: "transactions" },
 	{ id: "configure", label: "Configure", view: "configure" },
@@ -15,6 +17,17 @@ export function isSafeSpendingTransactionsTab(
 	);
 }
 
+/** The server owns both inclusive ends of the active spending cycle. */
+export function activeCycleCaption({
+	start,
+	end,
+}: {
+	start: string;
+	end: string;
+}): string {
+	return `${dateLabel(start, true)} – ${dateLabel(end, true)}`;
+}
+
 export interface ObligationRow {
 	id: string;
 	name: string;
@@ -23,3 +36,5 @@ export interface ObligationRow {
 	/** Status wording for estimated statement rows. */
 	detail: string | null;
 }
+
+export type { BillCandidate } from "../../../domain/safeSpendingBills.ts";

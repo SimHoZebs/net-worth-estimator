@@ -12,11 +12,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func seedAPIFinding(t *testing.T, scoped *sqlite.SQLiteStore) types.AnalysisFinding {
+func seedAPIFinding(t *testing.T, scoped store.Store) types.AnalysisFinding {
 	t.Helper()
 	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
 		t.Fatal(err)

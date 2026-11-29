@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"sync"
 	"testing"
 
@@ -241,8 +240,8 @@ func TestRowWritesMarkDirty(t *testing.T) {
 	mustClean()
 }
 
-func generatedTransactionFor(sliceID, payload string, source *string) store.GeneratedTransaction {
-	return store.GeneratedTransaction{
+func generatedTransactionFor(sliceID, payload string, source *string) GeneratedTransaction {
+	return GeneratedTransaction{
 		SliceID:         sliceID,
 		Name:            "Generated",
 		SourceAccountID: source,
@@ -263,7 +262,7 @@ func TestSaveGeneratedTransactionsReplacesSliceOutput(t *testing.T) {
 	}
 	payload := `{"date":"2026-03-06","sequence":1}`
 	for attempt := 0; attempt < 2; attempt++ {
-		if err := s.SaveGeneratedTransactions([]store.GeneratedTransaction{generatedTransactionFor(slice.ID, payload, nil)}); err != nil {
+		if err := s.SaveGeneratedTransactions([]GeneratedTransaction{generatedTransactionFor(slice.ID, payload, nil)}); err != nil {
 			t.Fatalf("save generated transactions attempt %d: %v", attempt, err)
 		}
 	}
@@ -284,11 +283,11 @@ func TestSaveGeneratedTransactionsRollsBackOnFailure(t *testing.T) {
 		t.Fatalf("save slice: %v", err)
 	}
 	original := `{"date":"2026-03-06","sequence":1}`
-	if err := s.SaveGeneratedTransactions([]store.GeneratedTransaction{generatedTransactionFor(slice.ID, original, nil)}); err != nil {
+	if err := s.SaveGeneratedTransactions([]GeneratedTransaction{generatedTransactionFor(slice.ID, original, nil)}); err != nil {
 		t.Fatalf("seed generated transactions: %v", err)
 	}
 	missingSource := "missing-account"
-	replacement := []store.GeneratedTransaction{
+	replacement := []GeneratedTransaction{
 		generatedTransactionFor(slice.ID, `{"date":"2026-03-06","sequence":2}`, nil),
 		generatedTransactionFor(slice.ID, `{"date":"2026-03-07","sequence":3}`, &missingSource),
 	}

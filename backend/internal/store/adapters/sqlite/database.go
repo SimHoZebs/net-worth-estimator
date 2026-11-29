@@ -181,7 +181,7 @@ func (d *Database) LookupUser(userID string) (issuer, subject string, found bool
 	return issuer, subject, true, nil
 }
 
-func (d *Database) User(userID string) (*sqliteStore, error) {
+func (d *Database) User(userID string) (store.Store, error) {
 	exists, err := d.HasUser(userID)
 	if err != nil {
 		return nil, err
@@ -196,22 +196,14 @@ func (d *Database) User(userID string) (*sqliteStore, error) {
 // first create. Identity is verified: a reused user ID with a different
 // issuer/subject fails, and a reused issuer/subject with a different user
 // ID fails via UNIQUE(issuer, subject).
-func (d *Database) EnsureUser(userID, issuer, subject string) (*sqliteStore, error) {
+func (d *Database) EnsureUser(userID, issuer, subject string) (store.Store, error) {
 	if userID == "" || issuer == "" || subject == "" {
 		return nil, fmt.Errorf("user requires a user, issuer, and subject")
 	}
 	return d.ensureUser(userID, issuer, subject)
 }
 
-func (d *Database) AnalysisUser(userID string) (store.AnalysisStore, error) {
-	return d.User(userID)
-}
-
-func (d *Database) CategoryUser(userID string) (store.CategoryStore, error) {
-	return d.User(userID)
-}
-
-func (d *Database) ensureUser(userID, issuer, subject string) (*sqliteStore, error) {
+func (d *Database) ensureUser(userID, issuer, subject string) (store.Store, error) {
 	tx, err := d.db.Begin()
 	if err != nil {
 		return nil, err
@@ -230,7 +222,7 @@ func (d *Database) ensureUser(userID, issuer, subject string) (*sqliteStore, err
 	}
 	// Only the creator seeds: the users insert reports RowsAffected,
 	// so concurrent ensures for one new ID seed exactly once. A row first
-	// created by an identity-only path carries no financial tables yet; the
+	// created by EnsureGroupUser carries no financial tables yet; the
 	// first EnsureUser seeds it while its metadata row is still absent.
 	// Seeding runs in the same transaction, so a commit means both user
 	// and seed persist. Within this handle the single open connection

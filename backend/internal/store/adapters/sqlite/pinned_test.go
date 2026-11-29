@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-func createPinnedEvaluation(t *testing.T, scoped *sqliteStore, name string) string {
+func createPinnedEvaluation(t *testing.T, store store.Store, name string) string {
 	t.Helper()
-	created, err := scoped.CreateEvaluation(store.EvaluationUpdate{Type: "netWorthThreshold", Name: name, Enabled: true, Config: map[string]any{"target": 100}})
+	created, err := store.CreateEvaluation(EvaluationUpdate{Type: "netWorthThreshold", Name: name, Enabled: true, Config: map[string]any{"target": 100}})
 	if err != nil {
 		t.Fatalf("create evaluation %s: %v", name, err)
 	}
@@ -15,10 +15,10 @@ func createPinnedEvaluation(t *testing.T, scoped *sqliteStore, name string) stri
 }
 
 func TestPinnedEvaluationsRoundTrip(t *testing.T) {
-	scoped := openTestStore(t)
-	defer scoped.Close()
+	store := openTestStore(t)
+	defer store.Close()
 
-	empty, err := scoped.ListPinnedEvaluations()
+	empty, err := store.ListPinnedEvaluations()
 	if err != nil {
 		t.Fatalf("list empty pins: %v", err)
 	}
@@ -26,17 +26,17 @@ func TestPinnedEvaluationsRoundTrip(t *testing.T) {
 		t.Fatalf("empty pins = %v, want none", empty)
 	}
 
-	first := createPinnedEvaluation(t, scoped, "First")
-	second := createPinnedEvaluation(t, scoped, "Second")
+	first := createPinnedEvaluation(t, store, "First")
+	second := createPinnedEvaluation(t, store, "Second")
 
-	saved, err := scoped.SetPinnedEvaluations([]string{second, first})
+	saved, err := store.SetPinnedEvaluations([]string{second, first})
 	if err != nil {
 		t.Fatalf("set pins: %v", err)
 	}
 	if len(saved) != 2 || saved[0] != second || saved[1] != first {
 		t.Fatalf("saved pins = %v, want [%s %s]", saved, second, first)
 	}
-	listed, err := scoped.ListPinnedEvaluations()
+	listed, err := store.ListPinnedEvaluations()
 	if err != nil {
 		t.Fatalf("list pins: %v", err)
 	}
@@ -46,27 +46,27 @@ func TestPinnedEvaluationsRoundTrip(t *testing.T) {
 }
 
 func TestPinnedEvaluationsDedupeAndReplace(t *testing.T) {
-	scoped := openTestStore(t)
-	defer scoped.Close()
+	store := openTestStore(t)
+	defer store.Close()
 
-	first := createPinnedEvaluation(t, scoped, "First")
-	second := createPinnedEvaluation(t, scoped, "Second")
+	first := createPinnedEvaluation(t, store, "First")
+	second := createPinnedEvaluation(t, store, "Second")
 
-	saved, err := scoped.SetPinnedEvaluations([]string{first, first, "", second, first})
+	saved, err := store.SetPinnedEvaluations([]string{first, first, "", second, first})
 	if err != nil {
 		t.Fatalf("set pins: %v", err)
 	}
 	if len(saved) != 2 || saved[0] != first || saved[1] != second {
 		t.Fatalf("saved pins = %v, want [%s %s]", saved, first, second)
 	}
-	replaced, err := scoped.SetPinnedEvaluations([]string{second})
+	replaced, err := store.SetPinnedEvaluations([]string{second})
 	if err != nil {
 		t.Fatalf("replace pins: %v", err)
 	}
 	if len(replaced) != 1 || replaced[0] != second {
 		t.Fatalf("replaced pins = %v, want [%s]", replaced, second)
 	}
-	cleared, err := scoped.SetPinnedEvaluations(nil)
+	cleared, err := store.SetPinnedEvaluations(nil)
 	if err != nil {
 		t.Fatalf("clear pins: %v", err)
 	}
@@ -76,13 +76,13 @@ func TestPinnedEvaluationsDedupeAndReplace(t *testing.T) {
 }
 
 func TestPinnedEvaluationsRejectUnknownID(t *testing.T) {
-	scoped := openTestStore(t)
-	defer scoped.Close()
+	store := openTestStore(t)
+	defer store.Close()
 
-	if _, err := scoped.SetPinnedEvaluations([]string{"missing"}); !store.IsNotFound(err) {
+	if _, err := store.SetPinnedEvaluations([]string{"missing"}); !IsNotFound(err) {
 		t.Fatalf("pin unknown = %v, want not-found", err)
 	}
-	listed, err := scoped.ListPinnedEvaluations()
+	listed, err := store.ListPinnedEvaluations()
 	if err != nil {
 		t.Fatalf("list pins: %v", err)
 	}
@@ -92,18 +92,18 @@ func TestPinnedEvaluationsRejectUnknownID(t *testing.T) {
 }
 
 func TestPinnedEvaluationsDropOnEvaluationDelete(t *testing.T) {
-	scoped := openTestStore(t)
-	defer scoped.Close()
+	store := openTestStore(t)
+	defer store.Close()
 
-	first := createPinnedEvaluation(t, scoped, "First")
-	second := createPinnedEvaluation(t, scoped, "Second")
-	if _, err := scoped.SetPinnedEvaluations([]string{first, second}); err != nil {
+	first := createPinnedEvaluation(t, store, "First")
+	second := createPinnedEvaluation(t, store, "Second")
+	if _, err := store.SetPinnedEvaluations([]string{first, second}); err != nil {
 		t.Fatalf("set pins: %v", err)
 	}
-	if err := scoped.DeleteEvaluation(first); err != nil {
+	if err := store.DeleteEvaluation(first); err != nil {
 		t.Fatalf("delete evaluation: %v", err)
 	}
-	listed, err := scoped.ListPinnedEvaluations()
+	listed, err := store.ListPinnedEvaluations()
 	if err != nil {
 		t.Fatalf("list pins: %v", err)
 	}
@@ -113,17 +113,17 @@ func TestPinnedEvaluationsDropOnEvaluationDelete(t *testing.T) {
 }
 
 func TestPinnedEvaluationsCleared(t *testing.T) {
-	scoped := openTestStore(t)
-	defer scoped.Close()
+	store := openTestStore(t)
+	defer store.Close()
 
-	first := createPinnedEvaluation(t, scoped, "First")
-	if _, err := scoped.SetPinnedEvaluations([]string{first}); err != nil {
+	first := createPinnedEvaluation(t, store, "First")
+	if _, err := store.SetPinnedEvaluations([]string{first}); err != nil {
 		t.Fatalf("set pins: %v", err)
 	}
-	if err := scoped.Clear(); err != nil {
+	if err := store.Clear(); err != nil {
 		t.Fatalf("clear: %v", err)
 	}
-	listed, err := scoped.ListPinnedEvaluations()
+	listed, err := store.ListPinnedEvaluations()
 	if err != nil {
 		t.Fatalf("list pins: %v", err)
 	}

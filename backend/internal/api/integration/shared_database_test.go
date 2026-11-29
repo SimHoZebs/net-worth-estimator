@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -23,7 +24,7 @@ func TestSharedDatabaseAPICanonicalReadsRemainUserScoped(t *testing.T) {
 	}
 	defer database.Close()
 	const issuer = "https://identity.example"
-	stores := make([]*sqlite.SQLiteStore, 2)
+	stores := make([]store.Store, 2)
 	handlers := make([]http.Handler, 2)
 	for i, subject := range []string{"alice", "bob"} {
 		resource := authorization.ResourceFor(issuer, subject)

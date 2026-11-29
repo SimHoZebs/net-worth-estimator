@@ -17,7 +17,7 @@ func TestReceiptImageReplacementClearsContentAtomically(t *testing.T) {
 	s := privateTestPlan(t, d, "replace-image")
 	p := seedReceiptTransaction(t, s)
 	before, _ := s.LoadModel()
-	financialRevision, _ := store.ModelETag(before)
+	financialRevision, _ := ModelETag(before)
 	r, err := s.CreateReceipt(context.Background(), p.ID, "old.png", types.ReceiptImage{Bytes: []byte("old pixels"), MediaType: "image/png"})
 	if err != nil {
 		t.Fatal(err)
@@ -46,10 +46,10 @@ func TestReceiptImageReplacementClearsContentAtomically(t *testing.T) {
 	if err != nil || !bytes.Equal(pixels.Bytes, image.Bytes) {
 		t.Fatalf("pixels = %+v, %v", pixels, err)
 	}
-	if _, err := s.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "stale.png", image); !errors.Is(err, store.ErrReceiptConflict) {
+	if _, err := s.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "stale.png", image); !errors.Is(err, ErrReceiptConflict) {
 		t.Fatalf("stale replacement = %v", err)
 	}
-	if _, err := s.SaveReceipt(r, r.Revision); !errors.Is(err, store.ErrReceiptConflict) {
+	if _, err := s.SaveReceipt(r, r.Revision); !errors.Is(err, ErrReceiptConflict) {
 		t.Fatalf("stale review = %v", err)
 	}
 	if _, err := s.ReplaceReceiptImage(context.Background(), r.ID, updated.Revision, "invalid.png", types.ReceiptImage{}); err == nil {
@@ -60,7 +60,7 @@ func TestReceiptImageReplacementClearsContentAtomically(t *testing.T) {
 		t.Fatal("failed replacement changed receipt", err)
 	}
 	after, _ := s.LoadModel()
-	got, _ := store.ModelETag(after)
+	got, _ := ModelETag(after)
 	if got != financialRevision {
 		t.Fatal("image replacement changed financial revision")
 	}
@@ -69,7 +69,7 @@ func TestReceiptImageReplacementClearsContentAtomically(t *testing.T) {
 func TestReceiptReplacementIsolationDuplicateAndQuota(t *testing.T) {
 	d := openSharedTestDatabase(t)
 	a, b := privateTestPlan(t, d, "replace-a"), privateTestPlan(t, d, "replace-b")
-	for _, s := range []*sqliteStore{a, b} {
+	for _, s := range []store.Store{a, b} {
 		seedReceiptTransaction(t, s)
 	}
 	image := types.ReceiptImage{Bytes: []byte("old image pixels"), MediaType: "image/png"}
@@ -77,7 +77,7 @@ func TestReceiptReplacementIsolationDuplicateAndQuota(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "new.png", image); !errors.Is(err, store.ErrReceiptNotFound) {
+	if _, err := b.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "new.png", image); !errors.Is(err, ErrReceiptNotFound) {
 		t.Fatalf("cross-plan replace = %v", err)
 	}
 	otherImage := types.ReceiptImage{Bytes: []byte("other pixels"), MediaType: "image/png"}
@@ -85,14 +85,14 @@ func TestReceiptReplacementIsolationDuplicateAndQuota(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "duplicate.png", otherImage); !errors.Is(err, store.ErrReceiptDuplicate) {
+	if _, err := a.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "duplicate.png", otherImage); !errors.Is(err, ErrReceiptDuplicate) {
 		t.Fatalf("duplicate replace = %v", err)
 	}
-	if _, err := a.db.Exec(`UPDATE receipts SET size = ? WHERE id = ? AND user_id = :user_id`, store.ReceiptStorageLimit-r.Size, other.ID); err != nil {
+	if _, err := a.db.Exec(`UPDATE receipts SET size = ? WHERE id = ? AND user_id = :user_id`, ReceiptStorageLimit-r.Size, other.ID); err != nil {
 		t.Fatal(err)
 	}
 	image.Bytes = bytes.Repeat([]byte("x"), 100)
-	if _, err := a.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "large.png", image); !errors.Is(err, store.ErrReceiptQuota) {
+	if _, err := a.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "large.png", image); !errors.Is(err, ErrReceiptQuota) {
 		t.Fatalf("quota replace = %v", err)
 	}
 	stored, err := a.GetReceipt(r.ID)

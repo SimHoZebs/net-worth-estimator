@@ -52,7 +52,7 @@ func newSyncManager(database *sqlite.Database, getenv func(string) string) (*syn
 // RunnerFor returns the runner for one user's scoped store, creating it on
 // first use. The credential stays in that user's database rows; the provider
 // can be rotated without rebuilding the runner.
-func (m *syncManager) RunnerFor(userID string, scoped store.SyncStore) *simplefin.Runner {
+func (m *syncManager) RunnerFor(userID string, scoped store.Store) *simplefin.Runner {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if runner, ok := m.runners[userID]; ok {
@@ -98,7 +98,7 @@ func (m *syncManager) syncUser(ctx context.Context, userID string) {
 // newDynamicRunner builds a runner whose credential resolves per run from
 // the user's stored BYOK rows, so connecting, rotating, or disconnecting a
 // key takes effect without a restart.
-func newDynamicRunner(scoped store.SyncStore, config simplefin.Config) *simplefin.Runner {
+func newDynamicRunner(scoped store.Store, config simplefin.Config) *simplefin.Runner {
 	provider := func() string {
 		stored, err := scoped.GetSyncCredential()
 		if err != nil {

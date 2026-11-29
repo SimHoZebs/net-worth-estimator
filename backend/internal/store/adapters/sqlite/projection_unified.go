@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"strings"
 
 	"github.com/google/uuid"
@@ -338,7 +337,7 @@ func (s *sqliteStore) SaveProviderConnection(conn types.ProviderConnection) (typ
 // they are output, never model input. The write replaces each touched
 // slice's stored output atomically, so a retried or concurrent rebuild can
 // never accumulate duplicate events for one slice.
-func (s *sqliteStore) SaveGeneratedTransactions(rows []store.GeneratedTransaction) error {
+func (s *sqliteStore) SaveGeneratedTransactions(rows []GeneratedTransaction) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -387,8 +386,8 @@ func (s *sqliteStore) SaveGeneratedTransactions(rows []store.GeneratedTransactio
 }
 
 // ListGeneratedTransactions returns engine-output transactions for slices in time order.
-func (s *sqliteStore) ListGeneratedTransactions(sliceIDs []string) ([]store.GeneratedTransaction, error) {
-	out := []store.GeneratedTransaction{}
+func (s *sqliteStore) ListGeneratedTransactions(sliceIDs []string) ([]GeneratedTransaction, error) {
+	out := []GeneratedTransaction{}
 	if len(sliceIDs) == 0 {
 		return out, nil
 	}
@@ -399,7 +398,7 @@ func (s *sqliteStore) ListGeneratedTransactions(sliceIDs []string) ([]store.Gene
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var row store.GeneratedTransaction
+		var row GeneratedTransaction
 		var source sql.NullString
 		var destinations sql.NullString
 		var eventJSON, outcome sql.NullString
@@ -445,7 +444,7 @@ func (s *sqliteStore) DeleteGeneratedTransactions(sliceIDs []string) error {
 }
 
 // SaveProjectionRows upserts one timeline row payload per slice date.
-func (s *sqliteStore) SaveProjectionRows(rows []store.ProjectionRowPayload) error {
+func (s *sqliteStore) SaveProjectionRows(rows []ProjectionRowPayload) error {
 	for _, row := range rows {
 		if _, err := s.db.Exec(`INSERT INTO projection_rows (projection_slice_id, date, payload, user_id) VALUES (?, ?, ?, :user_id)
 			ON CONFLICT(user_id, projection_slice_id, date) DO UPDATE SET payload = excluded.payload`,
@@ -457,8 +456,8 @@ func (s *sqliteStore) SaveProjectionRows(rows []store.ProjectionRowPayload) erro
 }
 
 // ListProjectionRows returns timeline row payloads for slices in date order.
-func (s *sqliteStore) ListProjectionRows(sliceIDs []string) ([]store.ProjectionRowPayload, error) {
-	out := []store.ProjectionRowPayload{}
+func (s *sqliteStore) ListProjectionRows(sliceIDs []string) ([]ProjectionRowPayload, error) {
+	out := []ProjectionRowPayload{}
 	if len(sliceIDs) == 0 {
 		return out, nil
 	}
@@ -469,7 +468,7 @@ func (s *sqliteStore) ListProjectionRows(sliceIDs []string) ([]store.ProjectionR
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var row store.ProjectionRowPayload
+		var row ProjectionRowPayload
 		if err := rows.Scan(&row.SliceID, &row.Date, &row.Payload); err != nil {
 			return nil, fmt.Errorf("scan projection row: %w", err)
 		}

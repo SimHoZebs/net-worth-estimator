@@ -3,12 +3,11 @@ package sqlite
 import (
 	"encoding/json"
 	"errors"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"path/filepath"
 	"reflect"
 	"testing"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -28,7 +27,7 @@ func privateTestPlan(t *testing.T, d *Database, name string) *sqliteStore {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s
+	return s.(*sqliteStore)
 }
 
 // Capture every financial table, not only the model. This catches
@@ -99,7 +98,7 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 	const pendingID = "01900000-0000-7000-8000-000000000078"
 	preset := testPresetFixture("same-recipe")
 	preset.ID = "same-preset"
-	eval := store.EvaluationUpdate{Type: "netWorthThreshold", InstanceID: "same-evaluation", Name: "Same evaluation", Config: map[string]any{}}
+	eval := EvaluationUpdate{Type: "netWorthThreshold", InstanceID: "same-evaluation", Name: "Same evaluation", Config: map[string]any{}}
 	for _, s := range []*sqliteStore{a, b} {
 		seedAccount(t, s, "checking")
 		seedAccount(t, s, "second")
@@ -129,7 +128,7 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 		if _, err := s.CreateAmountPreset(preset); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.SaveAccountLink(store.AccountLink{BridgeAccountID: "same-bridge", ModelAccountID: "checking"}); err != nil {
+		if _, err := s.SaveAccountLink(AccountLink{BridgeAccountID: "same-bridge", ModelAccountID: "checking"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.SetPinnedEvaluations([]string{eval.InstanceID}); err != nil {
@@ -148,11 +147,11 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 		}
 		pending := syncPendingTransaction("same-transaction", "checking", "2026-08-02")
 		pending.ID = pendingID
-		if err := insertTransaction(tx, 1, &pending.Transaction, store.SourceBankSync); err != nil {
+		if err := insertTransaction(tx, 1, &pending.Transaction, SourceBankSync); err != nil {
 			tx.Rollback()
 			t.Fatal(err)
 		}
-		if err := insertTransactionSyncKey(tx, transactionSyncKey{store.ProviderSimpleFIN, pending.ProviderAccountID, pending.TransactionID, pendingID}); err != nil {
+		if err := insertTransactionSyncKey(tx, transactionSyncKey{ProviderSimpleFIN, pending.ProviderAccountID, pending.TransactionID, pendingID}); err != nil {
 			tx.Rollback()
 			t.Fatal(err)
 		}
@@ -199,16 +198,16 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 		func() error { _, err := a.SetPinnedEvaluations([]string{"second-evaluation"}); return err },
 		func() error { return a.SetSafeSpendingSettings(types.SafeSpendingSettings{SavingsTarget: 99}) },
 		func() error {
-			_, err := a.SaveAccountLink(store.AccountLink{BridgeAccountID: "same-bridge", ModelAccountID: "checking", BridgeName: "A only"})
+			_, err := a.SaveAccountLink(AccountLink{BridgeAccountID: "same-bridge", ModelAccountID: "checking", BridgeName: "A only"})
 			return err
 		},
 		func() error {
-			_, _, _, err := a.ProvisionSyncAccounts([]store.SyncProvision{{BridgeID: "same-bridge", Name: "A touched"}, {BridgeID: "new-bridge", Name: "A created"}})
+			_, _, _, err := a.ProvisionSyncAccounts([]SyncProvision{{BridgeID: "same-bridge", Name: "A touched"}, {BridgeID: "new-bridge", Name: "A created"}})
 			return err
 		},
 		func() error {
 			item := syncPendingTransaction("same-transaction", "checking", "2026-08-03")
-			_, err := a.ApplySync([]store.SyncCheckpoint{{AccountID: "checking", Balance: 50, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1769990399}}, []store.BankDirective{syncPendingDirective(item)})
+			_, err := a.ApplySync([]SyncCheckpoint{{AccountID: "checking", Balance: 50, Source: SourceBankSync, Provider: ProviderSimpleFIN, ObservedAt: 1769990399}}, []BankDirective{syncPendingDirective(item)})
 			return err
 		},
 		func() error { return a.SetLastSyncTime("after") },
@@ -239,7 +238,7 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 
 func TestSharedDatabaseOwnershipLifecycleAndSeedOnce(t *testing.T) {
 	d := openSharedTestDatabase(t)
-	if _, err := d.User("missing"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := d.User("missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing user = %v", err)
 	}
 	a := privateTestPlan(t, d, "a")
@@ -312,7 +311,7 @@ func TestSharedDatabaseRejectsCrossPlanRelationalReferences(t *testing.T) {
 	if _, err := a.SavePaymentTerms(types.PaymentTerms{AccountID: "checking"}); err == nil {
 		t.Fatal("payment terms referenced another plan's account")
 	}
-	if _, err := a.SetPinnedEvaluations([]string{"missing"}); !store.IsNotFound(err) {
+	if _, err := a.SetPinnedEvaluations([]string{"missing"}); !IsNotFound(err) {
 		t.Fatalf("unknown pin = %v", err)
 	}
 	if exists, err := a.ModelExists(); err != nil || exists {
@@ -337,17 +336,17 @@ func TestTimestampedRowsStayIsolatedAcrossUsers(t *testing.T) {
 	if _, err := b.SaveCheckpoint(types.Checkpoint{AccountID: "checking", Balance: 250, ObservedAt: 1785974399}); err != nil {
 		t.Fatal(err)
 	}
-	settledDirective := func(item store.SyncTransaction) store.BankDirective {
-		item.Source = store.SourceBankSync
-		return store.BankDirective{Upsert: &store.BankUpsert{
+	settledDirective := func(item SyncTransaction) BankDirective {
+		item.Source = SourceBankSync
+		return BankDirective{Upsert: &BankUpsert{
 			Transaction: item.Transaction,
-			Keys:        []store.BankKey{{Provider: store.ProviderSimpleFIN, AccountID: item.ProviderAccountID, TransactionID: item.TransactionID}},
+			Keys:        []BankKey{{Provider: ProviderSimpleFIN, AccountID: item.ProviderAccountID, TransactionID: item.TransactionID}},
 		}}
 	}
 	for user, s := range map[string]*sqliteStore{"a": a, "b": b} {
 		if _, err := s.ApplySync(
-			[]store.SyncCheckpoint{{AccountID: "checking", Balance: 10, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: instant + 86400}},
-			[]store.BankDirective{settledDirective(syncSettledTransaction("tx-"+user, "checking", "Settled "+user, "2026-08-06"))},
+			[]SyncCheckpoint{{AccountID: "checking", Balance: 10, Source: SourceBankSync, Provider: ProviderSimpleFIN, ObservedAt: instant + 86400}},
+			[]BankDirective{settledDirective(syncSettledTransaction("tx-"+user, "checking", "Settled "+user, "2026-08-06"))},
 		); err != nil {
 			t.Fatal(err)
 		}
@@ -358,7 +357,7 @@ func TestTimestampedRowsStayIsolatedAcrossUsers(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, transaction := range loaded.Transactions {
-			if transaction.Source == store.SourceBankSync && !transaction.Pending {
+			if transaction.Source == SourceBankSync && !transaction.Pending {
 				return transaction.ID
 			}
 		}

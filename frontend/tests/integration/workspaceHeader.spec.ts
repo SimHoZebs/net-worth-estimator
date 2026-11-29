@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "./base.ts";
+import { seedSharingFixture } from "./fixture.ts";
 
 function workspaceHeader(page: Page) {
 	return page.locator('[data-slot="sidebar-inset"] > header');
@@ -144,8 +146,23 @@ async function openAccountDetail(page: Page) {
 	return { parentLabel: "Accounts", currentLabel };
 }
 
+async function openGroupDetail(page: Page) {
+	const groupName = `Workspace header ${randomUUID()}`;
+	const { groupId } = await seedSharingFixture(
+		groupName,
+		"Header fixture owner",
+		[{ name: "Shared coffee", amount: "4.50" }],
+	);
+	await page.goto(`/groups/${groupId}`);
+	await expect(
+		page.getByRole("heading", { name: groupName, exact: true }),
+	).toBeVisible();
+	return { parentLabel: "Groups", currentLabel: groupName };
+}
+
 const detailRoutes = [
 	{ name: "account", open: openAccountDetail },
+	{ name: "group", open: openGroupDetail },
 ];
 
 test("desktop non-detail content starts at the existing padding without a workspace header", async ({

@@ -25,6 +25,12 @@ const (
 	LinkOriginAuto   = "auto"
 )
 
+const (
+	GroupRoleOwner  = "owner"
+	GroupRoleAdmin  = "admin"
+	GroupRoleMember = "member"
+)
+
 const ReceiptStorageLimit = 100 << 20
 
 // AccountSupersedeResult reports one manual-to-synced account replacement.
@@ -262,6 +268,246 @@ type BankConvert struct {
 	Transaction types.Transaction
 	AddKeys     []BankKey
 	Facts       *types.TransactionFacts
+}
+
+// Group describes one user group plus the caller's role in it.
+type Group struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Role        string `json:"role"`
+	MemberCount int    `json:"memberCount"`
+	CreatedAt   int64  `json:"createdAt"`
+}
+
+// GroupMember is one membership row with a display snapshot.
+type GroupMember struct {
+	AccountID   string `json:"accountId"`
+	Role        string `json:"role"`
+	DisplayName string `json:"displayName"`
+	JoinedAt    int64  `json:"joinedAt"`
+}
+
+// GroupInvite is a redeemable invite. Code is returned once on create.
+type GroupInvite struct {
+	ID        string `json:"id"`
+	GroupID   string `json:"groupId"`
+	ExpiresAt int64  `json:"expiresAt"`
+	MaxUses   int    `json:"maxUses"`
+	UsedCount int    `json:"usedCount"`
+	RevokedAt *int64 `json:"revokedAt,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
+}
+
+// Sharing audience kinds for cross-user transaction authorization (FND-02).
+// A grant names one transaction owned by one user and visible to one audience:
+// a single user, every current member of a group, or (exclusions only) all
+// current and future audiences.
+const (
+	SharingAudienceUser  = "user"
+	SharingAudienceGroup = "group"
+	SharingAudienceAll   = "all"
+)
+
+// Sharing intent states. Explicit intent for one transaction plus one audience
+// is a single row: default (absent), explicitly shared, or excluded.
+// Explicit share and exclusion cannot coexist for the same audience.
+const (
+	SharingIntentShared   = "shared"
+	SharingIntentExcluded = "excluded"
+)
+
+// SharingGrant is one explicit owner decision for one transaction and audience.
+// OwnerUserID and TransactionID form the owner-scoped transaction identity;
+// AudienceType is user, group, or all (wildcard exclusions only);
+// AudienceID is the grantee user ID, group ID, or empty for wildcard.
+type SharingGrant struct {
+	OwnerUserID   string `json:"ownerUserId"`
+	TransactionID string `json:"transactionId"`
+	Audience      string `json:"audienceType"`
+	AudienceID    string `json:"audienceId"`
+	Intent        string `json:"intent"`
+	CreatedAt     int64  `json:"createdAt"`
+}
+
+// SharingPolicy is one member's automatic transaction-sharing preference
+// for one group (GRP-02). Absence of a row means automatic sharing is off:
+// there is no enabled-by-default state and no admin override. The member
+// alone opts in by enabling with one or more owner-held accounts and a
+// single transaction-date interval. StartDate persists as a fixed
+// YYYY-MM-DD day (defaulting to the setup day, never rolling); EndDate is
+// "" for open-ended. Version bumps on every committed change so later
+// reference indexes can fence stale generations.
+type SharingPolicy struct {
+	OwnerUserID string   `json:"ownerUserId"`
+	GroupID     string   `json:"groupId"`
+	Enabled     bool     `json:"enabled"`
+	AccountIDs  []string `json:"accountIds"`
+	StartDate   string   `json:"startDate"`
+	EndDate     string   `json:"endDate,omitempty"`
+	Version     int64    `json:"version"`
+	UpdatedAt   int64    `json:"updatedAt"`
+}
+
+// SharingPolicyInput carries one member's editable preference values.
+// StartDate "" means the setup day (today on the shared calendar);
+// EndDate "" means open-ended.
+type SharingPolicyInput struct {
+	Enabled    bool     `json:"enabled"`
+	AccountIDs []string `json:"accountIds"`
+	StartDate  string   `json:"startDate,omitempty"`
+	EndDate    string   `json:"endDate,omitempty"`
+}
+
+// SharingPolicyPreview is the counts-only exposure preview shown before
+// enabling history. It carries audience size and eligible-row counts plus
+// the interval and account coverage, never amounts, payees, or row IDs.
+type SharingPolicyPreview struct {
+	OwnerUserID          string   `json:"ownerUserId"`
+	GroupID              string   `json:"groupId"`
+	Enabled              bool     `json:"enabled"`
+	AccountIDs           []string `json:"accountIds"`
+	StartDate            string   `json:"startDate"`
+	EndDate              string   `json:"endDate,omitempty"`
+	Version              int64    `json:"version"`
+	EligibleTransactions int      `json:"eligibleTransactions"`
+	MemberCount          int      `json:"memberCount"`
+}
+
+// SharedTransactionAccess is the result of a read-time authorization check.
+// Allowed is true only when at least one independent valid grant survives
+// current membership, exclusion, and revocation state. Reason names the
+// surviving grant kind ("manual-user", "manual-group") or the
+// policy-derived automatic reason ("automatic-group", GRP-02).
+type SharedTransactionAccess struct {
+	Allowed bool   `json:"allowed"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// SharedTransactionRef pairs a shared transaction with its source owner. The
+// transaction value reuses the existing transaction model; there is no
+// separate cross-user DTO and no column-level ACL.
+type SharedTransactionRef struct {
+	OwnerUserID string            `json:"ownerUserId"`
+	Transaction types.Transaction `json:"transaction"`
+}
+
+// Inbox item kinds (FND-03). "share" items arrive through FND-02 grants and
+// are derived from the ListSharedTransactions primitive. "split-request" is the
+// producer contract for SOC-03 (assigned shares) and SOC-04C (split
+// requests): those producers persist their own request rows (split
+// persistence itself belongs to SOC-04B) and surface them through the same
+// item envelope and status vocabulary below.
+const (
+	InboxKindShare        = "share"
+	InboxKindSplitRequest = "split-request"
+)
+
+// Inbox item statuses. Pending, accepted, and declined record the
+// recipient's own decision state; canceled is derived when a previously
+// visible share loses authorization (revocation, exclusion, ended
+// membership, or source deletion) before the recipient decides. A recorded
+// accept or decline wins over a later loss of authorization.
+const (
+	InboxStatusPending  = "pending"
+	InboxStatusAccepted = "accepted"
+	InboxStatusDeclined = "declined"
+	InboxStatusCanceled = "canceled"
+)
+
+// InboxShareItem is one received transaction share in the recipient's
+// inbox. Preview (Transaction) is present only while the recipient is
+// currently authorized; without authorization the item carries sender
+// identity, status, and timestamps only, never transaction content.
+type InboxShareItem struct {
+	Kind              string             `json:"kind"`
+	OwnerUserID       string             `json:"ownerUserId"`
+	TransactionID     string             `json:"transactionId"`
+	SenderDisplayName string             `json:"senderDisplayName,omitempty"`
+	Status            string             `json:"status"`
+	Unread            bool               `json:"unread"`
+	Dismissed         bool               `json:"dismissed"`
+	ReceivedAt        int64              `json:"receivedAt"`
+	DecidedAt         int64              `json:"decidedAt,omitempty"`
+	CopyTransactionID string             `json:"copyTransactionId,omitempty"`
+	Transaction       *types.Transaction `json:"transaction,omitempty"`
+}
+
+// Social audit action for accepted copies. Consent actions reuse the landed
+// sharing_audit kinds ('grant', 'revoke', 'exclude', 'unexclude'); splits
+// reuse their own hyphenated kinds.
+const SharingAuditCopyAccepted = "copy-accepted"
+
+// SharingAuditEvent is one committed cross-user change: who acted, what
+// they did, which owner-scoped transaction it targets, and when.
+// Audience names the consent target for grant/revoke/exclude/unexclude
+// rows. Link, Status, and RequestID decode from the audit detail payload:
+// the accepted-copy link, the outcome, and the idempotency key that
+// executed the mutation. The event never carries transaction evidence.
+type SharingAuditEvent struct {
+	Seq           int64  `json:"seq"`
+	ActorUserID   string `json:"actorUserId"`
+	Action        string `json:"action"`
+	OwnerUserID   string `json:"ownerUserId"`
+	TransactionID string `json:"transactionId"`
+	Audience      string `json:"audienceType,omitempty"`
+	AudienceID    string `json:"audienceId,omitempty"`
+	LinkID        string `json:"linkId,omitempty"`
+	Status        string `json:"status,omitempty"`
+	RequestID     string `json:"requestId,omitempty"`
+	CreatedAt     int64  `json:"createdAt"`
+}
+
+// SharingRevocation names one removed consent row: the owner-scoped
+// transaction plus the audience it no longer covers. It is the recorded
+// outcome of a revoke or exclusion-removal request, so retries return it.
+// It carries identities only, never transaction evidence.
+type SharingRevocation struct {
+	OwnerUserID   string `json:"ownerUserId"`
+	TransactionID string `json:"transactionId"`
+	Audience      string `json:"audienceType"`
+	AudienceID    string `json:"audienceId"`
+	Intent        string `json:"intent"`
+}
+
+// Feed audience types naming one path through which the viewer is
+// authorized for a feed item: a group the item is shared in, or a direct
+// share from the source member.
+const (
+	FeedAudienceGroup  = "group"
+	FeedAudienceDirect = "direct"
+)
+
+// GroupFeedAudience names one authorizing path for a feed item as the
+// viewer sees it. Group paths carry the group's current name; a direct
+// share carries the source member's display name in Name with an empty ID.
+type GroupFeedAudience struct {
+	Type string `json:"type"`
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name"`
+}
+
+// GroupFeedItem is one transaction in a group feed. The transaction reuses the
+// existing transaction shape; SourceDisplayName is the name the group
+// knows the source member by, and Audiences lists every path authorizing
+// this viewer (group names plus direct share), so a transaction reachable
+// several ways still lists once.
+type GroupFeedItem struct {
+	OwnerUserID       string              `json:"ownerUserId"`
+	SourceDisplayName string              `json:"sourceDisplayName"`
+	Audiences         []GroupFeedAudience `json:"audiences"`
+	Transaction       types.Transaction   `json:"transaction"`
+}
+
+// GroupFeedTotals are the viewer-specific totals over the filtered feed
+// set: Count lists each authorized transaction once, TotalAmount sums the
+// fixed-amount transactions rounded to cents, VaryingCount names how many
+// counted transactions carry calculated amounts outside the sum, and
+// PendingCount names how many counted transactions are pending bank rows.
+type GroupFeedTotals struct {
+	Count        int     `json:"count"`
+	TotalAmount  float64 `json:"totalAmount"`
+	VaryingCount int     `json:"varyingCount"`
+	PendingCount int     `json:"pendingCount"`
 }
 
 // Email receipt verdicts (INT-03). Receipt and refund verdicts carry

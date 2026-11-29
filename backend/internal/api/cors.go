@@ -285,6 +285,13 @@ func corsHeadersAllowed(value string) bool {
 	return true
 }
 
+// CORSMiddleware exposes the shared CORS enforcement for routers outside
+// the financial model API (for example social groups) so direct cross-origin callers
+// see identical origin, preflight, and header behavior.
+func CORSMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {
+	return corsMiddleware(allowedOrigins)
+}
+
 // CanonicalOrigin validates a single origin and returns its canonical
 // scheme://host[:port] form. This is the single origin checker: CORS
 // allow-list parsing, browser endpoints, proxy ingress, CSRF guards, and the

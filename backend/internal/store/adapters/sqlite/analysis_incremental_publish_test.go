@@ -11,9 +11,9 @@ import (
 
 func seedPublishBank(t *testing.T, s *sqliteStore, key, description, amount string, stamp int64) string {
 	t.Helper()
-	applyDirectives(t, s, []store.BankDirective{
-		bankUpsertDirective(bankSeedTransaction("seed", "checking", amount, false), store.ProviderSimpleFIN, "bank", key),
-		{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bank", key), Facts: types.TransactionFacts{Description: description, Amount: amount, Currency: "USD", PostedTime: stamp, OccurredAt: stamp}}},
+	applyDirectives(t, s, []BankDirective{
+		bankUpsertDirective(bankSeedTransaction("seed", "checking", amount, false), ProviderSimpleFIN, "bank", key),
+		{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bank", key), Facts: types.TransactionFacts{Description: description, Amount: amount, Currency: "USD", PostedTime: stamp, OccurredAt: stamp}}},
 	})
 	rows, err := s.LoadBankTransactions()
 	if err != nil {

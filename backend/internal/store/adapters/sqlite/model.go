@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -48,6 +47,11 @@ func deleteModelRows(tx *userTx) error {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE user_id = :user_id`); err != nil {
+		return err
+	}
+	// Model replacement invalidates explicit consent for the replaced rows:
+	// post-import IDs are new rows, and old grants must not attach to them.
+	if err := clearSharingForUser(tx); err != nil {
 		return err
 	}
 	return nil
@@ -333,11 +337,11 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, user_id)
 		 VALUES (?,?,?,?,?,?,?,?,?,?, :user_id)`,
 		transaction.ID, transaction.Name, nullable(transaction.SourceAccountID), string(destinationsJSON), string(amountJSON),
-		transaction.PostedTime, transaction.TransactionTime, source, boolToInt(source != store.SourceUser && transaction.Pending), boolToInt(transaction.Void),
+		transaction.PostedTime, transaction.TransactionTime, source, boolToInt(source != SourceUser && transaction.Pending), boolToInt(transaction.Void),
 	); err != nil {
 		return fmt.Errorf("insert transaction %s: %w", transaction.ID, err)
 	}
-	if source != store.SourceUser && transaction.Claim != nil && transaction.PostedTimeProvisional {
+	if source != SourceUser && transaction.Claim != nil && transaction.PostedTimeProvisional {
 		if err := setTransactionProvisionalPosting(tx, transaction.ID, true); err != nil {
 			return fmt.Errorf("insert provisional posting %s: %w", transaction.ID, err)
 		}
@@ -356,7 +360,11 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 			return fmt.Errorf("insert transaction claim %s: %w", transaction.ID, err)
 		}
 	}
-	return nil
+	// Group-share discovery stays consistent in the same write: every
+	// insert path (owner create, rule conversion, bank sync, seed import)
+	// funnels here, so late-imported and backdated rows qualify exactly
+	// like pre-existing ones with no extra review step.
+	return refreshVisibilityForTransactionTx(tx, transaction.ID)
 }
 
 func insertRule(tx *userTx, position int, rule *types.Schedule) error {

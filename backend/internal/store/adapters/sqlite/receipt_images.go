@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"io"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/blobstore"
@@ -32,7 +31,7 @@ func (s *sqliteStore) GetReceiptImage(ctx context.Context, id string) (types.Rec
 		var payload, key string
 		err := s.db.QueryRow(`SELECT blob_key,payload FROM receipts WHERE id=? AND user_id=:user_id`, id).Scan(&key, &payload)
 		if err == sql.ErrNoRows {
-			return types.ReceiptImage{}, store.ErrReceiptNotFound
+			return types.ReceiptImage{}, ErrReceiptNotFound
 		}
 		if err != nil {
 			return types.ReceiptImage{}, err
@@ -47,7 +46,7 @@ func (s *sqliteStore) GetReceiptImage(ctx context.Context, id string) (types.Rec
 			// if this receipt moved to a different immutable object.
 			var current string
 			if scanErr := s.db.QueryRow(`SELECT blob_key FROM receipts WHERE id=? AND user_id=:user_id`, id).Scan(&current); scanErr == sql.ErrNoRows {
-				return types.ReceiptImage{}, store.ErrReceiptNotFound
+				return types.ReceiptImage{}, ErrReceiptNotFound
 			} else if scanErr != nil {
 				return types.ReceiptImage{}, scanErr
 			}
@@ -69,7 +68,7 @@ func (s *sqliteStore) GetReceiptImage(ctx context.Context, id string) (types.Rec
 		}
 		return image, nil
 	}
-	return types.ReceiptImage{}, store.ErrReceiptConflict
+	return types.ReceiptImage{}, ErrReceiptConflict
 }
 
 // ReplaceReceiptImage atomically replaces pixels and clears all derived content.
@@ -85,7 +84,7 @@ func (s *sqliteStore) ReplaceReceiptImage(ctx context.Context, id string, expect
 		var payload string
 		var oldSize int64
 		if err := tx.QueryRow(`SELECT payload, size FROM receipts WHERE id = ? AND user_id = :user_id`, id).Scan(&payload, &oldSize); err == sql.ErrNoRows {
-			return store.ErrReceiptNotFound
+			return ErrReceiptNotFound
 		} else if err != nil {
 			return err
 		}
@@ -93,21 +92,21 @@ func (s *sqliteStore) ReplaceReceiptImage(ctx context.Context, id string, expect
 			return err
 		}
 		if previous.Revision != expectedRevision {
-			return store.ErrReceiptConflict
+			return ErrReceiptConflict
 		}
 		var duplicates int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM receipts WHERE transaction_id = ? AND digest = ? AND id != ? AND user_id = :user_id`, previous.TransactionID, image.Digest, id).Scan(&duplicates); err != nil {
 			return err
 		}
 		if duplicates > 0 {
-			return store.ErrReceiptDuplicate
+			return ErrReceiptDuplicate
 		}
 		var used int64
 		if err := tx.QueryRow(`SELECT COALESCE(SUM(size),0) FROM receipts WHERE user_id = :user_id`).Scan(&used); err != nil {
 			return err
 		}
-		if used-oldSize+int64(len(image.Bytes)) > store.ReceiptStorageLimit {
-			return store.ErrReceiptQuota
+		if used-oldSize+int64(len(image.Bytes)) > ReceiptStorageLimit {
+			return ErrReceiptQuota
 		}
 		return nil
 	}
@@ -132,7 +131,7 @@ func (s *sqliteStore) ReplaceReceiptImage(ctx context.Context, id string, expect
 		}
 		out = types.Receipt{ID: previous.ID, TransactionID: previous.TransactionID, CreatedAt: previous.CreatedAt,
 			Filename: filename, MediaType: image.MediaType, Size: int64(len(image.Bytes)), Digest: image.Digest,
-			Revision: expectedRevision + 1, Status: "attached", TransactionFingerprint: store.TransactionReceiptFingerprint(transaction)}
+			Revision: expectedRevision + 1, Status: "attached", TransactionFingerprint: TransactionReceiptFingerprint(transaction)}
 		data, err := json.Marshal(out)
 		if err != nil {
 			return err
@@ -146,7 +145,7 @@ func (s *sqliteStore) ReplaceReceiptImage(ctx context.Context, id string, expect
 		}
 		count, err := result.RowsAffected()
 		if err == nil && count == 0 {
-			return store.ErrReceiptConflict
+			return ErrReceiptConflict
 		}
 		return err
 	})

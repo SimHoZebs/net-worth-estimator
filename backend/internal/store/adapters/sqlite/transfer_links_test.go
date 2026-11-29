@@ -28,7 +28,7 @@ func seedTransferLinkLeg(t *testing.T, s *sqliteStore, name, modelAccount, bridg
 		t.Fatal(err)
 	}
 	transaction := types.Transaction{
-		Name: name, Source: store.SourceBankSync, Amount: transferLinkAmount("500.00"),
+		Name: name, Source: SourceBankSync, Amount: transferLinkAmount("500.00"),
 		PostedTime: posted, TransactionTime: posted, Enabled: true,
 	}
 	if inflow {
@@ -37,10 +37,10 @@ func seedTransferLinkLeg(t *testing.T, s *sqliteStore, name, modelAccount, bridg
 		account := modelAccount
 		transaction.SourceAccountID = &account
 	}
-	applyDirectives(t, s, []store.BankDirective{
-		bankUpsertDirective(transaction, store.ProviderSimpleFIN, bridge, bankID),
-		{Observe: &store.BankObservation{
-			Keys:  bankKeys(store.ProviderSimpleFIN, bridge, bankID),
+	applyDirectives(t, s, []BankDirective{
+		bankUpsertDirective(transaction, ProviderSimpleFIN, bridge, bankID),
+		{Observe: &BankObservation{
+			Keys:  bankKeys(ProviderSimpleFIN, bridge, bankID),
 			Facts: types.TransactionFacts{Description: name, Amount: factsAmount, Currency: currency, PostedTime: posted},
 		}},
 	})
@@ -240,11 +240,11 @@ func TestTransferPairRejectsUnsettledAndForeignLegs(t *testing.T) {
 	stamp := time.Date(2026, time.March, 10, 12, 0, 0, 0, time.UTC).Unix()
 	seedAccount(t, s, "checking")
 	seedAccount(t, s, "loan")
-	pending := types.Transaction{Name: "PENDING OUT", Source: store.SourceBankSync, SourceAccountID: &[]string{"checking"}[0],
+	pending := types.Transaction{Name: "PENDING OUT", Source: SourceBankSync, SourceAccountID: &[]string{"checking"}[0],
 		Amount: transferLinkAmount("500.00"), PostedTime: stamp, TransactionTime: stamp, Enabled: false, Pending: true}
-	applyDirectives(t, s, []store.BankDirective{
-		bankUpsertDirective(pending, store.ProviderSimpleFIN, "bridge-checking", "pend-1"),
-		{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "pend-1"),
+	applyDirectives(t, s, []BankDirective{
+		bankUpsertDirective(pending, ProviderSimpleFIN, "bridge-checking", "pend-1"),
+		{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "pend-1"),
 			Facts: types.TransactionFacts{Description: "PENDING OUT", Amount: "-500.00", Currency: "USD", PostedTime: stamp}}},
 	})
 	loan := seedTransferLinkLeg(t, s, "PAY IN", "loan", "bridge-loan", "in-1", "500.00", "USD", true, stamp)

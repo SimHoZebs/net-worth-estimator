@@ -20,7 +20,7 @@ import (
 
 const receiptAPITransactionID = "01900000-0000-7000-8000-000000000087"
 
-func receiptAPIStore(t *testing.T) *sqlite.SQLiteStore {
+func receiptAPIStore(t *testing.T) store.Store {
 	t.Helper()
 	db := openAPIStore(t)
 	if _, err := db.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}); err != nil {
@@ -223,7 +223,7 @@ func TestReceiptAPIPlanIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, db := range []*sqlite.SQLiteStore{a, b} {
+	for _, db := range []store.Store{a, b} {
 		if _, err := db.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}); err != nil {
 			t.Fatal(err)
 		}

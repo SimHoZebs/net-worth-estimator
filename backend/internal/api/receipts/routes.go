@@ -13,11 +13,11 @@ import (
 
 type handler struct {
 	service *receipts.Service
-	store   store.ReceiptStore
+	store   store.Store
 }
 
 // Register adds receipt operations to the shared Huma API.
-func Register(api huma.API, service *receipts.Service, st store.ReceiptStore) {
+func Register(api huma.API, service *receipts.Service, st store.Store) {
 	s := &handler{service: service, store: st}
 	upload := huma.Middlewares{receiptUploadLimit(api)}
 	huma.Register(api, huma.Operation{OperationID: "list-receipts", Method: "GET", Path: "/v1/transactions/{id}/receipts", Summary: "List private receipt evidence for a recorded transaction"}, s.listReceipts)

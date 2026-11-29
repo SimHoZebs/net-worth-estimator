@@ -89,20 +89,20 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 		if got.CashAsOf != day || got.Revision != revision || got.SafeToSpend == nil || *got.SafeToSpend != want || len(got.Baselines) != 1 || got.Baselines[0].AccountName != subject || len(got.Bills) != 1 || got.Bills[0].Name != subject+" bill" || got.Bills[0].Status != "unpaid" {
 			t.Fatalf("%s summary %+v", subject, got)
 		}
+		if got.PaymentRoom == nil || *got.PaymentRoom != want {
+			t.Fatalf("%s payment room %+v", subject, got.PaymentRoom)
+		}
+		// expected pay and the pre-payday bill are both 20, so capacity is cash.
 		if got.CheckingAvailable == nil || *got.CheckingAvailable != wantCash || got.Baselines[0].Basis != wantBasis {
 			t.Fatalf("%s summary did not follow account display basis: %+v", subject, got)
 		}
-		// The evidence-only read omits every income, cycle and pace field. The
-		// JSON shape stays fixed, so those fields arrive null or zero.
-		if got.PaymentRoom != nil || got.CardPayoffCapacity != nil || got.IncomeFunded != nil ||
-			got.SavingsAllowance != nil || got.Payday != nil || got.ExpectedPay != nil ||
-			got.PrePaydayBills != nil || got.PaydayBills != nil || got.PostIncomeRoom != nil ||
-			got.PrePaydayRoom != nil || got.StatementReserve != nil || got.ForecastCashRoom != nil ||
-			got.FundingRoom != nil || got.NextCycleIncome != nil || got.NextCycleCarryover != nil ||
-			got.NextCycleDiscretionary != nil || got.PaidByPayday != nil || got.UnpaidByPayday != nil ||
-			got.PayoffDate != "" || got.CycleReset != "" || got.CycleStart != "" || got.CycleEnd != "" ||
-			got.NextCycleEnd != "" || got.PaymentPeriodStart != "" || got.DaysUntilReset != 0 {
-			t.Fatalf("%s summary exposed a removed forecast field: %+v", subject, got)
+		wantCapacity := wantCash
+		if got.CardPayoffCapacity == nil || *got.CardPayoffCapacity != wantCapacity {
+			t.Fatalf("%s card payoff capacity %v want %v", subject, got.CardPayoffCapacity, wantCapacity)
+		}
+		if got.IncomeFunded == nil || got.SavingsAllowance == nil ||
+			*got.IncomeFunded-*got.SavingsAllowance != float64(25+i) {
+			t.Fatalf("%s did not use the tenant's savings goal: %+v", subject, got)
 		}
 	}
 }

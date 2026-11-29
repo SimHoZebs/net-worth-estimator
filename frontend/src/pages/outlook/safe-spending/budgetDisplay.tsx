@@ -93,6 +93,18 @@ export function BudgetMetric({
 	);
 }
 
+export const firstBudgetShare = (
+	first: number | null | undefined,
+	second: number | null | undefined,
+): number | null =>
+	first != null &&
+	second != null &&
+	first >= 0 &&
+	second >= 0 &&
+	first + second > 0
+		? (first / (first + second)) * 100
+		: null;
+
 export function budgetDate(value: string | null | undefined): string | null {
 	return value && isIsoDate(value) ? monthDay(value) : null;
 }

@@ -2,6 +2,7 @@ import { expect, request, test, type APIRequestContext } from "./base.ts";
 import { FIXTURE_API } from "./fixture.ts";
 
 const AS_OF = "2026-11-15";
+const PAYDAY = "2026-11-30";
 const OBSERVED_AT = Date.parse("2026-11-14T18:00:00Z") / 1000;
 
 function isSummary(response: { url(): string }) {
@@ -517,7 +518,7 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		const summary = await response.json();
 		expect(summary.status).toBe("available");
 		expect(summary.statements.length).toBeGreaterThan(0);
-		expect(summary.statementReserve).toBeNull();
+		expect(summary.statementReserve).toBe(125);
 		const closed = summary.statements.find(
 			(statement: { kind: string }) => statement.kind === "closed",
 		);
@@ -530,19 +531,21 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		await page.goto("/outlook");
 		const card = page.getByRole("region", { name: "Safe spending" });
 		await expect(
-			card.getByRole("region", { name: "Cash evidence" }),
+			card.getByRole("region", { name: "Cycle budget" }),
 		).toBeVisible();
-		await expect(card.getByTestId("cash-on-hand")).toBeVisible();
+		await expect(
+			card.getByRole("region", { name: "Next cycle spending" }),
+		).toBeVisible();
 		await card
 			.getByRole("button", {
-				name: /^(?:Transactions|\d+ transactions?)$/,
+				name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
 			})
 			.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		await expect(
-			drawer.getByRole("heading", { name: "Spending", exact: true }),
+			drawer.getByRole("heading", { name: "Spending this cycle" }),
 		).toBeVisible();
-		await expect(drawer.getByText("No recorded spending yet.")).toBeVisible();
+		await expect(drawer.getByText("No spending this cycle yet.")).toBeVisible();
 		await expect(drawer.getByText("Credit card payoffs")).toHaveCount(0);
 	} finally {
 		await api.dispose();
@@ -583,6 +586,9 @@ test("a failed all-cards-deselected save stays dirty after recovery", async ({
 			name: /Synthetic synced card/,
 		});
 		const save = drawer.getByRole("button", { name: "Save", exact: true });
+		const start = drawer.locator('input[name="cycleStartDay"]');
+		await expect(start).toBeVisible();
+		const startId = await start.getAttribute("id");
 		await expect(card).toHaveAttribute("aria-pressed", "true");
 
 		let failPut = true;
@@ -628,6 +634,7 @@ test("a failed all-cards-deselected save stays dirty after recovery", async ({
 
 		await expect(drawer).toBeVisible();
 		expect(recoveredAccountIds).toBeNull();
+		await expect(start).toHaveAttribute("id", startId!);
 		await expect(card).toHaveAttribute("aria-pressed", "false");
 		await expect(card.getByText("Unsaved", { exact: true })).toBeVisible();
 		await expect(
@@ -663,18 +670,23 @@ test("the dated allowance and recorded transactions come from the server", async
 		expect(response.ok(), await response.text()).toBe(true);
 		expect(response.headers()["cache-control"]).toContain("no-store");
 		const summary = await response.json();
-		expect(summary).toMatchObject({ checkingAvailable: 1244.43 });
+		const cycleLabel = (value: string) =>
+			new Intl.DateTimeFormat("en-US", {
+				month: "short",
+				day: "numeric",
+				year: "numeric",
+				timeZone: "UTC",
+			}).format(new Date(`${value}T12:00:00Z`));
 		expect(summary).toMatchObject({
-			payday: null,
-			paymentPeriodStart: "",
-			payoffDate: "",
-			expectedPay: null,
-			statementReserve: null,
-			cycleStart: "",
-			cycleEnd: "",
+			payday: PAYDAY,
+			paymentPeriodStart: "2026-10-31",
+			payoffDate: "2026-11-30",
+			expectedPay: 400,
+			checkingAvailable: 1244.43,
 		});
 		expect(typeof summary.cycleStart).toBe("string");
 		expect(typeof summary.cycleEnd).toBe("string");
+		const expectedCaption = `${cycleLabel(summary.cycleStart)} – ${cycleLabel(summary.cycleEnd)}`;
 		expect(summary).not.toHaveProperty("start");
 		expect(summary).not.toHaveProperty("end");
 		expect(summary).not.toHaveProperty("cashAfterBills");
@@ -687,27 +699,30 @@ test("the dated allowance and recorded transactions come from the server", async
 		await page.goto("/outlook");
 		const served = await (await browserSummary).json();
 		expect(served).toMatchObject({
-			checkingAvailable: summary.checkingAvailable,
-			safeToSpend: summary.safeToSpend,
+			payday: PAYDAY,
+			cycleStart: summary.cycleStart,
+			cycleEnd: summary.cycleEnd,
 		});
 
 		const card = page.getByRole("region", { name: "Safe spending" });
 		await expect(
-			card.getByRole("region", { name: "Cash evidence" }),
+			card.getByRole("region", { name: "Cycle budget" }),
 		).toBeVisible();
-		await expect(card.getByTestId("cash-on-hand")).toBeVisible();
+		await expect(
+			card.getByRole("region", { name: "Next cycle spending" }),
+		).toBeVisible();
 		// Secondary detail lives in the drawer, not in the preview.
 		await expect(card.getByRole("region", { name: "Cash checks" })).toHaveCount(
 			0,
 		);
 		await expect(card.getByRole("region", { name: "Details" })).toHaveCount(0);
-		await expect(card.getByTestId("cash-on-hand")).toBeVisible();
+		await expect(card.getByTestId("cash-on-hand")).toHaveCount(0);
 		await expect(card.getByText("Bills before card payoff")).toHaveCount(0);
 		await expect(card.locator("details[open]")).toHaveCount(0);
 		const previewAction = card.getByRole("button", {
-			name: "1 transaction",
+			name: "1 transaction this cycle",
 		});
-		await expect(previewAction).toHaveText("1 transaction");
+		await expect(previewAction).toHaveText("1 transaction this cycle");
 		await expect(card.getByRole("button", { name: /^Details ·/ })).toHaveCount(
 			0,
 		);
@@ -719,8 +734,9 @@ test("the dated allowance and recorded transactions come from the server", async
 		});
 		await expect(transactionsTab).toHaveAttribute("aria-selected", "true");
 		await expect(transactionsTab).toHaveAccessibleName("Transactions 1");
+		await expect(drawer.getByText(expectedCaption)).toBeVisible();
 		await expect(
-			drawer.getByRole("heading", { name: "Spending", exact: true }),
+			drawer.getByRole("heading", { name: "Spending this cycle" }),
 		).toBeVisible();
 		await expect(drawer.getByText("Spent", { exact: true })).toBeVisible();
 		await expect(
@@ -778,28 +794,28 @@ test("transactions wait for confirmed links without blocking the budget", async 
 		// The modal drawer makes the background card inert, so assert its
 		// rendered state through DOM locators rather than the accessibility tree.
 		const card = page.locator('[role="region"][aria-label="Safe spending"]');
-		await expect(card.getByTestId("cash-on-hand")).toBeVisible();
+		await expect(card.getByTestId("with-cash-cushion")).toBeVisible();
 		const action = card.locator("button").filter({
-			hasText: /transactions$/i,
+			hasText: /transactions this cycle$/i,
 		});
 		await expect(action).toBeVisible();
 		await expect(action).toBeEnabled();
-		await expect(action).toHaveText("Transactions");
+		await expect(action).toHaveText("Transactions this cycle");
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		await expect(drawer.getByText("Loading transactions…")).toBeVisible();
 		await expect(drawer.getByText("Spent", { exact: true })).toHaveCount(0);
 		await expect(
-			drawer.getByRole("heading", { name: "Spending", exact: true }),
+			drawer.getByRole("heading", { name: "Spending this cycle" }),
 		).toHaveCount(0);
 		await expect(
-			drawer.getByRole("heading", { name: "Cash payments" }),
+			drawer.getByRole("heading", { name: "Cash payments this cycle" }),
 		).toHaveCount(0);
 		releaseLinks();
 		await expect(
-			drawer.getByRole("heading", { name: "Spending", exact: true }),
+			drawer.getByRole("heading", { name: "Spending this cycle" }),
 		).toBeVisible();
 		await expect(
-			drawer.getByRole("heading", { name: "Cash payments" }),
+			drawer.getByRole("heading", { name: "Cash payments this cycle" }),
 		).toBeVisible();
 		await expect(
 			drawer.getByRole("button", {
@@ -807,12 +823,12 @@ test("transactions wait for confirmed links without blocking the budget", async 
 			}),
 		).toBeVisible();
 		const spendingTable = drawer.getByRole("table", {
-			name: /Spending,/,
+			name: /Spending this cycle,/,
 		});
 		await expect(
 			spendingTable.getByText("Synthetic confirmed cash payment"),
 		).toHaveCount(0);
-		await expect(action).toHaveText("2 transactions");
+		await expect(action).toHaveText("2 transactions this cycle");
 		await expect(
 			drawer.getByRole("tab", { name: /^Transactions/ }),
 		).toHaveAccessibleName("Transactions 2");
@@ -852,13 +868,13 @@ test("failed transaction links keep the budget usable and retry in the drawer", 
 			'[role="region"][aria-label="Safe spending"]',
 		);
 		const card = page.getByRole("region", { name: "Safe spending" });
-		await expect(card.getByTestId("cash-on-hand")).toBeVisible();
+		await expect(card.getByTestId("with-cash-cushion")).toBeVisible();
 		const action = cardRegion.locator("button").filter({
-			hasText: /transactions$/i,
+			hasText: /transactions this cycle$/i,
 		});
 		await expect(action).toBeVisible();
 		await expect(action).toBeEnabled();
-		await expect(action).toHaveText("Transactions");
+		await expect(action).toHaveText("Transactions this cycle");
 		await page.goto("/outlook?detail=safe-spending&tab=transactions");
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		const alert = drawer.getByRole("alert", {
@@ -868,22 +884,91 @@ test("failed transaction links keep the budget usable and retry in the drawer", 
 		await expect(alert.getByText("Transactions unavailable")).toBeVisible();
 		await expect(drawer.getByText("Spent", { exact: true })).toHaveCount(0);
 		await expect(
-			drawer.getByRole("heading", { name: "Cash payments" }),
+			drawer.getByRole("heading", { name: "Cash payments this cycle" }),
 		).toHaveCount(0);
 		failLinks = false;
 		await alert.getByRole("button", { name: "Retry transactions" }).click();
 		await expect(
-			drawer.getByRole("heading", { name: "Cash payments" }),
+			drawer.getByRole("heading", { name: "Cash payments this cycle" }),
 		).toBeVisible();
 		await expect(
 			drawer.getByRole("button", {
 				name: /^View Synthetic confirmed cash payment /,
 			}),
 		).toBeVisible();
-		await expect(action).toHaveText("2 transactions");
+		await expect(action).toHaveText("2 transactions this cycle");
 		expect(attempts).toBeGreaterThanOrEqual(3);
 	} finally {
 		api.dispose();
+	}
+});
+
+test("changing included bills refreshes the allowance without changing recorded transaction counts", async ({
+	page,
+}) => {
+	const api = await request.newContext();
+	try {
+		await seedEvidence(api);
+		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
+		const initialResponse = page.waitForResponse(isSummary);
+		await page.goto("/outlook");
+		await (await initialResponse).json();
+		const card = page.getByRole("region", { name: "Safe spending" });
+		const transactionAction = card.getByRole("button", {
+			name: "1 transaction this cycle",
+		});
+		await expect(transactionAction).toBeVisible();
+		const initialAllowance = await card
+			.getByTestId("income-funded")
+			.textContent();
+		let putCount = 0;
+		page.on("request", (request) => {
+			if (
+				new URL(request.url()).pathname === "/v1/safe-spending-settings" &&
+				request.method() === "PUT"
+			)
+				putCount += 1;
+		});
+
+		await card.getByRole("button", { name: "Configure", exact: true }).click();
+		const drawer = page.getByRole("dialog", { name: "Safe spending" });
+		const bill = drawer.getByRole("button", {
+			name: /Synthetic later bill A/,
+		});
+		const save = drawer.getByRole("button", { name: "Save", exact: true });
+		await expect(bill).toHaveAttribute("aria-pressed", "true");
+		await expect(save).toBeDisabled();
+		await bill.click();
+		await expect(bill).toHaveAttribute("aria-pressed", "false");
+		await expect(bill.getByText("Unsaved", { exact: true })).toBeVisible();
+		await expect(save).toBeEnabled();
+		expect(putCount).toBe(0);
+
+		const saved = page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/v1/safe-spending-settings" &&
+				response.request().method() === "PUT",
+		);
+		const refreshed = page.waitForResponse(isSummary);
+		await save.click();
+		const response = await saved;
+		expect(response.ok()).toBe(true);
+		expect(response.request().postDataJSON().transactionIds).not.toContain(
+			"evidence-future-a",
+		);
+		await refreshed;
+		expect(putCount).toBe(1);
+		await expect(bill.getByText("Unsaved", { exact: true })).toHaveCount(0);
+		await expect(save).toBeDisabled();
+		await page.keyboard.press("Escape");
+		await expect(drawer).toBeHidden();
+		await expect(card.getByTestId("income-funded")).not.toHaveText(
+			initialAllowance!,
+			{ timeout: 15_000 },
+		);
+		await expect(transactionAction).toHaveText("1 transaction this cycle");
+	} finally {
+		await api.dispose();
 	}
 });
 
@@ -917,23 +1002,27 @@ test("no cash balance leaves recorded transactions visible", async ({
 		});
 		await page.goto("/outlook");
 		const card = page.getByRole("region", { name: "Safe spending" });
-		await expect(card.getByTestId("cash-on-hand")).toHaveText(
+		await expect(card.getByTestId("with-cash-cushion")).toHaveText(
 			"Cash balance missing",
 		);
-		await expect(card.getByRole("status")).toHaveText(
-			"Cash evidence incomplete",
+		await expect(card.getByTestId("discretionary-next-cycle")).toHaveText(
+			"Unavailable",
 		);
 		await expect(
-			card.getByText("Some cash evidence is incomplete."),
-		).toBeVisible();
+			card.getByRole("img", { name: /^Next cycle funding: / }),
+		).toHaveCount(0);
+		await expect(card.getByText("Allowance uncertain")).toHaveCount(0);
+		await expect(
+			card.getByText("pending-obligation-coverage-unknown"),
+		).toHaveCount(0);
 		await card
 			.getByRole("button", {
-				name: /^(?:Transactions|\d+ transactions?)$/,
+				name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
 			})
 			.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		await expect(
-			drawer.getByRole("heading", { name: "Spending", exact: true }),
+			drawer.getByRole("heading", { name: "Spending this cycle" }),
 		).toBeVisible();
 		await expect(
 			drawer.getByRole("button", { name: /^View Synthetic card charge / }),
@@ -969,13 +1058,13 @@ test("a failed summary request stays retryable in the preview without data", asy
 		await expect(
 			card.getByText("Safe spending evidence could not be loaded."),
 		).toBeVisible();
-		await expect(card.getByTestId("cash-on-hand")).toHaveCount(0);
+		await expect(card.getByTestId("with-cash-cushion")).toHaveCount(0);
 		const previewAction = card.getByRole("button", {
-			name: /^(?:Transactions|\d+ transactions?)$/,
+			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
 		});
 		await expect(previewAction).toHaveCount(0);
 		await card.getByRole("button", { name: "Retry evidence" }).click();
-		await expect(card.getByTestId("cash-on-hand")).toBeVisible();
+		await expect(card.getByTestId("with-cash-cushion")).toBeVisible();
 		await expect(previewAction).toBeVisible();
 		expect(attempts).toBeGreaterThanOrEqual(2);
 	} finally {
@@ -983,7 +1072,7 @@ test("a failed summary request stays retryable in the preview without data", asy
 	}
 });
 
-test("a linked transaction confirms its bill and leaves near-term cash known", async ({
+test("a linked transaction confirms its bill and keeps a numeric allowance", async ({
 	page,
 }) => {
 	const api = await request.newContext();
@@ -1006,29 +1095,28 @@ test("a linked transaction confirms its bill and leaves near-term cash known", a
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");
 		const card = page.getByRole("region", { name: "Safe spending" });
-		await expect(card.getByTestId("cash-on-hand")).not.toHaveText(
+		await expect(card.getByTestId("with-cash-cushion")).not.toHaveText(
 			"Unavailable",
 		);
 		await card
 			.getByRole("button", {
-				name: /^(?:Transactions|\d+ transactions?)$/,
+				name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
 			})
 			.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		await expect(
-			drawer.getByRole("heading", { name: "Spending", exact: true }),
+			drawer.getByRole("heading", { name: "Spending this cycle" }),
 		).toBeVisible();
 		await expect(
 			drawer.getByRole("button", { name: /^View Synthetic linked payment / }),
 		).toBeVisible();
-		// The bill is folded into the detail view's Payment details disclosure.
-		await expect(drawer.getByText("Synthetic confirmed bill")).toHaveCount(1);
+		await expect(drawer.getByText("Synthetic confirmed bill")).toHaveCount(0);
 	} finally {
 		await api.dispose();
 	}
 });
 
-test("unknown statement amounts leave observed cash visible", async ({
+test("shows a missing future checkpoint when statement amounts are unknown", async ({
 	page,
 }) => {
 	const api = await request.newContext();
@@ -1041,23 +1129,110 @@ test("unknown statement amounts leave observed cash visible", async ({
 		const response = await api.get(`${FIXTURE_API}/v1/safe-spending-summary`);
 		expect(response.ok(), await response.text()).toBe(true);
 		const summary = await response.json();
-		expect(summary.safeToSpend).toBe(800);
+		expect(summary.safeToSpend).toBeNull();
 		expect(summary.statementReserve).toBeNull();
+		expect(summary.prePaydayRoom).not.toBeNull();
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");
 		const card = page.getByRole("region", { name: "Safe spending" });
-		// Unknown statement amounts do not erase the observed cash figure.
-		await expect(card.getByTestId("cash-on-hand")).toHaveText("$900.00");
+		// Unknown card payoffs withhold the cycle budget rather than showing a
+		// clamped zero; recorded activity stays independently visible.
+		await expect(card.getByTestId("with-cash-cushion")).toHaveText(
+			"Unavailable",
+		);
 		await card
 			.getByRole("button", {
-				name: /^(?:Transactions|\d+ transactions?)$/,
+				name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
 			})
 			.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
-		await expect(drawer.getByText("No recorded spending yet.")).toBeVisible();
+		await expect(drawer.getByText("No spending this cycle yet.")).toBeVisible();
 		await expect(
 			drawer.getByText("$0.00", { exact: true }).first(),
+		).toBeVisible();
+	} finally {
+		await api.dispose();
+	}
+});
+
+test("an unknown next-cycle component stays unknown without hiding the known component", async ({
+	page,
+}) => {
+	const api = await request.newContext();
+	try {
+		await seedEvidence(api);
+		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
+		await page.route("**/v1/safe-spending-summary", async (route) => {
+			const response = await route.fetch();
+			const body = await response.json();
+			await route.fulfill({
+				response,
+				json: {
+					...body,
+					nextCycleEnd: "2026-12-29",
+					nextCycleIncome: 350,
+					nextCycleCarryover: null,
+					nextCycleDiscretionary: null,
+				},
+			});
+		});
+		await page.goto("/outlook");
+		const card = page.getByRole("region", { name: "Safe spending" });
+		await expect(card.getByTestId("discretionary-next-cycle")).toHaveText(
+			"Unavailable",
+		);
+		await expect(card.getByTestId("next-cycle-income")).toHaveText("$350.00");
+		await expect(card.getByTestId("next-cycle-carryover")).toHaveText(
+			"Unavailable",
+		);
+		await expect(
+			card.getByRole("img", { name: /^Next cycle funding: / }),
+		).toHaveCount(0);
+	} finally {
+		await api.dispose();
+	}
+});
+
+test("known next-cycle spending shows its funding composition", async ({
+	page,
+}) => {
+	const api = await request.newContext();
+	try {
+		await seedEvidence(api);
+		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
+		await page.route("**/v1/safe-spending-summary", async (route) => {
+			const response = await route.fetch();
+			const body = await response.json();
+			await route.fulfill({
+				response,
+				json: {
+					...body,
+					cycleReset: "2026-11-20",
+					nextCycleEnd: "2026-12-19",
+					nextCycleIncome: 200,
+					nextCycleCarryover: 150,
+					nextCycleDiscretionary: 350,
+				},
+			});
+		});
+		await page.goto("/outlook");
+		const card = page.getByRole("region", { name: "Safe spending" });
+		await expect(card.getByTestId("discretionary-next-cycle")).toHaveText(
+			"$350.00",
+		);
+		const nextCycle = card.getByRole("region", { name: "Next cycle spending" });
+		await expect(nextCycle.locator("time")).toHaveText(["Nov 20", "Dec 19"]);
+		await expect(nextCycle.getByTestId("next-cycle-income")).toHaveText(
+			"From income · $200.00",
+		);
+		await expect(nextCycle.getByTestId("next-cycle-carryover")).toHaveText(
+			"Cash carried forward · $150.00",
+		);
+		await expect(
+			nextCycle.getByRole("img", {
+				name: "Next cycle funding: From income $200.00. Cash carried forward $150.00.",
+			}),
 		).toBeVisible();
 	} finally {
 		await api.dispose();

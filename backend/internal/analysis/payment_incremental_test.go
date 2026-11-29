@@ -773,7 +773,7 @@ func (p *incrStubProvider) Open(context.Context, judgment.FeedbackSource) (judgm
 	return p.session, nil
 }
 
-func seedRunnerBank(t *testing.T, scoped *sqlite.SQLiteStore) {
+func seedRunnerBank(t *testing.T, scoped store.Store) {
 	t.Helper()
 	transactions := []simplefin.Transaction{
 		{ID: "p0", Description: "ACME PAYROLL", Amount: "2000", Posted: incomeDay(2026, 1, 2)},
@@ -883,7 +883,7 @@ func upgradeBankSeed() []simplefin.Transaction {
 	}
 }
 
-func applyUpgradeBank(t *testing.T, scoped *sqlite.SQLiteStore, transactions []simplefin.Transaction, observed int64) {
+func applyUpgradeBank(t *testing.T, scoped store.Store, transactions []simplefin.Transaction, observed int64) {
 	t.Helper()
 	set := &simplefin.AccountSet{Accounts: []simplefin.Account{{ID: "bank", ConnID: "test-conn", Currency: "USD", Balance: "6000", BalanceDate: observed, Transactions: transactions}}}
 	translation, err := simplefin.Translate(set, map[string]string{simplefin.AccountKey("test-conn", "bank"): "checking"}, time.Unix(observed, 0))
@@ -895,7 +895,7 @@ func applyUpgradeBank(t *testing.T, scoped *sqlite.SQLiteStore, transactions []s
 	}
 }
 
-func activePaymentFindings(t *testing.T, scoped *sqlite.SQLiteStore) []types.AnalysisFinding {
+func activePaymentFindings(t *testing.T, scoped store.Store) []types.AnalysisFinding {
 	t.Helper()
 	findings, err := scoped.ListAnalysisFindings(types.AnalysisFindingFilter{})
 	if err != nil {

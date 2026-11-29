@@ -9,7 +9,8 @@ export function WorkspaceTopbar({ page }: { page: PageDefinition }) {
 		select: (state) => state.location.pathname,
 	});
 	const mobileSlot = useBreadcrumbSlotTarget("belowMd");
-	const detail = pathname.startsWith("/accounts/");
+	const detail =
+		pathname.startsWith("/accounts/") || pathname.startsWith("/groups/");
 	return (
 		<>
 			<title>{`${page.label} · Waypoint`}</title>

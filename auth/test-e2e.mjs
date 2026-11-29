@@ -47,6 +47,8 @@ import {
 } from "./e2e-lib.mjs";
 import {
   actorResource,
+  directShareCycle,
+  groupFeedCycle,
   guestGrantRevoke,
   guestReads,
   ownerLogout,
@@ -440,6 +442,8 @@ try {
     await journey("isolation", () => seedExtraData(journeyCtx, ownerBundle, { pack: seedPack, bulk: seedBulk }));
   }
 
+  await journey("direct-share", () => directShareCycle(journeyCtx, ownerBundle, secondBundle));
+  await journey("group-feed", () => groupFeedCycle(journeyCtx, ownerBundle, secondBundle));
   await journey("receipts", () => receiptUpload(journeyCtx, ownerBundle, secondBundle, pngFixture()));
 
   // ---- migration against the image -------------------------------------------

@@ -42,9 +42,9 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 				return err
 			}
 			if !lifecycle.ownerEditable() {
-				return store.SyncOwned(item.TransactionID)
+				return SyncOwned(item.TransactionID)
 			}
-			claiming := lifecycle.source != store.SourceUser && lifecycle.pending
+			claiming := lifecycle.source != SourceUser && lifecycle.pending
 			if claiming {
 				if _, err := tx.Exec(`UPDATE transactions SET pending = 0, posted_time = transaction_time WHERE id = ? AND user_id = :user_id`, item.TransactionID); err != nil {
 					return fmt.Errorf("clear pending for claim %s: %w", item.TransactionID, err)
@@ -64,6 +64,9 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 				item.TransactionID, item.Claim.ScheduleID, item.Claim.OccurrenceDate); err != nil {
 				return fmt.Errorf("set transaction claim %s: %w", item.TransactionID, err)
 			}
+			if err := refreshVisibilityForTransactionTx(tx, item.TransactionID); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -81,7 +84,7 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 	for _, item := range claims {
 		transaction, ok := byID[item.TransactionID]
 		if !ok {
-			return nil, store.NotFound(item.TransactionID)
+			return nil, NotFound(item.TransactionID)
 		}
 		updated = append(updated, transaction)
 	}

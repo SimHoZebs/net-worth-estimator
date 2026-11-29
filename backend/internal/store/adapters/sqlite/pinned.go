@@ -3,7 +3,6 @@ package sqlite
 import (
 	"database/sql"
 	"fmt"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
 // Pinned evaluations are a per-user display preference: the subset of
@@ -77,7 +76,7 @@ func (s *sqliteStore) SetPinnedEvaluations(ids []string) ([]string, error) {
 			return nil, err
 		}
 		if !exists {
-			return nil, store.NotFound(id)
+			return nil, NotFound(id)
 		}
 	}
 	if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE user_id = :user_id`); err != nil {

@@ -15,11 +15,11 @@ func seedCardKindEvidence(t *testing.T, s *sqliteStore) string {
 	if _, err := s.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-card", ModelAccountID: "checking", BridgeName: "Chase Sapphire", Institution: "Chase", Origin: store.LinkOriginAuto}); err != nil {
 		t.Fatal(err)
 	}
-	keys := bankKeys(store.ProviderSimpleFIN, "bridge-card", "charge")
+	keys := bankKeys(ProviderSimpleFIN, "bridge-card", "charge")
 	facts := types.TransactionFacts{Description: "CARD PURCHASE", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800, Metadata: map[string]string{"account_type": "credit_card"}}
-	applyDirectives(t, s, []store.BankDirective{
-		bankUpsertDirective(bankSeedTransaction("CARD PURCHASE", "checking", "25", false), store.ProviderSimpleFIN, "bridge-card", "charge"),
-		{Observe: &store.BankObservation{Keys: keys, Facts: facts}},
+	applyDirectives(t, s, []BankDirective{
+		bankUpsertDirective(bankSeedTransaction("CARD PURCHASE", "checking", "25", false), ProviderSimpleFIN, "bridge-card", "charge"),
+		{Observe: &BankObservation{Keys: keys, Facts: facts}},
 	})
 	available := 500.0
 	summary, err := s.ApplySync([]store.SyncCheckpoint{{
@@ -90,7 +90,7 @@ func TestCardKindSnapshotFindingsAndLifecycle(t *testing.T) {
 	if err != nil || !claimed {
 		t.Fatalf("stale claim=%v err=%v", claimed, err)
 	}
-	applyDirectives(t, s, []store.BankDirective{{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bridge-card", "charge"), Facts: types.TransactionFacts{Description: "CARD PURCHASE UPDATED", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800, Metadata: map[string]string{"account_type": "credit_card"}}}}})
+	applyDirectives(t, s, []BankDirective{{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bridge-card", "charge"), Facts: types.TransactionFacts{Description: "CARD PURCHASE UPDATED", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800, Metadata: map[string]string{"account_type": "credit_card"}}}}})
 	if err := s.CompleteAnalysis(staleRun, nil, ""); err != nil {
 		t.Fatal(err)
 	}

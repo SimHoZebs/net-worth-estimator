@@ -35,8 +35,8 @@ var resourceHeaderPattern = regexp.MustCompile(`^users/[a-f0-9]{64}$`)
 // target does not have: a viewer guest yields read and project only.
 //
 // The check delegates to embedded Casbin with the target's
-// subject, so the target's own role assignments decide; removing the admin
-// account from every privileged role leaves only the target's permissions. Audit
+// subject, so the target's own group grants decide; removing the admin
+// account from every privileged role leaves only the target's grants. Audit
 // evidence is one structured line per request naming the admin actor and the
 // target resource.
 //

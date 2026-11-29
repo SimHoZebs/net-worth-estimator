@@ -3,7 +3,6 @@ package sqlite
 import (
 	"database/sql"
 	"fmt"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"strconv"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -65,7 +64,7 @@ func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []synced
 		}
 		if _, err := tx.Exec(
 			`INSERT INTO checkpoints (position, model_account_id, balance, source, observed_at, user_id, id) VALUES (?,?,?,?,?, :user_id, (SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = :user_id))`,
-			position, checkpoint.AccountID, checkpoint.Balance, store.SourceUser, checkpoint.ObservedAt,
+			position, checkpoint.AccountID, checkpoint.Balance, SourceUser, checkpoint.ObservedAt,
 		); err != nil {
 			return 0, fmt.Errorf("insert checkpoint: %w", err)
 		}
@@ -126,7 +125,7 @@ func remergeTransactions(tx *userTx, incoming []types.Transaction, synced []type
 			continue
 		}
 		allocate(&incoming[i])
-		if err := insertTransaction(tx, position, &incoming[i], store.SourceUser); err != nil {
+		if err := insertTransaction(tx, position, &incoming[i], SourceUser); err != nil {
 			return 0, err
 		}
 		position++
@@ -150,7 +149,7 @@ func loadSyncedCheckpoints(tx *userTx) ([]syncedCheckpoint, error) {
 		FROM checkpoints c LEFT JOIN checkpoint_available_balances a
 		ON a.user_id = c.user_id AND a.model_account_id = c.model_account_id AND a.observed_at = c.observed_at
 		WHERE c.source != ? AND c.user_id = :user_id ORDER BY c.position`
-	rows, err := tx.Query(query, store.SourceUser)
+	rows, err := tx.Query(query, SourceUser)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +171,7 @@ func loadSyncedCheckpoints(tx *userTx) ([]syncedCheckpoint, error) {
 }
 
 func loadSyncedTransactions(tx *userTx) ([]types.Transaction, error) {
-	rows, err := tx.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.projection_slice_id IS NULL AND p.user_id = :user_id ORDER BY s.position`, store.SourceUser)
+	rows, err := tx.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.projection_slice_id IS NULL AND p.user_id = :user_id ORDER BY s.position`, SourceUser)
 	if err != nil {
 		return nil, err
 	}
@@ -195,14 +194,14 @@ func loadSyncedTransactions(tx *userTx) ([]types.Transaction, error) {
 // bank provenance. Owner rows are never valid sync input, no source is
 // ever defaulted, and the provider is required so same-instant refresh
 // matches only the supplying bridge.
-func validateSyncCheckpointSource(checkpoint store.SyncCheckpoint) error {
+func validateSyncCheckpointSource(checkpoint SyncCheckpoint) error {
 	if checkpoint.Source == "" {
 		return fmt.Errorf("sync checkpoint for %s requires a provider source", checkpoint.AccountID)
 	}
-	if checkpoint.Source == store.SourceUser {
+	if checkpoint.Source == SourceUser {
 		return fmt.Errorf("sync checkpoint for %s carries owner source", checkpoint.AccountID)
 	}
-	if checkpoint.Source != store.SourceBankSync {
+	if checkpoint.Source != SourceBankSync {
 		return fmt.Errorf("sync checkpoint for %s carries unknown source %q", checkpoint.AccountID, checkpoint.Source)
 	}
 	if checkpoint.Provider == "" {
@@ -239,7 +238,7 @@ func (s *sqliteStore) SetLastSyncTime(completedAt string) error {
 // A link whose model account no longer exists resolves to nothing and
 // is reported stale: no checkpoints are written for it, nothing is
 // auto-recreated, and the link stays for relinking.
-func (s *sqliteStore) ProvisionSyncAccounts(items []store.SyncProvision) (map[string]string, int, []string, error) {
+func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]string, int, []string, error) {
 	resolved := map[string]string{}
 	var stale []string
 	provisioned := 0
@@ -334,8 +333,8 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []store.SyncProvision) (map[st
 // latest instant still wins, so a late arrival never rolls current state
 // back. A same-instant sync row replaces idempotently; an owner row at the
 // same instant keeps precedence.
-func (s *sqliteStore) ApplySync(checkpoints []store.SyncCheckpoint, directives []store.BankDirective) (store.SyncApplySummary, error) {
-	var summary store.SyncApplySummary
+func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankDirective) (SyncApplySummary, error) {
+	var summary SyncApplySummary
 	if err := s.ensureIncrementalSchema(); err != nil {
 		return summary, err
 	}
@@ -409,7 +408,7 @@ func (s *sqliteStore) ApplySync(checkpoints []store.SyncCheckpoint, directives [
 		}
 		// Zero the tail so the dropped directives release their references.
 		for i := len(kept); i < len(directives); i++ {
-			directives[i] = store.BankDirective{}
+			directives[i] = BankDirective{}
 		}
 		directives = kept
 	}
@@ -437,7 +436,7 @@ func (s *sqliteStore) ApplySync(checkpoints []store.SyncCheckpoint, directives [
 // DeleteSyncCheckpoints removes provider-owned checkpoints by account,
 // instant, and provider. Owner-authored rows and rows from another provider
 // are never removed. It returns the number of checkpoint rows deleted.
-func (s *sqliteStore) DeleteSyncCheckpoints(keys []store.SyncCheckpointKey) (int, error) {
+func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, error) {
 	if len(keys) == 0 {
 		return 0, nil
 	}
@@ -447,7 +446,7 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []store.SyncCheckpointKey) (int
 		for _, key := range keys {
 			result, err := tx.Exec(
 				`DELETE FROM checkpoints WHERE model_account_id = ? AND observed_at = ? AND source != ? AND provider = ? AND user_id = :user_id`,
-				key.AccountID, key.ObservedAt, store.SourceUser, key.Provider,
+				key.AccountID, key.ObservedAt, SourceUser, key.Provider,
 			)
 			if err != nil {
 				return fmt.Errorf("delete sync checkpoint %s %d: %w", key.AccountID, key.ObservedAt, err)

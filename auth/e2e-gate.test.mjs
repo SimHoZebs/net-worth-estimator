@@ -46,6 +46,8 @@ test("journey steps cover every required boundary", () => {
     "images",
     "stack",
     "isolation",
+    "direct-share",
+    "group-feed",
     "receipts",
     "migration",
     "proxy-headers",
@@ -62,7 +64,7 @@ test("selected steps include their prerequisites and stop at their boundary", ()
   assert.deepEqual(planSteps("images"), ["fixture", "images", "teardown"]);
   assert.deepEqual(planSteps("stack"), ["fixture", "images", "stack", "teardown"]);
   assert.deepEqual(planSteps("teardown"), ["teardown"]);
-  for (const step of ["isolation", "receipts"]) {
+  for (const step of ["isolation", "direct-share", "group-feed", "receipts"]) {
     assert.deepEqual(planSteps(step), ["fixture", "images", "stack", "isolation", ...(step === "isolation" ? [] : [step]), "teardown"]);
   }
   for (const step of ["migration", "proxy-headers"]) {

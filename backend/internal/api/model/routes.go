@@ -8,27 +8,15 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
-// Store is the persistence needed by canonical model, finance, category, and
-// bank-row queries.
-type Store interface {
-	store.FinanceStore
-	store.AccountLinkStore
-	store.BankReader
-	store.CategoryStore
-	store.TransactionFactsReader
-	store.PatternScheduleReader
-	store.TransferLinkReader
-}
-
 type handler struct {
-	store    Store
+	store    store.Store
 	receipts *receipts.Service
 	readOnly bool
 	actor    func(context.Context) string
 }
 
 // Register adds canonical model reads and writes to the shared Huma API.
-func Register(api huma.API, st Store, receiptService *receipts.Service, readOnly bool, actor func(context.Context) string) {
+func Register(api huma.API, st store.Store, receiptService *receipts.Service, readOnly bool, actor func(context.Context) string) {
 	s := &handler{store: st, receipts: receiptService, readOnly: readOnly, actor: actor}
 	api = huma.NewGroup(api, "/v1")
 	s.registerPlannedPurchaseRoutes(api)

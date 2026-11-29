@@ -6,12 +6,12 @@ import (
 )
 
 type handler struct {
-	store      store.ProjectionStore
+	store      store.Store
 	resourceID string
 }
 
 // Register adds position and projection operations to a compute-enabled API.
-func Register(api huma.API, st store.ProjectionStore, resourceID string) {
+func Register(api huma.API, st store.Store, resourceID string) {
 	s := &handler{store: st, resourceID: resourceID}
 	compute := huma.NewGroup(api, "/v1")
 	huma.Register(compute, huma.Operation{

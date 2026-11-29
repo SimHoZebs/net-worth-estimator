@@ -33,6 +33,17 @@ describe("workspace router", () => {
 			expect(reloadedMatch.params).toMatchObject({ accountId: name });
 		},
 	);
+	it("matches group parameters through the nested route", async () => {
+		const router = await load("/groups/household%20one");
+		const match = router.state.matches[router.state.matches.length - 1]!;
+		expect(match.routeId).toBe("/groups/$groupId");
+		expect(match.params).toMatchObject({ groupId: "household one" });
+		expect(
+			router.state.matches.find((item) => item.staticData.page)?.staticData
+				.page,
+		).toBe("groups");
+	});
+
 	it("canonicalizes root while preserving validated search", async () => {
 		const router = await load("/?evidence=position&gmail=connected");
 		expect(router.state.location.pathname).toBe("/outlook");

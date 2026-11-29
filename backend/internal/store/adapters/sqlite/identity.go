@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
@@ -204,4 +205,15 @@ func (d *Database) RevokeGrants(issuer, subject, sid, jti string, lifetime time.
 		}
 	}
 	return tx.Commit()
+}
+
+// RemoveGroupMemberships drops social group memberships after the provider
+// confirms the account is gone. It delegates to the shared removal path so
+// revocation and offline cleanup cannot diverge. It preserves users
+// and private plans. Logout and password changes must not call this.
+func (d *Database) RemoveGroupMemberships(issuer, subject string) error {
+	if issuer == "" || subject == "" {
+		return nil
+	}
+	return DeleteGroupMemberships(d.db, authorization.ActorKey(issuer, subject))
 }

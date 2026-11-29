@@ -8,7 +8,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func mustLoad(t *testing.T, s *sqliteStore) *types.FinancialModel {
+func mustLoad(t *testing.T, s store.Store) *types.FinancialModel {
 	t.Helper()
 	m, err := s.LoadModel()
 	if err != nil {
@@ -68,7 +68,7 @@ func TestPassthroughProvisionedOnSync(t *testing.T) {
 	if _, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]store.SyncProvision{{BridgeID: "b1", Name: "Synced", Currency: "USD"}})
+	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]SyncProvision{{BridgeID: "b1", Name: "Synced", Currency: "USD"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestPassthroughProvisionedOnSync(t *testing.T) {
 
 func TestDeleteAccountCascadesDisplay(t *testing.T) {
 	impl := openSQLiteStore(t)
-	s := impl
+	s := store.Store(impl)
 	if _, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +131,8 @@ func TestAdoptReplacesPassthroughWithGrouped(t *testing.T) {
 }
 
 func TestSupersedeKeepsSyncedDisplayRenamed(t *testing.T) {
-	d := openSupersedeTestDB(t)
-	_, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+	d := openSharingTestDB(t)
+	_, scoped := policyMember(t, d, "alice", "manual", "synced")
 	for _, id := range []string{"checking", "manual", "synced"} {
 		if _, err := scoped.UpdateAccount(types.Account{ID: id, Name: id, Kind: types.AccountKindCash, Enabled: true}); err != nil {
 			t.Fatalf("profile %s: %v", id, err)

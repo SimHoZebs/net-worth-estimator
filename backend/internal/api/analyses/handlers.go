@@ -19,23 +19,14 @@ type analysisStatus struct {
 	Run             *types.AnalysisRun `json:"run,omitempty"`
 }
 
-// Store combines analysis evidence with the finance snapshots used to validate
-// pattern and transfer actions.
-type Store interface {
-	store.AnalysisStore
-	store.ModelReader
-	store.StatementAllocationStore
-	store.SafeSpendingStore
-}
-
 type handler struct {
-	store    Store
+	store    store.Store
 	canWrite func(context.Context) bool
 	actor    func(context.Context) string
 }
 
 // Register adds passive Analysis reads and explicit review operations.
-func Register(api huma.API, st Store, canWrite func(context.Context) bool, actor func(context.Context) string) {
+func Register(api huma.API, st store.Store, canWrite func(context.Context) bool, actor func(context.Context) string) {
 	s := &handler{store: st, canWrite: canWrite, actor: actor}
 	huma.Register(api, huma.Operation{OperationID: "list-analyses", Method: "GET", Path: "/v1/analyses", Summary: "Read background analysis status without starting work"}, s.listAnalyses)
 	huma.Register(api, huma.Operation{OperationID: "list-analysis-findings", Method: "GET", Path: "/v1/analysis-findings", Summary: "Read saved transaction findings"}, s.listAnalysisFindings)

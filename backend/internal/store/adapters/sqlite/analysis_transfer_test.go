@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -10,10 +9,10 @@ import (
 func seedTransferLeg(t *testing.T, s *sqliteStore, name, account, bridge, transaction, amount string) string {
 	t.Helper()
 	seedAccount(t, s, account)
-	applyDirectives(t, s, []store.BankDirective{
-		bankUpsertDirective(bankSeedTransaction(name, account, amount, false), store.ProviderSimpleFIN, bridge, transaction),
-		{Observe: &store.BankObservation{
-			Keys:  bankKeys(store.ProviderSimpleFIN, bridge, transaction),
+	applyDirectives(t, s, []BankDirective{
+		bankUpsertDirective(bankSeedTransaction(name, account, amount, false), ProviderSimpleFIN, bridge, transaction),
+		{Observe: &BankObservation{
+			Keys:  bankKeys(ProviderSimpleFIN, bridge, transaction),
 			Facts: types.TransactionFacts{Description: name, Amount: amount, Currency: "USD", PostedTime: 1785628800},
 		}},
 	})
@@ -81,8 +80,8 @@ func TestTransferFindingsPairLegsAndSurviveReruns(t *testing.T) {
 	if err := s.DismissAnalysisFinding(byTransaction[checking].ID, true, ""); err != nil {
 		t.Fatal(err)
 	}
-	applyDirectives(t, s, []store.BankDirective{{Observe: &store.BankObservation{
-		Keys:  bankKeys(store.ProviderSimpleFIN, "bridge-card", "in-1"),
+	applyDirectives(t, s, []BankDirective{{Observe: &BankObservation{
+		Keys:  bankKeys(ProviderSimpleFIN, "bridge-card", "in-1"),
 		Facts: types.TransactionFacts{Description: "PAYMENT RECEIVED", Memo: "autopay", Amount: "500.00", Currency: "USD", PostedTime: 1785628800},
 	}}})
 	third := completeTransferAnalysis(t, s, detections)

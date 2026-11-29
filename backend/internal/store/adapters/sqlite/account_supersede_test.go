@@ -3,58 +3,11 @@ package sqlite
 import (
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"testing"
-	"time"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-const (
-	supersedeIssuer          = "https://issuer.test"
-	supersedeSeedTransaction = "01900000-0000-7000-8000-0000000000a1"
-)
-
-func openSupersedeTestDB(t *testing.T) *Database {
-	t.Helper()
-	d, err := SetupDatabase(filepath.Join(t.TempDir(), "supersede.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = d.Close() })
-	return d
-}
-
-func supersedeMember(t *testing.T, d *Database, subject string, accounts ...string) (string, *sqliteStore) {
-	t.Helper()
-	userID := authorization.ActorKey(supersedeIssuer, subject)
-	scoped, err := d.EnsureUser(userID, supersedeIssuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
-	for _, account := range accounts {
-		if account == "checking" {
-			continue
-		}
-		if _, err := scoped.CreateAccount(types.Account{ID: account, Name: account, Enabled: true}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return userID, scoped
-}
-
-func supersedeNoon(day string) int64 {
-	stamp, err := time.ParseInLocation("2006-01-02", day, time.UTC)
-	if err != nil {
-		panic(err)
-	}
-	return stamp.Add(12 * time.Hour).Unix()
-}
 
 func supersedeStringPtr(value string) *string { return &value }
 func supersedeFloatPtr(value float64) *float64 {
@@ -62,8 +15,8 @@ func supersedeFloatPtr(value float64) *float64 {
 }
 
 func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
-	d := openSupersedeTestDB(t)
-	_, scoped := supersedeMember(t, d, "alice", "manual", "synced", "savings")
+	d := openSharingTestDB(t)
+	alice, scoped := policyMember(t, d, "alice", "manual", "synced", "savings")
 	for _, id := range []string{"checking", "synced", "savings"} {
 		if _, err := scoped.UpdateAccount(types.Account{ID: id, Name: id, Kind: types.AccountKindCash, Enabled: true}); err != nil {
 			t.Fatalf("profile account %s: %v", id, err)
@@ -83,21 +36,13 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 	}
 	if _, err := scoped.ApplySync([]store.SyncCheckpoint{{
 		AccountID: "synced", Balance: 700, Source: store.SourceBankSync,
-		Provider: store.ProviderSimpleFIN, ObservedAt: supersedeNoon("2026-06-01"),
+		Provider: store.ProviderSimpleFIN, ObservedAt: policyNoon("2026-06-01"),
 	}}, nil); err != nil {
 		t.Fatalf("seed bank checkpoint: %v", err)
 	}
-	if _, err := scoped.CreateTransaction(types.Transaction{
-		ID: supersedeSeedTransaction, Name: "Manual sweep", SourceAccountID: supersedeStringPtr("manual"),
-		Amount: types.TransactionAmountResolution{
-			Resolver: "expression", Config: map[string]any{"expression": "10"}, Inputs: map[string]types.AmountInputBinding{},
-		},
-		PostedTime: supersedeNoon("2026-06-02"), TransactionTime: supersedeNoon("2026-06-02"), Enabled: true,
-	}); err != nil {
-		t.Fatalf("seed manual transaction: %v", err)
-	}
+	policyRow(t, scoped, sharingTransactionA, "manual", nil, "2026-06-02")
 	if _, err := scoped.SaveCheckpoint(types.Checkpoint{
-		AccountID: "manual", Balance: 500, ObservedAt: supersedeNoon("2026-06-01"),
+		AccountID: "manual", Balance: 500, ObservedAt: policyNoon("2026-06-01"),
 	}); err != nil {
 		t.Fatalf("seed manual checkpoint: %v", err)
 	}
@@ -146,10 +91,18 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 		AccountIDs:         []string{"manual"},
 		SpendingAccountIDs: []string{"manual"},
 		IncomeScheduleIDs:  []string{"01900000-0000-7000-8000-0000000000b4"},
-		TransactionIDs:     []string{supersedeSeedTransaction},
+		TransactionIDs:     []string{sharingTransactionA},
 	}); err != nil {
 		t.Fatalf("seed safe spending: %v", err)
 	}
+	group := sharingGroup(t, d, "alice", "Club")
+	first, err := d.SetSharingPolicy(alice, group, store.SharingPolicyInput{
+		Enabled: true, AccountIDs: []string{"manual", "savings"}, StartDate: "2026-01-01",
+	})
+	if err != nil {
+		t.Fatalf("seed sharing policy: %v", err)
+	}
+
 	result, err := scoped.SupersedeAccount("manual", "synced", "bridge-1")
 	if err != nil {
 		t.Fatalf("supersede: %v", err)
@@ -244,6 +197,16 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 	if settings.CycleStartDay != 3 || settings.PaydayDay != 27 || settings.SavingsTarget != 224.50 {
 		t.Fatalf("safe spending user settings changed: %+v", settings)
 	}
+	policy, err := d.GetSharingPolicy(alice, group)
+	if err != nil {
+		t.Fatalf("get sharing policy: %v", err)
+	}
+	if len(policy.AccountIDs) != 2 || policy.AccountIDs[0] != "synced" || policy.AccountIDs[1] != "savings" {
+		t.Fatalf("sharing policy accounts = %v, want [synced savings]", policy.AccountIDs)
+	}
+	if policy.Version != first.Version+1 {
+		t.Fatalf("sharing policy version = %d, want %d", policy.Version, first.Version+1)
+	}
 	links, err := scoped.ListAccountLinks()
 	if err != nil || len(links) != 1 || links[0].BridgeAccountID != "bridge-1" || links[0].ModelAccountID != "synced" {
 		t.Fatalf("bridge link changed: %+v, err %v", links, err)
@@ -251,8 +214,8 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 }
 
 func TestSupersedeAccountMovesDebtProfileAndPaymentTerms(t *testing.T) {
-	d := openSupersedeTestDB(t)
-	_, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+	d := openSharingTestDB(t)
+	_, scoped := policyMember(t, d, "alice", "manual", "synced")
 	if _, err := scoped.UpdateAccount(types.Account{
 		ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true,
 	}); err != nil {
@@ -302,14 +265,14 @@ func TestSupersedeAccountMovesDebtProfileAndPaymentTerms(t *testing.T) {
 
 func TestSupersedeAccountRejectsNonManualAccounts(t *testing.T) {
 	t.Run("manual already has bank history", func(t *testing.T) {
-		d := openSupersedeTestDB(t)
-		_, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+		d := openSharingTestDB(t)
+		_, scoped := policyMember(t, d, "alice", "manual", "synced")
 		if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "synced", Origin: store.LinkOriginAuto}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := scoped.ApplySync([]store.SyncCheckpoint{{
 			AccountID: "manual", Balance: 1, Source: store.SourceBankSync,
-			Provider: store.ProviderSimpleFIN, ObservedAt: supersedeNoon("2026-06-01"),
+			Provider: store.ProviderSimpleFIN, ObservedAt: policyNoon("2026-06-01"),
 		}}, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -318,8 +281,8 @@ func TestSupersedeAccountRejectsNonManualAccounts(t *testing.T) {
 		}
 	})
 	t.Run("manual is linked to a bridge", func(t *testing.T) {
-		d := openSupersedeTestDB(t)
-		_, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+		d := openSharingTestDB(t)
+		_, scoped := policyMember(t, d, "alice", "manual", "synced")
 		if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "manual", Origin: store.LinkOriginManual}); err != nil {
 			t.Fatal(err)
 		}
@@ -328,15 +291,15 @@ func TestSupersedeAccountRejectsNonManualAccounts(t *testing.T) {
 		}
 	})
 	t.Run("synced target has no link", func(t *testing.T) {
-		d := openSupersedeTestDB(t)
-		_, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+		d := openSharingTestDB(t)
+		_, scoped := policyMember(t, d, "alice", "manual", "synced")
 		if _, err := scoped.SupersedeAccount("manual", "synced", "bridge-1"); !errors.Is(err, store.ErrAccountSupersedeInvalid) {
 			t.Fatalf("supersede unlinked synced = %v, want invalid", err)
 		}
 	})
 	t.Run("expected bridge link changed", func(t *testing.T) {
-		d := openSupersedeTestDB(t)
-		_, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+		d := openSharingTestDB(t)
+		_, scoped := policyMember(t, d, "alice", "manual", "synced")
 		if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "synced", Origin: store.LinkOriginAuto}); err != nil {
 			t.Fatal(err)
 		}
@@ -345,13 +308,13 @@ func TestSupersedeAccountRejectsNonManualAccounts(t *testing.T) {
 		}
 	})
 	t.Run("manual has empty-source checkpoint", func(t *testing.T) {
-		d := openSupersedeTestDB(t)
-		alice, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+		d := openSharingTestDB(t)
+		alice, scoped := policyMember(t, d, "alice", "manual", "synced")
 		if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "synced", Origin: store.LinkOriginAuto}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := d.SQL().Exec(`INSERT INTO checkpoints (id, position, model_account_id, balance, source, observed_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			1001, 1001, "manual", 10, "", supersedeNoon("2026-06-01"), alice); err != nil {
+			1001, 1001, "manual", 10, "", policyNoon("2026-06-01"), alice); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := scoped.SupersedeAccount("manual", "synced", "bridge-1"); !errors.Is(err, store.ErrAccountSupersedeInvalid) {
@@ -359,8 +322,8 @@ func TestSupersedeAccountRejectsNonManualAccounts(t *testing.T) {
 		}
 	})
 	t.Run("manual has bank transaction", func(t *testing.T) {
-		d := openSupersedeTestDB(t)
-		alice, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+		d := openSharingTestDB(t)
+		alice, scoped := policyMember(t, d, "alice", "manual", "synced")
 		if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "synced", Origin: store.LinkOriginAuto}); err != nil {
 			t.Fatal(err)
 		}
@@ -380,8 +343,8 @@ func TestSupersedeAccountRejectsNonManualAccounts(t *testing.T) {
 }
 
 func TestSupersedeAccountRollsBackInvalidCandidate(t *testing.T) {
-	d := openSupersedeTestDB(t)
-	_, scoped := supersedeMember(t, d, "alice", "manual", "synced")
+	d := openSharingTestDB(t)
+	_, scoped := policyMember(t, d, "alice", "manual", "synced")
 	if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "synced", Origin: store.LinkOriginAuto}); err != nil {
 		t.Fatal(err)
 	}

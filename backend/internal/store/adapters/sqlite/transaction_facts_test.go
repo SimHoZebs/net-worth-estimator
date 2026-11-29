@@ -10,7 +10,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func seedSourceFacts(t *testing.T, scoped *sqliteStore, accountID, bankID, payee, merchant string) string {
+func seedSourceFacts(t *testing.T, scoped store.Store, accountID, bankID, payee, merchant string) string {
 	t.Helper()
 	if _, err := scoped.CreateAccount(types.Account{ID: accountID, Name: accountID, Enabled: true}); err != nil {
 		t.Fatal(err)
@@ -20,9 +20,9 @@ func seedSourceFacts(t *testing.T, scoped *sqliteStore, accountID, bankID, payee
 		Payee:       payee,
 		Metadata:    map[string]string{"merchant_name": merchant},
 	}
-	applyDirectives(t, scoped, []store.BankDirective{categoryUpsertDirective(
+	applyDirectives(t, scoped, []BankDirective{categoryUpsertDirective(
 		bankSeedTransaction("Editable name", accountID, "12.00", false),
-		store.ProviderSimpleFIN, "bridge", bankID, facts,
+		ProviderSimpleFIN, "bridge", bankID, facts,
 	)})
 	model, err := scoped.LoadModel()
 	if err != nil || len(model.Transactions) != 1 {

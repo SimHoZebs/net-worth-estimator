@@ -44,6 +44,13 @@ test("unit and completion commands execute the same contract inventory once", as
     assert.ok(contracts(unit.calls)[0].includes(file), file);
 });
 
+test("matrix runs Go per identity and browsers once per pack", async (t) => {
+  const { calls, result } = await record(t, ["--matrix", "--browser", "--packs=base,unicode", "--identities=full,duo,solo"]);
+  assert.equal(result, 0);
+  assert.equal(calls.filter((call) => call[0] === "go").length, 6);
+  assert.equal(calls.filter((call) => call.includes("test:integration")).length, 2);
+});
+
 test("completion includes both browser suites and propagates group failures", async (t) => {
   const gate = await record(t, ["--gate", "--without-backend"]);
   assert.equal(gate.result, 0);
@@ -53,5 +60,5 @@ test("completion includes both browser suites and propagates group failures", as
     assert.notEqual(run.result, 0, failure);
   }
   assert.notEqual((await record(t, ["--unit"], "--test")).result, 0);
-  assert.notEqual((await record(t, ["--gate", "--without-backend"], "test:browser")).result, 0);
+  assert.notEqual((await record(t, ["--matrix", "--browser"], "test:integration")).result, 0);
 });

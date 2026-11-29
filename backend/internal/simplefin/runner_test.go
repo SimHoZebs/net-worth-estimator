@@ -15,29 +15,24 @@ import (
 
 var errBridgeDown = errors.New("bridge down")
 
-func openRunnerStore(t *testing.T) *sqlite.SQLiteStore {
+func openRunnerStore(t *testing.T) store.Store {
 	t.Helper()
 	return openRunnerStoreAt(t, filepath.Join(t.TempDir(), "runner.db"))
 }
 
-func openRunnerStoreAt(t *testing.T, path string) *sqlite.SQLiteStore {
+func openRunnerStoreAt(t *testing.T, path string) store.Store {
 	t.Helper()
-	database, err := sqlite.SetupDatabase(path)
+	database, err := sqlite.Open(path)
 	if err != nil {
-		t.Fatalf("open runner database: %v", err)
+		t.Fatalf("open runner store: %v", err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	const issuer, subject = "https://runner.test", "runner-test-user"
-	scoped, err := database.EnsureUser(subject, issuer, subject)
-	if err != nil {
-		t.Fatalf("ensure runner user: %v", err)
-	}
-	return scoped
+	return database
 }
 
 // seedRunnerAccounts creates the model accounts a sync targets plus the
 // links the removed env map used to provide.
-func seedRunnerAccounts(t *testing.T, database *sqlite.SQLiteStore) {
+func seedRunnerAccounts(t *testing.T, database store.Store) {
 	t.Helper()
 	for _, account := range []types.Account{
 		{ID: "checking", Name: "Checking"},

@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"strings"
 	"time"
 
@@ -41,7 +40,7 @@ func utcToday() string { return time.Now().UTC().Format("2006-01-02") }
 func claimRowID(tx *userTx, id, kind string) error {
 	if _, err := tx.Exec(`INSERT INTO entity_ids (id, kind, user_id) VALUES (?,?, :user_id)`, id, kind); err != nil {
 		if isUniqueViolation(err) {
-			return store.IDConflict(id)
+			return IDConflict(id)
 		}
 		return fmt.Errorf("claim row id %s: %w", id, err)
 	}
@@ -179,12 +178,12 @@ func moveRow(tx *userTx, kind RowKind, evaluationType, id, beforeID string) erro
 		kept = append(kept, existing)
 	}
 	if !found {
-		return store.NotFound(id)
+		return NotFound(id)
 	}
 	if beforeID == "" {
 		kept = append(kept, id)
 	} else if !placed {
-		return store.NotFound(beforeID)
+		return NotFound(beforeID)
 	}
 	return rewritePositions(tx, kind, evaluationType, kept)
 }
@@ -232,7 +231,7 @@ func updateAccountTx(tx *userTx, account *types.Account) error {
 	var position int
 	if err := tx.QueryRow(`SELECT position FROM accounts WHERE id = ? AND user_id = :user_id`, account.ID).Scan(&position); err != nil {
 		if err == sql.ErrNoRows {
-			return store.NotFound(account.ID)
+			return NotFound(account.ID)
 		}
 		return fmt.Errorf("read account %s: %w", account.ID, err)
 	}
@@ -258,7 +257,7 @@ func upsertCheckpointTx(tx *userTx, checkpoint types.Checkpoint) error {
 	result, err := tx.Exec(
 		`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, user_id, id) VALUES (?,?,?,?,?,?, :user_id, (SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = :user_id))
 		 ON CONFLICT(user_id, model_account_id, observed_at) DO UPDATE SET balance = excluded.balance, source = excluded.source, provider = ''`,
-		position, checkpoint.AccountID, checkpoint.Balance, store.SourceUser, "", checkpoint.ObservedAt,
+		position, checkpoint.AccountID, checkpoint.Balance, SourceUser, "", checkpoint.ObservedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("save checkpoint %s %d: %w", checkpoint.AccountID, checkpoint.ObservedAt, err)
@@ -321,7 +320,7 @@ func (s *sqliteStore) CreateAccountWithBalance(account types.Account, balance *f
 		if balance == nil {
 			return nil
 		}
-		return upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: store.SourceUser, ObservedAt: observedAt})
+		return upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: SourceUser, ObservedAt: observedAt})
 	})
 	if err != nil {
 		return types.Account{}, err
@@ -338,7 +337,7 @@ func (s *sqliteStore) CreateAccountWithBalance(account types.Account, balance *f
 // every projected event, and edits carry no date to scope a suffix.
 func (s *sqliteStore) UpdateAccount(account types.Account) (types.Account, error) {
 	if account.ID == "" {
-		return types.Account{}, store.NotFound("")
+		return types.Account{}, NotFound("")
 	}
 	account.DisplayBasis = types.NormalizeDisplayBasis(account.DisplayBasis)
 	if err := withRowTx(s.db, func(tx *userTx) error {
@@ -372,7 +371,7 @@ func (s *sqliteStore) UpdateAccount(account types.Account) (types.Account, error
 // given, records the balance observation in the same transaction.
 func (s *sqliteStore) UpdateAccountWithBalance(account types.Account, balance *float64, observedAt int64) (types.Account, error) {
 	if account.ID == "" {
-		return types.Account{}, store.NotFound("")
+		return types.Account{}, NotFound("")
 	}
 	account.DisplayBasis = types.NormalizeDisplayBasis(account.DisplayBasis)
 	if err := withRowTx(s.db, func(tx *userTx) error {
@@ -397,7 +396,7 @@ func (s *sqliteStore) UpdateAccountWithBalance(account types.Account, balance *f
 		if balance == nil {
 			return nil
 		}
-		return upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: store.SourceUser, ObservedAt: observedAt})
+		return upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: SourceUser, ObservedAt: observedAt})
 	}); err != nil {
 		return types.Account{}, err
 	}
@@ -448,13 +447,13 @@ func (s *sqliteStore) CreateSchedule(rule types.Schedule) (types.Schedule, error
 // UpdateSchedule replaces one recurrence rule by ID.
 func (s *sqliteStore) UpdateSchedule(rule types.Schedule) (types.Schedule, error) {
 	if rule.ID == "" {
-		return types.Schedule{}, store.NotFound("")
+		return types.Schedule{}, NotFound("")
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
 		var position int
 		if err := tx.QueryRow(`SELECT position FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, rule.ID).Scan(&position); err != nil {
 			if err == sql.ErrNoRows {
-				return store.NotFound(rule.ID)
+				return NotFound(rule.ID)
 			}
 			return fmt.Errorf("read rule %s: %w", rule.ID, err)
 		}
@@ -496,7 +495,7 @@ func (s *sqliteStore) MoveSchedule(id, beforeID string) error {
 // SaveCheckpoint upserts one owner checkpoint by account/instant. An owner
 // write wins over a sync-owned row on the same instant key.
 func (s *sqliteStore) SaveCheckpoint(checkpoint types.Checkpoint) (types.Checkpoint, error) {
-	checkpoint.Source = store.SourceUser
+	checkpoint.Source = SourceUser
 	err := withRowTx(s.db, func(tx *userTx) error {
 		return upsertCheckpointTx(tx, checkpoint)
 	})
@@ -534,7 +533,7 @@ func deleteCheckpoints(tx *userTx, accountID string, observedAt int64) error {
 		return err
 	}
 	if affected == 0 {
-		return store.NotFound(fmt.Sprintf("%s/%d", accountID, observedAt))
+		return NotFound(fmt.Sprintf("%s/%d", accountID, observedAt))
 	}
 	return nil
 }
@@ -554,14 +553,14 @@ func validEvaluationType(evalType string) bool {
 
 // CreateEvaluation inserts one evaluation instance. Empty instance IDs
 // get a UUIDv7. Instance IDs share the plan's registry.
-func (s *sqliteStore) CreateEvaluation(item store.EvaluationUpdate) (store.EvaluationUpdate, error) {
+func (s *sqliteStore) CreateEvaluation(item EvaluationUpdate) (EvaluationUpdate, error) {
 	if !validEvaluationType(item.Type) {
-		return store.EvaluationUpdate{}, fmt.Errorf("unknown evaluation type %q", item.Type)
+		return EvaluationUpdate{}, fmt.Errorf("unknown evaluation type %q", item.Type)
 	}
 	if item.InstanceID == "" {
 		id, err := newRowID()
 		if err != nil {
-			return store.EvaluationUpdate{}, err
+			return EvaluationUpdate{}, err
 		}
 		item.InstanceID = id
 	}
@@ -581,7 +580,7 @@ func (s *sqliteStore) CreateEvaluation(item store.EvaluationUpdate) (store.Evalu
 		}})
 	})
 	if err != nil {
-		return store.EvaluationUpdate{}, err
+		return EvaluationUpdate{}, err
 	}
 	return item, nil
 }
@@ -590,9 +589,9 @@ func (s *sqliteStore) CreateEvaluation(item store.EvaluationUpdate) (store.Evalu
 // immutable; the type may move across tables, which deletes the old row and
 // inserts into the new type in one transaction. Pins key on the instance ID,
 // so a moved evaluation keeps its pin.
-func (s *sqliteStore) UpdateEvaluation(item store.EvaluationUpdate) (store.EvaluationUpdate, error) {
+func (s *sqliteStore) UpdateEvaluation(item EvaluationUpdate) (EvaluationUpdate, error) {
 	if item.InstanceID == "" {
-		return store.EvaluationUpdate{}, store.NotFound("")
+		return EvaluationUpdate{}, NotFound("")
 	}
 	if item.Config == nil {
 		item.Config = map[string]any{}
@@ -602,7 +601,7 @@ func (s *sqliteStore) UpdateEvaluation(item store.EvaluationUpdate) (store.Evalu
 		var storedType string
 		if err := tx.QueryRow(`SELECT type, position FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID).Scan(&storedType, &position); err != nil {
 			if err == sql.ErrNoRows {
-				return store.NotFound(item.InstanceID)
+				return NotFound(item.InstanceID)
 			}
 			return fmt.Errorf("read evaluation %s: %w", item.InstanceID, err)
 		}
@@ -665,12 +664,12 @@ func (s *sqliteStore) UpdateEvaluation(item store.EvaluationUpdate) (store.Evalu
 		return nil
 	})
 	if err != nil {
-		return store.EvaluationUpdate{}, err
+		return EvaluationUpdate{}, err
 	}
 	if item.Type == "" {
 		var storedType string
 		if err := s.db.QueryRow(`SELECT type FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID).Scan(&storedType); err != nil {
-			return store.EvaluationUpdate{}, err
+			return EvaluationUpdate{}, err
 		}
 		item.Type = storedType
 	}
@@ -690,7 +689,7 @@ func (s *sqliteStore) DeleteEvaluation(instanceID string) error {
 			return err
 		}
 		if affected == 0 {
-			return store.NotFound(instanceID)
+			return NotFound(instanceID)
 		}
 		if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE instance_id = ? AND user_id = :user_id`, instanceID); err != nil {
 			return fmt.Errorf("unpin evaluation %s: %w", instanceID, err)
@@ -748,7 +747,7 @@ func (s *sqliteStore) DeletePaymentTerms(accountID string) error {
 			return err
 		}
 		if affected == 0 {
-			return store.NotFound(accountID)
+			return NotFound(accountID)
 		}
 		return nil
 	})
@@ -759,15 +758,15 @@ func (s *sqliteStore) DeletePaymentTerms(accountID string) error {
 }
 
 // ListAccountLinks returns all bridge-to-model bindings.
-func (s *sqliteStore) ListAccountLinks() ([]store.AccountLink, error) {
+func (s *sqliteStore) ListAccountLinks() ([]AccountLink, error) {
 	rows, err := s.db.Query(`SELECT bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at FROM account_links WHERE user_id = :user_id ORDER BY bridge_account_id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	links := []store.AccountLink{}
+	links := []AccountLink{}
 	for rows.Next() {
-		var link store.AccountLink
+		var link AccountLink
 		if err := rows.Scan(&link.BridgeAccountID, &link.ModelAccountID, &link.BridgeName, &link.Institution, &link.Currency, &link.Origin, &link.LastSeenAt); err != nil {
 			return nil, err
 		}
@@ -782,15 +781,15 @@ func (s *sqliteStore) ListAccountLinks() ([]store.AccountLink, error) {
 // SaveAccountLink creates or replaces the binding for one bridge
 // account. The model account must exist; use EnsureLinkedAccount to
 // provision one first.
-func (s *sqliteStore) SaveAccountLink(link store.AccountLink) (store.AccountLink, error) {
+func (s *sqliteStore) SaveAccountLink(link AccountLink) (AccountLink, error) {
 	if link.BridgeAccountID == "" {
-		return store.AccountLink{}, fmt.Errorf("bridge account id is required")
+		return AccountLink{}, fmt.Errorf("bridge account id is required")
 	}
 	if link.Origin == "" {
-		link.Origin = store.LinkOriginManual
+		link.Origin = LinkOriginManual
 	}
-	if link.Origin != store.LinkOriginManual && link.Origin != store.LinkOriginAuto {
-		return store.AccountLink{}, fmt.Errorf("unknown link origin %q", link.Origin)
+	if link.Origin != LinkOriginManual && link.Origin != LinkOriginAuto {
+		return AccountLink{}, fmt.Errorf("unknown link origin %q", link.Origin)
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
 		exists, err := accountExists(tx, link.ModelAccountID)
@@ -798,7 +797,7 @@ func (s *sqliteStore) SaveAccountLink(link store.AccountLink) (store.AccountLink
 			return err
 		}
 		if !exists {
-			return store.AccountMissing(link.ModelAccountID)
+			return AccountMissing(link.ModelAccountID)
 		}
 		if _, err := tx.Exec(
 			`INSERT INTO account_links (bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at, user_id) VALUES (?,?,?,?,?,?,?, :user_id)
@@ -807,14 +806,14 @@ func (s *sqliteStore) SaveAccountLink(link store.AccountLink) (store.AccountLink
 			link.BridgeAccountID, link.ModelAccountID, link.BridgeName, link.Institution, link.Currency, link.Origin, link.LastSeenAt,
 		); err != nil {
 			if isUniqueViolation(err) {
-				return store.IDConflict(link.ModelAccountID)
+				return IDConflict(link.ModelAccountID)
 			}
 			return fmt.Errorf("save account link %s: %w", link.BridgeAccountID, err)
 		}
 		return nil
 	})
 	if err != nil {
-		return store.AccountLink{}, err
+		return AccountLink{}, err
 	}
 	return link, nil
 }
@@ -832,7 +831,7 @@ func (s *sqliteStore) DeleteAccountLink(bridgeAccountID string) error {
 			return err
 		}
 		if affected == 0 {
-			return store.NotFound(bridgeAccountID)
+			return NotFound(bridgeAccountID)
 		}
 		return nil
 	})
@@ -882,7 +881,7 @@ func EnsureLinkedAccount(tx *userTx, bridgeAccountID, bridgeName, institution, c
 	}
 	if _, err := tx.Exec(
 		`INSERT INTO account_links (bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at, user_id) VALUES (?,?,?,?,?,?,?, :user_id)`,
-		bridgeAccountID, id, bridgeName, institution, currency, store.LinkOriginAuto, utcToday(),
+		bridgeAccountID, id, bridgeName, institution, currency, LinkOriginAuto, utcToday(),
 	); err != nil {
 		return "", false, fmt.Errorf("link provisioned account %s: %w", bridgeAccountID, err)
 	}

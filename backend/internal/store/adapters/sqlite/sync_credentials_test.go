@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"encoding/json"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"path/filepath"
 	"testing"
 )
@@ -87,7 +86,7 @@ func TestSyncCredentialClear(t *testing.T) {
 // TestSyncCredentialSecretNeverSerializes guards the Store contract that the
 // AccessURL must never leave the server in API payloads.
 func TestSyncCredentialSecretNeverSerializes(t *testing.T) {
-	credential := store.SyncCredential{AccessURL: "https://user:pass@bridge.example/simplefin", BridgeHost: "bridge.example"}
+	credential := SyncCredential{AccessURL: "https://user:pass@bridge.example/simplefin", BridgeHost: "bridge.example"}
 	payload, err := json.Marshal(credential)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)

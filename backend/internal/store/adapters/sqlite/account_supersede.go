@@ -82,6 +82,9 @@ func (s *sqliteStore) SupersedeAccount(manualID, syncedID, bridgeID string) (sto
 		if err := supersedeSafeSpending(tx, manualID, syncedID, deletedTransactionSet, deletedRuleSet); err != nil {
 			return err
 		}
+		if err := replaceSharingPolicyAccount(tx, manualID, syncedID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(`DELETE FROM accounts WHERE id = ? AND user_id = :user_id`, manualID); err != nil {
 			return fmt.Errorf("delete superseded account %s: %w", manualID, err)
 		}
@@ -260,6 +263,9 @@ func deleteTransactionsTx(tx *userTx, transactionIDs []string) error {
 	}
 	now := time.Now().Unix()
 	for _, id := range transactionIDs {
+		if err := deleteSharingForTransaction(tx, id); err != nil {
+			return err
+		}
 		if err := suppressTransactionKeys(tx, id, now); err != nil {
 			return fmt.Errorf("suppress transaction keys %s: %w", id, err)
 		}
@@ -348,7 +354,7 @@ func deleteRuleTx(tx *userTx, ruleID string) error {
 		return err
 	}
 	if affected == 0 {
-		return store.NotFound(ruleID)
+		return NotFound(ruleID)
 	}
 	return releaseRowID(tx, ruleID)
 }
@@ -452,3 +458,9 @@ func hasValidationErrors(issues []types.ModelValidationIssue) bool {
 	}
 	return false
 }
+
+// replaceSharingPolicyAccount moves one deleted manual account's automatic
+// sharing selection to its synced replacement. The policy version bumps so
+// stale generations fence immediately, the visibility index re-derives at the
+// new version, and one audit row per touched policy records the substitution.
+// A policy that already lists the synced account keeps one entry.

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -77,7 +76,11 @@ func TestBulkInjectClearKeepsRealRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	scoped, err := db.EnsureUser(authorization.ActorKey("https://issuer.test", "bulk-user"), "https://issuer.test", "bulk-user")
+	user, err := db.EnsureGroupUser("https://issuer.test", "bulk-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scoped, err := db.EnsureUser(user, "https://issuer.test", "bulk-user")
 	if err != nil {
 		t.Fatal(err)
 	}

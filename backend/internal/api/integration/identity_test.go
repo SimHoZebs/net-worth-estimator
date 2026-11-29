@@ -11,23 +11,12 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
-func openIdentityAPIStore(t *testing.T) *sqlite.SQLiteStore {
-	t.Helper()
-	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "model.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	const issuer, subject = "https://identity.test", "api-identity-test-user"
-	scoped, err := database.EnsureUser(subject, issuer, subject)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return scoped
-}
-
 func TestCapabilitiesDriveReadOnlyStatusWithoutIdentityFallback(t *testing.T) {
-	db := openIdentityAPIStore(t)
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "model.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
 	for _, canWrite := range []bool{false, true} {
 		h := New(db, Config{CanWrite: func(context.Context) bool { return canWrite }})
 		w := httptest.NewRecorder()
@@ -50,7 +39,11 @@ func TestCapabilitiesDriveReadOnlyStatusWithoutIdentityFallback(t *testing.T) {
 }
 
 func TestBareAPIStatusForFixtureHarness(t *testing.T) {
-	db := openIdentityAPIStore(t)
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "model.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
 	h := New(db, Config{})
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/status", nil))

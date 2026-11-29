@@ -108,8 +108,9 @@ export function SyncLinkAccountDialog({
 				)}
 				<Alert>
 					<AlertDescription>
-						The manual account and its history are permanently deleted. The
-						synced account keeps its imported bank history.
+						The manual account and its history are permanently deleted. Sharing
+						permissions that include it will apply to the synced account,
+						including its imported bank history.
 					</AlertDescription>
 				</Alert>
 				{error ? <p role="alert">{error}</p> : null}

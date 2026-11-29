@@ -8,6 +8,7 @@ Use `./scripts/test` as the single entry point:
 scripts/test --unit          # package/config checks; no pre-existing stack or credentials
 scripts/test --integration   # browser integration suite (fixture API and frontend server over real HTTP)
 scripts/test --all           # unit then integration
+scripts/test --matrix        # dataset-pack x identity-set edge matrix (see docs/integration-edge-gates.md)
 E2E_TEST_MUTATIONS=1 scripts/test --e2e  # disposable end-to-end gate
 ```
 
@@ -27,7 +28,7 @@ The purchase-capture extension adds `bun --filter ./extension test` to unit and 
 
 Standalone planned-purchase CRUD and user isolation run in the API/store suites. The one-time upgrade script has its own tests under `backend/scripts/one-time/planned-purchases/`, included in the backend gate. See [purchase persistence](docs/purchase-queue.md#persistence).
 
-Gate rules and tier details live in [release gates](docs/release-gates.md), [integration gates](docs/integration-edge-gates.md), [the e2e gate](docs/e2e-gate.md), [shared database](docs/shared-database.md), [authentication](docs/authentication.md), and [receipts](docs/receipts.md#verification).
+Gate rules and tier details live in [release gates](docs/release-gates.md), [integration edge gates](docs/integration-edge-gates.md), [the e2e gate](docs/e2e-gate.md), [shared database](docs/shared-database.md), [authentication](docs/authentication.md), and [receipts](docs/receipts.md#verification).
 
 ## Local development
 
@@ -112,19 +113,19 @@ Agents run the narrowest local check, push the branch, and watch hosted `Tests` 
 scripts/test --gate
 ```
 
-That command checks install drift, generates the API client, runs backend, frontend, provider, extension, and shared contract groups, then runs the observed frontend regressions and extension browser suite. Use `--no-browser` to skip browsers, `--shards=N` to control frontend fan-out, and `KEEP_GATE_LOGS=1` for logs. Hosted Tests additionally verifies the income sidecar, Northflank deployment image, and Python payment-pattern upgrade. The local aggregate does not reproduce those jobs. The pre-commit hook checks install drift and formatting only; it runs no tests. See [integration gates](docs/integration-edge-gates.md) for fixture packs and harness coverage.
+That command checks install drift, generates the API client, runs backend, frontend, provider, extension, and shared contract groups, then runs the observed frontend regressions and extension browser suite. Use `--no-browser` to skip browsers, `--shards=N` to control frontend fan-out, and `KEEP_GATE_LOGS=1` for logs. Hosted Tests additionally verifies the income sidecar, Northflank deployment image, and Python payment-pattern upgrade. The local aggregate does not reproduce those jobs. The pre-commit hook checks install drift and formatting only; it runs no tests. See [integration edge gates](docs/integration-edge-gates.md) for the matrix.
 
 `node scripts/check-install.mjs` compares each workspace `package.json` against the root `bun.lock` and installed `node_modules`. Install or refresh everything with `bun install` from the repository root.
 
 ### Cross-feature journeys
 
-The release bar for the cross-feature journeys (QA-03) lives in [release gates](docs/release-gates.md). They compose receipt review, recurring promotion, flow drilldowns, and model integrity over production code paths and temporary databases. Run each journey three times to rule out flakes:
+The release bar for the cross-feature journeys (QA-03) lives in [release gates](docs/release-gates.md). They compose receipt review, recurring promotion, group sharing, flow drilldowns, and model integrity over production code paths and temporary databases. Run each journey three times to rule out flakes:
 
 ```bash
 CGO_ENABLED=0 go -C backend test ./internal/api/integration/ -run 'TestQA03' -count=3
 ```
 
-Completeness journeys join them: one fixed synthetic ledger (`backend/testdata/integration/v1/ledger.json`, hand-computed numbers in its extras) proved present on every surface — diagram, list, recurring proposal, receipts — with bank re-syncs adding nothing:
+Completeness journeys join them: one fixed synthetic ledger (`backend/testdata/integration/v1/ledger.json`, hand-computed numbers in its extras) proved present on every surface — diagram, list, recurring proposal, receipts, sharing, inbox — with bank re-syncs adding nothing:
 
 ```bash
 CGO_ENABLED=0 go -C backend test ./internal/integrationledger/ -count=3
@@ -157,7 +158,7 @@ bun --filter @waypoint/auth test
 
 `scripts/smoke-compose.sh` checks the provisioned guest user on the authenticated stack; its viewer grants allow reads and projections on its own data. Run its request-contract regressions with `node --test scripts/smoke-compose.test.mjs`, and the real-Nginx provider-header regression with `NGINX_TEST_IMAGE=nginx:alpine node --test scripts/nginx-provider.test.mjs` (Docker required; it skips without the image). See [the authentication guide](auth/README.md) for provider setup and offline recovery.
 
-`E2E_TEST_MUTATIONS=1 scripts/test --e2e` runs the disposable end-to-end gate against real images and a real browser: owner, provisioned guest, and second-user isolation; OIDC, CSRF, restart persistence, private writes, guest projection/SSE, cross-user rejection, stale resource headers, logout, provider grants and revocation, plus receipt, migration, and proxy legs. See [the e2e gate](docs/e2e-gate.md). Physical passkeys and phone recovery use the [manual checklist](docs/authentication.md#manual-physical-device-and-recovery-checklist).
+`E2E_TEST_MUTATIONS=1 scripts/test --e2e` runs the disposable end-to-end gate against real images and a real browser: owner, provisioned guest, and second-user isolation; OIDC, CSRF, restart persistence, private writes, guest projection/SSE, cross-user rejection, stale resource headers, logout, provider grants and revocation, plus share/inbox, group feed, receipt, migration, and proxy legs. See [the e2e gate](docs/e2e-gate.md). Physical passkeys and phone recovery use the [manual checklist](docs/authentication.md#manual-physical-device-and-recovery-checklist).
 
 Browser-origin identity checks:
 
@@ -210,6 +211,12 @@ CGO_ENABLED=0 go test ./internal/domain/... -run 'TestGolden'
 CGO_ENABLED=0 go test ./internal/api/... -run 'TestRowWriteReadOnlyMatrix|TestCORSMiddleware'
 CGO_ENABLED=0 go test ./internal/store/... -run 'TestStoreConformance|TestPurgeSyncScriptClearsSyncRows'
 CGO_ENABLED=0 go build ./...
+```
+
+Race-detector suite for sharing retries:
+
+```bash
+go -C backend test -race ./internal/store/adapters/sqlite/ ./internal/sharing/ -run 'SharingDoubleAccept|SharingConcurrent' -count=1
 ```
 
 Run the production packages with the race detector where the CGO toolchain supports it:

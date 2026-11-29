@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +60,10 @@ export async function api(context, origin, scope, method, path, data, headers = 
     data,
     headers: { "Waypoint-Resource": scope.resource.id, ...headers },
   });
+}
+
+export function requestId() {
+  return randomUUID();
 }
 
 // Every journey context records a trace. The orchestrator keeps the archives
@@ -427,6 +431,170 @@ async function createTransaction(ctx, ownerBundle, name, accountId = E2E_SEED.ac
   const body = await response.json();
   assert.equal(body.saved, true);
   return body.value.id;
+}
+
+// Share → inbox accept → copy → revoke across two real users. Accepting
+// saves an independent copy (retry-safe); declining removes the grant;
+// revocation denies reads without leaking existence while the copy survives.
+export async function directShareCycle(ctx, ownerBundle, secondBundle) {
+  const { origin } = ctx;
+  const { owner, own } = ownerBundle;
+  const { second, other } = secondBundle;
+  const ownerResource = own.resource.id;
+  const memberUserId = userRowId(other.resource.id);
+
+  const gift = await createTransaction(ctx, ownerBundle, "E2E gift");
+  const declinedGift = await createTransaction(ctx, ownerBundle, "E2E declined gift");
+  for (const transactionId of [gift, declinedGift]) {
+    const granted = await api(owner, origin, own, "POST", "/v1/shared/grants", {
+      transactionId,
+      audienceType: "user",
+      audienceId: memberUserId,
+      requestId: requestId(),
+    });
+    assert.equal(granted.status(), 201, `grant ${transactionId}: ${await granted.text()}`);
+  }
+  const shareRef = (transactionId) => ({ owner: ownerResource, transactionId });
+
+  const pending = await (await api(second, origin, other, "GET", "/v1/inbox")).json();
+  assert.equal(pending.items.length, 2, `inbox items = ${JSON.stringify(pending)}`);
+
+  const dismissed = await api(second, origin, other, "POST", "/v1/inbox/shares/dismiss", shareRef(gift));
+  assert.equal(dismissed.status(), 200);
+  assert.equal((await dismissed.json()).item.dismissed, true);
+  const hidden = await (await api(second, origin, other, "GET", "/v1/inbox")).json();
+  assert.equal(hidden.items.length, 1);
+  const restored = await api(second, origin, other, "POST", "/v1/inbox/shares/dismiss", {
+    ...shareRef(gift),
+    dismissed: false,
+  });
+  assert.equal(restored.status(), 200);
+
+  const accepted = await api(second, origin, other, "POST", "/v1/inbox/shares/accept", shareRef(gift));
+  assert.equal(accepted.status(), 200);
+  const firstCopy = (await accepted.json()).item.copyTransactionId;
+  assert.ok(firstCopy, "accept must save a copy");
+  const retried = await api(second, origin, other, "POST", "/v1/inbox/shares/accept", shareRef(gift));
+  assert.equal(retried.status(), 200);
+  assert.equal((await retried.json()).item.copyTransactionId, firstCopy, "accept retry must return the same copy");
+
+  const declined = await api(second, origin, other, "POST", "/v1/inbox/shares/decline", shareRef(declinedGift));
+  assert.equal(declined.status(), 200);
+  assert.equal((await declined.json()).item.status, "declined");
+
+  const revoked = await api(owner, origin, own, "DELETE", "/v1/shared/grants", {
+    transactionId: gift,
+    audienceType: "user",
+    audienceId: memberUserId,
+    requestId: requestId(),
+  });
+  assert.equal(revoked.status(), 200);
+  const denied = await api(second, origin, other, "GET", `/v1/shared/transactions/${ownerResource}/${gift}`);
+  assert.equal(denied.status(), 404, "revoked read must deny without existence leakage");
+
+  const memberModel = (await (await api(second, origin, other, "GET", "/v1/financial-model")).json()).model;
+  const copyRow = memberModel.transactions.find((row) => row.id === firstCopy);
+  assert.ok(copyRow, "the accepted copy must survive revocation");
+  console.log("e2e: share → inbox accept → copy → revoke PASS");
+}
+
+// Group policy → feed → exclusion across two real users. The member feed
+// shows viewer totals over exactly the policy set; an exclusion narrows
+// feed and totals together; revocation plus policy-off denies reads while
+// the explicitly granted copy survives as a private row.
+export async function groupFeedCycle(ctx, ownerBundle, secondBundle) {
+  const { origin } = ctx;
+  const { owner, own } = ownerBundle;
+  const { second, other } = secondBundle;
+  const ownerResource = own.resource.id;
+
+  // A dedicated account scopes the feed to this journey's rows: the
+  // direct-share journey already wrote transactions to the default account, and
+  // the policy feeds every row in its listed accounts.
+  const groupAccount = "e2e-group-checking";
+  const groupChecking = await api(owner, origin, own, "POST", "/v1/accounts", {
+    id: groupAccount,
+    name: "E2E group checking",
+    kind: "cash",
+    enabled: true,
+  });
+  assert.equal(groupChecking.status(), 200, `create group account: ${await groupChecking.text()}`);
+  const created = await api(owner, origin, own, "POST", "/v1/groups", { name: E2E_SEED.groupName });
+  assert.equal(created.status(), 201, `create group: ${await created.text()}`);
+  const groupId = (await created.json()).group.id;
+  assert.ok(groupId, "group must carry an id");
+
+  const invite = await api(owner, origin, own, "POST", `/v1/groups/${groupId}/invites`, { maxUses: 5 });
+  assert.equal(invite.status(), 201);
+  const code = (await invite.json()).code;
+  assert.ok(code, "invite must carry a code");
+  const joined = await api(second, origin, other, "POST", "/v1/invites/accept", { code });
+  assert.equal(joined.status(), 200, `accept invite: ${await joined.text()}`);
+
+  const groceries = await createTransaction(ctx, ownerBundle, "E2E groceries", groupAccount);
+  const fuel = await createTransaction(ctx, ownerBundle, "E2E fuel", groupAccount);
+  const policy = await api(owner, origin, own, "PUT", `/v1/shared/policies/${groupId}`, {
+    enabled: true,
+    accountIds: [groupAccount],
+    startDate: E2E_SEED.rangeStart,
+    endDate: E2E_SEED.rangeEnd,
+  });
+  assert.equal(policy.status(), 200, `set policy: ${await policy.text()}`);
+
+  const feedTarget = `/v1/shared/groups/${groupId}/feed`;
+  const feed = await (await api(second, origin, other, "GET", feedTarget)).json();
+  assert.equal(feed.items.length, 2, `feed items = ${JSON.stringify(feed.totals)}`);
+  assert.equal(feed.totals.count, 2);
+
+  const granted = await api(owner, origin, own, "POST", "/v1/shared/grants", {
+    transactionId: groceries,
+    audienceType: "group",
+    audienceId: groupId,
+    requestId: requestId(),
+  });
+  assert.equal(granted.status(), 201);
+  const copied = await api(second, origin, other, "POST", "/v1/shared/copies", {
+    owner: ownerResource,
+    transactionId: groceries,
+    requestId: requestId(),
+  });
+  assert.equal(copied.status(), 201, `save copy: ${await copied.text()}`);
+  const copyRow = (await copied.json()).transaction;
+  assert.ok(copyRow.id && copyRow.id !== groceries, "copy must be a new recipient-owned row");
+
+  const excluded = await api(owner, origin, own, "POST", "/v1/shared/exclusions", {
+    transactionId: fuel,
+    audienceType: "group",
+    audienceId: groupId,
+    requestId: requestId(),
+  });
+  assert.equal(excluded.status(), 201);
+  const narrowed = await (await api(second, origin, other, "GET", feedTarget)).json();
+  assert.equal(narrowed.totals.count, 1, `narrowed totals = ${JSON.stringify(narrowed.totals)}`);
+
+  const ungranted = await api(owner, origin, own, "DELETE", "/v1/shared/grants", {
+    transactionId: groceries,
+    audienceType: "group",
+    audienceId: groupId,
+    requestId: requestId(),
+  });
+  assert.equal(ungranted.status(), 200);
+  const disabled = await api(owner, origin, own, "PUT", `/v1/shared/policies/${groupId}`, {
+    enabled: false,
+    accountIds: [groupAccount],
+    startDate: E2E_SEED.rangeStart,
+    endDate: E2E_SEED.rangeEnd,
+  });
+  assert.equal(disabled.status(), 200);
+  const denied = await api(second, origin, other, "GET", `/v1/shared/transactions/${ownerResource}/${groceries}`);
+  assert.equal(denied.status(), 404, "revoked read must deny without existence leakage");
+
+  const memberModel = (await (await api(second, origin, other, "GET", "/v1/financial-model")).json()).model;
+  assert.ok(
+    memberModel.transactions.some((row) => row.id === copyRow.id),
+    "the granted copy must survive revocation as a private row",
+  );
+  console.log("e2e: group policy → feed → exclusion → revoke PASS");
 }
 
 // Receipt upload through the real storage path: multipart attach, metadata

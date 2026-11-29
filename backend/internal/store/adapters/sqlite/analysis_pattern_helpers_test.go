@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"strings"
 	"testing"
 	"time"
@@ -28,10 +27,10 @@ func seedPatternFindings(t *testing.T, s *sqliteStore, kind, cadence, descriptio
 		transaction.PostedTime = stamp.Unix()
 		transaction.TransactionTime = stamp.Unix()
 		key := "pattern-" + string(rune('a'+i))
-		keys := bankKeys(store.ProviderSimpleFIN, "bank", key)
-		applyDirectives(t, s, []store.BankDirective{
-			bankUpsertDirective(transaction, store.ProviderSimpleFIN, "bank", key),
-			{Observe: &store.BankObservation{Keys: keys, Facts: types.TransactionFacts{Description: description, Amount: amount, Currency: "USD", PostedTime: stamp.Unix(), OccurredAt: stamp.Unix()}}},
+		keys := bankKeys(ProviderSimpleFIN, "bank", key)
+		applyDirectives(t, s, []BankDirective{
+			bankUpsertDirective(transaction, ProviderSimpleFIN, "bank", key),
+			{Observe: &BankObservation{Keys: keys, Facts: types.TransactionFacts{Description: description, Amount: amount, Currency: "USD", PostedTime: stamp.Unix(), OccurredAt: stamp.Unix()}}},
 		})
 		rows, err := s.LoadBankTransactions()
 		if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
@@ -43,7 +44,7 @@ func (p staticProvider) ID() string { return p.id }
 
 func (p staticProvider) Status(context.Context) (Status, error) { return p.status, nil }
 
-func openUserStore(t *testing.T, database *sqlite.Database, issuer, subject string) *sqlite.SQLiteStore {
+func openUserStore(t *testing.T, database *sqlite.Database, issuer, subject string) store.Store {
 	t.Helper()
 	userStore, err := database.EnsureUser(authorization.ActorKey(issuer, subject), issuer, subject)
 	if err != nil {
@@ -52,7 +53,7 @@ func openUserStore(t *testing.T, database *sqlite.Database, issuer, subject stri
 	return userStore
 }
 
-func credentialProvider(userStore *sqlite.SQLiteStore) simplefin.CredentialProvider {
+func credentialProvider(userStore store.Store) simplefin.CredentialProvider {
 	return func() string {
 		credential, err := userStore.GetSyncCredential()
 		if err != nil {

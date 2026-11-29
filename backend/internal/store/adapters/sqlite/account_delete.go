@@ -40,17 +40,17 @@ func (s *sqliteStore) deleteAccount(id string, loanOnly bool) error {
 			return err
 		}
 		if baseline == nil {
-			return store.NotFound(id)
+			return NotFound(id)
 		}
 		if _, ok := supersedeFindAccount(baseline, id); !ok {
-			return store.NotFound(id)
+			return NotFound(id)
 		}
 		accountIDs, ownerID, err := resolveDeletionAccounts(baseline, id)
 		if err != nil {
 			return err
 		}
 		if loanOnly && ownerID != id {
-			return store.NotFound(id)
+			return NotFound(id)
 		}
 		accounts := stringSet(accountIDs)
 		synced, err := deletionHasDirectSyncedEvidence(tx, baseline, accounts)
@@ -73,7 +73,7 @@ func (s *sqliteStore) deleteAccount(id string, loanOnly bool) error {
 			return store.AccountDeletionRejected{Issues: issues}
 		}
 		for _, transaction := range baseline.Transactions {
-			if plan.transactions[transaction.ID] && transaction.Source != store.SourceUser {
+			if plan.transactions[transaction.ID] && transaction.Source != SourceUser {
 				return store.ErrAccountSynced
 			}
 		}
@@ -136,7 +136,7 @@ func resolveDeletionAccounts(model *types.FinancialModel, id string) ([]string, 
 	}
 	target, ok := supersedeFindAccount(model, id)
 	if !ok {
-		return nil, "", store.NotFound(id)
+		return nil, "", NotFound(id)
 	}
 	ownerID := id
 	components := []string{id}
@@ -577,6 +577,9 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 		settings.TransactionIDs = removeIDs(settings.TransactionIDs, plan.transactions)
 		settings.IncomeScheduleIDs = removeIDs(settings.IncomeScheduleIDs, plan.rules)
 	}); err != nil {
+		return err
+	}
+	if err := stripSharingPolicyAccounts(tx, plan.accounts); err != nil {
 		return err
 	}
 	result, err := tx.Exec(`DELETE FROM accounts WHERE id IN (`+placeholders+`) AND user_id = :user_id`, args...)

@@ -25,6 +25,7 @@ export function SafeSpendingDetailShell({
 	tab,
 	onTabChange,
 	counts,
+	caption,
 	onClose,
 	headerActions,
 	headerStatus,
@@ -34,6 +35,7 @@ export function SafeSpendingDetailShell({
 	tab: SafeSpendingDetailTab;
 	onTabChange: (tab: SafeSpendingDetailTab) => void;
 	counts: Partial<Record<SafeSpendingDetailTab, number>>;
+	caption?: string;
 	onClose: () => void;
 	headerActions?: React.ReactNode;
 	headerStatus?: React.ReactNode;
@@ -55,6 +57,11 @@ export function SafeSpendingDetailShell({
 				showCloseButton={showCloseButton}
 			>
 				<SheetHeader className={cn(headerActions && "relative pr-20")}>
+					{caption && (
+						<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
+							{caption}
+						</p>
+					)}
 					<SheetTitle>{title}</SheetTitle>
 					<SheetDescription className="sr-only">
 						SafeSpending detail view

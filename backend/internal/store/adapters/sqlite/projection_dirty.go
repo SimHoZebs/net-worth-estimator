@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"time"
 )
 
@@ -59,7 +58,7 @@ func dirtyTransaction(postedTime, transactionTime int64) int64 {
 
 // dirtyFromSync returns the earliest affected instant across sync
 // checkpoints and bank directives. Zero when the plan is empty.
-func dirtyFromSync(checkpoints []store.SyncCheckpoint, directives []store.BankDirective) (int64, bool) {
+func dirtyFromSync(checkpoints []SyncCheckpoint, directives []BankDirective) (int64, bool) {
 	earliest := int64(0)
 	note := func(unix int64) {
 		if unix <= 0 {

@@ -4,7 +4,7 @@
 
 **Coverage:** Open records after removing completed work packages, plus one export-only proposed benchmark task (PERF-01). Completed packages were removed on 2026-11-05.
 
-This is a planning export, not an implementation status report. Authorization decisions follow [the authorization contract](../docs/authorization.md).
+This is a planning export, not an implementation status report. The group-sharing task descriptions below reflect the shipped decisions in [the authorization contract](../docs/authorization.md) rather than only the older master backlog draft.
 
 ## Index
 
@@ -15,6 +15,9 @@ This is a planning export, not an implementation status report. Authorization de
 ### Integrations
 - [INT-02 — Implement Gmail read-only connection](./INT-02.md) (Backlog)
 - [INT-04 — Match email receipt evidence to existing transactions](./INT-04.md) (Backlog)
+
+### Groups & sharing
+- [GRP-01 — Add group admission policy: friends-only or invite-link](./GRP-01.md) (Backlog)
 
 ### Quality & delivery
 - [QA-02 — Add multi-user security and concurrency test coverage](./QA-02.md) (Backlog)
@@ -120,22 +123,48 @@ Use existing private receipt attachments; do not assume bank coverage is complet
 
 ---
 
+### GRP-01 — Add group admission policy: friends-only or invite-link
+
+**Status:** Backlog  
+**Area:** Groups & sharing  
+**Source:** [https://app.notion.com/p/40bee37bd02881e89007c673c2e1b0a3](https://app.notion.com/p/40bee37bd02881e89007c673c2e1b0a3)  
+**Depends on:** SOC-01 (complete)
+
+**User story:** As an administrator, I want friends-only or link-enabled group admission.
+
+#### Acceptance criteria
+
+- [ ] Support friends-only and anyone-with-valid-invite-link modes.
+- [ ] Check policy at invite acceptance.
+- [ ] Preserve expiry, use-count and revocation constraints.
+- [ ] Switching mode does not expel existing members.
+- [ ] Test blocked contacts and stale links.
+
+#### Implementation notes and boundaries
+
+Extend existing group/invite implementation rather than create another subsystem.
+
+**Scope:** Planning / not implemented in this export. Do not infer completed code from these checklists.
+
+---
+
 ### QA-02 — Add multi-user security and concurrency test coverage
 
 **Status:** Backlog  
 **Area:** Quality & delivery  
 **Source:** [https://app.notion.com/p/40bee37bd028812c888feb7be490f386](https://app.notion.com/p/40bee37bd028812c888feb7be490f386)  
-**Depends on:** None
+**Depends on:** FND-02 (complete), FND-05 (complete)
 
-**User story:** As a maintainer, I want validation of per-user isolation and revocation under concurrent work.
+**User story:** As a maintainer, I want validation of isolation and revocation under concurrent work.
 
 #### Acceptance criteria
 
-- [ ] Cover stale identity assertions, denied cross-user requests, and read-only mode.
-- [ ] Verify backend-only authorization across concurrent sessions.
-- [ ] Cover forged owner/account/transaction IDs, no selected account, date/account reassignments, pending rows, late sync and model replacement.
-- [ ] Confirm no cross-user data leak under concurrent read and write.
-- [ ] Test write idempotency and no-store responses on private routes.
+- [ ] Cover blocked contacts, group exits, revoked receipts and stale identity assertions.
+- [ ] Verify backend-only authorization; read-only mode.
+- [ ] Verify manual grant/exclusion invariant, future wildcard and friend-in-group overlap.
+- [ ] Cover forged source owner/account/transaction IDs, no selected account, policy disable, date/account reassignments, pending rows, late sync and model replacement.
+- [ ] Confirm source access revocation after commit under concurrent read/edit/revoke; no stale index authorization.
+- [ ] Test idempotency and concurrent split revisions; no-store shared responses and no cross-group leaks.
 
 #### Implementation notes and boundaries
 
@@ -162,7 +191,7 @@ Do not assume any broad provider cross-user model permission.
 - [ ] Separately measure serialization/hash generation, revision reads/writes, event publication/fanout, cache lookup, full projection/reader/simulator computations.
 - [ ] Record p50/p95/p99 latency, CPU, allocations, SQLite lock time, cache hit/miss and total operations; estimate break-even read/write ratios.
 - [ ] Measure direct computation as the baseline before slice persistence lands.
-- [ ] Validate no stale current results after concurrent writes under every design.
+- [ ] Validate no stale current results after concurrent writes and no weakened group-sharing revocation under every design.
 - [ ] Produce reproducible harness, results, decision write-up; do not select a broker before evidence exists.
 
 #### Implementation notes and boundaries

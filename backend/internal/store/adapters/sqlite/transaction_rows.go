@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,12 +28,12 @@ func transactionLifecycleOf(tx *userTx, id string) (transactionLifecycle, error)
 	var pending, voided int64
 	if err := tx.QueryRow(`SELECT source, pending, void FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&source, &pending, &voided); err != nil {
 		if err == sql.ErrNoRows {
-			return out, store.NotFound(id)
+			return out, NotFound(id)
 		}
 		return out, fmt.Errorf("read transaction %s: %w", id, err)
 	}
 	if !source.Valid {
-		return transactionLifecycle{source: store.SourceUser}, nil
+		return transactionLifecycle{source: SourceUser}, nil
 	}
 	out.source, out.pending, out.void = source.String, pending != 0, voided != 0
 	return out, nil
@@ -51,9 +50,9 @@ func (s *sqliteStore) CreateTransaction(transaction types.Transaction) (types.Tr
 	}
 	parsed, err := uuid.Parse(transaction.ID)
 	if err != nil || parsed.String() != transaction.ID {
-		return types.Transaction{}, store.InvalidID(transaction.ID)
+		return types.Transaction{}, InvalidID(transaction.ID)
 	}
-	transaction.Source, transaction.Pending, transaction.ExecutionOrder = store.SourceUser, false, 0
+	transaction.Source, transaction.Pending, transaction.ExecutionOrder = SourceUser, false, 0
 	transaction.Void = false
 	transaction.PostedTimeProvisional = false
 	err = withRowTx(s.db, func(tx *userTx) error {
@@ -64,7 +63,7 @@ func (s *sqliteStore) CreateTransaction(transaction types.Transaction) (types.Tr
 		if err != nil {
 			return err
 		}
-		return insertTransaction(tx, position, &transaction, store.SourceUser)
+		return insertTransaction(tx, position, &transaction, SourceUser)
 	})
 	if err != nil {
 		return types.Transaction{}, err
@@ -83,11 +82,11 @@ func (s *sqliteStore) UpdateTransaction(transaction types.Transaction) (types.Tr
 			return err
 		}
 		if !lifecycle.ownerEditable() {
-			return store.SyncOwned(transaction.ID)
+			return SyncOwned(transaction.ID)
 		}
 		// A pending bank row with a claim is a recorded occurrence, whether
 		// this write adds the claim or edits an existing one.
-		claiming := lifecycle.source != store.SourceUser && lifecycle.pending && transaction.Claim != nil
+		claiming := lifecycle.source != SourceUser && lifecycle.pending && transaction.Claim != nil
 		// Owner writes change values only. Source is preserved as stored so
 		// bank rows keep their provenance. Pending and void are owner-clearable
 		// lifecycle flags: the sync sets them on arrival and the owner may
@@ -98,7 +97,7 @@ func (s *sqliteStore) UpdateTransaction(transaction types.Transaction) (types.Tr
 		// row is claimed as an occurrence.
 		transaction.Source = lifecycle.source
 		provisional := false
-		if lifecycle.source == store.SourceUser {
+		if lifecycle.source == SourceUser {
 			transaction.Pending = false
 			transaction.Void = false
 		} else {
@@ -158,7 +157,10 @@ func (s *sqliteStore) UpdateTransaction(transaction types.Transaction) (types.Tr
 		} else if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE transaction_id = ? AND user_id = :user_id`, transaction.ID); err != nil {
 			return err
 		}
-		return nil
+		// Owner edits reshape automatic visibility in the same write:
+		// moving or re-dating a row updates its index slice on commit,
+		// and an independent manual grant is never touched by this.
+		return refreshVisibilityForTransactionTx(tx, transaction.ID)
 	})
 	if err != nil {
 		return types.Transaction{}, err
@@ -181,7 +183,7 @@ func (s *sqliteStore) DeleteTransaction(id string) error {
 		// list first, so later feeds skip them. Void rows suppress nothing:
 		// their keys already left the feed.
 		if !lifecycle.ownerEditable() {
-			return store.SyncOwned(id)
+			return SyncOwned(id)
 		}
 		// Copy the row's bank ids onto the do-not-import list before the
 		// cascade drops them: a removed charge stays removed on later feeds.
@@ -195,6 +197,11 @@ func (s *sqliteStore) DeleteTransaction(id string) error {
 		// Sync keys cascade with the row: transaction_sync_keys references
 		// transactions ON DELETE CASCADE.
 		if _, err := tx.Exec(`DELETE FROM transactions WHERE id = ? AND user_id = :user_id`, id); err != nil {
+			return err
+		}
+		// A deleted transaction authorizes nothing afterwards: explicit
+		// consent rows for it go in the same transaction.
+		if err := deleteSharingForTransaction(tx, id); err != nil {
 			return err
 		}
 		return releaseRowID(tx, id)

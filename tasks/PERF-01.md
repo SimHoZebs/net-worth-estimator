@@ -15,7 +15,7 @@
 - [ ] Separately measure serialization/hash generation, revision reads/writes, event publication/fanout, cache lookup, full projection/reader/simulator computations.
 - [ ] Record p50/p95/p99 latency, CPU, allocations, SQLite lock time, cache hit/miss and total operations; estimate break-even read/write ratios.
 - [ ] Measure direct computation as the baseline before slice persistence lands.
-- [ ] Validate no stale current results after concurrent writes under every design.
+- [ ] Validate no stale current results after concurrent writes and no weakened group-sharing revocation under every design.
 - [ ] Produce reproducible harness, results, decision write-up; do not select a broker before evidence exists.
 
 ### Implementation notes and boundaries

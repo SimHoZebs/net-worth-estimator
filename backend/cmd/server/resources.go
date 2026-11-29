@@ -11,7 +11,11 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/groups"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/inbox"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
@@ -64,15 +68,55 @@ func resourceHandler(ctx context.Context, database *sqlite.Database, config reso
 		permissions.Close()
 		return nil, nil, err
 	}
-	return login.Wrap(router), func() error { return errors.Join(login.Close(), router.Close(), permissions.Close()) }, nil
+	// Social routes carry the same own-user permission checks and resource
+	// header as every other user route (enforced in identity.Wrap) plus
+	// existing membership in the groups handler.
+	groupHandler := groups.New(database, loginConfig.Issuer, groups.Config{
+		AllowedOrigins: apiConfig.AllowedOrigins,
+		ReadOnly:       apiConfig.ReadOnly,
+	})
+	groupRoutes := groupHandler.Routes()
+	// Sharing routes carry the same own-user permission checks and resource
+	// header as every other user route (enforced in identity.Wrap) plus
+	// per-transaction source-owner consent in the sharing handler.
+	sharingHandler := sharing.New(database, loginConfig.Issuer, sharing.Config{
+		AllowedOrigins: apiConfig.AllowedOrigins,
+		ReadOnly:       apiConfig.ReadOnly,
+	})
+	sharingRoutes := sharingHandler.Routes()
+	// Inbox routes carry the same own-user permission checks and resource
+	// header as every other user route (enforced in identity.Wrap) plus
+	// per-share authorization in the inbox handler on every call.
+	inboxHandler := inbox.New(database, loginConfig.Issuer, inbox.Config{
+		AllowedOrigins: apiConfig.AllowedOrigins,
+		ReadOnly:       apiConfig.ReadOnly,
+	})
+	inboxRoutes := inboxHandler.Routes()
+	combined := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if identity.IsGroupRoute(r.URL.Path) {
+			groupRoutes.ServeHTTP(w, r)
+			return
+		}
+		if identity.IsSharingRoute(r.URL.Path) {
+			sharingRoutes.ServeHTTP(w, r)
+			return
+		}
+		if identity.IsInboxRoute(r.URL.Path) {
+			inboxRoutes.ServeHTTP(w, r)
+			return
+		}
+		router.ServeHTTP(w, r)
+	})
+	return login.Wrap(combined), func() error { return errors.Join(login.Close(), router.Close(), permissions.Close()) }, nil
 }
 
 // The subject comes only from a verified identity grant. Casbin must authorize
 // the derived resource before this boundary provisions any private state.
 //
 // Depends on user scope: the store keys financial rows by user ID, so
-// this boundary provisions through EnsureUser keyed by ActorKey, so one
-// verified identity never splits. The guest follows the exact same path:
+// this boundary provisions through EnsureUser keyed by the canonical
+// user record via EnsureGroupUser (both derive from ActorKey, so one
+// verified identity never splits). The guest follows the exact same path:
 // it is an ordinary preprovisioned account, and provisioning happens only
 // when Casbin grants at least one user action.
 func userAccessResolver(database *sqlite.Database, issuer string, resolve func(context.Context, string) (authorization.Scope, error)) func(context.Context, string) (authorization.Scope, error) {
@@ -89,6 +133,9 @@ func userAccessResolver(database *sqlite.Database, issuer string, resolve func(c
 			return authorization.Scope{}, errors.New("authorization returned an unexpected user")
 		}
 		if scope.Allows(authorization.Read) || scope.Allows(authorization.Project) || scope.Allows(authorization.Write) {
+			if _, err := database.EnsureGroupUser(issuer, subject); err != nil {
+				return authorization.Scope{}, err
+			}
 			scoped, err := database.EnsureUser(authorization.ActorKey(issuer, subject), issuer, subject)
 			if err != nil {
 				return authorization.Scope{}, err
@@ -117,14 +164,14 @@ type userRouterConfig struct {
 // resource, not by plan file.
 type userRouter struct {
 	mu       sync.Mutex
-	database *sqlite.Database
+	database store.Database
 	config   userRouterConfig
 	public   http.Handler
 	opened   map[string]http.Handler
 	closed   bool
 }
 
-func newUserRouter(database *sqlite.Database, config userRouterConfig) (*userRouter, error) {
+func newUserRouter(database store.Database, config userRouterConfig) (*userRouter, error) {
 	if database == nil {
 		return nil, errors.New("user routing requires the application database")
 	}

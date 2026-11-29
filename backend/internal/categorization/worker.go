@@ -13,7 +13,7 @@ import (
 // credentials or another user's scope.
 type Database interface {
 	ListCategoryUsers() ([]string, error)
-	CategoryUser(string) (store.CategoryStore, error)
+	User(string) (store.Store, error)
 }
 
 // Worker fills uncategorized bank transactions in the background. It scans durable
@@ -47,7 +47,7 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		scoped, err := w.database.CategoryUser(user)
+		scoped, err := w.database.User(user)
 		if err != nil {
 			if firstError == nil {
 				firstError = err
@@ -63,7 +63,7 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 
 const categoryBatchSize = 100
 
-func (w *Worker) runUser(ctx context.Context, user string, scoped store.CategoryStore) error {
+func (w *Worker) runUser(ctx context.Context, user string, scoped store.Store) error {
 	if setter, ok := w.classifier.(FeedbackSetter); ok {
 		// Training delivery rides the existing session-open path: the
 		// next Classify opens with the user's matured journal rows, and
@@ -78,7 +78,7 @@ func (w *Worker) runUser(ctx context.Context, user string, scoped store.Category
 	return w.classifyAndRecord(ctx, scoped, candidates)
 }
 
-func (w *Worker) classifyAndRecord(ctx context.Context, scoped store.CategoryStore, candidates []types.TransactionCategoryCandidate) error {
+func (w *Worker) classifyAndRecord(ctx context.Context, scoped store.Store, candidates []types.TransactionCategoryCandidate) error {
 	inputs := make([]Input, len(candidates))
 	for index, candidate := range candidates {
 		inputs[index] = Input{

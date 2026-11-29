@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func seedCategoryBankTransaction(t *testing.T, scoped *sqlite.SQLiteStore, category string) string {
+func seedCategoryBankTransaction(t *testing.T, scoped store.Store, category string) string {
 	t.Helper()
 	account := "checking"
 	if _, err := scoped.CreateAccount(types.Account{ID: account, Name: "Checking", Enabled: true}); err != nil {

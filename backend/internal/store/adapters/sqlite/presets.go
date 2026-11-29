@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -92,7 +91,7 @@ func insertPreset(tx *userTx, position int, preset *types.AmountPreset) error {
 		preset.ID, position, preset.Name, preset.Label, preset.Summary, preset.WhenUse, string(amountJSON), boolToInt(preset.Enabled),
 	); err != nil {
 		if isUniqueViolation(err) {
-			return store.IDConflict(preset.Name)
+			return IDConflict(preset.Name)
 		}
 		return fmt.Errorf("insert amount preset %s: %w", preset.ID, err)
 	}
@@ -102,7 +101,7 @@ func insertPreset(tx *userTx, position int, preset *types.AmountPreset) error {
 // CreateAmountPreset inserts one preset. An empty ID gets a UUIDv7; names
 // are unique. IDs carry no ownership meaning.
 func (s *sqliteStore) CreateAmountPreset(preset types.AmountPreset) (types.AmountPreset, error) {
-	if err := store.ValidateAmountPresetName(preset.Name); err != nil {
+	if err := ValidateAmountPresetName(preset.Name); err != nil {
 		return types.AmountPreset{}, err
 	}
 	if preset.ID == "" {
@@ -129,9 +128,9 @@ func (s *sqliteStore) CreateAmountPreset(preset types.AmountPreset) (types.Amoun
 // is the stable key the UI binds to.
 func (s *sqliteStore) UpdateAmountPreset(preset types.AmountPreset) (types.AmountPreset, error) {
 	if preset.ID == "" {
-		return types.AmountPreset{}, store.NotFound("")
+		return types.AmountPreset{}, NotFound("")
 	}
-	if err := store.ValidateAmountPresetName(preset.Name); err != nil {
+	if err := ValidateAmountPresetName(preset.Name); err != nil {
 		return types.AmountPreset{}, err
 	}
 	err := presetTx(s.db, func(tx *userTx) error {
@@ -139,7 +138,7 @@ func (s *sqliteStore) UpdateAmountPreset(preset types.AmountPreset) (types.Amoun
 		var storedName string
 		if err := tx.QueryRow(`SELECT position, name FROM amount_presets WHERE id = ? AND user_id = :user_id`, preset.ID).Scan(&position, &storedName); err != nil {
 			if err == sql.ErrNoRows {
-				return store.NotFound(preset.ID)
+				return NotFound(preset.ID)
 			}
 			return fmt.Errorf("read amount preset %s: %w", preset.ID, err)
 		}
@@ -169,7 +168,7 @@ func (s *sqliteStore) DeleteAmountPreset(id string) error {
 			return err
 		}
 		if affected == 0 {
-			return store.NotFound(id)
+			return NotFound(id)
 		}
 		return nil
 	})
