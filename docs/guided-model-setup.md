@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build a useful household model from familiar financial terms, without asking users
+Build a useful model from familiar financial terms, without asking users
 to assemble engine accounts, input bindings, and execution order themselves.
 Guided setup must remain optional. Existing accounts and custom rules remain valid.
 No financial advice, assumed tax rates, or inferred account relationships become
@@ -39,7 +39,7 @@ This branch changes neither production deployment.
 ## Recommendation
 
 Use guided setup that compiles familiar inputs into the existing model. Do not
-replace the model with a fixed household template or a second projection engine.
+replace the model with a fixed template or a second projection engine.
 
 1. **Expose calculated schedules.** Offer percentage of another schedule,
    percentage of a live balance, annual return, and balance owed. Keep fixed and
@@ -61,7 +61,7 @@ replace the model with a fixed household template or a second projection engine.
    must not carry the statement-payoff label.
 6. **Add broader setup suggestions.** Suggest missing growth rules or repeated
    bills from saved records. Present candidates only. Never silently convert
-   history into future commitments or copy canonical household assumptions.
+   history into future commitments or copy canonical assumptions.
 
 ## Flexibility and safety
 

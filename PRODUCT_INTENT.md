@@ -4,7 +4,7 @@ This document defines the decisions, knowledge, safeguards, and outcomes the pro
 
 ## 1. Product thesis
 
-The Net Worth Estimator helps one household manage its finances, understand its current position, and inspect possible future outcomes.
+The Net Worth Estimator helps manage finances, understand the current position, and inspect possible future outcomes.
 
 It answers:
 
@@ -31,13 +31,13 @@ A useful answer can establish:
 
 ## 2. Audience
 
-### Primary audience: the household planner
+### Primary audience: the planner
 
-The primary user is responsible for one household's long-term financial model. They may be financially literate without being a professional planner. They understand balances, annual spending, dates, growth, and uncertainty but should not need specialist financial terminology to make a decision.
+The primary user is responsible for a long-term financial model. They may be financially literate without being a professional planner. They understand balances, annual spending, dates, growth, and uncertainty but should not need specialist financial terminology to make a decision.
 
 The planner needs to:
 
-- maintain a coherent understanding of current and future household finances;
+- maintain a coherent understanding of current and future finances;
 - understand when a goal may be reached;
 - evaluate planned spending, debt payments, income, and withdrawals;
 - identify the first important constraint before it becomes a crisis;
@@ -48,7 +48,7 @@ The planner needs to:
 
 ### Secondary audience: the model maintainer
 
-A model maintainer may prepare or repair the household model and its source data. This person needs:
+A model maintainer may prepare or repair the model and its source data. This person needs:
 
 - clear source and validation status;
 - access to the saved model;
@@ -56,13 +56,13 @@ A model maintainer may prepare or repair the household model and its source data
 - safe handling of access credentials and read-only sources; and
 - enough detail to repair a model that is not producing useful outcomes.
 
-The product's purpose remains the household's financial decision. A technically capable maintainer should not need specialist knowledge of the underlying calculation to use it safely.
+The product's purpose remains the user's financial decision. A technically capable maintainer should not need specialist knowledge of the underlying calculation to use it safely.
 
 ### Audience assumptions to validate
 
-The current working hypothesis is a single-household, U.S.-oriented planner and a technically capable model maintainer. No user-research record establishes those personas yet.
+The current working hypothesis is a U.S.-oriented planner and a technically capable model maintainer. No user-research record establishes those personas yet.
 
-The product should preserve room for a less technical household user. It should not assume a broad consumer audience until onboarding, data portability, and source setup support that audience.
+The product should preserve room for a less technical user. It should not assume a broad consumer audience until onboarding, data portability, and source setup support that audience.
 
 ## 3. Jobs to be done
 
@@ -101,7 +101,7 @@ The product must make these concepts understandable without specialist documenta
 | **Financial independence**  | A configurable goal check combining a minimum-net-worth gate, configured annual-expense coverage, selected funding sources, a withdrawal policy, explicitly selected continuing transactions, a principal policy, and required confidence. Continuing transactions are user-selected and never inferred from labels, categories, identity, or rates. |
 | **Evidence analysis**       | An independent inference from transaction-derived external inflows, such as an estimate of transaction-derived net pay. It does not independently verify bank provenance.                                                                                                                                                                              |
 | **Comparison**              | A descriptive snapshot of selected measures. It does not store or restore another saved model.                                                                                                                                                                                                                                                 |
-| **Household safe spending** | Near-term context about cash, commitments, replenishment, and conservative room to spend, available when saved state supports it. It is separate from longer-term structural constraints unless an explicit product rule combines them.                                                                                                                                       |
+| **Safe spending** | Near-term context about cash, commitments, replenishment, and conservative room to spend, available when saved state supports it. It is separate from longer-term structural constraints unless an explicit product rule combines them.                                                                                                                                       |
 
 ## 5. Required product knowledge
 
@@ -378,9 +378,9 @@ The product is not intended to become:
 - a bank-connection management console;
 - a tax or legal advice product;
 - an automated investment or trading system;
-- a professional advisor or client workspace beyond household group sharing;
+- a professional advisor or client workspace beyond group sharing;
 - a specialist-facing calculation laboratory that exposes internal model machinery;
-- a multi-household or institutional portfolio manager;
+- an institutional portfolio manager;
 - a multi-currency reporting platform; or
 - a place where multiple alternative models are silently stored and restored.
 
@@ -414,12 +414,12 @@ authorize removing a shipped capability; it requires an explicit decision.
 - Should model and source onboarding be part of the product experience?
 - Which goal check or diagnosis should receive primary emphasis when several are configured?
 - What rule, if any, should combine near-term safe spending constraints and longer-term structural constraints?
-- Should household safe spending become a reusable household concept or remain a personal extension?
+- Should safe spending become a reusable concept or remain a personal extension?
 - How much record-level evidence should be available for transaction-derived inference?
 - How many what-if scenarios should persist, and should comparisons ever become durable records?
 - Which approximation labels are acceptable for debt payoff and other derived dates?
 - What level of scenario detail is useful without overwhelming the user?
-- What future audiences, currencies, household structures, or privacy requirements should shape the product?
+- What future audiences, currencies, structures, or privacy requirements should shape the product?
 - Which interaction architecture best minimizes interpretation effort while preserving the product contracts above?
 
 The observed-vs-current question above is settled: the product reports the

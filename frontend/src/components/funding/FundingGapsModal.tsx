@@ -201,7 +201,7 @@ export function FundingGapsModal({
 						className="inline align-middle"
 					/>{" "}
 					Projected schedule · Local {gap.fundingAccount.name} cash flow only —
-					transfers are not household income or expenses.
+					transfers are not income or expenses.
 				</p>
 			</DialogContent>
 		</Dialog>
