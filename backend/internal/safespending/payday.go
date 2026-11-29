@@ -42,7 +42,7 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 	st.s.PaymentPeriodStart = nextIsoDay(lastClosingBefore(payoffDay, payoff))
 	incomes, _ := forecastPaydays(st, today, payoff)
 	st.s.Payday, st.s.ExpectedPay = &incomes[0].date, incomes[0].income
-	cycleStart := lastClosingBefore(cycleDay, nextIsoDay(today))
+	cycleStart := st.incomeCycleStart()
 	cycleIncomes, cycleIncomeScheduleKnown := forecastCyclePaydays(st, cycleStart, payoff)
 	// Funding boundaries and the forecast horizon keep scheduled occurrences
 	// even when an early posted claim removes them from the future cash timeline.

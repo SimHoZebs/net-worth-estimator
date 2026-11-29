@@ -43,13 +43,13 @@ func claimState(model *types.FinancialModel, cut int64) claimStateResult {
 }
 
 // incomeRules is the single selection of recurring inflows into selected cash.
-func incomeRules(st *cutState, model *types.FinancialModel, settings *types.SafeSpendingSettings) []types.Schedule {
+func incomeRules(st *cutState) []types.Schedule {
 	selected := map[string]bool{}
-	for _, id := range settings.IncomeScheduleIDs {
+	for _, id := range st.settings.IncomeScheduleIDs {
 		selected[id] = true
 	}
 	rules := []types.Schedule{}
-	for _, rule := range model.Schedules {
+	for _, rule := range st.model.Schedules {
 		if !rule.Enabled || !selected[rule.ID] || rule.SourceAccountID != nil {
 			continue
 		}
@@ -62,11 +62,10 @@ func incomeRules(st *cutState, model *types.FinancialModel, settings *types.Safe
 }
 
 type paydayForecast struct {
-	date                 string
-	income               *float64
-	received             float64
-	receivedTransactions map[string]bool
-	receiptUnknown       bool
+	date           string
+	income         *float64
+	receipts       []*incomeReceipt
+	receiptUnknown bool
 }
 
 // forecastPaydays is the future-only cash-timeline input. A posted claim has
@@ -84,7 +83,7 @@ func forecastCyclePaydays(st *cutState, windowStart, payoff string) ([]paydayFor
 }
 
 func forecastIncome(st *cutState, windowStart, today, payoff string, includeSettled bool) ([]paydayForecast, bool) {
-	rules := incomeRules(st, st.model, st.settings)
+	rules := incomeRules(st)
 	occurrences := domain.ResolveOccurrences(rules, nil, windowStart, domain.AddMonthsClamped(today, 12), true)
 	var forecasts []paydayForecast
 	for date, rows := range occurrences.ByDate {
@@ -98,16 +97,13 @@ func forecastIncome(st *cutState, windowStart, today, payoff string, includeSett
 					continue
 				}
 				remaining = true
-				if amount, ok := recordedIncomeAmount(st, *st.claims.byClaim[claim]); ok {
-					total += amount
-					item.received += amount
-					if item.receivedTransactions == nil {
-						item.receivedTransactions = map[string]bool{}
-					}
-					item.receivedTransactions[st.claims.byClaim[claim].ID] = true
-				} else {
+				receipt := st.reconciliation.byTransaction[st.claims.byClaim[claim].ID]
+				if receipt == nil {
 					known = false
 					item.receiptUnknown = true
+				} else {
+					total += receipt.amount
+					item.receipts = append(item.receipts, receipt)
 				}
 				continue
 			}
@@ -138,17 +134,6 @@ func forecastIncome(st *cutState, windowStart, today, payoff string, includeSett
 		reason(&st.s.Reasons, ReasonIncomeUnavailable)
 	}
 	return forecasts, true
-}
-
-// recordedIncomeAmount is the actual selected-cash receipt for a settled
-// income claim. Split or non-selected routing cannot establish how much of the
-// posted movement entered the cash cushion.
-func recordedIncomeAmount(st *cutState, tx types.Transaction) (float64, bool) {
-	if tx.SourceAccountID != nil || len(tx.Destinations) != 1 || !st.selected[tx.Destinations[0]] {
-		return 0, false
-	}
-	amount, ok := st.ctx.latest[tx.ID]
-	return amount, ok && amount >= 0
 }
 
 func allDestinationsSelected(destinations []string, selected map[string]bool) bool {

@@ -71,8 +71,8 @@ func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []
 			day.income += *income.income
 		}
 	}
-	received, receiptsKnown := 0.0, true
-	accountedReceipts := map[string]bool{}
+	receiptsKnown := true
+	accountedReceipts := []*incomeReceipt{}
 	for _, income := range cycleIncomes {
 		switch {
 		case income.date == scope.payday:
@@ -81,18 +81,15 @@ func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []
 			addIncome(prior, income.date, income)
 		}
 		if income.date <= scope.payday || (following.known && income.date == following.payday) {
-			received += income.received
-			for id := range income.receivedTransactions {
-				accountedReceipts[id] = true
-			}
+			accountedReceipts = append(accountedReceipts, income.receipts...)
 			receiptsKnown = receiptsKnown && !income.receiptUnknown
 		}
 	}
 	// Active-cycle posted income is already in cash even without a claim, and
 	// a pending credit can be embedded in available cash. Exact scheduled
 	// receipts above remain the single deduction for the same transaction.
-	received += st.additionalCycleIncome(accountedReceipts)
-	receiptsKnown = receiptsKnown && !st.cycleIncomeUnknown
+	received := st.reconciliation.received(accountedReceipts)
+	receiptsKnown = receiptsKnown && !st.reconciliation.unknown
 	if !scope.known {
 		cycle.at(scope.payday).incomeUnknown = true
 	}
