@@ -97,11 +97,12 @@ function LoanForm({
 		(s) => s.id === item?.display?.paymentScheduleId,
 	);
 	const rateBinding = Object.values(charge?.amount.inputs ?? {}).find(
-		(b) => b.provider === "occurrence-rate",
+		(b) => b.source === "provider" && b.provider === "occurrence-rate",
 	);
-	const rateArguments = rateBinding?.arguments as
-		| Record<string, unknown>
-		| undefined;
+	const rateArguments =
+		rateBinding?.source === "provider"
+			? (rateBinding.arguments as Record<string, unknown>)
+			: undefined;
 	const plain = !!item && !isGroupedDisplay(item);
 	const principal = Math.abs(
 		item?.components?.find((c) => c.role === "principal")?.balance ??
@@ -163,7 +164,6 @@ function LoanForm({
 		setError(null);
 	};
 	const form = useSaveForm({
-		initial,
 		validate: () => {
 			if (isGroupedDisplay(item) && (!charge || !paymentRule))
 				return "The loan's account rules are missing.";
@@ -199,11 +199,12 @@ function LoanForm({
 					await refreshTransactions();
 				},
 				failureMessage: "The loan could not be saved.",
+				suppressToast: true,
 			});
 		},
 		onSaved,
 		failureMessage:
-			"The loan could not be saved. Your entries are preserved. Review the workspace notice and try again.",
+			"The loan could not be saved. Your entries are preserved for retry.",
 		onBusy: (busy) => onDetailStateChange({ ...detailState, saving: busy }),
 	});
 	const { error, setError, submit } = form;

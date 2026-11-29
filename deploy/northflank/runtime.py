@@ -1,13 +1,15 @@
 """Northflank Sandbox process composition, not an application requirement.
 
-Keep the learner loopback-only and on the existing data volume. A child exit
-terminates the deployment so the platform restarts both processes together.
+The API starts independently of the optional loopback learner. An ML exit is
+reported and reaped without terminating the API; an API exit still stops the
+deployment so the platform can restart it. ML_DISABLE=1 skips ML and removes
+ML_JUDGMENT_URL from the API environment for deterministic-only operation.
 
 Seeded learner: when ML_SEED_PATH points at a baked seed database, it is
 installed as ML_MODEL_PATH only if the live database is missing or shows
 zero learning (empty events table). A database that already recorded
-feedback is never overwritten. ML_SEED_DISABLE=1
-skips seeding. A corrupt live database fails loud so an operator decides.
+feedback is never overwritten. ML_SEED_DISABLE=1 skips seeding. A corrupt
+live database fails loud so an operator decides.
 
 Maintenance marker: /data/waypoint-maintenance is the release contract.
 While it exists at boot, the runtime answers /readyz with "maintenance"
@@ -23,8 +25,6 @@ import sqlite3
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 
 MAINTENANCE_MARKER = "/data/waypoint-maintenance"
 MAINTENANCE_ROOT = "/tmp/waypoint-maintenance"
@@ -50,8 +50,7 @@ def maybe_install_seed():
 
     Returns True when the seed was installed, False when live state was
     kept or seeding is disabled/unavailable. Never raises: any failure
-    leaves startup to proceed so the deployment fails loud downstream
-    instead of masking storage problems with a silent skip.
+    leaves startup to proceed so an optional learner cannot block the API.
     """
     seed = os.environ.get("ML_SEED_PATH", "")
     target = os.environ.get("ML_MODEL_PATH", "/data/ml.sqlite3")
@@ -107,37 +106,42 @@ def run():
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        maybe_install_seed()
-        children.append(subprocess.Popen([
-            sys.executable, "/app/ml/server.py", "--host", "127.0.0.1", "--port", "8766",
-        ]))
-        deadline = time.monotonic() + 75
-        while not stopping:
-            if children[0].poll() is not None:
-                raise RuntimeError("ml provider exited during startup")
+        api_env = os.environ.copy()
+        if os.environ.get("ML_DISABLE", "") == "1":
+            api_env.pop("ML_JUDGMENT_URL", None)
+        api = subprocess.Popen(["/app/api-boot.sh"], env=api_env)
+        children.append(api)
+
+        provider = None
+        if os.environ.get("ML_DISABLE", "") != "1":
             try:
-                with urllib.request.urlopen("http://127.0.0.1:8766/health", timeout=1) as response:
-                    if response.status == 200:
-                        break
-            except (urllib.error.URLError, TimeoutError):
-                pass
-            if time.monotonic() >= deadline:
-                raise RuntimeError("ml provider did not become ready")
-            time.sleep(0.1)
-        if stopping:
-            return 0
-        children.append(subprocess.Popen(["/app/api-boot.sh"]))
+                maybe_install_seed()
+                provider = subprocess.Popen([
+                    sys.executable, "/app/ml/server.py", "--host", "127.0.0.1", "--port", "8766",
+                ])
+                children.append(provider)
+            except Exception as exc:
+                # ML is optional at process composition. Seeding or launch
+                # failure must not take down an already-started API.
+                print(f"northflank runtime: ML provider unavailable ({exc}); API continues", flush=True)
+                provider = None
+
         while not stopping:
-            for child in children:
-                if child.poll() is not None:
-                    raise RuntimeError(f"deployment child exited with status {child.returncode}")
+            if api.poll() is not None:
+                raise RuntimeError(f"API child exited with status {api.returncode}")
+            if provider is not None and provider.poll() is not None:
+                print(f"northflank runtime: ML provider exited with status {provider.returncode}; API continues", flush=True)
+                provider.wait()
+                children.remove(provider)
+                provider = None
             time.sleep(0.1)
         return 0
     finally:
         for child in children:
             if child.poll() is None:
                 child.terminate()
-        deadline = time.monotonic() + 8
+        # The API's own graceful HTTP shutdown allows 15 seconds.
+        deadline = time.monotonic() + 20
         for child in children:
             try:
                 child.wait(timeout=max(0, deadline - time.monotonic()))

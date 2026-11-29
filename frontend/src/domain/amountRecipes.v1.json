@@ -1,0 +1,497 @@
+{
+	"version": 1,
+	"recipes": [
+		{
+			"id": "fixed",
+			"label": "Fixed amount",
+			"summary": "Same dollars every time. Example: $500 monthly investing.",
+			"whenToUse": "Rent, fixed savings, any bill that never changes.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "amount",
+					"label": "Dollars each time",
+					"path": ["config", "expression"],
+					"default": "500",
+					"control": "number",
+					"placeholder": "e.g. 500",
+					"step": "0.01",
+					"numeric": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "500"
+				},
+				"inputs": {}
+			}
+		},
+		{
+			"id": "growth",
+			"label": "Grows yearly by %",
+			"summary": "Starts at a base amount, then grows by a yearly percent from the start date.",
+			"whenToUse": "Salary that rises 3% a year, rent that climbs.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "base",
+					"label": "Starting dollars",
+					"path": ["inputs", "base", "value"],
+					"default": "500",
+					"control": "number",
+					"placeholder": "e.g. 500",
+					"step": "0.01",
+					"numeric": true
+				},
+				{
+					"key": "annualGrowthRate",
+					"label": "Yearly growth (0.03 = 3%)",
+					"path": ["inputs", "growth", "arguments", "annualGrowthRate"],
+					"default": "0.03",
+					"control": "number",
+					"placeholder": "e.g. 0.03",
+					"step": "0.001",
+					"numeric": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "(base) * growth"
+				},
+				"inputs": {
+					"base": {
+						"source": "literal",
+						"value": 500
+					},
+					"growth": {
+						"source": "provider",
+						"provider": "growth-factor",
+						"arguments": {
+							"annualGrowthRate": 0.03
+						}
+					}
+				}
+			}
+		},
+		{
+			"id": "account-percent",
+			"label": "Percent of account",
+			"summary": "A percent of a live account balance. Example: 4% withdrawal.",
+			"whenToUse": "Withdrawals tied to balance, fees tied to what you owe.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "accountId",
+					"label": "Account",
+					"path": ["inputs", "balance", "arguments", "id"],
+					"default": "brokerage",
+					"control": "select",
+					"options": "accounts",
+					"emptyLabel": "Pick an account",
+					"accountDefault": true
+				},
+				{
+					"key": "pct",
+					"label": "Percent (0.04 = 4%)",
+					"path": ["inputs", "pct", "value"],
+					"default": "0.04",
+					"control": "number",
+					"placeholder": "e.g. 0.04",
+					"step": "0.001",
+					"numeric": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "balance * pct"
+				},
+				"inputs": {
+					"balance": {
+						"source": "provider",
+						"provider": "account-balance",
+						"arguments": {
+							"id": "brokerage"
+						}
+					},
+					"pct": {
+						"source": "literal",
+						"value": 0.04
+					}
+				}
+			}
+		},
+		{
+			"id": "schedule-percent",
+			"label": "Percent of another schedule",
+			"summary": "Use a schedule's latest realized amount for employer match or automatic investing. Before its first occurrence, this amount is zero.",
+			"whenToUse": "Contributions that scale with another scheduled payment.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "reference",
+					"label": "Based on schedule",
+					"path": ["inputs", "base", "arguments", "id"],
+					"default": "salary",
+					"control": "select",
+					"options": "schedules",
+					"emptyLabel": "Pick a schedule"
+				},
+				{
+					"key": "percent",
+					"label": "Share (0.1 = 10%)",
+					"path": ["inputs", "share", "value"],
+					"default": "0.1",
+					"control": "number",
+					"placeholder": "e.g. 0.1",
+					"step": "0.001",
+					"numeric": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "base * share"
+				},
+				"inputs": {
+					"base": {
+						"source": "provider",
+						"provider": "model-value",
+						"arguments": {
+							"id": "salary"
+						}
+					},
+					"share": {
+						"source": "literal",
+						"value": 0.1
+					}
+				}
+			}
+		},
+		{
+			"id": "investment-growth",
+			"label": "Investment growth",
+			"summary": "Balance times a yearly rate, split across paychecks. Add wobble to model uncertainty ranges.",
+			"whenToUse": "Brokerage or savings growth with optional volatility.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "refId",
+					"label": "Balance to grow",
+					"path": ["inputs", "brokerage", "arguments", "id"],
+					"default": "brokerage",
+					"control": "select",
+					"options": "accounts",
+					"emptyLabel": "Pick an account",
+					"accountDefault": true
+				},
+				{
+					"key": "annualRate",
+					"label": "Yearly rate (0.07 = 7%)",
+					"path": ["inputs", "rate", "arguments", "annualRate"],
+					"default": "0.07",
+					"control": "number",
+					"placeholder": "e.g. 0.07",
+					"step": "0.001",
+					"numeric": true
+				},
+				{
+					"key": "volatility",
+					"label": "Wobble (0 = exact, 0.12 = bumpy)",
+					"path": ["inputs", "rate", "arguments", "volatility"],
+					"default": "0.12",
+					"control": "number",
+					"placeholder": "e.g. 0.12",
+					"step": "0.01",
+					"numeric": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "brokerage * rate"
+				},
+				"inputs": {
+					"brokerage": {
+						"source": "provider",
+						"provider": "account-balance",
+						"arguments": {
+							"id": "brokerage"
+						}
+					},
+					"rate": {
+						"source": "provider",
+						"provider": "occurrence-rate",
+						"arguments": {
+							"annualRate": 0.07,
+							"volatility": 0.12
+						}
+					}
+				}
+			},
+			"normalizeProvider": {
+				"path": ["inputs", "brokerage"],
+				"provider": "account-balance"
+			}
+		},
+		{
+			"id": "owed-balance",
+			"label": "Pay the balance owed",
+			"summary": "Pay the negative balance at each occurrence, or zero when nothing is owed. This is not a statement balance or a lender minimum.",
+			"whenToUse": "Paying a card or loan down to zero.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "accountId",
+					"label": "Debt account",
+					"path": ["inputs", "balance", "arguments", "id"],
+					"default": "prime_card",
+					"control": "select",
+					"options": "debtAccounts",
+					"emptyLabel": "Pick a debt account",
+					"accountDefault": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "(abs(balance) - balance) / 2"
+				},
+				"inputs": {
+					"balance": {
+						"source": "provider",
+						"provider": "account-balance",
+						"arguments": {
+							"id": "prime_card"
+						}
+					}
+				}
+			}
+		},
+		{
+			"id": "debt-minimum",
+			"label": "Card minimum due",
+			"summary": "Pays exactly what the card requires, no more.",
+			"whenToUse": "Minimum-only debt payments.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "accountId",
+					"label": "Card account",
+					"path": ["inputs", "minimum", "arguments", "id"],
+					"default": "prime_card",
+					"control": "select",
+					"options": "accounts",
+					"emptyLabel": "Pick an account",
+					"accountDefault": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "minimum"
+				},
+				"inputs": {
+					"minimum": {
+						"source": "provider",
+						"provider": "terms-minimum",
+						"arguments": {
+							"id": "prime_card"
+						}
+					}
+				}
+			}
+		},
+		{
+			"id": "late-fee",
+			"label": "Late fee if short",
+			"summary": "Adds a flat fee only when the payment was short this month.",
+			"whenToUse": "Model penalties without overcharging on-time months.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "paymentId",
+					"label": "Payment to check",
+					"path": ["inputs", "fee", "arguments", "payment"],
+					"default": "card_payment",
+					"control": "select",
+					"options": "transactions",
+					"emptyLabel": "Pick a transaction"
+				},
+				{
+					"key": "accountId",
+					"label": "Card account",
+					"path": ["inputs", "fee", "arguments", "account"],
+					"default": "prime_card",
+					"control": "select",
+					"options": "accounts",
+					"emptyLabel": "Pick an account",
+					"accountDefault": true
+				},
+				{
+					"key": "fee",
+					"label": "Fee dollars",
+					"path": ["inputs", "fee", "arguments", "fee"],
+					"default": "30",
+					"control": "number",
+					"placeholder": "e.g. 30",
+					"step": "0.01",
+					"numeric": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "fee"
+				},
+				"inputs": {
+					"fee": {
+						"source": "provider",
+						"provider": "late-fee",
+						"arguments": {
+							"payment": "card_payment",
+							"account": "prime_card",
+							"fee": 30
+						}
+					}
+				}
+			}
+		},
+		{
+			"id": "low-balance-fee",
+			"label": "Low-balance fee",
+			"summary": "Adds a flat fee only when the balance drops below a limit.",
+			"whenToUse": "Bank fees tied to minimum balances.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "accountId",
+					"label": "Account",
+					"path": ["inputs", "fee", "arguments", "account"],
+					"default": "checking",
+					"control": "select",
+					"options": "accounts",
+					"emptyLabel": "Pick an account",
+					"accountDefault": true
+				},
+				{
+					"key": "threshold",
+					"label": "Balance limit",
+					"path": ["inputs", "fee", "arguments", "threshold"],
+					"default": "1500",
+					"control": "number",
+					"placeholder": "e.g. 1500",
+					"step": "0.01",
+					"numeric": true
+				},
+				{
+					"key": "fee",
+					"label": "Fee dollars",
+					"path": ["inputs", "fee", "arguments", "fee"],
+					"default": "12",
+					"control": "number",
+					"placeholder": "e.g. 12",
+					"step": "0.01",
+					"numeric": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "fee"
+				},
+				"inputs": {
+					"fee": {
+						"source": "provider",
+						"provider": "balance-fee",
+						"arguments": {
+							"account": "checking",
+							"threshold": 1500,
+							"fee": 12
+						}
+					}
+				}
+			}
+		},
+		{
+			"id": "federal-tax",
+			"label": "Federal tax owed",
+			"summary": "Progressive tax on one paycheck: gross pay minus the 401(k) slice, minus the deduction, through the bracket table.",
+			"whenToUse": "Tax withholding rules that read gross and 401(k) rules.",
+			"resolver": "progressive-bracket",
+			"fields": [
+				{
+					"key": "grossId",
+					"label": "Gross pay transaction",
+					"path": ["inputs", "gross", "arguments", "id"],
+					"default": "salary",
+					"control": "select",
+					"options": "transactions",
+					"emptyLabel": "Pick gross pay"
+				},
+				{
+					"key": "pretaxId",
+					"label": "Pre-tax slice transaction",
+					"path": ["inputs", "pretax", "arguments", "id"],
+					"default": "salary_401k",
+					"control": "select",
+					"options": "transactions",
+					"emptyLabel": "Pick pre-tax slice"
+				},
+				{
+					"key": "deduction",
+					"label": "Deduction per paycheck",
+					"path": ["config", "deduction"],
+					"default": "1341.67",
+					"control": "number",
+					"placeholder": "e.g. 1341.67",
+					"step": "0.01",
+					"numeric": true
+				},
+				{
+					"key": "brackets",
+					"label": "Brackets (JSON: upTo per paycheck, rate 0–1)",
+					"path": ["config", "brackets"],
+					"default": "[\n {\n  \"upTo\": 2066.67,\n  \"rate\": 0.1\n },\n {\n  \"upTo\": null,\n  \"rate\": 0.12\n }\n]",
+					"control": "textarea",
+					"json": true,
+					"className": "type-code"
+				}
+			],
+			"skeleton": {
+				"resolver": "progressive-bracket",
+				"config": {
+					"deduction": 1341.67,
+					"brackets": [
+						{
+							"upTo": 2066.67,
+							"rate": 0.1
+						},
+						{
+							"upTo": null,
+							"rate": 0.12
+						}
+					]
+				},
+				"inputs": {
+					"gross": {
+						"source": "provider",
+						"provider": "model-value",
+						"arguments": {
+							"id": "salary"
+						}
+					},
+					"pretax": {
+						"source": "provider",
+						"provider": "model-value",
+						"arguments": {
+							"id": "salary_401k"
+						}
+					}
+				}
+			}
+		}
+	]
+}

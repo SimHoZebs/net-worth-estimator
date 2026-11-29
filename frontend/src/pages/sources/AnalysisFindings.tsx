@@ -24,6 +24,7 @@ import {
 	TableRow,
 } from "@/components/ui/table.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 
 export function AnalysisFindings() {
 	const [page, setPage] = useState(0);
@@ -72,12 +73,6 @@ export function AnalysisFindings() {
 	const state = analyses.data?.analyses?.find(
 		(item) => item.type === "bnpl",
 	)?.state;
-	const findingsError =
-		complete.isError || analyses.isError
-			? "Analysis results could not be loaded."
-			: state === "failed"
-				? "Analysis failed. Automatic retry pending. Account sync is unaffected."
-				: null;
 	return (
 		<>
 			<section className="space-y-4">
@@ -89,10 +84,24 @@ export function AnalysisFindings() {
 						Analysis pending. Previous findings may show as awaiting analysis.
 					</p>
 				)}
-				{findingsError ? (
-					<Alert variant="destructive">
+				{analyses.isError ? (
+					<RetryAlert
+						icon
+						message="Analysis status could not be loaded."
+						retryLabel="Retry analysis status"
+						onRetry={() => void analyses.refetch()}
+					/>
+				) : state === "failed" ? (
+					<Alert
+						variant="default"
+						role="status"
+						className="border-warning-border bg-warning-bg text-warning-text"
+					>
 						<AlertCircle size={16} aria-hidden="true" />
-						<AlertDescription>{findingsError}</AlertDescription>
+						<AlertDescription className="text-warning-text">
+							Analysis failed. Automatic retry pending. Account sync is
+							unaffected.
+						</AlertDescription>
 					</Alert>
 				) : null}
 				{complete.isPending ? (
@@ -205,12 +214,12 @@ export function AnalysisFindings() {
 				)}
 			</section>
 			{complete.isError ? (
-				<Alert variant="destructive">
-					<AlertCircle size={16} aria-hidden="true" />
-					<AlertDescription>
-						Payment findings could not be loaded completely. Try again.
-					</AlertDescription>
-				</Alert>
+				<RetryAlert
+					icon
+					message="Payment findings could not be loaded completely."
+					retryLabel="Retry findings"
+					onRetry={() => void complete.refetch()}
+				/>
 			) : complete.isPending ? (
 				<p className="text-sm text-muted-foreground">
 					Loading payment findings…

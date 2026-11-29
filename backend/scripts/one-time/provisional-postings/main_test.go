@@ -419,7 +419,7 @@ func transactionSnapshot(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	rows, err := db.Query(`SELECT user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, projection_slice_id, event_json, applied_amount, outcome FROM transactions ORDER BY user_id, id`)
+	rows, err := db.Query(`SELECT user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void FROM transactions ORDER BY user_id, id`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,14 +427,13 @@ func transactionSnapshot(t *testing.T, path string) string {
 	var snapshot string
 	for rows.Next() {
 		var userID, id, name, destinations, amount, source string
-		var sourceAccount, sliceID, eventJSON, outcome sql.NullString
+		var sourceAccount sql.NullString
 		var posted, transacted int64
 		var pending, voided int64
-		var applied sql.NullFloat64
-		if err := rows.Scan(&userID, &id, &name, &sourceAccount, &destinations, &amount, &posted, &transacted, &source, &pending, &voided, &sliceID, &eventJSON, &applied, &outcome); err != nil {
+		if err := rows.Scan(&userID, &id, &name, &sourceAccount, &destinations, &amount, &posted, &transacted, &source, &pending, &voided); err != nil {
 			t.Fatal(err)
 		}
-		snapshot += fmt.Sprintf("%s|%s|%s|%v|%s|%s|%d|%d|%s|%d|%d|%v|%v|%v|%v\n", userID, id, name, sourceAccount, destinations, amount, posted, transacted, source, pending, voided, sliceID, eventJSON, applied, outcome)
+		snapshot += fmt.Sprintf("%s|%s|%s|%v|%s|%s|%d|%d|%s|%d|%d\n", userID, id, name, sourceAccount, destinations, amount, posted, transacted, source, pending, voided)
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)

@@ -72,6 +72,20 @@ func TestPresetListServesSeeds(t *testing.T) {
 	}
 }
 
+func TestPresetCreateRejectsMalformedAmountBindings(t *testing.T) {
+	handler := New(openAPIStore(t), Config{})
+	for _, wire := range []string{
+		`{"name":"mixed","label":"Mixed","enabled":true,"amount":{"resolver":"expression","config":{"expression":"x"},"inputs":{"x":{"source":"literal","value":1,"provider":"model-value"}}}}`,
+		`{"name":"unknown","label":"Unknown","enabled":true,"amount":{"resolver":"expression","config":{"expression":"x"},"inputs":{"x":{"source":"mystery","value":1}}}}`,
+		`{"name":"missing","label":"Missing","enabled":true,"amount":{"resolver":"expression","config":{"expression":"x"},"inputs":{"x":{"source":"provider","provider":"model-value"}}}}`,
+	} {
+		response := presetRequest(t, handler, http.MethodPost, "/v1/amount-presets", json.RawMessage(wire))
+		if response.Code != http.StatusBadRequest && response.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("POST status = %d for %s, body %s", response.Code, wire, response.Body.String())
+		}
+	}
+}
+
 func TestPresetCreateRoundTrip(t *testing.T) {
 	handler := New(openAPIStore(t), Config{})
 	response := presetRequest(t, handler, http.MethodPost, "/v1/amount-presets", validPresetBody())

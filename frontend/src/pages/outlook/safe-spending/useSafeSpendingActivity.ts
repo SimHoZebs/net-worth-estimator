@@ -22,8 +22,7 @@ import { resolveSafeSpendingSelections } from "./useSafeSpendingSelections.ts";
 export function useSafeSpendingActivity({
 	accounts,
 	transactions,
-	savedRules,
-	rules,
+	schedules,
 	settings,
 	summary,
 	transferLinks,
@@ -32,8 +31,7 @@ export function useSafeSpendingActivity({
 }: {
 	accounts: Account[] | null;
 	transactions: Transaction[] | null;
-	savedRules: Schedule[];
-	rules: Transaction[];
+	schedules: Schedule[];
 	settings: SafeSpendingSettings;
 	summary: SafeSpendingSummary | undefined;
 	transferLinks: ListTransferLinksResponse | undefined;
@@ -53,8 +51,7 @@ export function useSafeSpendingActivity({
 			return undefined;
 		const { trackedIds, spendingIds } = resolveSafeSpendingSelections({
 			accounts: accountList,
-			rules,
-			savedRules,
+			schedules,
 			settings,
 			displayToday: summary.cashAsOf,
 		});
@@ -72,8 +69,7 @@ export function useSafeSpendingActivity({
 		accounts,
 		accountList,
 		transactions,
-		rules,
-		savedRules,
+		schedules,
 		settings,
 		transferLinks,
 		transferLinksError,

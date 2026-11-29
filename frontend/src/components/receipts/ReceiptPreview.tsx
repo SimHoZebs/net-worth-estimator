@@ -47,9 +47,7 @@ export function ReceiptPreview({
 						}
 						onRetry={() => void image.refetch()}
 						retryLabel="Retry image"
-						retryClassName="mt-2 px-0 py-0.5 text-xs font-semibold"
-						descriptionClassName="min-w-0 break-words"
-						separateRetry={false}
+						retryClassName="px-0 py-0.5 text-xs font-semibold"
 					/>
 				) : (
 					<p className="p-4 text-sm text-muted-foreground" role="status">

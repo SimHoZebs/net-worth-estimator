@@ -4,33 +4,17 @@ import (
 	"time"
 )
 
-// Dirty marking maps every model write to the earliest affected Unix instant.
-// Readers rebuild the suffix from dirty_from; an early date rebuilds more.
-// Zero means projection start when one is frozen, or clean-room revision-only
-// invalidation when no start exists yet.
+// Dirty marking is coarse: any authoritative write invalidates the whole
+// projection window. The optional instants are accepted so existing callers
+// need no date bookkeeping; the flag itself carries no date.
 
-// markDirty records the earliest of the given instants. A non-positive entry
-// means projection start and wins, because nothing predates it.
-func (s *sqliteStore) markDirty(unixTimes ...int64) error {
-	earliest := int64(0)
-	for _, unix := range unixTimes {
-		if unix <= 0 {
-			return s.markDirtyStart()
-		}
-		if earliest == 0 || unix < earliest {
-			earliest = unix
-		}
-	}
-	if earliest == 0 {
-		return nil
-	}
-	_, err := s.MarkProjectionDirty(earliest)
+func (s *sqliteStore) markDirty(_ ...int64) error {
+	_, err := s.MarkProjectionDirty()
 	return err
 }
 
 func (s *sqliteStore) markDirtyStart() error {
-	_, err := s.MarkProjectionDirty(0)
-	return err
+	return s.markDirty()
 }
 
 // dirtyDay maps a YYYY-MM-DD date to its UTC midnight instant, or zero.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Schedule } from "@/api/generated/model/schedule.ts";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
-import type { Account, Transaction } from "@/domain/model.ts";
+import type { Account } from "@/domain/model.ts";
 import type { SafeSpendingSettingsUpdate } from "@/state/useSafeSpendingSettings.ts";
 import {
 	resolveSafeSpendingSelections,
@@ -51,11 +51,10 @@ function selectionsDiffer(
 	baseline: SafeSpendingSettings,
 	draft: SafeSpendingSettings,
 	accounts: Account[],
-	rules: Transaction[],
-	savedRules: Schedule[],
+	schedules: Schedule[],
 	displayToday: string,
 ): boolean {
-	const input = { accounts, rules, savedRules, displayToday };
+	const input = { accounts, schedules, displayToday };
 	const saved = resolveSafeSpendingSelections({ ...input, settings: baseline });
 	const staged = resolveSafeSpendingSelections({ ...input, settings: draft });
 	return (
@@ -76,8 +75,7 @@ export function useSafeSpendingDraft({
 	settingsRevision,
 	updateSettings,
 	accounts,
-	rules,
-	savedRules,
+	schedules,
 	displayToday,
 }: {
 	settings: SafeSpendingSettings;
@@ -85,8 +83,7 @@ export function useSafeSpendingDraft({
 	settingsRevision: number;
 	updateSettings: SafeSpendingSettingsUpdate;
 	accounts: Account[];
-	rules: Transaction[];
-	savedRules: Schedule[];
+	schedules: Schedule[];
 	displayToday: string;
 }) {
 	const [state, setState] = useState<DraftState>(() => ({
@@ -125,11 +122,10 @@ export function useSafeSpendingDraft({
 				state.baseline,
 				state.draft,
 				accounts,
-				rules,
-				savedRules,
+				schedules,
 				displayToday,
 			),
-		[state.baseline, state.draft, accounts, rules, savedRules, displayToday],
+		[state.baseline, state.draft, accounts, schedules, displayToday],
 	);
 	const stateDirty =
 		Object.values(stateNumericDirty).some(Boolean) || stateSelectionsDirty;
@@ -189,16 +185,14 @@ export function useSafeSpendingDraft({
 
 	const baselineSelections = useSafeSpendingSelections({
 		accounts,
-		rules,
-		savedRules,
+		schedules,
 		settings: baseline,
 		displayToday,
 		updateSettings: ignoreSettingsUpdate,
 	});
 	const selections = useSafeSpendingSelections({
 		accounts,
-		rules,
-		savedRules,
+		schedules,
 		settings: draft,
 		displayToday,
 		updateSettings: updateDraftSettings,

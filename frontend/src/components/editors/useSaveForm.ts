@@ -5,14 +5,13 @@ import { useState } from "react";
  * stay owned by the form; this hook owns validation-before-save, the busy
  * flag, and the close-on-confirmed-save contract.
  */
-export function useSaveForm<T>({
+export function useSaveForm({
 	validate,
 	save,
 	onSaved,
 	failureMessage,
 	onBusy,
 }: {
-	initial: T;
 	/** Return an error message to block saving, or null to continue. */
 	validate: () => string | null;
 	/** Perform the write and notification; return true or a result with inline error. */

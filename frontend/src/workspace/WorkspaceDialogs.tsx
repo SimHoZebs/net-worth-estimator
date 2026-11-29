@@ -52,20 +52,47 @@ export function WorkspaceEvidence({
 }: {
 	overlays: WorkspaceOverlays;
 }) {
-	if (!overlays.evidence) return null;
-	if (overlays.evidence.kind === "position")
-		return (
-			<Suspense fallback={null}>
-				<CurrentPositionDialog onClose={overlays.closeEvidence} />
-			</Suspense>
-		);
+	const target = overlays.evidence;
+	if (!target) return null;
+	const title =
+		target.kind === "position"
+			? "The basis of your net worth"
+			: target.kind === "failure"
+				? "Underfunding evidence"
+				: "The next 30 days";
 	return (
-		<Suspense fallback={null}>
-			<EvidenceDialog
-				target={overlays.evidence}
-				onClose={overlays.closeEvidence}
-			/>
-		</Suspense>
+		<Dialog
+			open
+			onOpenChange={(open) => {
+				if (!open) overlays.closeEvidence();
+			}}
+		>
+			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+				<DialogHeader>
+					{target.kind === "position" && (
+						<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
+							Current position
+						</p>
+					)}
+					<DialogTitle>{title}</DialogTitle>
+				</DialogHeader>
+				<Suspense
+					fallback={
+						<div aria-busy="true">
+							<p className="m-0 text-sm text-muted-foreground">
+								Loading evidence…
+							</p>
+						</div>
+					}
+				>
+					{target.kind === "position" ? (
+						<CurrentPositionDialog />
+					) : (
+						<EvidenceDialog target={target} />
+					)}
+				</Suspense>
+			</DialogContent>
+		</Dialog>
 	);
 }
 

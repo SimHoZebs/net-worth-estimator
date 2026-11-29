@@ -2,7 +2,7 @@
 id: 149
 title: Replace ReceiptExtractionAction's status booleans with one status
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Replace the three booleans with `status: "unavailable" | "ready" | "extracting" 
 Add `ReceiptExtractionAction.test.tsx` for all four statuses and the still-valid combination of `status: "unavailable"` with `disabled: true`. Use typecheck to confirm the old contradictory boolean contract is gone.
 
 References: `frontend/src/components/receipts/ReceiptExtractionAction.tsx:4-48`; `frontend/src/components/receipts/ReceiptReviewDialog.tsx:279-289`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

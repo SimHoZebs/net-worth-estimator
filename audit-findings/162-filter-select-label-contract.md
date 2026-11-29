@@ -2,7 +2,7 @@
 id: 162
 title: Replace FilterSelect's parallel label props with options
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Use `options: readonly { value: string; label: string }[]` and remove both label
 Cover all filters, count changes, selected-value display, empty options, and keyboard selection. Run transaction filter tests and typecheck.
 
 References: `frontend/src/components/activity/TransactionFilters.tsx:43-78,131-144`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

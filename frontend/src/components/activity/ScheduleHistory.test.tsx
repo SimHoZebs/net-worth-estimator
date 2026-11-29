@@ -44,6 +44,7 @@ function transaction(
 		kind: "transaction",
 		fromId: "checking",
 		toId: null,
+		destinations: [],
 		startDate: "2026-11-20",
 		amount: 12,
 		annualIncrease: 0,

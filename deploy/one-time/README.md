@@ -1,31 +1,54 @@
-# One-time column removals for invisible computed fields
+# Retained standalone migration primitives
 
-These are offline operator migrations for the removal of computed fields that
-were written but never read. They are standalone scripts, not part of the
-backend and not called from server startup. Run them from the reviewed target
-image with every API writer stopped and the real durable database mounted.
+The `drop-analysis-run-input-json.sh` and `drop-monte-carlo-summary-columns.sh`
+scripts are offline operator primitives. Their schema changes are also part of
+the shared target-image `/app/migrate.sh` candidate-copy migration, which is
+the normal release path for every supported target. Keep these scripts for
+explicit stopped-API recovery or rehearsal until migration retirement is
+approved; neither is called from server startup.
 
-Both scripts are idempotent: a database that already has the target shape is a
-no-op, and a partial column group fails closed before any backup or mutation.
-Each verifies the source, writes a private verified backup beside the database,
-applies the drop to a candidate copy, checks retained rows and integrity, and
-only then publishes the candidate with SQLite's backup API. The backup is
-retained for operator recovery; nothing restores automatically.
+The evaluation-output converter in `evaluation-outputs/` is likewise retained
+as a primitive while the shared candidate-copy path runs its conversion. Its
+self-test `evaluation-outputs/test.sh` is wired into `scripts/test-contracts`.
 
-## Order
+The category sidecars, their indexes and invalidation triggers, plus
+`gmail_credentials` and `email_receipts` are now mandatory. Runtime setup fails
+closed on an existing database until they match the current schema, so the
+shared candidate-copy body provisions them during the offline window. No
+standalone script is kept for them: the only supported path is the stopped-API
+release command below. The body uses `CREATE TABLE IF NOT EXISTS` so rows a
+legacy runtime self-healed survive, validates the exact shape after creation,
+and fails closed on a partial or incompatible shape before the backup. A
+current target takes the read-only no-op path. Retire this provisioning step
+only after every supported target has verified the upgrade; do not retire any
+other primitive in this directory before that same verification. Friendships
+and the split/settlement tables stay untouched where they exist and are not
+provisioned on a current target.
 
-Run `drop-analysis-run-input-json.sh` before deploying the release that stops
-writing `input_json`. Existing databases still carry that `NOT NULL` column, so
-the new claim INSERT fails until the column is removed. The Monte Carlo script
-has no such ordering constraint because every dropped column has a default.
+## Shared release path
 
-## Commands
+Stop every API writer, use a verified backup, and run the target-image shared
+body:
+
+```sh
+NET_WORTH_ESTIMATOR_DB=/data/waypoint.db /app/migrate.sh
+```
+
+The body creates its own private verified backup and candidate, applies the
+retained changes in order, verifies rows, schema, integrity, and foreign keys,
+and publishes only on success.
+
+## Standalone recovery commands
+
+Only use these commands with every writer stopped, a verified backup, and the
+reviewed target image:
 
 ```sh
 NET_WORTH_ESTIMATOR_DB=/data/waypoint.db /app/one-time/drop-analysis-run-input-json.sh
 NET_WORTH_ESTIMATOR_DB=/data/waypoint.db /app/one-time/drop-monte-carlo-summary-columns.sh
 ```
 
-Record the backup paths, pre- and post-migration schema, hashes, target, and
-release run ID in the deployment checklist. Do not retire these scripts until
-every supported target has verified the upgrade.
+The standalone scripts are idempotent, backup-first, and fail closed on partial
+shapes. Record backup paths, pre- and post-migration schema, hashes, target,
+and release run ID in the deployment checklist. Do not retire any script until
+every supported target has verified the upgrade through the shared body.

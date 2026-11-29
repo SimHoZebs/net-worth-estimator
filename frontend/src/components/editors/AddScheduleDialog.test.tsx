@@ -438,4 +438,21 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		);
 		expect(mocks.createSchedule).not.toHaveBeenCalled();
 	});
+
+	it("keeps a rejected save inline without a duplicate toast", async () => {
+		mocks.performSave.mockResolvedValue(false);
+		renderScheduleEditor();
+		const user = userEvent.setup();
+		await user.type(screen.getByLabelText("Schedule name"), "Rent");
+		await selectOption("To", "Checking");
+		await user.click(screen.getByRole("button", { name: "Add schedule" }));
+
+		expect(
+			await screen.findByText("The schedule could not be saved."),
+		).toBeTruthy();
+		expect(mocks.performSave).toHaveBeenCalledWith(
+			expect.objectContaining({ suppressToast: true }),
+		);
+		expect(mocks.createSchedule).not.toHaveBeenCalled();
+	});
 });

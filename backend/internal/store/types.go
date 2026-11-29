@@ -194,27 +194,23 @@ type SyncProvision struct {
 	Currency    string
 }
 
-// GeneratedTransaction is one engine-output transaction for a slice. Generated
-// rows carry the public event as JSON and never participate in model reads,
-// sync reconciliation, or analysis: every model query filters them out by
-// null slice.
-type GeneratedTransaction struct {
-	SliceID         string
-	Name            string
-	SourceAccountID *string
-	DestinationIDs  []string
-	PostedTime      int64
-	TransactionTime int64
-	EventJSON       string
-	AppliedAmount   float64
-	Outcome         string
+// ProjectionEvent is one engine-output transaction event stored outside the
+// canonical transactions table. Events are keyed by projection state and
+// revision with the event's date and sequence, so no model, sync, or analysis
+// read can observe them.
+type ProjectionEvent struct {
+	StateID   string
+	Revision  int64
+	Date      string
+	Sequence  int
+	EventJSON string
 }
 
-// ProjectionRowPayload is one persisted timeline row for a slice date.
-type ProjectionRowPayload struct {
-	SliceID string
-	Date    string
-	Payload string
+// ProjectionPayload is one assembled deterministic projected-result payload:
+// the future timeline rows for one state and revision. Recorded history is
+// computed live and evaluation outputs live in their own table.
+type ProjectionPayload struct {
+	Rows []types.ProjectionRow
 }
 
 // SyncTransaction separates the exact provider identity from the local transaction ID.
@@ -274,7 +270,7 @@ type BankConvert struct {
 type Group struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
-	Role        string `json:"role"`
+	Role        string `json:"role" enum:"owner,admin,member"`
 	MemberCount int    `json:"memberCount"`
 	CreatedAt   int64  `json:"createdAt"`
 }
@@ -282,7 +278,7 @@ type Group struct {
 // GroupMember is one membership row with a display snapshot.
 type GroupMember struct {
 	AccountID   string `json:"accountId"`
-	Role        string `json:"role"`
+	Role        string `json:"role" enum:"owner,admin,member"`
 	DisplayName string `json:"displayName"`
 	JoinedAt    int64  `json:"joinedAt"`
 }
@@ -323,9 +319,9 @@ const (
 type SharingGrant struct {
 	OwnerUserID   string `json:"ownerUserId"`
 	TransactionID string `json:"transactionId"`
-	Audience      string `json:"audienceType"`
+	Audience      string `json:"audienceType" enum:"user,group,all"`
 	AudienceID    string `json:"audienceId"`
-	Intent        string `json:"intent"`
+	Intent        string `json:"intent" enum:"shared,excluded"`
 	CreatedAt     int64  `json:"createdAt"`
 }
 
@@ -391,16 +387,9 @@ type SharedTransactionRef struct {
 	Transaction types.Transaction `json:"transaction"`
 }
 
-// Inbox item kinds (FND-03). "share" items arrive through FND-02 grants and
-// are derived from the ListSharedTransactions primitive. "split-request" is the
-// producer contract for SOC-03 (assigned shares) and SOC-04C (split
-// requests): those producers persist their own request rows (split
-// persistence itself belongs to SOC-04B) and surface them through the same
-// item envelope and status vocabulary below.
-const (
-	InboxKindShare        = "share"
-	InboxKindSplitRequest = "split-request"
-)
+// Inbox item kind (FND-03). Share items arrive through FND-02 grants and are
+// derived from the ListSharedTransactions primitive.
+const InboxKindShare = "share"
 
 // Inbox item statuses. Pending, accepted, and declined record the
 // recipient's own decision state; canceled is derived when a previously
@@ -419,11 +408,11 @@ const (
 // currently authorized; without authorization the item carries sender
 // identity, status, and timestamps only, never transaction content.
 type InboxShareItem struct {
-	Kind              string             `json:"kind"`
+	Kind              string             `json:"kind" enum:"share,split-request"`
 	OwnerUserID       string             `json:"ownerUserId"`
 	TransactionID     string             `json:"transactionId"`
 	SenderDisplayName string             `json:"senderDisplayName,omitempty"`
-	Status            string             `json:"status"`
+	Status            string             `json:"status" enum:"pending,accepted,declined,canceled"`
 	Unread            bool               `json:"unread"`
 	Dismissed         bool               `json:"dismissed"`
 	ReceivedAt        int64              `json:"receivedAt"`
@@ -433,8 +422,7 @@ type InboxShareItem struct {
 }
 
 // Social audit action for accepted copies. Consent actions reuse the landed
-// sharing_audit kinds ('grant', 'revoke', 'exclude', 'unexclude'); splits
-// reuse their own hyphenated kinds.
+// sharing_audit kinds ('grant', 'revoke', 'exclude', 'unexclude').
 const SharingAuditCopyAccepted = "copy-accepted"
 
 // SharingAuditEvent is one committed cross-user change: who acted, what

@@ -228,6 +228,97 @@ func savedRangeBody(t *testing.T, model *types.FinancialModel, overrides types.M
 	return raw
 }
 
+func allEvaluationKinds() types.EvaluationTables {
+	tables := types.EmptyEvaluationTables()
+	tables.FinancialIndependence = []types.FIEvaluation{{
+		InstanceID: types.EvaluationTypeFinancialIndependence, Name: "FI", Enabled: true,
+		Config: map[string]any{
+			"minimumNetWorth": 0.0, "annualExpenseTarget": 0.0, "annualExpenseGrowthRate": 0.0,
+			"withdrawalRate": 0.0, "evaluationYears": 1.0, "requiredConfidence": 0.5,
+			"sources": []any{}, "continuingTransactionIds": []any{}, "principalPolicy": "allow-drawdown",
+		},
+	}}
+	tables.NetWorthThreshold = []types.ThresholdEvaluation{{
+		InstanceID: types.EvaluationTypeNetWorthThreshold, Name: "Threshold", Enabled: true,
+		Config: map[string]any{"target": 1.0},
+	}}
+	tables.AccountBalance = []types.BalanceEvaluation{{
+		InstanceID: types.EvaluationTypeAccountBalance, Name: "Balance", Enabled: true,
+		Config: map[string]any{"accountId": "checking", "target": 1.0},
+	}}
+	tables.TransactionFulfillment = []types.FulfillmentEvaluation{{
+		InstanceID: types.EvaluationTypeTransactionFulfillment, Name: "Fulfillment", Enabled: true,
+		Config: map[string]any{"transactionIds": []any{}},
+	}}
+	tables.CycleFulfillment = []types.CycleEvaluation{{
+		InstanceID: types.EvaluationTypeCycleFulfillment, Name: "Cycle", Enabled: true,
+		Config: map[string]any{"accountIds": []any{"checking"}, "statementDay": 15.0, "budget": 1000.0},
+	}}
+	tables.PlannedPurchases = []types.EvaluationInstance[types.JsonValue]{{
+		InstanceID: types.EvaluationTypePlannedPurchases, Name: "Purchases", Enabled: true, Config: map[string]any{},
+	}}
+	tables.WhatIf = []types.WhatIfEvaluation{{
+		InstanceID: types.EvaluationTypeWhatIf, Name: "What-if", Enabled: true, Config: map[string]any{},
+	}}
+	return tables
+}
+
+func TestStochasticSavedRangeRoundTripsEveryEvaluationKind(t *testing.T) {
+	resetSharedRunsForTest()
+	t.Cleanup(resetSharedRunsForTest)
+	base := apitest.OpenStore(t)
+	if _, err := base.ImportModel(apitest.StochasticModel()); err != nil {
+		t.Fatal(err)
+	}
+	recording := &recordingStochasticStore{Store: base}
+	handler := projectionTestHandlerWithStore(t, recording)
+	seed := int64(42)
+	body, err := json.Marshal(map[string]any{
+		"settings": types.ProjectionRuntimeSettings{
+			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: allEvaluationKinds(),
+		},
+		"config": types.StochasticConfig{RunCount: 2, Seed: &seed},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstResponse := apitest.PostStochastic(t, handler, body)
+	first := stochasticResult(t, firstResponse)
+	firstRaw := apitest.SSEEvents(t, firstResponse.Body.String())["result"][0]
+	secondResponse := apitest.PostStochastic(t, handler, body)
+	second := stochasticResult(t, secondResponse)
+	secondRaw := apitest.SSEEvents(t, secondResponse.Body.String())["result"][0]
+	if firstRaw != secondRaw {
+		t.Fatalf("cached stochastic response differs from computed response:\nfirst: %s\nsecond: %s", firstRaw, secondRaw)
+	}
+	if recording.writes != 1 || recording.reads != 1 || recording.hits != 1 {
+		t.Fatalf("cache behavior changed: writes=%d reads=%d hits=%d", recording.writes, recording.reads, recording.hits)
+	}
+	if len(recording.lastWrite.Outputs) != len(types.EvaluationTypeOrder) {
+		t.Fatalf("stored %d outputs, want %d", len(recording.lastWrite.Outputs), len(types.EvaluationTypeOrder))
+	}
+	seen := map[string]bool{}
+	for _, output := range recording.lastWrite.Outputs {
+		seen[output.InstanceID] = true
+		if output.DeterministicJSON == "" || output.ProbabilisticJSON == "" {
+			t.Fatalf("output %s lacks a computed side: %+v", output.InstanceID, output)
+		}
+	}
+	for _, evaluationType := range types.EvaluationTypeOrder {
+		if !seen[evaluationType] {
+			t.Fatalf("evaluation kind %s missing from stochastic cache", evaluationType)
+		}
+	}
+	for _, result := range []*types.StochasticProjectionResult{first, second} {
+		if len(result.Evaluations.FinancialIndependence) != 1 || len(result.Evaluations.NetWorthThreshold) != 1 ||
+			len(result.Evaluations.AccountBalance) != 1 || len(result.Evaluations.TransactionFulfillment) != 1 ||
+			len(result.Evaluations.CycleFulfillment) != 1 || len(result.Evaluations.PlannedPurchases) != 1 ||
+			len(result.Evaluations.WhatIf) != 1 {
+			t.Fatalf("evaluation kind missing from response: %+v", result.Evaluations)
+		}
+	}
+}
+
 func stochasticResult(t *testing.T, response *httptest.ResponseRecorder) *types.StochasticProjectionResult {
 	t.Helper()
 	if response.Code != http.StatusOK {

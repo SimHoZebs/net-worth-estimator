@@ -7,28 +7,25 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Store is the persistence seam behind the canonical model, projection
-// artifacts, and SimpleFIN sync state. The server, API handlers,
-// and sync runner depend only on this interface. Backends (SQLite files,
-// S3 blobs, a human with paper and mic, Turso, Postgres,
-// …) implement these methods plus a constructor, then run the conformance
-// suite in storetest to prove it.
+// Store is the persistence boundary behind the canonical model, projection
+// artifacts, and SimpleFIN sync state. The server, API handlers, and sync
+// runner depend on this interface; SQLite implements it in adapters/sqlite.
 //
-// Contract notes for implementers:
+// Contract notes:
 //   - Every operation belongs to one immutable user scope. There is no default
 //     scope and no database-wide financial operation.
 //   - Writes are single-threaded by the caller discipline (one server, one
-//     instance); the backend must still serialize concurrent writes safely.
-//   - Readers always see the latest committed state (no stale replicas).
-//   - A fresh backend reports ModelExists() == false. InitializeModel
+//     instance); SQLite must still serialize concurrent writes safely.
+//   - Readers always see the latest committed state.
+//   - A fresh store reports ModelExists() == false. InitializeModel
 //     activates an empty model without replacing existing data.
 //   - Clear resets this user's model, sync state (including the Bridge key
 //     and card selection), Gmail OAuth state (tokens, account, cursor),
 //     settings, and artifacts. It preserves amount presets, other users,
 //     and identity state. Use
 //     ClearSyncCredential to disconnect the key while keeping cards.
-//   - Missing rows report ErrNotFound (or IsNotFound). Backends must not
-//     leak sql.ErrNoRows, missing files, or other mechanism errors.
+//   - Missing rows report ErrNotFound (or IsNotFound); driver and file errors
+//     are never leaked.
 type Store interface {
 	ReceiptStore
 	AnalysisStore
@@ -173,44 +170,32 @@ type Store interface {
 	// provider are never removed. It returns the number of rows deleted.
 	DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, error)
 	LoadBankTransactions() ([]BankRow, error)
-	// Unified projection state: single dirty date plus slice manifest.
+	// Unified projection state: one coarse dirty flag and revision per user.
 	GetProjectionState() (types.ProjectionState, error)
 	SaveProjectionState(state types.ProjectionState) (types.ProjectionState, error)
 	// InitializeProjectionState version-stamps the state and freezes the
 	// canonical window once. Conditional updates make concurrent first
 	// requests idempotent.
 	InitializeProjectionState(projectionStart, horizonEnd, scopeID, engineVersion string) (types.ProjectionState, error)
-	MarkProjectionDirty(dirtyFrom int64) (types.ProjectionState, error)
-	PublishProjection(revision int64) (types.ProjectionState, error)
-	ListProjectionSlices() ([]types.ProjectionSlice, error)
-	SaveProjectionSlice(slice types.ProjectionSlice) (types.ProjectionSlice, error)
-	DeleteProjectionSlicesFrom(fromAt int64) error
-	ListMonteCarloStatistics(sliceID string) ([]types.MonteCarloStatistic, error)
-	SaveMonteCarloStatistics(stats []types.MonteCarloStatistic) error
-	DeleteMonteCarloStatistics(sliceIDs []string) error
+	MarkProjectionDirty() (types.ProjectionState, error)
+	// SaveDeterministicProjection publishes the assembled projected rows,
+	// events, evaluation outputs, fingerprint, and revision in one guarded
+	// transaction. It reports false when a newer write moved the revision.
+	SaveDeterministicProjection(write DeterministicProjectionWrite) (bool, error)
+	// ReadDeterministicProjection loads the published projected rows and
+	// events for one revision from one snapshot.
+	ReadDeterministicProjection(stateID string, revision int64) (*ProjectionPayload, []ProjectionEvent, bool, error)
+	// ListMonteCarloStatistics returns statistics stored for one state.
+	ListMonteCarloStatistics(stateID string) ([]types.MonteCarloStatistic, error)
 	// SaveStochasticProjection replaces statistics, evaluation outputs, and the
 	// completion fingerprint in one revision-guarded transaction. It reports
 	// false when the model revision, dirty marker, or frozen range settings no
 	// longer match, leaving the previously published range untouched.
 	SaveStochasticProjection(write StochasticProjectionWrite) (bool, error)
-	// ReadStochasticProjection reads state, slices, statistics, evaluation
-	// outputs, and projected dates from one snapshot. It serves only a clean,
-	// published revision with the requested evaluation fingerprint.
+	// ReadStochasticProjection reads state, statistics, evaluation outputs, and
+	// projected dates from one snapshot. It serves only a clean, published
+	// revision with the requested evaluation fingerprint.
 	ReadStochasticProjection(stateID, kind string, revision int64, evaluationsJSON string) (*StochasticProjectionRead, bool, error)
-	// SaveGeneratedTransactions replaces every touched slice's stored
-	// engine-output transactions atomically. Generated rows never enter
-	// model reads: every model query filters them by null slice.
-	SaveGeneratedTransactions(rows []GeneratedTransaction) error
-	// SaveDeterministicEvaluations records the deterministic evaluation
-	// fingerprint for one revision without touching revision or dirty
-	// bookkeeping. Reports false when a newer write already moved the
-	// revision, so the caller can skip publishing a stale build.
-	SaveDeterministicEvaluations(stateID string, revision int64, evalJSON string) (bool, error)
-	ListGeneratedTransactions(sliceIDs []string) ([]GeneratedTransaction, error)
-	DeleteGeneratedTransactions(sliceIDs []string) error
-	SaveProjectionRows(rows []ProjectionRowPayload) error
-	ListProjectionRows(sliceIDs []string) ([]ProjectionRowPayload, error)
-	DeleteProjectionRows(sliceIDs []string) error
 	// Evaluation outputs are one user-scoped table keyed by state, kind, and
 	// instance. Both JSON payload columns are the domain's final wire bytes;
 	// reads return them unchanged. Kind separates deterministic and stochastic
@@ -237,9 +222,8 @@ type ReceiptStore interface {
 
 // Database owns the application lifecycle: user routing, group persistence,
 // blob cleanup, and health. Financial operations use a Store returned for an
-// explicit user. Backends implement this plus Open/Setup constructors; the
-// rest of the backend depends only on this interface, never on files, SQL,
-// or driver handles.
+// explicit user. SQLite implements this interface; consumers never receive
+// files, SQL, or driver handles.
 type Database interface {
 	Close() error
 	PingContext(ctx context.Context) error
@@ -297,9 +281,9 @@ type Database interface {
 	// membership, owner consent (explicit grant or enabled automatic-sharing
 	// policy covering the transaction's current accounts and transaction date),
 	// exclusions, and revocation state. It queries current rows on every call;
-	// there is no positive auth cache and no materialized index shortcut:
-	// the visibility index only discovers list candidates, while this
-	// function alone decides every list and detail read from live rows.
+	// there is no positive auth cache or materialized authorization shortcut.
+	// The visibility index only discovers list candidates; this function alone
+	// decides access from live rows.
 	CheckSharedTransactionAccess(ownerID, transactionID, requesterID string) (SharedTransactionAccess, error)
 	// ReadSharedTransaction returns the owner's transaction in the existing
 	// transaction shape when the requester is currently authorized. Missing
@@ -308,10 +292,11 @@ type Database interface {
 	// or receipts.
 	ReadSharedTransaction(ownerID, transactionID, requesterID string) (types.Transaction, error)
 	// ListSharedTransactions returns every transaction currently shared with the
-	// requester, each in the existing transaction shape with its owner.
-	// Automatic discovery reads the write-maintained visibility index at
-	// the current policy version, ordered by owner then transaction; one
-	// transaction lists once however many accounts, groups, or reasons match.
+	// requester, each in the existing transaction shape with its owner. Each
+	// candidate is authorized once from live rows and read once. Automatic
+	// discovery reads the write-maintained visibility index at the current
+	// policy version, ordered by owner then transaction; one transaction lists
+	// once however many accounts, groups, or reasons match.
 	ListSharedTransactions(requesterID string) ([]SharedTransactionRef, error)
 	// RebuildSharingIndex re-derives one owner's whole visibility index
 	// from live policies and transactions in one transaction for operator

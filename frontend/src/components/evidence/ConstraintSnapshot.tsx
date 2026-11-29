@@ -35,7 +35,9 @@ export function ConstraintSnapshot({
 	readOnly: boolean;
 	showHeaders?: boolean;
 }) {
-	const gap = failure.requested - failure.realized;
+	// The backend decides shortfall from event fulfillment; requested-minus-realized
+	// can disagree after destination splits or annual caps.
+	const gap = failure.fulfillment?.unfulfilledAmount ?? 0;
 	// Local identity only: the row is resolved from the current ledger each
 	// render, so a refresh keeps the detail open while a removed row (or a
 	// removed saved rule) renders as no selection and closes it.

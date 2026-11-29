@@ -72,12 +72,6 @@ export function EvaluationEditor({
 		accountId !== (item?.accountId ?? "");
 
 	const form = useSaveForm({
-		initial: {
-			name: item?.name ?? "",
-			kind: item?.kind ?? "net-worth",
-			target: String(item?.target ?? 1000000),
-			accountId: item?.accountId ?? "",
-		},
 		validate: () => {
 			if (!name.trim()) return "Give the evaluation a name.";
 			const parsedTarget = parseDisplayNumber(target);
@@ -120,11 +114,11 @@ export function EvaluationEditor({
 							}),
 				refresh: refreshEvaluations,
 				failureMessage: "The evaluation could not be saved.",
+				suppressToast: true,
 			});
 		},
 		onSaved,
-		failureMessage:
-			"The evaluation could not be saved. Review the workspace notice and try again.",
+		failureMessage: "The evaluation could not be saved.",
 	});
 	const { error, saving, submit } = form;
 

@@ -84,6 +84,40 @@ func needsPaymentRebuild(definitions []PaymentClassification, cached []store.Ana
 	return false
 }
 
+// incrementalDirtyStreamBound caps how many distinct dirty streams the
+// incremental path repairs before a full rebuild is cheaper. Small caches
+// allow half their streams; large caches stop at a fixed 50.
+func incrementalDirtyStreamBound(cachedStreams int) int {
+	return min(50, cachedStreams/2)
+}
+
+// dirtyStreamsExceedBound reports whether the prepared dirty facts touch more
+// distinct cached streams than the bounded fallback allows. Stream identity
+// comes from the already-loaded cache membership, so no second store read is
+// needed at the prepare step.
+func dirtyStreamsExceedBound(dirty []store.AnalysisDirtyFact, cached []store.AnalysisPaymentStream) bool {
+	limit := incrementalDirtyStreamBound(len(cached))
+	if len(dirty) <= limit {
+		return false
+	}
+	txToStream := make(map[string]string)
+	for _, entry := range cached {
+		for _, id := range entry.MemberTransactionIDs {
+			txToStream[id] = entry.StreamID
+		}
+	}
+	dirtyStreams := make(map[string]bool, limit+1)
+	for _, fact := range dirty {
+		if streamID := txToStream[fact.TransactionID]; streamID != "" {
+			dirtyStreams[streamID] = true
+			if len(dirtyStreams) > limit {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func indexPriorJudgments(prior []types.AnalysisDetection) map[string]types.AnalysisJudgment {
 	out := map[string]types.AnalysisJudgment{}
 	for _, finding := range prior {
@@ -610,7 +644,9 @@ func cachePaymentStream(stream *paymentStream, revision int64) store.AnalysisPay
 // snapshots the stream cache, dirty facts, and prior active findings; Analyze
 // recomputes affected streams only; CompleteIncremental publishes per-stream.
 // forceRebuild runs the full rebuild path again after an analyzer-version
-// change so new classifications materialize with no dirty facts.
+// change so new classifications materialize with no dirty facts. A churn burst
+// that touches too large a share of the cached streams also takes the rebuild
+// path, using the dirty set and cache count already loaded by Prepare.
 type paymentIncrementalDefinition struct {
 	base         PaymentPatterns
 	scoped       store.AnalysisStore
@@ -635,7 +671,8 @@ func (d *paymentIncrementalDefinition) Analyze(ctx context.Context, input types.
 	if definitions == nil {
 		definitions = PaymentClassifications()
 	}
-	outcome, err := analyzeIncrementalPayments(ctx, definitions, d.base.Judge, d.base.preparationErr, input, d.dirty, d.cached, d.prior, d.base.Providers, d.forceRebuild)
+	force := d.forceRebuild || dirtyStreamsExceedBound(d.dirty, d.cached)
+	outcome, err := analyzeIncrementalPayments(ctx, definitions, d.base.Judge, d.base.preparationErr, input, d.dirty, d.cached, d.prior, d.base.Providers, force)
 	d.outcome = &outcome
 	return outcome.Findings, err
 }

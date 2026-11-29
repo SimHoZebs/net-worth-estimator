@@ -14,6 +14,10 @@ Stale compatibility goals were corrected narrowly:
 - Backend static frontend serving is removed; the split container deployment
   is current. See `TECHNICAL_OVERVIEW.md` system and container boundary, and
   `deploy/README.md`.
+- The first-pass long-chain inventory and the line-numbered backend API audit
+  were removed on 2026-11-29. Their source paths and HEAD snapshot predated the
+  current package layout; current contracts stay in the normative documents
+  listed above.
 
 Deployment target status and migration lifecycle follow the shared SOP
 checklist in `deploy/MIGRATIONS.md`. Do not invent SHAs or declare

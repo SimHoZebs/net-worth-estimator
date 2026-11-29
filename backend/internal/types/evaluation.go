@@ -64,18 +64,8 @@ type CycleFulfillmentConfig struct {
 	Budget       float64  `json:"budget"`
 }
 
-// WhatIfConfig carries hypothetical additions, disables, and modified copies
-// on top of saved state. A modified row is represented as a disable plus an
-// addition with the same identity. The simulator overlays this set in a branch
-// without mutating saved rows. Promote applies it as sequential row writes.
-type WhatIfConfig struct {
-	AddedAccounts          []Account     `json:"addedAccounts,omitempty"`
-	AddedTransactions      []Transaction `json:"addedTransactions,omitempty"`
-	AddedRules             []Schedule    `json:"addedSchedules,omitempty"`
-	DisabledAccountIDs     []string      `json:"disabledAccountIds,omitempty"`
-	DisabledTransactionIDs []string      `json:"disabledTransactionIds,omitempty"`
-	DisabledScheduleIDs    []string      `json:"disabledScheduleIds,omitempty"`
-}
+// WhatIfConfig is the canonical override name for what-if evaluation configs.
+type WhatIfConfig = ModelOverrides
 
 // EvaluationInstance is the generic configured evaluation row.
 type EvaluationInstance[T any] struct {

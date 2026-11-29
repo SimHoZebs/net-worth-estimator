@@ -14,6 +14,7 @@ import {
 import { ApiHttpError, type FinancialModel } from "../api/index.ts";
 import { createAccount } from "../api/generated/endpoints.ts";
 import { modelFixture, stubTestServer } from "../mocks/waypointServer.ts";
+import { setServerModelFixture } from "../mocks/workspace.ts";
 import { fixtureModel } from "../mocks/model.ts";
 import { projectionResultFixture } from "../mocks/remoteProjection.ts";
 import {
@@ -256,8 +257,9 @@ describe("remote workspace state", () => {
 				);
 			}),
 		);
+		setServerModelFixture(undefined, { model, revision: "saved-rows" });
 		const projected = renderHook(() =>
-			useRemoteProjection({ model, years: 2, ranges: false }),
+			useRemoteProjection({ years: 2, ranges: false }),
 		);
 		await projected.settle();
 		expect(projected.result().base).toMatchObject({ inflows: 100 });

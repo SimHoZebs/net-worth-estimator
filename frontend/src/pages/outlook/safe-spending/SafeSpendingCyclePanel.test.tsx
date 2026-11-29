@@ -81,6 +81,7 @@ function transaction(
 		amountKnown: true,
 		fromId: card.id,
 		toId: null,
+		destinations: [],
 		startDate: "2026-11-10",
 		endDate: null,
 		enabled: true,
@@ -150,6 +151,7 @@ describe("safe spending transactions panel", () => {
 			transaction("payment", {
 				fromId: checking.id,
 				toId: card.id,
+				destinations: [card.id],
 				amount: 80,
 				startDate: "2026-11-19",
 			}),
@@ -231,6 +233,7 @@ describe("safe spending transactions panel", () => {
 				name: "Card refund",
 				fromId: null,
 				toId: card.id,
+				destinations: [card.id],
 				amount: 5,
 				category: "FOOD_AND_DRINK",
 			}),
@@ -243,6 +246,7 @@ describe("safe spending transactions panel", () => {
 				name: "Card payment leg",
 				fromId: null,
 				toId: card.id,
+				destinations: [card.id],
 				amount: 90,
 			}),
 		];

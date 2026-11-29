@@ -92,7 +92,7 @@ func buildStatements(st *cutState, payoff string) *float64 {
 			if !close.closed {
 				continue
 			}
-			statementAmounts[i] = closedStatementBalance(st.model, st.settings, card.ID, accountClosingDay(card), close.date, st.cut)
+			statementAmounts[i] = closedStatementBalance(st, card.ID, accountClosingDay(card), close.date, st.cut)
 			if statementAmounts[i] == nil {
 				known = false
 				reason(&st.s.Reasons, ReasonStatementBalanceUnavailable)
@@ -283,13 +283,13 @@ func cardStatementRows(st *cutState, cardID string, closes []statementClose, tra
 		}
 	}
 	for _, close := range closes {
-		if close.closed && closedStatementBalance(model, st.settings, cardID, day, close.date, cut) == nil {
+		if close.closed && closedStatementBalance(st, cardID, day, close.date, cut) == nil {
 			return nil, false, 0
 		}
 	}
 	first := closes[0].date
 	closeCut := min(domain.DayCloseUnix(first), cut)
-	evidence := cashEvidence(model, st.settings, closeCut)
+	evidence := st.recordedBalanceAt(closeCut)
 	balance, observed := evidence.balances[cardID]
 	if !observed {
 		return nil, false, 0

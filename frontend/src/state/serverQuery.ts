@@ -28,9 +28,17 @@ export function deterministicQueryKey(
 	modelKey: string,
 	years: number,
 	rangeKey = "",
+	evaluationKey = "base",
 ): readonly unknown[] {
 	const scope = getUserScope();
-	return ["deterministic-projection", scope.key, modelKey, years, rangeKey];
+	return [
+		"deterministic-projection",
+		scope.key,
+		modelKey,
+		years,
+		rangeKey,
+		evaluationKey,
+	];
 }
 
 export function stochasticQueryKey(
@@ -39,6 +47,7 @@ export function stochasticQueryKey(
 	runCount: number,
 	seed: number,
 	attempt: number,
+	evaluationKey = "base",
 ): readonly unknown[] {
 	const scope = getUserScope();
 	return [
@@ -49,28 +58,7 @@ export function stochasticQueryKey(
 		runCount,
 		seed,
 		attempt,
-	];
-}
-
-/**
- * Eval-overlay queries share the base path cache entry and add the
- * eval/view scope. Toggling an evaluation or view preference changes only
- * this key, so the base simulation is never refetched for it.
- */
-export function evalOverlayQueryKey(
-	baseKey: string,
-	evalKey: string,
-	years: number,
-	rangeKey = "",
-): readonly unknown[] {
-	const scope = getUserScope();
-	return [
-		"deterministic-eval-overlay",
-		scope.key,
-		baseKey,
-		evalKey,
-		years,
-		rangeKey,
+		evaluationKey,
 	];
 }
 
@@ -83,7 +71,6 @@ export function currentPositionQueryKey(
 
 const FINANCIAL_QUERY_KINDS = [
 	"deterministic-projection",
-	"deterministic-eval-overlay",
 	"stochastic-projection",
 	"current-position",
 	"settle-candidates",

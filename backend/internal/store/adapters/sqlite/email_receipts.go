@@ -12,13 +12,12 @@ import (
 )
 
 // emailReceiptsDDL owns the per-user Gmail receipt-discovery evidence
-// (INT-03). Fresh databases get it from the shared schema; existing
-// databases self-heal through ensureEmailReceipts at first use, so no
-// operator migration converts anything. Every scanned message keeps one
-// row keyed by Gmail message ID: receipt-like mail carries extracted
-// evidence, ordinary and shipping-only mail keep the identity and verdict
-// only so repeat scans dedupe without retaining mail content. Message
-// bodies and snippets are never persisted.
+// (INT-03). Fresh databases get it from setup, and existing databases must
+// already have its current shape. Every scanned message keeps one row keyed
+// by Gmail message ID: receipt-like mail carries extracted evidence, ordinary
+// and shipping-only mail keep the identity and verdict only so repeat scans
+// dedupe without retaining mail content. Message bodies and snippets are never
+// persisted.
 const emailReceiptsDDL = `CREATE TABLE IF NOT EXISTS email_receipts (
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	id TEXT NOT NULL,
@@ -49,13 +48,6 @@ const emailReceiptsDDL = `CREATE TABLE IF NOT EXISTS email_receipts (
 // the driver numbers every placeholder together, so the named user_id
 // parameter stays last in every statement, matching store convention.
 const emailReceiptInsertColumns = "id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at, user_id"
-
-func (s *sqliteStore) ensureEmailReceipts() error {
-	if _, err := s.db.Exec(emailReceiptsDDL); err != nil {
-		return fmt.Errorf("ensure email receipts: %w", err)
-	}
-	return nil
-}
 
 func validateEmailReceiptInput(receipt store.EmailReceipt) error {
 	if strings.TrimSpace(receipt.GmailMessageID) == "" {
@@ -97,9 +89,6 @@ func validateEmailReceiptInput(receipt store.EmailReceipt) error {
 // ID dedupes repeat scans: a repeat save keeps the first extraction and
 // any user correction and returns the stored row, never a duplicate.
 func (s *sqliteStore) SaveEmailReceipt(receipt store.EmailReceipt) (store.EmailReceipt, error) {
-	if err := s.ensureEmailReceipts(); err != nil {
-		return store.EmailReceipt{}, err
-	}
 	if err := validateEmailReceiptInput(receipt); err != nil {
 		return store.EmailReceipt{}, err
 	}
@@ -151,9 +140,6 @@ func (s *sqliteStore) SaveEmailReceipt(receipt store.EmailReceipt) (store.EmailR
 // IsGmailMessageScanned reports whether a Gmail message already has a
 // stored triage row, so repeat scans skip it without refetching.
 func (s *sqliteStore) IsGmailMessageScanned(messageID string) (bool, error) {
-	if err := s.ensureEmailReceipts(); err != nil {
-		return false, err
-	}
 	var count int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM email_receipts WHERE gmail_message_id = ? AND user_id = :user_id`, messageID).Scan(&count); err != nil {
 		return false, fmt.Errorf("check scanned gmail message: %w", err)
@@ -198,9 +184,6 @@ func scanEmailReceipt(rows *sql.Rows) (store.EmailReceipt, error) {
 // ListEmailReceipts returns stored email receipts in ID order, filtered
 // by verdict and status with cursor pagination.
 func (s *sqliteStore) ListEmailReceipts(filter store.EmailReceiptFilter) ([]store.EmailReceipt, error) {
-	if err := s.ensureEmailReceipts(); err != nil {
-		return nil, err
-	}
 	limit := filter.Limit
 	if limit <= 0 || limit > 200 {
 		limit = 200
@@ -240,9 +223,6 @@ func (s *sqliteStore) ListEmailReceipts(filter store.EmailReceiptFilter) ([]stor
 
 // GetEmailReceipt reads one stored email receipt by ID.
 func (s *sqliteStore) GetEmailReceipt(id string) (store.EmailReceipt, error) {
-	if err := s.ensureEmailReceipts(); err != nil {
-		return store.EmailReceipt{}, err
-	}
 	rows, err := s.db.Query(`SELECT id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at FROM email_receipts WHERE id = ? AND user_id = :user_id`, id)
 	if err != nil {
 		return store.EmailReceipt{}, fmt.Errorf("read email receipt: %w", err)
@@ -263,9 +243,6 @@ func (s *sqliteStore) GetEmailReceipt(id string) (store.EmailReceipt, error) {
 // correction confirms the extraction as-is. The original extraction and
 // provenance are preserved.
 func (s *sqliteStore) ReviewEmailReceipt(id string, correction *store.EmailReceiptCorrection) (store.EmailReceipt, error) {
-	if err := s.ensureEmailReceipts(); err != nil {
-		return store.EmailReceipt{}, err
-	}
 	if correction != nil {
 		if len(correction.Merchant) > 200 || len(correction.Reference) > 200 {
 			return store.EmailReceipt{}, fmt.Errorf("email receipt correction has an overlong merchant or reference")

@@ -1,51 +1,30 @@
+import type {
+	PolicyInput as GeneratedPolicyInput,
+	SharingGrant as GeneratedSharingGrant,
+	SharingPolicy as GeneratedSharingPolicy,
+	SharingPolicyPreview as GeneratedSharingPolicyPreview,
+} from "@/api/generated/model/index.ts";
 import { ApiError } from "@/api/http.ts";
 import { waypointFetch } from "@/api/waypoint-fetch.ts";
 
-export type SharingAudienceType = "user" | "group" | "all";
-export type SharingIntent = "shared" | "excluded";
+export type SharingAudienceType = GeneratedSharingGrant["audienceType"];
+export type SharingIntent = GeneratedSharingGrant["intent"];
 
-export interface SharingPolicy {
-	ownerUserId: string;
-	groupId: string;
-	enabled: boolean;
+/** Generated nullable arrays become non-null lists in the client view. */
+export type SharingPolicy = Omit<GeneratedSharingPolicy, "accountIds"> & {
 	accountIds: string[];
-	startDate: string;
-	endDate?: string;
-	version: number;
-	updatedAt: number;
-}
-
-export interface SharingPolicyInput {
-	enabled: boolean;
+};
+export type SharingPolicyInput = Omit<GeneratedPolicyInput, "accountIds"> & {
 	accountIds: string[];
-	startDate?: string;
-	endDate?: string;
-}
+};
 
-/**
- * Counts-only exposure preview. Audience size and eligible-row counts plus
- * the interval and account coverage; never amounts, payees, or row IDs.
- */
-export interface SharingPolicyPreview {
-	ownerUserId: string;
-	groupId: string;
-	enabled: boolean;
-	accountIds: string[];
-	startDate: string;
-	endDate?: string;
-	version: number;
-	eligibleTransactions: number;
-	memberCount: number;
-}
+/** Counts-only exposure preview; never amounts, payees, or row IDs. */
+export type SharingPolicyPreview = Omit<
+	GeneratedSharingPolicyPreview,
+	"accountIds"
+> & { accountIds: string[] };
 
-export interface SharingGrant {
-	ownerUserId: string;
-	transactionId: string;
-	audienceType: SharingAudienceType;
-	audienceId: string;
-	intent: SharingIntent;
-	createdAt: number;
-}
+export type SharingGrant = GeneratedSharingGrant;
 
 interface PolicyResponse {
 	data: { policy: SharingPolicy };

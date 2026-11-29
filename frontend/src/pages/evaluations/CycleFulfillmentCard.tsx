@@ -1,5 +1,5 @@
 import { Check, Flag, Pin } from "lucide-react";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -18,9 +18,11 @@ import type { OtherEvaluation } from "@/domain/result.ts";
 export function CycleFulfillmentCard({
 	item,
 	pin = null,
+	children,
 }: {
 	item: OtherEvaluation;
 	pin?: EvaluationPin | null;
+	children?: ReactNode;
 }) {
 	const headingId = useId();
 	const pinned = pin?.pinned ?? false;
@@ -85,6 +87,7 @@ export function CycleFulfillmentCard({
 						{item.qualifier}
 					</p>
 				)}
+				{children}
 			</CardContent>
 			<CardFooter className="mt-auto flex-col items-stretch gap-4">
 				<div>

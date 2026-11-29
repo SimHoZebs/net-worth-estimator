@@ -12,6 +12,8 @@ flowchart TB
         RULE[("Recurrence Rules")]
         CP[("Checkpoints")]
         STATS[("Monte Carlo Statistics")]
+        ROWS[("Projection Rows")]
+        OUT[("Evaluation Outputs")]
     end
 
     ADAPTER --> TX
@@ -23,9 +25,11 @@ flowchart TB
         ENGINE["Projection Engine
         Apply events and constraints"]
         MC["Monte Carlo Orchestrator
-        Sample stochastic rules"]
+        Sample configured trials"]
+        EVAL["Evaluation Runtime"]
         PRE --> ENGINE
         MC -->|"Sampled events per trial"| ENGINE
+        ENGINE --> EVAL
     end
 
     ACC --> PRE
@@ -33,12 +37,14 @@ flowchart TB
     RULE --> PRE
     RULE -->|"Stochastic configuration"| MC
 
-    ENGINE -->|"Timeline rows + generated transactions"| TX
-    ENGINE -->|"Statistics"| STATS
+    ENGINE -->|"Generated transaction rows (source=projected)"| TX
+    ENGINE -->|"Timeline rows"| ROWS
+    ENGINE -->|"Net-worth bands"| STATS
+    EVAL -->|"Verbatim deterministic and probabilistic payloads"| OUT
 
     subgraph CACHE["4. Incremental Cache Control"]
         JOURNAL[("dirty_from date")]
-        SLICES[("Projection Slices / Manifest")]
+        SLICES[("Projection States / Slices")]
         INVALID["Find first invalid slice
         Recompute suffix"]
         JOURNAL --> INVALID
@@ -50,6 +56,7 @@ flowchart TB
     RULE --> JOURNAL
     INVALID --> PRE
     ENGINE --> SLICES
+    EVAL --> OUT
 
     subgraph EVALUATION["5. Evaluation Plugins"]
         READER["Evaluation Reader"]
@@ -63,6 +70,8 @@ flowchart TB
     TX --> READ
     CP --> READ
     STATS --> READ
+    ROWS --> READ
+    OUT --> READ
     SLICES --> READ
 
     READ --> READER

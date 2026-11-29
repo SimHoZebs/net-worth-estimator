@@ -6,7 +6,14 @@ import {
 	ShieldCheck,
 	TriangleAlert,
 } from "lucide-react";
-import { lazy, Suspense, useId, useMemo, useState } from "react";
+import {
+	lazy,
+	Suspense,
+	useId,
+	useMemo,
+	useState,
+	type ReactNode,
+} from "react";
 import { dateLabel, money } from "@/domain/format.ts";
 import {
 	deriveFundingGaps,
@@ -47,10 +54,12 @@ export function FundingGapsCard({
 	item,
 	projection,
 	pin = null,
+	children,
 }: {
 	item: OtherEvaluation;
 	projection: OtherEvaluationCardProps["projection"];
 	pin?: EvaluationPin | null;
+	children?: ReactNode;
 }) {
 	const accounts = useSavedAccounts();
 	const transactions = useSavedTransactions();
@@ -268,6 +277,7 @@ export function FundingGapsCard({
 							)}
 						</div>
 					)}
+					{children}
 				</CardContent>
 			</Card>
 			{selected !== null && (

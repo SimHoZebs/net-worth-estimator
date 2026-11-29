@@ -27,9 +27,15 @@
  */
 
 import { isRecord } from "../domain/guards.ts";
+import {
+	EvaluationDiagnosticSeverity,
+	EvaluationResultEnvelopeStatus,
+} from "./generated/model/index.ts";
 import type {
 	Account as GeneratedAccount,
 	AccountDelta as GeneratedAccountDelta,
+	AccountDisplayBasis as GeneratedAccountDisplayBasis,
+	AccountKind as GeneratedAccountKind,
 	AccountSnapshot as GeneratedAccountSnapshot,
 	AmountFieldSpec as GeneratedAmountFieldSpec,
 	AmountInputBinding as GeneratedAmountInputBinding,
@@ -40,12 +46,12 @@ import type {
 	EvaluationDiagnostic as GeneratedEvaluationDiagnostic,
 	EvaluationInstanceInterface as GeneratedEvaluationInstance,
 	EvaluationResultEnvelope as GeneratedEvaluationResultEnvelope,
+	EvaluationResultEnvelopeStatus as GeneratedEvaluationResultStatus,
 	EvaluationResultTables as GeneratedEvaluationResultTables,
 	EvaluationTables as GeneratedEvaluationTables,
 	FinancialModel as GeneratedFinancialModel,
 	FinancialModelResponse as GeneratedFinancialModelResponse,
 	Item1 as GeneratedTransactionAccountDelta,
-	ModelOverrides as GeneratedModelOverrides,
 	ModelValidationIssue as GeneratedModelValidationIssue,
 	PaymentTerms as GeneratedPaymentTerms,
 	PinnedEvaluationsInputBody as GeneratedPinnedEvaluationsInputBody,
@@ -62,6 +68,8 @@ import type {
 	ProjectionRow as GeneratedProjectionRow,
 	ProjectionRuntimeSettings as GeneratedProjectionRuntimeSettings,
 	Recurrence as GeneratedRecurrence,
+	RecurrenceMonthlyMode as GeneratedRecurrenceMonthlyMode,
+	RecurrenceUnit as GeneratedRecurrenceUnit,
 	SafeSpendingBody as GeneratedSafeSpendingBody,
 	SafeSpendingOutputBody as GeneratedSafeSpendingOutputBody,
 	SafeSpendingSettings as GeneratedSafeSpendingSettings,
@@ -122,30 +130,21 @@ export const NO_CEILING_SENTINEL = 10_000_000_000_000;
 
 // Server payloads, derived from the generated model.
 
-export type AccountKind =
-	| "cash"
-	| "investment"
-	| "credit_card"
-	| "debt"
-	| "property";
+export type AccountKind = GeneratedAccountKind;
+export type AccountDisplayBasis = GeneratedAccountDisplayBasis;
 
 export type BackendAccount = Omit<GeneratedAccount, "kind" | "displayBasis"> & {
 	kind: AccountKind;
 	/** Owner-facing current-balance basis: available (default) or posted. */
-	displayBasis?: "available" | "posted";
+	displayBasis?: AccountDisplayBasis;
 };
 export type Account = BackendAccount;
 
 export type BackendCheckpoint = GeneratedCheckpoint;
 export type Checkpoint = BackendCheckpoint;
 
-export type AmountInputBinding = Omit<
-	GeneratedAmountInputBinding,
-	"value" | "arguments"
-> & {
-	value?: JsonValue;
-	arguments?: JsonObject;
-};
+/** Wire union: a literal number or a provider with an argument object. */
+export type AmountInputBinding = GeneratedAmountInputBinding;
 
 export type ExpressionAmountConfig = JsonObject & { expression: string };
 
@@ -211,9 +210,9 @@ export type AmountPreset = Omit<
 
 export type Frequency = "daily" | "weekly" | "monthly" | "quarterly" | "annual";
 
-export type RecurrenceUnit = "day" | "week" | "month" | "year";
+export type RecurrenceUnit = GeneratedRecurrenceUnit;
 
-export type RecurrenceMonthlyMode = "byDate" | "byNthWeekday";
+export type RecurrenceMonthlyMode = GeneratedRecurrenceMonthlyMode;
 
 export type BackendRecurrence = Omit<
 	GeneratedRecurrence,
@@ -312,23 +311,6 @@ export type FinancialModel = Omit<
 	plannedPurchases?: BackendPlannedPurchase[];
 };
 
-export type ModelOverrides = Omit<
-	GeneratedModelOverrides,
-	| "addedAccounts"
-	| "addedSchedules"
-	| "addedTransactions"
-	| "disabledAccountIds"
-	| "disabledScheduleIds"
-	| "disabledTransactionIds"
-> & {
-	addedAccounts: BackendAccount[];
-	addedTransactions: BackendTransaction[];
-	addedSchedules: BackendSchedule[];
-	disabledAccountIds: string[];
-	disabledTransactionIds: string[];
-	disabledScheduleIds: string[];
-};
-
 export type ProjectionRuntimeSettings = Omit<
 	GeneratedProjectionRuntimeSettings,
 	"evaluations"
@@ -373,12 +355,7 @@ export type ProjectionTotals = GeneratedProjectionTotals;
 export type ProjectionMilestones = GeneratedProjectionMilestones;
 export type ProjectionSummary = GeneratedProjectionSummary;
 
-export type EvaluationResultStatus =
-	| "satisfied"
-	| "not-satisfied"
-	| "warning"
-	| "indeterminate"
-	| string;
+export type EvaluationResultStatus = GeneratedEvaluationResultStatus;
 
 export type EvaluationDiagnostic = Omit<
 	GeneratedEvaluationDiagnostic,
@@ -427,16 +404,14 @@ export type ProjectionResult = Omit<
 	transactionEvents?: TransactionEvent[];
 };
 
-/** The client request is a generated projection body with an optional range
- * and a nullable model, matching the local draft/override call sites. */
+/** Row-backed projection request. The server owns the model; the client sends
+ * only display timing and the evaluation scope for this calculation. */
 export type DeterministicProjectionRequest = Omit<
 	GeneratedProjectionRequestBody,
 	"model" | "overrides" | "settings" | "range"
 > & {
-	model?: FinancialModel | null;
-	overrides?: ModelOverrides;
 	settings: ProjectionRuntimeSettings;
-	range?: { startDate?: string; endDate?: string };
+	range: { startDate?: string; endDate?: string };
 };
 
 export type DeterministicProjectionResponse = GeneratedDeterministicOutputBody;
@@ -479,7 +454,10 @@ export interface StochasticProjectionResult {
 	evaluations: EvaluationResultTables;
 }
 
-export type StochasticProjectionRequest = DeterministicProjectionRequest & {
+export type StochasticProjectionRequest = Omit<
+	DeterministicProjectionRequest,
+	"range"
+> & {
 	config: StochasticConfig;
 };
 
@@ -560,9 +538,10 @@ function generatedStringObject(
 function toGeneratedAmountInputBinding(
 	binding: AmountInputBinding,
 ): GeneratedAmountInputBinding {
+	if (binding.source === "literal")
+		return { source: "literal", value: binding.value };
 	return {
-		source: binding.source,
-		value: binding.value,
+		source: "provider",
 		provider: binding.provider,
 		arguments: binding.arguments,
 	};
@@ -703,19 +682,6 @@ export function toGeneratedFinancialModel(
 	};
 }
 
-export function toGeneratedModelOverrides(
-	overrides: ModelOverrides,
-): GeneratedModelOverrides {
-	return {
-		addedAccounts: overrides.addedAccounts.map((account) => ({ ...account })),
-		addedTransactions: overrides.addedTransactions.map(toGeneratedTransaction),
-		addedSchedules: overrides.addedSchedules.map(toGeneratedSchedule),
-		disabledAccountIds: overrides.disabledAccountIds,
-		disabledTransactionIds: overrides.disabledTransactionIds,
-		disabledScheduleIds: overrides.disabledScheduleIds,
-	};
-}
-
 export function toGeneratedProjectionRuntimeSettings(
 	settings: ProjectionRuntimeSettings,
 ): GeneratedProjectionRuntimeSettings {
@@ -729,19 +695,13 @@ export function toGeneratedProjectionRuntimeSettings(
 export function toGeneratedProjectionRequestBody(
 	request: DeterministicProjectionRequest,
 ): GeneratedProjectionRequestBody {
-	if (!request.range)
-		throw new Error("A projection range is required. Retry the request.");
-	const body: GeneratedProjectionRequestBody = {
+	return {
 		settings: toGeneratedProjectionRuntimeSettings(request.settings),
 		range: {
 			startDate: request.range.startDate,
 			endDate: request.range.endDate,
 		},
 	};
-	if (request.model) body.model = toGeneratedFinancialModel(request.model);
-	if (request.overrides)
-		body.overrides = toGeneratedModelOverrides(request.overrides);
-	return body;
 }
 
 export function toGeneratedAmountPreset(
@@ -813,56 +773,123 @@ function asJsonValue(value: unknown, field: string): JsonValue {
 	throw new Error(`The server returned an invalid ${field} value.`);
 }
 
-function normalizeDiagnostic(
-	diagnostic: GeneratedEvaluationDiagnostic,
-): EvaluationDiagnostic {
+/** Generated enums are the only accepted values at a payload boundary. */
+function generatedEnum<T extends Record<string, string>>(
+	value: unknown,
+	values: T,
+	field: string,
+): T[keyof T] {
+	if (
+		typeof value === "string" &&
+		(Object.values(values) as string[]).includes(value)
+	)
+		return value as T[keyof T];
+	throw new Error(`The server returned an invalid ${field}.`);
+}
+
+function diagnosticIds(value: unknown): string[] | undefined {
+	if (value === null || value === undefined) return undefined;
+	if (!Array.isArray(value) || value.some((id) => typeof id !== "string"))
+		throw new Error("The server returned an invalid evaluation diagnostic.");
+	return [...value];
+}
+
+function normalizeDiagnostic(value: unknown): EvaluationDiagnostic {
+	if (
+		!isRecord(value) ||
+		typeof value.code !== "string" ||
+		typeof value.severity !== "string" ||
+		typeof value.message !== "string" ||
+		(value.date !== undefined && typeof value.date !== "string")
+	)
+		throw new Error("The server returned an invalid evaluation diagnostic.");
 	return {
-		code: diagnostic.code,
-		severity: diagnostic.severity,
-		message: diagnostic.message,
-		date: diagnostic.date,
+		code: value.code,
+		severity: generatedEnum(
+			value.severity,
+			EvaluationDiagnosticSeverity,
+			"evaluation diagnostic severity",
+		),
+		message: value.message,
+		date: value.date,
 		// Null related-id tables mean "none reported"; the client omits them.
-		relatedAccountIds: diagnostic.relatedAccountIds ?? undefined,
-		relatedTransactionIds: diagnostic.relatedTransactionIds ?? undefined,
+		relatedAccountIds: diagnosticIds(value.relatedAccountIds),
+		relatedTransactionIds: diagnosticIds(value.relatedTransactionIds),
 	};
 }
 
-function normalizeResultEnvelope(
-	envelope: GeneratedEvaluationResultEnvelope,
+/** Shared runtime boundary for deterministic JSON and SSE evaluation tables. */
+export function normalizeEvaluationResultEnvelope(
+	value: unknown,
 ): EvaluationResultEnvelope {
+	if (
+		!isRecord(value) ||
+		typeof value.instanceId !== "string" ||
+		typeof value.name !== "string" ||
+		typeof value.status !== "string" ||
+		!Object.hasOwn(value, "deterministic") ||
+		!Object.hasOwn(value, "probabilistic") ||
+		(value.diagnostics !== null &&
+			value.diagnostics !== undefined &&
+			!Array.isArray(value.diagnostics))
+	)
+		throw new Error(
+			"The server returned an invalid evaluation result envelope.",
+		);
 	return {
-		instanceId: envelope.instanceId,
-		name: envelope.name,
-		status: envelope.status,
-		deterministic: asJsonValue(envelope.deterministic, "deterministic"),
-		probabilistic: asJsonValue(envelope.probabilistic, "probabilistic"),
-		diagnostics: (envelope.diagnostics ?? []).map(normalizeDiagnostic),
+		instanceId: value.instanceId,
+		name: value.name,
+		status: generatedEnum(
+			value.status,
+			EvaluationResultEnvelopeStatus,
+			"evaluation result status",
+		),
+		deterministic: asJsonValue(value.deterministic, "deterministic"),
+		probabilistic: asJsonValue(value.probabilistic, "probabilistic"),
+		diagnostics: (value.diagnostics ?? []).map(normalizeDiagnostic),
 	};
+}
+
+function requiredEnvelopes(
+	table: Record<string, unknown>,
+	key: string,
+): EvaluationResultEnvelope[] {
+	if (!Object.hasOwn(table, key))
+		throw new Error(
+			"The server returned an incomplete evaluation result table.",
+		);
+	const value = table[key];
+	if (value === null) return [];
+	if (!Array.isArray(value))
+		throw new Error("The server returned an invalid evaluation result table.");
+	return value.map(normalizeEvaluationResultEnvelope);
 }
 
 function nullableEnvelopes(
-	envelopes: GeneratedEvaluationResultEnvelope[] | null | undefined,
+	value: unknown,
 ): EvaluationResultEnvelope[] | undefined {
-	return envelopes?.map(normalizeResultEnvelope) ?? undefined;
+	if (value === null || value === undefined) return undefined;
+	if (!Array.isArray(value))
+		throw new Error("The server returned an invalid evaluation result table.");
+	return value.map(normalizeEvaluationResultEnvelope);
 }
 
-function normalizeResultTables(
-	tables: GeneratedEvaluationResultTables,
+export function normalizeEvaluationResultTables(
+	value: unknown,
 ): EvaluationResultTables {
+	if (!isRecord(value))
+		throw new Error("The server returned no evaluation result tables.");
+	const cycleFulfillment = nullableEnvelopes(value.cycleFulfillment);
+	const plannedPurchases = nullableEnvelopes(value.plannedPurchases);
+	const whatIf = nullableEnvelopes(value.whatIf);
 	return {
-		financialIndependence: (tables.financialIndependence ?? []).map(
-			normalizeResultEnvelope,
-		),
-		netWorthThreshold: (tables.netWorthThreshold ?? []).map(
-			normalizeResultEnvelope,
-		),
-		accountBalance: (tables.accountBalance ?? []).map(normalizeResultEnvelope),
-		transactionFulfillment: (tables.transactionFulfillment ?? []).map(
-			normalizeResultEnvelope,
-		),
-		cycleFulfillment: nullableEnvelopes(tables.cycleFulfillment),
-		plannedPurchases: nullableEnvelopes(tables.plannedPurchases),
-		whatIf: nullableEnvelopes(tables.whatIf),
+		financialIndependence: requiredEnvelopes(value, "financialIndependence"),
+		netWorthThreshold: requiredEnvelopes(value, "netWorthThreshold"),
+		accountBalance: requiredEnvelopes(value, "accountBalance"),
+		transactionFulfillment: requiredEnvelopes(value, "transactionFulfillment"),
+		...(cycleFulfillment === undefined ? {} : { cycleFulfillment }),
+		...(plannedPurchases === undefined ? {} : { plannedPurchases }),
+		...(whatIf === undefined ? {} : { whatIf }),
 	};
 }
 
@@ -909,7 +936,7 @@ export function normalizeProjectionResult(
 		totals: result.totals,
 		milestones: result.milestones,
 		summary: result.summary,
-		evaluations: normalizeResultTables(result.evaluations),
+		evaluations: normalizeEvaluationResultTables(result.evaluations),
 		transactionEvents: result.transactionEvents?.map(normalizeTransactionEvent),
 	};
 }

@@ -280,7 +280,7 @@ func (s *handler) serveStochasticInline(
 		writeStochasticProgress(writeEvent, progress, partial)
 	}
 
-	result, runErr := domain.MonteCarloRunner(ctx, model, &settings, overrides, config, progressCallback)
+	result, runErr := domain.StochasticProjection(ctx, model, &settings, overrides, config, progressCallback)
 	if runErr != nil {
 		if err := writeEvent("error", "error", map[string]any{"error": runErr.Error()}); err != nil {
 			log.Printf("stochastic sse: error write failed: %v", err)

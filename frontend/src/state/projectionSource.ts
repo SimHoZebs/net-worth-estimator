@@ -1,19 +1,13 @@
 import type {
 	BackendPlannedPurchase,
 	EvaluationTables,
-	FinancialModel,
 } from "../api/contracts.ts";
 import { isoDateFromEpochSeconds, todayIso } from "../domain/format.ts";
 
-/**
- * Everything the projection layer needs to build a request and map a
- * result. It is a set of narrow row slices, not the canonical model
- * document. The same shape is derived from a model in tests and fixtures.
- */
-export interface ProjectionSource {
-	revision: string;
-	startDate: string;
-	accounts: { id: string; name: string }[];
+/** Narrow saved-row slices needed to map a projection result for display. */
+export interface ProjectionRows {
+	evaluations: EvaluationTables;
+	checkpoints: { observedAt: number }[];
 	transactions: {
 		id: string;
 		name: string;
@@ -27,9 +21,17 @@ export interface ProjectionSource {
 		destinations: string[] | null;
 		startDate: string;
 	}[];
+	plannedPurchases?: Pick<
+		BackendPlannedPurchase,
+		"id" | "name" | "fundingAccountId"
+	>[];
+}
+
+/** Production projection identity and display inputs, assembled from row queries. */
+export interface ProjectionSource extends ProjectionRows {
+	revision: string;
+	startDate: string;
 	plannedPurchases: BackendPlannedPurchase[];
-	checkpoints: { observedAt: number }[];
-	evaluations: EvaluationTables;
 }
 
 /** Fill optional evaluation tables so the projection contract is complete. */
@@ -44,38 +46,6 @@ export function normalizedEvaluations(
 		transactionFulfillment: evaluations?.transactionFulfillment ?? [],
 		cycleFulfillment: evaluations?.cycleFulfillment ?? [],
 		plannedPurchases: evaluations?.plannedPurchases ?? [],
-	};
-}
-
-/** Test and fixture adapter. Production reads the row queries instead. */
-export function projectionSourceFromModel(
-	model: FinancialModel | null,
-	revision?: string,
-): ProjectionSource | null {
-	if (!model) return null;
-	return {
-		revision: revision ?? "",
-		startDate: projectionStartDate(model),
-		accounts: model.accounts.map((account) => ({
-			id: account.id,
-			name: account.name,
-		})),
-		transactions: model.transactions.map((transaction) => ({
-			id: transaction.id,
-			name: transaction.name,
-			sourceAccountId: transaction.sourceAccountId,
-			destinations: transaction.destinations,
-		})),
-		schedules: model.schedules.map((schedule) => ({
-			id: schedule.id,
-			name: schedule.name,
-			sourceAccountId: schedule.sourceAccountId,
-			destinations: schedule.destinations,
-			startDate: schedule.startDate,
-		})),
-		plannedPurchases: model.plannedPurchases ?? [],
-		checkpoints: model.checkpoints,
-		evaluations: normalizedEvaluations(model.evaluations),
 	};
 }
 
@@ -139,32 +109,6 @@ export function savedStartDateFromRows(input: {
 		latest ??
 		input.schedules[0]?.startDate ??
 		input.firstTransactionStartDate ??
-		todayIso()
-	);
-}
-
-/**
- * Pre-projection fallback for an override model document. Explicit model
- * fixtures keep their established checkpoint/schedule/transaction derivation;
- * the server milestone is authoritative once a projection result exists.
- */
-export function projectionStartDate(model: FinancialModel): string {
-	const latest = model.checkpoints
-		.map((checkpoint) => isoDateFromEpochSeconds(checkpoint.observedAt))
-		.sort()
-		.at(-1);
-	return (
-		latest ??
-		model.schedules?.[0]?.startDate ??
-		model.transactions
-			.map((transaction) =>
-				isoDateFromEpochSeconds(
-					transaction.transactionTime > 0
-						? transaction.transactionTime
-						: transaction.postedTime,
-				),
-			)
-			.at(0) ??
 		todayIso()
 	);
 }

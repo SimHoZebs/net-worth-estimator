@@ -76,9 +76,7 @@ type MessageFetcher interface {
 // ScanStore is the narrow persistence the scanner needs. store.Store
 // satisfies it; tests substitute a fake.
 type ScanStore interface {
-	GetGmailCredential() (store.GmailCredential, error)
-	UpdateGmailToken(accessToken string, accessExpiryUnix int64, refreshToken string) (store.GmailCredential, error)
-	SetGmailScanCursor(historyID, scannedAt string) (store.GmailCredential, error)
+	TokenStore
 	SaveEmailReceipt(receipt store.EmailReceipt) (store.EmailReceipt, error)
 	IsGmailMessageScanned(messageID string) (bool, error)
 }
@@ -414,7 +412,7 @@ func triageReceipt(message Message, now time.Time) store.EmailReceipt {
 	return receipt
 }
 
-func validTokenForScan(ctx context.Context, s *Service, st ScanStore) (string, error) {
+func validTokenForScan(ctx context.Context, s *Service, st TokenStore) (string, error) {
 	if s == nil || !s.Configured() {
 		return "", ErrNotConfigured
 	}

@@ -13,7 +13,7 @@ const (
 
 type EvaluationDiagnostic struct {
 	Code                  string   `json:"code"`
-	Severity              string   `json:"severity"` // info | warning | error
+	Severity              string   `json:"severity" enum:"info,warning,error"`
 	Message               string   `json:"message"`
 	Date                  *IsoDate `json:"date,omitempty"`
 	RelatedAccountIDs     []string `json:"relatedAccountIds,omitempty"`
@@ -23,7 +23,7 @@ type EvaluationDiagnostic struct {
 type EvaluationResultEnvelope struct {
 	InstanceID    string                 `json:"instanceId"`
 	Name          string                 `json:"name"`
-	Status        EvaluationResultStatus `json:"status"`
+	Status        EvaluationResultStatus `json:"status" enum:"satisfied,not-satisfied,warning,indeterminate"`
 	Deterministic JsonValue              `json:"deterministic"`
 	Probabilistic JsonValue              `json:"probabilistic"`
 	Diagnostics   []EvaluationDiagnostic `json:"diagnostics"`

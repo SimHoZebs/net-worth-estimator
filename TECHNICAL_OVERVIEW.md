@@ -22,7 +22,7 @@ Store interface backed by SQLite
 
 - `internal/api` parses HTTP configuration, resolves stored or request-scoped inputs, applies access policy, and serializes results.
 - `internal/domain` validates the model, prepares history, executes transaction transitions, and runs evaluations.
-- `internal/store` owns transactions, ordering, schema migration, row ownership, and projection caches.
+- `internal/store` owns transactions, ordering, explicit fresh-schema setup, row ownership, and projection caches. Offline version upgrades belong to `deploy/migrate.sh`, not the runtime store.
 - `internal/types` defines the JSON and domain values shared across those layers.
 
 The model aggregate is `types.FinancialModel`. Payroll is modeled as ordinary recurrence rules chained by priority and model-value references: gross pay, pre-tax contributions, employer match, and progressive-bracket tax are separate rules, not a separate income pipeline.
@@ -215,7 +215,7 @@ A `partial` result is a cumulative snapshot. A slow attached stream may skip int
 
 `computed` and `shared` streams may end with an `error` event. These values describe execution origin, not successful completion. `Projection-Source` replaces the former `Cache-Status` header for both projection endpoints.
 
-Canonical seeded requests assemble from stored statistics when the state is clean and the run count, frozen seed, and evaluation tables match. A miss builds once per user: trials run with the frozen seed, statistics and outputs persist, then the stream serves one `result` event. A stream disconnect detaches only that stream. Completed seeded builds leave the in-process registry; later identical requests assemble from stored rows. Result durability across restarts arrives with slice persistence.
+Canonical seeded requests assemble from stored statistics when the state is clean and the run count, frozen seed, and evaluation tables match. A miss builds once per user: trials run with the frozen seed, statistics and outputs persist, then the stream serves one `result` event. A stream disconnect detaches only that stream. Completed seeded builds leave the in-process registry; later identical requests assemble from stored rows. Slices, statistics, and evaluation outputs are durable across restarts in the SQLite file.
 
 An unseeded run never uses stored rows. Its context follows the request, so disconnect cancels computation.
 
@@ -279,9 +279,9 @@ normal WAL/SHM sidecars during operation.
 
 Setup creates the complete schema only in a fresh database. Existing databases
 must already have the current schema. Setup never converts data or repairs
-missing schema objects. Separate one-time operator scripts own version upgrades.
-Restore a compatible backup instead of
-downgrading.
+missing schema objects. The shared candidate-copy migration in
+`deploy/migrate.sh` owns version upgrades; retained one-time scripts are
+recovery primitives only. Restore a compatible backup instead of downgrading.
 
 Timestamped observations use the one-time offline body in `deploy/migrate.sh`.
 The deployment adapter runs `/app/migrate.sh` from the target image with all
@@ -289,11 +289,15 @@ API writers stopped and the actual data mount attached. The image's SQLite
 CLI converts each legacy date to 23:59:59 UTC and drops the date column.
 The body validates the source state and creates a private SQLite-safe backup.
 It converts a disposable candidate, applies the frozen Analysis SQL, invokes
-the standalone purchase conversion tool, and removes completed transaction-ID audit
-bookkeeping there. The audit remains in the verified backup. `setupdb` only validates the
-finished schema. The body verifies preserved rows,
-integrity, and foreign keys before publication. Complete target databases
-only verify on retries. Fresh databases use `SetupDatabase` before the hook.
+the standalone purchase conversion tool, removes completed transaction-ID audit
+bookkeeping, normalizes legacy bank row sources, drops the unread
+`analysis_runs.input_json` snapshot, and drops retired Monte Carlo summary
+columns. It also copies retired typed evaluation outputs into the single
+`evaluation_outputs` table. The audit and pre-upgrade column shapes remain in
+the verified backup. `setupdb` only validates the finished schema. The body
+verifies preserved rows, integrity, and foreign keys before publication.
+Complete target databases only verify on retries. Fresh databases use
+`SetupDatabase` before the hook.
 The server and setup never invoke the migration. See `deploy/MIGRATIONS.md`.
 
 The store's schema definition is authoritative for tables, columns, and indexes. This document owns the persistence contract around it, not a table inventory.
@@ -317,7 +321,7 @@ Each row write validates the resulting state at its finance or evaluation bounda
 
 ### Amount presets
 
-Amount presets are saved amount recipes managed through `GET /v1/amount-presets`, `POST`/`PATCH`/`DELETE /v1/amount-presets`, and `POST /v1/amount-presets/reorder`. Each write runs one transaction without touching the canonical model: creates generate UUIDv7 IDs when omitted; names are unique (duplicates return 409) and immutable; deletes and moves return the affected ID. Validation is shape-only (non-empty name and label, `ValidateAmountDescriptor` with no references so placeholder IDs pass); failures return issues with `saved: false`. The table seeds 8 factory presets at migration time and survives `Clear` and model replacement: presets are user configuration, not model data.
+Amount presets are saved amount recipes managed through `GET /v1/amount-presets`, `POST`/`PATCH`/`DELETE /v1/amount-presets`, and `POST /v1/amount-presets/reorder`. Each write runs one transaction without touching the canonical model: creates generate UUIDv7 IDs when omitted; names are unique (duplicates return 409) and immutable; deletes and moves return the affected ID. Validation is shape-only (non-empty name and label, `ValidateAmountDescriptor` with no references so placeholder IDs pass); failures return issues with `saved: false`. The table seeds 10 factory presets during fresh setup and survives `Clear` and model replacement: presets are user configuration, not model data.
 
 ### Transaction identity
 
@@ -330,7 +334,7 @@ lives in `transaction_sync_keys`, separate from local transaction IDs (see
 
 Slices, generated rows, statistics, and evaluation outputs persist in
 `projection_states`, `projection_slices`, `projection_rows`,
-`monte_carlo_statistics`, and the typed output tables (see
+`monte_carlo_statistics`, and `evaluation_outputs` (see
 `backend/internal/types/projection_unified.go` and
 `backend/internal/store/adapters/sqlite/schema.go`). Canonical edits are
 durable only when the SQLite file is durable. A container or service without
@@ -752,10 +756,10 @@ before this change, a disabled settled bank row does not distinguish the
 old importer default from an explicit pre-upgrade API owner disable
 (`UpdateTransaction` persists `enabled` on settled bank rows, and bank rows
 are readable in the UI but only the API could have written the flag).
-The one-time offline script therefore enables ALL legacy settled bank
+The shared offline migration therefore enables ALL legacy settled bank
 rows, including any pre-upgrade API disables; that is the documented
 cost of the repair, and operator release notes should call it out.
-Post-upgrade owner disables remain honored: the script only converts
+Post-upgrade owner disables remain honored: the migration only converts
 legacy date-shaped databases and only verifies already-converted ones,
 so a repeat run never re-enables an explicit disable. Delete-plus-
 tombstone exclusions are preserved in both cases. Backdated observations are retained as distinct instant-keyed rows while an owner row at the same instant keeps precedence and a same-instant sync row replaces idempotently. Exact provider/account/transaction keys map to store-allocated UUIDs, so repeat feeds refresh the same rows. Vanished pending rows void in place; nothing the bank reported is ever deleted. The settlement matcher reads merchant behavior classes from `backend/internal/simplefin/profiles.json`. `GET /v1/transactions/{id}/settle-candidates` exposes the same ranked candidates to the browser, so the frontend keeps no matching rule.

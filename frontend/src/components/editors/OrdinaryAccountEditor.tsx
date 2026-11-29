@@ -68,14 +68,6 @@ export function OrdinaryAccountEditor({
 	};
 
 	const form = useSaveForm({
-		initial: {
-			balance: String(item?.balance ?? 0),
-			minBalance: String(item?.minBalance ?? 0),
-			maxBalance:
-				item?.maxBalance === null || item?.maxBalance === undefined
-					? ""
-					: String(item.maxBalance),
-		},
 		validate: () => {
 			if (!name.trim()) return "Give the account a name.";
 			if (kind === "debt" && (parseDisplayNumber(balance) ?? 0) > 0)
@@ -116,6 +108,7 @@ export function OrdinaryAccountEditor({
 							}),
 						refresh: refreshAccounts,
 						failureMessage: "The account could not be saved.",
+						suppressToast: true,
 					})
 				: performSave({
 						call: () =>
@@ -126,11 +119,11 @@ export function OrdinaryAccountEditor({
 							}),
 						refresh: refreshAccounts,
 						failureMessage: "The account could not be saved.",
+						suppressToast: true,
 					});
 		},
 		onSaved,
-		failureMessage:
-			"The account could not be saved. Review the workspace notice and try again.",
+		failureMessage: "The account could not be saved.",
 		onBusy: (busy) => onDetailStateChange({ ...detailState, saving: busy }),
 	});
 	const { error, submit } = form;

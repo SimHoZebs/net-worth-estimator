@@ -1,11 +1,12 @@
 import { useMemo } from "react";
-import type { Account, Transaction } from "../../domain/model.ts";
-import { useTransferLinks } from "../../state/analyses.ts";
-import { transferLinkForEdge } from "../../pages/flows/TransferMatchNote.tsx";
+import type { TransferLink } from "../../api/generated/model/transferLink.ts";
 import {
-	resolveTransferPeer,
-	type TransferPeerSummary,
-} from "./TransferLinkSection.tsx";
+	destinationIdsOf,
+	type Account,
+	type Transaction,
+} from "../../domain/model.ts";
+import { useTransferLinks } from "../../state/analyses.ts";
+import type { TransferPeerSummary } from "./TransferLinkSection.tsx";
 
 export interface TransferListState {
 	peersById: Map<string, TransferPeerSummary>;
@@ -31,6 +32,38 @@ export function transactionTransferState(
 		: { loaded: false };
 }
 
+function transferPeerSummary({
+	transactionId,
+	link,
+	transactionsById,
+	accountNames,
+}: {
+	transactionId: string;
+	link: TransferLink;
+	transactionsById: Map<string, Transaction>;
+	accountNames: Map<string, string>;
+}): TransferPeerSummary {
+	const peerId = link.legA === transactionId ? link.legB : link.legA;
+	const self = transactionsById.get(transactionId);
+	const peer = transactionsById.get(peerId);
+	const selfIds = new Set(
+		[self?.fromId, ...(self ? destinationIdsOf(self) : [])].filter(
+			(id): id is string => typeof id === "string",
+		),
+	);
+	const peerIds = [
+		...(peer ? destinationIdsOf(peer) : []),
+		peer?.fromId,
+	].filter((id): id is string => typeof id === "string");
+	const accountId =
+		peerIds.find((id) => !selfIds.has(id)) ?? peerIds[0] ?? null;
+	return {
+		peerId,
+		peerName: peer?.name ?? null,
+		accountName: accountId ? (accountNames.get(accountId) ?? null) : null,
+	};
+}
+
 /** Resolve transfer display state once from the shared cached link query. */
 export function useTransferPeers(
 	transactions: Transaction[],
@@ -39,19 +72,32 @@ export function useTransferPeers(
 	const linksQuery = useTransferLinks();
 	return useMemo(() => {
 		const links = linksQuery.data?.links ?? [];
+		const linksByTransactionId = new Map<string, TransferLink>();
+		for (const link of links) {
+			if (!linksByTransactionId.has(link.legA))
+				linksByTransactionId.set(link.legA, link);
+			if (!linksByTransactionId.has(link.legB))
+				linksByTransactionId.set(link.legB, link);
+		}
+		const transactionsById = new Map(transactions.map((row) => [row.id, row]));
+		const accountNames = new Map(
+			accounts.map((account) => [account.id, account.name]),
+		);
 		const peersById = new Map<string, TransferPeerSummary>();
 		const linkedIds = new Set<string>();
 		for (const row of transactions) {
-			const link = transferLinkForEdge(links, [row.id]);
+			const link = linksByTransactionId.get(row.id);
 			if (!link) continue;
 			linkedIds.add(row.id);
-			const peer = resolveTransferPeer({
-				transactionId: row.id,
-				link,
-				transactions,
-				accounts,
-			});
-			if (peer) peersById.set(row.id, peer);
+			peersById.set(
+				row.id,
+				transferPeerSummary({
+					transactionId: row.id,
+					link,
+					transactionsById,
+					accountNames,
+				}),
+			);
 		}
 		return {
 			peersById,

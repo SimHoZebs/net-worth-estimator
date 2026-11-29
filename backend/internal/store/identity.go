@@ -18,9 +18,9 @@ type Grant struct {
 	CheckedAt, Expiry                     int64
 }
 
-// IdentityStore is the persistence seam for sessions and provider grants.
-// Backends implement these methods. The identity service depends only on
-// this interface, never on SQL, files, or driver handles.
+// IdentityStore is the persistence boundary for sessions and provider grants.
+// SQLite implements these methods; the identity service never receives SQL,
+// file, or driver handles.
 type IdentityStore interface {
 	Find(token string) ([]byte, bool, error)
 	Commit(token string, data []byte, expiry time.Time) error

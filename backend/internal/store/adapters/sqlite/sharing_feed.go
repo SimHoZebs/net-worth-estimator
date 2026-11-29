@@ -3,7 +3,7 @@
 // exactly once however many group grants, policies, accounts, or direct
 // shares match. Candidates come from the indexed references plus the
 // explicit manual grants; every candidate passes CheckSharedTransactionAccess
-// before it is read, so a stale or missing reference under-shares a list
+// once before it is read, so a stale or missing reference under-shares a list
 // but never over-shares a read. Filters stay navigation-only: they narrow
 // the authorized set for display and never widen eligibility.
 package sqlite
@@ -142,7 +142,7 @@ func (d *Database) ListGroupSharedFeed(requesterID, groupID string) ([]store.Gro
 				continue
 			}
 		}
-		transaction, err := d.ReadSharedTransaction(key.owner, key.transaction, requesterID)
+		transaction, err := d.readSharedTransactionRow(key.owner, key.transaction)
 		if err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				continue

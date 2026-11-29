@@ -1,9 +1,9 @@
 // Cross-user transaction authorization (FND-02). Grants and exclusions are
 // explicit owner decisions naming one owner-scoped transaction and one
 // audience. Reads re-evaluate current membership, exclusion, and
-// revocation rows on every call: there is no positive auth cache and no
-// materialized visibility index shortcut (an index row is never final
-// authorization; GRP-05 re-validates here).
+// revocation rows on every call: there is no positive auth cache or
+// materialized authorization shortcut; candidate indexes are never final
+// authorization (GRP-05 re-validates here).
 package sqlite
 
 import (
@@ -554,6 +554,11 @@ func (d *Database) ReadSharedTransaction(ownerID, transactionID, requesterID str
 	if !access.Allowed {
 		return types.Transaction{}, store.ErrNotFound
 	}
+	return d.readSharedTransactionRow(ownerID, transactionID)
+}
+
+// readSharedTransactionRow reads a candidate after its live authorization check.
+func (d *Database) readSharedTransactionRow(ownerID, transactionID string) (types.Transaction, error) {
 	rows, err := d.db.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.user_id = ? AND p.id = ?`, ownerID, transactionID)
 	if err != nil {
 		return types.Transaction{}, err
@@ -573,9 +578,9 @@ func (d *Database) ReadSharedTransaction(ownerID, transactionID, requesterID str
 // requester. Manual candidates come from the small explicit-grant table;
 // automatic candidates come from the write-maintained visibility index
 // at the current policy version, never from scanning owners' transactions.
-// Each candidate is re-authorized through CheckSharedTransactionAccess before
-// it is read, and one transaction lists once however many accounts, groups,
-// or reasons match. Results order by owner then transaction; keyset feed
+// Each candidate is authorized once through CheckSharedTransactionAccess and
+// then read, and one transaction lists once however many accounts, groups, or
+// reasons match. Results order by owner then transaction; keyset feed
 // pagination over the index belongs to the feed consumer.
 func (d *Database) ListSharedTransactions(requesterID string) ([]store.SharedTransactionRef, error) {
 	if !validSharingUserID(requesterID) {
@@ -631,10 +636,10 @@ func (d *Database) ListSharedTransactions(requesterID string) ([]store.SharedTra
 	// names covered transactions per group at the current policy version, so
 	// reads never scan owners' transactions. The joins pre-fence stale rows
 	// (version match, current membership both sides, non-void existence);
-	// every candidate is still re-authorized through
-	// CheckSharedTransactionAccess before it is read, so a retained row can
-	// under-share but never over-share. Own rows live in the private
-	// model, never in the shared list.
+	// every candidate is still authorized through
+	// CheckSharedTransactionAccess before its single read, so a retained row
+	// can under-share but never over-share. Own rows live in the private model,
+	// never in the shared list.
 	indexRows, err := d.db.Query(`SELECT DISTINCT v.owner_user_id, v.transaction_id FROM sharing_visibility v
 		JOIN group_members requester ON requester.group_id = v.group_id AND requester.user_id = ?
 		JOIN group_members owner ON owner.group_id = v.group_id AND owner.user_id = v.owner_user_id
@@ -667,7 +672,7 @@ func (d *Database) ListSharedTransactions(requesterID string) ([]store.SharedTra
 		if !access.Allowed {
 			continue
 		}
-		transaction, err := d.ReadSharedTransaction(key.owner, key.transaction, requesterID)
+		transaction, err := d.readSharedTransactionRow(key.owner, key.transaction)
 		if err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				continue

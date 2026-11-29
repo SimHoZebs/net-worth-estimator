@@ -58,7 +58,7 @@ func DeriveStatements(model *types.FinancialModel, settings *types.SafeSpendingS
 			if close == estimated {
 				continue
 			}
-			amounts[close] = closedStatementBalance(model, settings, card.ID, day, close, cut)
+			amounts[close] = closedStatementBalance(st, card.ID, day, close, cut)
 		}
 
 		// The open cycle has no close observation yet. Price it with the
@@ -137,7 +137,12 @@ func checkpointObservations(model *types.FinancialModel, cut int64, today string
 // close must belong to this cycle. cashEvidence then reuses the canonical
 // exact-time replay to apply only posted facts after that observation through
 // the close; an unresolved post-check fact leaves the balance unknown.
-func closedStatementBalance(model *types.FinancialModel, settings *types.SafeSpendingSettings, cardID string, day int, close string, cut int64) *float64 {
+// domain.ApplyRecordedHistoryAt is not used here: its canonical application
+// would also settle pending authorizations as actuals, changing the billed
+// balance when a posted payment has already won the same claim. The bounded
+// difference is limited to that fact gate; observation selection and ordering
+// remain the shared chronological primitives.
+func closedStatementBalance(st *cutState, cardID string, day int, close string, cut int64) *float64 {
 	closeCut := min(domain.DayCloseUnix(close), cut)
 	if closeCut < domain.DayCloseUnix(close) {
 		return nil
@@ -147,7 +152,7 @@ func closedStatementBalance(model *types.FinancialModel, settings *types.SafeSpe
 	if closeCut <= cycleStart {
 		return nil
 	}
-	evidence := cashEvidence(model, settings, closeCut)
+	evidence := st.recordedBalanceAt(closeCut)
 	checkpoint, observed := evidence.latest[cardID]
 	if !observed || checkpoint.ObservedAt <= cycleStart || checkpoint.ObservedAt > closeCut {
 		return nil

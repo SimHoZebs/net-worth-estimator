@@ -12,8 +12,15 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
+type handlerStore interface {
+	gmailservice.CredentialStore
+	gmailservice.ScanStore
+	ListEmailReceipts(filter store.EmailReceiptFilter) ([]store.EmailReceipt, error)
+	ReviewEmailReceipt(id string, correction *store.EmailReceiptCorrection) (store.EmailReceipt, error)
+}
+
 type handler struct {
-	store    store.Store
+	store    handlerStore
 	service  *gmailservice.Service
 	readOnly bool
 }
@@ -24,7 +31,7 @@ type handler struct {
 // here. Payloads never carry tokens. Consent issuance stores CSRF state,
 // so it honors read-only mode like any other write even though it is a
 // GET; the same holds for the raw callback route.
-func Register(api huma.API, st store.Store, service *gmailservice.Service, readOnly bool) {
+func Register(api huma.API, st handlerStore, service *gmailservice.Service, readOnly bool) {
 	s := &handler{store: st, service: service, readOnly: readOnly}
 	api = huma.NewGroup(api, "/v1/integrations/gmail")
 	huma.Register(api, huma.Operation{
@@ -304,7 +311,7 @@ func (s *handler) reviewReceipt(_ context.Context, input *gmailReviewInput) (*gm
 // code, and exchange failures all land on the frontend error flag without
 // exposing details or secrets. Read-only mode rejects the grant write
 // with 403, matching the middleware-guarded endpoints.
-func CallbackHandler(service *gmailservice.Service, st store.Store, frontendBaseURL string, readOnly bool) http.HandlerFunc {
+func CallbackHandler(service *gmailservice.Service, st gmailservice.CredentialStore, frontendBaseURL string, readOnly bool) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		if readOnly {
 			http.Error(writer, "server is read-only", http.StatusForbidden)

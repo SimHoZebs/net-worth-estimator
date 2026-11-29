@@ -64,6 +64,7 @@ func Register(api huma.API, st store.Store, receiptService *receipts.Service, re
 	huma.Register(api, huma.Operation{OperationID: "update-amount-preset", Method: "PATCH", Path: "/amount-presets/{id}", Summary: "Replace one amount recipe"}, s.updatePreset)
 	huma.Register(api, huma.Operation{OperationID: "delete-amount-preset", Method: "DELETE", Path: "/amount-presets/{id}", Summary: "Delete one amount recipe"}, s.deletePreset)
 	huma.Register(api, huma.Operation{OperationID: "move-amount-preset", Method: "POST", Path: "/amount-presets/reorder", Summary: "Move one amount recipe"}, s.movePreset)
+	huma.Register(api, huma.Operation{OperationID: "list-payment-terms", Method: "GET", Path: "/payment-terms", Summary: "List current payment terms and model revision"}, s.listPaymentTerms)
 	huma.Register(api, huma.Operation{OperationID: "save-payment-terms", Method: "POST", Path: "/payment-terms", Summary: "Upsert payment terms for one account"}, s.savePaymentTerms)
 	huma.Register(api, huma.Operation{OperationID: "delete-payment-terms", Method: "DELETE", Path: "/payment-terms/{accountId}", Summary: "Delete payment terms for one account"}, s.deletePaymentTerms)
 	huma.Register(api, huma.Operation{OperationID: "list-card-statements", Method: "GET", Path: "/card-statements", Summary: "List derived card statements and their payment allocations"}, s.listCardStatements)

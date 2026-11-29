@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
 func TestOpenDatabaseMissingNeverCreates(t *testing.T) {
@@ -43,6 +45,18 @@ func TestDatabaseRejectedSourcesStayUnchanged(t *testing.T) {
 		{"missing-sharing-visibility", `DROP TABLE sharing_visibility`, ErrSetupRequired},
 		{"missing-sharing-audit", `DROP TABLE sharing_audit`, ErrSetupRequired},
 		{"missing-sharing-requests", `DROP TABLE sharing_requests`, ErrSetupRequired},
+		{"missing-sharing-index", `DROP INDEX sharing_grants_grantee`, ErrSetupRequired},
+		{"missing-category-table", `DROP TABLE transaction_categories`, ErrSetupRequired},
+		{"missing-category-feedback", `DROP TABLE category_feedback`, ErrSetupRequired},
+		{"missing-category-index", `DROP INDEX category_evaluations_retry`, ErrSetupRequired},
+		{"missing-category-trigger", `DROP TRIGGER category_evaluations_facts_insert`, ErrSetupRequired},
+		{"missing-gmail", `DROP TABLE gmail_credentials`, ErrSetupRequired},
+		{"missing-gmail-column", `ALTER TABLE gmail_credentials DROP COLUMN lookback_days`, ErrSetupRequired},
+		{"missing-email-receipts", `DROP TABLE email_receipts`, ErrSetupRequired},
+		{"missing-email-receipt-column", `ALTER TABLE email_receipts DROP COLUMN correction_json`, ErrSetupRequired},
+		{"missing-analysis-dirty", `DROP TABLE analysis_fact_dirty`, ErrSetupRequired},
+		{"missing-analysis-streams", `DROP TABLE analysis_payment_streams`, ErrSetupRequired},
+		{"stale-analysis-trigger", `DROP TRIGGER analysis_facts_insert; CREATE TRIGGER analysis_facts_insert AFTER INSERT ON transaction_source_facts BEGIN SELECT 1; END`, ErrSetupRequired},
 		{"missing-financial", `DROP TABLE account_links`, ErrSetupRequired},
 		{"missing-suppressed-sync-keys", `DROP TABLE suppressed_sync_keys`, ErrSetupRequired},
 		{"missing-checkpoint-available-balances", `DROP TABLE checkpoint_available_balances`, ErrSetupRequired},
@@ -215,4 +229,116 @@ func TestSetupDatabaseAcceptsEmptyFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Close()
+}
+
+func TestSetupDatabaseFreshSchemaContainsOnlyCurrentTables(t *testing.T) {
+	d, err := SetupDatabase(filepath.Join(t.TempDir(), "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	rows, err := d.SQL().Query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var tables []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		tables = append(tables, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(tables, expectedSchemaTables()) {
+		t.Fatalf("fresh tables differ:\ngot  %v\nwant %v", tables, expectedSchemaTables())
+	}
+	for _, name := range []string{
+		"friendships", "splits", "split_allocations", "split_settlements", "split_settlement_requests",
+		"sharing_visibility_group",
+	} {
+		var count int
+		if err := d.SQL().QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = ?`, name).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count != 0 {
+			t.Fatalf("fresh schema provisioned retired object %s", name)
+		}
+	}
+}
+
+func TestOrdinarySchemaReadsDoNotChangeSQLiteMaster(t *testing.T) {
+	d, err := SetupDatabase(filepath.Join(t.TempDir(), "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	s := privateTestPlan(t, d, "owner")
+	before := databaseSchemaSnapshot(t, d)
+	if _, err := s.LoadTransactionCategories([]string{"missing"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ListTransactionCategoryCandidates(1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ListCategoryFeedback("", 100); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GetGmailCredential(); err != nil {
+		t.Fatal(err)
+	}
+	if scanned, err := s.IsGmailMessageScanned("missing"); err != nil || scanned {
+		t.Fatalf("scanned=%v err=%v", scanned, err)
+	}
+	if _, err := s.ListEmailReceipts(store.EmailReceiptFilter{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AnalysisInputRevision(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ListAnalysisDirtyFacts(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ListAnalysisPaymentStreams(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GetAnalysisPaymentStream("missing"); !IsNotFound(err) {
+		t.Fatalf("missing analysis stream = %v", err)
+	}
+	if after := databaseSchemaSnapshot(t, d); !reflect.DeepEqual(after, before) {
+		t.Fatal("ordinary read changed sqlite_master")
+	}
+}
+
+func TestSetupDatabaseAllowsRetiredTablesWithoutChangingThem(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "app.db")
+	d, err := SetupDatabase(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"friendships", "splits", "split_allocations", "split_settlements", "split_settlement_requests"} {
+		if _, err := d.SQL().Exec(`CREATE TABLE ` + name + `(user_id TEXT, retired TEXT)`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.SQL().Exec(`INSERT INTO ` + name + `(user_id, retired) VALUES ('existing', 'kept')`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	d, err = SetupDatabase(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, name := range []string{"friendships", "splits", "split_allocations", "split_settlements", "split_settlement_requests"} {
+		var value string
+		if err := d.SQL().QueryRow(`SELECT retired FROM ` + name + ` WHERE user_id = 'existing'`).Scan(&value); err != nil || value != "kept" {
+			t.Fatalf("retired %s data changed: %q %v", name, value, err)
+		}
+	}
 }

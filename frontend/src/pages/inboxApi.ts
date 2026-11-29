@@ -1,23 +1,18 @@
+import type {
+	InboxShareItem as GeneratedInboxShareItem,
+	InboxShareItemStatus as GeneratedInboxStatus,
+} from "@/api/generated/model/index.ts";
 import type { Transaction } from "@/api/contracts.ts";
 import { waypointFetch } from "@/api/waypoint-fetch.ts";
 import { ownerResource } from "@/auth/resourceScope.ts";
 
-export type InboxStatus = "pending" | "accepted" | "declined" | "canceled";
+export type InboxStatus = GeneratedInboxStatus;
 export type InboxFilter = InboxStatus | "all";
 
-export interface InboxShareItem {
-	kind: "share" | "split-request";
-	ownerUserId: string;
-	transactionId: string;
-	senderDisplayName?: string;
-	status: InboxStatus;
-	unread: boolean;
-	dismissed: boolean;
-	receivedAt: number;
-	decidedAt?: number;
-	copyTransactionId?: string;
+/** Generated item with the client's richer stored transaction preview. */
+export type InboxShareItem = Omit<GeneratedInboxShareItem, "transaction"> & {
 	transaction?: Transaction;
-}
+};
 
 interface InboxListResponse {
 	data: { items: InboxShareItem[]; unreadCount: number };

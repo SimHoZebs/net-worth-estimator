@@ -55,9 +55,33 @@ type cutState struct {
 	claims         claimStateResult
 	categories     map[string]types.TransactionCategory
 	reconciliation incomeReconciliation
+	balanceViews   map[int64]recordedBalanceView
 	cycleStart     string
 	cut            int64
 	knownAvailable bool
+}
+
+// recordedBalanceView is the read-only slice of one evidence cut needed to
+// price a statement close. Statement derivation asks for the same close cut
+// more than once (a closed row is priced and then re-read as a reserve), so the
+// slice is cached per instant inside one build instead of replaying the same
+// posted history for every request.
+type recordedBalanceView struct {
+	latest   map[string]types.Checkpoint
+	balances map[string]float64
+}
+
+func (st *cutState) recordedBalanceAt(cut int64) recordedBalanceView {
+	if st.balanceViews == nil {
+		st.balanceViews = map[int64]recordedBalanceView{}
+	}
+	if view, ok := st.balanceViews[cut]; ok {
+		return view
+	}
+	evidence := cashEvidence(st.model, st.settings, cut)
+	view := recordedBalanceView{latest: evidence.latest, balances: evidence.balances}
+	st.balanceViews[cut] = view
+	return view
 }
 
 func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) *cutState {
@@ -105,6 +129,19 @@ func pickCheckpoints(model *types.FinancialModel, cut int64) map[string]types.Ch
 
 // applyConfirmedFacts resolves posted facts in instant order, maintaining the
 // observed balances that baselines and conditional amounts read afterward.
+//
+// This is a bounded reuse of the domain's canonical recorded-history
+// application, not a second ordering engine. Transaction instants and ties come
+// from the shared domain primitives (TransactionInstant and
+// CompareTransactionChronology); observations keep their sole ObservedAt key.
+// The pass is deliberately narrower than
+// domain.ApplyRecordedHistoryAt: it settles only posted facts, resolves their
+// amounts against contemporaneous evidence, and invalidates balances whose
+// amount or routing is unknown. The canonical application settles pending
+// authorizations as actuals and falls back to full amount resolution, which
+// would double-count a pending row superseded by its posted winner, erase the
+// available-balance hold evidence, and drop the category-based income gate.
+// Those are Safe Spending guarantees, so the fact gate stays here.
 func (st *cutState) applyConfirmedFacts() {
 	selectedIDs := effectiveAccounts(st.model, st.settings, st.latest)
 	for _, id := range selectedIDs {

@@ -93,13 +93,7 @@ var accountBalanceDefinition = NewReachedDateReader(
 	types.EvaluationTypeAccountBalance,
 	"Account balance",
 	ValidateAccountBalanceConfig,
-	func(config any) (any, error) {
-		parsed, err := ParseAccountBalanceConfig(config)
-		if err != nil {
-			return nil, err
-		}
-		return parsed, nil
-	},
+	typedConfigParser(ParseAccountBalanceConfig),
 	func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.AccountBalanceConfig)
 		result := EvaluateAccountBalanceTimeline(ctx.GetTimeline(), typed.AccountID, typed.Target)

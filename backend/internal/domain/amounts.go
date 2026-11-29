@@ -662,6 +662,9 @@ func ValidateAmountDescriptor(amount types.TransactionAmountResolution, referenc
 	sort.Strings(names)
 	for _, name := range names {
 		binding := amount.Inputs[name]
+		if err := binding.Validate(); err != nil {
+			return nil, amtErrf("Invalid amount input '%s': %v", name, err)
+		}
 		if binding.Source == "literal" {
 			value, ok := binding.Value.(float64)
 			if !ok || math.IsNaN(value) || math.IsInf(value, 0) {
@@ -705,6 +708,9 @@ func ResolveTransactionAmountDescriptor(amount types.TransactionAmountResolution
 	}
 	concreteInputs := make(map[string]float64, len(amount.Inputs))
 	for name, binding := range amount.Inputs {
+		if err := binding.Validate(); err != nil {
+			return 0, amtErrf("Invalid amount input '%s': %v", name, err)
+		}
 		var value float64
 		if binding.Source == "literal" {
 			literal, ok := binding.Value.(float64)

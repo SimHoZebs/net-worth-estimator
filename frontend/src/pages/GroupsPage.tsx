@@ -1,8 +1,17 @@
 import { Plus, Users } from "lucide-react";
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -18,7 +27,6 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@/components/ui/empty.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Field, FieldLabel } from "@/components/ui/field.tsx";
 import {
 	Item,
@@ -47,29 +55,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useBreadcrumbSlot } from "../workspace/breadcrumbSlot.tsx";
 import { notifyError, notifySuccess } from "../state/notifications.ts";
 import { SharedFeed } from "./groups/SharedFeed.tsx";
-
-function InlineError({
-	message,
-	action,
-	onAction,
-}: {
-	message: string | null;
-	action: string;
-	onAction: () => void;
-}) {
-	if (!message) return null;
-	return (
-		<Alert variant="destructive">
-			<AlertCircle size={16} aria-hidden="true" />
-			<AlertDescription>
-				{message}{" "}
-				<Button variant="link" onClick={onAction}>
-					{action}
-				</Button>
-			</AlertDescription>
-		</Alert>
-	);
-}
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 
 export function GroupsPage({
 	selectedGroupId,
@@ -87,6 +73,10 @@ export function GroupsPage({
 	const [code, setCode] = useState("");
 	const [creating, setCreating] = useState(false);
 	const [joining, setJoining] = useState(false);
+	const [deleteTarget, setDeleteTarget] = useState<{
+		id: string;
+		name: string;
+	} | null>(null);
 	const inviteCodeId = useId();
 	const groupNameId = useId();
 
@@ -162,9 +152,11 @@ export function GroupsPage({
 		}
 	}
 
-	async function onDelete(id: string) {
+	async function onDelete({ id }: { id: string; name: string }) {
+		if (deleteGroupMutation.isPending) return;
 		try {
 			await deleteGroupMutation.mutateAsync(id);
+			setDeleteTarget(null);
 			goToGroups();
 			notifySuccess("groups-notice", "Group deleted.");
 		} catch {
@@ -216,6 +208,37 @@ export function GroupsPage({
 		}
 	}
 
+	const deleting = deleteGroupMutation.isPending;
+	const deleteDialog = deleteTarget ? (
+		<AlertDialog
+			open
+			onOpenChange={(open) => {
+				if (!open && !deleting) setDeleteTarget(null);
+			}}
+		>
+			<AlertDialogContent aria-busy={deleting}>
+				<AlertDialogHeader>
+					<AlertDialogTitle>{`Delete ${deleteTarget.name}?`}</AlertDialogTitle>
+					<AlertDialogDescription>
+						This permanently deletes the group, its memberships, and invites.
+						Shared transactions already copied by members stay in their records.
+						This cannot be undone.
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel disabled={deleting}>Keep group</AlertDialogCancel>
+					<AlertDialogAction
+						variant="destructive"
+						disabled={deleting}
+						onClick={() => void onDelete(deleteTarget)}
+					>
+						{deleting ? "Deleting…" : "Delete group"}
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
+	) : null;
+
 	if (selected) {
 		const groupName = detail?.name ?? "Group";
 		const breadcrumb = (
@@ -246,10 +269,11 @@ export function GroupsPage({
 			<section aria-label="Group details" className="grid gap-6">
 				{breadcrumbSlot ? createPortal(breadcrumb, breadcrumbSlot) : null}
 				{detailError ? (
-					<InlineError
-						message={detailError}
-						action="Back to groups"
-						onAction={() => goToGroups()}
+					<RetryAlert
+						icon
+						message="Group could not be loaded."
+						retryLabel="Back to groups"
+						onRetry={() => goToGroups()}
 					/>
 				) : (
 					<>
@@ -319,13 +343,12 @@ export function GroupsPage({
 
 						{selected && <SharedFeed groupId={selected} />}
 
-						{canManageInvites && (
-							<InlineError
-								message={
-									invitesQuery.isError ? "Invites could not be loaded." : null
-								}
-								action="Retry invites"
-								onAction={() => void invitesQuery.refetch()}
+						{canManageInvites && invitesQuery.isError && (
+							<RetryAlert
+								icon
+								message="Invites could not be loaded."
+								retryLabel="Retry invites"
+								onRetry={() => void invitesQuery.refetch()}
 							/>
 						)}
 						{invites.length > 0 && (
@@ -366,7 +389,7 @@ export function GroupsPage({
 									<Button
 										variant="ghost"
 										size="sm"
-										onClick={() => void onDelete(detail.id)}
+										onClick={() => setDeleteTarget(detail)}
 									>
 										Delete group
 									</Button>
@@ -375,6 +398,7 @@ export function GroupsPage({
 						)}
 					</>
 				)}
+				{deleteDialog}
 			</section>
 		);
 	}
@@ -392,11 +416,13 @@ export function GroupsPage({
 				</Button>
 			</div>
 
-			<InlineError
-				message={groupsQuery.isError ? "Groups could not be loaded." : null}
-				action="Retry"
-				onAction={() => void groupsQuery.refetch()}
-			/>
+			{groupsQuery.isError && (
+				<RetryAlert
+					icon
+					message="Groups could not be loaded."
+					onRetry={() => void groupsQuery.refetch()}
+				/>
+			)}
 
 			<div className="grid gap-2">
 				{groups === null ? (
@@ -450,7 +476,7 @@ export function GroupsPage({
 										<Button
 											variant="ghost"
 											size="sm"
-											onClick={() => void onDelete(group.id)}
+											onClick={() => setDeleteTarget(group)}
 										>
 											Delete
 										</Button>
@@ -524,6 +550,7 @@ export function GroupsPage({
 					</DialogContent>
 				</Dialog>
 			)}
+			{deleteDialog}
 		</section>
 	);
 }

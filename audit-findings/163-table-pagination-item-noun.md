@@ -2,7 +2,7 @@
 id: 163
 title: Remove TablePagination's unused itemNoun prop
 scope: ui-ux
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Remove `itemNoun` and keep the component explicitly transaction-specific. Preser
 Cover zero, one, and multiple pages, boundary buttons, and screen-reader names. Run pagination tests and typecheck.
 
 References: `frontend/src/components/TablePagination.tsx:8-22,41-64`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

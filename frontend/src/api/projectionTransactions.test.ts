@@ -94,6 +94,21 @@ describe("projection transaction evidence", () => {
 		).toEqual([]);
 	});
 
+	it("does not invent a constraint label from rounded amounts", () => {
+		const transactions = projectionTransactions(
+			serverProjection([
+				event({
+					bindingConstraints: [],
+					fulfillment: { unfulfilledAmount: 0.5 },
+					realizedAmount: 199.5,
+				}),
+			]),
+			null,
+		);
+		expect(transactions[0]?.constraint).toBeNull();
+		expect(transactions[0]?.fulfillment?.unfulfilledAmount).toBe(0.5);
+	});
+
 	it("preserves same-day execution order and excludes historical events", () => {
 		const transactions = projectionTransactions(
 			serverProjection([

@@ -26,7 +26,7 @@ const categoryChunkSize = 200
 // it to resume after restart without a queue table.
 func (d *Database) ListCategoryUsers() ([]string, error) {
 	rows, err := d.db.Query(`SELECT DISTINCT p.user_id FROM transactions p
-		WHERE p.source != ? AND p.projection_slice_id IS NULL ORDER BY p.user_id`, store.SourceUser)
+		WHERE p.source != ? ORDER BY p.user_id`, store.SourceUser)
 	if err != nil {
 		return nil, fmt.Errorf("list category users: %w", err)
 	}
@@ -42,82 +42,12 @@ func (d *Database) ListCategoryUsers() ([]string, error) {
 	return users, rows.Err()
 }
 
-func categorySchemaReady(db queryer) (bool, error) {
-	args := make([]any, 0, len(categorySchemaTableNames)+len(categoryTriggerNames)+len(categorySchemaIndexNames))
-	for _, names := range [][]string{categorySchemaTableNames, categoryTriggerNames, categorySchemaIndexNames} {
-		for _, name := range names {
-			args = append(args, name)
-		}
-	}
-	placeholders := func(names []string) string {
-		values := make([]string, len(names))
-		for index := range names {
-			values[index] = "?"
-		}
-		return strings.Join(values, ",")
-	}
-	query := `SELECT COUNT(*) FROM sqlite_master WHERE
-		(type = 'table' AND name IN (` + placeholders(categorySchemaTableNames) + `)) OR
-		(type = 'trigger' AND name IN (` + placeholders(categoryTriggerNames) + `)) OR
-		(type = 'index' AND name IN (` + placeholders(categorySchemaIndexNames) + `))`
-	var count int
-	if err := db.QueryRow(query, args...).Scan(&count); err != nil {
-		return false, err
-	}
-	return count == len(args), nil
-}
-
-func ensureCategorySchema(tx *userTx) error {
-	ready, err := categorySchemaReady(tx.Tx)
-	if err != nil {
-		return err
-	}
-	if ready {
-		return nil
-	}
-	for _, ddl := range categorySchemaTableDDLs() {
-		if _, err := tx.Exec(ddl); err != nil {
-			return err
-		}
-	}
-	for _, ddl := range categorySchemaTriggerDDLs() {
-		if _, err := tx.Exec(ddl); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func ensureCategorySchemaDB(db *userDB) error {
-	ready, err := categorySchemaReady(db.DB)
-	if err != nil {
-		return err
-	}
-	if ready {
-		return nil
-	}
-	for _, ddl := range categorySchemaTableDDLs() {
-		if _, err := db.Exec(ddl); err != nil {
-			return err
-		}
-	}
-	for _, ddl := range categorySchemaTriggerDDLs() {
-		if _, err := db.Exec(ddl); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // LoadTransactionCategories returns assignments for the named transactions. Missing
 // rows mean uncategorized.
 func (s *sqliteStore) LoadTransactionCategories(transactionIDs []string) (map[string]types.TransactionCategory, error) {
 	out := map[string]types.TransactionCategory{}
 	if len(transactionIDs) == 0 {
 		return out, nil
-	}
-	if err := ensureCategorySchemaDB(s.db); err != nil {
-		return nil, fmt.Errorf("ensure transaction categories: %w", err)
 	}
 	for start := 0; start < len(transactionIDs); start += categoryChunkSize {
 		end := start + categoryChunkSize
@@ -167,12 +97,6 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 		category = &value
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if err := ensureCategorySchema(tx); err != nil {
-			return fmt.Errorf("ensure transaction categories: %w", err)
-		}
-		if err := ensureCategoryFeedbackSchema(tx); err != nil {
-			return fmt.Errorf("ensure category feedback: %w", err)
-		}
 		var present int
 		var name, direction string
 		if err := tx.QueryRow(`SELECT 1, name, CASE WHEN source_account_id IS NULL THEN 'in' ELSE 'out' END FROM transactions WHERE id = ? AND user_id = :user_id`, transactionID).Scan(&present, &name, &direction); err != nil {

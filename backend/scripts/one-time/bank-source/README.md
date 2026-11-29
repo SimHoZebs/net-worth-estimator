@@ -5,6 +5,11 @@ One-time operator script. It rewrites legacy `transactions.source` and
 spelling. The provider identity stays in `transaction_sync_keys` and the
 checkpoint `provider` column.
 
+The normal release path is the shared candidate-copy body
+`/app/migrate.sh`, which applies the same normalization inside its verified
+candidate. This standalone script is retained for explicit stopped-API
+recovery or rehearsal until migration retirement is approved.
+
 ## Maintenance window
 
 1. Stop every API writer, including the scheduler.

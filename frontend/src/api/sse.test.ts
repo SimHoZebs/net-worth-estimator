@@ -95,6 +95,48 @@ describe("incremental POST-SSE parser", () => {
 		expect(onResult).toHaveBeenCalledWith({ result: emptyNameResult });
 	});
 
+	it("normalizes nullable evaluation diagnostics and tables like deterministic results", async () => {
+		const onResult = vi.fn();
+		const nullableResult = {
+			...result,
+			evaluations: {
+				...result.evaluations,
+				netWorthThreshold: [
+					{
+						instanceId: "target",
+						name: "",
+						status: "satisfied",
+						deterministic: null,
+						probabilistic: {},
+						diagnostics: null,
+					},
+				],
+				cycleFulfillment: null,
+			},
+		};
+		const error = await parseSSE(
+			`event: result\ndata: ${JSON.stringify({ result: nullableResult })}\n\n`,
+			{ onResult },
+		);
+		expect(error).toBeNull();
+		expect(onResult).toHaveBeenCalledWith({
+			result: {
+				...nullableResult,
+				evaluations: {
+					financialIndependence: [],
+					netWorthThreshold: [
+						{
+							...nullableResult.evaluations.netWorthThreshold[0],
+							diagnostics: [],
+						},
+					],
+					accountBalance: [],
+					transactionFulfillment: [],
+				},
+			},
+		});
+	});
+
 	it.each([
 		["progress", { progress: { completedRuns: 2, totalRuns: 4 } }],
 		["progress", { progress: { ...progress, fraction: "0.5" } }],

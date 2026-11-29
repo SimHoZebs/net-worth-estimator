@@ -117,6 +117,18 @@ type Evaluator struct {
 	MeasureStochasticWork  func(accumulator Accumulator) *EvaluationWorkloadMeasurement
 }
 
+// typedConfigParser adapts a typed parse-and-validate function to the runtime's
+// generic config hook without duplicating the same forwarding closure per kind.
+func typedConfigParser[T any](parse func(any) (T, error)) func(any) (any, error) {
+	return func(config any) (any, error) {
+		parsed, err := parse(config)
+		if err != nil {
+			return nil, err
+		}
+		return parsed, nil
+	}
+}
+
 // Base returns the definition itself; model validation calls through this
 // seam so it never needs to know the concrete registration shape.
 func (e *Evaluator) Base() *Evaluator { return e }

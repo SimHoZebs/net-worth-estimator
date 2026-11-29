@@ -5,6 +5,10 @@ package types
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
+
+	"github.com/danielgtaylor/huma/v2"
 )
 
 // IsoDate is a "YYYY-MM-DD" UTC calendar date.
@@ -104,14 +108,14 @@ type Account struct {
 	Display    *AccountDisplay `json:"display,omitempty"`
 	ID         string          `json:"id"`
 	Name       string          `json:"name"`
-	Kind       AccountKind     `json:"kind"`
+	Kind       AccountKind     `json:"kind" enum:"cash,investment,debt,credit_card,property"`
 	MinBalance *float64        `json:"minBalance"` // nil = NoFloor sentinel on the wire
 	MaxBalance *float64        `json:"maxBalance"` // nil = NoCeiling sentinel on the wire
 	Color      *string         `json:"color"`
 	Enabled    bool            `json:"enabled"`
 	// DisplayBasis chooses the owner-facing current balance: available
 	// (default) or posted. It is owner config, never bank evidence.
-	DisplayBasis DisplayBasis `json:"displayBasis,omitempty"`
+	DisplayBasis DisplayBasis `json:"displayBasis,omitempty" enum:"available,posted"`
 	// StatementClosingDay is the authoritative day this card's statement
 	// closes, 1..31, independent of optional payment terms. Day 31 means the
 	// last day of a shorter month. It defaults to 19.
@@ -184,59 +188,186 @@ const (
 // (0=Sunday..6=Saturday) for weekly schedules only. MonthlyMode selects the
 // monthly interpretation for monthly schedules only.
 type Recurrence struct {
-	Unit        RecurrenceUnit `json:"unit"`
+	Unit        RecurrenceUnit `json:"unit" enum:"day,week,month,year"`
 	Interval    int            `json:"interval"`
 	Weekdays    []int          `json:"weekdays,omitempty"`
-	MonthlyMode string         `json:"monthlyMode,omitempty"`
+	MonthlyMode string         `json:"monthlyMode,omitempty" enum:"byDate,byNthWeekday"`
 }
 
-// AmountInputBinding is a literal value or provider binding for one input.
+// AmountInputSource is the discriminator of one amount input binding. Only
+// these two exact values are valid; a missing or unknown source is rejected at
+// every boundary instead of being silently treated as a provider.
+type AmountInputSource string
+
+const (
+	AmountInputSourceLiteral  AmountInputSource = "literal"
+	AmountInputSourceProvider AmountInputSource = "provider"
+)
+
+// AmountInputBinding is a discriminated union. A literal carries only
+// {source,value}; a provider carries only {source,provider,arguments}, where
+// arguments is always an object (possibly empty). Fields from the other
+// variant and unknown fields are rejected on unmarshalling.
 type AmountInputBinding struct {
-	Source    string         `json:"source"` // "literal" | "provider"
-	Value     JsonValue      `json:"value,omitempty"`
-	Provider  string         `json:"provider,omitempty"`
-	Arguments map[string]any `json:"arguments,omitempty"`
+	Source    AmountInputSource `json:"source"`
+	Value     JsonValue         `json:"value,omitempty"`
+	Provider  string            `json:"provider,omitempty"`
+	Arguments map[string]any    `json:"arguments,omitempty"`
 }
 
 func (b *AmountInputBinding) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Source    string          `json:"source"`
-		Value     json.RawMessage `json:"value"`
-		Provider  string          `json:"provider"`
-		Arguments map[string]any  `json:"arguments"`
-	}
+	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	b.Source = raw.Source
-	b.Provider = raw.Provider
-	b.Arguments = raw.Arguments
-	if len(raw.Value) > 0 && string(raw.Value) != "null" {
-		if err := json.Unmarshal(raw.Value, &b.Value); err != nil {
-			return err
+	for key := range raw {
+		switch key {
+		case "source", "value", "provider", "arguments":
+		default:
+			return fmt.Errorf("unknown amount input field %q", key)
 		}
 	}
+	sourceData, ok := raw["source"]
+	if !ok {
+		return fmt.Errorf("amount input requires a source")
+	}
+	var source AmountInputSource
+	if err := json.Unmarshal(sourceData, &source); err != nil {
+		return fmt.Errorf("amount input source must be a string: %w", err)
+	}
+	switch source {
+	case AmountInputSourceLiteral:
+		if _, ok := raw["provider"]; ok {
+			return fmt.Errorf("literal amount input cannot carry a provider")
+		}
+		if _, ok := raw["arguments"]; ok {
+			return fmt.Errorf("literal amount input cannot carry arguments")
+		}
+		valueData, ok := raw["value"]
+		if !ok {
+			return fmt.Errorf("literal amount input requires a value")
+		}
+		var value JsonValue
+		if err := json.Unmarshal(valueData, &value); err != nil {
+			return err
+		}
+		number, ok := value.(float64)
+		if !ok || math.IsNaN(number) || math.IsInf(number, 0) {
+			return fmt.Errorf("literal amount input must be a finite number")
+		}
+		b.Source, b.Value = source, value
+		b.Provider, b.Arguments = "", nil
+	case AmountInputSourceProvider:
+		if _, ok := raw["value"]; ok {
+			return fmt.Errorf("provider amount input cannot carry a value")
+		}
+		providerData, ok := raw["provider"]
+		if !ok {
+			return fmt.Errorf("provider amount input requires a provider")
+		}
+		var provider string
+		if err := json.Unmarshal(providerData, &provider); err != nil {
+			return fmt.Errorf("amount input provider must be a string: %w", err)
+		}
+		if provider == "" {
+			return fmt.Errorf("provider amount input requires a non-empty provider")
+		}
+		argumentsData, ok := raw["arguments"]
+		if !ok {
+			return fmt.Errorf("provider amount input requires arguments")
+		}
+		arguments := map[string]any{}
+		if err := json.Unmarshal(argumentsData, &arguments); err != nil {
+			return fmt.Errorf("amount input arguments must be an object: %w", err)
+		}
+		if arguments == nil {
+			return fmt.Errorf("amount input arguments must be an object")
+		}
+		b.Source, b.Provider, b.Arguments = source, provider, arguments
+		b.Value = nil
+	default:
+		return fmt.Errorf("unknown amount input source %q", source)
+	}
 	return nil
+}
+
+// Validate checks the same union rules for bindings built in Go rather than
+// decoded from JSON. It is used by descriptor validation and resolution so a
+// malformed binding cannot bypass the HTTP and import boundaries.
+func (b AmountInputBinding) Validate() error {
+	switch b.Source {
+	case AmountInputSourceLiteral:
+		if b.Provider != "" || b.Arguments != nil {
+			return fmt.Errorf("literal amount input cannot carry a provider or arguments")
+		}
+		value, ok := b.Value.(float64)
+		if !ok || math.IsNaN(value) || math.IsInf(value, 0) {
+			return fmt.Errorf("literal amount input must be a finite number")
+		}
+		return nil
+	case AmountInputSourceProvider:
+		if b.Value != nil {
+			return fmt.Errorf("provider amount input cannot carry a value")
+		}
+		if b.Provider == "" {
+			return fmt.Errorf("provider amount input requires a non-empty provider")
+		}
+		return nil
+	default:
+		return fmt.Errorf("unknown amount input source %q", b.Source)
+	}
+}
+
+// TransformSchema replaces the flat struct schema with the exact wire union,
+// so Huma validation and the generated OpenAPI models reject mixed or missing
+// variant fields at the same boundaries as UnmarshalJSON.
+func (AmountInputBinding) TransformSchema(_ huma.Registry, _ *huma.Schema) *huma.Schema {
+	literalSource := string(AmountInputSourceLiteral)
+	providerSource := string(AmountInputSourceProvider)
+	return &huma.Schema{
+		Description: "A literal number or a provider binding with arguments.",
+		OneOf: []*huma.Schema{
+			{
+				Type:                 huma.TypeObject,
+				Required:             []string{"source", "value"},
+				AdditionalProperties: false,
+				Properties: map[string]*huma.Schema{
+					"source": {Type: huma.TypeString, Enum: []any{literalSource}},
+					"value":  {Type: huma.TypeNumber},
+				},
+			},
+			{
+				Type:                 huma.TypeObject,
+				Required:             []string{"source", "provider", "arguments"},
+				AdditionalProperties: false,
+				Properties: map[string]*huma.Schema{
+					"source":    {Type: huma.TypeString, Enum: []any{providerSource}},
+					"provider":  {Type: huma.TypeString},
+					"arguments": {Type: huma.TypeObject, AdditionalProperties: &huma.Schema{}},
+				},
+			},
+		},
+	}
 }
 
 // MarshalJSON emits the exact discriminated-union shape: literal bindings
 // carry only {source,value}; provider bindings always carry arguments (even
 // empty), preserving the wire contract.
 func (b AmountInputBinding) MarshalJSON() ([]byte, error) {
-	if b.Source == "provider" {
+	if b.Source == AmountInputSourceProvider {
 		arguments := b.Arguments
 		if arguments == nil {
 			arguments = map[string]any{}
 		}
 		return json.Marshal(struct {
-			Source    string         `json:"source"`
-			Provider  string         `json:"provider"`
-			Arguments map[string]any `json:"arguments"`
+			Source    AmountInputSource `json:"source"`
+			Provider  string            `json:"provider"`
+			Arguments map[string]any    `json:"arguments"`
 		}{b.Source, b.Provider, arguments})
 	}
 	return json.Marshal(struct {
-		Source string    `json:"source"`
-		Value  JsonValue `json:"value"`
+		Source AmountInputSource `json:"source"`
+		Value  JsonValue         `json:"value"`
 	}{b.Source, b.Value})
 }
 
@@ -349,6 +480,10 @@ type PaymentTerms struct {
 	DueDay         int      `json:"dueDay"`
 }
 
+// ModelOverrides carries hypothetical additions, disables, and modified copies
+// on top of saved state. A modified row is represented as a disable plus an
+// addition with the same identity. The simulator overlays this set in a branch
+// without mutating saved rows. Promote applies it as sequential row writes.
 type ModelOverrides struct {
 	AddedAccounts          []Account     `json:"addedAccounts"`
 	AddedTransactions      []Transaction `json:"addedTransactions"`

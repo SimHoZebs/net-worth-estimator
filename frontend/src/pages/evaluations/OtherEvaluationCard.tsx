@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { OtherEvaluationCardProps } from "@/components/evaluationCard.ts";
 import { money, percent } from "@/domain/format.ts";
 import type { OtherEvaluation } from "@/domain/result.ts";
@@ -52,17 +52,21 @@ export function EvalValueBands({ item }: { item: OtherEvaluation }) {
  * Presentation-layer renderer registry: one card per server evaluation
  * type. Adding a type means adding an entry here, not another switch.
  */
+type EvaluationCardProps = OtherEvaluationCardProps & { children?: ReactNode };
+
 export const EVAL_CARD_REGISTRY: Record<
 	OtherEvaluation["type"],
-	ComponentType<OtherEvaluationCardProps>
+	ComponentType<EvaluationCardProps>
 > = {
 	transactionFulfillment: FundingGapsCard,
-	financialIndependence: (props: OtherEvaluationCardProps) => (
+	financialIndependence: (props: EvaluationCardProps) => (
 		<FinancialIndependenceCard
 			item={props.item}
 			pin={props.pin}
 			range={props.range?.financialIndependence?.[props.item.id] ?? null}
-		/>
+		>
+			{props.children}
+		</FinancialIndependenceCard>
 	),
 	cycleFulfillment: CycleFulfillmentCard,
 };
@@ -70,9 +74,8 @@ export const EVAL_CARD_REGISTRY: Record<
 export function OtherEvaluationCard(props: OtherEvaluationCardProps) {
 	const Card = EVAL_CARD_REGISTRY[props.item.type];
 	return (
-		<>
-			<Card {...props} />
+		<Card {...props}>
 			<EvalValueBands item={props.item} />
-		</>
+		</Card>
 	);
 }

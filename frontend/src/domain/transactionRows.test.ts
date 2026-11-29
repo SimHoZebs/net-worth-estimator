@@ -5,7 +5,6 @@ import {
 	transactionStartDateOf,
 	transactionToDisplay,
 } from "./transactionRows.ts";
-import { transactionSchema } from "./modelSchemas.ts";
 
 describe("transaction rows", () => {
 	it("reads literal and calculated amounts", () => {
@@ -137,6 +136,7 @@ describe("transaction rows", () => {
 			amountKnown: true,
 			fromId: null,
 			toId: "cash",
+			destinations: ["cash"],
 			kind: "transaction",
 			annualIncrease: 3,
 			postedDate: null,
@@ -266,7 +266,7 @@ describe("transaction rows", () => {
 		});
 	});
 
-	it("preserves read-only business logo metadata in the display schema", () => {
+	it("preserves read-only business logo metadata in the display row", () => {
 		const row = transactionToDisplay({
 			id: "spotify-1",
 			name: "Spotify",
@@ -285,7 +285,6 @@ describe("transaction rows", () => {
 			recognizedBusinessKey: "spotify",
 		});
 		expect(row.recognizedBusinessKey).toBe("spotify");
-		expect(transactionSchema.parse(row).recognizedBusinessKey).toBe("spotify");
 	});
 
 	it("reads the occurrence claim from its wire member", () => {
@@ -306,5 +305,24 @@ describe("transaction rows", () => {
 		} as never);
 		expect(row.claimScheduleId).toBe("housing");
 		expect(row.claimOccurrenceDate).toBe("2026-02-01");
+	});
+
+	it("carries every stored destination, not just the form draft", () => {
+		const row = transactionToDisplay({
+			id: "split",
+			name: "Split transfer",
+			sourceAccountId: "checking",
+			destinations: ["savings", "brokerage"],
+			amount: {
+				resolver: "expression",
+				config: { expression: "100" },
+				inputs: {},
+			},
+			startDate: "2026-02-01",
+			endDate: null,
+			enabled: true,
+		} as never);
+		expect(row.toId).toBe("savings");
+		expect(row.destinations).toEqual(["savings", "brokerage"]);
 	});
 });

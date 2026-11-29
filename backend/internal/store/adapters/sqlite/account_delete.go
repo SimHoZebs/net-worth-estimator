@@ -458,7 +458,7 @@ func evaluationDependsOnDeletion(evalType string, config any, plan accountDeleti
 		if err != nil {
 			return false, err
 		}
-		var parsed types.WhatIfConfig
+		var parsed types.ModelOverrides
 		if err := json.Unmarshal(raw, &parsed); err != nil {
 			return false, err
 		}

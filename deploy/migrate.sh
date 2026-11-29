@@ -18,8 +18,10 @@
 #   4. Frozen SQL provisions Analysis on that candidate when needed, and the
 #      promotion merchant-key column is added additively when absent.
 #   5. The standalone purchase tool converts retired purchase policies.
-#   6. The additive unified projection tables and columns are provisioned
-#      when absent; a partial group fails closed.
+#   6. The flat projection cache is provisioned when absent, or converted from
+#      the legacy slice-partitioned cache by the offline projection-cache-flat
+#      tool (one dirty flag, projection_results, projection_events, and Monte
+#      Carlo rows keyed by state and date); a partial group fails closed.
 #   7. The completed transaction-ID migration audit table is removed.
 #   8. The account_links institution column is provisioned when absent.
 #   9. The account_displays table is provisioned when absent.
@@ -36,6 +38,17 @@
 #      when persisted source facts carry pending=true and numeric postedTime=0.
 #      Legacy facts without both signals stay unknown and normally backfill zero.
 #      Existing satellite rows are verified and never rewritten.
+#  14. Legacy bank row sources normalize from simplefin to banksync while
+#      provider identity stays in sync keys and checkpoint.provider.
+#  15. The unread analysis_runs.input_json snapshot column is dropped.
+#  16. Retired Monte Carlo summary columns are dropped, retaining as_of_at
+#      and the P10-P90 bands.
+#  17. The category sidecars, their indexes, and the four invalidation triggers
+#      are provisioned when absent and verified to match the application schema
+#      exactly. Rows a legacy runtime already self-healed are kept unchanged.
+#  18. Gmail credentials and email receipts are provisioned when absent and
+#      verified to match the application schema exactly. Rows a legacy runtime
+#      already self-healed are kept unchanged.
 #      setupdb then validates the complete candidate without upgrades.
 # The verified candidate is then published over the original database with
 # SQLite's backup API. The original file is never mutated before publication:
@@ -59,6 +72,12 @@
 # disable. An absent database
 # file fails: provisioning fresh storage is `setupdb` and `api-boot.sh`, not
 # this hook.
+#
+# Friendships and the split/settlement tables are retired. On a current target
+# they are absent and stay absent; on an existing volume they and their audit
+# history are preserved byte-identical and never rewritten or required by this
+# body. A partial or incompatible category, Gmail, or email-receipt shape fails
+# closed before any backup is taken.
 #
 # The published `<database>.analysis-migration-pending` interlock from an
 # actual previous attempt is recognized fail-closed; this body never creates
@@ -110,6 +129,194 @@ check_posted_times() {
     WHERE source NOT IN ('user', 'model', '', 'projected') AND pending = 0 AND void = 0
       AND (posted_time IS NULL OR typeof(posted_time) != 'integer' OR posted_time <= 0);") || return 1
   test "$bad" = 0
+}
+
+legacy_bank_sources() {
+  sqlite3 -readonly "$1" "SELECT
+    (SELECT COUNT(*) FROM transactions WHERE source = 'simplefin') +
+    (SELECT COUNT(*) FROM checkpoints WHERE source = 'simplefin');"
+}
+
+analysis_input_json_count() {
+  sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('analysis_runs') WHERE name = 'input_json';"
+}
+
+monte_carlo_summary_count() {
+  sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics')
+    WHERE name IN ('sample_count','mean','median','std_dev','probability_below_zero');"
+}
+
+check_retired_columns_absent() {
+  test "$(legacy_bank_sources "$1")" = 0 || return 1
+  test "$(analysis_input_json_count "$1")" = 0 || return 1
+  test "$(monte_carlo_summary_count "$1")" = 0
+}
+
+# Exact ordered column list of one table. The SELECT probes used for the shared
+# base only prove that named columns exist; these checks also reject extra or
+# reordered columns, so a legacy half-shape never reaches the candidate.
+exact_columns() {
+  sqlite3 -readonly "$1" "SELECT group_concat(name, ',') FROM (SELECT name FROM pragma_table_info('$2') ORDER BY cid);"
+}
+
+# Shared shape check for the new mandatory tables. Absent is a supported legacy
+# source that the candidate provisions; present requires the exact column set,
+# primary key, foreign keys with cascade, and optional unique key. Anything
+# else fails closed before a backup is taken.
+#   $1 db, $2 table, $3 label, $4 exact columns,
+#   $5 PK columns ("rowid:<column>" for an INTEGER PRIMARY KEY alias, "-" skips),
+#   $6 FK count ("-" skips), $7 unique columns ("-" skips)
+strict_table_state() {
+  st_db=$1
+  st_table=$2
+  st_label=$3
+  st_columns=$4
+  st_pk=$5
+  st_fk=$6
+  st_unique=$7
+
+  # Report and return rather than exit: callers use this inside command
+  # substitutions, where exit would only end the subshell.
+  st_bad() { printf 'migrate: %s\n' "$1" >&2; return 1; }
+
+  st_count=$(sqlite3 -readonly "$st_db" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='$st_table';") \
+    || return 1
+  case "$st_count" in
+    0) echo absent; return 0 ;;
+    1) ;;
+    *) st_bad "Partial $st_label schema. Refusing automatic repair." || return 1 ;;
+  esac
+  st_actual=$(exact_columns "$st_db" "$st_table") || return 1
+  test "$st_actual" = "$st_columns" \
+    || { st_bad "Incompatible $st_label schema. Refusing automatic repair."; return 1; }
+
+  case "$st_pk" in
+    rowid:*)
+      st_pk_column=${st_pk#rowid:}
+      st_pk_ok=$(sqlite3 -readonly "$st_db" "SELECT count(*) FROM pragma_table_info('$st_table') WHERE pk = 1 AND name = '$st_pk_column';") \
+        || return 1
+      test "$st_pk_ok" = 1 \
+        || { st_bad "Incompatible $st_label key. Refusing automatic repair."; return 1; }
+      ;;
+    -) ;;
+    *)
+      st_pk_count=0
+      st_pk_conditions=""
+      for st_column in $st_pk; do
+        st_pk_count=$((st_pk_count + 1))
+        if [ "$st_pk_count" -gt 1 ]; then
+          st_pk_conditions="$st_pk_conditions AND "
+        fi
+        st_pk_conditions="$st_pk_conditions(SELECT name FROM pragma_index_info(i.name) WHERE seqno = $((st_pk_count - 1))) = '$st_column'"
+      done
+      st_pk_ok=$(sqlite3 -readonly "$st_db" "SELECT count(*) FROM pragma_index_list('$st_table') i WHERE i.origin = 'pk' AND (SELECT count(*) FROM pragma_index_info(i.name)) = $st_pk_count AND $st_pk_conditions;") \
+        || return 1
+      test "$st_pk_ok" = 1 \
+        || { st_bad "Incompatible $st_label key. Refusing automatic repair."; return 1; }
+      ;;
+  esac
+  if [ "$st_fk" != - ]; then
+    st_fk_count=$(sqlite3 -readonly "$st_db" "SELECT count(DISTINCT id) FROM pragma_foreign_key_list('$st_table');") \
+      || return 1
+    test "$st_fk_count" = "$st_fk" \
+      || { st_bad "Incompatible $st_label keys. Refusing automatic repair."; return 1; }
+    st_fk_bad=$(sqlite3 -readonly "$st_db" "SELECT count(*) FROM pragma_foreign_key_list('$st_table') WHERE on_delete != 'CASCADE';") \
+      || return 1
+    test "$st_fk_bad" = 0 \
+      || { st_bad "Incompatible $st_label keys. Refusing automatic repair."; return 1; }
+  fi
+  if [ "$st_unique" != - ]; then
+    st_unique_count=0
+    st_unique_conditions=""
+    for st_column in $st_unique; do
+      st_unique_count=$((st_unique_count + 1))
+      if [ "$st_unique_count" -gt 1 ]; then
+        st_unique_conditions="$st_unique_conditions AND "
+      fi
+      st_unique_conditions="$st_unique_conditions(SELECT name FROM pragma_index_info(i.name) WHERE seqno = $((st_unique_count - 1))) = '$st_column'"
+    done
+    st_unique_ok=$(sqlite3 -readonly "$st_db" "SELECT count(*) FROM pragma_index_list('$st_table') i WHERE i.origin = 'u' AND i.\"unique\" = 1 AND i.partial = 0 AND (SELECT count(*) FROM pragma_index_info(i.name)) = $st_unique_count AND $st_unique_conditions;") \
+      || return 1
+    test "$st_unique_ok" = 1 \
+      || { st_bad "Incompatible $st_label unique key. Refusing automatic repair."; return 1; }
+  fi
+  echo current
+}
+
+# Presence of one named index or trigger, optionally scoped to its table.
+schema_object_count() {
+  if [ $# -ge 3 ]; then
+    sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_master WHERE type = '$2' AND name = '$3' AND tbl_name = '$4';"
+  else
+    sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_master WHERE type = '$2' AND name = '$3';"
+  fi
+}
+
+# The category group is one unit: every table, index, and trigger is present,
+# or every one is absent. A source that already self-healed any part of it is a
+# full current shape for that part and the candidate fills in the rest.
+CATEGORY_TABLES="transaction_categories category_scan_progress category_evaluations category_feedback"
+CATEGORY_INDEXES="transactions_category_scan category_evaluations_retry category_feedback_user_txn"
+CATEGORY_TRIGGERS="category_evaluations_facts_insert category_evaluations_facts_update category_evaluations_facts_delete category_evaluations_transaction_update"
+
+check_category_tables() {
+  sqlite3 -readonly "$1" "SELECT transaction_categories.user_id, transaction_categories.transaction_id, transaction_categories.category, transaction_categories.source, transaction_categories.producer, transaction_categories.updated_at FROM transaction_categories LIMIT 0;
+    SELECT user_id, posted_time, transaction_id, updated_at FROM category_scan_progress LIMIT 0;
+    SELECT user_id, transaction_id, evidence_hash, classifier_version, outcome, attempts, next_attempt_at, problem_code, evaluated_at FROM category_evaluations LIMIT 0;
+    SELECT user_id, seq, transaction_id, action, category, name, direction, facts_json, created_at FROM category_feedback LIMIT 0;" || return 1
+  for name in $CATEGORY_TABLES; do
+    case "$(strict_table_state "$1" "$name" "$name" \
+      "$(case "$name" in
+          transaction_categories) printf 'user_id,transaction_id,category,source,producer,updated_at' ;;
+          category_scan_progress) printf 'user_id,posted_time,transaction_id,updated_at' ;;
+          category_evaluations) printf 'user_id,transaction_id,evidence_hash,classifier_version,outcome,attempts,next_attempt_at,problem_code,evaluated_at' ;;
+          category_feedback) printf 'user_id,seq,transaction_id,action,category,name,direction,facts_json,created_at' ;;
+        esac)" \
+      "$(case "$name" in
+          category_feedback) printf 'rowid:seq' ;;
+          category_scan_progress) printf 'user_id' ;;
+          *) printf 'user_id transaction_id' ;;
+        esac)" \
+      "$(case "$name" in category_scan_progress) printf 1 ;; *) printf 2 ;; esac)" -)" in
+      current) ;;
+      *) return 1 ;;
+    esac
+  done
+}
+
+check_category_objects() {
+  for name in $CATEGORY_INDEXES; do
+    case "$name" in
+      transactions_category_scan) table=transactions ;;
+      category_evaluations_retry) table=category_evaluations ;;
+      category_feedback_user_txn) table=category_feedback ;;
+    esac
+    test "$(schema_object_count "$1" index "$name" "$table")" = 1 || return 1
+  done
+  for name in $CATEGORY_TRIGGERS; do
+    case "$name" in
+      category_evaluations_transaction_update) table=transactions ;;
+      *) table=transaction_source_facts ;;
+    esac
+    test "$(schema_object_count "$1" trigger "$name" "$table")" = 1 || return 1
+    sql=$(sqlite3 -readonly "$1" "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = '$name';") || return 1
+    case "$sql" in
+      *category_evaluations*transaction_categories*) ;;
+      *) return 1 ;;
+    esac
+  done
+}
+
+check_gmail_schema() {
+  test "$(strict_table_state "$1" gmail_credentials gmail_credentials \
+    'user_id,id,refresh_token,access_token,access_expiry,email_address,scopes,connected_at,pending_state,pending_at,lookback_days,last_history_id,last_scan_at' \
+    'user_id id' 1 -)" = current
+}
+
+check_email_schema() {
+  test "$(strict_table_state "$1" email_receipts email_receipts \
+    'user_id,id,gmail_message_id,thread_id,from_address,subject,message_date,verdict,merchant,receipt_date,amount_text,amount_cents,currency,reference,confidence,diagnostics_json,producer,producer_version,status,correction_json,scanned_at' \
+    'user_id id' 1 'user_id gmail_message_id')" = current
 }
 
 # Freeze the supported shared base here, not in a backend migration chain.
@@ -224,11 +431,13 @@ analysis_count() {
   sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','analysis_transfer_links','analysis_transfer_link_members');"
 }
 
-# Sharing tracks provision-if-missing like friendships: absent is expected
-# on pre-sharing databases, present requires the exact current shape, and
-# anything partial fails closed. Mail credential and receipt-discovery
-# tables stay out: they self-heal at first use, so this body never touches
-# those working paths.
+# Sharing tracks are provision-if-missing. The split and settlement tables are
+# retired: a current target has none, an existing volume may still carry all
+# four, and both are accepted without rewriting the retired history. Any other
+# mixture fails closed before a backup is taken.
+CURRENT_SHARING_TABLES="sharing_grants sharing_copies inbox_share_state sharing_policies sharing_visibility sharing_audit sharing_requests"
+RETIRED_SPLIT_TABLES="splits split_allocations split_settlements split_settlement_requests"
+
 check_sharing() {
   sqlite3 -readonly "$1" '
     SELECT owner_user_id, transaction_id, audience_type, audience_id, intent, created_at FROM sharing_grants LIMIT 0;
@@ -237,21 +446,49 @@ check_sharing() {
     SELECT owner_user_id, group_id, enabled, account_ids_json, start_date, end_date, version, updated_at FROM sharing_policies LIMIT 0;
     SELECT owner_user_id, transaction_id, group_id, policy_version, updated_at FROM sharing_visibility LIMIT 0;
     SELECT id, owner_user_id, actor_user_id, kind, transaction_id, audience_type, audience_id, group_id, detail_json, created_at FROM sharing_audit LIMIT 0;
-    SELECT actor_user_id, request_id, action, owner_user_id, transaction_id, audience_type, audience_id, link_id, outcome_json, created_at FROM sharing_requests LIMIT 0;
-    SELECT split_id, version, source_owner_id, source_transaction_id, source_revision, initiator_id, currency, total_minor, status, created_at, updated_at FROM splits LIMIT 0;
-    SELECT split_id, version, position, participant_id, amount_minor, accepted, accepted_at FROM split_allocations LIMIT 0;
-    SELECT settlement_id, split_id, participant_id, amount_minor, linked_owner_id, linked_transaction_id, actor_id, request_id, created_at FROM split_settlements LIMIT 0;
-    SELECT actor_id, request_id, settlement_id, input_hash, created_at FROM split_settlement_requests LIMIT 0;' || return 1
+    SELECT actor_user_id, request_id, action, owner_user_id, transaction_id, audience_type, audience_id, link_id, outcome_json, created_at FROM sharing_requests LIMIT 0;' || return 1
 }
 
 sharing_count() {
-  sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('sharing_grants','sharing_copies','inbox_share_state','sharing_policies','sharing_visibility','sharing_audit','sharing_requests','splits','split_allocations','split_settlements','split_settlement_requests');"
+  current=$(sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('sharing_grants','sharing_copies','inbox_share_state','sharing_policies','sharing_visibility','sharing_audit','sharing_requests');") \
+    || fail "Cannot inspect sharing schema; refusing to guess."
+  retired=$(sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('splits','split_allocations','split_settlements','split_settlement_requests');") \
+    || fail "Cannot inspect retired split schema; refusing to guess."
+  case "$current:$retired" in
+    0:0) echo absent ;;
+    7:0|7:4)
+      check_sharing "$1" || fail "Incomplete sharing schema. Refusing automatic repair."
+      echo current ;;
+    *) fail "Partial sharing schema ($current:$retired). Refusing automatic repair." ;;
+  esac
 }
 
-# Unified projection is one additive schema group: twelve tables plus the
-# checkpoint provider and four transaction columns. Absent means provision on the
-# candidate; complete means verify; any mixture fails closed before a backup.
+# Projection cache has two supported shapes. Current is the flat,
+# revision-keyed cache: one dirty flag, projection_results, projection_events,
+# and Monte Carlo rows keyed by projection state and date. Legacy is the
+# slice-partitioned cache: dirty_from, projection_slices, projection_rows,
+# generated event columns on transactions, and Monte Carlo rows keyed by slice.
+# A fully absent group is provisioned flat on the candidate; any mixture of the
+# two shapes fails closed before a backup is taken.
+PROJECTION_SHARED_TABLES="provider_connections projection_states monte_carlo_statistics evaluation_outputs"
+PROJECTION_CURRENT_TABLES="projection_results projection_events"
+PROJECTION_LEGACY_TABLES="projection_slices projection_rows"
+
 check_projection() {
+  sqlite3 -readonly "$1" '
+    SELECT user_id, id, provider_key, status, sync_cursor, last_synced_at FROM provider_connections LIMIT 0;
+    SELECT user_id, id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json FROM projection_states LIMIT 0;
+    SELECT user_id, projection_state_id, revision, payload FROM projection_results LIMIT 0;
+    SELECT user_id, projection_state_id, revision, date, sequence, event_json FROM projection_events LIMIT 0;
+    SELECT user_id, projection_state_id, account_id, as_of_at, p10, p25, p50, p75, p90 FROM monte_carlo_statistics LIMIT 0;
+    SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, deterministic_json, probabilistic_json FROM evaluation_outputs LIMIT 0;' || return 1
+  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('checkpoints') WHERE name='provider';")" = 1 || return 1
+  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');")" = 0 || return 1
+  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('projection_states') WHERE name='dirty_from';")" = 0 || return 1
+  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='projection_slice_id';")" = 0
+}
+
+check_legacy_projection() {
   sqlite3 -readonly "$1" '
     SELECT user_id, id, provider_key, status, sync_cursor, last_synced_at FROM provider_connections LIMIT 0;
     SELECT user_id, id, scope_id, revision, published_revision, dirty_from, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json FROM projection_states LIMIT 0;
@@ -260,25 +497,41 @@ check_projection() {
     SELECT user_id, id, projection_slice_id, account_id, as_of_at, p10, p25, p50, p75, p90 FROM monte_carlo_statistics LIMIT 0;
     SELECT user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, deterministic_json, probabilistic_json FROM evaluation_outputs LIMIT 0;' || return 1
   test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('checkpoints') WHERE name='provider';")" = 1 || return 1
-  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');")" = 4
+  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');")" = 4 || return 1
+  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('projection_states') WHERE name='dirty';")" = 0 || return 1
+  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='projection_state_id';")" = 0
 }
 
-projection_count() {
-  sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('provider_connections','projection_states','projection_slices','projection_rows','monte_carlo_statistics','evaluation_outputs');"
+projection_table_count() {
+  sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ($2);"
 }
 
 projection_state() {
-  tables=$(projection_count "$1") || fail "Cannot inspect unified projection tables; refusing to guess."
+  shared=$(projection_table_count "$1" "'provider_connections','projection_states','monte_carlo_statistics','evaluation_outputs'") \
+    || fail "Cannot inspect unified projection tables; refusing to guess."
+  current_tables=$(projection_table_count "$1" "'projection_results','projection_events'") \
+    || fail "Cannot inspect flat projection tables; refusing to guess."
+  legacy_tables=$(projection_table_count "$1" "'projection_slices','projection_rows'") \
+    || fail "Cannot inspect slice projection tables; refusing to guess."
   provider=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('checkpoints') WHERE name='provider';") \
     || fail "Cannot inspect checkpoint provider column; refusing to guess."
-  transaction_cols=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');") \
+  generated=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');") \
     || fail "Cannot inspect transaction projection columns; refusing to guess."
-  case "$tables:$provider:$transaction_cols" in
-    0:0:0) echo 0 ;;
-    6:1:4)
-      check_projection "$1" || fail "Incomplete unified projection schema. Refusing automatic repair."
+  dirty_from=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('projection_states') WHERE name='dirty_from';") \
+    || fail "Cannot inspect projection state dirty column; refusing to guess."
+  dirty=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('projection_states') WHERE name='dirty';") \
+    || fail "Cannot inspect projection state dirty column; refusing to guess."
+  mc_slice=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='projection_slice_id';") \
+    || fail "Cannot inspect Monte Carlo key; refusing to guess."
+  mc_state=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='projection_state_id';") \
+    || fail "Cannot inspect Monte Carlo key; refusing to guess."
+  case "$shared:$current_tables:$legacy_tables:$provider:$generated:$dirty_from:$dirty:$mc_slice:$mc_state" in
+    0:0:0:0:0:0:0:0:0) echo 0 ;;
+    4:2:0:1:0:0:1:0:1)
+      check_projection "$1" || fail "Incomplete flat projection schema. Refusing automatic repair."
       echo 1 ;;
-    5:1:4)
+    4:0:2:1:4:1:0:1:0)
+      check_legacy_projection "$1" || fail "Incomplete legacy projection schema. Refusing automatic repair."
       echo 2 ;;
     *) fail "Partial unified projection schema. Refusing automatic repair." ;;
   esac
@@ -342,18 +595,10 @@ sidecar_state() {
   echo "$sidecar_present"
 }
 
-# Friendships are provision-if-missing like the Analysis schema: absent is
-# expected on pre-friend databases, present requires the exact accepted-edge
-# shape, and anything partial fails closed.
-friendships_state() {
-  sidecar_state "$1" friendships friendships 0 1 \
-    'user_id, friend_user_id, display_name, created_at' - - -
-}
-
-# Account displays are provision-if-missing like friendships: absent is
-# expected on pre-display databases, present requires the exact current
-# shape, and anything partial fails closed. Existing loan relationships are
-# never inferred here; operators link them explicitly with upgrade.py.
+# Account displays are provision-if-missing like the other current sidecars.
+# Absent is expected on pre-display databases; present requires the exact
+# current shape, and anything partial fails closed. Existing loan relationships
+# are never inferred here; operators link them explicitly with upgrade.py.
 account_displays_state() {
   state=$(sidecar_state "$1" account_displays 'account displays' 0 1 \
     'user_id, account_id, display_json' - 'user_id account_id' 3) || return 1
@@ -573,6 +818,11 @@ bad_posted=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM transactions
       OR (posted_time <= 0 AND (transaction_time IS NULL OR typeof(transaction_time) != 'integer' OR transaction_time <= 0)));") \
   || fail "Cannot validate bank posted instants; refusing to guess."
 test "$bad_posted" = 0 || fail "$bad_posted settled bank rows lack a usable posted instant; refusing to invent event times."
+legacy_bank=$(legacy_bank_sources "$db") || fail "Cannot inspect legacy bank sources; refusing to guess."
+analysis_input_json=$(analysis_input_json_count "$db") || fail "Cannot inspect analysis_runs.input_json; refusing to guess."
+mc_summary=$(monte_carlo_summary_count "$db") || fail "Cannot inspect Monte Carlo summary columns; refusing to guess."
+case "$analysis_input_json" in 0|1) ;; *) fail "Partial analysis_runs.input_json shape; refusing to guess." ;; esac
+case "$mc_summary" in 0|5) ;; *) fail "Partial retired Monte Carlo summary column group; refusing to guess." ;; esac
 purchases=$(sqlite3 -readonly "$db" "SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('purchase_policies','planned_purchases') ORDER BY name);")
 case "$purchases" in
   purchase_policies)
@@ -587,7 +837,6 @@ case "$analysis" in
   0|5|6|8) ;;
   *) fail "Partial Analysis schema. Refusing automatic repair." ;;
 esac
-friendships=$(friendships_state "$db") || fail "Cannot inspect friendships schema; refusing to guess."
 displays=$(account_displays_state "$db") || fail "Cannot inspect account displays schema; refusing to guess."
 if [ "$displays" = 1 ]; then
   undisplayed=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM accounts a WHERE NOT EXISTS (SELECT 1 FROM account_displays d WHERE d.user_id = a.user_id AND d.account_id = a.id) AND NOT EXISTS (SELECT 1 FROM account_displays d, json_each(d.display_json, '\$.components') WHERE d.user_id = a.user_id AND (json_each.value ->> 'accountId') = a.id);") \
@@ -609,13 +858,6 @@ if [ "$analysis" = 8 ]; then
   check_transfer_links "$db" || fail "Incomplete transfer-link schema. Refusing automatic repair."
 fi
 sharing=$(sharing_count "$db") || fail "Cannot inspect sharing schema; refusing to guess."
-case "$sharing" in
-  0|11) ;;
-  *) fail "Partial sharing schema. Refusing automatic repair." ;;
-esac
-if [ "$sharing" = 11 ]; then
-  check_sharing "$db" || fail "Incomplete sharing schema. Refusing automatic repair."
-fi
 projection=$(projection_state "$db") || fail "Cannot inspect unified projection schema; refusing to guess."
 transaction_audit=$(sqlite3 -readonly "$db" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='transaction_id_migrations';") \
   || fail "Cannot inspect transaction-ID audit table."
@@ -667,6 +909,75 @@ else
   test "$bad" = 0 || fail "$bad checkpoint rows have invalid observed_at; refusing to report verified."
 fi
 
+# Category, Gmail, and email-receipt objects became mandatory when setup began
+# to validate the complete current schema. Each object is independent: an
+# absent source is provisioned on the candidate, a current source is verified
+# and preserved, and any other shape already failed inside strict_table_state.
+category_missing=0
+provisioned_tables=""
+for table in $CATEGORY_TABLES; do
+  table_state=$(strict_table_state "$db" "$table" "$table" \
+    "$(case "$table" in
+        transaction_categories) printf 'user_id,transaction_id,category,source,producer,updated_at' ;;
+        category_scan_progress) printf 'user_id,posted_time,transaction_id,updated_at' ;;
+        category_evaluations) printf 'user_id,transaction_id,evidence_hash,classifier_version,outcome,attempts,next_attempt_at,problem_code,evaluated_at' ;;
+        category_feedback) printf 'user_id,seq,transaction_id,action,category,name,direction,facts_json,created_at' ;;
+      esac)" \
+    "$(case "$table" in
+        category_feedback) printf 'rowid:seq' ;;
+        category_scan_progress) printf 'user_id' ;;
+        *) printf 'user_id transaction_id' ;;
+      esac)" \
+    "$(case "$table" in category_scan_progress) printf 1 ;; *) printf 2 ;; esac)" -) \
+    || fail "Cannot inspect $table schema; refusing to guess."
+  case "$table_state" in
+    absent)
+      category_missing=$((category_missing + 1))
+      provisioned_tables="$provisioned_tables $table" ;;
+    current) ;;
+    *) fail "Unsupported $table schema; refusing to guess." ;;
+  esac
+done
+category_objects=current
+for name in $CATEGORY_INDEXES; do
+  case "$name" in
+    transactions_category_scan) table=transactions ;;
+    category_evaluations_retry) table=category_evaluations ;;
+    category_feedback_user_txn) table=category_feedback ;;
+  esac
+  count=$(schema_object_count "$db" index "$name" "$table") || fail "Cannot inspect $name index; refusing to guess."
+  case "$count" in
+    0) category_objects=absent ;;
+    1) ;;
+    *) fail "Partial $name index shape. Refusing automatic repair." ;;
+  esac
+done
+for name in $CATEGORY_TRIGGERS; do
+  case "$name" in
+    category_evaluations_transaction_update) table=transactions ;;
+    *) table=transaction_source_facts ;;
+  esac
+  count=$(schema_object_count "$db" trigger "$name" "$table") || fail "Cannot inspect $name trigger; refusing to guess."
+  case "$count" in
+    0) category_objects=absent ;;
+    1)
+      sql=$(sqlite3 -readonly "$db" "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = '$name';") \
+        || fail "Cannot inspect $name trigger; refusing to guess."
+      case "$sql" in
+        *category_evaluations*transaction_categories*) ;;
+        *) fail "Incompatible $name trigger. Refusing automatic repair." ;;
+      esac
+      ;;
+    *) fail "Partial $name trigger shape. Refusing automatic repair." ;;
+  esac
+done
+gmail_state=$(strict_table_state "$db" gmail_credentials gmail_credentials \
+  'user_id,id,refresh_token,access_token,access_expiry,email_address,scopes,connected_at,pending_state,pending_at,lookback_days,last_history_id,last_scan_at' \
+  'user_id id' 1 -) || fail "Cannot inspect Gmail credential schema; refusing to guess."
+email_state=$(strict_table_state "$db" email_receipts email_receipts \
+  'user_id,id,gmail_message_id,thread_id,from_address,subject,message_date,verdict,merchant,receipt_date,amount_text,amount_cents,currency,reference,confidence,diagnostics_json,producer,producer_version,status,correction_json,scanned_at' \
+  'user_id id' 1 'user_id gmail_message_id') || fail "Cannot inspect email receipt schema; refusing to guess."
+
 # A complete target repeats read-only checks only: no backup, no writes,
 # and post-upgrade owner disables of settled bank rows stay exactly as-is.
 # A schema-complete target may still hold repairable posted times or historical
@@ -678,7 +989,7 @@ fi
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
 # candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$friendships" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = current ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$sharing" = 11 ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ]; then
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = current ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ]; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -721,6 +1032,73 @@ printf '%s\n' "$sha" > "$backup/sha256sum.txt"
 info "Backup ready at $backup ($sha)"
 candidate="$backup/candidate.db"
 cp "$before" "$candidate" || fail "Cannot stage the migration candidate."
+
+# Flatten the slice-partitioned projection cache on the candidate. The offline
+# tool rebuilds projection_states with a coarse dirty flag, provisions the flat
+# results/events tables, removes the slice tables and generated event columns,
+# and discards derived cache rows. Canonical financial rows are copied
+# byte-identically. This runs before every step that opens the database with
+# current-schema validation, so a converted candidate is the first one those
+# steps see. A failure leaves the original byte-identical with the backup.
+if [ "$projection" = 2 ]; then
+  if ! projection-cache-flat --db "$candidate" > "$backup/projection-flat.log" 2>&1; then
+    printf 'migrate: projection cache flatten failed: %s\n' "$(cat "$backup/projection-flat.log")" >&2
+    fail "Candidate projection cache flatten failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+  fi
+  info "$(cat "$backup/projection-flat.log")"
+  check_projection "$candidate" || fail "Candidate flat projection schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
+  # Verify canonical transactions against the backup before any later step
+  # intentionally normalizes bank sources or repairs posted instants.
+  canonical_before="user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void"
+  projection_canonical_changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+    SELECT (SELECT count(*) FROM main.transactions) != (SELECT count(*) FROM before.transactions WHERE projection_slice_id IS NULL)
+      OR EXISTS(SELECT $canonical_before FROM main.transactions EXCEPT SELECT $canonical_before FROM before.transactions WHERE projection_slice_id IS NULL)
+      OR EXISTS(SELECT $canonical_before FROM before.transactions WHERE projection_slice_id IS NULL EXCEPT SELECT $canonical_before FROM main.transactions);") \
+    || fail "Cannot verify canonical transactions after projection flatten. Original unchanged; backup retained at $backup."
+  test "$projection_canonical_changed" = 0 \
+    || fail "Candidate projection flatten changed canonical transactions. Original unchanged; backup retained at $backup. Keep the API stopped."
+  test "$(sqlite3 -readonly "$candidate" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('projection_slices','projection_rows');")" = 0 \
+    || fail "Candidate still carries retired projection slice tables. Original unchanged; backup retained at $backup."
+  check_integrity "$candidate" || fail "Candidate integrity check failed after projection flatten. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+
+# Normalize bank provenance on the candidate only. Provider identity remains in
+# transaction_sync_keys, account_links, and checkpoints.provider.
+if [ "$legacy_bank" != 0 ]; then
+  if ! sqlite3 "$candidate" > "$backup/bank-source.log" 2>&1 <<'SQL'
+.bail on
+BEGIN IMMEDIATE;
+UPDATE transactions SET source = 'banksync' WHERE source = 'simplefin';
+UPDATE checkpoints SET source = 'banksync' WHERE source = 'simplefin';
+COMMIT;
+SQL
+  then
+    printf 'migrate: bank source normalization failed: %s\n' "$(cat "$backup/bank-source.log")" >&2
+    fail "Candidate bank source normalization failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+  fi
+  info "Normalized $legacy_bank legacy bank source value(s) to banksync on the candidate."
+fi
+
+# The Analysis claim path reloads its input snapshot at claim time. Discard the
+# unread stored copy only on the candidate; retained run rows are verified below.
+if [ "$analysis_input_json" = 1 ]; then
+  if ! sqlite3 "$candidate" "ALTER TABLE analysis_runs DROP COLUMN input_json;" > "$backup/analysis-input-json.log" 2>&1; then
+    printf 'migrate: analysis input snapshot drop failed: %s\n' "$(cat "$backup/analysis-input-json.log")" >&2
+    fail "Candidate analysis_runs.input_json drop failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+  fi
+fi
+
+# Retain only the observation instant and P10-P90 bands. Each drop is isolated
+# so a failure identifies the exact unsupported dependency on retired output.
+if [ "$mc_summary" = 5 ]; then
+  for column in sample_count mean median std_dev probability_below_zero; do
+    if ! sqlite3 "$candidate" "ALTER TABLE monte_carlo_statistics DROP COLUMN $column;" > "$backup/mc-summary-$column.log" 2>&1; then
+      printf 'migrate: Monte Carlo summary drop failed for %s: %s\n' "$column" "$(cat "$backup/mc-summary-$column.log")" >&2
+      fail "Candidate Monte Carlo summary drop failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+    fi
+  done
+fi
+check_retired_columns_absent "$candidate" || fail "Candidate retired-column cleanup is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
 
 # Split pre-split transactions into fact plus sim/claim satellites before any
 # checkpoint, Analysis, or purchase work. The tool is idempotent on an
@@ -950,25 +1328,140 @@ DDL
   fi
 fi
 
-# Provision the accepted-friendships table on pre-friend candidates. The
-# DDL mirrors the application schema exactly; rows are never touched, so
-# preexisting friendships verify byte-identical below.
-if [ "$friendships" = 0 ]; then
-  friendships_sql="$backup/friendships.sql"
-  cat > "$friendships_sql" <<'DDL'
-CREATE TABLE IF NOT EXISTS friendships (
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  friend_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  display_name TEXT NOT NULL DEFAULT '',
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY(user_id, friend_user_id)
+# Provision the newly mandatory category, Gmail, and email-receipt objects on
+# the candidate only, after Analysis created transaction_source_facts for the
+# invalidation triggers to target. CREATE TABLE IF NOT EXISTS is used throughout
+# so rows a legacy runtime already self-healed are never rewritten; each table
+# and each index or trigger is created only when absent. The frozen DDL mirrors
+# backend/internal/store/adapters/sqlite exactly. Every object is then checked
+# against the same strict shape used by the source preflight before anything
+# else touches the candidate.
+if [ "$category_missing" != 0 ] || [ "$category_objects" != current ] || [ "$gmail_state" = absent ] || [ "$email_state" = absent ]; then
+  current_sql="$backup/current-schema.sql"
+  cat > "$current_sql" <<'DDL'
+.bail on
+CREATE TABLE IF NOT EXISTS transaction_categories (
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	transaction_id TEXT NOT NULL,
+	category TEXT NOT NULL,
+	source TEXT NOT NULL CHECK(source IN ('bank', 'inferred', 'user')),
+	producer TEXT NOT NULL DEFAULT '',
+	updated_at INTEGER NOT NULL,
+	PRIMARY KEY (user_id, transaction_id),
+	FOREIGN KEY(user_id, transaction_id) REFERENCES transactions(user_id, id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS friendships_account ON friendships(friend_user_id, user_id);
+CREATE TABLE IF NOT EXISTS category_scan_progress (
+	user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	posted_time INTEGER NOT NULL,
+	transaction_id TEXT NOT NULL,
+	updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS category_evaluations (
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	transaction_id TEXT NOT NULL,
+	evidence_hash TEXT NOT NULL,
+	classifier_version TEXT NOT NULL,
+	outcome TEXT NOT NULL CHECK(outcome IN ('assigned', 'evaluated', 'deferred')),
+	attempts INTEGER NOT NULL CHECK(attempts >= 1),
+	next_attempt_at INTEGER NOT NULL DEFAULT 0,
+	problem_code TEXT NOT NULL DEFAULT '',
+	evaluated_at INTEGER NOT NULL,
+	PRIMARY KEY (user_id, transaction_id),
+	FOREIGN KEY(user_id, transaction_id) REFERENCES transactions(user_id, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS category_evaluations_retry ON category_evaluations(user_id, outcome, next_attempt_at);
+CREATE INDEX IF NOT EXISTS transactions_category_scan ON transactions(user_id, posted_time, id);
+CREATE TABLE IF NOT EXISTS category_feedback (
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	seq INTEGER PRIMARY KEY AUTOINCREMENT,
+	transaction_id TEXT NOT NULL,
+	action TEXT NOT NULL CHECK(action IN ('assign', 'clear')),
+	category TEXT,
+	name TEXT NOT NULL DEFAULT '',
+	direction TEXT NOT NULL DEFAULT '',
+	facts_json TEXT,
+	created_at INTEGER NOT NULL,
+	FOREIGN KEY(user_id, transaction_id) REFERENCES transactions(user_id, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS category_feedback_user_txn ON category_feedback(user_id, transaction_id, seq);
+CREATE TRIGGER IF NOT EXISTS category_evaluations_facts_insert
+	AFTER INSERT ON transaction_source_facts
+	BEGIN
+		DELETE FROM category_evaluations WHERE user_id = NEW.user_id AND transaction_id = NEW.transaction_id;
+		DELETE FROM transaction_categories WHERE user_id = NEW.user_id AND transaction_id = NEW.transaction_id AND source = 'inferred';
+	END;
+CREATE TRIGGER IF NOT EXISTS category_evaluations_facts_update
+	AFTER UPDATE OF facts_json ON transaction_source_facts
+	WHEN OLD.facts_json IS NOT NEW.facts_json
+	BEGIN
+		DELETE FROM category_evaluations WHERE user_id = OLD.user_id AND transaction_id = OLD.transaction_id;
+		DELETE FROM transaction_categories WHERE user_id = OLD.user_id AND transaction_id = OLD.transaction_id AND source = 'inferred';
+	END;
+CREATE TRIGGER IF NOT EXISTS category_evaluations_facts_delete
+	AFTER DELETE ON transaction_source_facts
+	BEGIN
+		DELETE FROM category_evaluations WHERE user_id = OLD.user_id AND transaction_id = OLD.transaction_id;
+		DELETE FROM transaction_categories WHERE user_id = OLD.user_id AND transaction_id = OLD.transaction_id AND source = 'inferred';
+	END;
+CREATE TRIGGER IF NOT EXISTS category_evaluations_transaction_update
+	AFTER UPDATE OF name, source, source_account_id ON transactions
+	WHEN OLD.name IS NOT NEW.name OR OLD.source IS NOT NEW.source OR OLD.source_account_id IS NOT NEW.source_account_id
+	BEGIN
+		DELETE FROM category_evaluations WHERE user_id = OLD.user_id AND transaction_id = OLD.id;
+		DELETE FROM transaction_categories WHERE user_id = OLD.user_id AND transaction_id = OLD.id AND source = 'inferred';
+	END;
+CREATE TABLE IF NOT EXISTS gmail_credentials (
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	id INTEGER NOT NULL CHECK (id = 1),
+	refresh_token TEXT NOT NULL DEFAULT '',
+	access_token TEXT NOT NULL DEFAULT '',
+	access_expiry INTEGER NOT NULL DEFAULT 0,
+	email_address TEXT NOT NULL DEFAULT '',
+	scopes TEXT NOT NULL DEFAULT '',
+	connected_at TEXT NOT NULL DEFAULT '',
+	pending_state TEXT NOT NULL DEFAULT '',
+	pending_at INTEGER NOT NULL DEFAULT 0,
+	lookback_days INTEGER NOT NULL DEFAULT 90,
+	last_history_id TEXT NOT NULL DEFAULT '',
+	last_scan_at TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY(user_id, id)
+);
+CREATE TABLE IF NOT EXISTS email_receipts (
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	id TEXT NOT NULL,
+	gmail_message_id TEXT NOT NULL,
+	thread_id TEXT NOT NULL DEFAULT '',
+	from_address TEXT NOT NULL DEFAULT '',
+	subject TEXT NOT NULL DEFAULT '',
+	message_date TEXT NOT NULL DEFAULT '',
+	verdict TEXT NOT NULL,
+	merchant TEXT NOT NULL DEFAULT '',
+	receipt_date TEXT NOT NULL DEFAULT '',
+	amount_text TEXT NOT NULL DEFAULT '',
+	amount_cents INTEGER,
+	currency TEXT NOT NULL DEFAULT '',
+	reference TEXT NOT NULL DEFAULT '',
+	confidence REAL,
+	diagnostics_json TEXT NOT NULL DEFAULT '[]',
+	producer TEXT NOT NULL DEFAULT '',
+	producer_version TEXT NOT NULL DEFAULT '',
+	status TEXT NOT NULL,
+	correction_json TEXT NOT NULL DEFAULT '',
+	scanned_at TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY(user_id, id),
+	UNIQUE(user_id, gmail_message_id)
+);
 DDL
-  if ! sqlite3 "$candidate" < "$friendships_sql" > "$backup/friendships.log" 2>&1; then
-    fail "Candidate friendships upgrade failed. Original unchanged; backup retained at $backup."
+  if ! sqlite3 "$candidate" < "$current_sql" > "$backup/current-schema.log" 2>&1; then
+    printf 'migrate: current schema provisioning failed: %s\n' "$(cat "$backup/current-schema.log")" >&2
+    fail "Candidate current schema provisioning failed. Original unchanged; backup retained at $backup. Keep the API stopped."
   fi
+  info "Provisioned category, Gmail credential, and email receipt schema on the candidate."
 fi
+check_category_tables "$candidate" || fail "Candidate category schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
+check_category_objects "$candidate" || fail "Candidate category indexes or triggers are incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
+check_gmail_schema "$candidate" || fail "Candidate Gmail credential schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
+check_email_schema "$candidate" || fail "Candidate email receipt schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
 
 # Provision the account displays table on pre-display candidates, then
 # backfill stored 1:1 passthrough displays for accounts that lack visible
@@ -1131,10 +1624,12 @@ DDL
 fi
 card_statements_state "$candidate" || fail "Candidate card statement schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
 
-# Provision the sharing tracks on pre-sharing candidates. The DDL mirrors
-# the application schema exactly; rows are never touched, so preexisting
-# sharing rows verify byte-identical below.
-if [ "$sharing" = 0 ]; then
+# Provision the current sharing tracks on pre-sharing candidates. The DDL
+# mirrors the application schema exactly; rows are never touched, so preexisting
+# sharing rows verify byte-identical below. Retired split and settlement tables
+# are intentionally absent from this DDL: a legacy volume that still carries
+# them keeps its history untouched.
+if [ "$sharing" = absent ]; then
   sharing_sql="$backup/sharing.sql"
   cat > "$sharing_sql" <<'DDL'
 CREATE TABLE IF NOT EXISTS sharing_grants (
@@ -1223,55 +1718,6 @@ CREATE TABLE IF NOT EXISTS sharing_requests (
   outcome_json TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (actor_user_id, request_id)
-);
-CREATE TABLE IF NOT EXISTS splits (
-  split_id TEXT NOT NULL,
-  version INTEGER NOT NULL CHECK (version >= 1),
-  source_owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  source_transaction_id TEXT NOT NULL,
-  source_revision TEXT NOT NULL DEFAULT '',
-  initiator_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  currency TEXT NOT NULL,
-  total_minor INTEGER NOT NULL CHECK (total_minor >= 0),
-  status TEXT NOT NULL CHECK (status IN ('proposed', 'accepted')),
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  PRIMARY KEY (split_id, version)
-);
-CREATE INDEX IF NOT EXISTS splits_source ON splits(source_owner_id, source_transaction_id);
-CREATE TABLE IF NOT EXISTS split_allocations (
-  split_id TEXT NOT NULL,
-  version INTEGER NOT NULL,
-  position INTEGER NOT NULL,
-  participant_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
-  accepted INTEGER NOT NULL DEFAULT 0 CHECK (accepted IN (0, 1)),
-  accepted_at INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (split_id, version, participant_id),
-  FOREIGN KEY (split_id, version) REFERENCES splits(split_id, version) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS split_allocations_participant ON split_allocations(participant_id);
-CREATE TABLE IF NOT EXISTS split_settlements (
-  settlement_id TEXT PRIMARY KEY,
-  split_id TEXT NOT NULL,
-  participant_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
-  linked_owner_id TEXT REFERENCES users(id),
-  linked_transaction_id TEXT,
-  actor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  request_id TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  CHECK ((linked_owner_id IS NULL) = (linked_transaction_id IS NULL))
-);
-CREATE INDEX IF NOT EXISTS split_settlements_split ON split_settlements(split_id, created_at, settlement_id);
-CREATE UNIQUE INDEX IF NOT EXISTS split_settlements_link ON split_settlements(linked_owner_id, linked_transaction_id);
-CREATE TABLE IF NOT EXISTS split_settlement_requests (
-  actor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  request_id TEXT NOT NULL,
-  settlement_id TEXT NOT NULL REFERENCES split_settlements(settlement_id) ON DELETE CASCADE,
-  input_hash TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (actor_id, request_id)
 );
 DDL
   if ! sqlite3 "$candidate" < "$sharing_sql" > "$backup/sharing.log" 2>&1; then
@@ -1363,6 +1809,24 @@ fi
 # passthrough display backfill may differ; Analysis rows for preexisting
 # Analysis must be byte-identical.
 check_target "$candidate" || fail "Candidate Analysis verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+check_category_tables "$candidate" || fail "Candidate category verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+check_category_objects "$candidate" || fail "Candidate category index or trigger verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+check_gmail_schema "$candidate" || fail "Candidate Gmail credential verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+check_email_schema "$candidate" || fail "Candidate email receipt verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+# Newly created tables start empty. A table that was already present in the
+# backup is excluded here and verified byte-identical by the generic pass.
+for table in $provisioned_tables; do
+  test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM $table;")" = 0 \
+    || fail "Provisioned $table is not empty. Original unchanged; backup retained at $backup. Keep the API stopped."
+done
+if [ "$gmail_state" = absent ]; then
+  test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM gmail_credentials;")" = 0 \
+    || fail "Provisioned Gmail credentials are not empty. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+if [ "$email_state" = absent ]; then
+  test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM email_receipts;")" = 0 \
+    || fail "Provisioned email receipts are not empty. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
 check_promotions "$candidate" || fail "Candidate promotion verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
 check_transfer_links "$candidate" || fail "Candidate transfer-link verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
 check_sharing "$candidate" || fail "Candidate sharing verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
@@ -1382,6 +1846,41 @@ verify_same() {
     SELECT (SELECT count(*) FROM main.\"$table\") != (SELECT count(*) FROM before.\"$table\")
       OR EXISTS(SELECT * FROM main.\"$table\" EXCEPT SELECT * FROM before.\"$table\")
       OR EXISTS(SELECT * FROM before.\"$table\" EXCEPT SELECT * FROM main.\"$table\");") || return 1
+  test "$changed" = 0
+}
+
+verify_analysis_runs_retained() {
+  changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+    SELECT (SELECT count(*) FROM main.analysis_runs) != (SELECT count(*) FROM before.analysis_runs)
+      OR EXISTS(SELECT user_id,id,type,version,input_revision,state,started_at,completed_at,lease_until,problem
+        FROM main.analysis_runs EXCEPT SELECT user_id,id,type,version,input_revision,state,started_at,completed_at,lease_until,problem FROM before.analysis_runs)
+      OR EXISTS(SELECT user_id,id,type,version,input_revision,state,started_at,completed_at,lease_until,problem
+        FROM before.analysis_runs EXCEPT SELECT user_id,id,type,version,input_revision,state,started_at,completed_at,lease_until,problem FROM main.analysis_runs);") || return 1
+  test "$changed" = 0
+}
+
+verify_monte_carlo_retained() {
+  changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+    SELECT (SELECT count(*) FROM main.monte_carlo_statistics) != (SELECT count(*) FROM before.monte_carlo_statistics)
+      OR EXISTS(SELECT user_id,projection_state_id,account_id,as_of_at,p10,p25,p50,p75,p90
+        FROM main.monte_carlo_statistics EXCEPT SELECT user_id,projection_state_id,account_id,as_of_at,p10,p25,p50,p75,p90 FROM before.monte_carlo_statistics)
+      OR EXISTS(SELECT user_id,projection_state_id,account_id,as_of_at,p10,p25,p50,p75,p90
+        FROM before.monte_carlo_statistics EXCEPT SELECT user_id,projection_state_id,account_id,as_of_at,p10,p25,p50,p75,p90 FROM main.monte_carlo_statistics);") || return 1
+  test "$changed" = 0
+}
+
+verify_final_checkpoints() {
+  if [ "$cols" = "$PRE_PROVIDER_COLS" ]; then
+    retained="user_id,id,position,model_account_id,balance,source,observed_at"
+    normalized="user_id,id,position,model_account_id,balance,CASE source WHEN 'simplefin' THEN 'banksync' ELSE source END,observed_at"
+  else
+    retained="user_id,id,position,model_account_id,balance,source,observed_at,provider"
+    normalized="user_id,id,position,model_account_id,balance,CASE source WHEN 'simplefin' THEN 'banksync' ELSE source END,observed_at,provider"
+  fi
+  changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+    SELECT (SELECT count(*) FROM main.checkpoints) != (SELECT count(*) FROM before.checkpoints)
+      OR EXISTS(SELECT $retained FROM main.checkpoints EXCEPT SELECT $normalized FROM before.checkpoints)
+      OR EXISTS(SELECT $normalized FROM before.checkpoints EXCEPT SELECT $retained FROM main.checkpoints);") || return 1
   test "$changed" = 0
 }
 
@@ -1478,11 +1977,25 @@ statement_exclude=""
 if [ "$card_statements" = legacy ]; then
   statement_exclude=",'card_statements','statement_allocations'"
 fi
-tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','checkpoints','transactions','transaction_sim','transaction_claims','transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','account_links','transaction_sync_keys','suppressed_sync_keys','account_displays','recurrence_rules','accounts','payment_terms','safe_spending_settings'$statement_exclude) ORDER BY name;") \
+# The flat cache conversion rebuilds these derived tables and discards their
+# rows, and verifies canonical transactions separately against the backup.
+projection_exclude=""
+before_tx_cond="1=1"
+if [ "$projection" = 2 ]; then
+  projection_exclude=",'projection_states','projection_slices','projection_rows','monte_carlo_statistics','evaluation_outputs'"
+  # The flatten removes generated events from transactions. Later row checks
+  # compare canonical rows only, so the backup side excludes those events.
+  before_tx_cond="projection_slice_id IS NULL"
+fi
+tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','checkpoints','transactions','transaction_sim','transaction_claims','transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','account_links','transaction_sync_keys','suppressed_sync_keys','account_displays','recurrence_rules','accounts','payment_terms','safe_spending_settings'$statement_exclude$projection_exclude) ORDER BY name;") \
   || fail "Cannot list backup tables; refusing to publish."
 for table in $tables; do
   case "$table" in *[!a-z0-9_]*) fail "Unsupported application table name." ;; esac
-  verify_same "$table" || fail "Candidate changed preserved table $table. Original unchanged; backup retained at $backup. Keep the API stopped."
+  if [ "$table" = monte_carlo_statistics ] && [ "$mc_summary" = 5 ]; then
+    verify_monte_carlo_retained || fail "Candidate changed retained Monte Carlo rows. Original unchanged; backup retained at $backup. Keep the API stopped."
+  else
+    verify_same "$table" || fail "Candidate changed preserved table $table. Original unchanged; backup retained at $backup. Keep the API stopped."
+  fi
 done
 verify_statement_closing_day || fail "Candidate statement closing day verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
 
@@ -1610,10 +2123,10 @@ if [ "$mode" = convert ]; then
   same_count=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before; SELECT (SELECT COUNT(*) FROM main.checkpoints) != (SELECT COUNT(*) FROM before.checkpoints);") \
     || fail "Cannot verify candidate checkpoints; refusing to publish."
   test "$same_count" = 0 || fail "Candidate changed checkpoint row count. Original unchanged; backup retained at $backup. Keep the API stopped."
-  mapped=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before; SELECT EXISTS (SELECT 1 FROM before.checkpoints o WHERE NOT EXISTS (SELECT 1 FROM main.checkpoints n WHERE n.user_id = o.user_id AND n.id = o.id AND n.position = o.position AND n.model_account_id = o.model_account_id AND n.balance = o.balance AND n.source = o.source AND n.observed_at = CAST(strftime('%s', o.\"date\" || ' 23:59:59') AS INTEGER)));") \
+  mapped=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before; SELECT EXISTS (SELECT 1 FROM before.checkpoints o WHERE NOT EXISTS (SELECT 1 FROM main.checkpoints n WHERE n.user_id = o.user_id AND n.id = o.id AND n.position = o.position AND n.model_account_id = o.model_account_id AND n.balance = o.balance AND n.source = CASE o.source WHEN 'simplefin' THEN 'banksync' ELSE o.source END AND n.observed_at = CAST(strftime('%s', o.\"date\" || ' 23:59:59') AS INTEGER)));") \
     || fail "Cannot verify candidate checkpoints; refusing to publish."
   test "$mapped" = 0 || fail "Candidate changed checkpoint values beyond day-close conversion. Original unchanged; backup retained at $backup. Keep the API stopped."
-  post_count=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before; SELECT (SELECT COUNT(*) FROM main.transactions) != (SELECT COUNT(*) FROM before.transactions);") \
+  post_count=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before; SELECT (SELECT COUNT(*) FROM main.transactions) != (SELECT COUNT(*) FROM before.transactions WHERE $before_tx_cond);") \
     || fail "Cannot verify candidate transactions; refusing to publish."
   test "$post_count" = 0 || fail "Candidate changed transaction row count. Original unchanged; backup retained at $backup. Keep the API stopped."
   post_same=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
@@ -1621,11 +2134,11 @@ if [ "$mode" = convert ]; then
       SELECT user_id, id, name, source_account_id, amount_resolution_json, posted_time, transaction_time, source, pending, void
       FROM main.transactions WHERE source IN ('user', 'model', '', 'projected') OR pending != 0 OR void != 0
       EXCEPT
-      SELECT user_id, id, name, source_account_id, amount_resolution_json, posted_time, transaction_time, source, pending, void
-      FROM before.transactions WHERE source IN ('user', 'model', '', 'projected') OR pending != 0 OR void != 0)
+      SELECT user_id, id, name, source_account_id, amount_resolution_json, posted_time, transaction_time, CASE source WHEN 'simplefin' THEN 'banksync' ELSE source END, pending, void
+      FROM before.transactions WHERE $before_tx_cond AND (source IN ('user', 'model', '', 'projected') OR pending != 0 OR void != 0))
         OR EXISTS (
-      SELECT user_id, id, name, source_account_id, amount_resolution_json, posted_time, transaction_time, source, pending, void
-      FROM before.transactions WHERE source IN ('user', 'model', '', 'projected') OR pending != 0 OR void != 0
+      SELECT user_id, id, name, source_account_id, amount_resolution_json, posted_time, transaction_time, CASE source WHEN 'simplefin' THEN 'banksync' ELSE source END, pending, void
+      FROM before.transactions WHERE $before_tx_cond AND (source IN ('user', 'model', '', 'projected') OR pending != 0 OR void != 0)
       EXCEPT
       SELECT user_id, id, name, source_account_id, amount_resolution_json, posted_time, transaction_time, source, pending, void
       FROM main.transactions WHERE source IN ('user', 'model', '', 'projected') OR pending != 0 OR void != 0);") \
@@ -1634,39 +2147,43 @@ if [ "$mode" = convert ]; then
   post_repair=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before; SELECT EXISTS (
     SELECT 1 FROM before.transactions o LEFT JOIN main.transactions n ON n.user_id = o.user_id AND n.id = o.id
     LEFT JOIN main.transaction_sim s ON s.user_id = o.user_id AND s.transaction_id = o.id
-    WHERE o.source NOT IN ('user', 'model', '', 'projected') AND o.pending = 0 AND o.void = 0
+    WHERE $before_tx_cond AND o.source NOT IN ('user', 'model', '', 'projected') AND o.pending = 0 AND o.void = 0
       AND (n.id IS NULL OR n.transaction_time != n.posted_time
         OR n.name IS NOT o.name
         OR n.source_account_id IS NOT o.source_account_id
         OR n.amount_resolution_json IS NOT o.amount_resolution_json
         OR n.posted_time IS NOT CASE WHEN o.posted_time <= 0 THEN o.transaction_time ELSE o.posted_time END
-        OR n.source IS NOT o.source OR n.pending IS NOT o.pending OR n.void IS NOT o.void
+        OR n.source IS NOT CASE o.source WHEN 'simplefin' THEN 'banksync' ELSE o.source END OR n.pending IS NOT o.pending OR n.void IS NOT o.void
         OR s.transaction_id IS NULL OR s.enabled != 1));") \
     || fail "Cannot verify candidate transactions; refusing to publish."
   test "$post_repair" = 0 || fail "Candidate bank repair is incomplete or overreached. Original unchanged; backup retained at $backup. Keep the API stopped."
 else
-  verify_same checkpoints || fail "Candidate changed final checkpoints. Original unchanged; backup retained at $backup. Keep the API stopped."
-  post_count=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before; SELECT (SELECT COUNT(*) FROM main.transactions) != (SELECT COUNT(*) FROM before.transactions);") \
+  verify_final_checkpoints || fail "Candidate changed final checkpoints beyond bank-source normalization. Original unchanged; backup retained at $backup. Keep the API stopped."
+  post_count=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before; SELECT (SELECT COUNT(*) FROM main.transactions) != (SELECT COUNT(*) FROM before.transactions WHERE $before_tx_cond);") \
     || fail "Cannot verify candidate transactions; refusing to publish."
   test "$post_count" = 0 || fail "Candidate changed transaction row count. Original unchanged; backup retained at $backup. Keep the API stopped."
   post_repair=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
     SELECT EXISTS (
       SELECT 1 FROM before.transactions o LEFT JOIN main.transactions n ON n.user_id = o.user_id AND n.id = o.id
-      WHERE n.id IS NULL OR n.name IS NOT o.name
+      WHERE $before_tx_cond AND (n.id IS NULL OR n.name IS NOT o.name
         OR n.source_account_id IS NOT o.source_account_id
         OR n.amount_resolution_json IS NOT o.amount_resolution_json
         OR n.transaction_time IS NOT o.transaction_time
         OR n.posted_time IS NOT CASE
           WHEN o.source NOT IN ('user', 'model', '', 'projected') AND o.pending = 0 AND o.void = 0 AND o.posted_time <= 0
           THEN o.transaction_time ELSE o.posted_time END
-        OR n.source IS NOT o.source OR n.pending IS NOT o.pending OR n.void IS NOT o.void);") \
+        OR n.source IS NOT CASE o.source WHEN 'simplefin' THEN 'banksync' ELSE o.source END OR n.pending IS NOT o.pending OR n.void IS NOT o.void));") \
     || fail "Cannot verify candidate transactions; refusing to publish."
   test "$post_repair" = 0 || fail "Candidate posted-time repair is incomplete or overreached. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
 
 if [ "$analysis" = 5 ] || [ "$analysis" = 6 ] || [ "$analysis" = 8 ]; then
   for table in transaction_source_facts analysis_inputs analysis_runs analysis_findings analysis_feedback; do
-    verify_same "$table" || fail "Candidate changed preexisting Analysis table $table. Original unchanged; backup retained at $backup. Keep the API stopped."
+    if [ "$table" = analysis_runs ] && [ "$analysis_input_json" = 1 ]; then
+      verify_analysis_runs_retained || fail "Candidate changed retained Analysis run rows. Original unchanged; backup retained at $backup. Keep the API stopped."
+    else
+      verify_same "$table" || fail "Candidate changed preexisting Analysis table $table. Original unchanged; backup retained at $backup. Keep the API stopped."
+    fi
   done
   if [ "$analysis" = 6 ] || [ "$analysis" = 8 ]; then
     verify_same analysis_promotions || fail "Candidate changed preexisting Analysis table analysis_promotions. Original unchanged; backup retained at $backup. Keep the API stopped."
@@ -1677,8 +2194,8 @@ if [ "$analysis" = 5 ] || [ "$analysis" = 6 ] || [ "$analysis" = 8 ]; then
     done
   fi
   triggers_same=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
-    SELECT EXISTS (SELECT sql FROM main.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_transaction_sim_lifecycle','analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle') EXCEPT SELECT sql FROM before.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_transaction_sim_lifecycle','analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle'))
-        OR EXISTS (SELECT sql FROM before.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle') EXCEPT SELECT sql FROM main.sqlite_master WHERE type = 'trigger');") \
+    SELECT EXISTS (SELECT sql FROM main.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_transaction_sim_lifecycle','analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update') EXCEPT SELECT sql FROM before.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_transaction_sim_lifecycle','analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update'))
+        OR EXISTS (SELECT sql FROM before.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update') EXCEPT SELECT sql FROM main.sqlite_master WHERE type = 'trigger');") \
     || fail "Cannot verify candidate triggers; refusing to publish."
   test "$triggers_same" = 0 || fail "Candidate changed Analysis triggers. Original unchanged; backup retained at $backup. Keep the API stopped."
   test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle') AND sql LIKE '%analysis_fact_dirty%';")" = 4 \
@@ -1688,8 +2205,8 @@ else
     || fail "Cannot verify provisioned Analysis tables; refusing to publish."
   test "$empty" = 0 || fail "Provisioned Analysis tables are not empty. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
-if [ "$sharing" = 0 ]; then
-  empty_sharing=$(sqlite3 -readonly "$candidate" "SELECT (SELECT COUNT(*) FROM sharing_grants) + (SELECT COUNT(*) FROM sharing_copies) + (SELECT COUNT(*) FROM inbox_share_state) + (SELECT COUNT(*) FROM sharing_policies) + (SELECT COUNT(*) FROM sharing_visibility) + (SELECT COUNT(*) FROM sharing_audit) + (SELECT COUNT(*) FROM sharing_requests) + (SELECT COUNT(*) FROM splits) + (SELECT COUNT(*) FROM split_allocations) + (SELECT COUNT(*) FROM split_settlements) + (SELECT COUNT(*) FROM split_settlement_requests);") \
+if [ "$sharing" = absent ]; then
+  empty_sharing=$(sqlite3 -readonly "$candidate" "SELECT (SELECT COUNT(*) FROM sharing_grants) + (SELECT COUNT(*) FROM sharing_copies) + (SELECT COUNT(*) FROM inbox_share_state) + (SELECT COUNT(*) FROM sharing_policies) + (SELECT COUNT(*) FROM sharing_visibility) + (SELECT COUNT(*) FROM sharing_audit) + (SELECT COUNT(*) FROM sharing_requests);") \
     || fail "Cannot verify provisioned sharing tables; refusing to publish."
   test "$empty_sharing" = 0 || fail "Provisioned sharing tables are not empty. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
@@ -1765,109 +2282,101 @@ if [ "$transaction_audit" = 1 ]; then
     || fail "Cannot remove transaction-ID audit table. Original unchanged; backup retained at $backup."
 fi
 
-# Provision the unified projection schema additively. Every statement matches
-# the current application DDL exactly. No preexisting table or row is touched.
+# Provision the flat projection cache additively on a source that predates the
+# whole group. Every statement matches the current application DDL exactly.
+# A slice-partitioned source was already converted by projection-cache-flat
+# above; no preexisting table or row is touched here.
 if [ "$projection" = 0 ]; then
   projection_sql="$backup/projection.sql"
   cat > "$projection_sql" <<'DDL'
 CREATE TABLE IF NOT EXISTS provider_connections (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			id TEXT NOT NULL,
-			provider_key TEXT NOT NULL,
-			status TEXT NOT NULL DEFAULT '',
-			sync_cursor TEXT NOT NULL DEFAULT '',
-			last_synced_at TEXT NOT NULL DEFAULT '',
-			PRIMARY KEY(user_id, id)
-		);
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	id TEXT NOT NULL,
+	provider_key TEXT NOT NULL,
+	status TEXT NOT NULL DEFAULT '',
+	sync_cursor TEXT NOT NULL DEFAULT '',
+	last_synced_at TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY(user_id, id)
+);
 CREATE TABLE IF NOT EXISTS projection_states (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			id TEXT NOT NULL,
-			scope_id TEXT NOT NULL,
-			revision INTEGER NOT NULL DEFAULT 0,
-			published_revision INTEGER NOT NULL DEFAULT 0,
-			dirty_from INTEGER NOT NULL DEFAULT 0,
-			projection_start TEXT NOT NULL DEFAULT '',
-			horizon_end TEXT NOT NULL DEFAULT '',
-			calendar_timezone TEXT NOT NULL DEFAULT 'UTC',
-			engine_version TEXT NOT NULL DEFAULT 'v1',
-			trial_count INTEGER NOT NULL DEFAULT 400,
-			stochastic_seed INTEGER,
-			det_evaluations_json TEXT NOT NULL DEFAULT '',
-			stoch_evaluations_json TEXT NOT NULL DEFAULT '',
-			PRIMARY KEY(user_id, id)
-		);
-CREATE TABLE IF NOT EXISTS projection_slices (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			id TEXT NOT NULL,
-			projection_state_id TEXT NOT NULL,
-			from_at INTEGER NOT NULL,
-			to_at INTEGER NOT NULL,
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			status TEXT NOT NULL DEFAULT '',
-			PRIMARY KEY(user_id, id)
-		);
-CREATE INDEX IF NOT EXISTS projection_slices_state ON projection_slices(user_id, projection_state_id, from_at);
-CREATE TABLE IF NOT EXISTS projection_rows (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_slice_id TEXT NOT NULL,
-			date TEXT NOT NULL,
-			payload TEXT NOT NULL,
-			PRIMARY KEY(user_id, projection_slice_id, date)
-		);
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	id TEXT NOT NULL,
+	scope_id TEXT NOT NULL,
+	revision INTEGER NOT NULL DEFAULT 0,
+	published_revision INTEGER NOT NULL DEFAULT 0,
+	dirty INTEGER NOT NULL DEFAULT 0 CHECK (dirty IN (0, 1)),
+	projection_start TEXT NOT NULL DEFAULT '',
+	horizon_end TEXT NOT NULL DEFAULT '',
+	calendar_timezone TEXT NOT NULL DEFAULT 'UTC',
+	engine_version TEXT NOT NULL DEFAULT 'v1',
+	trial_count INTEGER NOT NULL DEFAULT 400,
+	stochastic_seed INTEGER,
+	det_evaluations_json TEXT NOT NULL DEFAULT '',
+	stoch_evaluations_json TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY(user_id, id)
+);
+CREATE TABLE IF NOT EXISTS projection_results (
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	projection_state_id TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	payload TEXT NOT NULL,
+	PRIMARY KEY(user_id, projection_state_id, revision)
+);
+CREATE TABLE IF NOT EXISTS projection_events (
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	projection_state_id TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	date TEXT NOT NULL,
+	sequence INTEGER NOT NULL DEFAULT 0,
+	event_json TEXT NOT NULL,
+	PRIMARY KEY(user_id, projection_state_id, revision, date, sequence)
+);
 CREATE TABLE IF NOT EXISTS monte_carlo_statistics (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			id TEXT NOT NULL,
-			projection_slice_id TEXT NOT NULL,
-			account_id TEXT NOT NULL,
-			as_of_at TEXT NOT NULL,
-			p10 REAL NOT NULL DEFAULT 0,
-			p25 REAL NOT NULL DEFAULT 0,
-			p50 REAL NOT NULL DEFAULT 0,
-			p75 REAL NOT NULL DEFAULT 0,
-			p90 REAL NOT NULL DEFAULT 0,
-			PRIMARY KEY(user_id, id)
-		);
-CREATE INDEX IF NOT EXISTS monte_carlo_statistics_slice ON monte_carlo_statistics(user_id, projection_slice_id, account_id, as_of_at);
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	projection_state_id TEXT NOT NULL,
+	account_id TEXT NOT NULL,
+	as_of_at TEXT NOT NULL,
+	p10 REAL NOT NULL DEFAULT 0,
+	p25 REAL NOT NULL DEFAULT 0,
+	p50 REAL NOT NULL DEFAULT 0,
+	p75 REAL NOT NULL DEFAULT 0,
+	p90 REAL NOT NULL DEFAULT 0,
+	PRIMARY KEY(user_id, projection_state_id, account_id, as_of_at)
+);
 CREATE TABLE IF NOT EXISTS evaluation_outputs (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_state_id TEXT NOT NULL,
-			kind TEXT NOT NULL,
-			instance_id TEXT NOT NULL,
-			position INTEGER NOT NULL,
-			name TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT '',
-			diagnostics_json TEXT NOT NULL DEFAULT '[]',
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			deterministic_json TEXT NOT NULL DEFAULT '',
-			probabilistic_json TEXT NOT NULL DEFAULT '',
-			PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
-		);
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	projection_state_id TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	instance_id TEXT NOT NULL,
+	position INTEGER NOT NULL,
+	name TEXT NOT NULL DEFAULT '',
+	status TEXT NOT NULL DEFAULT '',
+	diagnostics_json TEXT NOT NULL DEFAULT '[]',
+	built_revision INTEGER NOT NULL DEFAULT 0,
+	deterministic_json TEXT NOT NULL DEFAULT '',
+	probabilistic_json TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY(user_id, projection_state_id, kind, instance_id)
+);
 ALTER TABLE checkpoints ADD COLUMN provider TEXT NOT NULL DEFAULT '';
-ALTER TABLE transactions ADD COLUMN projection_slice_id TEXT;
-ALTER TABLE transactions ADD COLUMN event_json TEXT;
-ALTER TABLE transactions ADD COLUMN applied_amount REAL;
-ALTER TABLE transactions ADD COLUMN outcome TEXT;
-CREATE INDEX IF NOT EXISTS transactions_projection_slice ON transactions(user_id, projection_slice_id);
 DDL
   if ! sqlite3 "$candidate" < "$projection_sql" > "$backup/projection.log" 2>&1; then
     printf 'migrate: projection upgrade failed: %s\n' "$(cat "$backup/projection.log")" >&2
     fail "Candidate unified projection upgrade failed. Original unchanged; backup retained at $backup. Keep the API stopped."
   fi
-  check_projection "$candidate" || fail "Candidate unified projection schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
+  check_projection "$candidate" || fail "Candidate flat projection schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
 
-# A legacy projection keeps the five core tables and the seven retired typed
-# evaluation-output tables. The standalone operator tool copies those rows
-# into the single table before validation. It is idempotent and keeps its own
-# backup; no conversion runs in server startup or normal import paths.
-if [ "$projection" = 2 ]; then
-  if ! NET_WORTH_ESTIMATOR_DB="$candidate" "$script_dir/one-time/evaluation-outputs/migrate-evaluation-outputs.sh" > "$backup/evaluation-outputs.log" 2>&1; then
-    printf 'migrate: evaluation output conversion failed: %s\n' "$(cat "$backup/evaluation-outputs.log")" >&2
-    fail "Candidate evaluation output conversion failed. Original unchanged; backup retained at $backup. Keep the API stopped."
-  fi
-  info "$(cat "$backup/evaluation-outputs.log")"
-  check_projection "$candidate" || fail "Candidate unified projection schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
+# A source from before evaluation outputs were unified keeps seven retired
+# typed tables. The standalone operator tool copies those rows into the single
+# table before validation. It is idempotent, backup-first, and no-ops when the
+# typed tables are absent. It runs after the flat cache conversion, so derived
+# rows it restores are rebuilt against the current projection schema.
+if ! NET_WORTH_ESTIMATOR_DB="$candidate" "$script_dir/one-time/evaluation-outputs/migrate-evaluation-outputs.sh" > "$backup/evaluation-outputs.log" 2>&1; then
+  printf 'migrate: evaluation output conversion failed: %s\n' "$(cat "$backup/evaluation-outputs.log")" >&2
+  fail "Candidate evaluation output conversion failed. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
+info "$(cat "$backup/evaluation-outputs.log")"
+check_projection "$candidate" || fail "Candidate flat projection schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
 
 # Provision the account_links institution column additively on the
 # candidate. Fresh databases already carry it from setupdb; existing
@@ -1955,6 +2464,7 @@ case "$(cat "$backup/noop-checkpoints-dry.log")" in
   *) fail "Candidate still holds deletable no-op checkpoints. Original unchanged; backup retained at $backup. Keep the API stopped." ;;
 esac
 check_integrity "$candidate" || fail "Candidate integrity check failed after no-op prune. Original unchanged; backup retained at $backup. Keep the API stopped."
+check_retired_columns_absent "$candidate" || fail "Candidate still carries retired bank sources or columns. Original unchanged; backup retained at $backup. Keep the API stopped."
 
 # Setup validates the final shape only. A digest of the logical database also
 # proves that the validator did not rewrite any candidate rows or schema.
@@ -2022,7 +2532,12 @@ check_integrity "$candidate" || fail "Candidate integrity check failed after car
 sqlite3 "$candidate" ".backup main '$(esc "$db")'" \
   || fail "Publication failed. Original may need recovery from the verified backup at $backup. Keep the API stopped."
 check_target "$db" || fail "Published database failed Analysis verification. Recover from the verified backup at $backup. Keep the API stopped."
+check_category_tables "$db" || fail "Published database failed category verification. Recover from the verified backup at $backup. Keep the API stopped."
+check_category_objects "$db" || fail "Published database failed category index or trigger verification. Recover from the verified backup at $backup. Keep the API stopped."
+check_gmail_schema "$db" || fail "Published database failed Gmail credential verification. Recover from the verified backup at $backup. Keep the API stopped."
+check_email_schema "$db" || fail "Published database failed email receipt verification. Recover from the verified backup at $backup. Keep the API stopped."
 check_projection "$db" || fail "Published database failed unified projection verification. Recover from the verified backup at $backup. Keep the API stopped."
+check_retired_columns_absent "$db" || fail "Published database still carries retired bank sources or columns. Recover from the verified backup at $backup. Keep the API stopped."
 suppressed_state "$db" || fail "Published database failed suppression-key verification. Recover from the verified backup at $backup. Keep the API stopped."
 available_state "$db" || fail "Published database failed available-balance verification. Recover from the verified backup at $backup. Keep the API stopped."
 card_statements_state "$db" || fail "Published database failed card statement verification. Recover from the verified backup at $backup. Keep the API stopped."

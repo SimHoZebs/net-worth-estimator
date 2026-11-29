@@ -16,16 +16,19 @@ import {
 	purchaseEvaluationResult,
 	purchaseSchedule,
 } from "./purchaseEvaluation.ts";
-import {
-	projectionStartDate,
-	useRemoteProjection,
-} from "./useRemoteProjection.ts";
+import { useRemoteProjection } from "./useRemoteProjection.ts";
+import { resetServerQueryCache } from "./serverQuery.ts";
+import { setServerModelFixture } from "../mocks/workspace.ts";
 
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	resetServerQueryCache();
 });
-beforeEach(acceptTestResource);
+beforeEach(() => {
+	acceptTestResource();
+	resetServerQueryCache();
+});
 
 function resultFixture(evaluations: EvaluationResultTables): ProjectionResult {
 	return {
@@ -46,40 +49,6 @@ function resultFixture(evaluations: EvaluationResultTables): ProjectionResult {
 }
 
 describe("isolated purchase evaluation", () => {
-	it("never derives a baseline start date from a planned purchase", () => {
-		const model = fixtureModel();
-		model.checkpoints = [];
-		model.schedules = [];
-		model.transactions = [
-			{
-				id: "real",
-				name: "Real",
-				sourceAccountId: "checking",
-				destinations: null,
-				amount: {
-					resolver: "expression",
-					config: { expression: "50" },
-					inputs: {},
-				},
-				enabled: true,
-				postedTime: 1769904000,
-				transactionTime: 1769904000,
-			},
-		];
-		expect(projectionStartDate(model)).toBe("2026-02-01");
-		model.plannedPurchases = [
-			{
-				id: "row",
-				name: "Row",
-				fundingAccountId: "checking",
-				cost: 10,
-				earliestDate: "2020-01-01",
-				enabled: true,
-				priority: 0,
-			},
-		];
-		expect(projectionStartDate(model)).toBe("2026-02-01");
-	});
 	it("maps only the evaluation schedule, including explicitly unfunded items", () => {
 		expect(
 			purchaseSchedule({
@@ -127,7 +96,7 @@ describe("isolated purchase evaluation", () => {
 		expect(purchaseEvaluationResult(tables, undefined)).toBeNull();
 	});
 
-	it("separates baseline and evaluation cache entries and recalculates on priority changes", async () => {
+	it("uses one row-backed request per evaluation scope and recalculates on priority changes", async () => {
 		const queryClient = new QueryClient({
 			defaultOptions: { queries: { retry: false } },
 		});
@@ -146,6 +115,7 @@ describe("isolated purchase evaluation", () => {
 			},
 		];
 		const before = JSON.stringify(model);
+		setServerModelFixture(undefined, { model, revision: "purchase-r1" });
 		const deterministicCalls: unknown[] = [];
 		let purchasesCalls = 0;
 		const fetcher = vi.fn(async (url: unknown, init?: RequestInit) => {
@@ -193,22 +163,22 @@ describe("isolated purchase evaluation", () => {
 		});
 		vi.stubGlobal("fetch", fetcher);
 		const rendered = renderHook(
-			({ active }) => ({
+			() => ({
 				baseline: useRemoteProjection({
-					model: active,
 					years: 1,
 					ranges: false,
 				}),
 				purchases: useRemoteProjection({
-					model: active,
 					years: 1,
 					ranges: false,
 					evaluations: PURCHASE_EVALUATIONS,
 				}),
 			}),
-			{ wrapper, initialProps: { active: model } },
+			{ wrapper },
 		);
 		await waitFor(() => expect(deterministicCalls).toHaveLength(2));
+		for (const request of deterministicCalls)
+			expect(request).not.toHaveProperty("model");
 		await waitFor(() =>
 			expect(rendered.result.current.purchases.base).toMatchObject({
 				plannedPurchases: { purchases: [{ date: "2026-02-01" }] },
@@ -221,7 +191,11 @@ describe("isolated purchase evaluation", () => {
 		const changed = structuredClone(model);
 		changed.plannedPurchases!.find((item) => item.id === "laptop")!.priority =
 			1;
-		rendered.rerender({ active: changed });
+		setServerModelFixture(undefined, {
+			model: changed,
+			revision: "purchase-r2",
+		});
+		rendered.rerender();
 		await waitFor(() =>
 			expect(rendered.result.current.purchases.base).toMatchObject({
 				plannedPurchases: { purchases: [{ date: "2026-03-01" }] },

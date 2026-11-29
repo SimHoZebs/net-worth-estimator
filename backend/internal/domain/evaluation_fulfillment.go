@@ -108,13 +108,7 @@ var transactionFulfillmentDefinition = &Evaluator{
 	// Reader: answers from the cached path's transaction events only.
 
 	ValidateConfig: ValidateFulfillmentConfig,
-	ParseConfig: func(config any) (any, error) {
-		parsed, err := ParseFulfillmentConfig(config)
-		if err != nil {
-			return nil, err
-		}
-		return parsed, nil
-	},
+	ParseConfig:    typedConfigParser(ParseFulfillmentConfig),
 
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.TransactionFulfillmentConfig)

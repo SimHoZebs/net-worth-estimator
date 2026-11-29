@@ -5,15 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/amountrecipes"
 	blobsqlite "github.com/simhozebs/net-worth-estimator/backend/internal/blobstore/adapters/sqlite"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Schema owns the current SQLite DDL. Row methods (model.go, rows.go,
-// sync.go, pinned.go, presets.go, artifacts.go, import.go) operate on tables
-// but never define them. SetupDatabase alone creates the shared schema.
-// A replacement backend implements Store without importing anything here.
+// Schema owns the current SQLite DDL. Row methods operate on tables but never
+// define them. SetupDatabase alone creates the shared schema.
 
 // seedUserTables runs only in the transaction that first creates a user.
 // A later ensure never restores factory presets that the owner deleted.
@@ -32,7 +31,11 @@ func seedUserTables(tx *userTx) error {
 		return fmt.Errorf("count amount presets: %w", err)
 	}
 	if presetCount == 0 {
-		for position, seed := range seedAmountPresets() {
+		seeds, err := amountrecipes.Presets()
+		if err != nil {
+			return fmt.Errorf("load built-in amount recipes: %w", err)
+		}
+		for position, seed := range seeds {
 			amountJSON, err := json.Marshal(seed.Amount)
 			if err != nil {
 				return fmt.Errorf("marshal preset %s: %w", seed.Name, err)
@@ -74,10 +77,9 @@ const transactionProvisionalPostingsDDL = `CREATE TABLE IF NOT EXISTS transactio
 	FOREIGN KEY (user_id, transaction_id) REFERENCES transactions(user_id, id) ON DELETE CASCADE
 )`
 
-// transactionCategoriesDDL is one assignment per transaction. It is a sidecar table,
-// not a taxonomy: the supported keys live in Go. Fresh databases get it from
-// schemaStatements; existing databases self-heal at first use so no operator
-// migration is needed for this additive metadata.
+// transactionCategoriesDDL is one assignment per transaction. It is a sidecar
+// table, not a taxonomy: the supported keys live in Go. Setup creates it for
+// fresh databases and requires it for existing databases.
 const transactionCategoriesDDL = `CREATE TABLE IF NOT EXISTS transaction_categories (
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	transaction_id TEXT NOT NULL,
@@ -166,25 +168,6 @@ var categoryTriggerNames = []string{
 	"category_evaluations_facts_update",
 	"category_evaluations_facts_delete",
 	"category_evaluations_transaction_update",
-}
-
-var categorySchemaIndexNames = []string{
-	"category_evaluations_retry",
-	"category_feedback_user_txn",
-	"transactions_category_scan",
-}
-
-func isCategorySchemaTable(name string) bool {
-	for _, candidate := range categorySchemaTableNames {
-		if name == candidate {
-			return true
-		}
-	}
-	return false
-}
-
-func categorySchemaTableDDLs() []string {
-	return []string{transactionCategoriesDDL, categoryScanProgressDDL, categoryEvaluationsDDL, categoryEvaluationsRetryIndexDDL, categoryFeedbackDDL, categoryFeedbackIndexDDL, transactionsCategoryScanIndexDDL}
 }
 
 func categorySchemaTriggerDDLs() []string {
@@ -332,14 +315,9 @@ func schemaStatements() []string {
 			source TEXT NOT NULL DEFAULT 'user',
 			pending INTEGER NOT NULL DEFAULT 0 CHECK (pending IN (0, 1)),
 			void INTEGER NOT NULL DEFAULT 0 CHECK (void IN (0, 1)),
-			projection_slice_id TEXT,
-			event_json TEXT,
-			applied_amount REAL,
-			outcome TEXT,
 			PRIMARY KEY (user_id, id),
 			FOREIGN KEY(user_id, source_account_id) REFERENCES accounts(user_id, id) DEFERRABLE INITIALLY DEFERRED
 		)`,
-		`CREATE INDEX IF NOT EXISTS transactions_projection_slice ON transactions(user_id, projection_slice_id)`,
 		transactionsCategoryScanIndexDDL,
 		transactionProvisionalPostingsDDL,
 		`CREATE TABLE IF NOT EXISTS transaction_sim (
@@ -505,7 +483,7 @@ func schemaStatements() []string {
 			scope_id TEXT NOT NULL,
 			revision INTEGER NOT NULL DEFAULT 0,
 			published_revision INTEGER NOT NULL DEFAULT 0,
-			dirty_from INTEGER NOT NULL DEFAULT 0,
+			dirty INTEGER NOT NULL DEFAULT 0 CHECK (dirty IN (0, 1)),
 			projection_start TEXT NOT NULL DEFAULT '',
 			horizon_end TEXT NOT NULL DEFAULT '',
 			calendar_timezone TEXT NOT NULL DEFAULT 'UTC',
@@ -516,21 +494,25 @@ func schemaStatements() []string {
 			stoch_evaluations_json TEXT NOT NULL DEFAULT '',
 			PRIMARY KEY(user_id, id)
 		)`,
-		`CREATE TABLE IF NOT EXISTS projection_slices (
+		`CREATE TABLE IF NOT EXISTS projection_results (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			id TEXT NOT NULL,
 			projection_state_id TEXT NOT NULL,
-			from_at INTEGER NOT NULL,
-			to_at INTEGER NOT NULL,
-			built_revision INTEGER NOT NULL DEFAULT 0,
-			status TEXT NOT NULL DEFAULT '',
-			PRIMARY KEY(user_id, id)
+			revision INTEGER NOT NULL,
+			payload TEXT NOT NULL,
+			PRIMARY KEY(user_id, projection_state_id, revision)
 		)`,
-		`CREATE INDEX IF NOT EXISTS projection_slices_state ON projection_slices(user_id, projection_state_id, from_at)`,
+		`CREATE TABLE IF NOT EXISTS projection_events (
+			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			projection_state_id TEXT NOT NULL,
+			revision INTEGER NOT NULL,
+			date TEXT NOT NULL,
+			sequence INTEGER NOT NULL DEFAULT 0,
+			event_json TEXT NOT NULL,
+			PRIMARY KEY(user_id, projection_state_id, revision, date, sequence)
+		)`,
 		`CREATE TABLE IF NOT EXISTS monte_carlo_statistics (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			id TEXT NOT NULL,
-			projection_slice_id TEXT NOT NULL,
+			projection_state_id TEXT NOT NULL,
 			account_id TEXT NOT NULL,
 			as_of_at TEXT NOT NULL,
 			p10 REAL NOT NULL DEFAULT 0,
@@ -538,15 +520,7 @@ func schemaStatements() []string {
 			p50 REAL NOT NULL DEFAULT 0,
 			p75 REAL NOT NULL DEFAULT 0,
 			p90 REAL NOT NULL DEFAULT 0,
-			PRIMARY KEY(user_id, id)
-		)`,
-		`CREATE INDEX IF NOT EXISTS monte_carlo_statistics_slice ON monte_carlo_statistics(user_id, projection_slice_id, account_id, as_of_at)`,
-		`CREATE TABLE IF NOT EXISTS projection_rows (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			projection_slice_id TEXT NOT NULL,
-			date TEXT NOT NULL,
-			payload TEXT NOT NULL,
-			PRIMARY KEY(user_id, projection_slice_id, date)
+			PRIMARY KEY(user_id, projection_state_id, account_id, as_of_at)
 		)`,
 		`CREATE TABLE IF NOT EXISTS evaluation_outputs (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -588,212 +562,8 @@ func schemaStatements() []string {
 			revoked_at INTEGER,
 			created_at INTEGER NOT NULL
 		)`,
-		`CREATE TABLE IF NOT EXISTS friendships (
-			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			friend_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			display_name TEXT NOT NULL DEFAULT '',
-			created_at INTEGER NOT NULL,
-			PRIMARY KEY(user_id, friend_user_id)
-		)`,
-		`CREATE INDEX IF NOT EXISTS friendships_account ON friendships(friend_user_id, user_id)`,
-		// Split and settlement tables are inert. Their DDL stays so fresh and
-		// existing databases keep the same shape, but no store method reads
-		// or writes them. The capability is gone from the Store contract.
-		`CREATE TABLE IF NOT EXISTS splits (
-			split_id TEXT NOT NULL,
-			version INTEGER NOT NULL CHECK (version >= 1),
-			source_owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			source_transaction_id TEXT NOT NULL,
-			source_revision TEXT NOT NULL DEFAULT '',
-			initiator_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			currency TEXT NOT NULL,
-			total_minor INTEGER NOT NULL CHECK (total_minor >= 0),
-			status TEXT NOT NULL CHECK (status IN ('proposed', 'accepted')),
-			created_at INTEGER NOT NULL,
-			updated_at INTEGER NOT NULL,
-			PRIMARY KEY (split_id, version)
-		)`,
-		`CREATE INDEX IF NOT EXISTS splits_source ON splits(source_owner_id, source_transaction_id)`,
-		`CREATE TABLE IF NOT EXISTS split_allocations (
-			split_id TEXT NOT NULL,
-			version INTEGER NOT NULL,
-			position INTEGER NOT NULL,
-			participant_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
-			accepted INTEGER NOT NULL DEFAULT 0 CHECK (accepted IN (0, 1)),
-			accepted_at INTEGER NOT NULL DEFAULT 0,
-			PRIMARY KEY (split_id, version, participant_id),
-			FOREIGN KEY (split_id, version) REFERENCES splits(split_id, version) ON DELETE CASCADE
-		)`,
-		`CREATE INDEX IF NOT EXISTS split_allocations_participant ON split_allocations(participant_id)`,
-		`CREATE TABLE IF NOT EXISTS split_settlements (
-			settlement_id TEXT PRIMARY KEY,
-			split_id TEXT NOT NULL,
-			participant_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
-			-- The linked owner carries a bare reference (no ON DELETE
-			-- action): a cascade to NULL would break the paired-NULL
-			-- CHECK below, and history must survive user deletes
-			-- rather than half-null the pair. Nothing deletes users
-			-- today; a delete of a referenced user fails closed.
-			linked_owner_id TEXT REFERENCES users(id),
-			linked_transaction_id TEXT,
-			actor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			request_id TEXT NOT NULL,
-			created_at INTEGER NOT NULL,
-			CHECK ((linked_owner_id IS NULL) = (linked_transaction_id IS NULL))
-		)`,
-		`CREATE INDEX IF NOT EXISTS split_settlements_split ON split_settlements(split_id, created_at, settlement_id)`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS split_settlements_link ON split_settlements(linked_owner_id, linked_transaction_id)`,
-		`CREATE TABLE IF NOT EXISTS split_settlement_requests (
-			actor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-			request_id TEXT NOT NULL,
-			settlement_id TEXT NOT NULL REFERENCES split_settlements(settlement_id) ON DELETE CASCADE,
-			input_hash TEXT NOT NULL,
-			created_at INTEGER NOT NULL,
-			PRIMARY KEY (actor_id, request_id)
-		)`,
 	}
 	return append(append(append(statements, sharingSchemaStatements()...), inboxSchemaStatements()...), sharingRequestsSchemaStatements()...)
-}
-
-// seedAmountPresets is the factory default recipe list. It runs once on a
-// fresh plan; afterwards presets are ordinary rows the user owns.
-func seedAmountPresets() []types.AmountPreset {
-	fixed := func(expression string) types.TransactionAmountResolution {
-		return types.TransactionAmountResolution{
-			Resolver: "expression",
-			Config:   map[string]any{"expression": expression},
-			Inputs:   map[string]types.AmountInputBinding{},
-		}
-	}
-	return []types.AmountPreset{
-		{
-			Name: "fixed", Label: "Fixed amount", Enabled: true,
-			Summary: "Same dollars every time. Example: $500 monthly investing.",
-			WhenUse: "Rent, fixed savings, any bill that never changes.",
-			Amount:  fixed("500"),
-		},
-		{
-			Name: "growth", Label: "Grows yearly by %", Enabled: true,
-			Summary: "Starts at a base amount, then grows by a yearly percent from the start date.",
-			WhenUse: "Salary that rises 3% a year, rent that climbs.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "expression",
-				Config:   map[string]any{"expression": "(base) * growth"},
-				Inputs: map[string]types.AmountInputBinding{
-					"base":   {Source: "literal", Value: 500.0},
-					"growth": {Source: "provider", Provider: "growth-factor", Arguments: map[string]any{"annualGrowthRate": 0.03}},
-				},
-			},
-		},
-		{
-			Name: "account-percent", Label: "Percent of account", Enabled: true,
-			Summary: "A percent of a live account balance. Example: 4% withdrawal.",
-			WhenUse: "Withdrawals tied to balance, fees tied to what you owe.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "expression",
-				Config:   map[string]any{"expression": "balance * pct"},
-				Inputs: map[string]types.AmountInputBinding{
-					"balance": {Source: "provider", Provider: "account-balance", Arguments: map[string]any{"id": "brokerage"}},
-					"pct":     {Source: "literal", Value: 0.04},
-				},
-			},
-		},
-		{
-			Name: "schedule-percent", Label: "Percent of another schedule", Enabled: true,
-			Summary: "Use a schedule's latest realized amount for employer match or automatic investing. Before its first occurrence, this amount is zero.",
-			WhenUse: "Contributions that scale with another scheduled payment.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "expression",
-				Config:   map[string]any{"expression": "base * share"},
-				Inputs: map[string]types.AmountInputBinding{
-					"base":  {Source: "provider", Provider: "model-value", Arguments: map[string]any{"id": "salary"}},
-					"share": {Source: "literal", Value: 0.1},
-				},
-			},
-		},
-		{
-			Name: "investment-growth", Label: "Investment growth", Enabled: true,
-			Summary: "Balance times a yearly rate, split across paychecks. Add wobble to model uncertainty ranges.",
-			WhenUse: "Brokerage or savings growth with optional volatility.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "expression",
-				Config:   map[string]any{"expression": "brokerage * rate"},
-				Inputs: map[string]types.AmountInputBinding{
-					"brokerage": {Source: "provider", Provider: "account-balance", Arguments: map[string]any{"id": "brokerage"}},
-					"rate":      {Source: "provider", Provider: "occurrence-rate", Arguments: map[string]any{"annualRate": 0.07, "volatility": 0.12}},
-				},
-			},
-		},
-		{
-			Name: "owed-balance", Label: "Pay the balance owed", Enabled: true,
-			Summary: "Pay the negative balance at each occurrence, or zero when nothing is owed. This is not a statement balance or a lender minimum.",
-			WhenUse: "Paying a card or loan down to zero.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "expression",
-				Config:   map[string]any{"expression": "(abs(balance) - balance) / 2"},
-				Inputs: map[string]types.AmountInputBinding{
-					"balance": {Source: "provider", Provider: "account-balance", Arguments: map[string]any{"id": "prime_card"}},
-				},
-			},
-		},
-		{
-			Name: "debt-minimum", Label: "Card minimum due", Enabled: true,
-			Summary: "Pays exactly what the card requires, no more.",
-			WhenUse: "Minimum-only debt payments.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "expression",
-				Config:   map[string]any{"expression": "minimum"},
-				Inputs: map[string]types.AmountInputBinding{
-					"minimum": {Source: "provider", Provider: "terms-minimum", Arguments: map[string]any{"id": "prime_card"}},
-				},
-			},
-		},
-		{
-			Name: "late-fee", Label: "Late fee if short", Enabled: true,
-			Summary: "Adds a flat fee only when the payment was short this month.",
-			WhenUse: "Model penalties without overcharging on-time months.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "expression",
-				Config:   map[string]any{"expression": "fee"},
-				Inputs: map[string]types.AmountInputBinding{
-					"fee": {Source: "provider", Provider: "late-fee", Arguments: map[string]any{"payment": "card_payment", "account": "prime_card", "fee": 30.0}},
-				},
-			},
-		},
-		{
-			Name: "low-balance-fee", Label: "Low-balance fee", Enabled: true,
-			Summary: "Adds a flat fee only when the balance drops below a limit.",
-			WhenUse: "Bank fees tied to minimum balances.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "expression",
-				Config:   map[string]any{"expression": "fee"},
-				Inputs: map[string]types.AmountInputBinding{
-					"fee": {Source: "provider", Provider: "balance-fee", Arguments: map[string]any{"account": "checking", "threshold": 1500.0, "fee": 12.0}},
-				},
-			},
-		},
-		{
-			Name: "federal-tax", Label: "Federal tax owed", Enabled: true,
-			Summary: "Progressive tax on gross pay minus pre-tax slices, per occurrence.",
-			WhenUse: "Tax withholding rules that read gross and 401(k) rules.",
-			Amount: types.TransactionAmountResolution{
-				Resolver: "progressive-bracket",
-				Config: map[string]any{
-					"deduction": 1341.67,
-					"brackets": []any{
-						map[string]any{"upTo": 2066.67, "rate": 0.10},
-						map[string]any{"upTo": nil, "rate": 0.12},
-					},
-				},
-				Inputs: map[string]types.AmountInputBinding{
-					"gross":  {Source: "provider", Provider: "model-value", Arguments: map[string]any{"id": "salary"}},
-					"pretax": {Source: "provider", Provider: "model-value", Arguments: map[string]any{"id": "salary_401k"}},
-				},
-			},
-		},
-	}
 }
 
 // requiredSchemaColumns covers every application table, including identity.
@@ -807,6 +577,8 @@ var requiredSchemaColumns = map[string]string{
 	"analysis_promotions":              "user_id, pattern_key, rule_id, created_at, merchant_key",
 	"analysis_transfer_links":          "user_id, leg_a, leg_b, finding_id, actor, created_at",
 	"analysis_transfer_link_members":   "user_id, transaction_id, leg_a, leg_b",
+	"analysis_fact_dirty":              "user_id, transaction_id, revision, kind",
+	"analysis_payment_streams":         "user_id, stream_id, stats_json, member_ids_json, consumed_revision, identity_version",
 	"receipts":                         receiptColumns,
 	"blob_objects":                     "key, state, expires_at",
 	"blob_data":                        "key, data",
@@ -825,14 +597,13 @@ var requiredSchemaColumns = map[string]string{
 	"sharing_visibility":               "owner_user_id, transaction_id, group_id, policy_version, updated_at",
 	"sharing_audit":                    "id, owner_user_id, actor_user_id, kind, transaction_id, audience_type, audience_id, group_id, detail_json, created_at",
 	"sharing_requests":                 "actor_user_id, request_id, action, owner_user_id, transaction_id, audience_type, audience_id, link_id, outcome_json, created_at",
-	"friendships":                      "user_id, friend_user_id, display_name, created_at",
 	"accounts":                         "user_id, id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled",
 	"account_displays":                 "user_id, account_id, display_json",
 	"checkpoints":                      "user_id, id, position, model_account_id, balance, source, provider, observed_at",
 	"checkpoint_available_balances":    "user_id, model_account_id, observed_at, available_balance",
 	"statement_allocations":            "user_id, id, position, statement_id, transaction_id, amount, state, evidence, actor, created_at, updated_at",
 	"statement_allocation_events":      "user_id, id, allocation_id, action, actor, created_at",
-	"transactions":                     "user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, projection_slice_id, event_json, applied_amount, outcome",
+	"transactions":                     "user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void",
 	"transaction_provisional_postings": "user_id, transaction_id",
 	"transaction_sim":                  "user_id, transaction_id, position, enabled, execution_order",
 	"transaction_claims":               "user_id, transaction_id, fulfills_rule_id, fulfills_occurrence_date",
@@ -854,13 +625,49 @@ var requiredSchemaColumns = map[string]string{
 	"safe_spending_settings":           "user_id, id, settings_json",
 	"sync_state":                       "user_id, id, last_sync_at",
 	"sync_credentials":                 "user_id, id, access_url, bridge_host, updated_at, cards_json",
+	"gmail_credentials":                "user_id, id, refresh_token, access_token, access_expiry, email_address, scopes, connected_at, pending_state, pending_at, lookback_days, last_history_id, last_scan_at",
+	"email_receipts":                   "user_id, id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at",
 	"amount_presets":                   "user_id, id, position, name, label, summary, when_use, amount_json, enabled",
 	"provider_connections":             "user_id, id, provider_key, status, sync_cursor, last_synced_at",
-	"projection_states":                "user_id, id, scope_id, revision, published_revision, dirty_from, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json",
-	"projection_slices":                "user_id, id, projection_state_id, from_at, to_at, built_revision, status",
-	"monte_carlo_statistics":           "user_id, id, projection_slice_id, account_id, as_of_at, p10, p25, p50, p75, p90",
-	"projection_rows":                  "user_id, projection_slice_id, date, payload",
+	"projection_states":                "user_id, id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json",
+	"projection_results":               "user_id, projection_state_id, revision, payload",
+	"projection_events":                "user_id, projection_state_id, revision, date, sequence, event_json",
+	"monte_carlo_statistics":           "user_id, projection_state_id, account_id, as_of_at, p10, p25, p50, p75, p90",
 	"evaluation_outputs":               "user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, deterministic_json, probabilistic_json",
+}
+
+var requiredSchemaIndexes = map[string]string{
+	"identity_grant_subject":        "identity_grants",
+	"transactions_category_scan":    "transactions",
+	"category_evaluations_retry":    "category_evaluations",
+	"category_feedback_user_txn":    "category_feedback",
+	"group_members_account":         "group_members",
+	"sharing_grants_grantee":        "sharing_grants",
+	"sharing_copies_source":         "sharing_copies",
+	"sharing_policies_group":        "sharing_policies",
+	"sharing_audit_owner":           "sharing_audit",
+	"inbox_share_state_recipient":   "inbox_share_state",
+	"analysis_runs_latest":          "analysis_runs",
+	"analysis_findings_transaction": "analysis_findings",
+	"analysis_feedback_finding":     "analysis_feedback",
+	"blob_cleanup":                  "blob_objects",
+	"receipt_blob_key":              "receipts",
+}
+
+var requiredSchemaTriggers = map[string]string{
+	"analysis_facts_insert":                   "transaction_source_facts",
+	"analysis_facts_update":                   "transaction_source_facts",
+	"analysis_facts_delete":                   "transaction_source_facts",
+	"analysis_transaction_lifecycle":          "transactions",
+	"analysis_transaction_sim_lifecycle":      "transaction_sim",
+	"category_evaluations_facts_insert":       "transaction_source_facts",
+	"category_evaluations_facts_update":       "transaction_source_facts",
+	"category_evaluations_facts_delete":       "transaction_source_facts",
+	"category_evaluations_transaction_update": "transactions",
+	"receipt_blob_insert":                     "receipts",
+	"receipt_blob_update":                     "receipts",
+	"receipt_blob_delete":                     "receipts",
+	"receipt_blob_replace":                    "receipts",
 }
 
 func validateSchemaObjects(db queryer) error {
@@ -870,11 +677,6 @@ func validateSchemaObjects(db queryer) error {
 			return err
 		}
 		if count != 1 {
-			// Category sidecars are additive and self-heal on first category
-			// use. A present table must still have the current shape.
-			if isCategorySchemaTable(table) {
-				continue
-			}
 			return fmt.Errorf("%w: missing table %s", ErrSetupRequired, table)
 		}
 		err := db.QueryRow(`SELECT ` + columns + ` FROM ` + table + ` LIMIT 0`).Scan()
@@ -883,80 +685,31 @@ func validateSchemaObjects(db queryer) error {
 		}
 	}
 	var count int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'identity_grant_subject' AND tbl_name = 'identity_grants'`).Scan(&count); err != nil {
-		return err
+	for name, table := range requiredSchemaIndexes {
+		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ? AND tbl_name = ?`, name, table).Scan(&count); err != nil {
+			return err
+		}
+		if count != 1 {
+			return fmt.Errorf("%w: missing %s index", ErrSetupRequired, name)
+		}
 	}
-	if count != 1 {
-		return fmt.Errorf("%w: missing identity_grant_subject index", ErrSetupRequired)
-	}
-	for _, name := range analysisTriggerNames {
-		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ?`, name).Scan(&count); err != nil {
+	for name, table := range requiredSchemaTriggers {
+		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ? AND tbl_name = ?`, name, table).Scan(&count); err != nil {
 			return err
 		}
 		if count != 1 {
 			return fmt.Errorf("%w: missing schema trigger %s", ErrSetupRequired, name)
 		}
 	}
-	return checkReceiptBlobSchemaObjects(db)
+	return validateIncrementalTriggerBodies(db)
 }
 
-// expectedSchemaTables lists every table SetupDatabase manages.
+// expectedSchemaTables lists every current table SetupDatabase manages.
 func expectedSchemaTables() []string {
-	return []string{
-		"transaction_source_facts", "analysis_inputs", "analysis_runs", "analysis_findings", "analysis_feedback", "analysis_promotions",
-		"analysis_transfer_links", "analysis_transfer_link_members",
-		"receipts",
-		"blob_objects",
-		"blob_data",
-		"sessions",
-		"identity_grants",
-		"identity_logout_marks",
-		"identity_logout_tokens",
-		"users",
-		"user_groups",
-		"group_members",
-		"group_invites",
-		"sharing_grants",
-		"sharing_copies",
-		"inbox_share_state",
-		"sharing_policies",
-		"sharing_visibility",
-		"sharing_audit",
-		"sharing_requests",
-		"friendships",
-		"accounts",
-		"checkpoints",
-		"checkpoint_available_balances",
-		"statement_allocations",
-		"statement_allocation_events",
-		"transactions",
-		"transaction_provisional_postings",
-		"transaction_sim",
-		"transaction_claims",
-		"transaction_sync_keys",
-		"suppressed_sync_keys",
-		"transaction_categories",
-		"category_scan_progress",
-		"category_evaluations",
-		"category_feedback",
-		"schema_migrations",
-		"planned_purchases",
-		"recurrence_rules",
-		"evaluations",
-		"model_metadata",
-		"payment_terms",
-		"entity_ids",
-		"account_links",
-		"pinned_evaluations",
-		"safe_spending_settings",
-		"sync_state",
-		"sync_credentials",
-		"amount_presets",
-		"provider_connections",
-		"projection_states",
-		"projection_slices",
-		"monte_carlo_statistics",
-		"projection_rows",
-		"evaluation_outputs",
+	tables := make([]string, 0, len(requiredSchemaColumns))
+	for table := range requiredSchemaColumns {
+		tables = append(tables, table)
 	}
+	sort.Strings(tables)
+	return tables
 }

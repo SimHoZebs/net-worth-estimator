@@ -33,16 +33,11 @@ export interface TransactionResult {
 	accountDeltas: TransactionAccountDelta[];
 	constraintTypes?: string[];
 	fulfillment?: TransactionFulfillment;
-	/** Adapter-only: the row came from saved posted history. */
-	posted?: boolean;
-	/** Adapter-only: the posted row claimed a schedule occurrence. */
-	claimed?: boolean;
 }
 export interface EvaluationResult {
 	evaluation: Evaluation;
 	firstDate: string | null;
 	current: number;
-	final: number;
 }
 export type OtherEvaluationType =
 	| "financialIndependence"
@@ -104,18 +99,8 @@ export interface Projection {
 export interface PurchaseSchedule {
 	purchases: { purchaseId: string; date: string | null; amount: number }[];
 }
-export interface RangePoint {
-	date: string;
-	lower: number;
-	median: number;
-	upper: number;
-}
 export interface RangeResult {
-	points: RangePoint[];
-	count: number;
-	evaluationSuccess: Record<string, number>;
-	failureShare: number;
-	financialIndependence?: Record<string, FinancialIndependenceRange>;
+	financialIndependence: Record<string, FinancialIndependenceRange>;
 }
 
 function monthDate({

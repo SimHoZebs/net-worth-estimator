@@ -332,8 +332,6 @@ export function AmountBuilder({
 							<RetryAlert
 								message="Schedules could not be loaded."
 								onRetry={() => void schedulesQuery.refetch()}
-								retryVariant="outline"
-								retrySize="sm"
 							/>
 						)}
 					</>

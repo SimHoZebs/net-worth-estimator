@@ -110,7 +110,6 @@ function OutlookContent() {
 					<>Account balances could not be loaded. {balances.error.message}</>
 				}
 				onRetry={() => void balances.refetch()}
-				retryOutside
 			/>
 		) : null;
 	// A failed prerequisite is not pending. Keep cached content on refresh

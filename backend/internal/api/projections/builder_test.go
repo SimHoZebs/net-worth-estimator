@@ -2,55 +2,13 @@ package projections
 
 import (
 	"encoding/json"
+	"math"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/apitest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-func TestYearlyBounds(t *testing.T) {
-	bounds := yearlyBounds("2026-06-01", "2028-06-01")
-	if len(bounds) != 2 || bounds[0] != [2]string{"2026-06-01", "2027-06-01"} || bounds[1] != [2]string{"2027-06-01", "2028-06-01"} {
-		t.Fatalf("bounds = %v", bounds)
-	}
-	if bounds := yearlyBounds("2026-06-01", "2026-06-01"); len(bounds) != 0 {
-		t.Fatalf("empty window must yield no slices, got %v", bounds)
-	}
-}
-
-func TestSliceForDate(t *testing.T) {
-	slices := []types.ProjectionSlice{
-		{ID: "a", FromAt: midnightUnix("2026-01-01"), ToAt: midnightUnix("2027-01-01")},
-		{ID: "b", FromAt: midnightUnix("2027-01-01"), ToAt: midnightUnix("2028-01-01")},
-	}
-	if got := sliceForDate(slices, "2026-06-01"); got != "a" {
-		t.Fatalf("got %q, want a", got)
-	}
-	if got := sliceForDate(slices, "2027-01-01"); got != "b" {
-		t.Fatalf("boundary belongs to the next slice, got %q", got)
-	}
-	if got := sliceForDate(slices, "2025-01-01"); got != "" {
-		t.Fatalf("pre-start date must match no slice, got %q", got)
-	}
-}
-
-func TestSlicesCover(t *testing.T) {
-	slices := []types.ProjectionSlice{
-		{FromAt: midnightUnix("2026-01-01"), ToAt: midnightUnix("2027-01-01")},
-		{FromAt: midnightUnix("2027-01-01"), ToAt: midnightUnix("2028-01-01")},
-	}
-	if !slicesCover(slices, "2026-01-01", "2028-01-01") {
-		t.Fatal("contiguous slices must cover")
-	}
-	if slicesCover(slices[:1], "2026-01-01", "2028-01-01") {
-		t.Fatal("partial coverage must not cover")
-	}
-	if slicesCover(nil, "2026-01-01", "2028-01-01") {
-		t.Fatal("no slices must not cover")
-	}
-}
 
 func TestCanonicalEvalJSONStable(t *testing.T) {
 	tables := types.EmptyEvaluationTables()
@@ -78,8 +36,8 @@ func TestCanonicalEvalJSONStable(t *testing.T) {
 }
 
 func TestSummarizeSamples(t *testing.T) {
-	stat := summarizeSamples("s", "2026-06-01", []float64{100, 200, 300})
-	if stat.ProjectionSliceID != "s" || stat.AsOfAt != midnightRFC3339("2026-06-01") {
+	stat := summarizeSamples("state", "2026-06-01", []float64{100, 200, 300})
+	if stat.StateID != "state" || stat.AsOfAt != midnightRFC3339("2026-06-01") {
 		t.Fatalf("stat identity wrong: %+v", stat)
 	}
 	if stat.P10 != 120 || stat.P25 != 150 || stat.P50 != 200 || stat.P75 != 250 || stat.P90 != 280 {
@@ -94,14 +52,14 @@ func TestSummarizeSamplesUsesDomainPercentilesExactly(t *testing.T) {
 		{-731271.5117751976, 694867.4738744653},
 		{9, 1, 5, 3},
 	} {
-		stat := summarizeSamples("s", "2026-06-01", values)
+		stat := summarizeSamples("state", "2026-06-01", values)
 		want := domain.ComputePercentiles(values)
 		got := types.PercentileBands{P10: stat.P10, P25: stat.P25, P50: stat.P50, P75: stat.P75, P90: stat.P90}
 		if got != want {
 			t.Fatalf("samples %v: bands = %+v, want %+v", values, got, want)
 		}
 	}
-	stat := summarizeSamples("s", "2026-06-01", []float64{-731271.5117751976, 694867.4738744653})
+	stat := summarizeSamples("state", "2026-06-01", []float64{-731271.5117751976, 694867.4738744653})
 	if stat.P25 != -374736.7653627819 {
 		t.Fatalf("rounding-sensitive P25 = %v, want domain helper result", stat.P25)
 	}
@@ -180,38 +138,81 @@ func TestOutputsSatisfy(t *testing.T) {
 	}
 }
 
-func TestFulfillmentOutcome(t *testing.T) {
-	if fulfillmentOutcome(nil) != "fulfilled" {
-		t.Fatal("nil fulfillment reads as fulfilled")
+func TestMarshalJSONPreservesNilAndPropagatesErrors(t *testing.T) {
+	if got, err := marshalJSON(nil); err != nil || got != "null" {
+		t.Fatalf("marshal nil = %q, %v", got, err)
 	}
-	if fulfillmentOutcome(&types.TransactionFulfillment{UnfulfilledAmount: 10}) != "unfulfilled" {
-		t.Fatal("positive unfulfilled must report unfulfilled")
+	if got, err := marshalJSON(map[string]any{"value": 1}); err != nil || got != `{"value":1}` {
+		t.Fatalf("marshal object = %q, %v", got, err)
+	}
+	if _, err := marshalJSON(map[string]any{"value": math.NaN()}); err == nil {
+		t.Fatal("serialization failure must return an error")
 	}
 }
 
-func TestSnapshotEvaluationReaderServesEachInstanceOnce(t *testing.T) {
-	fi := types.EvaluationOutputBase{StateID: "state", Kind: "stochastic", InstanceID: "fi", Position: 0, BuiltRevision: 7}
-	threshold := types.EvaluationOutputBase{StateID: "state", Kind: "stochastic", InstanceID: "threshold", Position: 1, BuiltRevision: 7}
-	reader := snapshotEvaluationReader{outputs: store.StochasticEvaluationOutputs{
-		NetWorthThreshold:     []types.NetWorthThresholdOutput{{EvaluationOutputBase: threshold}},
-		FinancialIndependence: []types.FinancialIndependenceOutput{{EvaluationOutputBase: fi}},
-		WhatIf:                []types.WhatIfOutput{{EvaluationOutputBase: fi}},
+func TestEvaluationRowsRejectSerializationFailure(t *testing.T) {
+	tables := types.EvaluationResultTables{
+		NetWorthThreshold: []types.EvaluationResultEnvelope{{
+			InstanceID: "invalid", Name: "Invalid", Status: types.StatusWarning,
+			Diagnostics:   []types.EvaluationDiagnostic{},
+			Deterministic: map[string]any{"target": math.NaN()},
+		}},
+	}
+	if _, err := evaluationRows("state", "stochastic", tables, 7); err == nil {
+		t.Fatal("evaluation row serialization failure must propagate")
+	}
+}
+
+func TestAssembleEvaluationRowsUsesSnapshotOutputsDirectly(t *testing.T) {
+	rows := []types.EvaluationOutput{
+		{StateID: "state", Kind: "stochastic", InstanceID: "fi", Position: 0, Name: "FI", Status: "satisfied", DiagnosticsJSON: "[]", BuiltRevision: 7, DeterministicJSON: `{"firstCoverageDate":null}`, ProbabilisticJSON: `{"fiCycleSuccessProbability":1}`},
+		{StateID: "state", Kind: "stochastic", InstanceID: "threshold", Position: 1, Name: "Threshold", Status: "satisfied", DiagnosticsJSON: "[]", BuiltRevision: 7, DeterministicJSON: `{"reached":true}`, ProbabilisticJSON: `{"probability":0.75}`},
+	}
+	tables := types.EmptyEvaluationTables()
+	tables.FinancialIndependence = []types.FIEvaluation{{InstanceID: "fi"}}
+	tables.NetWorthThreshold = []types.ThresholdEvaluation{{InstanceID: "threshold"}}
+	assembled, served, err := assembleEvaluationRows(rows, &tables, 7)
+	if err != nil || !served {
+		t.Fatalf("assemble snapshot: served=%v err=%v", served, err)
+	}
+	if len(assembled.FinancialIndependence) != 1 || len(assembled.NetWorthThreshold) != 1 {
+		t.Fatalf("snapshot rows were lost or duplicated: %+v", assembled)
+	}
+}
+
+func TestDeterministicWriteAssemblesRowsEventsAndOutputs(t *testing.T) {
+	state := types.ProjectionState{ID: "default", Revision: 4, ProjectionStart: "2026-06-01"}
+	path := &types.ProjectionPath{Rows: []types.ProjectionRow{
+		{Date: "2026-05-01", IsHistorical: true},
+		{Date: "2026-06-01"},
+		{Date: "2026-06-02"},
 	}}
-	rows, err := reader.ListEvaluationOutputs("state", "stochastic")
+	result := types.ProjectionResult{}
+	result.TransactionEvents = []types.TransactionEvent{
+		{Date: "2026-06-01", Sequence: 1, RealizedAmount: 10},
+	}
+	tables := types.EmptyEvaluationTables()
+	tables.NetWorthThreshold = []types.ThresholdEvaluation{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
+	result.Evaluations = domain.EvaluateProjectionPath(path, &types.ProjectionRuntimeSettings{Evaluations: tables}, nil)
+
+	write, err := (&handler{}).deterministicWrite(state, path, result, `{"tables":true}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 2 {
-		t.Fatalf("served %d rows, want each configured instance once", len(rows))
+	if write.StateID != "default" || write.Revision != 4 || write.EvaluationsJSON != `{"tables":true}` {
+		t.Fatalf("write identity wrong: %+v", write)
 	}
-	seen := map[string]bool{}
-	for _, row := range rows {
-		if seen[row.InstanceID] {
-			t.Fatalf("instance %s served twice", row.InstanceID)
-		}
-		seen[row.InstanceID] = true
+	if len(write.Rows) != 2 || write.Rows[0].Date != "2026-06-01" || write.Rows[1].Date != "2026-06-02" {
+		t.Fatalf("projected rows wrong: %+v", write.Rows)
 	}
-	if !seen["fi"] || !seen["threshold"] {
-		t.Fatalf("missing configured instance: %v", seen)
+	if len(write.Events) != 1 || write.Events[0].Date != "2026-06-01" || write.Events[0].Sequence != 1 || write.Events[0].StateID != "default" || write.Events[0].Revision != 4 {
+		t.Fatalf("projection events wrong: %+v", write.Events)
+	}
+	var event types.TransactionEvent
+	if err := json.Unmarshal([]byte(write.Events[0].EventJSON), &event); err != nil || event.RealizedAmount != 10 {
+		t.Fatalf("event JSON wrong: %s %v", write.Events[0].EventJSON, err)
+	}
+	if len(write.Outputs) != 1 || write.Outputs[0].InstanceID != "threshold" || write.Outputs[0].BuiltRevision != 4 {
+		t.Fatalf("outputs wrong: %+v", write.Outputs)
 	}
 }

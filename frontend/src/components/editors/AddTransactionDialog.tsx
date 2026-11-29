@@ -108,17 +108,6 @@ export function AddTransactionDialog({
 			claimScheduleId && claimOccurrenceDate ? claimOccurrenceDate : null,
 	});
 	const form = useSaveForm({
-		initial: {
-			name: "",
-			amount: "500",
-			fromId: "",
-			toId: "",
-			startDate: fallbackStart,
-			enabled: true,
-			claimScheduleId: "",
-			claimOccurrenceDate: "",
-			transactionTime: "",
-		},
 		validate: () => {
 			if (timeInvalid) return "Choose a valid time.";
 			const parsedAmount = parseDisplayNumber(amount);
@@ -135,11 +124,11 @@ export function AddTransactionDialog({
 					}),
 				refresh: refreshTransactions,
 				failureMessage: "The transaction could not be saved.",
+				suppressToast: true,
 			});
 		},
 		onSaved,
-		failureMessage:
-			"The transaction could not be saved. Review the workspace notice and try again.",
+		failureMessage: "The transaction could not be saved.",
 	});
 	const { error, saving, submit } = form;
 

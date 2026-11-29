@@ -2,7 +2,7 @@
 id: 151
 title: Group PurchaseRow's reorder controls into one optional contract
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Group them as optional `reorder: { onMove; canMoveUp; canMoveDown; locked? }`. R
 Add `PurchaseRow.test.tsx` for static rows, first/last bounds, locked rows, and server-read-only purchases. Run purchase-planner tests and typecheck.
 
 References: `frontend/src/pages/purchase-planner/PurchaseRow.tsx:14-29,65-98`; `frontend/src/pages/purchase-planner/PurchasePriorityList.tsx:27-36`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

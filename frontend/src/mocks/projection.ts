@@ -65,7 +65,6 @@ export function evaluationFixture(
 		evaluation: financialModelFixture.evaluations[0]!,
 		firstDate: "2028-06-01",
 		current: 361200,
-		final: 1016195,
 		...overrides,
 	};
 }
@@ -83,6 +82,12 @@ function event(
 	);
 	const fromId = transaction?.fromId ?? null;
 	const toId = transaction?.toId ?? null;
+	const destinations = transaction?.destinations?.length
+		? transaction.destinations
+		: toId
+			? [toId]
+			: [];
+	const share = destinations.length ? realized / destinations.length : 0;
 	return {
 		date,
 		transactionId,
@@ -98,7 +103,13 @@ function event(
 		},
 		accountDeltas: [
 			...(fromId ? [{ accountId: fromId, delta: -realized }] : []),
-			...(toId ? [{ accountId: toId, delta: realized }] : []),
+			...destinations.map((accountId, index) => ({
+				accountId,
+				delta:
+					index === destinations.length - 1
+						? realized - share * (destinations.length - 1)
+						: share,
+			})),
 		],
 	};
 }

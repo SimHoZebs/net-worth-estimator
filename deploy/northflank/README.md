@@ -7,10 +7,14 @@ separate provider at `ML_JUDGMENT_URL`, or omit it for deterministic analysis.
 
 The explicit `northflank` target in `backend/Dockerfile` is published as
 `ghcr.io/simhozebs/net-worth-estimator-backend-northflank:sha-<commit>`. It adds Python, River, and
-a small process supervisor. River runs on loopback port 8766, the API runs on its
-public port, and the supervisor waits for River storage readiness before booting
-the API. A child exit stops both processes, and SIGTERM is forwarded with a
-bounded shutdown grace period.
+a small process supervisor. River runs on loopback port 8766 and the API runs on
+its public port. The supervisor starts the API first, then optionally starts
+River; it does not wait for River readiness, and a River exit is reported and
+reaped without terminating the API. An API exit still stops the deployment, and
+SIGTERM is forwarded to both children with a bounded shutdown grace period.
+`ML_DISABLE=1` skips River and removes `ML_JUDGMENT_URL` from the API
+environment for deterministic-only operation. The image healthcheck and API
+readiness depend only on the API.
 
 Use `python /app/northflank-runtime.py` as the API service's custom command and
 leave it unchanged across releases. Project workflows cannot invoke team
@@ -19,10 +23,11 @@ templates, so `release.json` is self-contained: it creates the durable marker
 and the supervisor answers `/readyz` as `maintenance` from
 `/tmp/waypoint-maintenance` when the marker was present at boot, starting
 neither the ML sidecar nor `/app/server`. After a successful migration the workflow removes
-the marker and restarts the service; the supervisor then runs
-`/app/api-boot.sh` after the ML provider is healthy, and that wrapper provisions
-or validates the shared application database before `/app/server`. Do not
-change the identity provider or issuer as part of adopting this packaging.
+the marker and restarts the service; the supervisor runs
+`/app/api-boot.sh` immediately and that wrapper provisions or validates the
+shared application database before `/app/server`. An unavailable ML provider
+never delays or blocks this boot. Do not change the identity provider or issuer
+as part of adopting this packaging.
 
 The existing API volume holds three current application databases whose paths
 come from the service environment:
@@ -70,6 +75,16 @@ POST body. `RELEASE_SHA` is recorded for identification; the image references
 drive the deployment. The two identity IDs are prepared Northflank IDs that the
 gated workflow supplies automatically; they are needed explicitly only for a
 manual run. [`release.json`](release.json) owns the argument list.
+
+The dispatch name is `main-<full-sha>`. After dispatch, a separate GitHub job
+reads Northflank through the public REST API and requires that exact run to be
+concluded and successful, its `migrate` step to have succeeded with exit code
+zero, and public `/readyz` to return exactly `ok`. This is read-only. It requires
+a repository secret named `NORTHFLANK_API_TOKEN` with
+**Project > Workflows > Runs > Read** permission; this is distinct from the
+expired local Komodo token and no token value belongs in Git. Without that
+secret the verification job fails after dispatch, so configure it before
+relying on the release workflow.
 
 ## Release window and recovery
 

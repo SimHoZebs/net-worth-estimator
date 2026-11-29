@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannedPurchase } from "./model.ts";
-import { plannedPurchaseSchema, transactionSchema } from "./modelSchemas.ts";
+import { plannedPurchaseSchema } from "./modelSchemas.ts";
 import { movePurchase } from "./purchases.ts";
 
 function wish(
@@ -59,13 +59,5 @@ describe("purchase queue", () => {
 			plannedPurchaseSchema.safeParse(wish("laptop", { fromId: "" })).success,
 		).toBe(false);
 		expect(plannedPurchaseSchema.safeParse(wish("laptop")).success).toBe(true);
-	});
-
-	it("keeps a hypothetical wish distinct from a scheduled transaction", () => {
-		const item = wish("laptop");
-		// A wish is a placeholder for a future buy: it carries no schedule of
-		// its own, so it never validates as a transaction record.
-		expect(plannedPurchaseSchema.safeParse(item).success).toBe(true);
-		expect(transactionSchema.safeParse(item).success).toBe(false);
 	});
 });

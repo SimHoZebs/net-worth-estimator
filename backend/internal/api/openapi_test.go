@@ -49,6 +49,13 @@ func TestRawRoutesAppearInOpenAPI(t *testing.T) {
 		"/v1/auth/session": {"get"}, "/v1/auth/logout": {"post"},
 		"/v1/auth/profile": {"get", "patch"}, "/v1/auth/change-password": {"post"},
 		"/v1/auth/sessions": {"get", "delete"}, "/v1/projections/stochastic": {"post"},
+		"/v1/groups": {"get", "post"}, "/v1/groups/{groupId}": {"get", "patch", "delete"},
+		"/v1/groups/{groupId}/invites": {"get", "post"}, "/v1/invites/accept": {"post"},
+		"/v1/shared/grants":             {"get", "post", "delete"},
+		"/v1/shared/policies/{groupId}": {"get", "put"},
+		"/v1/inbox":                     {"get"}, "/v1/inbox/shares/accept": {"post"},
+		"/v1/auth/device/start": {"post"}, "/v1/auth/device/poll": {"post"},
+		"/v1/auth/device/refresh": {"post"}, "/v1/payment-terms": {"get", "post"},
 	} {
 		for _, method := range methods {
 			if document.Paths[path][method].OperationID == "" {

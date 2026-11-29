@@ -2,16 +2,17 @@ package store
 
 import "github.com/simhozebs/net-worth-estimator/backend/internal/types"
 
-// StochasticEvaluationOutputs is one complete typed evaluation result set.
-// Statistics and these rows are published together for one stochastic build.
-type StochasticEvaluationOutputs struct {
-	NetWorthThreshold      []types.NetWorthThresholdOutput
-	AccountBalance         []types.AccountBalanceOutput
-	TransactionFulfillment []types.TransactionFulfillmentOutput
-	CycleFulfillment       []types.CycleFulfillmentOutput
-	PlannedPurchases       []types.PlannedPurchasesOutput
-	FinancialIndependence  []types.FinancialIndependenceOutput
-	WhatIf                 []types.WhatIfOutput
+// DeterministicProjectionWrite publishes one complete deterministic window
+// atomically: the assembled projected rows, transaction events, evaluation
+// outputs, evaluation fingerprint, and published revision. The revision guard
+// rejects a build whose inputs moved while it ran.
+type DeterministicProjectionWrite struct {
+	StateID         string
+	Revision        int64
+	EvaluationsJSON string
+	Rows            []types.ProjectionRow
+	Events          []ProjectionEvent
+	Outputs         []types.EvaluationOutput
 }
 
 // StochasticProjectionWrite replaces one published range atomically. The
@@ -21,14 +22,13 @@ type StochasticEvaluationOutputs struct {
 type StochasticProjectionWrite struct {
 	StateID            string
 	Revision           int64
-	DirtyFrom          int64
 	TrialCount         int
 	Seed               *int64
 	EvaluationsJSON    string
 	PreviousTrialCount int
 	AllowSettingsSync  bool
 	Statistics         []types.MonteCarloStatistic
-	Outputs            StochasticEvaluationOutputs
+	Outputs            []types.EvaluationOutput
 }
 
 // StochasticProjectionRead is a consistent snapshot of one published range.
@@ -36,8 +36,7 @@ type StochasticProjectionWrite struct {
 // statistic coverage before the range is served.
 type StochasticProjectionRead struct {
 	State           types.ProjectionState
-	Slices          []types.ProjectionSlice
 	Statistics      []types.MonteCarloStatistic
 	ProjectionDates []string
-	Outputs         StochasticEvaluationOutputs
+	Outputs         []types.EvaluationOutput
 }

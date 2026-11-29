@@ -10,7 +10,7 @@ import "github.com/simhozebs/net-worth-estimator/backend/internal/types"
 type AnalysisStore interface {
 	// LoadTransactionSourceFacts returns retained bank evidence for the named
 	// transaction IDs in this user scope. Missing IDs are omitted. Callers can
-	// request a bounded list; the adapter batches large inputs.
+	// request a bounded list; the SQLite store batches large inputs.
 	LoadTransactionSourceFacts(transactionIDs []string) (map[string]types.TransactionFacts, error)
 	ClaimAnalysis(kind, version string) (types.AnalysisRun, types.AnalysisSnapshot, bool, error)
 	CompleteAnalysis(run types.AnalysisRun, findings []types.AnalysisDetection, problem string) error

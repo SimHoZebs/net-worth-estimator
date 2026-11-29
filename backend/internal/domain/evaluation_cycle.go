@@ -229,13 +229,7 @@ var cycleFulfillmentDefinition = &Evaluator{
 	// Reader: answers from the cached path's rows and events only.
 
 	ValidateConfig: ValidateCycleFulfillmentConfig,
-	ParseConfig: func(config any) (any, error) {
-		parsed, err := ParseCycleFulfillmentConfig(config)
-		if err != nil {
-			return nil, err
-		}
-		return parsed, nil
-	},
+	ParseConfig:    typedConfigParser(ParseCycleFulfillmentConfig),
 
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.CycleFulfillmentConfig)

@@ -89,23 +89,46 @@ jobs:
               paths=(.dockerignore backend deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh deploy/one-time)
               ;;
             backend-northflank)
-              paths=(.dockerignore backend ml deploy/northflank deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh deploy/one-time)
+              paths=(.dockerignore backend ml deploy/northflank/runtime.py deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh deploy/one-time)
               ;;
             frontend)
-              paths=(.dockerignore frontend package.json bun.lock extension/package.json auth/better-auth/package.json)
+              paths=(.dockerignore .bun-version frontend package.json bun.lock extension/package.json auth/better-auth/package.json)
               ;;
             auth)
               # Auth reuse paths derive from auth/better-auth/Dockerfile COPY
               # sources. Dockerfile is the single source; if a COPY source
               # changes, update this list. deploy/images.test.mjs parses the
               # Dockerfile and verifies this list covers every COPY source.
-              paths=(auth/better-auth .dockerignore package.json bun.lock frontend/package.json extension/package.json frontend/src/styles frontend/src/components/ui/control-styles.ts frontend/src/components/ui/brand.ts)
+              paths=(auth/better-auth .dockerignore .bun-version package.json bun.lock frontend/package.json extension/package.json frontend/src/styles frontend/src/components/ui/control-styles.ts frontend/src/components/ui/brand.ts)
               ;;
             *)
               echo "unknown image component: $COMPONENT" >&2
               exit 1
               ;;
           esac
+
+          # Test-only files are absent from Docker contexts and do not
+          # invalidate production reuse. Runtime go:embed fixtures stay inputs.
+          test_only=(
+            ':(exclude)backend/**/*_test.go'
+            ':(exclude)backend/testdata/**'
+            ':(exclude)backend/cmd/testing/**'
+            ':(exclude)backend/internal/integrationfixtures/**'
+            ':(exclude)backend/internal/simplefin/testdata/**'
+            ':(exclude)backend/scripts/one-time/**/test_*.py'
+            ':(exclude)deploy/**/*.test.mjs'
+            ':(exclude)deploy/migration-test-fixture.mjs'
+            ':(exclude)deploy/northflank/test_*.py'
+            ':(exclude)deploy/one-time/evaluation-outputs/test.sh'
+            ':(exclude)frontend/tests/**'
+            ':(exclude)frontend/**/*.test.ts'
+            ':(exclude)frontend/**/*.test.tsx'
+            ':(exclude)frontend/scripts/*.test.ts'
+            ':(exclude)frontend/playwright.config.ts'
+            ':(exclude)frontend/playwright.demo.config.ts'
+            ':(exclude)auth/better-auth/**/*.test.ts'
+            ':(exclude)auth/better-auth/test-support.ts'
+          )
 
           source=""
           commits="$(git rev-list --max-count=20 "$HEAD_SHA^" 2>/dev/null || true)"
@@ -117,7 +140,7 @@ jobs:
             fi
           done <<< "$commits"
 
-          if [ -n "$source" ] && [ -z "$(git diff --name-only "$source" "$HEAD_SHA" -- "${paths[@]}")" ]; then
+          if [ -n "$source" ] && [ -z "$(git diff --name-only "$source" "$HEAD_SHA" -- "${paths[@]}" "${test_only[@]}")" ]; then
             echo "reuse=true" >> "$GITHUB_OUTPUT"
             echo "source=$source" >> "$GITHUB_OUTPUT"
             echo "Reusing \`${IMAGE}:sha-${source}\` for \`${HEAD_SHA}\`." >> "$GITHUB_STEP_SUMMARY"

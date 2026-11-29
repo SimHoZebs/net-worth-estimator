@@ -308,7 +308,7 @@ describe("direct Query ownership", () => {
 			destroy?.();
 		}
 	});
-	it("loads payment terms from the canonical model read", async () => {
+	it("loads payment terms from the narrow terms read", async () => {
 		const server = stubTestServer(undefined, {
 			...fixtureModel(),
 			paymentTerms: [
@@ -324,6 +324,7 @@ describe("direct Query ownership", () => {
 		const list = await serverQueryClient().fetchQuery(paymentTermsOptions());
 		expect(list.paymentTerms).toHaveLength(1);
 		expect(list.revision).toBe("current");
+		expect(server.modelFetches()).toHaveLength(0);
 		expect(getPaymentTermsList()?.paymentTerms).toEqual(list.paymentTerms);
 		expect(getPaymentTermsForAccount("loan")).toMatchObject({
 			minimumFixed: 25,

@@ -73,8 +73,8 @@ type FlowSourceRecord struct {
 type FlowEdge struct {
 	From     string             `json:"from"`
 	To       string             `json:"to"`
-	Kind     string             `json:"kind"`
-	Movement string             `json:"movement"`
+	Kind     string             `json:"kind" enum:"inflow,outflow,transfer"`
+	Movement string             `json:"movement" enum:"actual,projected"`
 	Amount   float64            `json:"amount"`
 	Sources  []FlowSourceRecord `json:"sources"`
 }

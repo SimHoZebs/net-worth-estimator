@@ -4,12 +4,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-func newProjectionSlice(fromAt, toAt string, builtRevision int64) types.ProjectionSlice {
-	return types.ProjectionSlice{ProjectionStateID: "default", FromAt: dirtyDay(fromAt), ToAt: dirtyDay(toAt), BuiltRevision: builtRevision, Status: "ready"}
-}
 
 func TestProjectionStateTrialCountDefaults(t *testing.T) {
 	d := openSharedTestDatabase(t)
@@ -70,8 +67,8 @@ func TestInitializeProjectionStateFreezesOnce(t *testing.T) {
 	if state.Revision != 1 {
 		t.Fatalf("concurrent initialization advanced revision to %d", state.Revision)
 	}
-	if state.DirtyFrom != dirtyDay("2026-01-01") {
-		t.Fatalf("dirty from = %d", state.DirtyFrom)
+	if !state.Dirty {
+		t.Fatal("freezing the window must mark it dirty")
 	}
 }
 
@@ -80,61 +77,85 @@ func TestProjectionStateIsolation(t *testing.T) {
 	a := privateTestPlan(t, d, "alpha")
 	b := privateTestPlan(t, d, "beta")
 
-	if _, err := a.MarkProjectionDirty(dirtyDay("2026-05-01")); err != nil {
+	if _, err := a.MarkProjectionDirty(); err != nil {
 		t.Fatalf("mark dirty alpha: %v", err)
 	}
 	bState, err := b.GetProjectionState()
 	if err != nil {
 		t.Fatalf("read beta state: %v", err)
 	}
-	if bState.DirtyFrom != 0 {
-		t.Fatalf("dirty mark leaked across users: %d", bState.DirtyFrom)
+	if bState.Dirty || bState.Revision != 0 {
+		t.Fatalf("dirty mark leaked across users: %+v", bState)
 	}
 
-	aSlice, err := a.SaveProjectionSlice(newProjectionSlice("2026-01-01", "2026-07-01", 1))
+	aState, err := a.GetProjectionState()
 	if err != nil {
-		t.Fatalf("save alpha slice: %v", err)
+		t.Fatal(err)
 	}
-	if _, err := b.SaveProjectionSlice(newProjectionSlice("2026-01-01", "2026-07-01", 1)); err != nil {
-		t.Fatalf("save beta slice: %v", err)
+	write := store.DeterministicProjectionWrite{
+		StateID: "default", Revision: aState.Revision, EvaluationsJSON: `{}`,
 	}
-	if err := a.DeleteProjectionSlicesFrom(dirtyDay("2026-05-01")); err != nil {
-		t.Fatalf("delete alpha suffix: %v", err)
+	published, err := a.SaveDeterministicProjection(write)
+	if err != nil || !published {
+		t.Fatalf("publish alpha: %v %v", published, err)
 	}
-	bSlices, err := b.ListProjectionSlices()
+	bState, err = b.GetProjectionState()
 	if err != nil {
-		t.Fatalf("list beta slices: %v", err)
+		t.Fatal(err)
 	}
-	if len(bSlices) != 1 {
-		t.Fatalf("suffix delete leaked across users: %d slices", len(bSlices))
+	if bState.Dirty || bState.PublishedRevision != 0 {
+		t.Fatalf("alpha publication leaked across users: %+v", bState)
 	}
-	_ = aSlice
 }
 
 func TestProjectionDirtyAndPublish(t *testing.T) {
 	d := openSharedTestDatabase(t)
 	s := privateTestPlan(t, d, "gamma")
 
-	first, err := s.MarkProjectionDirty(dirtyDay("2026-05-01"))
+	first, err := s.MarkProjectionDirty()
 	if err != nil {
 		t.Fatalf("mark dirty: %v", err)
 	}
-	second, err := s.MarkProjectionDirty(dirtyDay("2026-03-01"))
+	if !first.Dirty {
+		t.Fatal("mark must set the dirty flag")
+	}
+	second, err := s.MarkProjectionDirty()
 	if err != nil {
-		t.Fatalf("mark earlier dirty: %v", err)
+		t.Fatalf("mark dirty again: %v", err)
 	}
-	if second.DirtyFrom != dirtyDay("2026-03-01") {
-		t.Fatalf("dirty should keep earliest date, got %d", second.DirtyFrom)
+	if !second.Dirty || second.Revision != first.Revision+1 {
+		t.Fatalf("revision must increment, got %d then %d", first.Revision, second.Revision)
 	}
-	if second.Revision != first.Revision+1 {
-		t.Fatalf("revision should increment, got %d then %d", first.Revision, second.Revision)
+	published, err := s.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+		StateID: "default", Revision: second.Revision, EvaluationsJSON: `{"a":true}`,
+	})
+	if err != nil || !published {
+		t.Fatalf("publish: %v %v", published, err)
 	}
-	published, err := s.PublishProjection(second.Revision)
+	state, err := s.GetProjectionState()
 	if err != nil {
-		t.Fatalf("publish: %v", err)
+		t.Fatal(err)
 	}
-	if published.DirtyFrom != 0 || published.PublishedRevision != second.Revision {
-		t.Fatalf("publish should clear dirty and advance, got %+v", published)
+	if state.Dirty || state.PublishedRevision != second.Revision || state.DetEvaluationsJSON != `{"a":true}` {
+		t.Fatalf("publish should clear dirty and advance, got %+v", state)
+	}
+	// A newer authoritative write moves the revision; the old build must not
+	// publish over it or move the fingerprint.
+	if _, err := s.MarkProjectionDirty(); err != nil {
+		t.Fatal(err)
+	}
+	stale, err := s.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+		StateID: "default", Revision: second.Revision, EvaluationsJSON: `{"stale":true}`,
+	})
+	if err != nil || stale {
+		t.Fatalf("stale publish: %v %v", stale, err)
+	}
+	state, err = s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.DetEvaluationsJSON != `{"a":true}` {
+		t.Fatalf("stale write replaced the fingerprint: %q", state.DetEvaluationsJSON)
 	}
 }
 
@@ -150,51 +171,55 @@ func TestRowWritesMarkDirty(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.PublishProjection(state.Revision); err != nil {
+		if _, err := s.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+			StateID: state.ID, Revision: state.Revision, EvaluationsJSON: `{}`,
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	dirty := func() int64 {
+	dirty := func() bool {
 		t.Helper()
 		state, err := s.GetProjectionState()
 		if err != nil {
 			t.Fatal(err)
 		}
-		return state.DirtyFrom
+		return state.Dirty
+	}
+	expectDirty := func(label string) {
+		t.Helper()
+		if !dirty() {
+			t.Fatalf("%s must mark the projection dirty", label)
+		}
 	}
 
 	account, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking"})
 	if err != nil {
 		t.Fatalf("create account: %v", err)
 	}
-	if got := dirty(); got != 0 {
-		t.Fatalf("empty create must not dirty, got %d", got)
+	if dirty() {
+		t.Fatal("empty create must not dirty")
 	}
 	renamed := account
 	renamed.Name = "Renamed"
 	if _, err := s.UpdateAccount(renamed); err != nil {
 		t.Fatalf("rename: %v", err)
 	}
-	if got := dirty(); got != dirtyDay("2026-01-01") {
-		t.Fatalf("account edits dirty from projection start, got %d", got)
-	}
+	expectDirty("account edit")
+	mustClean()
+
 	bounded := renamed
 	floor := 100.0
 	bounded.MinBalance = &floor
 	if _, err := s.UpdateAccount(bounded); err != nil {
 		t.Fatalf("bound edit: %v", err)
 	}
-	if got := dirty(); got != dirtyDay("2026-01-01") {
-		t.Fatalf("bound edit must dirty from start, got %d", got)
-	}
+	expectDirty("bound edit")
 	mustClean()
 
 	if _, err := s.SaveCheckpoint(types.Checkpoint{AccountID: "checking", Balance: 50, ObservedAt: 1785974399}); err != nil {
 		t.Fatalf("checkpoint: %v", err)
 	}
-	if got := dirty(); got != 1785974399 {
-		t.Fatalf("checkpoint must dirty its instant, got %d", got)
-	}
+	expectDirty("checkpoint")
 	mustClean()
 
 	transaction, err := s.CreateTransaction(types.Transaction{
@@ -207,16 +232,12 @@ func TestRowWritesMarkDirty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create transaction: %v", err)
 	}
-	if got := dirty(); got != 1785811200 {
-		t.Fatalf("transaction must dirty its day, got %d", got)
-	}
+	expectDirty("transaction")
 	mustClean()
 	if err := s.DeleteTransaction(transaction.ID); err != nil {
 		t.Fatalf("delete transaction: %v", err)
 	}
-	if got := dirty(); got != dirtyDay("2026-01-01") {
-		t.Fatalf("delete must dirty from projection start, got %d", got)
-	}
+	expectDirty("delete transaction")
 	mustClean()
 
 	rule, err := s.CreateSchedule(types.Schedule{
@@ -227,112 +248,99 @@ func TestRowWritesMarkDirty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create rule: %v", err)
 	}
-	if got := dirty(); got != dirtyDay("2026-09-01") {
-		t.Fatalf("rule must dirty its start, got %d", got)
-	}
+	expectDirty("rule")
 	mustClean()
 	if err := s.DeleteSchedule(rule.ID); err != nil {
 		t.Fatalf("delete rule: %v", err)
 	}
-	if got := dirty(); got != dirtyDay("2026-01-01") {
-		t.Fatalf("rule delete must dirty from projection start, got %d", got)
-	}
+	expectDirty("rule delete")
 	mustClean()
 }
 
-func generatedTransactionFor(sliceID, payload string, source *string) GeneratedTransaction {
-	return GeneratedTransaction{
-		SliceID:         sliceID,
-		Name:            "Generated",
-		SourceAccountID: source,
-		PostedTime:      dirtyDay("2026-03-06"),
-		TransactionTime: dirtyDay("2026-03-06"),
-		EventJSON:       payload,
-		AppliedAmount:   100,
-		Outcome:         "unfulfilled",
-	}
-}
-
-func TestSaveGeneratedTransactionsReplacesSliceOutput(t *testing.T) {
+func TestDeterministicProjectionReplacesPayloadAndEvents(t *testing.T) {
 	d := openSharedTestDatabase(t)
-	s := privateTestPlan(t, d, "generated-replace")
-	slice, err := s.SaveProjectionSlice(newProjectionSlice("2026-01-01", "2027-01-01", 1))
+	s := privateTestPlan(t, d, "payload-replace")
+	state, err := s.GetProjectionState()
 	if err != nil {
-		t.Fatalf("save slice: %v", err)
+		t.Fatal(err)
 	}
-	payload := `{"date":"2026-03-06","sequence":1}`
+	write := store.DeterministicProjectionWrite{
+		StateID: state.ID, Revision: state.Revision, EvaluationsJSON: `{"tables":true}`,
+		Rows: []types.ProjectionRow{{Date: "2026-06-01", NetWorth: 10}},
+		Events: []store.ProjectionEvent{
+			{StateID: state.ID, Revision: state.Revision, Date: "2026-06-01", Sequence: 1, EventJSON: `{"date":"2026-06-01","sequence":1}`},
+		},
+		Outputs: []types.EvaluationOutput{{StateID: state.ID, Kind: "deterministic", InstanceID: "t", BuiltRevision: state.Revision, DeterministicJSON: `{"reached":true}`}},
+	}
 	for attempt := 0; attempt < 2; attempt++ {
-		if err := s.SaveGeneratedTransactions([]GeneratedTransaction{generatedTransactionFor(slice.ID, payload, nil)}); err != nil {
-			t.Fatalf("save generated transactions attempt %d: %v", attempt, err)
+		published, err := s.SaveDeterministicProjection(write)
+		if err != nil || !published {
+			t.Fatalf("publish attempt %d: %v %v", attempt, published, err)
 		}
 	}
-	stored, err := s.ListGeneratedTransactions([]string{slice.ID})
-	if err != nil {
-		t.Fatalf("list generated transactions: %v", err)
+	payload, events, served, err := s.ReadDeterministicProjection(state.ID, state.Revision)
+	if err != nil || !served {
+		t.Fatalf("read: served=%v err=%v", served, err)
 	}
-	if len(stored) != 1 {
-		t.Fatalf("rebuild must replace slice output, got %d rows", len(stored))
+	if len(payload.Rows) != 1 || payload.Rows[0].NetWorth != 10 {
+		t.Fatalf("payload rows wrong: %+v", payload.Rows)
+	}
+	if len(events) != 1 || events[0].EventJSON != `{"date":"2026-06-01","sequence":1}` {
+		t.Fatalf("events wrong: %+v", events)
+	}
+	outputs, err := s.ListEvaluationOutputs(state.ID, "deterministic")
+	if err != nil || len(outputs) != 1 {
+		t.Fatalf("outputs wrong: %d %v", len(outputs), err)
+	}
+	stateAfter, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stateAfter.Dirty || stateAfter.PublishedRevision != state.Revision {
+		t.Fatalf("state not published: %+v", stateAfter)
 	}
 }
 
-func TestSaveGeneratedTransactionsRollsBackOnFailure(t *testing.T) {
+func TestDeterministicProjectionRollsBackOnFailure(t *testing.T) {
 	d := openSharedTestDatabase(t)
-	s := privateTestPlan(t, d, "generated-rollback")
-	slice, err := s.SaveProjectionSlice(newProjectionSlice("2026-01-01", "2027-01-01", 1))
+	s := privateTestPlan(t, d, "payload-rollback")
+	state, err := s.GetProjectionState()
 	if err != nil {
-		t.Fatalf("save slice: %v", err)
+		t.Fatal(err)
 	}
-	original := `{"date":"2026-03-06","sequence":1}`
-	if err := s.SaveGeneratedTransactions([]GeneratedTransaction{generatedTransactionFor(slice.ID, original, nil)}); err != nil {
-		t.Fatalf("seed generated transactions: %v", err)
+	original := store.DeterministicProjectionWrite{
+		StateID: state.ID, Revision: state.Revision, EvaluationsJSON: `{"first":true}`,
+		Rows:   []types.ProjectionRow{{Date: "2026-06-01", NetWorth: 1}},
+		Events: []store.ProjectionEvent{{StateID: state.ID, Revision: state.Revision, Date: "2026-06-01", Sequence: 1, EventJSON: `{"sequence":1}`}},
 	}
-	missingSource := "missing-account"
-	replacement := []GeneratedTransaction{
-		generatedTransactionFor(slice.ID, `{"date":"2026-03-06","sequence":2}`, nil),
-		generatedTransactionFor(slice.ID, `{"date":"2026-03-07","sequence":3}`, &missingSource),
+	if ok, err := s.SaveDeterministicProjection(original); err != nil || !ok {
+		t.Fatalf("seed: %v %v", ok, err)
 	}
-	if err := s.SaveGeneratedTransactions(replacement); err == nil {
-		t.Fatal("expected the missing source account to reject the batch")
+	// A duplicate event at the same (state, revision, date, sequence) violates
+	// the primary key and must roll back the whole publication.
+	broken := store.DeterministicProjectionWrite{
+		StateID: state.ID, Revision: state.Revision, EvaluationsJSON: `{"broken":true}`,
+		Rows: []types.ProjectionRow{{Date: "2026-06-02", NetWorth: 2}},
+		Events: []store.ProjectionEvent{
+			{StateID: state.ID, Revision: state.Revision, Date: "2026-06-02", Sequence: 1, EventJSON: `{"sequence":1}`},
+			{StateID: state.ID, Revision: state.Revision, Date: "2026-06-02", Sequence: 1, EventJSON: `{"sequence":1}`},
+		},
 	}
-	stored, err := s.ListGeneratedTransactions([]string{slice.ID})
-	if err != nil {
-		t.Fatalf("list generated transactions: %v", err)
+	if ok, err := s.SaveDeterministicProjection(broken); err == nil || ok {
+		t.Fatalf("duplicate event must fail: %v %v", ok, err)
 	}
-	if len(stored) != 1 || stored[0].EventJSON != original {
-		t.Fatalf("failed batch must roll back to the previous output, got %+v", stored)
+	payload, events, served, err := s.ReadDeterministicProjection(state.ID, state.Revision)
+	if err != nil || !served {
+		t.Fatalf("read after failure: served=%v err=%v", served, err)
 	}
-}
-
-func TestSaveDeterministicEvaluationsKeepsNewerRevision(t *testing.T) {
-	d := openSharedTestDatabase(t)
-	s := privateTestPlan(t, d, "fingerprint")
-	state, err := s.SaveProjectionState(types.ProjectionState{ID: "default", ScopeID: "fingerprint", ProjectionStart: "2026-01-01", HorizonEnd: "2056-01-01"})
-	if err != nil {
-		t.Fatalf("seed state: %v", err)
-	}
-	ok, err := s.SaveDeterministicEvaluations(state.ID, state.Revision, `{"first":true}`)
-	if err != nil || !ok {
-		t.Fatalf("current revision must accept the fingerprint, ok=%v err=%v", ok, err)
-	}
-	if _, err := s.MarkProjectionDirty(0); err != nil {
-		t.Fatalf("bump revision: %v", err)
-	}
-	ok, err = s.SaveDeterministicEvaluations(state.ID, state.Revision, `{"stale":true}`)
-	if err != nil {
-		t.Fatalf("stale fingerprint: %v", err)
-	}
-	if ok {
-		t.Fatal("a newer revision must reject the stale fingerprint")
+	if len(payload.Rows) != 1 || payload.Rows[0].NetWorth != 1 || len(events) != 1 {
+		t.Fatalf("failed write changed published data: %+v %+v", payload.Rows, events)
 	}
 	current, err := s.GetProjectionState()
 	if err != nil {
-		t.Fatalf("read state: %v", err)
+		t.Fatal(err)
 	}
 	if current.DetEvaluationsJSON != `{"first":true}` {
-		t.Fatalf("stale write must not replace the fingerprint, got %q", current.DetEvaluationsJSON)
-	}
-	self, err := s.SaveDeterministicEvaluations(current.ID, current.Revision, `{"second":true}`)
-	if err != nil || !self {
-		t.Fatalf("current revision must accept its own fingerprint, ok=%v err=%v", self, err)
+		t.Fatalf("failed write changed fingerprint: %q", current.DetEvaluationsJSON)
 	}
 }

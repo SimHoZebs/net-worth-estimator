@@ -169,6 +169,26 @@ test("native Compose consumes the exported environment and isolates dev from pro
   }
 });
 
+test("dev Compose image names are isolated by project", () => {
+  const imagesFor = (source) => {
+    const config = { ...source, guestSubject: source.guestSubject || "fixture-guest" };
+    const result = spawnSync(
+      "docker",
+      ["compose", "--env-file", "/dev/null", "-f", resolve("docker-compose.dev.yml"), "config", "--format", "json"],
+      { encoding: "utf8", env: { PATH: process.env.PATH, HOME: process.env.HOME, ...composeEnvironment(config) } },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const model = JSON.parse(result.stdout);
+    assert.equal(model.name, composeEnvironment(config).DEV_PROJECT);
+    return Object.values(model.services).map((service) => service.image).sort();
+  };
+  const canonical = imagesFor(newConfig());
+  const slot = imagesFor(newConfig(undefined, undefined, { slot: "shots" }));
+  assert.deepEqual(canonical, ["waypoint-dev-auth", "waypoint-dev-backend", "waypoint-dev-frontend"]);
+  assert.deepEqual(slot, ["waypoint-dev-shots-auth", "waypoint-dev-shots-backend", "waypoint-dev-shots-frontend"]);
+  assert.ok(slot.every((image) => !canonical.includes(image)));
+});
+
 test("generated configuration persists without replacing credentials", async () => {
   const dir = await mkdtemp(resolve(tmpdir(), "waypoint-dev-config-"));
   try {

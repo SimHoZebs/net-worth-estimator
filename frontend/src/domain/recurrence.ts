@@ -1,3 +1,7 @@
+import {
+	RecurrenceMonthlyMode as GeneratedMonthlyMode,
+	RecurrenceUnit as GeneratedRecurrenceUnit,
+} from "../api/generated/model/index.ts";
 import { isRecord, parseUnion } from "./guards.ts";
 import { isIsoDate, utcDate } from "./format.ts";
 
@@ -6,10 +10,10 @@ import { isIsoDate, utcDate } from "./format.ts";
  * `unit`s anchored on its start date, and ends never (endDate null) or on
  * a date. There is no occurrence count.
  */
-export type RecurrenceUnit = "day" | "week" | "month" | "year";
+export type RecurrenceUnit = GeneratedRecurrenceUnit;
 
 /** Monthly anchor: calendar date, or the nth weekday of the month. */
-export type MonthlyMode = "byDate" | "byNthWeekday";
+export type MonthlyMode = GeneratedMonthlyMode;
 
 export interface Recurrence {
 	unit: RecurrenceUnit;
@@ -21,12 +25,9 @@ export interface Recurrence {
 	monthlyMode?: MonthlyMode;
 }
 
-export const RECURRENCE_UNITS: readonly RecurrenceUnit[] = [
-	"day",
-	"week",
-	"month",
-	"year",
-];
+export const RECURRENCE_UNITS: readonly RecurrenceUnit[] = Object.values(
+	GeneratedRecurrenceUnit,
+);
 
 /** Weekday toggle labels, 0=Sun..6=Sat. */
 export const WEEKDAY_TOGGLE_LABELS = [

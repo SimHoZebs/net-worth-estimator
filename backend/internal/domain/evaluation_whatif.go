@@ -67,7 +67,7 @@ func parseWhatIfConfig(config any) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("What-if config must be JSON-serializable.")
 	}
-	var parsed types.WhatIfConfig
+	var parsed types.ModelOverrides
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return nil, fmt.Errorf("What-if config has invalid row shapes: %v.", err)
 	}
@@ -88,25 +88,13 @@ func (r *WhatIfPathResult) ToJSON() types.JsonValue {
 	}
 }
 
-func whatIfOverridesFromParsed(config any) types.ModelOverrides {
-	overrides := types.EmptyModelOverrides()
-	parsed, ok := config.(*types.WhatIfConfig)
-	if !ok {
-		return overrides
-	}
-	overrides.AddedAccounts = append(overrides.AddedAccounts, parsed.AddedAccounts...)
-	overrides.AddedTransactions = append(overrides.AddedTransactions, parsed.AddedTransactions...)
-	overrides.AddedRules = append(overrides.AddedRules, parsed.AddedRules...)
-	overrides.DisabledAccountIDs = append(overrides.DisabledAccountIDs, parsed.DisabledAccountIDs...)
-	overrides.DisabledTransactionIDs = append(overrides.DisabledTransactionIDs, parsed.DisabledTransactionIDs...)
-	overrides.DisabledScheduleIDs = append(overrides.DisabledScheduleIDs, parsed.DisabledScheduleIDs...)
-	return overrides
-}
-
 func evaluateWhatIf(ctx *EvaluationContext, config any) (PathResult, error) {
+	overrides, ok := config.(*types.ModelOverrides)
+	if !ok {
+		return nil, fmt.Errorf("What-if config has unexpected type.")
+	}
 	base := ctx.Path.EffectiveModel
-	overrides := whatIfOverridesFromParsed(config)
-	effective := types.ApplyModelOverrides(base, overrides)
+	effective := types.ApplyModelOverrides(base, *overrides)
 	// Reuse the shared candidate builder against the overlaid model.
 	// History rows and the projection window come from the base path; only
 	// the effective model is swapped.

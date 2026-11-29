@@ -15,14 +15,18 @@ const GmailID = "gmail"
 // reports the calling user's connection state with display-only metadata
 // (account address, timestamps). Tokens never enter a snapshot.
 type Gmail struct {
-	store   store.Store
+	store   gmailStatusStore
 	service *gmail.Service
+}
+
+type gmailStatusStore interface {
+	GetGmailCredential() (store.GmailCredential, error)
 }
 
 // NewGmail builds the Gmail provider adapter. The service may be nil
 // (tests); the connections then report unconfigured, matching the
 // SimpleFIN adapter behavior.
-func NewGmail(st store.Store, service *gmail.Service) *Gmail {
+func NewGmail(st gmailStatusStore, service *gmail.Service) *Gmail {
 	return &Gmail{store: st, service: service}
 }
 

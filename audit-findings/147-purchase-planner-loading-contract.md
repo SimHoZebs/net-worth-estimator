@@ -2,7 +2,7 @@
 id: 147
 title: Make PurchasePlanner loading a discriminated state
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Replace `items`, `forecastEnd`, and `loading` with a discriminated prop such as 
 Add `PurchasePlanner.test.tsx` for loading, ready-empty, locked actions, and cached rows with pending outcomes. Run the purchase-planner tests and typecheck.
 
 References: `frontend/src/pages/purchase-planner/PurchasePlanner.tsx:27-38,77-106`; `frontend/src/pages/purchase-planner/PlannedPurchasePanel.tsx:58-67,97-106`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

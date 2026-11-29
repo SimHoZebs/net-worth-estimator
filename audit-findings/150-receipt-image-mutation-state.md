@@ -2,7 +2,7 @@
 id: 150
 title: Replace ReceiptImageActions' mutation booleans with one mutation state
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Replace the three booleans with one mutation state such as `"idle" | "replace" |
 Add `ReceiptImageActions.test.tsx` for each mutation label, disabled actions, failed operations, and revision forwarding. Run receipt tests and typecheck.
 
 References: `frontend/src/components/receipts/ReceiptImageActions.tsx:16-32,116-141`; `frontend/src/components/receipts/ReceiptReviewDialog.tsx:142-146,252-257`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { FinancialModel } from "../api/contracts.ts";
 import type { TransactionRow } from "../api/generated/model/transactionRow.ts";
 import {
 	acceptUserScope,
@@ -11,9 +10,8 @@ import {
 	suspendUserScope,
 } from "../auth/resourceScope.ts";
 import { useCurrentPosition } from "./useCurrentPosition.ts";
-import { serverQueryClient } from "./serverQuery.ts";
+import { resetServerQueryCache, serverQueryClient } from "./serverQuery.ts";
 import {
-	balancesQueryKey,
 	checkpointsOptions,
 	schedulesOptions,
 	transactionsOptions,
@@ -24,26 +22,8 @@ afterEach(() => {
 	suspendUserScope();
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
+	resetServerQueryCache();
 });
-
-function model(balance = 100): FinancialModel {
-	return {
-		sourcePath: "",
-		accounts: [],
-		transactions: [],
-		schedules: [],
-		checkpoints: [
-			{ AccountId: "cash", Balance: balance, observedAt: 1767311999 },
-		],
-		evaluations: {
-			financialIndependence: [],
-			netWorthThreshold: [],
-			transactionFulfillment: [],
-			cycleFulfillment: [],
-			accountBalance: [],
-		},
-	};
-}
 
 function wrapper({ children }: { children: ReactNode }) {
 	return <QueryClientProvider client={cache}>{children}</QueryClientProvider>;
@@ -62,8 +42,27 @@ function setup() {
 		},
 		suspendUserScope(),
 	)!;
+	resetServerQueryCache();
 	cache = new QueryClient({
 		defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+	});
+}
+
+function seedRows(revision = "rows") {
+	const client = serverQueryClient();
+	client.setQueryData(checkpointsOptions().queryKey, {
+		checkpoints: [{ AccountId: "cash", Balance: 100, observedAt: 1767311999 }],
+		revision,
+	});
+	client.setQueryData(schedulesOptions().queryKey, {
+		schedules: [],
+		revision,
+	});
+	client.setQueryData(transactionsOptions().queryKey, {
+		transactions: [
+			{ id: "later-actual", startDate: "2026-01-01" } as TransactionRow,
+		],
+		revision,
 	});
 }
 
@@ -91,6 +90,7 @@ function stubPosition(respond: (url: string, init?: RequestInit) => unknown) {
 
 it("exposes pending then success without any forecast request", async () => {
 	setup();
+	seedRows();
 	let finish!: (value: unknown) => void;
 	const pending = new Promise<unknown>((resolve) => {
 		finish = resolve;
@@ -100,37 +100,36 @@ it("exposes pending then success without any forecast request", async () => {
 		calls += 1;
 		return calls === 1 ? pending : { result };
 	});
-	const hook = renderHook(() => useCurrentPosition({ model: model() }), {
-		wrapper,
-	});
+	const hook = renderHook(() => useCurrentPosition(), { wrapper });
 	expect(hook.result.current.status).toBe("pending");
 	await act(async () => {
 		finish({ result });
 	});
 	await waitFor(() => expect(hook.result.current.status).toBe("success"));
 	expect(hook.result.current.data).toEqual(result);
+	expect(calls).toBe(1);
 });
 
-it("clears previous-input data while the new position is pending", async () => {
+it("clears previous-input data while the new row revision is pending", async () => {
 	setup();
+	seedRows("r1");
 	let gate = false;
 	stubPosition(() => {
 		if (!gate) return { result };
 		return new Promise(() => {});
 	});
-	const hook = renderHook(({ model }) => useCurrentPosition({ model }), {
-		wrapper,
-		initialProps: { model: model() },
-	});
+	const hook = renderHook(() => useCurrentPosition(), { wrapper });
 	await waitFor(() => expect(hook.result.current.status).toBe("success"));
 	gate = true;
-	hook.rerender({ model: model(200) });
+	seedRows("r2");
+	hook.rerender();
 	expect(hook.result.current.status).toBe("pending");
 	expect(hook.result.current.data).toBeNull();
 });
 
 it("exposes errors and retries explicitly", async () => {
 	setup();
+	seedRows();
 	let attempts = 0;
 	stubPosition(() => {
 		attempts += 1;
@@ -138,9 +137,7 @@ it("exposes errors and retries explicitly", async () => {
 			return { issues: [{ severity: "error", message: "Invalid history" }] };
 		return { result };
 	});
-	const hook = renderHook(() => useCurrentPosition({ model: model() }), {
-		wrapper,
-	});
+	const hook = renderHook(() => useCurrentPosition(), { wrapper });
 	await waitFor(() => expect(hook.result.current.status).toBe("error"));
 	expect(hook.result.current.error).toBe("Invalid history");
 	act(() => hook.result.current.retry());
@@ -157,42 +154,18 @@ it("does not request a disabled position", () => {
 			throw new Error("unexpected fetch");
 		}),
 	);
-	const hook = renderHook(
-		() =>
-			useCurrentPosition({
-				model: model(),
-				enabled: false,
-			}),
-		{ wrapper },
-	);
+	const hook = renderHook(() => useCurrentPosition({ enabled: false }), {
+		wrapper,
+	});
 	expect(hook.result.current.status).toBe("disabled");
 	expect(calls).toHaveLength(0);
 });
 
-it("requests today for row-backed current position so later actuals are included", async () => {
+it("requests today from row caches without observing balances or sending a model", async () => {
 	setup();
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(new Date("2026-11-25T12:00:00Z"));
-	const cache = serverQueryClient();
-	cache.setQueryData(balancesQueryKey(), {
-		accounts: [],
-		asOf: "2026-11-25",
-		revision: "rows",
-	});
-	cache.setQueryData(checkpointsOptions().queryKey, {
-		checkpoints: [{ AccountId: "cash", Balance: 100, observedAt: 1793492400 }],
-		revision: "rows",
-	});
-	cache.setQueryData(schedulesOptions().queryKey, {
-		schedules: [],
-		revision: "rows",
-	});
-	cache.setQueryData(transactionsOptions().queryKey, {
-		transactions: [
-			{ id: "later-actual", startDate: "2026-11-20" } as TransactionRow,
-		],
-		revision: "rows",
-	});
+	seedRows();
 	const bodies: unknown[] = [];
 	vi.stubGlobal(
 		"fetch",
@@ -221,32 +194,15 @@ it("requests today for row-backed current position so later actuals are included
 		netWorth: 125,
 		accounts: [{ accountId: "cash", balance: 125 }],
 	});
+	expect(
+		serverQueryClient()
+			.getQueryCache()
+			.getAll()
+			.some((query) => query.queryKey[2] === "balances"),
+	).toBe(false);
 });
 
-it("requests the saved model", async () => {
-	setup();
-	const bodies: unknown[] = [];
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (_url: unknown, init?: RequestInit) => {
-			bodies.push(JSON.parse(String(init?.body ?? "{}")));
-			const headers = new Headers({ "content-type": "application/json" });
-			const resource = getUserScope().resource?.id;
-			if (resource) headers.set("Waypoint-Resource", resource);
-			return new Response(JSON.stringify({ result }), { headers });
-		}),
-	);
-	const saved = model(100);
-	const hook = renderHook(() => useCurrentPosition({ model: saved }), {
-		wrapper,
-	});
-	await waitFor(() => expect(hook.result.current.status).toBe("success"));
-	expect(bodies).toHaveLength(1);
-	expect(bodies[0]).toMatchObject({ asOfDate: "2026-01-01" });
-	expect((bodies[0] as { model?: unknown }).model).toBeUndefined();
-});
-
-it("separates identical models by resource identity", async () => {
+it("separates identical rows by resource identity", async () => {
 	setup();
 	const seen: string[] = [];
 	vi.stubGlobal(
@@ -272,11 +228,11 @@ it("separates identical models by resource identity", async () => {
 			suspendUserScope(),
 		);
 	selectScope("users/one");
-	const hook = renderHook(() => useCurrentPosition({ model: model() }), {
-		wrapper,
-	});
+	seedRows();
+	const hook = renderHook(() => useCurrentPosition(), { wrapper });
 	await waitFor(() => expect(hook.result.current.status).toBe("success"));
 	selectScope("users/two");
+	seedRows();
 	hook.rerender();
 	expect(hook.result.current.data).toBeNull();
 	await waitFor(() => expect(hook.result.current.status).toBe("success"));

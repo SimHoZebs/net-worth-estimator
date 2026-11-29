@@ -38,6 +38,8 @@ async function removeProjection(db) {
     "DROP INDEX IF EXISTS projection_slices_state;",
     "DROP INDEX IF EXISTS monte_carlo_statistics_slice;",
     "DROP TABLE IF EXISTS evaluation_outputs;",
+    "DROP TABLE IF EXISTS projection_events;",
+    "DROP TABLE IF EXISTS projection_results;",
     "DROP TABLE IF EXISTS monte_carlo_statistics;",
     "DROP TABLE IF EXISTS projection_rows;",
     "DROP TABLE IF EXISTS projection_slices;",
@@ -56,6 +58,75 @@ async function removeProjection(db) {
   await sqlite(db, drops.join("\n"));
 }
 
+// Rebuild the flat cache into the supported legacy slice-partitioned shape.
+// Canonical rows stay put; only derived projection shape changes.
+async function toLegacyProjection(db) {
+  await sqlite(db, `PRAGMA foreign_keys=OFF;
+    BEGIN IMMEDIATE;
+    DROP TABLE projection_results;
+    DROP TABLE projection_events;
+    CREATE TABLE projection_states_legacy (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      scope_id TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 0,
+      published_revision INTEGER NOT NULL DEFAULT 0,
+      dirty_from INTEGER NOT NULL DEFAULT 0,
+      projection_start TEXT NOT NULL DEFAULT '',
+      horizon_end TEXT NOT NULL DEFAULT '',
+      calendar_timezone TEXT NOT NULL DEFAULT 'UTC',
+      engine_version TEXT NOT NULL DEFAULT 'v1',
+      trial_count INTEGER NOT NULL DEFAULT 400,
+      stochastic_seed INTEGER,
+      det_evaluations_json TEXT NOT NULL DEFAULT '',
+      stoch_evaluations_json TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY(user_id, id)
+    );
+    INSERT INTO projection_states_legacy SELECT user_id, id, scope_id, revision, published_revision, 0, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json FROM projection_states;
+    DROP TABLE projection_states;
+    ALTER TABLE projection_states_legacy RENAME TO projection_states;
+    CREATE TABLE projection_slices (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      projection_state_id TEXT NOT NULL,
+      from_at INTEGER NOT NULL,
+      to_at INTEGER NOT NULL,
+      built_revision INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY(user_id, id)
+    );
+    CREATE INDEX projection_slices_state ON projection_slices(user_id, projection_state_id, from_at);
+    CREATE TABLE projection_rows (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      projection_slice_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      PRIMARY KEY(user_id, projection_slice_id, date)
+    );
+    DROP TABLE monte_carlo_statistics;
+    CREATE TABLE monte_carlo_statistics (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      projection_slice_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      as_of_at TEXT NOT NULL,
+      p10 REAL NOT NULL DEFAULT 0,
+      p25 REAL NOT NULL DEFAULT 0,
+      p50 REAL NOT NULL DEFAULT 0,
+      p75 REAL NOT NULL DEFAULT 0,
+      p90 REAL NOT NULL DEFAULT 0,
+      PRIMARY KEY(user_id, id)
+    );
+    CREATE INDEX monte_carlo_statistics_slice ON monte_carlo_statistics(user_id, projection_slice_id, account_id, as_of_at);
+    ALTER TABLE transactions ADD COLUMN projection_slice_id TEXT;
+    ALTER TABLE transactions ADD COLUMN event_json TEXT;
+    ALTER TABLE transactions ADD COLUMN applied_amount REAL;
+    ALTER TABLE transactions ADD COLUMN outcome TEXT;
+    CREATE INDEX transactions_projection_slice ON transactions(user_id, projection_slice_id);
+    COMMIT;
+    PRAGMA foreign_keys=ON;`);
+}
+
 // Rebuild checkpoints into the exact deployed date-only shape (date 4th),
 // keeping the readable fields. With strip=false the Analysis schema stays,
 // modelling an already-Analysis date source.
@@ -69,6 +140,7 @@ async function toLegacyCheckpoints(db, stripAnalysis = true) {
     DROP TABLE IF EXISTS analysis_feedback; DROP TABLE IF EXISTS analysis_findings;
     DROP TABLE IF EXISTS analysis_runs; DROP TABLE IF EXISTS transaction_source_facts;
     DROP TABLE IF EXISTS analysis_inputs; DROP TABLE IF EXISTS analysis_promotions;
+    DROP TABLE IF EXISTS analysis_fact_dirty; DROP TABLE IF EXISTS analysis_payment_streams;
     DELETE FROM schema_migrations WHERE name IN ('transaction-analysis-v1','analysis-feedback-v1','analysis-transfer-links-v1');` : "";
   await sqlite(db, `${analysis}
     DROP TABLE checkpoints;
@@ -82,14 +154,14 @@ async function seedBankRows(db, owner, extraUser) {
     ('${extraUser}', 'checking', 0, 'Checking', 'cash', 1);`);
   await sqlite(db, `INSERT INTO checkpoints(user_id, id, position, date, model_account_id, balance, source) VALUES
     ('${owner}', 1, 0, '2026-03-10', 'checking', 100, 'user'),
-    ('${extraUser}', 1, 0, '2026-03-10', 'checking', 300, 'simplefin'),
+    ('${extraUser}', 1, 0, '2026-03-10', 'checking', 300, 'banksync'),
     ('${owner}', 3, 2, '2026-03-11', 'checking', 150, 'user');`);
   await sqlite(db, `INSERT INTO transactions(user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void) VALUES
-    ('${owner}', 'settled-a', 'Groceries', 'checking', 'null', '{}', 1773140400, 1773129600, 'simplefin', 0, 0),
-    ('${owner}', 'pending-a', 'Hold', 'checking', 'null', '{}', 1773140400, 1773129600, 'simplefin', 1, 0),
-    ('${owner}', 'void-a', 'Vanished', 'checking', 'null', '{}', 1773140400, 1773129600, 'simplefin', 0, 1),
+    ('${owner}', 'settled-a', 'Groceries', 'checking', 'null', '{}', 1773140400, 1773129600, 'banksync', 0, 0),
+    ('${owner}', 'pending-a', 'Hold', 'checking', 'null', '{}', 1773140400, 1773129600, 'banksync', 1, 0),
+    ('${owner}', 'void-a', 'Vanished', 'checking', 'null', '{}', 1773140400, 1773129600, 'banksync', 0, 1),
     ('${owner}', 'manual-a', 'Owner', 'checking', 'null', '{}', 1773140400, 1773129600, 'user', 0, 0),
-    ('${extraUser}', 'settled-b', 'Fuel', 'checking', 'null', '{}', 1773140400, 1773129600, 'simplefin', 0, 0);`);
+    ('${extraUser}', 'settled-b', 'Fuel', 'checking', 'null', '{}', 1773140400, 1773129600, 'banksync', 0, 0);`);
   await sqlite(db, `INSERT INTO transaction_sim(user_id, transaction_id, position, enabled, execution_order) VALUES
     ('${owner}', 'settled-a', 0, 0, 1),
     ('${owner}', 'pending-a', 1, 0, 2),
@@ -109,6 +181,33 @@ const privateAttachments = (db) => rows(db, `SELECT user_id,id,transaction_id,di
   SELECT key,state,expires_at FROM blob_objects ORDER BY key;
   SELECT key,hex(data) FROM blob_data ORDER BY key;`);
 
+// Remove the objects that strict setup now requires, modelling a source from
+// before the category, Gmail, and email-receipt schema became mandatory.
+async function stripCurrentObjects(db) {
+  await sqlite(db, `DROP TABLE IF EXISTS transaction_categories;
+    DROP TABLE IF EXISTS category_scan_progress;
+    DROP TABLE IF EXISTS category_evaluations;
+    DROP TABLE IF EXISTS category_feedback;
+    DROP INDEX IF EXISTS transactions_category_scan;
+    DROP TRIGGER IF EXISTS category_evaluations_facts_insert;
+    DROP TRIGGER IF EXISTS category_evaluations_facts_update;
+    DROP TRIGGER IF EXISTS category_evaluations_facts_delete;
+    DROP TRIGGER IF EXISTS category_evaluations_transaction_update;
+    DROP TABLE IF EXISTS gmail_credentials;
+    DROP TABLE IF EXISTS email_receipts;`);
+}
+
+const currentObjectSnapshot = (db) => rows(db, `SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'table' AND name IN ('transaction_categories','category_scan_progress','category_evaluations','category_feedback','gmail_credentials','email_receipts') ORDER BY name;
+  SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index' AND name IN ('transactions_category_scan','category_evaluations_retry','category_feedback_user_txn') ORDER BY name;
+  SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update') ORDER BY name;`);
+
+const currentObjectRows = (db) => rows(db, `SELECT user_id, transaction_id, category, source, producer, updated_at FROM transaction_categories ORDER BY 1, 2;
+  SELECT user_id, posted_time, transaction_id, updated_at FROM category_scan_progress ORDER BY 1, 2;
+  SELECT user_id, transaction_id, evidence_hash, classifier_version, outcome, attempts, next_attempt_at, problem_code, evaluated_at FROM category_evaluations ORDER BY 1, 2;
+  SELECT user_id, seq, transaction_id, action, category, name, direction, facts_json, created_at FROM category_feedback ORDER BY 1, 2;
+  SELECT user_id, id, refresh_token, access_token, access_expiry, email_address, scopes, connected_at, pending_state, pending_at, lookback_days, last_history_id, last_scan_at FROM gmail_credentials ORDER BY 1, 2;
+  SELECT user_id, id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at FROM email_receipts ORDER BY 1, 2;`);
+
 async function secondUser(db) {
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:b', 'https://fixture.invalid', 'guest');");
   return "user:b";
@@ -124,6 +223,29 @@ async function seedAnalysisChain(db, owner) {
     VALUES ('${owner}', 'f-1', 'bnpl', 'settled-a', 'bnpl', '{}', 'run-1', 100, 150, 'active', 0, 'null', 0);`);
   await sqlite(db, `INSERT INTO analysis_feedback(user_id, id, request_id, finding_id, run_id, created_at, payload_json)
     VALUES ('${owner}', 'fb-1', 'req-1', 'f-1', 'run-1', 160, '{"verdict":"confirm"}');`);
+}
+
+async function seedLegacyBankRow(db, owner) {
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);
+    INSERT INTO checkpoints(user_id,id,position,model_account_id,balance,source,provider,observed_at)
+      VALUES ('${owner}',1,0,'checking',100,'simplefin','simplefin',1773187199);
+    INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void)
+      VALUES ('${owner}','settled-legacy','Groceries','checking','null','{}',1773140400,1773129600,'simplefin',0,0);
+    INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order)
+      VALUES ('${owner}','settled-legacy',0,1,0);`);
+}
+
+async function seedRetiredOutputColumns(db, owner) {
+  await sqlite(db, `ALTER TABLE analysis_runs ADD COLUMN input_json TEXT NOT NULL DEFAULT '{"legacy":true}';
+    ALTER TABLE monte_carlo_statistics ADD COLUMN sample_count INTEGER NOT NULL DEFAULT 400;
+    ALTER TABLE monte_carlo_statistics ADD COLUMN mean REAL NOT NULL DEFAULT 0;
+    ALTER TABLE monte_carlo_statistics ADD COLUMN median REAL NOT NULL DEFAULT 0;
+    ALTER TABLE monte_carlo_statistics ADD COLUMN std_dev REAL NOT NULL DEFAULT 0;
+    ALTER TABLE monte_carlo_statistics ADD COLUMN probability_below_zero REAL NOT NULL DEFAULT 0;
+    INSERT INTO analysis_runs(user_id,id,type,version,input_revision,state,started_at,completed_at,lease_until,problem,input_json)
+      VALUES ('${owner}','legacy-run','bnpl','v1',1,'complete',100,200,0,'','{"discarded":"snapshot"}');
+    INSERT INTO monte_carlo_statistics(user_id,projection_state_id,account_id,as_of_at,p10,p25,p50,p75,p90,sample_count,mean,median,std_dev,probability_below_zero)
+      VALUES ('${owner}','state-1','','2026-03-10',90,95,100,105,110,400,100,100,5,0.1);`);
 }
 
 const analysisSnapshot = async (db) => rows(db, `SELECT user_id, transaction_id, facts_json FROM transaction_source_facts ORDER BY 1, 2;
@@ -156,6 +278,87 @@ test("one-time audit-table removal preserves all current data and the backup", a
   assert.deepEqual(await backups(directory), saved);
 });
 
+test("shared candidate cleanup normalizes bank sources and drops retired output columns safely", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-retired-outputs-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await seedLegacyBankRow(db, owner);
+  await seedRetiredOutputColumns(db, owner);
+  const originalHash = await sha256File(db);
+  const retainedRuns = "SELECT user_id,id,type,version,input_revision,state,started_at,completed_at,lease_until,problem FROM analysis_runs;";
+  const retainedStats = "SELECT user_id,projection_state_id,account_id,as_of_at,p10,p25,p50,p75,p90 FROM monte_carlo_statistics;";
+  const runsBefore = await rows(db, retainedRuns);
+  const statsBefore = await rows(db, retainedStats);
+
+  const result = await migrate(db);
+
+  assert.match(result.stdout, /Normalized 2 legacy bank source value\(s\) to banksync/);
+  assert.equal(await rows(db, "SELECT source,provider FROM checkpoints;"), "banksync|simplefin");
+  assert.equal(await rows(db, "SELECT source FROM transactions;"), "banksync");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('analysis_runs') WHERE name='input_json';"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name IN ('sample_count','mean','median','std_dev','probability_below_zero');"), "0");
+  assert.equal(await rows(db, retainedRuns), runsBefore);
+  assert.equal(await rows(db, retainedStats), statsBefore);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  assert.notEqual(await sha256File(db), originalHash);
+  const saved = await backups(directory);
+  assert.equal(saved.length, 1);
+  const backup = join(directory, saved[0], "before.db");
+  assert.equal(await rows(backup, "SELECT source FROM checkpoints; SELECT source FROM transactions;"), "simplefin\nsimplefin");
+  assert.equal(await rows(backup, "SELECT COUNT(*) FROM pragma_table_info('analysis_runs') WHERE name='input_json';"), "1");
+  assert.equal(await rows(backup, "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name IN ('sample_count','mean','median','std_dev','probability_below_zero');"), "5");
+
+  const completedHash = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), completedHash);
+  assert.deepEqual(await backups(directory), saved);
+});
+
+test("partial retired Monte Carlo columns fail before backup with the original unchanged", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-mc-partial-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db } = await fullBase(directory);
+  await sqlite(db, "ALTER TABLE monte_carlo_statistics ADD COLUMN sample_count INTEGER NOT NULL DEFAULT 400;");
+  const before = await sha256File(db);
+  const error = await migrateFails(db);
+  assert.match(error.stderr, /Partial retired Monte Carlo summary column group/);
+  assert.equal(await sha256File(db), before);
+  assert.deepEqual(await backups(directory), []);
+});
+
+test("candidate analysis-column drop failure retains the original and verified backup", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-input-json-failure-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db } = await fullBase(directory);
+  await sqlite(db, `ALTER TABLE analysis_runs ADD COLUMN input_json TEXT NOT NULL DEFAULT '{}';
+    CREATE INDEX analysis_runs_legacy_input ON analysis_runs(input_json);`);
+  const before = await sha256File(db);
+  const error = await migrateFails(db);
+  assert.match(error.stderr, /Candidate analysis_runs\.input_json drop failed/);
+  assert.equal(await sha256File(db), before);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('analysis_runs') WHERE name='input_json';"), "1");
+  const saved = await backups(directory);
+  assert.equal(saved.length, 1);
+  assert.equal(await rows(join(directory, saved[0], "before.db"), "SELECT COUNT(*) FROM pragma_table_info('analysis_runs') WHERE name='input_json';"), "1");
+});
+
+test("candidate bank-source failure retains the original and verified backup", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-bank-source-failure-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await seedLegacyBankRow(db, owner);
+  await sqlite(db, `CREATE TRIGGER reject_legacy_bank_source BEFORE UPDATE OF source ON transactions
+    WHEN OLD.source = 'simplefin' BEGIN SELECT RAISE(ABORT, 'fixture rejects source normalization'); END;`);
+  const before = await sha256File(db);
+  const error = await migrateFails(db);
+  assert.match(error.stderr, /Candidate bank source normalization failed/);
+  assert.equal(await sha256File(db), before);
+  assert.equal(await rows(db, "SELECT source FROM transactions;"), "simplefin");
+  assert.equal((await backups(directory)).length, 1);
+});
+
 test("legacy date checkpoints convert and Analysis provisions on a full base", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-convert-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -173,7 +376,7 @@ test("legacy date checkpoints convert and Analysis provisions on a full base", a
 
   assert.equal(await rows(db, "SELECT observed_at FROM checkpoints WHERE user_id = 'user:b';"), `${DAY_CLOSE_0310}`);
   assert.deepEqual((await rows(db, "SELECT user_id, id, position, model_account_id, balance, source, observed_at FROM checkpoints ORDER BY user_id, id;")).split("\n"), [
-    `user:b|1|0|checking|300.0|simplefin|${DAY_CLOSE_0310}`,
+    `user:b|1|0|checking|300.0|banksync|${DAY_CLOSE_0310}`,
     `${owner}|1|0|checking|100.0|user|${DAY_CLOSE_0310}`,
     `${owner}|3|2|checking|150.0|user|${DAY_CLOSE_0311}`,
   ]);
@@ -230,7 +433,7 @@ test("pre-promotion Analysis source gains only the empty promotion and transfer 
     DELETE FROM schema_migrations WHERE name = 'analysis-transfer-links-v1';`);
   await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);`);
   await sqlite(db, `INSERT INTO checkpoints(user_id,id,position,model_account_id,balance,source,observed_at) VALUES ('${owner}',1,0,'checking',100,'user',${DAY_CLOSE_0310});`);
-  await sqlite(db, `INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES ('${owner}','settled-a','Grocer','checking','null','{}',1773140400,1773129600,'simplefin',0,0);`);
+  await sqlite(db, `INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES ('${owner}','settled-a','Grocer','checking','null','{}',1773140400,1773129600,'banksync',0,0);`);
   await sqlite(db, `INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES ('${owner}','settled-a',0,1,0);`);
   await sqlite(db, `INSERT INTO entity_ids(user_id,id,kind) VALUES ('${owner}','settled-a','transaction');`);
   await seedAnalysisChain(db, owner);
@@ -440,12 +643,12 @@ test("legacy provisional-posting satellite is created once and later marker rows
     INSERT INTO recurrence_rules(user_id,id,position,name,source_account_id,destinations,amount_resolution_json,recurrence_unit,recurrence_interval,recurrence_weekdays,recurrence_month_mode,start_date,end_date,annual_cap,priority,enabled)
       VALUES ('${owner}','rent',0,'Rent','checking','null','{}','month',1,'[]','byDate','2026-04-01',NULL,NULL,0,1);
     INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES
-      ('${owner}','claimed-pending','Claimed pending evidence','checking','null','{}',1775044800,1775044800,'simplefin',0,0),
-      ('${owner}','claimed-settled','Claimed settled evidence','checking','null','{}',1775044800,1775044800,'simplefin',0,0),
-      ('${owner}','claimed-legacy-zero','Claimed legacy zero','checking','null','{}',1775044800,1775044800,'simplefin',0,0),
-      ('${owner}','claimed-missing','Claimed missing facts','checking','null','{}',1775044800,1775044800,'simplefin',0,0),
-      ('${owner}','claimed-later','Claimed later','checking','null','{}',1775048400,1775044800,'simplefin',0,0),
-      ('${owner}','unclaimed-equal','Unclaimed equal','checking','null','{}',1775044800,1775044800,'simplefin',0,0),
+      ('${owner}','claimed-pending','Claimed pending evidence','checking','null','{}',1775044800,1775044800,'banksync',0,0),
+      ('${owner}','claimed-settled','Claimed settled evidence','checking','null','{}',1775044800,1775044800,'banksync',0,0),
+      ('${owner}','claimed-legacy-zero','Claimed legacy zero','checking','null','{}',1775044800,1775044800,'banksync',0,0),
+      ('${owner}','claimed-missing','Claimed missing facts','checking','null','{}',1775044800,1775044800,'banksync',0,0),
+      ('${owner}','claimed-later','Claimed later','checking','null','{}',1775048400,1775044800,'banksync',0,0),
+      ('${owner}','unclaimed-equal','Unclaimed equal','checking','null','{}',1775044800,1775044800,'banksync',0,0),
       ('${owner}','owner-equal','Owner equal','checking','null','{}',1775044800,1775044800,'user',0,0);
     INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES
       ('${owner}','claimed-pending',0,1,1),('${owner}','claimed-settled',1,1,2),
@@ -479,7 +682,7 @@ test("legacy provisional-posting satellite is created once and later marker rows
   // equal-date claim without facts has no marker. Neither may be reclassified.
   await sqlite(db, `DELETE FROM transaction_provisional_postings WHERE transaction_id='claimed-pending';
     INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void)
-      VALUES ('${owner}','late-equal','Late equal','checking','null','{}',1775044800,1775044800,'simplefin',0,0);
+      VALUES ('${owner}','late-equal','Late equal','checking','null','{}',1775044800,1775044800,'banksync',0,0);
     INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES ('${owner}','late-equal',7,1,8);
     INSERT INTO transaction_claims(user_id,transaction_id,fulfills_rule_id,fulfills_occurrence_date) VALUES ('${owner}','late-equal','rent','2026-04-01');`);
   const hashAfter = await sha256File(db);
@@ -498,7 +701,7 @@ async function seedClaimedZeroPostedTime(db, owner) {
     INSERT INTO recurrence_rules(user_id,id,position,name,source_account_id,destinations,amount_resolution_json,recurrence_unit,recurrence_interval,recurrence_weekdays,recurrence_month_mode,start_date,end_date,annual_cap,priority,enabled)
       VALUES ('${owner}','rent',0,'Rent','checking','null','{}','month',1,'[]','byDate','2026-04-01',NULL,NULL,0,1);
     INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES
-      ('${owner}','claimed-zero','Claimed settled','checking','null','{}',0,1773140400,'simplefin',0,0),
+      ('${owner}','claimed-zero','Claimed settled','checking','null','{}',0,1773140400,'banksync',0,0),
       ('${owner}','pending-zero','Pending hold','checking','null','{}',0,1773140400,'simplefin',1,0),
       ('${owner}','owner-zero','Owner actual','checking','null','{}',0,1773140400,'user',0,0);
     INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES
@@ -620,32 +823,21 @@ test("complete target repeats read-only and preserves owner disables byte-identi
   assert.equal(await rows(db, `SELECT enabled FROM transaction_sim WHERE user_id = '${owner}' AND transaction_id = 'settled-a';`), "0");
 });
 
-test("pre-friend database gains an empty friendships table with data preserved", async (t) => {
+test("a database without retired friendships stays current and keeps its data", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-friends-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const { db, owner } = await fullBase(directory);
-  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);`);
-  // Model a deployed database from before friendships existed.
-  await sqlite(db, `DROP TABLE friendships;`);
+  const { db } = await fullBase(directory);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='friendships';"), "0");
   const accountsBefore = await rows(db, "SELECT user_id,id,position,name,kind,enabled FROM accounts;");
   const usersBefore = await rows(db, "SELECT id, issuer, subject FROM users ORDER BY id;");
 
   const result = await migrate(db);
-  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.match(result.stdout, /verified, nothing to do/);
 
-  assert.equal(await rows(db, "SELECT user_id, friend_user_id, display_name, created_at FROM friendships LIMIT 0;"), "");
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM friendships;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='friendships';"), "0");
   assert.equal(await rows(db, "SELECT user_id,id,position,name,kind,enabled FROM accounts;"), accountsBefore);
   assert.equal(await rows(db, "SELECT id, issuer, subject FROM users ORDER BY id;"), usersBefore);
-  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
-  assert.equal((await backups(directory)).length, 1);
-
-  // The provisioned target now repeats read-only.
-  const hashAfter = await sha256File(db);
-  const repeat = await migrate(db);
-  assert.match(repeat.stdout, /verified, nothing to do/);
-  assert.equal(await sha256File(db), hashAfter);
+  assert.deepEqual(await backups(directory), []);
 });
 
 test("existing friendships survive migration byte-identical", async (t) => {
@@ -653,7 +845,8 @@ test("existing friendships survive migration byte-identical", async (t) => {
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { db, owner } = await fullBase(directory);
   const guest = await secondUser(db);
-  await sqlite(db, `INSERT INTO friendships(user_id, friend_user_id, display_name, created_at) VALUES
+  await sqlite(db, `CREATE TABLE friendships(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, friend_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, display_name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(user_id, friend_user_id));
+    INSERT INTO friendships(user_id, friend_user_id, display_name, created_at) VALUES
     ('${owner}', '${guest}', 'Guest', 100),
     ('${guest}', '${owner}', 'Owner', 101);`);
   const friendsBefore = await rows(db, "SELECT user_id, friend_user_id, display_name, created_at FROM friendships ORDER BY 1, 2;");
@@ -1018,12 +1211,13 @@ test("pre-sharing database gains empty sharing tracks, validates, and serves sha
   const { db, owner } = await fullBase(directory);
   const guest = await secondUser(db);
   await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);`);
-  await sqlite(db, `INSERT INTO friendships(user_id, friend_user_id, display_name, created_at) VALUES
+  await sqlite(db, `CREATE TABLE friendships(user_id TEXT NOT NULL, friend_user_id TEXT NOT NULL, display_name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(user_id, friend_user_id));
+    INSERT INTO friendships(user_id, friend_user_id, display_name, created_at) VALUES
     ('${owner}', '${guest}', 'Guest', 100);`);
-  // Model a deployed database from before the sharing tracks existed.
+  // Model a deployed database from before the current sharing tracks existed.
+  // Retired split tables are not provisioned on a current target.
   const sharingTables = ["sharing_grants", "sharing_copies", "inbox_share_state", "sharing_policies",
-    "sharing_visibility", "sharing_audit", "sharing_requests", "splits",
-    "split_allocations", "split_settlements", "split_settlement_requests"];
+    "sharing_visibility", "sharing_audit", "sharing_requests"];
   await sqlite(db, sharingTables.map((table) => `DROP TABLE ${table};`).join("\n"));
   const usersBefore = await rows(db, "SELECT id, issuer, subject FROM users ORDER BY id;");
   const friendsBefore = await rows(db, "SELECT user_id, friend_user_id, display_name, created_at FROM friendships ORDER BY 1, 2;");
@@ -1063,13 +1257,13 @@ test("pre-sharing database gains empty sharing tracks, validates, and serves sha
   assert.deepEqual(await backups(directory), names);
 });
 
-test("final checkpoints gain the additive unified projection schema", async (t) => {
+test("final checkpoints gain the additive flat projection schema", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-projection-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { db, owner } = await fullBase(directory);
   await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);`);
   await sqlite(db, `INSERT INTO checkpoints(user_id,id,position,model_account_id,balance,source,observed_at) VALUES ('${owner}',1,0,'checking',100,'user',${DAY_CLOSE_0310});`);
-  await sqlite(db, `INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES ('${owner}','settled-a','Grocer','checking','null','{}',1773140400,1773129600,'simplefin',0,0);`);
+  await sqlite(db, `INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES ('${owner}','settled-a','Grocer','checking','null','{}',1773140400,1773129600,'banksync',0,0);`);
   await sqlite(db, `INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES ('${owner}','settled-a',0,1,0);`);
   await sqlite(db, `INSERT INTO entity_ids(user_id,id,kind) VALUES ('${owner}','settled-a','transaction');`);
   await removeProjection(db);
@@ -1079,9 +1273,12 @@ test("final checkpoints gain the additive unified projection schema", async (t) 
   const result = await migrate(db);
   assert.doesNotMatch(result.stdout, /verified, nothing to do/);
 
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name IN ('provider_connections','projection_states','projection_slices','projection_rows','monte_carlo_statistics','evaluation_outputs');"), "6");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name IN ('provider_connections','projection_states','projection_results','projection_events','monte_carlo_statistics','evaluation_outputs');"), "6");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name IN ('projection_slices','projection_rows');"), "0");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('checkpoints') WHERE name='provider';"), "1");
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');"), "4");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('projection_states') WHERE name='dirty';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='projection_state_id';"), "1");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM projection_states;"), "0");
   assert.equal(await rows(db, "SELECT dflt_value FROM pragma_table_info('projection_states') WHERE name='trial_count';"), "400");
   assert.equal(await rows(db, "SELECT user_id,id,position,name,kind,enabled FROM accounts;"), accountsBefore);
@@ -1219,17 +1416,113 @@ test("partial projection schema fails closed with the original unchanged", async
   assert.deepEqual(await backups(directory), []);
 });
 
-test("partial sharing schema fails closed with the original unchanged", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-sharingshape-"));
+test("legacy slice projection cache is flattened with canonical rows preserved", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-projection-flat-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);`);
+  await sqlite(db, `INSERT INTO checkpoints(user_id,id,position,model_account_id,balance,source,provider,observed_at) VALUES ('${owner}',1,0,'checking',100,'user','',${DAY_CLOSE_0310});`);
+  await sqlite(db, `INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES
+    ('${owner}','owner-tx','Owner','checking','null','{}',1773140400,1773129600,'user',0,0),
+    ('${owner}','bank-tx','Bank','checking','null','{}',1773140400,1773129600,'banksync',0,0);`);
+  await toLegacyProjection(db);
+  await sqlite(db, `INSERT INTO projection_states(user_id,id,scope_id,revision,published_revision,dirty_from,projection_start,horizon_end,calendar_timezone,engine_version,trial_count,stochastic_seed,det_evaluations_json,stoch_evaluations_json)
+    VALUES ('${owner}','state-1','all',3,2,${DAY_CLOSE_0310},'2026-03-01','2026-06-30','UTC','v1',400,NULL,'','det-payload');
+    INSERT INTO projection_slices(user_id,id,projection_state_id,from_at,to_at,built_revision,status) VALUES ('${owner}','slice-1','state-1',1,2,3,'ready');
+    INSERT INTO projection_rows(user_id,projection_slice_id,date,payload) VALUES ('${owner}','slice-1','2026-03-10','{"derived":true}');
+    INSERT INTO monte_carlo_statistics(user_id,id,projection_slice_id,account_id,as_of_at,p10,p25,p50,p75,p90) VALUES ('${owner}','stats-1','slice-1','checking','2026-03-10',1,2,3,4,5);
+    INSERT INTO evaluation_outputs(user_id,projection_state_id,kind,instance_id,position,name,status,diagnostics_json,built_revision,deterministic_json,probabilistic_json)
+      VALUES ('${owner}','state-1','evaluation','e-1',0,'Eval','ok','[]',3,'{}','{}');
+    INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void,projection_slice_id,event_json,applied_amount,outcome)
+      VALUES ('${owner}','generated-event','','checking','null','{}',1773140400,1773140400,'projected',0,0,'slice-1','{"kind":"income"}',100,'income');`);
+  const canonicalColumns = "user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void";
+  const canonical = (dbPath) => rows(dbPath, `SELECT ${canonicalColumns} FROM transactions ORDER BY user_id,id;`);
+  const canonicalBefore = await rows(db, `SELECT ${canonicalColumns} FROM transactions WHERE projection_slice_id IS NULL ORDER BY user_id,id;`);
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.match(result.stdout, /projection cache flatten complete/);
+
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name IN ('projection_slices','projection_rows');"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('projection_slice_id','event_json','applied_amount','outcome');"), "0");
+  assert.equal(await rows(db, "SELECT user_id,id,revision,dirty,det_evaluations_json,stoch_evaluations_json FROM projection_states;"), `${owner}|state-1|3|1||`);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM projection_results;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM projection_events;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM monte_carlo_statistics;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM evaluation_outputs;"), "0");
+  assert.equal(await canonical(db), canonicalBefore);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  const backup = join(directory, names[0], "before.db");
+  assert.equal(await rows(backup, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='projection_slices';"), "1");
+  assert.equal(await rows(backup, "SELECT user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void FROM transactions WHERE projection_slice_id IS NULL ORDER BY user_id,id;"), canonicalBefore);
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+  assert.deepEqual(await backups(directory), names);
+});
+
+test("partial legacy projection shapes fail closed with the original byte-identical", async (t) => {
+  const cases = [
+    ["missing-generated-column", `ALTER TABLE transactions DROP COLUMN outcome;`],
+    ["mixed-shape", `CREATE TABLE projection_results(user_id TEXT NOT NULL, projection_state_id TEXT NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(user_id, projection_state_id, revision));`],
+    ["wrong-monte-carlo-key", `DROP TABLE monte_carlo_statistics;
+      CREATE TABLE monte_carlo_statistics(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, account_id TEXT NOT NULL, as_of_at TEXT NOT NULL, p10 REAL NOT NULL DEFAULT 0, PRIMARY KEY(user_id, id));`],
+  ];
+  for (const [name, sabotage] of cases) {
+    const directory = await mkdtemp(join(tmpdir(), `waypoint-migration-projection-partial-${name}-`));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const { db } = await fullBase(directory);
+    await toLegacyProjection(db);
+    await sqlite(db, sabotage);
+    const before = await sha256File(db);
+
+    const error = await migrateFails(db);
+    assert.match(error.stderr, /Partial unified projection schema/, name);
+    assert.equal(await sha256File(db), before, name);
+    assert.deepEqual(await backups(directory), [], name);
+  }
+});
+
+test("failed projection flatten keeps the original byte-identical with the backup retained", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-projection-failure-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { db } = await fullBase(directory);
-  await sqlite(db, `DROP TABLE splits;`);
-  const expected = (await sqlite(db, ".dump")).stdout;
+  await toLegacyProjection(db);
+  const stub = join(directory, "stub");
+  await mkdir(stub);
+  await writeFile(join(stub, "projection-cache-flat"), "#!/bin/sh\nexit 23\n", { mode: 0o700 });
+  const before = await sha256File(db);
 
-  const error = await migrateFails(db);
-  assert.match(error.stderr, /Partial sharing schema/);
-  assert.equal((await sqlite(db, ".dump")).stdout, expected);
-  assert.deepEqual(await backups(directory), []);
+  const error = await migrateFails(db, { PATH: `${stub}${delimiter}${tools}${delimiter}${process.env.PATH}` });
+
+  assert.match(error.stderr, /Candidate projection cache flatten failed/);
+  assert.equal(await sha256File(db), before);
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  assert.equal(await rows(join(directory, names[0], "before.db"), "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='projection_slices';"), "1");
+});
+
+test("partial sharing schema fails closed with the original unchanged", async (t) => {
+  for (const [name, sabotage] of [
+    ["missing-current-table", `DROP TABLE sharing_visibility;`],
+    ["orphan-retired-table", `CREATE TABLE splits(split_id TEXT NOT NULL, version INTEGER NOT NULL, PRIMARY KEY(split_id, version));`],
+  ]) {
+    const directory = await mkdtemp(join(tmpdir(), `waypoint-migration-sharingshape-${name}-`));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const { db } = await fullBase(directory);
+    await sqlite(db, sabotage);
+    const expected = (await sqlite(db, ".dump")).stdout;
+
+    const error = await migrateFails(db);
+    assert.match(error.stderr, /Partial sharing schema/, name);
+    assert.equal((await sqlite(db, ".dump")).stdout, expected, name);
+    assert.deepEqual(await backups(directory), [], name);
+  }
 });
 
 test("incomplete sharing columns fail closed with the original unchanged", async (t) => {
@@ -1246,15 +1539,17 @@ test("incomplete sharing columns fail closed with the original unchanged", async
   assert.deepEqual(await backups(directory), []);
 });
 
-test("partial friendships schema fails closed with the original unchanged", async (t) => {
+test("a legacy friendships shape is retired history and stays untouched", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-friendshape-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const { db } = await fullBase(directory);
-  await sqlite(db, `DROP TABLE friendships;
-    CREATE TABLE friendships(user_id TEXT NOT NULL, friend_user_id TEXT NOT NULL);`);
+  const { db, owner } = await fullBase(directory);
+  const guest = await secondUser(db);
+  await sqlite(db, `CREATE TABLE friendships(user_id TEXT NOT NULL, friend_user_id TEXT NOT NULL);
+    INSERT INTO friendships VALUES ('${owner}','${guest}');`);
   const expected = (await sqlite(db, ".dump")).stdout;
 
-  await migrateFails(db);
+  const result = await migrate(db);
+  assert.match(result.stdout, /verified, nothing to do/);
   assert.equal((await sqlite(db, ".dump")).stdout, expected);
   assert.deepEqual(await backups(directory), []);
 });
@@ -1319,7 +1614,7 @@ test("candidate verification rejects lost bank identities and a changed checkpoi
     const guest = await secondUser(db);
     await toLegacyCheckpoints(db);
     await seedBankRows(db, owner, guest);
-    await sqlite(db, `INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES ('${owner}','unlinked-bank','Bank record without a sync key','checking','null','{}',1773140400,1773129600,'simplefin',0,0);
+    await sqlite(db, `INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES ('${owner}','unlinked-bank','Bank record without a sync key','checking','null','{}',1773140400,1773129600,'banksync',0,0);
     INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES ('${owner}','unlinked-bank',9,0,0);`);
     const stub = join(directory, "setupdb");
     await writeFile(stub, `#!/bin/sh\n"${join(tools, "setupdb")}" "$@" || exit $?\nsqlite3 "$2" "${sabotage}"\n`, { mode: 0o700 });
@@ -1477,6 +1772,188 @@ test("downgrade recovery restores the verified backup with users and rows intact
   assert.equal(await rows(db, "SELECT observed_at FROM checkpoints WHERE user_id = 'user:b';"), `${DAY_CLOSE_0310}`);
 });
 
+test("pre-strict-schema database gains the exact category, Gmail, and email-receipt objects", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-current-objects-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  const referenceDir = await mkdtemp(join(tmpdir(), "waypoint-migration-current-reference-"));
+  t.after(() => rm(referenceDir, { recursive: true, force: true }));
+  const { db: reference } = await fullBase(referenceDir);
+  const expectedObjects = await currentObjectSnapshot(reference);
+
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);`);
+  await stripCurrentObjects(db);
+  assert.equal(await currentObjectSnapshot(db), "");
+  const accountsBefore = await rows(db, "SELECT user_id,id,position,name,kind,enabled FROM accounts;");
+  const usersBefore = await rows(db, "SELECT id, issuer, subject FROM users ORDER BY id;");
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.match(result.stdout, /Provisioned category, Gmail credential, and email receipt schema/);
+
+  assert.equal(await currentObjectSnapshot(db), expectedObjects);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM transaction_categories;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM category_scan_progress;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM category_evaluations;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM category_feedback;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM gmail_credentials;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM email_receipts;"), "0");
+  assert.equal(await rows(db, "SELECT user_id,id,position,name,kind,enabled FROM accounts;"), accountsBefore);
+  assert.equal(await rows(db, "SELECT id, issuer, subject FROM users ORDER BY id;"), usersBefore);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  assert.equal((await backups(directory)).length, 1);
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("a source without Analysis or current objects provisions both groups in one candidate", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-full-legacy-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db } = await fullBase(directory);
+  await toLegacyCheckpoints(db);
+  await stripCurrentObjects(db);
+  const objectsBefore = await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('transaction_source_facts','analysis_fact_dirty','analysis_payment_streams');");
+  assert.equal(objectsBefore, "0");
+
+  const result = await migrate(db);
+  assert.match(result.stdout, /Provisioned category, Gmail credential, and email receipt schema/);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('transaction_source_facts','analysis_fact_dirty','analysis_payment_streams');"), "3");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'category_evaluations%';"), "4");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('transaction_categories','category_scan_progress','category_evaluations','category_feedback','gmail_credentials','email_receipts');"), "6");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("self-healed category, Gmail, and email rows survive the offline upgrade", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-healed-rows-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);
+    INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void)
+      VALUES ('${owner}','tx-1','Coffee','checking','null','{}',1773140400,1773140400,'user',0,0);`);
+  await sqlite(db, `INSERT INTO transaction_categories(user_id,transaction_id,category,source,producer,updated_at)
+      VALUES ('${owner}','tx-1','food','user','owner',100);
+    INSERT INTO category_feedback(user_id,seq,transaction_id,action,category,name,direction,facts_json,created_at)
+      VALUES ('${owner}',1,'tx-1','assign','food','Coffee','debit','{"amount":3}',100);
+    INSERT INTO gmail_credentials(user_id,id,refresh_token,access_token,access_expiry,email_address,scopes,connected_at,pending_state,pending_at,lookback_days,last_history_id,last_scan_at)
+      VALUES ('${owner}',1,'refresh','access',200,'owner@example.test','scope','connected','',0,90,'history','scanned');
+    INSERT INTO email_receipts(user_id,id,gmail_message_id,thread_id,from_address,subject,message_date,verdict,merchant,receipt_date,amount_text,amount_cents,currency,reference,confidence,diagnostics_json,producer,producer_version,status,correction_json,scanned_at)
+      VALUES ('${owner}','receipt-1','message-1','thread-1','shop@example.test','Receipt','2026-03-10','receipt','Shop','2026-03-10','3.00',300,'USD','ref',0.9,'[]','gmail','v1','ready','','2026-03-11');`);
+  // A partially self-healed source keeps its rows and loses only the objects
+  // the offline body now provisions.
+  await sqlite(db, `DROP TABLE category_scan_progress;
+    DROP TABLE category_evaluations;
+    DROP INDEX IF EXISTS transactions_category_scan;
+    DROP INDEX IF EXISTS category_evaluations_retry;
+    DROP INDEX IF EXISTS category_feedback_user_txn;
+    DROP TRIGGER category_evaluations_facts_insert;
+    DROP TRIGGER category_evaluations_facts_update;
+    DROP TRIGGER category_evaluations_facts_delete;
+    DROP TRIGGER category_evaluations_transaction_update;`);
+  const retained = await rows(db, `SELECT user_id, transaction_id, category, source, producer, updated_at FROM transaction_categories ORDER BY 1, 2;
+    SELECT user_id, seq, transaction_id, action, category, name, direction, facts_json, created_at FROM category_feedback ORDER BY 1, 2;
+    SELECT user_id, id, refresh_token, access_token, access_expiry, email_address, scopes, connected_at, pending_state, pending_at, lookback_days, last_history_id, last_scan_at FROM gmail_credentials ORDER BY 1, 2;
+    SELECT user_id, id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at FROM email_receipts ORDER BY 1, 2;`);
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await currentObjectRows(db), retained);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM category_scan_progress;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM category_evaluations;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'category_evaluations%';"), "4");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  const backup = join(directory, names[0], "before.db");
+  assert.equal(await rows(backup, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'category_evaluations%';"), "0");
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("partial category, Gmail, and email-receipt shapes fail before backup with the original byte-identical", async (t) => {
+  const cases = [
+    ["category-missing-column", `DROP TABLE transaction_categories;
+      CREATE TABLE transaction_categories(user_id TEXT NOT NULL, transaction_id TEXT NOT NULL, category TEXT NOT NULL, source TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(user_id, transaction_id));`, /Incompatible transaction_categories schema/],
+    ["category-extra-column", `ALTER TABLE transaction_categories ADD COLUMN unexpected TEXT;`, /Incompatible transaction_categories schema/],
+    ["gmail-missing-column", `ALTER TABLE gmail_credentials DROP COLUMN lookback_days;`, /Incompatible gmail_credentials schema/],
+    ["email-missing-unique", `DROP TABLE email_receipts;
+      CREATE TABLE email_receipts(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, gmail_message_id TEXT NOT NULL, verdict TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(user_id, id));`, /Incompatible email_receipts schema/],
+  ];
+  for (const [name, sabotage, pattern] of cases) {
+    const directory = await mkdtemp(join(tmpdir(), `waypoint-migration-strict-${name}-`));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const { db } = await fullBase(directory);
+    await sqlite(db, sabotage);
+    const before = await sha256File(db);
+    const error = await migrateFails(db);
+    assert.match(error.stderr, pattern, name);
+    assert.equal(await sha256File(db), before, name);
+    assert.deepEqual(await backups(directory), [], name);
+  }
+});
+
+test("failed candidate setup after current-schema provisioning keeps the original byte-identical", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-current-failure-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db } = await fullBase(directory);
+  await stripCurrentObjects(db);
+  const stub = join(directory, "stub");
+  await mkdir(stub);
+  await writeFile(join(stub, "setupdb"), "#!/bin/sh\nexit 19\n", { mode: 0o700 });
+  const before = await sha256File(db);
+
+  const error = await migrateFails(db, { PATH: `${stub}${delimiter}${tools}${delimiter}${process.env.PATH}` });
+
+  assert.match(error.stderr, /Candidate setup failed/);
+  assert.equal(await sha256File(db), before);
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  assert.equal(await rows(join(directory, names[0], "before.db"), "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gmail_credentials';"), "0");
+});
+
+test("retired friendships and split history are preserved untouched on an existing volume", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-retired-history-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  const guest = await secondUser(db);
+  await sqlite(db, `CREATE TABLE friendships(user_id TEXT NOT NULL, friend_user_id TEXT NOT NULL, display_name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(user_id, friend_user_id));
+    INSERT INTO friendships VALUES ('${owner}','${guest}','Guest',100);
+    CREATE TABLE splits(split_id TEXT NOT NULL, version INTEGER NOT NULL, source_owner_id TEXT NOT NULL, initiator_id TEXT NOT NULL, currency TEXT NOT NULL, total_minor INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(split_id, version));
+    INSERT INTO splits VALUES ('split-1',1,'${owner}','${guest}','USD',100,'accepted',100,200);
+    CREATE TABLE split_allocations(split_id TEXT NOT NULL, version INTEGER NOT NULL, position INTEGER NOT NULL, participant_id TEXT NOT NULL, amount_minor INTEGER NOT NULL, PRIMARY KEY(split_id, version, participant_id));
+    INSERT INTO split_allocations VALUES ('split-1',1,0,'${guest}',100);
+    CREATE TABLE split_settlements(settlement_id TEXT PRIMARY KEY, split_id TEXT NOT NULL, participant_id TEXT NOT NULL, amount_minor INTEGER NOT NULL, actor_id TEXT NOT NULL, request_id TEXT NOT NULL, created_at INTEGER NOT NULL);
+    INSERT INTO split_settlements VALUES ('settle-1','split-1','${guest}',100,'${owner}','req-1',300);
+    CREATE TABLE split_settlement_requests(actor_id TEXT NOT NULL, request_id TEXT NOT NULL, settlement_id TEXT NOT NULL, input_hash TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(actor_id, request_id));
+    INSERT INTO split_settlement_requests VALUES ('${owner}','req-1','settle-1','hash',400);`);
+  const retiredBefore = await rows(db, `SELECT * FROM friendships ORDER BY 1, 2;
+    SELECT * FROM splits ORDER BY 1, 2;
+    SELECT * FROM split_allocations ORDER BY 1, 2, 3;
+    SELECT * FROM split_settlements ORDER BY 1;
+    SELECT * FROM split_settlement_requests ORDER BY 1, 2;`);
+
+  const result = await migrate(db);
+  assert.match(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, `SELECT * FROM friendships ORDER BY 1, 2;
+    SELECT * FROM splits ORDER BY 1, 2;
+    SELECT * FROM split_allocations ORDER BY 1, 2, 3;
+    SELECT * FROM split_settlements ORDER BY 1;
+    SELECT * FROM split_settlement_requests ORDER BY 1, 2;`), retiredBefore);
+  assert.deepEqual(await backups(directory), []);
+});
+
 test("shared hook stays shell plus setupdb/sqlite3 and outside server startup", async () => {
   await run("bash", ["-n", migrateScript]);
   await run("/bin/sh", ["-n", migrateScript]);
@@ -1627,7 +2104,7 @@ test("Northflank release waits for a green main Tests run and rejects unsafe cal
   assert.match(workflow, /node scripts\/verify-release-sha\.mjs/);
   // Only the release job checks out here; the shared guard owns its own
   // checkout in .github/workflows/code-guard.yml.
-  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 1);
+  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 2);
   const guard = await readFile(new URL("../.github/workflows/code-guard.yml", import.meta.url), "utf8");
   assert.match(guard, /persist-credentials: false/);
   assert.match(workflow, /ghcr\.io\/token/);
@@ -1637,7 +2114,11 @@ test("Northflank release waits for a green main Tests run and rejects unsafe cal
   assert.match(workflow, /not anonymously readable/);
   assert.match(workflow, /AbortSignal\.timeout\(60000\)/);
   assert.match(workflow, /may still have accepted the release/);
-  assert.doesNotMatch(workflow, /NORTHFLANK_API_TOKEN/);
+  assert.match(workflow, /secrets\.NORTHFLANK_API_TOKEN/);
+  assert.match(workflow, /node scripts\/verify-northflank-release\.mjs/);
+  assert.match(workflow, /url\.searchParams\.set\("name", `main-\$\{sha\}`\)/);
+  const verifyScript = await readFile(new URL("../scripts/verify-northflank-release.mjs", import.meta.url), "utf8");
+  assert.match(verifyScript, /Project > Workflows > Runs > Read/);
 
   const blocks = [...workflow.matchAll(/node --input-type=module <<'JS'\n([\s\S]*?)\n\s*JS/g)]
     .map((match) => match[1].split("\n").map((line) => line.replace(/^ {10}/, "")).join("\n"));
@@ -1801,7 +2282,7 @@ sqlite3 "$NET_WORTH_ESTIMATOR_DB" "DROP TRIGGER analysis_transaction_lifecycle;
   DROP TABLE checkpoints;
   CREATE TABLE checkpoints(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, id INTEGER NOT NULL, position INTEGER NOT NULL, date TEXT NOT NULL, model_account_id TEXT NOT NULL, balance REAL NOT NULL, source TEXT NOT NULL DEFAULT 'user', PRIMARY KEY(user_id, id), UNIQUE(user_id, model_account_id, date));
   INSERT INTO checkpoints(user_id, id, position, date, model_account_id, balance, source) VALUES ('$owner', 1, 0, '2026-03-10', 'checking', 100, 'user');
-  INSERT INTO transactions(user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void) VALUES ('$owner', 'settled-a', 'Groceries', 'checking', 'null', '{}', 1773140400, 1773129600, 'simplefin', 0, 0), ('$owner', 'manual-a', 'Owner', 'checking', 'null', '{}', 1773140400, 1773129600, 'user', 0, 0);
+  INSERT INTO transactions(user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void) VALUES ('$owner', 'settled-a', 'Groceries', 'checking', 'null', '{}', 1773140400, 1773129600, 'banksync', 0, 0), ('$owner', 'manual-a', 'Owner', 'checking', 'null', '{}', 1773140400, 1773129600, 'user', 0, 0);
   INSERT INTO transaction_sim(user_id, transaction_id, position, enabled, execution_order) VALUES ('$owner', 'settled-a', 0, 0, 1), ('$owner', 'manual-a', 1, 0, 2);
   INSERT INTO transaction_sync_keys(user_id, provider, bridge_account_id, bank_transaction_id, transaction_id) VALUES ('$owner', 'simplefin', 'bridge-checking', 'tx1', 'settled-a');"
 export SIMPLEFIN_V2_MAPPING=/tmp/simplefin-map.json

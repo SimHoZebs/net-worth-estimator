@@ -85,7 +85,7 @@ func orderedIDs(tx *userTx, kind RowKind, evaluationType string) ([]string, erro
 	case RowAccount:
 		query = `SELECT id FROM accounts WHERE user_id = :user_id ORDER BY position`
 	case RowTransaction:
-		query = `SELECT p.id FROM transactions p LEFT JOIN transaction_sim s ON s.user_id = p.user_id AND s.transaction_id = p.id WHERE p.user_id = :user_id AND p.projection_slice_id IS NULL ORDER BY s.position`
+		query = `SELECT p.id FROM transactions p LEFT JOIN transaction_sim s ON s.user_id = p.user_id AND s.transaction_id = p.id WHERE p.user_id = :user_id ORDER BY s.position`
 	case RowRule:
 		query = `SELECT id FROM recurrence_rules WHERE user_id = :user_id ORDER BY position`
 	case RowEvaluation:

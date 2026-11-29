@@ -12,12 +12,12 @@ import { notifyError } from "@/state/notifications.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import {
 	getAmountResolvers,
-	getFinancialModel,
 	getServerStatus as fetchServerStatus,
 	listAccountBalances,
 	listAmountPresets,
 	listCheckpoints,
 	listEvaluationSummary,
+	listPaymentTerms,
 	listPlannedPurchases,
 	listSchedules,
 	listTransactionCatalog,
@@ -418,11 +418,7 @@ export interface PaymentTermsList {
 	revision: string | null;
 }
 
-/**
- * Payment terms ride the canonical model read: the backend exposes no
- * narrow terms list, only save and remove row writes. The select keeps
- * the cache narrow so the editor prefills from one account row.
- */
+/** The narrow terms read replaces a full financial-model fetch. */
 export function paymentTermsOptions(scope = getUserScope()) {
 	return queryOptions({
 		...defaults,
@@ -431,9 +427,9 @@ export function paymentTermsOptions(scope = getUserScope()) {
 			scope,
 			message: USER_CHANGED,
 			fetch: async (signal): Promise<PaymentTermsList> => {
-				const result = (await getFinancialModel({ signal })).data;
+				const result = (await listPaymentTerms({ signal })).data;
 				return {
-					paymentTerms: result.model?.paymentTerms ?? [],
+					paymentTerms: result.paymentTerms ?? [],
 					revision: result.revision ?? null,
 				};
 			},
@@ -693,15 +689,6 @@ export function getScheduleList(scope = getUserScope()) {
 	return scope.status === "ready"
 		? serverQueryClient().getQueryData<ScheduleList>([
 				...userResourceKey("rules", scope),
-				"",
-			])
-		: undefined;
-}
-
-export function getTransactionList(scope = getUserScope()) {
-	return scope.status === "ready"
-		? serverQueryClient().getQueryData<TransactionList>([
-				...userResourceKey("transactions", scope),
 				"",
 			])
 		: undefined;

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Schedule } from "@/api/generated/model/schedule.ts";
-import type { Account, Transaction } from "@/domain/model.ts";
+import type { Account } from "@/domain/model.ts";
 import { visibleAccounts } from "@/domain/model.ts";
 import {
 	checkingAccountId,
@@ -21,8 +21,7 @@ import type { SafeSpendingSettings } from "@/api/contracts.ts";
 
 type SafeSpendingSelectionInput = {
 	accounts: Account[];
-	rules: Transaction[];
-	savedRules: Schedule[];
+	schedules: Schedule[];
 	settings: SafeSpendingSettings;
 	displayToday: string;
 };
@@ -30,8 +29,7 @@ type SafeSpendingSelectionInput = {
 /** Pure resolution shared by persisted evidence and the Configure draft. */
 export function resolveSafeSpendingSelections({
 	accounts,
-	rules,
-	savedRules,
+	schedules,
 	settings,
 	displayToday,
 }: SafeSpendingSelectionInput) {
@@ -55,12 +53,12 @@ export function resolveSafeSpendingSelections({
 	);
 	const incomeCandidates = incomeSourceCandidates({
 		accounts,
-		rules,
+		schedules,
 		spendingIds,
 		incomeScheduleIds,
 		today: displayToday,
 	});
-	const billCandidates = buildBillCandidates(savedRules, spendingIds);
+	const billCandidates = buildBillCandidates(schedules, spendingIds);
 	const trackedBillIds = effectiveBillIds(transactionIds, billCandidates);
 	return {
 		cards,
@@ -81,8 +79,7 @@ export function resolveSafeSpendingSelections({
  */
 export function useSafeSpendingSelections({
 	accounts,
-	rules,
-	savedRules,
+	schedules,
 	settings,
 	displayToday,
 	updateSettings,
@@ -93,12 +90,11 @@ export function useSafeSpendingSelections({
 		() =>
 			resolveSafeSpendingSelections({
 				accounts,
-				rules,
-				savedRules,
+				schedules,
 				settings,
 				displayToday,
 			}),
-		[accounts, rules, savedRules, settings, displayToday],
+		[accounts, schedules, settings, displayToday],
 	);
 	const { trackedIds, spendableAccounts, billCandidates } = selections;
 

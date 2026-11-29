@@ -115,6 +115,7 @@ func TestWriteGuardCoversRowOperations(t *testing.T) {
 		path   string
 	}{
 		{http.MethodGet, "/v1/financial-model"},
+		{http.MethodGet, "/v1/payment-terms"},
 		{http.MethodGet, "/v1/sync/simplefin/accounts"},
 		{http.MethodGet, "/v1/amount-resolvers"},
 	}

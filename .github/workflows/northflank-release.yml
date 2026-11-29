@@ -33,6 +33,9 @@ jobs:
       github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      release_sha: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      dispatched_at: ${{ steps.dispatch-start.outputs.started_at }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,6 +96,10 @@ jobs:
           throw new Error(`Pinned images for ${sha} were not published before the deadline`);
           JS
 
+      - name: Record dispatch time
+        id: dispatch-start
+        run: echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Request the release
         env:
           RELEASE_WEBHOOK: ${{ secrets.NORTHFLANK_RELEASE_WEBHOOK }}
@@ -124,7 +131,7 @@ jobs:
           url.searchParams.set("IDENTITY_IMAGE", identityImage);
           url.searchParams.set("IDENTITY_SERVICE_ID", identityService);
           url.searchParams.set("IDENTITY_DATABASE_ADDON_ID", identityDatabase);
-          url.searchParams.set("name", `main-${sha.slice(0, 12)}`);
+          url.searchParams.set("name", `main-${sha}`);
           let response;
           try {
             response = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(60000) });
@@ -132,5 +139,25 @@ jobs:
             throw new Error("Northflank release request failed. Northflank may still have accepted the release, so check its workflow runs before requesting it again.");
           }
           if (!response.ok) throw new Error(`Northflank did not confirm the release request (HTTP ${response.status}). It may still have accepted the release, so check its workflow runs before requesting it again.`);
-          console.log(`Requested Northflank workflow for ${sha} with pinned images. Track completion in Northflank.`);
+          console.log(`Requested Northflank workflow for ${sha} with pinned images.`);
           JS
+
+verify-release:
+  name: Verify exact Northflank release
+  needs: request-release
+  runs-on: ubuntu-latest
+  timeout-minutes: 45
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24
+    - name: Verify exact run, migration, and readiness
+      env:
+        NORTHFLANK_API_TOKEN: ${{ secrets.NORTHFLANK_API_TOKEN }}
+        NORTHFLANK_PROJECT_ID: ${{ vars.NORTHFLANK_PROJECT_ID || 'net-worth' }}
+        RELEASE_SHA: ${{ needs.request-release.outputs.release_sha }}
+        DISPATCHED_AT: ${{ needs.request-release.outputs.dispatched_at }}
+      run: node scripts/verify-northflank-release.mjs

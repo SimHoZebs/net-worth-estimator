@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
+import type { ServerStatus } from "../api/contracts.ts";
 import {
 	savedRowFingerprint,
 	type SavedRowName,
@@ -8,6 +9,12 @@ import {
 import { serverQueryClient } from "./serverQuery.ts";
 import { useUserScope } from "./useUserScope.ts";
 import {
+	type AccountBalances,
+	type CheckpointList,
+	type EvaluationSummary,
+	type PurchaseList,
+	type ScheduleList,
+	type TransactionList,
 	balancesOptions,
 	checkpointsOptions,
 	evalSummaryOptions,
@@ -19,6 +26,20 @@ import {
 
 export type ScopedRowKind = SavedRowName | "purchases" | "status";
 
+type ScopedRowData = {
+	status: ServerStatus;
+	balances: AccountBalances;
+	checkpoints: CheckpointList;
+	schedules: ScheduleList;
+	transactions: TransactionList;
+	evaluations: EvaluationSummary;
+	purchases: PurchaseList;
+};
+
+type ScopedRowQueries = {
+	[K in ScopedRowKind]?: UseQueryResult<ScopedRowData[K], Error>;
+};
+
 export interface ScopedRowsOptions {
 	/** Caller-owned gate. The scoped hook adds only the ready-scope check. */
 	enabled?: boolean;
@@ -29,11 +50,33 @@ export interface ScopedRowsOptions {
 	};
 }
 
+function rowOptions(
+	kind: ScopedRowKind,
+	scope: ReturnType<typeof useUserScope>,
+) {
+	switch (kind) {
+		case "status":
+			return statusOptions(scope);
+		case "balances":
+			return balancesOptions(scope);
+		case "checkpoints":
+			return checkpointsOptions(scope);
+		case "schedules":
+			return schedulesOptions(scope);
+		case "transactions":
+			return transactionsOptions(scope);
+		case "evaluations":
+			return evalSummaryOptions(scope);
+		case "purchases":
+			return purchasesOptions(scope);
+	}
+}
+
 /**
  * One observation point for the saved rows that identify the active model.
- * Each consumer names the rows it reads and keeps its own enabled condition,
- * error policy and pending policy. The hook only shares cache observation and
- * the two revision derivations (named fingerprint and deduplicated set).
+ * Only named resources become Query observers. Each consumer keeps its own
+ * enabled condition, error policy and pending policy; the hook shares cache
+ * observation and the two revision derivations.
  */
 export function useScopedRows(
 	kinds: readonly ScopedRowKind[],
@@ -41,85 +84,59 @@ export function useScopedRows(
 ) {
 	const scope = useUserScope();
 	const active = (options.enabled ?? true) && scope.status === "ready";
-	const client = serverQueryClient();
-	const watches = (kind: ScopedRowKind) => active && kinds.includes(kind);
-	const status = useQuery(
-		{ ...statusOptions(scope), enabled: watches("status") },
-		client,
-	);
-	const balances = useQuery(
-		{ ...balancesOptions(scope), enabled: watches("balances") },
-		client,
-	);
-	const checkpoints = useQuery(
-		{ ...checkpointsOptions(scope), enabled: watches("checkpoints") },
-		client,
-	);
-	const schedules = useQuery(
-		{ ...schedulesOptions(scope), enabled: watches("schedules") },
-		client,
-	);
-	const transactions = useQuery(
-		{ ...transactionsOptions(scope), enabled: watches("transactions") },
-		client,
-	);
-	const evaluations = useQuery(
-		{ ...evalSummaryOptions(scope), enabled: watches("evaluations") },
-		client,
-	);
-	const purchases = useQuery(
-		{ ...purchasesOptions(scope), enabled: watches("purchases") },
-		client,
+	const selectedKinds = useMemo(() => [...new Set(kinds)], [kinds]);
+	const results = useQueries(
+		{
+			queries: selectedKinds.map((kind) => ({
+				...rowOptions(kind, scope),
+				enabled: active,
+			})),
+		},
+		serverQueryClient(),
 	);
 
 	return useMemo(() => {
-		const queries = {
-			status,
-			balances,
-			checkpoints,
-			schedules,
-			transactions,
-			evaluations,
-			purchases,
-		};
+		const queries = Object.fromEntries(
+			selectedKinds.map((kind, index) => [kind, results[index]]),
+		) as ScopedRowQueries;
 		const rows = {
-			balances: balances.data,
-			checkpoints: checkpoints.data,
-			schedules: schedules.data,
-			transactions: transactions.data,
-			evaluations: evaluations.data,
-			purchases: purchases.data,
+			balances: queries.balances?.data,
+			checkpoints: queries.checkpoints?.data,
+			schedules: queries.schedules?.data,
+			transactions: queries.transactions?.data,
+			evaluations: queries.evaluations?.data,
+			purchases: queries.purchases?.data,
 		};
-		const revisions = kinds
+		const revisions = selectedKinds
 			.filter(
 				(kind): kind is Exclude<ScopedRowKind, "status"> => kind !== "status",
 			)
 			.map((kind) => rows[kind]?.revision);
 		const fingerprintRows: Partial<Record<SavedRowName, SavedRowRevision>> = {};
-		if (kinds.includes("balances"))
+		if (queries.balances)
 			fingerprintRows.balances = {
-				revision: balances.data?.revision,
-				content: balances.data?.accounts,
+				revision: rows.balances?.revision,
+				content: rows.balances?.accounts,
 			};
-		if (kinds.includes("checkpoints"))
+		if (queries.checkpoints)
 			fingerprintRows.checkpoints = {
-				revision: checkpoints.data?.revision,
-				content: checkpoints.data?.checkpoints,
+				revision: rows.checkpoints?.revision,
+				content: rows.checkpoints?.checkpoints,
 			};
-		if (kinds.includes("schedules"))
+		if (queries.schedules)
 			fingerprintRows.schedules = {
-				revision: schedules.data?.revision,
-				content: schedules.data?.schedules,
+				revision: rows.schedules?.revision,
+				content: rows.schedules?.schedules,
 			};
-		if (kinds.includes("transactions"))
+		if (queries.transactions)
 			fingerprintRows.transactions = {
-				revision: transactions.data?.revision,
-				content: transactions.data?.transactions,
+				revision: rows.transactions?.revision,
+				content: rows.transactions?.transactions,
 			};
-		if (kinds.includes("evaluations"))
+		if (queries.evaluations)
 			fingerprintRows.evaluations = {
-				revision: evaluations.data?.revision,
-				content: evaluations.data?.evaluations,
+				revision: rows.evaluations?.revision,
+				content: rows.evaluations?.evaluations,
 			};
 		return {
 			scope,
@@ -133,17 +150,5 @@ export function useScopedRows(
 				options.fingerprintOptions,
 			),
 		};
-	}, [
-		active,
-		balances,
-		checkpoints,
-		evaluations,
-		kinds,
-		options.fingerprintOptions,
-		purchases,
-		schedules,
-		scope,
-		status,
-		transactions,
-	]);
+	}, [active, options.fingerprintOptions, results, scope, selectedKinds]);
 }

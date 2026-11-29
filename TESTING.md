@@ -22,7 +22,7 @@ Unit tests run without application servers. Package and configuration tests may 
 
 The root aliases are `bun run test:unit`, `bun run test:integration`, and `E2E_TEST_MUTATIONS=1 bun run test:e2e`. The e2e alias keeps the deliberate disposable-run confirmation.
 
-Unit includes the Go verify script, frontend unit tests, Better Auth provider tests with disposable databases, and `scripts/test-contracts` for configuration, script, E2E contract, and host migration safety suites. Host migration checks need Go and sqlite3. Run the whole unit file list, not only a new test. Integration boots real HTTP servers. E2E exercises real provider and deployment images against disposable state. Physical passkeys, external recovery delivery, and production mutations remain manual. `--all` covers tests, not the lint, typecheck, and build gates.
+Unit includes the Go verify script, frontend unit tests, Better Auth provider tests with disposable databases, and `scripts/test-contracts` for configuration, script, E2E contract, Northflank runtime, evaluation-output migration, and host migration safety suites. Host migration checks need Go and sqlite3. Run the whole unit file list, not only a new test. Integration boots real HTTP servers. E2E exercises real provider and deployment images against disposable state. Physical passkeys, external recovery delivery, and production mutations remain manual. `--all` covers tests, not the lint, typecheck, and build gates.
 
 The purchase-capture extension adds `bun --filter ./extension test` to unit and `bun --filter ./extension test:browser` to integration. Its completion gate also runs `bun --filter ./extension lint` and `bun --filter ./extension build`. See [extension setup and verification](extension/README.md).
 
@@ -76,30 +76,43 @@ Refresh the checked-in OpenAPI snapshot without a running server or financial da
 bun --filter ./frontend openapi:refresh
 ```
 
-The former browser UI suite was retired. New specs cover observed regressions only. The selection-label regression found during the Base UI migration runs with:
+The browser suite currently holds 19 observed-regression specs under
+`frontend/tests/integration/`. They cover the selection-label regression from
+the Base UI migration, workspace header and sidebar layout, account detail tabs
+and footer, tracked-card save, account deletion, navigation swipe, notification
+toasts, side sheets, Outlook loading, sync header, empty/net-worth titles, card
+title typography, editor footer layout, payday checks, Safe Spending evidence,
+and synced account names.
 
 ```bash
-bun --filter ./frontend test:integration -- selectLabels.spec.ts
+bun --filter ./frontend test:integration
 ```
 
 ## Integration suite
 
-The broad browser suite was retired under the regression-first UI policy. `selectLabels.spec.ts` covers the reproduced bug where a Base UI selection trigger displayed an internal ID instead of the option label. It does not restore the retired broad coverage.
+The browser tier runs the current 19 observed-regression specs. Each owns a
+reproduced UI failure; this is not a restored broad coverage suite.
 
 ```bash
+bun --filter ./frontend build
 (cd frontend && bunx --no-install playwright install chromium)
 bun --filter ./frontend test:integration
 ```
 
-The harness supplies the sharding runner, Playwright config, fixture API, frontend server, demo harness, and per-run isolated ports, databases, and blob reports. When no specs exist, a default invocation explicitly reports an empty baseline and starts no servers. `TMPDIR` can put disposable browser state in a task-owned scratch directory.
+The production build is a prerequisite for `TEST_PRODUCTION=1`; the preview
+server serves `frontend/dist` and does not build it. The harness supplies the
+sharding runner, Playwright config, fixture API, frontend server, demo harness,
+and per-run isolated ports, databases, and blob reports. `TMPDIR` can put
+disposable browser state in a task-owned scratch directory.
 
-Passing an explicit file or grep selector that matches nothing still fails, so a typo or a deleted-spec command never passes silently.
-
-Re-add specs only for observed regressions, never as proactive replacements for the deleted coverage.
+Passing an explicit file or grep selector that matches nothing still fails, so
+a typo or deleted-spec command never passes silently. Add specs for observed
+regressions only.
 
 Financial-domain, API, authorization, and isolation coverage stays in the unit tier and the Go suites. Blob adapter and storage failure checks live under `backend/internal/blobstore/` and `backend/internal/store/`.
 
-The production-build leg reports the same empty baseline while no specs exist:
+The production-build leg serves the already-built `frontend/dist`. Build it
+first, as shown above, then run:
 
 ```bash
 TEST_PRODUCTION=1 bun --filter ./frontend test:integration
@@ -131,7 +144,9 @@ Completeness journeys join them: one fixed synthetic ledger (`backend/testdata/i
 CGO_ENABLED=0 go -C backend test ./internal/integrationledger/ -count=3
 ```
 
-The browser leg of the completeness journey retired with the UI specs; re-add it only for an observed regression. The repetition stays separate release work.
+The browser leg of the completeness journey runs only when an observed
+regression has a spec. Current coverage lives in the 19 integration specs above;
+the Go repetition stays separate release work.
 
 ## Shared database isolation
 Isolation tests must use at least two users in the same physical SQLite file, with identical entity IDs, preset names, and upstream sync keys. Separate fixture files alone do not prove row-level isolation.

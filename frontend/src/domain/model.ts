@@ -1,11 +1,117 @@
-import type { Account, PlannedPurchase, Transaction } from "./modelSchemas.ts";
+import type { AccountDisplayBasis, AccountKind } from "../api/contracts.ts";
+import type { PlannedPurchase } from "./modelSchemas.ts";
 
-export type {
-	Account,
-	Evaluation,
-	PlannedPurchase,
-	Transaction,
-} from "./modelSchemas.ts";
+export type { PlannedPurchase } from "./modelSchemas.ts";
+export type { AccountKind } from "../api/contracts.ts";
+
+export interface AccountComponent {
+	accountId: string;
+	role: string;
+	balance: number;
+	observedBalance: number | null;
+	observedAt: number | null;
+}
+
+export interface AccountDisplay {
+	name: string;
+	interestScheduleId: string;
+	paymentScheduleId: string;
+	components: { accountId: string; role: string }[];
+}
+
+/** Display account adapted from an authoritative balance row. */
+export interface Account {
+	display?: AccountDisplay;
+	components?: AccountComponent[];
+	id: string;
+	name: string;
+	kind: AccountKind;
+	enabled: boolean;
+	archived: boolean;
+	balance: number;
+	minBalance: number;
+	maxBalance: number | null;
+	color: string | null;
+	observedOn: string;
+	balanceCheck: boolean;
+	source: string;
+	readOnly: boolean;
+	// Server-owned bank relationship or bank-authored evidence. Separate from
+	// readOnly, which also reflects workspace policy.
+	syncOwned?: boolean;
+	// Bank organization name for synced accounts, from the sync link.
+	institution?: string;
+	// Bridge account name snapshot from the sync link.
+	syncedName?: string;
+	// Bridge account currency for synced accounts, e.g. USD.
+	currency?: string;
+	// Read-only curated logo key computed by the balance-row query from bridge
+	// identity and the account name. Never persisted on the canonical account.
+	recognizedBusinessKey?: string;
+	// Latest posted account total at or before the viewed date. The current
+	// balance above includes transaction effects after that observation.
+	observedBalance?: number | null;
+	observedAt?: number | null;
+	// Bank-reported available cash or available credit. The modeled balance
+	// stays the net-worth and projection authority.
+	availableBalance?: number | null;
+	// Owner-facing current-balance basis. Available is the bank-reported figure;
+	// posted is the posted observation.
+	displayBasis: AccountDisplayBasis;
+	// Authoritative statement closing day, independent of payment terms.
+	// Day 31 means the last day of a shorter month.
+	statementClosingDay?: number;
+}
+
+/** Display transaction adapted from a saved transaction or schedule row. */
+export interface Transaction {
+	id: string;
+	name: string;
+	amount: number;
+	amountKnown: boolean;
+	fromId: string | null;
+	/** First destination, kept for single-destination form drafts. */
+	toId: string | null;
+	/** Canonical destination list from the stored row, in wire order. */
+	destinations: string[];
+	// The schedule itself lives on the schedule record; the row carries its tag.
+	kind: "transaction" | "schedule";
+	startDate: string;
+	endDate: string | null;
+	annualIncrease: number;
+	enabled: boolean;
+	readOnly: boolean;
+	// Manual link to a schedule occurrence, validated by the server.
+	claimScheduleId: string | null;
+	claimOccurrenceDate: string | null;
+	// Display-only settled day when it differs from the transaction day.
+	postedDate: string | null;
+	// Server-owned bank lifecycle metadata. Missing means not pending.
+	pending?: boolean;
+	// A bank hold that vanished without a posted charge.
+	void: boolean;
+	// Settled bank rows participate like manual actuals.
+	syncOwned?: boolean;
+	// Current sidecar category; categories never affect projections.
+	category?: string | null;
+	categorySource?: "bank" | "inferred" | "user" | null;
+	// Exact Unix transaction time used for intraday ordering.
+	transactionTime?: number | null;
+	// Receipt IDs arrive with the row list.
+	receiptIds?: string[];
+	// Read-only curated logo key computed by the transaction-row query.
+	recognizedBusinessKey?: string;
+}
+
+/** Display evaluation derived from a saved evaluation instance. */
+export interface Evaluation {
+	id: string;
+	name: string;
+	kind: "net-worth" | "reserve";
+	target: number;
+	accountId: string | null;
+	enabled: boolean;
+}
 
 /**
  * A transaction is historical when it is a one-time dated record at or before the
@@ -29,6 +135,17 @@ export function isPendingTransaction(
 	return transaction.pending === true;
 }
 
+/** All canonical destinations, with the single-destination draft as fallback. */
+export function destinationIdsOf(
+	transaction: Pick<Transaction, "destinations" | "toId">,
+): string[] {
+	return transaction.destinations?.length
+		? transaction.destinations
+		: transaction.toId
+			? [transaction.toId]
+			: [];
+}
+
 export function visibleAccounts(accounts: Account[]): Account[] {
 	return accounts.filter((account) => !account.archived);
 }
@@ -47,7 +164,7 @@ export function visibleTransactions({
 	return transactions.filter(
 		(transaction) =>
 			!(transaction.fromId && archivedIds.has(transaction.fromId)) &&
-			!(transaction.toId && archivedIds.has(transaction.toId)),
+			!destinationIdsOf(transaction).some((id) => archivedIds.has(id)),
 	);
 }
 

@@ -2,7 +2,7 @@
 id: 152
 title: Derive TransactionCategory's category and source from the canonical row
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Remove `category` and `source`. Select the saved row by `transactionId` and deri
 Run `TransactionsPanel.test.tsx` and `AccountDetailPage.test.tsx`. Confirm saved server metadata wins without a fallback-value flash and category edits still update the control.
 
 References: `frontend/src/components/activity/TransactionCategory.tsx:75-94`; `frontend/src/components/activity/TransactionDetailSchedule.tsx:263-268`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

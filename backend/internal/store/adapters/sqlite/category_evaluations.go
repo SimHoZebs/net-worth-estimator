@@ -28,15 +28,11 @@ func (s *sqliteStore) ListTransactionCategoryCandidates(limit int) ([]types.Tran
 	if limit > categoryChunkSize {
 		limit = categoryChunkSize
 	}
-	if err := ensureCategorySchemaDB(s.db); err != nil {
-		return nil, fmt.Errorf("ensure transaction categories: %w", err)
-	}
 	cursor, hasCursor, err := s.categoryScanCursor()
 	if err != nil {
 		return nil, err
 	}
 	baseWhere := `WHERE p.source != ?
-		AND p.projection_slice_id IS NULL
 		AND p.void = 0
 		AND c.transaction_id IS NULL
 		AND (e.transaction_id IS NULL OR (e.outcome = 'deferred' AND e.next_attempt_at <= ?))`
@@ -146,9 +142,6 @@ func (s *sqliteStore) RecordTransactionCategoryBatch(batch types.TransactionCate
 		return fmt.Errorf("category classification requires an evaluated batch")
 	}
 	return withRowTx(s.db, func(tx *userTx) error {
-		if err := ensureCategorySchema(tx); err != nil {
-			return fmt.Errorf("ensure transaction categories: %w", err)
-		}
 		now := time.Now().Unix()
 		for _, evaluation := range batch.Evaluations {
 			currentHash, eligible, err := currentCategoryEvidenceHash(tx, evaluation.TransactionID)
@@ -198,7 +191,7 @@ func currentCategoryEvidenceHash(tx *userTx, transactionID string) (string, bool
 			f.facts_json
 		FROM transactions p
 		LEFT JOIN transaction_source_facts f ON f.user_id = p.user_id AND f.transaction_id = p.id
-		WHERE p.id = ? AND p.source != ? AND p.projection_slice_id IS NULL AND p.void = 0 AND p.user_id = :user_id`,
+		WHERE p.id = ? AND p.source != ? AND p.void = 0 AND p.user_id = :user_id`,
 		transactionID, store.SourceUser).Scan(&name, &direction, &factsRaw)
 	if err == sql.ErrNoRows {
 		return "", false, nil

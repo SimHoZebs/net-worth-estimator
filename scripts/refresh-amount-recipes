@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Keep the backend's embedded copy byte-identical to the one versioned recipe
+# catalog. The frontend imports the canonical JSON directly; Go cannot embed a
+# file outside its package, so tests verify this generated copy stays in sync.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cp frontend/src/domain/amountRecipes.v1.json backend/internal/amountrecipes/catalog.json

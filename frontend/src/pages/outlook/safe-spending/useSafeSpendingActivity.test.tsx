@@ -86,8 +86,7 @@ describe("useSafeSpendingActivity", () => {
 			useSafeSpendingActivity({
 				accounts,
 				transactions,
-				savedRules: [],
-				rules: [],
+				schedules: [],
 				settings,
 				summary,
 				transferLinks,
@@ -100,8 +99,7 @@ describe("useSafeSpendingActivity", () => {
 
 		const { trackedIds, spendingIds } = resolveSafeSpendingSelections({
 			accounts,
-			rules: [],
-			savedRules: [],
+			schedules: [],
 			settings,
 			displayToday: summary.cashAsOf,
 		});

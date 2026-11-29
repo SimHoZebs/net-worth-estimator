@@ -39,6 +39,7 @@ function transaction(id: string): Transaction {
 		amountKnown: true,
 		fromId: "checking",
 		toId: null,
+		destinations: [],
 		kind: "schedule",
 		startDate: "2026-02-01",
 		endDate: null,

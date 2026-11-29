@@ -3,6 +3,7 @@ package sqlite
 import (
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"testing"
 	"time"
@@ -71,15 +72,9 @@ func seedCategoryTransaction(t *testing.T, s *sqliteStore, name, bankID string, 
 	return id
 }
 
-func TestFirstSyncInstallsCategoryInvalidationBeforeEvidenceChanges(t *testing.T) {
-	s := openSQLiteStoreAt(t, filepath.Join(t.TempDir(), "first-sync.db"))
+func TestSyncDoesNotRepairMissingCategorySchema(t *testing.T) {
+	s := openSQLiteStoreAt(t, filepath.Join(t.TempDir(), "missing-category.db"))
 	seedAccount(t, s, "checking")
-	id := seedCategoryTransaction(t, s, "LOCAL SHOP", "first-sync", 100, categoryFacts("LOCAL SHOP", ""))
-	candidates, err := s.ListTransactionCategoryCandidates(100)
-	if err != nil {
-		t.Fatal(err)
-	}
-	recordCategoryBatch(t, s, categoryBatchFor(t, candidates, "v1", types.TransactionCategoryOutcomeAssigned))
 	for _, trigger := range categoryTriggerNames {
 		if _, err := s.db.DB.Exec(`DROP TRIGGER ` + trigger); err != nil {
 			t.Fatal(err)
@@ -90,13 +85,18 @@ func TestFirstSyncInstallsCategoryInvalidationBeforeEvidenceChanges(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	seedCategoryTransaction(t, s, "OTHER SHOP", "first-sync", 100, categoryFacts("OTHER SHOP", ""))
-	candidates, err = s.ListTransactionCategoryCandidates(100)
-	if err != nil {
+	before := databaseSchemaSnapshot(t, s.application)
+	transaction := bankSeedTransaction("LOCAL SHOP", "checking", "42.00", false)
+	transaction.PostedTime = 100
+	transaction.TransactionTime = 100
+	if _, err := s.ApplySync(nil, []BankDirective{categoryUpsertDirective(transaction, ProviderSimpleFIN, "bridge", "first-sync", categoryFacts("LOCAL SHOP", ""))}); err != nil {
 		t.Fatal(err)
 	}
-	if len(candidates) != 1 || candidates[0].TransactionID != id {
-		t.Fatalf("changed evidence was not requeued: candidates=%d", len(candidates))
+	if _, err := s.ListTransactionCategoryCandidates(1); err == nil {
+		t.Fatal("category read accepted missing current schema")
+	}
+	if after := databaseSchemaSnapshot(t, s.application); !reflect.DeepEqual(after, before) {
+		t.Fatal("sync or category read repaired sqlite_master")
 	}
 }
 
@@ -516,124 +516,6 @@ func TestSetupCreatesCategorySchemaObjects(t *testing.T) {
 		var count int
 		if err := d.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?`, index).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("index %s count=%d err=%v", index, count, err)
-		}
-	}
-}
-
-func TestSetupLeavesAdditiveCategorySchemaForFirstUse(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "category-upgrade.db")
-	database, err := SetupDatabase(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := database.EnsureUser("owner", "https://issuer.test", "owner"); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range categoryTriggerNames {
-		if _, err := database.db.Exec(`DROP TRIGGER ` + name); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, name := range []string{"category_evaluations", "category_scan_progress", "category_feedback"} {
-		if _, err := database.db.Exec(`DROP TABLE ` + name); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := database.Close(); err != nil {
-		t.Fatal(err)
-	}
-	database, err = SetupDatabase(path)
-	if err != nil {
-		t.Fatalf("setup rejected additive category schema: %v", err)
-	}
-	defer database.Close()
-	for _, name := range []string{"category_evaluations", "category_scan_progress", "category_feedback"} {
-		var count int
-		if err := database.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&count); err != nil || count != 0 {
-			t.Fatalf("setup provisioned %s early: count=%d err=%v", name, count, err)
-		}
-	}
-	scoped, err := database.User("owner")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := scoped.ListTransactionCategoryCandidates(1); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range categorySchemaTableNames {
-		var count int
-		if err := database.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&count); err != nil || count != 1 {
-			t.Fatalf("table %s count=%d err=%v", name, count, err)
-		}
-	}
-	for _, name := range categoryTriggerNames {
-		var count int
-		if err := database.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ?`, name).Scan(&count); err != nil || count != 1 {
-			t.Fatalf("trigger %s count=%d err=%v", name, count, err)
-		}
-	}
-}
-
-func TestRuntimeSelfHealsCategoryTriggersAfterOfflineSchemaWork(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "category-trigger-upgrade.db")
-	database, err := SetupDatabase(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := database.EnsureUser("owner", "https://issuer.test", "owner"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := database.db.Exec(`DROP TRIGGER category_evaluations_facts_insert`); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Close(); err != nil {
-		t.Fatal(err)
-	}
-	database, err = OpenDatabase(path)
-	if err != nil {
-		t.Fatalf("runtime rejected self-healing category trigger: %v", err)
-	}
-	defer database.Close()
-	scoped, err := database.User("owner")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := scoped.ListTransactionCategoryCandidates(1); err != nil {
-		t.Fatal(err)
-	}
-	var count int
-	if err := database.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'category_evaluations_facts_insert'`).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("category trigger count=%d err=%v", count, err)
-	}
-}
-
-func TestCategorySchemaSelfHealsTablesAndTriggers(t *testing.T) {
-	s := openSQLiteStore(t)
-	seedAccount(t, s, "checking")
-	seedCategoryTransaction(t, s, "LOCAL SHOP", "heal", 100, categoryFacts("LOCAL SHOP", ""))
-	for _, name := range categoryTriggerNames {
-		if _, err := s.db.Exec(`DROP TRIGGER ` + name); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, name := range []string{"category_evaluations", "category_scan_progress", "category_feedback"} {
-		if _, err := s.db.Exec(`DROP TABLE ` + name); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := s.ListTransactionCategoryCandidates(1); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range categorySchemaTableNames {
-		var count int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&count); err != nil || count != 1 {
-			t.Fatalf("table %s count=%d err=%v", name, count, err)
-		}
-	}
-	for _, name := range categoryTriggerNames {
-		var count int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ?`, name).Scan(&count); err != nil || count != 1 {
-			t.Fatalf("trigger %s count=%d err=%v", name, count, err)
 		}
 	}
 }

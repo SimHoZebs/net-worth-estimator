@@ -1,18 +1,25 @@
+import {
+	AccountDisplayBasis as GeneratedAccountDisplayBasis,
+	AccountKind as GeneratedAccountKind,
+} from "./generated/model/index.ts";
 import type { AccountBalanceRow } from "./generated/model/accountBalanceRow.ts";
 import type { BackendPlannedPurchase } from "./contracts.ts";
 import { NO_CEILING_SENTINEL, NO_FLOOR_SENTINEL } from "./contracts.ts";
 import type { Account, PlannedPurchase } from "../domain/model.ts";
 
-const ACCOUNT_KINDS = new Set([
-	"cash",
-	"investment",
-	"credit_card",
-	"debt",
-	"property",
-]);
+const ACCOUNT_KINDS = new Set<string>(Object.values(GeneratedAccountKind));
 
 function accountKindOf(kind: string): Account["kind"] {
-	return (ACCOUNT_KINDS.has(kind) ? kind : "cash") as Account["kind"];
+	if (!ACCOUNT_KINDS.has(kind))
+		throw new Error(`Invalid account kind: ${JSON.stringify(kind)}`);
+	return kind as Account["kind"];
+}
+
+function displayBasisOf(basis: string | undefined): Account["displayBasis"] {
+	if (basis === undefined || basis === GeneratedAccountDisplayBasis.available)
+		return GeneratedAccountDisplayBasis.available;
+	if (basis === GeneratedAccountDisplayBasis.posted) return basis;
+	throw new Error(`Invalid account display basis: ${JSON.stringify(basis)}`);
 }
 
 /**
@@ -52,7 +59,7 @@ export function balanceRowToDisplay(row: AccountBalanceRow): Account {
 		observedAt: row.observedAt ?? null,
 		observedBalance: row.observedBalance ?? null,
 		availableBalance: row.availableBalance ?? null,
-		displayBasis: row.displayBasis === "posted" ? "posted" : "available",
+		displayBasis: displayBasisOf(row.displayBasis),
 		statementClosingDay: row.statementClosingDay || 19,
 		balanceCheck: row.hasCheckpoint,
 		source: row.syncOwned

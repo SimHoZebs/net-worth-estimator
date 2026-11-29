@@ -127,11 +127,9 @@ export function projectionTransactions(
 					null,
 				accountDeltas: deltas,
 				available: finite(event.availableAmount),
-				constraint: types.length
-					? transactionConstraintLabel(types[0]!)
-					: event.realizedAmount + 0.01 < event.requestedAmount
-						? "Backend funding constraint"
-						: null,
+				// Constraint types explain a result; they never decide whether
+				// one happened. Fulfillment carries the backend's assessment.
+				constraint: types.length ? transactionConstraintLabel(types[0]!) : null,
 				...(types.length ? { constraintTypes: types } : {}),
 				...(event.fulfillment ? { fulfillment: event.fulfillment } : {}),
 			};

@@ -38,47 +38,19 @@ func fundingDate(incomes []paydayForecast, incomeScheduleKnown bool, payoff stri
 	return payoff, false
 }
 
-// computeCycleBudget derives the paycheck-funded amounts from the dated bill
-// ledger, the statement payoff due on the configured payoff date, and the
-// scheduled income on the funding payday. Settled cycle paychecks, active-cycle
+// computeCycleBudget derives the paycheck-funded amounts from the cycle and
+// prior views of the shared cash ledger. Settled cycle paychecks, active-cycle
 // posted income, and uniquely verified pending income already embedded in
 // available cash are removed before earlier deficits are applied, so they can
 // offset commitments without their surplus raising the cushion. The following
 // cycle's funding receipt is also removed because that budget adds it back.
 // An unknown income, bill, or payoff leaves the dependent total unknown.
-func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []statementPayoff, carriedDebt, outsideHorizonDebt *float64, nextIncomeDate string, scope, following cycleBudgetScope) {
-	cycle, prior := cashFlow{}, cashFlow{}
-	for _, bill := range st.s.Bills {
-		amount, outstanding := billCashDebit(bill)
-		if !outstanding {
-			continue
-		}
-		switch {
-		case bill.Date >= scope.start && bill.Date <= scope.end:
-			cycle.at(bill.Date).debit(amount)
-		case bill.Date < scope.start:
-			prior.at(bill.Date).debit(amount)
-		}
-		// A bill between cycles belongs to exactly one of the cycle windows;
-		// it is never charged to both a paycheck and a second cycle.
-	}
-	addIncome := func(flow cashFlow, date string, income paydayForecast) {
-		day := flow.at(date)
-		if income.income == nil {
-			day.incomeUnknown = true
-		} else {
-			day.income += *income.income
-		}
-	}
-	receiptsKnown := true
+func computeCycleBudget(st *cutState, ledger *cashLedger, cycleIncomes []paydayForecast, scope, following cycleBudgetScope) {
+	cycle := ledger.flow(viewCycle)
+	prior := ledger.flow(viewPrior)
 	accountedReceipts := []*incomeReceipt{}
+	receiptsKnown := true
 	for _, income := range cycleIncomes {
-		switch {
-		case income.date == scope.payday:
-			addIncome(cycle, income.date, income)
-		case income.date < scope.payday:
-			addIncome(prior, income.date, income)
-		}
 		if income.date <= scope.payday || (following.known && income.date == following.payday) {
 			accountedReceipts = append(accountedReceipts, income.receipts...)
 			receiptsKnown = receiptsKnown && !income.receiptUnknown
@@ -89,29 +61,6 @@ func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []
 	// receipts above remain the single deduction for the same transaction.
 	received := st.reconciliation.received(accountedReceipts)
 	receiptsKnown = receiptsKnown && !st.reconciliation.unknown
-	if !scope.known {
-		cycle.at(scope.payday).incomeUnknown = true
-	}
-	for _, reserve := range reserves {
-		switch {
-		case reserve.date == scope.payoff:
-			// The card payoff follows the configured payoff date even when the
-			// selected paycheck lands on a different day.
-			cycle.at(scope.payoff).debit(reserve.amount)
-		case reserve.date < scope.start:
-			prior.at(reserve.date).debit(reserve.amount)
-		}
-	}
-	// Charges incurred in this spend cycle are owned by it even when their
-	// card payoff lands in the next funding bucket. When that payoff is still
-	// ahead of this cycle's payoff it is not in the dated reserve row, so
-	// reserve the slice here once.
-	if scope.payoff < nextIncomeDate {
-		cycle.at(scope.payoff).debit(carriedDebt)
-	}
-	// Current-cycle charges whose payoff falls past the reserve horizon are
-	// carried to the configured payoff once; the dated rows omit them.
-	cycle.at(scope.payoff).debit(outsideHorizonDebt)
 	// IncomeFunded and the after-goal amount do not depend on cash evidence.
 	st.s.IncomeFunded = cycle.net()
 	if st.s.IncomeFunded != nil {
@@ -138,56 +87,10 @@ func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []
 	}
 }
 
-// computeFollowingBudget applies the same dated-ledger selection to the
-// following cycle so the next-cycle income describes that cycle rather than
-// an unbounded horizon. Its own card payoff is part of those dues. When that
-// payoff has no estimate the total stays unknown; known cash and cycle
-// amounts elsewhere are left intact.
-func computeFollowingBudget(st *cutState, cycleIncomes []paydayForecast, reserves []statementPayoff, carriedDebt *float64, nextIncomeDate string, scope cycleBudgetScope) {
-	cycle := cashFlow{}
-	for _, bill := range st.s.Bills {
-		amount, outstanding := billCashDebit(bill)
-		if !outstanding || bill.Date < scope.start || bill.Date > scope.end {
-			continue
-		}
-		cycle.at(bill.Date).debit(amount)
-	}
-	for _, income := range cycleIncomes {
-		if income.date != scope.payday {
-			continue
-		}
-		day := cycle.at(income.date)
-		if income.income == nil {
-			day.incomeUnknown = true
-		} else {
-			day.income += *income.income
-		}
-	}
-	payoffKnown := false
-	for _, reserve := range reserves {
-		if reserve.date != scope.payoff {
-			continue
-		}
-		payoffKnown = true
-		if reserve.amount == nil || (carriedDebt == nil && scope.payoff <= nextIncomeDate) {
-			cycle.at(scope.payoff).debit(nil)
-			continue
-		}
-		// A payoff at or just after the next income still carries this cycle's
-		// spending. Remove that slice so only genuine next-cycle card spending
-		// deducts the following paycheck.
-		amount := *reserve.amount
-		if carriedDebt != nil && scope.payoff <= nextIncomeDate {
-			amount -= *carriedDebt
-		}
-		cycle.at(scope.payoff).debit(money(amount))
-	}
-	if !payoffKnown {
-		cycle.at(scope.payoff).debit(nil)
-	}
-	if !scope.known {
-		// Without a selected income there is no verified paycheck amount.
-		cycle.at(scope.payday).incomeUnknown = true
-	}
-	st.s.NextCycleIncome = cycle.net()
+// computeFollowingBudget derives next-cycle income from the following view of
+// the shared ledger. Its own card payoff is part of those dues. When that
+// payoff has no estimate the total stays unknown; known cash and cycle amounts
+// elsewhere are left intact.
+func computeFollowingBudget(st *cutState, ledger *cashLedger) {
+	st.s.NextCycleIncome = ledger.flow(viewFollowing).net()
 }

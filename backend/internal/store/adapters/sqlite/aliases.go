@@ -4,29 +4,29 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
-// Type aliases let the SQLite implementation satisfy the store ports
-// without rewriting every signature. The canonical definitions live in
-// the store package; this package owns only SQL, files, and driver details.
+// Type aliases let the SQLite implementation satisfy the store ports without
+// rewriting every signature. Canonical definitions live in the store package.
 type (
-	SyncCredential       = store.SyncCredential
-	SyncCheckpoint       = store.SyncCheckpoint
-	SyncCheckpointKey    = store.SyncCheckpointKey
-	SyncApplySummary     = store.SyncApplySummary
-	SyncProvision        = store.SyncProvision
-	SyncTransaction      = store.SyncTransaction
-	BankKey              = store.BankKey
-	BankRow              = store.BankRow
-	BankDirective        = store.BankDirective
-	BankUpsert           = store.BankUpsert
-	BankConvert          = store.BankConvert
-	BankObservation      = store.BankObservation
-	Group                = store.Group
-	GroupMember          = store.GroupMember
-	GroupInvite          = store.GroupInvite
-	AccountLink          = store.AccountLink
-	EvaluationUpdate     = store.EvaluationUpdate
-	GeneratedTransaction = store.GeneratedTransaction
-	ProjectionRowPayload = store.ProjectionRowPayload
+	SyncCredential               = store.SyncCredential
+	SyncCheckpoint               = store.SyncCheckpoint
+	SyncCheckpointKey            = store.SyncCheckpointKey
+	SyncApplySummary             = store.SyncApplySummary
+	SyncProvision                = store.SyncProvision
+	SyncTransaction              = store.SyncTransaction
+	BankKey                      = store.BankKey
+	BankRow                      = store.BankRow
+	BankDirective                = store.BankDirective
+	BankUpsert                   = store.BankUpsert
+	BankConvert                  = store.BankConvert
+	BankObservation              = store.BankObservation
+	Group                        = store.Group
+	GroupMember                  = store.GroupMember
+	GroupInvite                  = store.GroupInvite
+	AccountLink                  = store.AccountLink
+	EvaluationUpdate             = store.EvaluationUpdate
+	ProjectionEvent              = store.ProjectionEvent
+	ProjectionPayload            = store.ProjectionPayload
+	DeterministicProjectionWrite = store.DeterministicProjectionWrite
 )
 
 const (

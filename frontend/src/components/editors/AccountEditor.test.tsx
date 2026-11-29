@@ -137,9 +137,7 @@ describe("AccountEditor shared detail state", () => {
 		mocks.saveOk = false;
 		await user.click(saveButton());
 		expect(
-			await screen.findByText(
-				"The account could not be saved. Review the workspace notice and try again.",
-			),
+			await screen.findByText("The account could not be saved."),
 		).toBeTruthy();
 		expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
 		expect(editor.onSaved).not.toHaveBeenCalled();

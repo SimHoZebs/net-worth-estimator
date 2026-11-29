@@ -1,23 +1,19 @@
 erDiagram
     PROJECTION_STATE ||--o{ PROJECTION_SLICE : divides_into
+    PROJECTION_STATE ||--o{ EVALUATION_OUTPUT : publishes
     PROJECTION_SLICE ||--o{ TRANSACTION : generates
+    PROJECTION_SLICE ||--o{ PROJECTION_ROW : summarizes
     PROJECTION_SLICE ||--o{ MONTE_CARLO_STATISTIC : generates
-    PROJECTION_STATE ||--o{ NET_WORTH_THRESHOLD_OUTPUT : publishes
-    PROJECTION_STATE ||--o{ ACCOUNT_BALANCE_OUTPUT : publishes
-    PROJECTION_STATE ||--o{ TRANSACTION_FULFILLMENT_OUTPUT : publishes
-    PROJECTION_STATE ||--o{ CYCLE_FULFILLMENT_OUTPUT : publishes
-    PROJECTION_STATE ||--o{ PLANNED_PURCHASES_OUTPUT : publishes
-    PROJECTION_STATE ||--o{ FINANCIAL_INDEPENDENCE_OUTPUT : publishes
-    PROJECTION_STATE ||--o{ WHATIF_OUTPUT : publishes
 
     PROJECTION_STATE {
-        uuid id PK
-        uuid scope_id
-        bigint revision
-        bigint published_revision
+        string user_id FK
+        string id PK
+        string scope_id
+        int revision
+        int published_revision
         int dirty_from
-        timestamptz projection_start
-        timestamptz horizon_end
+        string projection_start
+        string horizon_end
         string calendar_timezone
         string engine_version
         int trial_count
@@ -26,89 +22,49 @@ erDiagram
         json stoch_evaluations_json
     }
     PROJECTION_SLICE {
-        uuid id PK
-        uuid projection_state_id FK
+        string user_id FK
+        string id PK
+        string projection_state_id FK
         int from_at
         int to_at
-        bigint built_revision
+        int built_revision
         string status
     }
-    NET_WORTH_THRESHOLD_OUTPUT {
-        uuid projection_state_id FK
-        string kind
-        uuid instance_id PK
-        string status
-        bool reached
-        date first_reached_date
-        decimal prob_probability
-        date prob_p10_date
-        date prob_median_date
-        date prob_p90_date
+    TRANSACTION {
+        string user_id FK
+        string id PK
+        string projection_slice_id FK
+        string source
+        json event_json
     }
-    ACCOUNT_BALANCE_OUTPUT {
-        uuid projection_state_id FK
-        string kind
-        uuid instance_id PK
-        string status
-        bool reached
-        date first_reached_date
-        decimal prob_probability
-        date prob_p10_date
-        date prob_median_date
-        date prob_p90_date
+    PROJECTION_ROW {
+        string user_id FK
+        string projection_slice_id FK
+        date date
+        json payload
     }
-    TRANSACTION_FULFILLMENT_OUTPUT {
-        uuid projection_state_id FK
-        string kind
-        uuid instance_id PK
-        string status
-        decimal requested_amount
-        decimal realized_amount
-        decimal unfulfilled_amount
-        date first_underfulfilled_date
-        json events_json
-        decimal prob_full_probability
-        json prob_unfulfilled_pXX
+    MONTE_CARLO_STATISTIC {
+        string user_id FK
+        string id PK
+        string projection_slice_id FK
+        string account_id FK
+        string as_of_at
+        decimal p10
+        decimal p25
+        decimal p50
+        decimal p75
+        decimal p90
     }
-    CYCLE_FULFILLMENT_OUTPUT {
-        uuid projection_state_id FK
+    EVALUATION_OUTPUT {
+        string user_id FK
+        string projection_state_id FK
         string kind
-        uuid instance_id PK
+        string instance_id PK
+        int position
+        string name
         string status
-        decimal budget
-        date cycle_start
-        date cycle_end
-        bool within_budget
-        decimal shortfall
-        decimal prob_within_probability
-        json prob_spent_pXX
-    }
-    PLANNED_PURCHASES_OUTPUT {
-        uuid projection_state_id FK
-        string kind
-        uuid instance_id PK
-        string status
-        bool all_funded
-        date first_reached_date
-        json purchases_json
-        decimal prob_probability
-    }
-    FINANCIAL_INDEPENDENCE_OUTPUT {
-        uuid projection_state_id FK
-        string kind
-        uuid instance_id PK
-        string status
-        date first_coverage_date
-        json detail_json
-        decimal prob_success
-    }
-    WHATIF_OUTPUT {
-        uuid projection_state_id FK
-        string kind
-        uuid instance_id PK
-        string status
-        decimal final_net_worth
-        date first_unfulfilled_date
-        bool all_funded
-        decimal prob_full_probability
+        json diagnostics_json
+        int built_revision
+        json deterministic_json
+        json probabilistic_json
     }

@@ -22,6 +22,7 @@ const baselineTransaction: Transaction = {
 	amountKnown: true,
 	fromId: "checking",
 	toId: "savings",
+	destinations: ["savings"],
 	kind: "transaction",
 	startDate: "2028-06-15",
 	endDate: null,
@@ -42,6 +43,7 @@ const baselineSchedule: Transaction = {
 	amountKnown: true,
 	fromId: "checking",
 	toId: "brokerage",
+	destinations: ["brokerage"],
 	kind: "schedule",
 	startDate: "2026-10-03",
 	endDate: "2028-10-03",
@@ -92,6 +94,34 @@ function scheduleValues(
 		...overrides,
 	};
 }
+
+describe("multi-destination edits", () => {
+	it("replaces only the primary destination and keeps the remaining routes", () => {
+		const baseline = {
+			...baselineTransaction,
+			toId: "savings",
+			destinations: ["savings", "brokerage"],
+		};
+		const patch = transactionUpdate({
+			baseline,
+			values: transactionValues({ toId: "checking" }),
+		});
+		expect(patch.destinations).toEqual(["checking", "brokerage"]);
+	});
+
+	it("does not send a destination patch when the form draft is unchanged", () => {
+		const baseline = {
+			...baselineTransaction,
+			toId: "savings",
+			destinations: ["savings", "brokerage"],
+		};
+		const patch = transactionUpdate({
+			baseline,
+			values: transactionValues(),
+		});
+		expect(patch.destinations).toBeUndefined();
+	});
+});
 
 describe("transaction patches", () => {
 	it("states only the edited member on a rename", () => {

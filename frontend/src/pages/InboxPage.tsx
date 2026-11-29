@@ -1,6 +1,5 @@
 import { Inbox } from "lucide-react";
-import { useId, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import type { Transaction } from "@/api/contracts.ts";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -11,7 +10,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "@/components/ui/empty.tsx";
-import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import { Field, FieldContent, FieldLabel } from "@/components/ui/field.tsx";
 import {
@@ -47,6 +46,14 @@ import { notifyError, notifySuccess } from "../state/notifications.ts";
 function previewAmount(transaction: Transaction): number | null {
 	return literalAmountOf(transaction.amount);
 }
+
+type InboxAction =
+	| "accept"
+	| "decline"
+	| "dismiss"
+	| "undismiss"
+	| "mark-read"
+	| "mark-unread";
 
 const tabs: Array<{ id: InboxStatus; label: string }> = [
 	{ id: "pending", label: "Pending" },
@@ -93,7 +100,7 @@ const emptyCopy: Record<InboxStatus, { title: string; description?: string }> =
 
 function InboxItemCard({
 	item,
-	busy,
+	busyAction,
 	onAccept,
 	onDecline,
 	onDismiss,
@@ -102,7 +109,7 @@ function InboxItemCard({
 	onMarkUnread,
 }: {
 	item: InboxShareItem;
-	busy: boolean;
+	busyAction: InboxAction | null;
 	onAccept: () => void;
 	onDecline: () => void;
 	onDismiss: () => void;
@@ -112,10 +119,12 @@ function InboxItemCard({
 }) {
 	const transaction = item.transaction;
 	const amount = transaction ? previewAmount(transaction) : null;
+	const busy = busyAction !== null;
 	return (
 		<Card
 			role="article"
 			aria-label={`Shared transaction ${item.transactionId}`}
+			aria-busy={busy}
 		>
 			<CardHeader>
 				<div className="flex flex-wrap items-center gap-2">
@@ -172,17 +181,21 @@ function InboxItemCard({
 							size="sm"
 							variant="default"
 							disabled={busy}
+							aria-busy={busyAction === "accept"}
 							onClick={onAccept}
 						>
-							Accept and save a copy
+							{busyAction === "accept"
+								? "Accepting…"
+								: "Accept and save a copy"}
 						</Button>
 						<Button
 							size="sm"
 							variant="secondary"
 							disabled={busy}
+							aria-busy={busyAction === "decline"}
 							onClick={onDecline}
 						>
-							Decline
+							{busyAction === "decline" ? "Declining…" : "Decline"}
 						</Button>
 					</>
 				)}
@@ -191,13 +204,20 @@ function InboxItemCard({
 						size="sm"
 						variant="ghost"
 						disabled={busy}
+						aria-busy={busyAction === "undismiss"}
 						onClick={onUndismiss}
 					>
-						Unhide
+						{busyAction === "undismiss" ? "Restoring…" : "Unhide"}
 					</Button>
 				) : (
-					<Button size="sm" variant="ghost" disabled={busy} onClick={onDismiss}>
-						Hide
+					<Button
+						size="sm"
+						variant="ghost"
+						disabled={busy}
+						aria-busy={busyAction === "dismiss"}
+						onClick={onDismiss}
+					>
+						{busyAction === "dismiss" ? "Hiding…" : "Hide"}
 					</Button>
 				)}
 				{item.unread ? (
@@ -205,18 +225,20 @@ function InboxItemCard({
 						size="sm"
 						variant="ghost"
 						disabled={busy}
+						aria-busy={busyAction === "mark-read"}
 						onClick={onMarkRead}
 					>
-						Mark read
+						{busyAction === "mark-read" ? "Marking read…" : "Mark read"}
 					</Button>
 				) : (
 					<Button
 						size="sm"
 						variant="ghost"
 						disabled={busy}
+						aria-busy={busyAction === "mark-unread"}
 						onClick={onMarkUnread}
 					>
-						Mark unread
+						{busyAction === "mark-unread" ? "Marking unread…" : "Mark unread"}
 					</Button>
 				)}
 			</CardFooter>
@@ -236,71 +258,99 @@ export function InboxPage() {
 	const undismissMutation = useUndismissInboxShare();
 	const markReadMutation = useMarkInboxShareRead();
 	const markUnreadMutation = useMarkInboxShareUnread();
-	const busy =
-		acceptMutation.isPending ||
-		declineMutation.isPending ||
-		dismissMutation.isPending ||
-		undismissMutation.isPending ||
-		markReadMutation.isPending ||
-		markUnreadMutation.isPending;
+	const [pendingActions, setPendingActions] = useState<
+		Record<string, InboxAction>
+	>({});
+	const pendingItems = useRef(new Set<string>());
 
 	function target(item: InboxShareItem) {
 		return { ownerUserId: item.ownerUserId, transactionId: item.transactionId };
 	}
 
-	async function onAccept(item: InboxShareItem) {
+	async function runAction(
+		item: InboxShareItem,
+		action: InboxAction,
+		operation: () => Promise<unknown>,
+		successMessage?: string,
+		failureMessage?: string,
+	) {
+		const key = `${item.ownerUserId}/${item.transactionId}`;
+		if (pendingItems.current.has(key)) return;
+		pendingItems.current.add(key);
+		setPendingActions((current) => ({ ...current, [key]: action }));
 		try {
-			await acceptMutation.mutateAsync(target(item));
-			notifySuccess(
-				"inbox-notice",
-				"Share accepted and saved to your records.",
-			);
+			await operation();
+			if (successMessage) notifySuccess("inbox-notice", successMessage);
 		} catch {
-			notifyError("inbox", "Share could not be accepted.");
+			if (failureMessage) notifyError("inbox", failureMessage);
+		} finally {
+			pendingItems.current.delete(key);
+			setPendingActions((current) => {
+				const next = { ...current };
+				delete next[key];
+				return next;
+			});
 		}
 	}
 
-	async function onDecline(item: InboxShareItem) {
-		try {
-			await declineMutation.mutateAsync(target(item));
-			notifySuccess("inbox-notice", "Share declined.");
-		} catch {
-			notifyError("inbox", "Share could not be declined.");
-		}
+	function onAccept(item: InboxShareItem) {
+		void runAction(
+			item,
+			"accept",
+			() => acceptMutation.mutateAsync(target(item)),
+			"Share accepted and saved to your records.",
+			"Share could not be accepted.",
+		);
 	}
 
-	async function onDismiss(item: InboxShareItem) {
-		try {
-			await dismissMutation.mutateAsync(target(item));
-			notifySuccess("inbox-notice", "Share hidden. Unhide it any time.");
-		} catch {
-			notifyError("inbox", "Share could not be hidden.");
-		}
+	function onDecline(item: InboxShareItem) {
+		void runAction(
+			item,
+			"decline",
+			() => declineMutation.mutateAsync(target(item)),
+			"Share declined.",
+			"Share could not be declined.",
+		);
 	}
 
-	async function onUndismiss(item: InboxShareItem) {
-		try {
-			await undismissMutation.mutateAsync(target(item));
-			notifySuccess("inbox-notice", "Share restored.");
-		} catch {
-			notifyError("inbox", "Share could not be restored.");
-		}
+	function onDismiss(item: InboxShareItem) {
+		void runAction(
+			item,
+			"dismiss",
+			() => dismissMutation.mutateAsync(target(item)),
+			"Share hidden. Unhide it any time.",
+			"Share could not be hidden.",
+		);
 	}
 
-	async function onMarkRead(item: InboxShareItem) {
-		try {
-			await markReadMutation.mutateAsync(target(item));
-		} catch {
-			notifyError("inbox", "Share could not be marked read.");
-		}
+	function onUndismiss(item: InboxShareItem) {
+		void runAction(
+			item,
+			"undismiss",
+			() => undismissMutation.mutateAsync(target(item)),
+			"Share restored.",
+			"Share could not be restored.",
+		);
 	}
 
-	async function onMarkUnread(item: InboxShareItem) {
-		try {
-			await markUnreadMutation.mutateAsync(target(item));
-		} catch {
-			notifyError("inbox", "Share could not be marked unread.");
-		}
+	function onMarkRead(item: InboxShareItem) {
+		void runAction(
+			item,
+			"mark-read",
+			() => markReadMutation.mutateAsync(target(item)),
+			undefined,
+			"Share could not be marked read.",
+		);
+	}
+
+	function onMarkUnread(item: InboxShareItem) {
+		void runAction(
+			item,
+			"mark-unread",
+			() => markUnreadMutation.mutateAsync(target(item)),
+			undefined,
+			"Share could not be marked unread.",
+		);
 	}
 
 	const empty = emptyCopy[filter];
@@ -311,15 +361,11 @@ export function InboxPage() {
 				<h2 className="m-0 text-xl">Inbox</h2>
 			</div>
 			{inboxQuery.isError ? (
-				<Alert variant="destructive">
-					<AlertCircle size={16} aria-hidden="true" />
-					<AlertDescription>
-						Inbox could not be loaded.{" "}
-						<Button variant="link" onClick={() => void inboxQuery.refetch()}>
-							Retry
-						</Button>
-					</AlertDescription>
-				</Alert>
+				<RetryAlert
+					icon
+					message="Inbox could not be loaded."
+					onRetry={() => void inboxQuery.refetch()}
+				/>
 			) : (
 				<Tabs
 					value={filter}
@@ -374,7 +420,11 @@ export function InboxPage() {
 										<InboxItemCard
 											key={`${item.ownerUserId}/${item.transactionId}`}
 											item={item}
-											busy={busy}
+											busyAction={
+												pendingActions[
+													`${item.ownerUserId}/${item.transactionId}`
+												] ?? null
+											}
 											onAccept={() => void onAccept(item)}
 											onDecline={() => void onDecline(item)}
 											onDismiss={() => void onDismiss(item)}

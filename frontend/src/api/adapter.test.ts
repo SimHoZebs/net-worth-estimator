@@ -61,6 +61,18 @@ describe("balance rows to display accounts", () => {
 		).toBe("credit_card");
 	});
 
+	it("rejects an unknown account kind instead of silently calling it cash", () => {
+		expect(() =>
+			balanceRowToDisplay(balanceRow({ kind: "mystery" as never })),
+		).toThrow(/Invalid account kind/);
+	});
+
+	it("rejects an unknown display basis instead of defaulting silently", () => {
+		expect(() =>
+			balanceRowToDisplay(balanceRow({ displayBasis: "mystery" as never })),
+		).toThrow(/Invalid account display basis/);
+	});
+
 	it("keeps the posted observation separate from the current server balance", () => {
 		expect(
 			balanceRowToDisplay(
@@ -283,6 +295,7 @@ describe("display visibility helpers over saved rows", () => {
 			amountKnown: true,
 			fromId: null,
 			toId: "cash",
+			destinations: ["cash"],
 			kind: "schedule",
 			startDate: "2026-02-05",
 			endDate: null,
@@ -301,6 +314,7 @@ describe("display visibility helpers over saved rows", () => {
 			amountKnown: true,
 			fromId: "cash",
 			toId: "loan",
+			destinations: ["loan"],
 			kind: "schedule",
 			startDate: "2026-02-05",
 			endDate: null,
@@ -348,6 +362,19 @@ describe("display visibility helpers over saved rows", () => {
 				(purchase) => purchase.id,
 			),
 		).toEqual(["laptop"]);
+	});
+
+	it("hides a transaction whose secondary destination is archived", () => {
+		const multi = {
+			...transactions[0]!,
+			id: "split",
+			destinations: ["cash", "loan"],
+		};
+		expect(
+			visibleTransactions({ transactions: [multi], accounts }).map(
+				(transaction) => transaction.id,
+			),
+		).toEqual([]);
 	});
 
 	it("classifies one-time transactions at or before the start as historical", () => {

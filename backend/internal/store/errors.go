@@ -1,25 +1,19 @@
 // Package store defines the persistence ports behind the canonical model,
 // projection artifacts, and SimpleFIN sync state.
 //
-// The server, API handlers, and sync runner depend only on the interfaces
-// and types in this package. The SQLite file backend lives in
-// adapters/sqlite and implements these ports. A replacement backend
-// (CSV files, S3 blobs, a human with paper and mic, Turso, Postgres, …)
-// implements these interfaces plus a constructor, then runs the
-// conformance suite in storetest to prove it.
+// The server, API handlers, and sync runner depend on the interfaces and types
+// in this package. SQLite implements these ports in adapters/sqlite.
 //
 // This package imports no database/sql, no sqlite driver, no file paths,
-// and no CSV code. If this package needs a new import for a storage
-// mechanism, the abstraction has leaked.
+// and no storage-mechanism code.
 package store
 
 import (
 	"errors"
 )
 
-// ErrNotFound reports a missing row, plan, group, or member. Backends map
-// their native miss signal (sql.ErrNoRows, missing file, …) to this error.
-// Handlers map it to 404 without leaking internals.
+// ErrNotFound reports a missing row, plan, group, or member. SQLite maps its
+// native miss signal to this error. Handlers map it to 404 without leaking internals.
 var ErrNotFound = errors.New("not found")
 
 var ErrAnalysisFeedbackConflict = errors.New("the finding changed; review it again")
@@ -71,11 +65,6 @@ var ErrGroupInvalid = errors.New("invalid group request")
 // attempt, a new request ID).
 var ErrSharingConflict = errors.New("the sharing request conflicts with a committed change")
 
-// ErrSettlementConflict reports a settlement write refused for retry
-// safety: a request ID reused for a different settlement, or a real
-// payment linked to more than one settlement. Handlers map it to 409.
-var ErrSettlementConflict = errors.New("settlement conflicts with a recorded settlement")
-
 // ErrAccountSynced reports an account deletion refused because the account set
 // still carries a bridge link or bank-owned checkpoint or transaction. Synced
 // accounts are never deletable; imported documents must retain them too.
@@ -121,9 +110,8 @@ func IsSyncOwned(err error) bool { return isRowCode(err, "sync-owned") }
 // IsAccountMissing reports a reference to an unknown model account.
 func IsAccountMissing(err error) bool { return isRowCode(err, "account-missing") }
 
-// NotFound constructs a missing-row error for the given ID. Backends use
-// these constructors so IsNotFound/IsIDConflict/etc. recognize errors from
-// any implementation (SQLite, CSV, S3, human with paper and mic).
+// NotFound constructs a missing-row error for the given ID. The SQLite store
+// uses these constructors so IsNotFound and related checks recognize its errors.
 func NotFound(id string) error { return &rowError{code: "not-found", id: id} }
 
 // IDConflict constructs a duplicate-ID error.

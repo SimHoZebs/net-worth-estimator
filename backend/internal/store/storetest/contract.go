@@ -1,4 +1,4 @@
-// Package storetest provides the conformance gate for every Store adapter.
+// Package storetest exercises the Store persistence contract.
 package storetest
 
 import (
@@ -15,17 +15,8 @@ import (
 
 const receiptTransactionID = "01900000-0000-7000-8000-000000000099"
 
-// Run proves any Store implementation honors the persistence contract using
-// only the public interface: no SQL, no file paths, no implementation types.
-// A replacement backend (Turso, Postgres, CSV files, S3 blobs, a human with
-// paper and mic, …) earns the Store name by calling this with its own factory:
-//
-//	func TestTursoConformance(t *testing.T) {
-//		storetest.Run(t, openTursoTestStore)
-//	}
-//
-// SQLite-only concerns (schema shape, raw scripts, file layout) stay in the
-// sqlite adapter tests.
+// Run exercises the Store contract through only the public interface.
+// SQLite-only concerns stay in the sqlite adapter tests.
 func Run(t *testing.T, newStore func(*testing.T) store.Store) {
 	t.Helper()
 	t.Run("EvaluationOutputs", func(t *testing.T) { testEvaluationOutputs(t, newStore) })

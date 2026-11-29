@@ -6,6 +6,7 @@ import { useUserReadOnly } from "@/state/useUserScope.ts";
 import type { useTransferLinks } from "@/state/analyses.ts";
 import type { SafeSpendingSettingsState } from "@/state/useSafeSpendingSettings.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
+import { scheduleToDisplay } from "@/domain/transactionRows.ts";
 import type { TransactionOrder } from "@/domain/transactionSort.ts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -38,8 +39,7 @@ export function SafeSpendingDetail({
 	summary,
 	activity,
 	accounts,
-	rules,
-	savedRules,
+	schedules,
 	transactions,
 	transferLinks,
 	transactionOrder,
@@ -52,8 +52,7 @@ export function SafeSpendingDetail({
 	summary: SafeSpendingSummary | undefined;
 	activity: SafeSpendingActivity | undefined;
 	accounts: Account[];
-	rules: Transaction[];
-	savedRules: Schedule[];
+	schedules: Schedule[];
 	transactions: Transaction[] | null;
 	transferLinks: Pick<
 		ReturnType<typeof useTransferLinks>,
@@ -64,9 +63,13 @@ export function SafeSpendingDetail({
 }) {
 	const formId = useId();
 	const readOnly = useUserReadOnly();
+	const displayRules = useMemo(
+		() => schedules.map(scheduleToDisplay),
+		[schedules],
+	);
 	const savedRows = useMemo(
-		() => [...(transactions ?? []), ...rules],
-		[transactions, rules],
+		() => [...(transactions ?? []), ...displayRules],
+		[transactions, displayRules],
 	);
 
 	const settings = settingsState.saved;
@@ -77,8 +80,7 @@ export function SafeSpendingDetail({
 		settingsRevision: settingsState.revision,
 		updateSettings: settingsState.updateSettings,
 		accounts,
-		rules,
-		savedRules,
+		schedules,
 		displayToday: summary?.cashAsOf ?? "",
 	});
 	const guard = useDiscardGuard({ dirty: draft.dirty, busy: draft.saving });

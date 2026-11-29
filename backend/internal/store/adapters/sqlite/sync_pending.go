@@ -82,7 +82,7 @@ func suppressedUpsert(suppressed map[BankKey]struct{}, upsert *BankUpsert) bool 
 // LoadBankTransactions returns every bank-reported transaction with the upstream
 // identities pointing at it. Adapters reconcile snapshots against this.
 func (s *sqliteStore) LoadBankTransactions() ([]BankRow, error) {
-	rows, err := s.db.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.projection_slice_id IS NULL AND p.user_id = :user_id ORDER BY s.position`, SourceUser)
+	rows, err := s.db.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.user_id = :user_id ORDER BY s.position`, SourceUser)
 	if err != nil {
 		return nil, err
 	}
@@ -342,11 +342,6 @@ func mirrorAccount(transaction types.Transaction) (string, bool) {
 // behavior: inserts split on the carried lifecycle flag, updates count as
 // refreshes, conversions and void flips count on actual change.
 func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncApplySummary) error {
-	// Install evidence invalidation before the first bank mutation, including
-	// the first sync of a database whose category sidecars are not provisioned.
-	if err := ensureCategorySchema(tx); err != nil {
-		return fmt.Errorf("ensure transaction categories: %w", err)
-	}
 	position, err := nextTablePosition(tx, "transactions")
 	if err != nil {
 		return err

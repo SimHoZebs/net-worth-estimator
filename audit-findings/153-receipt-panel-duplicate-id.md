@@ -2,7 +2,7 @@
 id: 153
 title: Remove ReceiptPanel's duplicate transactionId
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Remove `transactionId` and use `transaction.id` for `useReceipts` and `useReceip
 Add a receipt-panel test proving upload, review, replace, and delete all use the supplied transaction's ID. Run typecheck and receipt tests.
 
 References: `frontend/src/components/receipts/ReceiptPanel.tsx:24-36`; `frontend/src/components/activity/TransactionDetail.tsx:1324-1328`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

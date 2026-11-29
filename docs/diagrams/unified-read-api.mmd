@@ -3,7 +3,9 @@ flowchart LR
         TX[("Transactions")]
         CP[("Checkpoints")]
         STATS[("Monte Carlo Statistics")]
-        SLICES[("Projection Slices / Manifest")]
+        SLICES[("Projection States / Slices")]
+        ROWS[("Projection Rows")]
+        OUT[("Evaluation Outputs")]
         MODEL[("Saved model plus recorded history application")]
     end
     subgraph READER["ProjectionReader"]
@@ -15,6 +17,8 @@ flowchart LR
     CP --> ASSEMBLE
     STATS --> ASSEMBLE
     SLICES --> ASSEMBLE
+    ROWS --> ASSEMBLE
+    OUT --> ASSEMBLE
     MODEL --> ASSEMBLE
     MODEL --> COMPUTE
     CANON -->|"Stored model, matching settings, no overrides, no cut"| ASSEMBLE

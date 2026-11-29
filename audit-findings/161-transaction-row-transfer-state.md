@@ -2,7 +2,7 @@
 id: 161
 title: Group TransactionRow's transfer display state
 scope: ui-ux
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Pass one row-specific `transfer` object containing `{ peer, linked, loaded }`, p
 Run `TransactionRow.test.tsx` and `useTransferPeers.test.tsx` for confirmed transfer names, unknown-link fallback, transfer icons, and the rule that business logos appear only after link data loads.
 
 References: `frontend/src/components/activity/TransactionRow.tsx:21-62`; `frontend/src/components/activity/useTransferPeers.ts:10-14`; `frontend/src/components/activity/Transactions.tsx:175-189`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

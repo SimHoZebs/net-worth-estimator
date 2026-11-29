@@ -2,7 +2,7 @@
 id: 142
 title: Remove TransactionDetail's duplicate transaction fallback
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Remove `transactions` and the duplicate subscription from `ExistingTransactionDe
 Open existing-transaction details with a cold cache, then load canonical rows. Check claim targets, schedule history, stale claims, account names, edits, deletion, nested navigation, and read-only behavior. Run `ScheduleHistory.test.tsx`, `TransactionsPanel.test.tsx`, `AccountDetailPage.test.tsx`, and typecheck.
 
 References: `frontend/src/components/activity/TransactionDetail.tsx:529-550,598-621,902`; `frontend/src/components/WorkspaceEditor.tsx:20-47`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

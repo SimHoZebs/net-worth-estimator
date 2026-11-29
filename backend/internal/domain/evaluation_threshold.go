@@ -191,13 +191,7 @@ var netWorthThresholdDefinition = NewReachedDateReader(
 	types.EvaluationTypeNetWorthThreshold,
 	"Net worth threshold",
 	ValidateThresholdConfig,
-	func(config any) (any, error) {
-		parsed, err := ParseThresholdConfig(config)
-		if err != nil {
-			return nil, err
-		}
-		return parsed, nil
-	},
+	typedConfigParser(ParseThresholdConfig),
 	func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.NetWorthThresholdConfig)
 		result := EvaluateNetWorthThresholdTimeline(ctx.GetTimeline(), typed.Target)

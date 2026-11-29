@@ -107,15 +107,11 @@ import {
 	scheduleFromTransaction,
 } from "@/api/generated/endpoints.ts";
 import { performSave } from "../../state/workspaceWrites.ts";
-import {
-	removeDeletedTransactionFromCache,
-	transactionRemovalNeedsProjectionRefresh,
-} from "../../state/transactionCache.ts";
 import type { SettleCandidateRow } from "@/api/generated/model/settleCandidateRow.ts";
 import {
+	getScheduleList,
 	refreshTransactions,
 	schedulesOptions,
-	useSchedules,
 } from "../../state/workspaceResources.ts";
 import {
 	claimUpdate,
@@ -560,8 +556,7 @@ export function TransactionDetail({
 	// endpoint. The editor follows the stored cadence; only a schedule
 	// carries one.
 	const savedRules = useSavedSchedules();
-	const schedulesQuery = useSchedules();
-	const modelRevision = schedulesQuery.data?.revision;
+	const modelRevision = getScheduleList(getUserScope())?.revision;
 	const rawSchedules = savedRules ?? undefined;
 	const rawSchedule =
 		savedTransaction.kind === "schedule"
@@ -672,7 +667,6 @@ export function TransactionDetail({
 	const finishRemoval = async (
 		refresh: () => Promise<void>,
 		failureMessage: string,
-		recover?: () => Promise<void>,
 	) => {
 		if (deleting) return;
 		setDeleting(true);
@@ -683,7 +677,6 @@ export function TransactionDetail({
 					? deleteTransaction(savedTransaction.id)
 					: deleteSchedule(savedTransaction.id),
 			refresh,
-			...(recover ? { recover } : {}),
 			failureMessage,
 		});
 		setDeleting(false);
@@ -751,10 +744,7 @@ export function TransactionDetail({
 		}
 		const ok = await performSave({
 			call: () => deleteTransaction(savedTransaction.id),
-			refresh: transactionRemovalNeedsProjectionRefresh(savedTransaction.id)
-				? refreshTransactions
-				: () => removeDeletedTransactionFromCache(savedTransaction.id),
-			recover: refreshTransactions,
+			refresh: refreshTransactions,
 			failureMessage: "The vanished hold could not be removed.",
 		});
 		setDeleting(false);

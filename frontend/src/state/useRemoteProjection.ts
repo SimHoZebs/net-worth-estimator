@@ -4,14 +4,12 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { projectDeterministic } from "../api/generated/endpoints.ts";
 import {
 	type DeterministicProjectionRequest,
 	type DeterministicProjectionResponse,
-	type EvaluationResultEnvelope,
 	type EvaluationTables,
-	type FinancialModel,
 	type ProjectionResult,
 	type StochasticProjectionRequest,
 	type StochasticProjectionResult,
@@ -30,13 +28,11 @@ import {
 import { financialIndependenceRange } from "../api/financialIndependence.ts";
 import { UserScopeError } from "../api/scopedRequest.ts";
 import { getUserScope } from "../auth/resourceScope.ts";
-import { finite } from "../domain/guards.ts";
 import { isoDateFromEpochSeconds, todayIso } from "../domain/format.ts";
 import type { Projection, RangeResult } from "../domain/result.ts";
 import { horizonDate } from "../domain/result.ts";
 import {
 	deterministicQueryKey,
-	evalOverlayQueryKey,
 	serverQueryClient,
 	stochasticQueryKey,
 } from "./serverQuery.ts";
@@ -44,12 +40,11 @@ import { dismissKey, notifyError } from "./notifications.ts";
 import { projectionEvaluationKey } from "./projectionKeys.ts";
 import {
 	normalizedEvaluations,
-	projectionSourceFromModel,
+	type ProjectionRows,
 	type ProjectionSource,
 } from "./projectionSource.ts";
 import { useScopedRows } from "./useScopedRows.ts";
 import { useUserScope } from "./useUserScope.ts";
-export { projectionStartDate } from "./projectionSource.ts";
 import { purchaseEvaluationResult } from "./purchaseEvaluation.ts";
 
 /**
@@ -63,30 +58,6 @@ export interface ProjectionDateRange {
 	startDate?: string;
 	endDate?: string;
 }
-
-/** Rows the projection layer needs. Model and row sources both satisfy it. */
-type ProjectionRows = {
-	evaluations: EvaluationTables;
-	checkpoints: { observedAt: number }[];
-	transactions: {
-		id: string;
-		name: string;
-		sourceAccountId: string | null;
-		destinations: string[] | null;
-	}[];
-	schedules: {
-		id: string;
-		name: string;
-		sourceAccountId: string | null;
-		destinations: string[] | null;
-		startDate: string;
-	}[];
-	plannedPurchases?: {
-		id: string;
-		name: string;
-		fundingAccountId?: string | null;
-	}[];
-};
 
 type ProjectionInput = ProjectionRows & {
 	startDate?: string;
@@ -103,13 +74,6 @@ function projectionKeyOf(input: ProjectionInput): string {
 }
 
 export interface UseRemoteProjectionOptions {
-	model?: FinancialModel | null;
-	/**
-	 * Server revision for the model override (fixture path). When present it
-	 * keys the projection; when absent the hook falls back to content
-	 * identity. Production row sources carry their own joined revision.
-	 */
-	revision?: string;
 	years?: number;
 	ranges?: boolean;
 	// Request-local evaluation scope. It participates in model/cache identity.
@@ -124,17 +88,24 @@ export interface UseRemoteProjectionOptions {
 const MISSING_MODEL_MESSAGE =
 	"No server financial model is available for projection. Load or replace a model before calculating.";
 
+/** Keep chart history while hiding stale evaluation output during a key change. */
+function placeholderProjection(previous: Projection): Projection {
+	return {
+		...previous,
+		evaluations: [],
+		otherEvaluations: [],
+		plannedPurchases: null,
+	};
+}
+
 async function fetchDeterministicResult(
 	input: ProjectionInput,
 	years: number,
 	range: ProjectionDateRange,
 	signal: AbortSignal,
-	pinModel?: FinancialModel | null,
 ): Promise<ProjectionResult> {
 	const request: DeterministicProjectionRequest = {
 		...projectionRequest(input, years),
-		// Without a pinned model a concurrent write can answer with a different queue.
-		...(pinModel ? { model: pinModel } : {}),
 		range,
 	};
 	const response: DeterministicProjectionResponse = (
@@ -154,7 +125,7 @@ async function fetchDeterministicResult(
 export function projectionRequest(
 	model: ProjectionInput,
 	years: number,
-): Omit<DeterministicProjectionRequest, "model"> {
+): Pick<DeterministicProjectionRequest, "settings"> {
 	const horizonYears = Number.isFinite(years)
 		? Math.max(1, Math.trunc(years))
 		: 1;
@@ -191,15 +162,6 @@ export function resolveProjectionRange(
 
 export function projectionRangeKey(range: ProjectionDateRange): string {
 	return `${range.startDate ?? ""}..${range.endDate ?? ""}`;
-}
-
-function evaluationProbability(
-	envelope: EvaluationResultEnvelope | undefined,
-	key: string,
-): number | null {
-	const probabilistic = valueRecord(envelope?.probabilistic);
-	const value = finite(probabilistic?.[key]);
-	return value === null ? null : Math.max(0, Math.min(1, value));
 }
 
 function rowBalances(
@@ -329,7 +291,6 @@ export function projectionResultToLocal(
 					evaluation,
 					thresholdByID.get(evaluation.instanceId),
 					result.summary.currentNetWorth,
-					result.summary.finalNetWorth,
 				),
 			),
 		...(model?.evaluations.accountBalance ?? [])
@@ -399,110 +360,16 @@ export function projectionResultToLocal(
 	};
 }
 
-function aggregateFulfillmentEvaluation(
-	result: StochasticProjectionResult,
-): EvaluationResultEnvelope | undefined {
-	return (
-		result.evaluations.transactionFulfillment.find((evaluation) => {
-			const deterministic = valueRecord(evaluation.deterministic);
-			const ids = deterministic?.transactionIds;
-			return ids === null || ids === undefined;
-		}) ?? result.evaluations.transactionFulfillment[0]
-	);
-}
-
 export function stochasticResultToLocal(
 	result: StochasticProjectionResult,
 ): RangeResult {
-	const evaluationSuccess: Record<string, number> = {};
-	for (const evaluation of result.evaluations.netWorthThreshold) {
-		const probability = evaluationProbability(evaluation, "probability");
-		if (probability !== null)
-			evaluationSuccess[evaluation.instanceId] = probability;
-	}
-	for (const evaluation of result.evaluations.accountBalance) {
-		const probability = evaluationProbability(evaluation, "probability");
-		if (probability !== null)
-			evaluationSuccess[evaluation.instanceId] = probability;
-	}
-	for (const evaluation of result.evaluations.cycleFulfillment ?? []) {
-		const probability = evaluationProbability(
-			evaluation,
-			"withinBudgetProbability",
-		);
-		if (probability !== null)
-			evaluationSuccess[evaluation.instanceId] = probability;
-	}
-	const fulfillment = aggregateFulfillmentEvaluation(result);
-	const fulfillmentProbability = evaluationProbability(
-		fulfillment,
-		"fullFulfillmentProbability",
-	);
 	return {
-		points: result.bands.map((band) => ({
-			date: band.date,
-			lower: band.netWorth.p10,
-			median: band.netWorth.p50,
-			upper: band.netWorth.p90,
-		})),
-		count: result.config.runCount,
-		evaluationSuccess,
 		financialIndependence: Object.fromEntries(
 			result.evaluations.financialIndependence.map((envelope) => [
 				envelope.instanceId,
 				financialIndependenceRange(envelope, result.config.runCount),
 			]),
 		),
-		failureShare:
-			fulfillmentProbability === null ? 0 : 1 - fulfillmentProbability,
-	};
-}
-
-/**
- * Overlay the eval-scoped envelopes onto the cached base path. The base
- * result owns timeline, transactions, totals, and summary; the overlay owns
- * evaluation envelopes. Overlay tables win per instance ID so request-local
- * evaluations replace the base scope without touching the path.
- */
-export function mergeEvaluationResults(
-	base: ProjectionResult,
-	overlay: ProjectionResult,
-): ProjectionResult {
-	const pick = <T extends { instanceId: string }>(
-		left: T[],
-		right: T[],
-	): T[] => {
-		const ids = new Set(right.map((item) => item.instanceId));
-		return [...left.filter((item) => !ids.has(item.instanceId)), ...right];
-	};
-	return {
-		...base,
-		evaluations: {
-			financialIndependence: pick(
-				base.evaluations.financialIndependence,
-				overlay.evaluations.financialIndependence,
-			),
-			netWorthThreshold: pick(
-				base.evaluations.netWorthThreshold,
-				overlay.evaluations.netWorthThreshold,
-			),
-			accountBalance: pick(
-				base.evaluations.accountBalance,
-				overlay.evaluations.accountBalance,
-			),
-			transactionFulfillment: pick(
-				base.evaluations.transactionFulfillment,
-				overlay.evaluations.transactionFulfillment,
-			),
-			cycleFulfillment: pick(
-				base.evaluations.cycleFulfillment ?? [],
-				overlay.evaluations.cycleFulfillment ?? [],
-			),
-			plannedPurchases: pick(
-				base.evaluations.plannedPurchases ?? [],
-				overlay.evaluations.plannedPurchases ?? [],
-			),
-		},
 	};
 }
 
@@ -553,15 +420,13 @@ function useProjectionSource(enabled: boolean): {
 	error: string | null;
 } {
 	const scoped = useScopedRows(PROJECTION_ROWS, { enabled });
-	const { status } = scoped.queries;
-	const {
-		balances,
-		transactions,
-		schedules,
-		purchases,
-		checkpoints,
-		evaluations,
-	} = scoped.queries;
+	const status = scoped.queries.status!;
+	const balances = scoped.queries.balances!;
+	const transactions = scoped.queries.transactions!;
+	const schedules = scoped.queries.schedules!;
+	const purchases = scoped.queries.purchases!;
+	const checkpoints = scoped.queries.checkpoints!;
+	const evaluations = scoped.queries.evaluations!;
 	const rowError =
 		[
 			balances,
@@ -599,10 +464,6 @@ function useProjectionSource(enabled: boolean): {
 			// deduplicated, sorted set of row revisions.
 			revision: scoped.revision,
 			startDate: todayIso(),
-			accounts: balancesData.accounts.map((account) => ({
-				id: account.id,
-				name: account.name,
-			})),
 			transactions: transactionsData.transactions,
 			schedules: schedulesData.schedules,
 			plannedPurchases: purchasesData.plannedPurchases,
@@ -753,8 +614,6 @@ function stochasticProjectionOptions({
 }
 
 export function useRemoteProjection({
-	model: modelOverride,
-	revision: revisionOverride,
 	years: yearsOverride,
 	ranges: rangesOverride,
 	evaluations: evaluationsOverride,
@@ -762,41 +621,33 @@ export function useRemoteProjection({
 	enabled = true,
 }: UseRemoteProjectionOptions = {}) {
 	const scope = useUserScope();
-	const rowSource = useProjectionSource(enabled && modelOverride === undefined);
-	const source = useMemo(
+	const rowSource = useProjectionSource(enabled);
+	const baseSource = scope.status === "ready" ? rowSource.source : null;
+	const hasModel = rowSource.hasModel;
+	const evaluationScope = useMemo(
 		() =>
-			modelOverride !== undefined
-				? projectionSourceFromModel(modelOverride, revisionOverride)
-				: rowSource.source,
-		[modelOverride, revisionOverride, rowSource.source],
+			evaluationsOverride === undefined
+				? null
+				: normalizedEvaluations(evaluationsOverride),
+		[evaluationsOverride],
 	);
-	const hasModel =
-		modelOverride !== undefined ? modelOverride !== null : rowSource.hasModel;
-	const baseSource = scope.status === "ready" ? source : null;
 	const activeSource = useMemo(
 		() =>
-			baseSource && evaluationsOverride
-				? {
-						...baseSource,
-						evaluations: normalizedEvaluations(evaluationsOverride),
-					}
+			baseSource && evaluationScope
+				? { ...baseSource, evaluations: evaluationScope }
 				: baseSource,
-		[baseSource, evaluationsOverride],
+		[baseSource, evaluationScope],
 	);
 	const baseKey = useMemo(
 		() => (baseSource ? projectionKeyOf(baseSource) : "pending"),
 		[baseSource],
 	);
 	const evalKey = useMemo(
-		() => projectionEvaluationKey(evaluationsOverride),
-		[evaluationsOverride],
+		() => projectionEvaluationKey(evaluationScope ?? undefined),
+		[evaluationScope],
 	);
 	const years = yearsOverride ?? DEFAULT_PROJECTION_YEARS;
 	const ranges = rangesOverride ?? DEFAULT_PROJECTION_RANGES;
-	const overlayNeeded =
-		evaluationsOverride !== undefined &&
-		baseSource !== null &&
-		activeSource !== null;
 	const effectiveRange = useMemo(
 		() =>
 			baseSource
@@ -829,9 +680,9 @@ export function useRemoteProjection({
 			);
 	};
 	const deterministic = useQuery({
-		queryKey: deterministicQueryKey(baseKey, years, rangeKey),
+		queryKey: deterministicQueryKey(baseKey, years, rangeKey, evalKey),
 		queryFn: ({ signal, queryKey }) => {
-			const current = baseSource;
+			const current = activeSource;
 			if (!current) throw new Error(MISSING_MODEL_MESSAGE);
 			const range = effectiveRange ?? resolveProjectionRange(current, years);
 			return fetchDeterministicResult(current, years, range, signal)
@@ -844,64 +695,37 @@ export function useRemoteProjection({
 					throw cause;
 				});
 		},
-		enabled: enabled && baseSource !== null,
+		enabled: enabled && activeSource !== null,
 		placeholderData: keepPreviousData,
 		retry: false,
 	});
-	const overlay = useQuery({
-		queryKey: evalOverlayQueryKey(baseKey, evalKey, years, rangeKey),
-		queryFn: ({ signal, queryKey }) => {
-			const current = activeSource;
-			if (!current) throw new Error(MISSING_MODEL_MESSAGE);
-			const range = effectiveRange ?? resolveProjectionRange(current, years);
-			return fetchDeterministicResult(
-				current,
-				years,
-				range,
-				signal,
-				modelOverride,
-			).catch((cause: unknown) => {
-				notifyDeterministicError(queryKey, cause);
-				throw cause;
-			});
-		},
-		enabled: enabled && baseSource !== null && overlayNeeded,
-		placeholderData: keepPreviousData,
-		retry: false,
-	});
-	const sourcePending =
-		modelOverride === undefined && enabled && rowSource.pending;
+	const sourcePending = enabled && rowSource.pending;
 	const missingModel =
 		enabled && !hasModel && !sourcePending && rowSource.error === null;
 	const missingError = useMemo(() => new Error(MISSING_MODEL_MESSAGE), []);
+	const lastProjectionRef = useRef<Projection | null>(null);
 	const mapped = useMemo((): {
 		projection: Projection | null;
 		error: string | null;
 	} => {
+		if (
+			deterministic.isPlaceholderData &&
+			// oxlint-disable-next-line react/refs
+			lastProjectionRef.current
+		)
+			return {
+				projection:
+					// oxlint-disable-next-line react/refs
+					placeholderProjection(lastProjectionRef.current),
+				error: null,
+			};
 		const raw = deterministic.data ?? null;
-		if (!raw || !baseSource) return { projection: null, error: null };
-		const horizonYears = projectionRequest(baseSource, years).settings
+		if (!raw || !activeSource) return { projection: null, error: null };
+		const horizonYears = projectionRequest(activeSource, years).settings
 			.horizonYears;
 		try {
-			if (!overlayNeeded || !activeSource) {
-				return {
-					projection: projectionResultToLocal(raw, baseSource, horizonYears),
-					error: null,
-				};
-			}
-			const overlaid = overlay.data ?? null;
-			if (!overlaid) {
-				return {
-					projection: projectionResultToLocal(raw, baseSource, horizonYears),
-					error: null,
-				};
-			}
 			return {
-				projection: projectionResultToLocal(
-					mergeEvaluationResults(raw, overlaid),
-					activeSource,
-					horizonYears,
-				),
+				projection: projectionResultToLocal(raw, activeSource, horizonYears),
 				error: null,
 			};
 		} catch (cause) {
@@ -914,50 +738,45 @@ export function useRemoteProjection({
 			};
 		}
 	}, [
-		deterministic.data,
-		overlay.data,
-		baseSource,
 		activeSource,
-		overlayNeeded,
+		deterministic.data,
+		deterministic.isPlaceholderData,
 		years,
 	]);
+	useEffect(() => {
+		// oxlint-disable-next-line react/refs
+		if (!deterministic.isPlaceholderData && mapped.projection)
+			// oxlint-disable-next-line react/refs
+			lastProjectionRef.current = mapped.projection;
+	}, [deterministic.isPlaceholderData, mapped]);
 	const sourceError = rowSource.error;
 	const base: Projection | Error | null = missingModel
 		? missingError
 		: sourceError
 			? new Error(sourceError)
 			: (mapped.projection ?? null);
-	const overlayErrorMessage =
-		overlayNeeded && overlay.error
-			? (overlay.error.message ??
-				"The evaluation overlay request failed. Retry the connection.")
-			: null;
 	const mappingErrorMessage = mapped.error;
 	const baseError =
 		missingModel || sourceError
 			? missingModel
 				? MISSING_MODEL_MESSAGE
 				: sourceError
-			: deterministic.error === null &&
-				  !overlayErrorMessage &&
-				  !mappingErrorMessage
+			: deterministic.error === null && !mappingErrorMessage
 				? null
 				: (deterministic.error?.message ??
-					overlayErrorMessage ??
 					mappingErrorMessage ??
 					"The deterministic projection request failed. Retry the connection.");
-	const loading =
-		sourcePending || deterministic.isFetching || overlay.isFetching;
+	const loading = sourcePending || deterministic.isFetching;
 	const runCount = randomRunCount();
 	const seed = 42;
-	const rangeEnabled = enabled && ranges && baseSource !== null;
+	const rangeEnabled = enabled && ranges && activeSource !== null;
 	const rangeQueryKey = rangeEnabled
-		? stochasticQueryKey(baseKey, years, runCount, seed, 0)
+		? stochasticQueryKey(baseKey, years, runCount, seed, 0, evalKey)
 		: ["stochastic-projection-disabled"];
 	const rangeRequest: StochasticProjectionRequest | null =
-		rangeEnabled && baseSource
+		rangeEnabled && activeSource
 			? {
-					...projectionRequest(baseSource, years),
+					...projectionRequest(activeSource, years),
 					config: { runCount, seed },
 				}
 			: null;
@@ -979,13 +798,10 @@ export function useRemoteProjection({
 				  deterministic.isError ||
 				  mappingErrorMessage !== null
 				? ("error" as const)
-				: sourcePending ||
-					  deterministic.isPending ||
-					  (overlayNeeded && overlay.isPending)
+				: sourcePending || deterministic.isPending
 					? ("pending" as const)
 					: ("success" as const),
-		isPlaceholderData:
-			deterministic.isPlaceholderData || overlay.isPlaceholderData,
+		isPlaceholderData: deterministic.isPlaceholderData,
 		range: rangeQuery.data?.range ?? null,
 		progress: rangeQuery.data?.progress ?? 0,
 		rangeError: rangeQuery.error?.message ?? null,
@@ -995,7 +811,6 @@ export function useRemoteProjection({
 		},
 		retryProjection: () => {
 			void deterministic.refetch();
-			if (overlayNeeded) void overlay.refetch();
 		},
 		loading,
 		abort: () => {

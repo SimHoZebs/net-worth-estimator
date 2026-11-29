@@ -33,8 +33,7 @@ var financialTables = []string{
 	"analysis_inputs", "transaction_source_facts", "analysis_runs", "analysis_findings", "analysis_feedback", "analysis_promotions",
 	"analysis_transfer_links", "analysis_transfer_link_members",
 	"analysis_fact_dirty", "analysis_payment_streams",
-	"provider_connections", "projection_states", "projection_slices", "monte_carlo_statistics",
-	"projection_rows",
+	"provider_connections", "projection_states", "projection_results", "projection_events", "monte_carlo_statistics",
 	"evaluation_outputs",
 }
 
@@ -138,8 +137,6 @@ func refresh(target, source, sourceUser, targetUser string, financialOnly bool) 
 			return err
 		}
 		defer sourceDB.Close()
-		// SQLite remains the configured source adapter. Future providers enter
-		// here through the same port, not through the financial copy loop.
 		receipts, err = db.PrepareReceiptCopy(context.Background(), sourceDB, blobsqlite.New(sourceDB), sourceRow)
 		if err != nil {
 			return fmt.Errorf("prepare receipt copy: %w", err)
@@ -172,16 +169,7 @@ func refresh(target, source, sourceUser, targetUser string, financialOnly bool) 
 		if table.name == "receipts" {
 			continue
 		}
-		if lazyTables[table.name] {
-			present, err := attachedTableExists(tx, "incoming", table.name)
-			if err != nil {
-				return err
-			}
-			if !present {
-				continue
-			}
-		}
-		if financialOnly && (table.name == "account_links" || table.name == "transaction_sync_keys" || table.name == "suppressed_sync_keys" || table.name == "transaction_source_facts" || table.name == "category_scan_progress" || table.name == "category_evaluations" || table.name == "category_feedback" || table.name == "email_receipts" || strings.HasPrefix(table.name, "analysis_") || table.name == "provider_connections" || table.name == "projection_states" || table.name == "projection_slices" || table.name == "monte_carlo_statistics" || table.name == "projection_rows" || table.name == "evaluation_outputs") {
+		if financialOnly && (table.name == "account_links" || table.name == "transaction_sync_keys" || table.name == "suppressed_sync_keys" || table.name == "transaction_source_facts" || table.name == "category_scan_progress" || table.name == "category_evaluations" || table.name == "category_feedback" || table.name == "email_receipts" || strings.HasPrefix(table.name, "analysis_") || table.name == "provider_connections" || table.name == "projection_states" || table.name == "projection_results" || table.name == "projection_events" || table.name == "monte_carlo_statistics" || table.name == "evaluation_outputs") {
 			// Guest publication carries no sync identity: the provisioned
 			// guest never syncs, so bank keys and the do-not-import list
 			// stay behind with the credentials. Full refresh copies both.
@@ -244,29 +232,13 @@ type tableShape struct {
 	columns []string
 }
 
-// identityTables are user-scoped but never financial: social membership
-// belongs to the group boundary, not to the copied user. They stay
-// outside the allowlist and are skipped in both schemas; any other unknown
-// scoped table still fails closed.
+// identityTables are user-scoped but never financial: group membership belongs
+// to the group boundary, not to the copied user. Retired friendship rows may
+// remain on existing volumes and are skipped as inert history. They stay
+// outside the allowlist; any other unknown scoped table still fails closed.
 var identityTables = map[string]bool{
 	"group_members": true,
 	"friendships":   true,
-}
-
-// lazyTables are allowlisted tables that may be absent from either side
-// because their stores still create them on first use. The incremental
-// analysis caches also qualify: a side without them rebuilds from scratch.
-// All other tables, including the suppression-key sidecar, must be present
-// on both sides so pre-existing snapshots fail closed instead of silently
-// leaving stale rows.
-var lazyTables = map[string]bool{
-	"email_receipts":           true,
-	"transaction_categories":   true,
-	"category_scan_progress":   true,
-	"category_evaluations":     true,
-	"category_feedback":        true,
-	"analysis_fact_dirty":      true,
-	"analysis_payment_streams": true,
 }
 
 func checkedTables(db *sql.DB) ([]tableShape, error) {
@@ -320,10 +292,7 @@ func checkedTables(db *sql.DB) ([]tableShape, error) {
 		if schema == "main" {
 			result = shapes
 		} else {
-			// Lazy tables may be absent from either side because their
-			// stores still create them on first use. Every other table must
-			// match exactly, and copies run only for tables present on both
-			// sides. Unknown tables already failed closed above.
+			// Every current financial table must match exactly on both sides.
 			previous := map[string]tableShape{}
 			for _, shape := range result {
 				previous[shape.name] = shape
@@ -331,37 +300,12 @@ func checkedTables(db *sql.DB) ([]tableShape, error) {
 			var merged []tableShape
 			for _, shape := range shapes {
 				prior, ok := previous[shape.name]
-				if !ok {
-					switch shape.name {
-					case "transaction_categories", "category_feedback", "category_evaluations", "category_scan_progress":
-						return nil, fmt.Errorf("destination lacks source category table %s; provision the current category schema before refresh", shape.name)
-					}
-					if lazyTables[shape.name] {
-						continue
-					}
-					return nil, errors.New("source and destination financial schemas differ; use a compatible current snapshot")
-				}
-				if fmt.Sprint(prior) != fmt.Sprint(shape) {
+				if !ok || fmt.Sprint(prior) != fmt.Sprint(shape) {
 					return nil, errors.New("source and destination financial schemas differ; use a compatible current snapshot")
 				}
 				merged = append(merged, shape)
 			}
 			for _, shape := range result {
-				if lazyTables[shape.name] {
-					found := false
-					for _, incoming := range shapes {
-						if incoming.name == shape.name {
-							found = true
-							break
-						}
-					}
-					if !found {
-						// Keep the destination shape in the delete pass even when
-						// an older source cannot supply replacement rows.
-						merged = append(merged, shape)
-					}
-					continue
-				}
 				found := false
 				for _, incoming := range shapes {
 					if incoming.name == shape.name {
@@ -377,9 +321,6 @@ func checkedTables(db *sql.DB) ([]tableShape, error) {
 		}
 	}
 	for _, name := range financialTables {
-		if lazyTables[name] {
-			continue
-		}
 		found := false
 		for _, shape := range result {
 			if shape.name == name {
@@ -392,14 +333,6 @@ func checkedTables(db *sql.DB) ([]tableShape, error) {
 		}
 	}
 	return result, nil
-}
-
-func attachedTableExists(tx *sql.Tx, schema, table string) (bool, error) {
-	var count int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM `+schema+`.sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&count); err != nil {
-		return false, err
-	}
-	return count == 1, nil
 }
 
 func tableColumns(db *sql.DB, schema, table string) ([]string, error) {

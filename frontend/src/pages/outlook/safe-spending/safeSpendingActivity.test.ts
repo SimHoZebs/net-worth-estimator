@@ -30,6 +30,7 @@ function transaction(
 		amountKnown: true,
 		fromId: card.id,
 		toId: null,
+		destinations: [],
 		startDate: "2026-11-10",
 		endDate: null,
 		enabled: true,

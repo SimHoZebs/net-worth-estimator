@@ -1,6 +1,7 @@
 import { shiftDate } from "./format.ts";
 import { displayAccountId, isGroupedDisplay } from "./accountDisplay.ts";
 import {
+	destinationIdsOf,
 	isHistoricalTransaction,
 	isPendingTransaction,
 	type Account,
@@ -68,7 +69,7 @@ export const defaultAccountViewFilters: ActivityFilters = {
 type ConnectionTransaction = Pick<
 	Projection["transactions"][number],
 	"fromId" | "toId" | "accountDeltas" | "requested" | "realized"
->;
+> & { destinations?: readonly string[] };
 
 // External counterparty names. A null endpoint means the external
 // counterparty sits on that side. This is the single definition; call sites
@@ -97,6 +98,7 @@ export function accountTransactions({
 			...t,
 			fromId: resolve(t.fromId),
 			toId: resolve(t.toId),
+			destinations: destinationIdsOf(t).map((id) => resolve(id) ?? id),
 		}));
 		if (projection)
 			projection = {
@@ -142,11 +144,18 @@ export function accountTransactions({
 							: []),
 					];
 		let delta: (typeof deltas)[number] | undefined;
-		const destinationIds: string[] = [];
+		const deltasToDestinations: string[] = [];
 		for (const item of deltas) {
 			if (item.accountId === accountId && delta === undefined) delta = item;
-			if (item.delta > 0) destinationIds.push(item.accountId);
+			if (item.delta > 0) deltasToDestinations.push(item.accountId);
 		}
+		const destinationIds = transaction.destinations?.length
+			? [...transaction.destinations]
+			: deltasToDestinations.length
+				? deltasToDestinations
+				: transaction.toId
+					? [transaction.toId]
+					: [];
 		const direction =
 			(delta?.delta ?? 0) < 0 ? ("out" as const) : ("in" as const);
 		const flow =
@@ -189,7 +198,8 @@ export function accountTransactions({
 		if (
 			(isHistoricalTransaction(transaction, startDate) ||
 				isPendingTransaction(transaction)) &&
-			(transaction.fromId === accountId || transaction.toId === accountId)
+			(transaction.fromId === accountId ||
+				destinationIdsOf(transaction).includes(accountId))
 		) {
 			// Settled one-time records own their identity. Schedules may recur,
 			// while pending and void rows have no projected movement to merge.
@@ -212,6 +222,7 @@ export function accountTransactions({
 				...connection({
 					fromId: transaction.fromId,
 					toId: transaction.toId,
+					destinations: transaction.destinations,
 					accountDeltas: [],
 					requested: transaction.amount,
 					realized: transaction.amount,
@@ -269,6 +280,14 @@ export function accountTransactions({
 							: destinationCount > 1
 								? accountAmount
 								: transaction.requested;
+					// The backend's fulfillment assessment is authoritative. A
+					// constraint label only explains why, and destination splits
+					// must not turn a fully funded event into a local shortfall.
+					const unfulfilled = transaction.fulfillment?.unfulfilledAmount ?? 0;
+					const fundsEvent =
+						selectedDelta?.delta !== undefined &&
+						(selectedDelta.delta < 0 ||
+							!transaction.accountDeltas.some((delta) => delta.delta < 0));
 					return {
 						id: `projected-${transaction.transactionId}-${transaction.date}-${index}`,
 						transactionId: transaction.transactionId,
@@ -278,7 +297,7 @@ export function accountTransactions({
 						...connection(transaction),
 						amount: accountAmount,
 						requested: accountRequested,
-						shortfall: Math.max(0, accountRequested - accountAmount),
+						shortfall: fundsEvent && unfulfilled > 0 ? unfulfilled : 0,
 						constraint: transaction.constraint,
 						excluded: false,
 						pending: pendingIds.has(transaction.transactionId),
@@ -310,8 +329,9 @@ export function scheduleTransaction({
 	const pending = isPendingTransaction(transaction);
 	const historical = isHistoricalTransaction(transaction, startDate) || pending;
 	const direction = transaction.fromId ? ("out" as const) : ("in" as const);
+	const destinations = destinationIdsOf(transaction);
 	const flow =
-		transaction.fromId && transaction.toId
+		transaction.fromId && destinations.length > 0
 			? ("transfer" as const)
 			: transaction.fromId
 				? ("expense" as const)
@@ -319,8 +339,8 @@ export function scheduleTransaction({
 	const from = transaction.fromId
 		? (names.get(transaction.fromId) ?? "Unknown account")
 		: externalCounterpartyName("in");
-	const to = transaction.toId
-		? (names.get(transaction.toId) ?? "Unknown account")
+	const to = destinations.length
+		? (names.get(destinations[0]!) ?? "Unknown account")
 		: externalCounterpartyName("out");
 	const amount = transaction.amountKnown
 		? transaction.amount

@@ -29,7 +29,7 @@ async function seedFinalRows(db, owner) {
   await sql(db, `INSERT INTO checkpoints(user_id,id,position,model_account_id,balance,source,observed_at) VALUES
     ('${owner}',1,0,'checking',100,'user',1773187199);`);
   await sql(db, `INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES
-    ('${owner}','settled-a','Groceries','checking','null','{}',1773140400,1773129600,'simplefin',0,0),
+    ('${owner}','settled-a','Groceries','checking','null','{}',1773140400,1773129600,'banksync',0,0),
     ('${owner}','manual-a','Owner','checking','null','{}',1773140400,1773129600,'user',0,0);`);
   await sql(db, `INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES
     ('${owner}','settled-a',0,0,1),
@@ -287,7 +287,7 @@ if /app/migrate.sh 2>/dev/null; then exit 1; fi
 owner="$(sqlite3 "$NET_WORTH_ESTIMATOR_DB" 'SELECT id FROM users;')"
 sqlite3 "$NET_WORTH_ESTIMATOR_DB" "INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('$owner','checking',0,'Fixture checking','cash',1);
   INSERT INTO checkpoints(user_id,id,position,model_account_id,balance,source,observed_at) VALUES ('$owner',1,0,'checking',100,'user',1773187199);
-  INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES ('$owner','settled-a','Groceries','checking','null','{}',1773140400,1773140400,'simplefin',0,0);
+  INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES ('$owner','settled-a','Groceries','checking','null','{}',1773140400,1773140400,'banksync',0,0);
   INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES ('$owner','settled-a',0,1,1);"
 sqlite3 "$NET_WORTH_ESTIMATOR_DB" "${dropAnalysisSchema}"
 /app/migrate.sh >/dev/null

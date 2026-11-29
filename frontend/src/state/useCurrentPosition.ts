@@ -1,81 +1,48 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
 import { resolveCurrentPosition } from "../api/generated/endpoints.ts";
 import {
 	generatedPositionRequest,
 	normalizeCurrentPosition,
 } from "../api/contracts.ts";
-import { currentPositionQueryKey } from "./serverQuery.ts";
-import { projectionModelKey } from "./projectionKeys.ts";
-import { projectionStartDate } from "./projectionSource.ts";
 import { todayIso } from "../domain/format.ts";
+import { currentPositionQueryKey } from "./serverQuery.ts";
 import { useScopedRows } from "./useScopedRows.ts";
-import { useUserScope } from "./useUserScope.ts";
-import type { FinancialModel } from "../api/contracts.ts";
 
-const POSITION_ROWS = [
-	"balances",
-	"checkpoints",
-	"schedules",
-	"transactions",
-] as const;
+const POSITION_ROWS = ["checkpoints", "schedules", "transactions"] as const;
 const POSITION_FINGERPRINT = {
 	includeEvaluations: false,
 	skipMissingContent: true,
 } as const;
 
 export function useCurrentPosition({
-	model,
 	enabled = true,
 }: {
-	model?: FinancialModel | null;
 	enabled?: boolean;
 } = {}) {
 	// Position is backend-owned application of recorded history: no forecast
-	// evaluation participates in its key or its readiness.
-	const scope = useUserScope();
+	// evaluation or balance-row display selection participates in its key.
 	const scoped = useScopedRows(POSITION_ROWS, {
-		enabled: model === undefined && enabled,
+		enabled,
 		fingerprintOptions: POSITION_FINGERPRINT,
 	});
-	const { balances, checkpoints, schedules, transactions } = scoped.queries;
-	const overrideModel = model !== undefined ? model : null;
-	const baseModel = scope.status === "ready" ? overrideModel : null;
-	const hasOverride = model !== undefined;
+	const { checkpoints, schedules, transactions } = scoped.queries;
 	const rowDataReady =
-		checkpoints.data !== undefined &&
-		schedules.data !== undefined &&
-		transactions.data !== undefined;
+		scoped.active &&
+		checkpoints?.data !== undefined &&
+		schedules?.data !== undefined &&
+		transactions?.data !== undefined;
 	const rowPending =
-		model === undefined &&
-		(checkpoints.isPending || schedules.isPending || transactions.isPending);
-	const baseKey = useMemo(
-		() =>
-			hasOverride
-				? projectionModelKey(baseModel)
-				: scoped.fingerprint || "pending",
-		[hasOverride, baseModel, scoped.fingerprint],
-	);
-	const asOfDate = hasOverride
-		? baseModel
-			? projectionStartDate(baseModel)
-			: ""
-		: rowDataReady
-			? todayIso()
-			: "";
-	const hasBase = hasOverride ? baseModel !== null : rowDataReady;
-	const rowsError = hasOverride
-		? null
-		: (balances.error ??
-			checkpoints.error ??
-			schedules.error ??
-			transactions.error ??
-			null);
+		enabled &&
+		(checkpoints?.isPending || schedules?.isPending || transactions?.isPending);
+	const baseKey = scoped.fingerprint || "pending";
+	const asOfDate = rowDataReady ? todayIso() : "";
+	const rowsError =
+		checkpoints?.error ?? schedules?.error ?? transactions?.error ?? null;
 	const query = useQuery({
 		queryKey: currentPositionQueryKey(baseKey, asOfDate),
-		enabled: enabled && hasBase && !rowsError,
+		enabled: enabled && rowDataReady && !rowsError,
 		queryFn: async ({ signal }) => {
-			if (!hasBase) throw new Error("No financial model is available.");
+			if (!rowDataReady) throw new Error("No financial model is available.");
 			// Stored-only: the server resolves the saved model. The local
 			// derivation supplies only the as-of date.
 			const response = (
@@ -101,24 +68,23 @@ export function useCurrentPosition({
 			? ("disabled" as const)
 			: rowsError
 				? ("error" as const)
-				: !hasBase
+				: !rowDataReady
 					? rowPending
 						? ("pending" as const)
 						: ("error" as const)
 					: query.status,
 		error: rowsError
 			? (rowsError.message ?? "Rows could not be loaded.")
-			: !hasBase
+			: !rowDataReady
 				? rowPending
 					? null
 					: "No financial model is available."
 				: (query.error?.message ?? null),
 		retry: () => {
-			if (rowsError || (!hasBase && model === undefined)) {
-				void checkpoints.refetch();
-				void schedules.refetch();
-				void transactions.refetch();
-				void balances.refetch();
+			if (rowsError || !rowDataReady) {
+				void checkpoints?.refetch();
+				void schedules?.refetch();
+				void transactions?.refetch();
 				return;
 			}
 			void query.refetch();

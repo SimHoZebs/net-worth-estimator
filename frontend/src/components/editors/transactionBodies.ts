@@ -9,7 +9,7 @@ import {
 	validateRecurrence,
 	type Recurrence,
 } from "../../domain/recurrence.ts";
-import type { Transaction } from "../../domain/model.ts";
+import { destinationIdsOf, type Transaction } from "../../domain/model.ts";
 import { parseDisplayNumber } from "./formValues.ts";
 import { calendarDayMs } from "../../domain/calendarDay.ts";
 
@@ -126,6 +126,21 @@ export function transactionBody(
 	};
 }
 
+/**
+ * The form edits one destination; the stored row may route to several. An
+ * edit to the primary destination replaces only that slot and keeps the
+ * remaining stored destinations in their original order.
+ */
+function editedDestinations(
+	baseline: Transaction,
+	values: { toId: string | null },
+): string[] | null {
+	if (!values.toId) return null;
+	const stored = destinationIdsOf(baseline);
+	if (stored.length <= 1) return [values.toId];
+	return [values.toId, ...stored.slice(1).filter((id) => id !== values.toId)];
+}
+
 export type ScheduleTerms = Omit<
 	ScheduleFormValues,
 	"amount" | "annualIncrease"
@@ -166,7 +181,7 @@ export function transactionUpdate({
 	if (values.fromId !== baseline.fromId)
 		patch.sourceAccountId = values.fromId ?? null;
 	if (values.toId !== baseline.toId)
-		patch.destinations = values.toId ? [values.toId] : null;
+		patch.destinations = editedDestinations(baseline, values);
 	if (values.amount !== baseline.amount)
 		patch.amount = authoredAmount(values.amount, 0);
 	if (values.startDate !== baseline.startDate) patch.date = values.startDate;
@@ -218,7 +233,7 @@ export function scheduleUpdate({
 	if (values.fromId !== baseline.fromId)
 		amend.sourceAccountId = values.fromId ?? null;
 	if (values.toId !== baseline.toId)
-		amend.destinations = values.toId ? [values.toId] : null;
+		amend.destinations = editedDestinations(baseline, values);
 	if (values.enabled !== baseline.enabled) amend.enabled = values.enabled;
 	if (
 		storedRecurrence !== undefined &&

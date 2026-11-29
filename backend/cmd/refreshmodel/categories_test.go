@@ -87,13 +87,13 @@ func TestRefreshRejectsMissingDestinationCategoryFeedback(t *testing.T) {
 	}
 }
 
-func TestRefreshDeletesDestinationLazyCategoryRowsWhenSourceLacksTables(t *testing.T) {
+func TestRefreshRejectsMissingSourceCategorySchemaWithoutChanges(t *testing.T) {
 	dir := t.TempDir()
 	source, target := filepath.Join(dir, "source.db"), filepath.Join(dir, "target.db")
 	seed(t, source)
 	seed(t, target)
 	seedCategoryRefreshData(t, target)
-	dropLazyCategorySchema := func(path string) {
+	dropCategorySchema := func(path string) {
 		t.Helper()
 		db, err := sqlite.OpenDatabase(path)
 		if err != nil {
@@ -116,13 +116,13 @@ func TestRefreshDeletesDestinationLazyCategoryRowsWhenSourceLacksTables(t *testi
 			}
 		}
 	}
-	dropLazyCategorySchema(source)
-	if err := refresh(target, source, "other", "owner", false); err != nil {
-		t.Fatal(err)
+	dropCategorySchema(source)
+	if err := refresh(target, source, "other", "owner", false); err == nil {
+		t.Fatal("refresh accepted a source without current category tables")
 	}
 	for _, table := range []string{"transaction_categories", "category_evaluations", "category_feedback", "category_scan_progress"} {
-		if got := query(t, target, `SELECT COUNT(*) FROM `+table+` WHERE user_id='owner'`); got != "0" {
-			t.Fatalf("stale destination %s=%s", table, got)
+		if got := query(t, target, `SELECT COUNT(*) FROM `+table+` WHERE user_id='other'`); got != "1" {
+			t.Fatalf("rejected refresh changed destination %s=%s", table, got)
 		}
 	}
 }

@@ -175,15 +175,15 @@ function ReceiptEditor({
 		});
 		setError(null);
 	};
-	const lastSaveEvent = useRef<FormEvent<HTMLFormElement> | undefined>(undefined);
+	const lastSaveEvent = useRef<FormEvent<HTMLFormElement> | undefined>(
+		undefined,
+	);
 	const form = useSaveForm({
-		initial: receiptDraft(
-			receipt.draft ?? receipt.confirmed ?? receipt.extraction?.details,
-		),
 		validate: () => null,
 		save: async () => {
-			const submitter = (lastSaveEvent.current?.nativeEvent as SubmitEvent | undefined)
-				?.submitter;
+			const submitter = (
+				lastSaveEvent.current?.nativeEvent as SubmitEvent | undefined
+			)?.submitter;
 			const confirm =
 				submitter instanceof HTMLButtonElement && submitter.value === "confirm";
 			try {

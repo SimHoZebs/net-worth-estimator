@@ -80,13 +80,12 @@ removes private projection history, Bridge links, sync timestamps, and the sourc
 filesystem path from the copy. Later private edits do not change the published guest data.
 Replacing that data requires another explicit publication.
 
-## Friend relationships
+## Retired social tables
 
-Accepted friendships live in the `friendships` table, keyed by stable
-issuer/subject user IDs in both directions. The table is inert data: there
-is no friends handler, friend discovery, or friend read, and no
-friend-request lifecycle (send, accept, decline, remove). Friendship
-never grants financial data access.
+Fresh schemas do not create `friendships`, `splits`, `split_allocations`,
+`split_settlements`, or `split_settlement_requests`. Existing volume copies are
+inert and untouched; they are not required, not copied, and grant no access.
+Migration-ledger and history references remain intact.
 
 ## Browser isolation
 
@@ -321,9 +320,14 @@ and deleted state, and revocation — with no positive auth cache.
 `ListSharedTransactions` discovers automatic candidates from the
 write-maintained `sharing_visibility` reference index (one row per
 transaction plus group at the current policy version, no payload copied, one
-listing per transaction however many accounts, groups, or reasons match) and
-re-authorizes each through `CheckSharedTransactionAccess`, so a stale or
-missing reference under-shares a list but never over-shares a read.
+listing per transaction however many accounts, groups, or reasons match),
+authorizes each candidate once, and reads it once, so a stale or missing
+reference under-shares a list but never over-shares a read. The visibility
+table remains because current candidate discovery relies on it; the redundant
+secondary `sharing_visibility_group` index is omitted. A warm five-run
+SQLite 3.54.1 benchmark over one million references measured 0.252 ms median
+with that secondary index versus 0.193 ms without it, with the same
+membership/policy fencing and owner-first primary-key lookup.
 Every write that changes transactions, policies, accounts, memberships, or
 consent maintains or fences the index in the same transaction: inserts,
 owner edits, bank-sync conversions and late inserts, policy sets and

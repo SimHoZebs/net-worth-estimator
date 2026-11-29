@@ -8,7 +8,6 @@ import {
 	clearResourceQueryCache,
 	cancelResourceQueries,
 	deterministicQueryKey,
-	evalOverlayQueryKey,
 	resetServerQueryCache,
 	serverQueryClient,
 	sessionQueryKey,
@@ -41,7 +40,7 @@ describe("resource-scoped projection cache", () => {
 		owner("users/a");
 		const keys = [
 			deterministicQueryKey("doc", 10),
-			evalOverlayQueryKey("doc", "purchases", 10),
+			deterministicQueryKey("doc", 10, "", "purchases"),
 			stochasticQueryKey("doc", 10, 100, 42, 0),
 			currentPositionQueryKey("doc", "2026-01-01"),
 		];
@@ -52,7 +51,7 @@ describe("resource-scoped projection cache", () => {
 		owner("users/b");
 		for (const queryKey of [
 			deterministicQueryKey("doc", 10),
-			evalOverlayQueryKey("doc", "purchases", 10),
+			deterministicQueryKey("doc", 10, "", "purchases"),
 			stochasticQueryKey("doc", 10, 100, 42, 0),
 			currentPositionQueryKey("doc", "2026-01-01"),
 		])
@@ -63,7 +62,7 @@ describe("resource-scoped projection cache", () => {
 		const client = serverQueryClient();
 		for (const queryKey of [
 			deterministicQueryKey("doc", 10),
-			evalOverlayQueryKey("doc", "purchases", 10),
+			deterministicQueryKey("doc", 10, "", "purchases"),
 			stochasticQueryKey("doc", 10, 100, 42, 0),
 			currentPositionQueryKey("doc", "2026-01-01"),
 		]) {
@@ -118,6 +117,26 @@ describe("resource-scoped projection cache", () => {
 		expect(deterministicQueryKey("same-model", 10, "..2028-01-31")).toEqual(
 			full,
 		);
+	});
+
+	it("isolates deterministic and stochastic calculations by evaluation scope", () => {
+		owner("users/a");
+		const base = deterministicQueryKey("same-model", 10);
+		const purchases = deterministicQueryKey("same-model", 10, "", "purchases");
+		const baseRange = stochasticQueryKey("same-model", 10, 100, 42, 0);
+		const purchaseRange = stochasticQueryKey(
+			"same-model",
+			10,
+			100,
+			42,
+			0,
+			"purchases",
+		);
+		expect(purchases).not.toEqual(base);
+		expect(purchaseRange).not.toEqual(baseRange);
+		serverQueryClient().setQueryData(base, "saved-result");
+		expect(serverQueryClient().getQueryData(purchases)).toBeUndefined();
+		expect(serverQueryClient().getQueryData(purchaseRange)).toBeUndefined();
 	});
 
 	it("clears user data without retiring identity discovery", async () => {

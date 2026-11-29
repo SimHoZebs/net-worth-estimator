@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	AMOUNT_RECIPES,
+	AMOUNT_RECIPES_VERSION,
 	FALLBACK_PROVIDERS,
 	FALLBACK_RESOLVERS,
 	FALLBACK_TEMPLATES,
@@ -12,6 +14,17 @@ import {
 } from "../components/editors/amountDraft.ts";
 
 describe("amount catalog", () => {
+	it("uses the one versioned catalog for all ten built-in recipes", () => {
+		expect(AMOUNT_RECIPES_VERSION).toBe(1);
+		expect(AMOUNT_RECIPES).toHaveLength(10);
+		expect(new Set(AMOUNT_RECIPES.map((recipe) => recipe.id)).size).toBe(10);
+		expect(
+			AMOUNT_RECIPES.find((recipe) => recipe.id === "federal-tax")?.fields.map(
+				(field) => field.key,
+			),
+		).toContain("brackets");
+	});
+
 	it("exposes every resolver and provider in plain language", () => {
 		expect(FALLBACK_RESOLVERS.length).toBeGreaterThanOrEqual(2);
 		expect(FALLBACK_PROVIDERS.length).toBeGreaterThanOrEqual(7);

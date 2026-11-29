@@ -1,8 +1,11 @@
+ARG BUN_VERSION=1.4.4
+FROM oven/bun:${BUN_VERSION}-alpine AS bun
+
 FROM node:24-alpine AS build
 
 # Bun owns installs and script orchestration; Node stays as the runtime that
 # executes the toolchain bins (vite, orval), identical to local dev.
-COPY --from=oven/bun:1-alpine /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
 WORKDIR /build
 
@@ -16,7 +19,7 @@ COPY frontend/ ./frontend/
 # Frontend scripts carry no pre-hooks: generate the API client explicitly so
 # the image never uses a stale generated tree. Refresh the snapshot itself
 # with `bun --filter ./frontend openapi:refresh` whenever the backend API changes.
-RUN bun --filter ./frontend api:generate && bun --filter ./frontend typecheck && bun --filter ./frontend build
+RUN bun --filter ./frontend api:generate && (cd frontend && bun check) && bun --filter ./frontend build
 
 FROM nginx:alpine
 

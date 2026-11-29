@@ -3,10 +3,14 @@ import { act, waitFor } from "@testing-library/react";
 import {
 	acceptUserScope,
 	canonicalApiBaseUrl,
+	getUserScope,
 	suspendUserScope,
 } from "../auth/resourceScope.ts";
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { modelFixture } from "../mocks/waypointServer.ts";
+import { setServerModelFixture } from "../mocks/workspace.ts";
+import { todayIso } from "../domain/format.ts";
+import { horizonDate } from "../domain/result.ts";
 import {
 	renderHook,
 	renderHookWith,
@@ -15,6 +19,7 @@ import {
 	type ToastRecord,
 } from "../mocks/remoteHooksHarness.tsx";
 import {
+	projectionResultFixture,
 	scenarioStreamClient,
 	stochasticResultFixture,
 	stubProjectionFetch,
@@ -24,7 +29,11 @@ import {
 	clearResourceQueryCache,
 	serverQueryClient,
 } from "../state/serverQuery.ts";
-import { useRemoteProjection } from "../state/useRemoteProjection.ts";
+import {
+	resolveProjectionRange,
+	useRemoteProjection,
+} from "../state/useRemoteProjection.ts";
+import { normalizedEvaluations } from "../state/projectionSource.ts";
 let published: ToastRecord[] = [];
 let closed: (string | undefined)[] = [];
 
@@ -36,18 +45,23 @@ beforeEach(() => {
 
 afterEach(teardownRemoteHarness);
 
+const seedProjectionRows = (model = modelFixture()) =>
+	setServerModelFixture(undefined, { model, revision: "projection-rows" });
+
 const projection = (
 	options: Partial<Parameters<typeof useRemoteProjection>[0]> = {},
 ) =>
 	useRemoteProjection({
-		model: modelFixture(),
 		years: 2,
 		ranges: true,
 		...options,
 	});
 const renderProjection = (
 	options: Partial<Parameters<typeof useRemoteProjection>[0]> = {},
-) => renderHook(() => projection(options));
+) => {
+	seedProjectionRows();
+	return renderHook(() => projection(options));
+};
 
 describe("remote projection stream", () => {
 	it("calls deterministic and POST-SSE projections and maps partial then result events", async () => {
@@ -69,19 +83,16 @@ describe("remote projection stream", () => {
 		await rendered.settle();
 
 		expect(rendered.result().base).toMatchObject({ inflows: 100 });
-		expect(rendered.result().range).toMatchObject({
-			count: 4,
-			evaluationSuccess: { target: 0.75 },
-			failureShare: 0.4,
-		});
+		expect(rendered.result().range).toEqual({ financialIndependence: {} });
 		expect(rendered.result().progress).toBe(1);
 		expect(rendered.result().rangeError).toBeNull();
 		expect(deterministicBody()).toMatchObject({
 			settings: expect.objectContaining({
 				horizonYears: 2,
-				fallbackProjectionStartDate: "2026-01-31",
+				fallbackProjectionStartDate: todayIso(),
 			}),
 		});
+		expect(deterministicBody()).not.toHaveProperty("model");
 		expect(stochasticBody()).toMatchObject({
 			config: { runCount: 400, seed: 42 },
 		});
@@ -97,37 +108,26 @@ describe("remote projection stream", () => {
 		const rendered = renderProjection();
 		await rendered.settle();
 		expect(deterministicBody()).toMatchObject({
-			range: { endDate: "2028-01-31" },
+			range: { endDate: horizonDate({ start: todayIso(), years: 2 }) },
 		});
 		expect(stochasticBody()).not.toHaveProperty("range");
 		rendered.unmount();
 		vi.unstubAllGlobals();
 	});
 
-	it("sends a malformed start date as data instead of throwing during render", async () => {
-		const broken = modelFixture();
-		broken.checkpoints = [
-			{ AccountId: "cash", Balance: 100, observedAt: 1769903999 },
-		];
-		const { deterministicBody } = stubProjectionFetch();
-		let thrown: unknown = null;
-		let rendered: ReturnType<typeof renderHook> | null = null;
-		try {
-			rendered = renderHook(() =>
-				useRemoteProjection({
-					model: broken,
-					years: 2,
-					ranges: false,
-				}),
-			);
-			await rendered.settle();
-		} catch (cause) {
-			thrown = cause;
-		}
-		expect(thrown).toBeNull();
-		expect(deterministicBody()).toMatchObject({ range: {} });
-		rendered?.unmount();
-		vi.unstubAllGlobals();
+	it("keeps a malformed explicit start date as an empty request range", () => {
+		expect(
+			resolveProjectionRange(
+				{
+					startDate: "not-a-date",
+					evaluations: normalizedEvaluations(undefined),
+					checkpoints: [],
+					schedules: [],
+					transactions: [],
+				},
+				2,
+			),
+		).toEqual({});
 	});
 
 	it("passes an explicit date range through to the deterministic body", async () => {
@@ -142,7 +142,9 @@ describe("remote projection stream", () => {
 			.map((call) => JSON.parse(String(call.init?.body ?? "{}")));
 		expect(bodies).toContainEqual(expect.objectContaining({ range: narrowed }));
 		expect(bodies).toContainEqual(
-			expect.objectContaining({ range: { endDate: "2028-01-31" } }),
+			expect.objectContaining({
+				range: { endDate: horizonDate({ start: todayIso(), years: 2 }) },
+			}),
 		);
 		one.unmount();
 		two.unmount();
@@ -173,11 +175,13 @@ describe("remote projection stream", () => {
 			});
 			await waitFor(() => {
 				for (const consumer of consumers)
-					expect(consumer.result().range).toMatchObject({ count: 4 });
+					expect(consumer.result().range).toEqual({
+						financialIndependence: {},
+					});
 			});
 			const late = renderProjection();
 			expect(late.result().progress).toBe(0.5);
-			expect(late.result().range).toMatchObject({ count: 4 });
+			expect(late.result().range).toEqual({ financialIndependence: {} });
 			consumers[leaving].unmount();
 			late.unmount();
 			expect(stream().signal.aborted).toBe(false);
@@ -241,6 +245,7 @@ describe("remote projection stream", () => {
 
 	it("lets Query restart a canceled stream under Strict Mode", async () => {
 		const { stream } = scenarioStreamClient();
+		seedProjectionRows();
 		const rendered = renderHookWith(() => projection(), { strictMode: true });
 		await rendered.settle();
 		expect(stream().signal.aborted).toBe(true);
@@ -427,8 +432,73 @@ describe("remote projection stream", () => {
 		vi.unstubAllGlobals();
 	});
 
+	it("preserves chart data without merging stale evaluations while an evaluation scope loads", async () => {
+		let evaluations: ReturnType<typeof normalizedEvaluations> | undefined;
+		let calls = 0;
+		let releaseSecond!: () => void;
+		const seen: unknown[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: unknown, init?: RequestInit) => {
+				if (!String(url).endsWith("/v1/projections/deterministic"))
+					throw new Error(`Unexpected fetch: ${String(url)}`);
+				seen.push(JSON.parse(String(init?.body ?? "{}")));
+				calls += 1;
+				if (calls === 2)
+					await new Promise<void>((resolve) => {
+						releaseSecond = resolve;
+					});
+				const headers = new Headers({ "content-type": "application/json" });
+				const resource = getUserScope().resource?.id;
+				if (resource) headers.set("Waypoint-Resource", resource);
+				return new Response(
+					JSON.stringify({ result: projectionResultFixture(), issues: [] }),
+					{ headers },
+				);
+			}),
+		);
+		seedProjectionRows();
+		const rendered = renderHook(() =>
+			projection({ evaluations, ranges: false }),
+		);
+		await rendered.settle();
+		const initialPoints = (rendered.result().base as { points: unknown[] })
+			.points;
+		evaluations = {
+			...normalizedEvaluations(undefined),
+			netWorthThreshold: [
+				{
+					instanceId: "extra",
+					name: "Extra",
+					enabled: true,
+					config: { target: 1 },
+				},
+			],
+		};
+		await act(async () => rendered.rerender());
+		await waitFor(() => expect(calls).toBe(2));
+		const pending = rendered.result().base as {
+			points: unknown[];
+			evaluations: unknown[];
+			otherEvaluations: unknown[];
+		};
+		expect(rendered.result().isPlaceholderData).toBe(true);
+		expect(pending.points).toEqual(initialPoints);
+		expect(pending.evaluations).toEqual([]);
+		expect(pending.otherEvaluations).toEqual([]);
+		expect(seen).toHaveLength(2);
+		await act(async () => releaseSecond());
+		await waitFor(() =>
+			expect(rendered.result().isPlaceholderData).toBe(false),
+		);
+		expect(calls).toBe(2);
+		rendered.unmount();
+		vi.unstubAllGlobals();
+	});
+
 	it("reports a clear error instead of using example data without a model", async () => {
-		const rendered = renderProjection({ model: undefined, ranges: false });
+		setServerModelFixture(undefined, { hasModel: false });
+		const rendered = renderHook(() => useRemoteProjection({ ranges: false }));
 		await rendered.settle();
 		expect(rendered.result().base).toBeInstanceOf(Error);
 		rendered.unmount();

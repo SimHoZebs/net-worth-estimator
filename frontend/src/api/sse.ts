@@ -1,10 +1,9 @@
 import { finite, isRecord, stringValue } from "../domain/guards.ts";
 import { projectStochastic } from "./generated/endpoints.ts";
 import type { StochasticRequest } from "./generated/model/stochasticRequest.ts";
+import { normalizeEvaluationResultTables } from "./contracts.ts";
 import type {
 	ErrorSSEData,
-	EvaluationResultEnvelope,
-	EvaluationResultTables,
 	PartialSSEData,
 	PercentileBands,
 	ProgressSSEData,
@@ -53,15 +52,6 @@ type StreamSource =
 	| AsyncIterable<Uint8Array | string>;
 export type SSEInput = Response | StreamSource | string;
 
-const PERCENTILE_KEYS = ["p10", "p25", "p50", "p75", "p90"] as const;
-
-function isPercentileBands(value: unknown): value is PercentileBands {
-	return (
-		isRecord(value) &&
-		PERCENTILE_KEYS.every((key) => finite(value[key]) !== null)
-	);
-}
-
 function isSafeInteger(value: unknown): value is number {
 	return finite(value) !== null && Number.isSafeInteger(value);
 }
@@ -70,110 +60,102 @@ function isNonNegativeInteger(value: unknown): value is number {
 	return isSafeInteger(value) && value >= 0;
 }
 
-function isStochasticProgress(value: unknown): value is StochasticProgress {
-	if (!isRecord(value)) return false;
+function readPercentileBands(value: unknown): PercentileBands | null {
+	if (!isRecord(value)) return null;
+	const p10 = finite(value.p10);
+	const p25 = finite(value.p25);
+	const p50 = finite(value.p50);
+	const p75 = finite(value.p75);
+	const p90 = finite(value.p90);
+	if (
+		p10 === null ||
+		p25 === null ||
+		p50 === null ||
+		p75 === null ||
+		p90 === null
+	)
+		return null;
+	return { p10, p25, p50, p75, p90 };
+}
+
+function readStochasticProgress(value: unknown): StochasticProgress | null {
+	if (!isRecord(value)) return null;
+	const completedRuns = isNonNegativeInteger(value.completedRuns)
+		? value.completedRuns
+		: null;
+	const totalRuns = isNonNegativeInteger(value.totalRuns)
+		? value.totalRuns
+		: null;
 	const fraction = finite(value.fraction);
-	return (
-		isNonNegativeInteger(value.completedRuns) &&
-		isNonNegativeInteger(value.totalRuns) &&
-		fraction !== null &&
-		fraction >= 0 &&
-		fraction <= 1
-	);
+	if (
+		completedRuns === null ||
+		totalRuns === null ||
+		fraction === null ||
+		fraction < 0 ||
+		fraction > 1
+	)
+		return null;
+	return { completedRuns, totalRuns, fraction };
 }
 
-function isStringArray(value: unknown): value is string[] {
-	return (
-		Array.isArray(value) && value.every((item) => stringValue(item) !== null)
-	);
-}
-
-function isEvaluationDiagnostic(value: unknown): boolean {
-	return (
-		isRecord(value) &&
-		stringValue(value.code) !== null &&
-		stringValue(value.severity) !== null &&
-		stringValue(value.message) !== null &&
-		(value.date === undefined || stringValue(value.date) !== null) &&
-		(value.relatedAccountIds === undefined ||
-			isStringArray(value.relatedAccountIds)) &&
-		(value.relatedTransactionIds === undefined ||
-			isStringArray(value.relatedTransactionIds))
-	);
-}
-
-function isEvaluationEnvelope(
+function readStochasticProjectionResult(
 	value: unknown,
-): value is EvaluationResultEnvelope {
-	return (
-		isRecord(value) &&
-		stringValue(value.instanceId) !== null &&
-		typeof value.name === "string" &&
-		stringValue(value.status) !== null &&
-		Object.hasOwn(value, "deterministic") &&
-		Object.hasOwn(value, "probabilistic") &&
-		Array.isArray(value.diagnostics) &&
-		value.diagnostics.every(isEvaluationDiagnostic)
+): StochasticProjectionResult | null {
+	if (!isRecord(value) || !isRecord(value.config)) return null;
+	const runCount = isNonNegativeInteger(value.config.runCount)
+		? value.config.runCount
+		: null;
+	const seedValue = value.config.seed;
+	const seed =
+		seedValue === null ? null : isSafeInteger(seedValue) ? seedValue : null;
+	if (
+		runCount === null ||
+		runCount <= 0 ||
+		(seedValue !== null && seed === null)
+	)
+		return null;
+	if (!Array.isArray(value.bands) || !isRecord(value.milestones)) return null;
+	const bands: StochasticProjectionResult["bands"] = [];
+	for (const band of value.bands) {
+		if (!isRecord(band) || typeof band.isHistorical !== "boolean") return null;
+		const date = stringValue(band.date);
+		const netWorth = readPercentileBands(band.netWorth);
+		if (date === null || netWorth === null) return null;
+		bands.push({ date, isHistorical: band.isHistorical, netWorth });
+	}
+	const finalNetWorthPercentiles = readPercentileBands(
+		value.milestones.finalNetWorthPercentiles,
 	);
+	if (finalNetWorthPercentiles === null) return null;
+	try {
+		return {
+			config: { runCount, seed },
+			bands,
+			milestones: { finalNetWorthPercentiles },
+			evaluations: normalizeEvaluationResultTables(value.evaluations),
+		};
+	} catch {
+		return null;
+	}
 }
 
-function isEvaluationRows(value: unknown): value is EvaluationResultEnvelope[] {
-	return Array.isArray(value) && value.every(isEvaluationEnvelope);
+function readProgressSSEData(value: unknown): ProgressSSEData | null {
+	if (!isRecord(value)) return null;
+	const progress = readStochasticProgress(value.progress);
+	return progress ? { progress } : null;
 }
 
-function isEvaluationTables(value: unknown): value is EvaluationResultTables {
-	if (!isRecord(value)) return false;
-	const required = [
-		"financialIndependence",
-		"netWorthThreshold",
-		"accountBalance",
-		"transactionFulfillment",
-	] as const;
-	const optional = ["cycleFulfillment", "plannedPurchases", "whatIf"] as const;
-	return (
-		required.every((key) => isEvaluationRows(value[key])) &&
-		optional.every(
-			(key) => value[key] === undefined || isEvaluationRows(value[key]),
-		)
-	);
+function readPartialSSEData(value: unknown): PartialSSEData | null {
+	if (!isRecord(value)) return null;
+	const progress = readStochasticProgress(value.progress);
+	const partial = readStochasticProjectionResult(value.partial);
+	return progress && partial ? { progress, partial } : null;
 }
 
-function isStochasticProjectionResult(
-	value: unknown,
-): value is StochasticProjectionResult {
-	if (!isRecord(value) || !isRecord(value.config)) return false;
-	return (
-		isNonNegativeInteger(value.config.runCount) &&
-		value.config.runCount > 0 &&
-		(value.config.seed === null || isSafeInteger(value.config.seed)) &&
-		Array.isArray(value.bands) &&
-		value.bands.every(
-			(band) =>
-				isRecord(band) &&
-				stringValue(band.date) !== null &&
-				typeof band.isHistorical === "boolean" &&
-				isPercentileBands(band.netWorth),
-		) &&
-		isRecord(value.milestones) &&
-		isPercentileBands(value.milestones.finalNetWorthPercentiles) &&
-		isEvaluationTables(value.evaluations)
-	);
-}
-
-function isProgressSSEData(value: unknown): value is ProgressSSEData {
-	return isRecord(value) && isStochasticProgress(value.progress);
-}
-
-function isPartialSSEData(value: unknown): value is PartialSSEData {
-	return (
-		isRecord(value) &&
-		isStochasticProgress(value.progress) &&
-		isStochasticProjectionResult(value.partial)
-	);
-}
-
-function isResultSSEData(value: unknown): value is ResultSSEData {
-	return isRecord(value) && isStochasticProjectionResult(value.result);
+function readResultSSEData(value: unknown): ResultSSEData | null {
+	if (!isRecord(value)) return null;
+	const result = readStochasticProjectionResult(value.result);
+	return result ? { result } : null;
 }
 
 function isErrorSSEData(value: unknown): value is ErrorSSEData {
@@ -186,16 +168,19 @@ function dispatchEvent(
 ): SSEParseError | null {
 	callbacks.onEvent?.(event);
 	if (event.event === "progress") {
-		if (!isProgressSSEData(event.data)) return invalidEventPayload(event.event);
-		callbacks.onProgress?.(event.data);
+		const data = readProgressSSEData(event.data);
+		if (!data) return invalidEventPayload(event.event);
+		callbacks.onProgress?.(data);
 	}
 	if (event.event === "partial") {
-		if (!isPartialSSEData(event.data)) return invalidEventPayload(event.event);
-		callbacks.onPartial?.(event.data);
+		const data = readPartialSSEData(event.data);
+		if (!data) return invalidEventPayload(event.event);
+		callbacks.onPartial?.(data);
 	}
 	if (event.event === "result") {
-		if (!isResultSSEData(event.data)) return invalidEventPayload(event.event);
-		callbacks.onResult?.(event.data);
+		const data = readResultSSEData(event.data);
+		if (!data) return invalidEventPayload(event.event);
+		callbacks.onResult?.(data);
 	}
 	if (event.event === "error") {
 		if (!isErrorSSEData(event.data)) return invalidEventPayload(event.event);

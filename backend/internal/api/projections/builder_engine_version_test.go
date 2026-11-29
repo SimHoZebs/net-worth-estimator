@@ -18,7 +18,7 @@ func TestUnifiedEngineVersionBumpsExistingState(t *testing.T) {
 	state.ProjectionStart = "2026-01-01"
 	state.HorizonEnd = "2027-01-01"
 	state.Revision = 7
-	state.DirtyFrom = 0
+	state.Dirty = false
 	if _, err := store.SaveProjectionState(state); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestUnifiedEngineVersionBumpsExistingState(t *testing.T) {
 	if state.Revision != 8 {
 		t.Fatalf("revision = %d, want 8", state.Revision)
 	}
-	if state.DirtyFrom == 0 {
-		t.Fatal("version migration must set a dirty date")
+	if !state.Dirty {
+		t.Fatal("version migration must mark the projection dirty")
 	}
 }

@@ -1,4 +1,11 @@
+import { readFileSync } from "node:fs";
+
 const secretVariable = "NET_WORTH_ESTIMATOR_PROXY_SECRET";
+const pinnedBun = readFileSync(new URL("../.bun-version", import.meta.url), "utf8").trim();
+if (!/^\d+\.\d+\.\d+$/.test(pinnedBun)) throw new Error(".bun-version must contain an exact Bun version");
+const [bunMajor, bunMinor] = pinnedBun.split(".");
+// Vercel manages patch releases and accepts a major/minor channel.
+const bunVersion = `${bunMajor}.${bunMinor}.x`;
 
 export function vercelConfig(env) {
   const backend = origin(env.BACKEND_URL, "BACKEND_URL");
@@ -10,7 +17,7 @@ export function vercelConfig(env) {
   return {
     $schema: "https://openapi.vercel.sh/vercel.json",
     framework: null,
-    bunVersion: "1.4.x",
+    bunVersion,
     installCommand: "bun install --frozen-lockfile",
     buildCommand: "bun --filter ./frontend api:generate && bun --filter ./frontend typecheck && bun --filter ./frontend build",
     outputDirectory: "frontend/dist",

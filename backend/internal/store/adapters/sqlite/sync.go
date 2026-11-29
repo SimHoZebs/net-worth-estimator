@@ -171,7 +171,7 @@ func loadSyncedCheckpoints(tx *userTx) ([]syncedCheckpoint, error) {
 }
 
 func loadSyncedTransactions(tx *userTx) ([]types.Transaction, error) {
-	rows, err := tx.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.projection_slice_id IS NULL AND p.user_id = :user_id ORDER BY s.position`, SourceUser)
+	rows, err := tx.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.user_id = :user_id ORDER BY s.position`, SourceUser)
 	if err != nil {
 		return nil, err
 	}
@@ -335,9 +335,6 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 // same instant keeps precedence.
 func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankDirective) (SyncApplySummary, error) {
 	var summary SyncApplySummary
-	if err := s.ensureIncrementalSchema(); err != nil {
-		return summary, err
-	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return summary, fmt.Errorf("sync begin: %w", err)
@@ -420,10 +417,10 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 	if err := tx.Commit(); err != nil {
 		return summary, fmt.Errorf("sync commit: %w", err)
 	}
-	// Every applied plan dirties the projection from its earliest date.
-	// Direct callers get the same invalidation as the ingest orchestrator.
-	if dirty, changed := dirtyFromSync(checkpoints, directives); changed {
-		if _, err := s.MarkProjectionDirty(dirty); err != nil {
+	// Every applied plan dirties the whole projection window. Direct callers
+	// get the same invalidation as the ingest orchestrator.
+	if _, changed := dirtyFromSync(checkpoints, directives); changed {
+		if _, err := s.MarkProjectionDirty(); err != nil {
 			return summary, fmt.Errorf("mark projection dirty: %w", err)
 		}
 	}

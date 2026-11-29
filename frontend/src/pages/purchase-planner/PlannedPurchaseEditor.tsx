@@ -74,13 +74,6 @@ export function PlannedPurchaseEditor({
 		enabled !== (item?.enabled ?? true);
 
 	const form = useSaveForm({
-		initial: {
-			name: item?.name ?? "",
-			amount: item ? String(item.amount) : "",
-			fromId: item?.fromId ?? "",
-			earliest: item?.startDate ?? startDate,
-			enabled: item?.enabled ?? true,
-		},
 		validate: () => {
 			if (!fromId) return "Choose a funding account.";
 			const parsed = plannedPurchaseSchema.safeParse({

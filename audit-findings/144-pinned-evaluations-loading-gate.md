@@ -2,7 +2,7 @@
 id: 144
 title: Remove PinnedEvaluations' redundant saved-row loading gate
 scope: frontend-state
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Delete the three saved-row subscriptions and the null gate. Keep the existing `p
 Cover cold Outlook load, empty workspace, cached projection, failed projection, and pinned evaluation arrival. The section must stay hidden until a real current projection exists. Run the Outlook/pinned-evaluation tests and typecheck.
 
 References: `frontend/src/pages/outlook/PinnedEvaluations.tsx:19-40`; `frontend/src/pages/outlook/useOutlookProjection.ts:26-48`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

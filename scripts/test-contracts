@@ -3,6 +3,8 @@
 # No pre-existing stack, credentials, or Docker daemon is required.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 -B -m unittest discover -s deploy/northflank -p 'test_*.py' -v
+bash deploy/one-time/evaluation-outputs/test.sh
 node --test dev/*.test.mjs scripts/*.test.mjs auth/*.test.mjs \
   deploy/images.test.mjs deploy/vercel.test.mjs \
   deploy/migrations.test.mjs deploy/analysis-migration.test.mjs \

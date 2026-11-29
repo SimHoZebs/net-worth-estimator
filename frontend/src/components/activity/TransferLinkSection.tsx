@@ -13,7 +13,11 @@ import {
 	SelectValue,
 } from "@/components/ui/select.tsx";
 import { dismissKey, notifyError } from "../../state/notifications.ts";
-import type { Account, Transaction } from "../../domain/model.ts";
+import {
+	destinationIdsOf,
+	type Account,
+	type Transaction,
+} from "../../domain/model.ts";
 import {
 	useAnalysisFindings,
 	useConfirmTransferPair,
@@ -53,7 +57,7 @@ export function resolveTransferPeer({
 	transactionId: string;
 	link: TransferLink | undefined;
 	transactions:
-		| Pick<Transaction, "id" | "name" | "fromId" | "toId">[]
+		| Pick<Transaction, "id" | "name" | "fromId" | "toId" | "destinations">[]
 		| null
 		| undefined;
 	accounts: Pick<Account, "id" | "name">[] | null | undefined;
@@ -67,13 +71,14 @@ export function resolveTransferPeer({
 		(accounts ?? []).map((account) => [account.id, account.name]),
 	);
 	const selfIds = new Set(
-		[self?.fromId, self?.toId].filter(
+		[self?.fromId, ...(self ? destinationIdsOf(self) : [])].filter(
 			(id): id is string => typeof id === "string",
 		),
 	);
-	const peerIds = [peer?.toId, peer?.fromId].filter(
-		(id): id is string => typeof id === "string",
-	);
+	const peerIds = [
+		...(peer ? destinationIdsOf(peer) : []),
+		peer?.fromId,
+	].filter((id): id is string => typeof id === "string");
 	const accountId =
 		peerIds.find((id) => !selfIds.has(id)) ?? peerIds[0] ?? null;
 	return {

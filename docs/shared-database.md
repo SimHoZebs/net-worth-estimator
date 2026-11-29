@@ -50,31 +50,21 @@ an operator upgrade specific to the source. No replacement converter is supplied
 Provider group membership assigns permissions separately at account creation.
 Schema setup does not grant access. User workspace flags are in the auth runbook.
 
-The API never creates a missing directory or database and never
-repairs the core financial/identity tables. Startup validates the
-required tables and their columns, the identity grant index, and the
-analysis triggers (`backend/internal/store/adapters/sqlite/schema.go:
-validateSchemaObjects`), and stops with an operator error when one is
-missing. The runtime connection uses SQLite `mode=rw`, which cannot
-create a missing database. Normal SQLite WAL/SHM journaling remains
-part of database operation.
+The API never creates a missing directory or database and never repairs
+schema. Setup validates every required current table, column, index, and
+trigger (`backend/internal/store/adapters/sqlite/schema.go:
+validateSchemaObjects`), and stops with an operator error when one is missing.
+Category, Gmail, email-receipt, and incremental-analysis objects are required;
+ordinary runtime reads never create or refresh them. Rejected existing
+databases retain their bytes and permissions. The runtime connection uses
+SQLite `mode=rw`, which cannot create a missing database. Normal SQLite
+WAL/SHM journaling remains part of database operation.
 
-Additive sidecar tables and sharing indexes self-heal on first use
-after a schema upgrade, with no row conversion: `transaction_categories`,
-`category_scan_progress`, `category_evaluations`, `category_feedback`,
-`gmail_credentials`, and `email_receipts`,
-plus sharing indexes such as `sharing_grants_grantee`,
-`sharing_copies_source`, `sharing_visibility_group`,
-`sharing_audit_owner`, and `sharing_policies_group`. Fresh databases
-create them from the shared schema; pre-existing databases gain a
-missing sidecar or sharing index through its `ensure*` helper or
-`CREATE INDEX IF NOT EXISTS` when the feature is first read or
-written. `suppressed_sync_keys` and `checkpoint_available_balances` are
-required current-schema tables instead: fresh databases create them from
-the shared schema, and the offline deployment migration provisions them
-before the API starts. A missing required sidecar fails current-schema
-validation until that migration runs. A missing core table or column
-beyond that allowlist still fails closed and requires the offline upgrade path above.
+Fresh setup creates only current tables and indexes. Retired inert
+`friendships`, `splits`, `split_allocations`, `split_settlements`, and
+`split_settlement_requests` tables are neither created nor required, and
+existing volume copies are left untouched. Migration-ledger and history rows
+are preserved.
 
 Use the same private environment file and volume for setup and the API. Komodo
 runs this setup as the stack `post_deploy` step on every deploy. That step

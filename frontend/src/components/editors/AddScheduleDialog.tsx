@@ -152,20 +152,6 @@ export function AddScheduleDialog({
 		enabled,
 	});
 	const form = useSaveForm({
-		initial: {
-			name: "",
-			amountTemplateId: "fixed",
-			amountDraft: { templateId: "fixed", fields: {} },
-			annualCap: "",
-			priority: "",
-			recurrence: DEFAULT_RECURRENCE,
-			fromId: "",
-			toId: "",
-			startDate: fallbackStart,
-			noEndDate: true,
-			endDate: "",
-			enabled: true,
-		},
 		validate: () => {
 			const amountError = validateScheduleAmountDraft({
 				templateId: amountTemplateId,
@@ -203,11 +189,11 @@ export function AddScheduleDialog({
 					}),
 				refresh: refreshTransactions,
 				failureMessage: "The schedule could not be saved.",
+				suppressToast: true,
 			});
 		},
 		onSaved,
-		failureMessage:
-			"The schedule could not be saved. Review the workspace notice and try again.",
+		failureMessage: "The schedule could not be saved.",
 	});
 	const { error, setError, saving, submit } = form;
 

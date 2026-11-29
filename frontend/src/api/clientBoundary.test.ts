@@ -251,8 +251,7 @@ function scanCode(
 			let next = state.index;
 			while (next < source.length && isWhitespace(source[next]!)) next++;
 			const key = source[next] === ":";
-			const property =
-				state.index > 0 && source[state.index - 1] === ".";
+			const property = state.index > 0 && source[state.index - 1] === ".";
 			if (networkNames.has(word) && !key && !property) found.push(word);
 			expressionEnd = !nonEndingKeywords.has(word);
 			prevWord = word;
@@ -342,7 +341,10 @@ it("keeps every route-table operation in the OpenAPI contract", () => {
 	for (const [operation, route] of Object.entries(routes)) {
 		const method = route.method.toLowerCase();
 		const key = `${method} ${route.path}`;
-		if (!(route.path in snapshot.paths) || !(method in snapshot.paths[route.path]!))
+		if (
+			!(route.path in snapshot.paths) ||
+			!(method in snapshot.paths[route.path]!)
+		)
 			failures.push(`${operation}: ${key}`);
 		documented.add(key);
 	}

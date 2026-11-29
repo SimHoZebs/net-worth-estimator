@@ -1,3 +1,5 @@
+import { calendarDayMs } from "./calendarDay.ts";
+
 const currency = new Intl.NumberFormat("en-US", {
 	style: "currency",
 	currency: "USD",
@@ -52,9 +54,7 @@ export function utcDate(iso: string): Date {
 }
 
 export function isIsoDate(value: string): boolean {
-	return (
-		/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(utcDate(value).getTime())
-	);
+	return calendarDayMs(value) !== null;
 }
 
 /** YYYY-MM-DD from Unix seconds (UTC). */

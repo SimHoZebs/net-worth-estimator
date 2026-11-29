@@ -1,5 +1,5 @@
 import { Check, Flag, Pin, TriangleAlert } from "lucide-react";
-import { lazy, Suspense, useId, useState } from "react";
+import { lazy, Suspense, useId, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -75,10 +75,12 @@ export function FinancialIndependenceCard({
 	item,
 	pin = null,
 	range = null,
+	children,
 }: {
 	item: OtherEvaluation;
 	pin?: EvaluationPin | null;
 	range?: FinancialIndependenceRange | null;
+	children?: ReactNode;
 }) {
 	const headingId = useId();
 	const analysis = item.financialIndependence;
@@ -206,6 +208,7 @@ export function FinancialIndependenceCard({
 							)}
 						</>
 					)}
+					{children}
 				</CardContent>
 			</Card>
 			{item.enabled && item.financialIndependence && inspector !== null && (

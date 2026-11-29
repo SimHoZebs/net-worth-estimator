@@ -132,7 +132,7 @@ export function failureLedger({
 				({ transaction, failing: isFailing }) =>
 					`${transaction.name} ${monthDay(transaction.date)} ${signed(transaction)}` +
 					(isFailing
-						? `, short ${money(failure.requested - failure.realized)}`
+						? `, short ${money(failure.fulfillment?.unfulfilledAmount ?? 0)}`
 						: ""),
 			)
 			.join("; ") +

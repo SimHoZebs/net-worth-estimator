@@ -32,19 +32,19 @@ selected account owns a display relationship. Deleting a loan removes both compo
 
 ## Existing databases
 
-Run the explicit operator backfill before this release serves an existing
-database. Stop writes and retain the database backup. Runtime and normal
-setup never convert existing accounts or infer relationships.
+Stop every API writer and run the shared target-image migration. Its verified
+candidate-copy body provisions `account_displays`, writes a stored 1:1
+passthrough display row for every account that lacks visible coverage, leaves
+grouped loan displays untouched, and publishes only a verified candidate:
 
 ```sh
-python3 backend/scripts/one-time/account-passthroughs/upgrade.py --db /path/app.db --backup /path/app.before-passthroughs.db
+NET_WORTH_ESTIMATOR_DB=/data/waypoint.db /app/migrate.sh
 ```
 
-The backfill writes a stored 1:1 passthrough display row for every account
-that lacks visible coverage and leaves grouped loan displays untouched. Do
-not use the same backup destination twice.
+Runtime and normal setup never convert existing accounts or infer relationships.
 
-To link an existing loan pair, use the older loan-link tool with a reviewed
+To link an existing loan pair, first run the shared migration, stop every API
+writer, and retain a verified backup. Then use the unique loan-link tool with a reviewed
 JSON file with `userId`, `principalId`, `interestId`,
 `interestScheduleId`, `paymentScheduleId`, and `name`. Pass its path through
 `--link` to `backend/scripts/one-time/account-displays/upgrade.py`. It preserves all account and rule
@@ -61,5 +61,5 @@ Future debt products can extend the explicit role mapping and their own
 setup compiler. Capitalization can use a transfer from principal to interest
 under a separate product contract. Ordinary accounts carry a stored 1:1
 passthrough display row written at creation; grouped displays work as before.
-Existing databases gain their passthrough rows through the one-time backfill
-script rather than at runtime.
+Existing databases gain their passthrough rows through the shared
+`/app/migrate.sh` candidate-copy migration rather than at runtime.

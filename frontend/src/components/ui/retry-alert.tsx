@@ -2,73 +2,46 @@ import type { ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { cn } from "@/lib/utils.ts";
 
-/**
- * One query-failure alert. The message and the retry label stay at the call
- * site so each query names its own scope and keeps its own wording.
- */
+/** One query failure with an optional retry action and a stable alert layout. */
 export function RetryAlert({
 	message,
 	onRetry,
 	retryLabel = "Retry",
-	retryVariant = "link",
-	retrySize,
-	retryClassName,
 	icon = false,
-	alertVariant = "destructive",
-	alertClassName,
+	className,
+	retryClassName,
 	alertLabel,
-	role,
-	descriptionClassName,
-	separateRetry = true,
-	retryOutside = false,
 }: {
 	message: ReactNode;
 	onRetry?: () => void;
 	retryLabel?: string;
-	retryVariant?: "link" | "outline" | "secondary" | "default" | "ghost";
-	retrySize?: "sm" | "default";
-	retryClassName?: string;
 	icon?: boolean;
-	alertVariant?: "default" | "destructive";
-	alertClassName?: string;
+	className?: string;
+	retryClassName?: string;
 	alertLabel?: string;
-	role?: string;
-	descriptionClassName?: string;
-	/** Whitespace between prose and the retry control. */
-	separateRetry?: boolean;
-	/** Keep the retry control outside the description, as some alerts do. */
-	retryOutside?: boolean;
 }) {
-	const retryButton = onRetry ? (
-		<Button
-			type="button"
-			variant={retryVariant}
-			size={retrySize}
-			className={retryClassName}
-			onClick={() => void onRetry()}
-		>
-			{retryLabel}
-		</Button>
-	) : null;
 	return (
 		<Alert
-			variant={alertVariant}
-			role={role ?? "alert"}
+			variant="destructive"
 			aria-label={alertLabel}
-			className={alertClassName}
+			className={cn("items-start", className)}
 		>
 			{icon && <AlertCircle size={16} aria-hidden="true" />}
-			<AlertDescription className={descriptionClassName}>
-				{message}
-				{!retryOutside && retryButton ? (
-					<>
-						{separateRetry ? " " : null}
-						{retryButton}
-					</>
-				) : null}
+			<AlertDescription className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+				<div className="min-w-0 flex-1 break-words">{message}</div>
+				{onRetry && (
+					<Button
+						type="button"
+						variant="link"
+						className={cn("shrink-0", retryClassName)}
+						onClick={() => void onRetry()}
+					>
+						{retryLabel}
+					</Button>
+				)}
 			</AlertDescription>
-			{retryOutside ? retryButton : null}
 		</Alert>
 	);
 }

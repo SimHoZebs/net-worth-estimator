@@ -125,8 +125,8 @@ func TestSyncAppliesAndMarksDirty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("state: %v", err)
 	}
-	if state.Revision != 1 || state.DirtyFrom != checkpointAt {
-		t.Fatalf("run with writes must mark the earliest instant: %+v", state)
+	if state.Revision != 1 || !state.Dirty {
+		t.Fatalf("run with writes must mark the projection dirty: %+v", state)
 	}
 }
 
@@ -375,7 +375,7 @@ func TestSyncEmptyRunMarksNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("state: %v", err)
 	}
-	if state.Revision != 0 || state.DirtyFrom != 0 {
+	if state.Revision != 0 || state.Dirty {
 		t.Fatalf("empty run must not bump revision, got %+v", state)
 	}
 }

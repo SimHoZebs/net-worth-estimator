@@ -1,8 +1,11 @@
+import { FlowEdgeKind, FlowEdgeMovement } from "./generated/model/index.ts";
 import { finite, isRecord, parseUnion, stringValue } from "../domain/guards.ts";
 import type {
 	FlowClassTotals as GeneratedFlowClassTotals,
 	FlowCoverage as GeneratedFlowCoverage,
 	FlowEdge as GeneratedFlowEdge,
+	FlowEdgeKind as GeneratedFlowEdgeKind,
+	FlowEdgeMovement as GeneratedFlowEdgeMovement,
 	FlowGraph as GeneratedFlowGraph,
 	FlowNode as GeneratedFlowNode,
 	FlowReconciliation as GeneratedFlowReconciliation,
@@ -25,11 +28,13 @@ export const FLOW_NODE_ID_EXTERNAL = "external";
 // "External": every renderer shares this label.
 export const FLOW_EXTERNAL_LABEL = "Outside accounts";
 
-export const FLOW_KINDS = ["inflow", "outflow", "transfer"] as const;
-export const FLOW_MOVEMENTS = ["actual", "projected"] as const;
+/** Kind and movement values come from the generated OpenAPI enums. */
+export const FLOW_KINDS: readonly FlowKind[] = Object.values(FlowEdgeKind);
+export const FLOW_MOVEMENTS: readonly FlowMovement[] =
+	Object.values(FlowEdgeMovement);
 
-export type FlowMovement = (typeof FLOW_MOVEMENTS)[number];
-export type FlowKind = (typeof FLOW_KINDS)[number];
+export type FlowMovement = GeneratedFlowEdgeMovement;
+export type FlowKind = GeneratedFlowEdgeKind;
 
 export type FlowNode = GeneratedFlowNode;
 

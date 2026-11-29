@@ -2,7 +2,7 @@
 id: 164
 title: Remove PurchaseTiming's one-field wrapper
 scope: contracts-types
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Delete `PurchaseTiming` and `PurchaseViewItem.timing`; read `purchase.startDate`
 Run typecheck and a purchase-adapter test asserting the earliest date remains the saved purchase start date. Run purchase inspector tests.
 
 References: `frontend/src/pages/purchase-planner/purchase.types.ts:3-20`; `frontend/src/pages/purchase-planner/purchase.adapter.ts:29-49`; `frontend/src/pages/purchase-planner/PurchaseInspector.tsx:61`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

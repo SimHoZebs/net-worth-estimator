@@ -1,20 +1,21 @@
-import type { Account, Transaction } from "./model.ts";
+import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { Account } from "./model.ts";
 
 /** Explicit recurring inflows into the configured cash accounts. Future
  * starts remain selectable; payment eligibility is decided from posted facts. */
 export function incomeSourceCandidates({
 	accounts,
-	rules,
+	schedules,
 	spendingIds,
 	incomeScheduleIds = [],
 	today,
 }: {
 	accounts: Account[];
-	rules: Transaction[];
+	schedules: Schedule[];
 	spendingIds: string[];
 	incomeScheduleIds?: string[];
 	today: string;
-}): Transaction[] {
+}): Schedule[] {
 	const available = new Set(
 		accounts
 			.filter((account) => account.enabled && !account.archived)
@@ -22,13 +23,16 @@ export function incomeSourceCandidates({
 	);
 	const destinations = new Set(spendingIds.filter((id) => available.has(id)));
 	const selected = new Set(incomeScheduleIds);
-	return rules.filter(
-		(rule) =>
-			rule.kind === "schedule" &&
-			(selected.has(rule.id) ||
-				(rule.enabled && (rule.endDate === null || rule.endDate >= today))) &&
-			rule.toId !== null &&
-			destinations.has(rule.toId) &&
-			rule.fromId === null,
+	return schedules.filter(
+		(schedule) =>
+			(selected.has(schedule.id) ||
+				(schedule.enabled &&
+					(schedule.endDate === null || schedule.endDate >= today))) &&
+			schedule.sourceAccountId === null &&
+			Boolean(
+				schedule.destinations?.some((destination) =>
+					destinations.has(destination),
+				),
+			),
 	);
 }

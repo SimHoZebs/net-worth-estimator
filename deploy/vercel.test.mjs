@@ -92,9 +92,11 @@ test("Vercel fails closed on incomplete or unsafe deployment settings", () => {
   assert.throws(() => vercelConfig({ ...settings, NET_WORTH_ESTIMATOR_PROXY_SECRET: "short" }), /PROXY_SECRET/);
 });
 
-test("Vercel installs with bun and builds the frontend workspace", () => {
+test("Vercel pins the Bun minor channel from .bun-version and builds the frontend workspace", () => {
   const config = vercelConfig(settings);
-  assert.equal(config.bunVersion, "1.4.x");
+  const pinned = readFileSync(new URL("../.bun-version", import.meta.url), "utf8").trim();
+  const [major, minor] = pinned.split(".");
+  assert.equal(config.bunVersion, `${major}.${minor}.x`);
   assert.equal(config.installCommand, "bun install --frozen-lockfile");
   assert.equal(
     config.buildCommand,

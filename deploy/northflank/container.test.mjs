@@ -28,7 +28,7 @@ async function waitForReady(name, expected, deadlineMs = 90000) {
   assert.fail(`Container did not report ${expected}: ${await docker("logs", name)}`);
 }
 
-test("Northflank target persists learning and supervises both processes within Sandbox limits", { skip: !image, timeout: 240000 }, async (t) => {
+test("Northflank target persists learning and keeps the API independent of ML within Sandbox limits", { skip: !image, timeout: 240000 }, async (t) => {
   const name = `nwe-northflank-${randomUUID()}`;
   const volume = `${name}-data`;
   t.after(async () => {
@@ -38,6 +38,7 @@ test("Northflank target persists learning and supervises both processes within S
   const config = JSON.parse(await docker("image", "inspect", image))[0].Config;
   assert.equal(config.User, "app:app");
   assert.deepEqual(config.Cmd, ["python", "/app/northflank-runtime.py"]);
+  assert.doesNotMatch(config.Healthcheck.Test[1], /8766/);
   // migrate.sh invokes this offline converter; it must ship in the target image.
   await docker("run", "--rm", image, "/bin/busybox", "test", "-f", "/app/one-time/evaluation-outputs/migrate-evaluation-outputs.sh");
   const boot = `
@@ -101,11 +102,14 @@ print(after['revision'])
   const peak = Number(await docker("exec", name, "cat", "/sys/fs/cgroup/memory.peak"));
   t.diagnostic(`Combined deployment peak including test clients: ${(peak / 1024 / 1024).toFixed(1)} MiB at 0.1 vCPU`);
   assert.ok(peak < 256 * 1024 * 1024);
-  // A failed provider must terminate the API, rather than leave a partial stack.
+  // ML is optional after startup: its exit must not terminate the API or
+  // make API readiness depend on the provider.
   await docker("exec", name, "python", "-c", "import os,signal; from pathlib import Path; [(os.kill(int(p.name),signal.SIGKILL)) for p in Path('/proc').iterdir() if p.name.isdigit() and p.joinpath('cmdline').exists() and b'/app/ml/server.py' in p.joinpath('cmdline').read_bytes() and int(p.name)!=os.getpid()]");
-  assert.notEqual(await docker("wait", name), "0");
+  await waitForReady(name, "ok");
+  assert.equal(JSON.parse(await docker("inspect", name))[0].State.Running, true);
   assert.equal(JSON.parse(await docker("inspect", name))[0].State.OOMKilled, false);
-  await docker("start", name);
+  await assert.rejects(docker("exec", name, "busybox", "wget", "-qO-", "http://127.0.0.1:8766/health"));
+  await docker("restart", name);
   await waitForReady(name, "ok");
   assert.equal(await docker("exec", name, "sqlite3", "/data/ml.sqlite3", "SELECT 'payments-v2:b32768:h0.75:l0.25:' || generation || ':' || revision FROM model;"), revision);
   assert.equal(await docker("exec", name, "sqlite3", "/data/ml.sqlite3", "SELECT cursor FROM checkpoints WHERE owner='fixture';"), "001");

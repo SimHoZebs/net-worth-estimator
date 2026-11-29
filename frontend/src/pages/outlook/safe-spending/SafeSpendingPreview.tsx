@@ -10,7 +10,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card.tsx";
-import { scheduleToDisplay } from "@/domain/transactionRows.ts";
 import {
 	DEFAULT_TRANSACTION_ORDER,
 	type TransactionOrder,
@@ -61,7 +60,7 @@ export function SafeSpendingPreview({
 }) {
 	const accounts = useSavedAccounts();
 	const transactions = useSavedTransactions();
-	const savedRules = useSavedSchedules();
+	const savedSchedules = useSavedSchedules();
 	const settingsState = useSafeSpendingSettings();
 	const summary = useSafeSpendingSummary();
 	const transferLinks = useTransferLinks();
@@ -70,16 +69,11 @@ export function SafeSpendingPreview({
 		DEFAULT_TRANSACTION_ORDER,
 	);
 	const accountList = useMemo(() => accounts ?? [], [accounts]);
-	const savedRulesList = useMemo(() => savedRules ?? [], [savedRules]);
-	const rules = useMemo(
-		() => savedRulesList.map(scheduleToDisplay),
-		[savedRulesList],
-	);
+	const schedules = useMemo(() => savedSchedules ?? [], [savedSchedules]);
 	const activity = useSafeSpendingActivity({
 		accounts,
 		transactions,
-		savedRules: savedRulesList,
-		rules,
+		schedules,
 		settings,
 		summary: summary.data,
 		transferLinks: transferLinks.data,
@@ -156,8 +150,7 @@ export function SafeSpendingPreview({
 					summary={summary.data}
 					activity={activity}
 					accounts={accountList}
-					rules={rules}
-					savedRules={savedRulesList}
+					schedules={schedules}
 					transactions={transactions}
 					transferLinks={transferLinks}
 					transactionOrder={transactionOrder}

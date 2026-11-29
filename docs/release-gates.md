@@ -34,9 +34,9 @@ payment-pattern upgrade. The workflow owns that inventory. Unit checks
 need no pre-existing stack, Docker daemon, or external credentials;
 package tests may create disposable local listeners.
 
-Frontend browser integration covers observed regressions only; the former
-broad UI suite was retired. When no regression specs exist, the runner logs
-an empty baseline and starts no servers. Extension browser tests still own
+The frontend browser tier runs the current 19 observed-regression specs.
+Build `frontend/dist` before `TEST_PRODUCTION=1` because the preview server does
+not build it. Extension browser tests still own
 isolated servers and temporary databases. They never attach to the dev stack.
 Frontend and extension execution recipes remain in the testing guide and
 [extension guide](../extension/README.md).
@@ -80,8 +80,12 @@ the QA-03 test files' headers and in section 4 below.
    A documentation-only push leaves all three downstream workflows idle
    because their gate job was skipped. Landing and release are distinct.
    An actual Northflank release
-   requires its workflow run ID, successful migration step, backup hash,
-   and an `ok` readiness response.
+   requires its exact `main-<full-sha>` workflow run ID, `concluded: true` and
+   `status: success`, a successful migrate step with exit code zero, and public
+   readiness exactly `ok`. The post-dispatch GitHub job verifies those facts
+   through the Northflank read API and requires the repository secret
+   `NORTHFLANK_API_TOKEN` with Project > Workflows > Runs > Read permission;
+   the migration backup hash remains an operator record.
    A release that stops at the migration leaves the API in maintenance with the
    database unchanged. Request the release again and record the retried run;
    the retry procedure and dispatch caveat are in

@@ -65,6 +65,7 @@ describe("account-scoped transactions", () => {
 			amountKnown: true,
 			fromId: "checking",
 			toId: null,
+			destinations: [],
 			kind: "transaction" as const,
 			startDate: "2026-01-01",
 			endDate: null,
@@ -201,6 +202,38 @@ describe("account-scoped transactions", () => {
 		);
 	});
 
+	it("includes a recorded transaction in every destination account view", () => {
+		const saved = {
+			id: "split-recorded",
+			name: "Shared transfer",
+			amount: 100,
+			amountKnown: true,
+			fromId: "checking",
+			toId: "brokerage",
+			destinations: ["brokerage", "savings"],
+			kind: "transaction" as const,
+			startDate: "2026-01-01",
+			endDate: null,
+			annualIncrease: 0,
+			enabled: true,
+			readOnly: false,
+			claimScheduleId: null,
+			claimOccurrenceDate: null,
+			postedDate: null,
+			pending: false,
+			void: false,
+		};
+		for (const accountId of ["brokerage", "savings"]) {
+			const rows = accountTransactions({
+				accountId,
+				accounts,
+				transactions: [saved],
+				startDate,
+			});
+			expect(rows.map((row) => row.transactionId)).toContain(saved.id);
+		}
+	});
+
 	it("preserves requested and funded amounts and the reason for a shortfall", () => {
 		const rows = accountTransactions({
 			accountId: "checking",
@@ -214,6 +247,59 @@ describe("account-scoped transactions", () => {
 		expect(failure?.amount).toBeLessThan(48000);
 		expect(failure?.shortfall).toBeCloseTo(48000 - (failure?.amount ?? 0));
 		expect(typeof failure?.constraint).toBe("string");
+	});
+
+	it("reports the backend fulfillment amount, including a half-dollar shortfall", () => {
+		const result = accountTransactions({
+			accountId: "checking",
+			accounts,
+			transactions,
+			startDate,
+			projection: projectionFixture({
+				transactions: [
+					transactionFixture({
+						date: "2028-06-15",
+						requested: 100,
+						realized: 99.5,
+						available: 99.5,
+						fulfillment: { unfulfilledAmount: 0.5 },
+					}),
+				],
+			}),
+		});
+		expect(
+			result.find((row) => row.transactionId === "renovation")?.shortfall,
+		).toBe(0.5);
+	});
+
+	it("does not show a destination split as a funding shortfall", () => {
+		const result = accountTransactions({
+			accountId: "savings",
+			accounts,
+			transactions,
+			startDate,
+			projection: projectionFixture({
+				transactions: [
+					transactionFixture({
+						date: "2028-06-15",
+						requested: 100,
+						realized: 100,
+						available: 40,
+						fromId: "checking",
+						toId: "brokerage",
+						fulfillment: { unfulfilledAmount: 0 },
+						accountDeltas: [
+							{ accountId: "checking", delta: -100 },
+							{ accountId: "brokerage", delta: 60 },
+							{ accountId: "savings", delta: 40 },
+						],
+					}),
+				],
+			}),
+		});
+		expect(
+			result.find((row) => row.transactionId === "renovation")?.shortfall,
+		).toBe(0);
 	});
 
 	it("keeps excluded recorded facts visible and excludes disabled planned rules", () => {
@@ -245,6 +331,7 @@ describe("account-scoped transactions", () => {
 			amountKnown: true,
 			fromId: "checking",
 			toId: null,
+			destinations: [],
 			kind: "transaction",
 			startDate: data.startDate,
 			endDate: null,
@@ -285,6 +372,7 @@ describe("account-scoped transactions", () => {
 			amountKnown: true,
 			fromId: "checking",
 			toId: null,
+			destinations: [],
 			kind: "transaction",
 			startDate: data.startDate,
 			endDate: null,
@@ -327,6 +415,7 @@ describe("account-scoped transactions", () => {
 				amount: 42.1,
 				fromId: "checking",
 				toId: null,
+				destinations: [],
 				kind: "transaction",
 				startDate: "2026-09-25",
 				enabled: false,
@@ -463,6 +552,7 @@ describe("bank evidence statuses", () => {
 			amountKnown: true,
 			fromId: "checking",
 			toId: null,
+			destinations: [],
 			kind: "transaction",
 			startDate: model.startDate,
 			endDate: null,
@@ -483,6 +573,7 @@ describe("bank evidence statuses", () => {
 			amountKnown: true,
 			fromId: "checking",
 			toId: null,
+			destinations: [],
 			kind: "transaction",
 			startDate: model.startDate,
 			endDate: null,
@@ -528,6 +619,7 @@ describe("bank evidence statuses", () => {
 			amountKnown: true,
 			fromId: "checking",
 			toId: null,
+			destinations: [],
 			kind: "transaction",
 			startDate: model.startDate,
 			endDate: null,

@@ -7,7 +7,6 @@ uploads
 tmp
 auth/**/data
 auth/**/generated
-backend/testdata
 coverage
 **/*.db
 **/*.db-shm
@@ -17,5 +16,30 @@ coverage
 **/dist
 **/test-results
 **/playwright-report
+
+# Tests and test-only harnesses stay out of production build contexts.
+**/*_test.go
+**/testdata
+# The mock receipt adapter embeds these fixtures in the runtime binary.
+!backend/internal/receipts/adapters/mock/testdata
+!backend/internal/receipts/adapters/mock/testdata/**
+backend/cmd/testing
+backend/internal/integrationfixtures
+backend/scripts/one-time/**/test_*.py
+backend/scripts/one-time/**/__pycache__
+backend/scripts/one-time/**/*.pyc
+frontend/tests
+frontend/**/*.test.ts
+frontend/**/*.test.tsx
+frontend/scripts/*.test.ts
+frontend/playwright.config.ts
+frontend/playwright.demo.config.ts
+deploy/**/*.test.mjs
+deploy/migration-test-fixture.mjs
+deploy/northflank/test_*.py
+deploy/one-time/evaluation-outputs/test.sh
+scripts/*.test.mjs
+dev/**/*.test.mjs
+auth/*.test.mjs
 auth/better-auth/test-support.ts
 auth/better-auth/**/*.test.ts

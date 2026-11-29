@@ -2,7 +2,7 @@ import {
 	DEFAULT_PROJECTION_YEARS,
 	useRemoteProjection,
 } from "../state/useRemoteProjection.ts";
-import { Button } from "@/components/ui/button.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { FailureEvidence } from "./evidence/FailureEvidence.tsx";
 import { SafeSpendingEvidence } from "./evidence/SafeSpendingEvidence.tsx";
 
@@ -11,14 +11,12 @@ export type EvidenceTarget =
 	| { kind: "failure" }
 	| { kind: "safe-spending" };
 
+/** Projection-owned evidence content rendered inside the workspace dialog shell. */
 export function EvidenceDialog({
 	target,
-	onClose,
 }: {
 	target: Exclude<EvidenceTarget, { kind: "position" }>;
-	onClose: () => void;
 }) {
-	// The projection is shared; each target subscribes to the saved rows it uses.
 	const projectionQuery = useRemoteProjection({
 		years: DEFAULT_PROJECTION_YEARS,
 		ranges: false,
@@ -26,31 +24,26 @@ export function EvidenceDialog({
 	});
 	const projection =
 		projectionQuery.base instanceof Error ? null : projectionQuery.base;
-	const projectionLoading = projectionQuery.loading;
-	const projectionError = projectionQuery.baseError;
-	const retryProjection = projectionQuery.retryProjection;
-	switch (target.kind) {
-		case "failure":
-		case "safe-spending": {
-			if (!projection) {
-				if (projectionLoading) {
-					return <p role="status">Loading forecast…</p>;
-				}
-				return (
-					<p role="alert">
-						{projectionError ?? "Forecast unavailable."}{" "}
-						{retryProjection ? (
-							<Button variant="link" onClick={retryProjection}>
-								Retry forecast
-							</Button>
-						) : null}
-					</p>
-				);
-			}
-			if (target.kind === "failure") {
-				return <FailureEvidence projection={projection} onClose={onClose} />;
-			}
-			return <SafeSpendingEvidence projection={projection} onClose={onClose} />;
+	if (!projection) {
+		if (projectionQuery.loading) {
+			return (
+				<div aria-busy="true">
+					<p className="m-0 text-sm text-muted-foreground">Loading forecast…</p>
+				</div>
+			);
 		}
+		return (
+			<RetryAlert
+				icon
+				message={projectionQuery.baseError ?? "Forecast unavailable."}
+				retryLabel="Retry forecast"
+				onRetry={projectionQuery.retryProjection}
+			/>
+		);
 	}
+	return target.kind === "failure" ? (
+		<FailureEvidence projection={projection} />
+	) : (
+		<SafeSpendingEvidence projection={projection} />
+	);
 }

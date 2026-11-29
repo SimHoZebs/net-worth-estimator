@@ -1,31 +1,17 @@
+import type {
+	Group as GeneratedGroup,
+	GroupInvite as GeneratedGroupInvite,
+	GroupMember as GeneratedGroupMember,
+	GroupRole as GeneratedGroupRole,
+} from "@/api/generated/model/index.ts";
 import { waypointFetch } from "@/api/waypoint-fetch.ts";
 
-export type GroupRole = "owner" | "admin" | "member";
-
-export interface UserGroup {
-	id: string;
-	name: string;
-	role: GroupRole;
-	memberCount: number;
-	createdAt: number;
-}
-
-export interface GroupMember {
-	accountId: string;
-	role: GroupRole;
-	displayName: string;
-	joinedAt: number;
-}
-
-export interface GroupInvite {
-	id: string;
-	groupId: string;
-	expiresAt: number;
-	maxUses: number;
-	usedCount: number;
-	revokedAt?: number;
-	createdAt: number;
-}
+// DTOs come from the canonical OpenAPI catalog; only the request functions
+// below remain handwritten so scoped transport and error mapping stay intact.
+export type GroupRole = GeneratedGroupRole;
+export type UserGroup = GeneratedGroup;
+export type GroupMember = GeneratedGroupMember;
+export type GroupInvite = GeneratedGroupInvite;
 
 interface GroupsResponse {
 	data: { groups: UserGroup[] };

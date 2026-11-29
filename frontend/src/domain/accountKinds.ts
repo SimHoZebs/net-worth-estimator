@@ -1,12 +1,13 @@
+import { AccountKind as GeneratedAccountKind } from "../api/generated/model/index.ts";
 import type { AccountKind } from "../api/contracts.ts";
 
-/** Kind values an account may declare, in display order. */
+/** Kind values an account may declare, in generated contract order. */
 export const ACCOUNT_KINDS: readonly AccountKind[] = [
-	"cash",
-	"investment",
-	"property",
-	"credit_card",
-	"debt",
+	GeneratedAccountKind.cash,
+	GeneratedAccountKind.investment,
+	GeneratedAccountKind.property,
+	GeneratedAccountKind.credit_card,
+	GeneratedAccountKind.debt,
 ];
 
 /** Plain-language labels for the account kind picker. */

@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { AlertCircle } from "lucide-react";
 import { ApiError } from "../api/http.ts";
 import { AccountToggle } from "../components/AccountToggle.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -27,6 +26,7 @@ import {
 	revokeSharedTransaction,
 } from "../pages/sharingApi.ts";
 import type { SharingPolicyInput } from "../pages/sharingApi.ts";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 
 function todayDay(): string {
 	return new Date().toISOString().slice(0, 10);
@@ -34,29 +34,6 @@ function todayDay(): string {
 
 function serverMessage(cause: unknown, fallback: string): string {
 	return cause instanceof Error && cause.message ? cause.message : fallback;
-}
-
-function InlineError({
-	message,
-	action,
-	onAction,
-}: {
-	message: string | null;
-	action: string;
-	onAction: () => void;
-}) {
-	if (!message) return null;
-	return (
-		<Alert variant="destructive">
-			<AlertCircle size={16} aria-hidden="true" />
-			<AlertDescription>
-				{message}{" "}
-				<Button variant="link" onClick={onAction}>
-					{action}
-				</Button>
-			</AlertDescription>
-		</Alert>
-	);
 }
 
 /**
@@ -278,10 +255,10 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 
 	if (policyQuery.isError) {
 		return (
-			<InlineError
+			<RetryAlert
+				icon
 				message="Sharing could not be loaded."
-				action="Retry"
-				onAction={() => void policyQuery.refetch()}
+				onRetry={() => void policyQuery.refetch()}
 			/>
 		);
 	}

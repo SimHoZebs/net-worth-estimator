@@ -2,7 +2,7 @@
 id: 143
 title: Replace mirrored account-editor state callbacks with one detail-state contract
 scope: ui-ux
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Introduce one `AccountDetailEditorProps` contract with one controlled detail-sta
 Add ordinary and loan editor coverage for clean/dirty transitions, save failures, type switching, read-only accounts, delayed schedule loading, external form submission, and discard confirmation. Run `AccountDetailPage.test.tsx` and typecheck.
 
 References: `frontend/src/components/editors/AccountEditor.tsx:38-67,214-248`; `frontend/src/components/editors/OrdinaryAccountEditor.tsx:13-68`; `frontend/src/components/editors/LoanEditor.tsx:50-70,88-171`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

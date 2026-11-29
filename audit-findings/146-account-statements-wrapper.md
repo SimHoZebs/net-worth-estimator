@@ -2,7 +2,7 @@
 id: 146
 title: Fold AccountStatements into CardStatementsList
 scope: frontend-state
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Move `useCardStatements(accountId)` and `toDerivedCardStatement` into `CardState
 Run `CardStatementsList.test.tsx` and `AccountDetailPage.test.tsx`, including statements-tab loading, retry, empty, and populated states. Confirm loading cannot render as "No recorded statements."
 
 References: `frontend/src/components/activity/AccountStatements.tsx:9-21`; `frontend/src/components/activity/CardStatementsList.tsx:22-52`; `frontend/src/pages/accounts/AccountDetailPage.tsx:349-352`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

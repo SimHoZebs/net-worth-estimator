@@ -12,7 +12,7 @@ import {
 	type EvaluationTables,
 	type FinancialModel,
 	type FinancialModelResponse,
-	type ModelOverrides,
+	normalizeEvaluationResultTables,
 	type ProjectionResult,
 	type ProjectionRuntimeSettings,
 	type SafeSpendingSettings,
@@ -25,7 +25,6 @@ import type {
 	EvaluationTables as GeneratedEvaluationTables,
 	FinancialModel as GeneratedFinancialModel,
 	FinancialModelResponse as GeneratedFinancialModelResponse,
-	ModelOverrides as GeneratedModelOverrides,
 	PlannedPurchase as GeneratedPlannedPurchase,
 	ProjectionRequestBody,
 	ProjectionResult as GeneratedProjectionResult,
@@ -40,6 +39,67 @@ describe("backend API contracts", () => {
 	it("exposes finite account-bound sentinels for wire compatibility", () => {
 		expect(NO_FLOOR_SENTINEL).toBe(-10_000_000_000_000);
 		expect(NO_CEILING_SENTINEL).toBe(10_000_000_000_000);
+	});
+
+	it("normalizes evaluation envelopes from unknown server payloads", () => {
+		const tables = normalizeEvaluationResultTables({
+			financialIndependence: null,
+			netWorthThreshold: [
+				{
+					instanceId: "target",
+					name: "Target",
+					status: "satisfied",
+					deterministic: { value: 3 },
+					probabilistic: null,
+					diagnostics: [
+						{
+							code: "source",
+							severity: "warning",
+							message: "Missing source",
+							relatedAccountIds: null,
+							relatedTransactionIds: ["tx"],
+						},
+					],
+				},
+			],
+			accountBalance: [],
+			transactionFulfillment: [],
+			cycleFulfillment: null,
+		});
+		expect(tables).toEqual({
+			financialIndependence: [],
+			netWorthThreshold: [
+				{
+					instanceId: "target",
+					name: "Target",
+					status: "satisfied",
+					deterministic: { value: 3 },
+					probabilistic: null,
+					diagnostics: [
+						{
+							code: "source",
+							severity: "warning",
+							message: "Missing source",
+							date: undefined,
+							relatedAccountIds: undefined,
+							relatedTransactionIds: ["tx"],
+						},
+					],
+				},
+			],
+			accountBalance: [],
+			transactionFulfillment: [],
+		});
+		expect(() =>
+			normalizeEvaluationResultTables({
+				financialIndependence: [],
+				netWorthThreshold: [
+					{ instanceId: "missing-payload", name: "Missing", status: "warning" },
+				],
+				accountBalance: [],
+				transactionFulfillment: [],
+			}),
+		).toThrow("invalid evaluation result envelope");
 	});
 });
 
@@ -71,9 +131,6 @@ describe("generated payload key parity", () => {
 		expectTypeOf<keyof ProjectionResult>().toEqualTypeOf<
 			keyof GeneratedProjectionResult
 		>();
-		expectTypeOf<keyof ModelOverrides>().toEqualTypeOf<
-			keyof GeneratedModelOverrides
-		>();
 		expectTypeOf<keyof ProjectionRuntimeSettings>().toEqualTypeOf<
 			keyof GeneratedProjectionRuntimeSettings
 		>();
@@ -88,7 +145,7 @@ describe("generated payload key parity", () => {
 			keyof GeneratedFinancialModelResponse
 		>();
 		expectTypeOf<keyof DeterministicProjectionRequest>().toEqualTypeOf<
-			keyof ProjectionRequestBody
+			Exclude<keyof ProjectionRequestBody, "model" | "overrides">
 		>();
 	});
 });

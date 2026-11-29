@@ -14,10 +14,8 @@ import (
 // answers "what did the owner decide, and on what evidence". Training reads
 // only the journal after a quarantine, never the sidecar.
 //
-// Like transaction_categories, the table is additive and self-heals through
-// the ensure helpers below: fresh databases create it during setup, and
-// existing databases create it on first journal read or write. There is no
-// migration file. Deletes cascade exactly like the sidecar: removing a
+// Fresh databases create the table during setup, and existing databases must
+// already have it. Deletes cascade exactly like the sidecar: removing a
 // transaction or a user drops its journal rows, and rows are never updated
 // or deleted by normal paths.
 const categoryFeedbackDDL = `CREATE TABLE IF NOT EXISTS category_feedback (
@@ -34,46 +32,6 @@ const categoryFeedbackDDL = `CREATE TABLE IF NOT EXISTS category_feedback (
 )`
 
 const categoryFeedbackIndexDDL = `CREATE INDEX IF NOT EXISTS category_feedback_user_txn ON category_feedback(user_id, transaction_id, seq)`
-
-func categoryFeedbackSchemaReady(db queryer) (bool, error) {
-	var count int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE
-		(type = 'table' AND name = 'category_feedback') OR
-		(type = 'index' AND name = 'category_feedback_user_txn')`).Scan(&count); err != nil {
-		return false, err
-	}
-	return count == 2, nil
-}
-
-func ensureCategoryFeedbackSchema(tx *userTx) error {
-	ready, err := categoryFeedbackSchemaReady(tx.Tx)
-	if err != nil {
-		return err
-	}
-	if ready {
-		return nil
-	}
-	if _, err := tx.Exec(categoryFeedbackDDL); err != nil {
-		return err
-	}
-	_, err = tx.Exec(categoryFeedbackIndexDDL)
-	return err
-}
-
-func ensureCategoryFeedbackSchemaDB(db *userDB) error {
-	ready, err := categoryFeedbackSchemaReady(db.DB)
-	if err != nil {
-		return err
-	}
-	if ready {
-		return nil
-	}
-	if _, err := db.Exec(categoryFeedbackDDL); err != nil {
-		return err
-	}
-	_, err = db.Exec(categoryFeedbackIndexDDL)
-	return err
-}
 
 // formatCategoryFeedbackID renders a sequence as a fixed-width string ID so
 // lexicographic order matches sequence order. The journal source reuses
@@ -134,9 +92,6 @@ func (s *sqliteStore) ListCategoryFeedback(after string, limit int) ([]types.Cat
 	}
 	if limit > 1000 {
 		limit = 1000
-	}
-	if err := ensureCategoryFeedbackSchemaDB(s.db); err != nil {
-		return nil, fmt.Errorf("ensure category feedback: %w", err)
 	}
 	rows, err := s.db.Query(`SELECT seq, transaction_id, action, category, name, direction, facts_json, created_at
 		FROM category_feedback WHERE seq > ? AND user_id = :user_id ORDER BY seq LIMIT `+strconv.Itoa(limit), base)

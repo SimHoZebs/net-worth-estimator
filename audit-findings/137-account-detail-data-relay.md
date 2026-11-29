@@ -2,7 +2,7 @@
 id: 137
 title: Move account detail data fetching into the detail view
 scope: frontend-state
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Make `AccountDetailView` accept `accountId`, `onClose`, and `onEdit`, and let it
 Extend `AccountDetailPage.test.tsx` for cold routes, missing and archived IDs, account-to-account navigation with a dirty draft, all tabs, lazy forecast requests, deletion, and read-only workspaces. Confirm the view creates the saved-row observers and the route wrapper does not duplicate them.
 
 References: `frontend/src/pages/accounts/AccountDetailPage.tsx:74-90,461-504`; `frontend/src/routes/accounts/$accountId.tsx:8-10`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

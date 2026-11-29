@@ -2,7 +2,7 @@
 id: 158
 title: Keep flow date-window state in one controlled contract
 scope: ui-ux
-status: accepted
+status: implemented
 ---
 
 ## Background
@@ -18,3 +18,5 @@ Reuse `FlowWindow` for `FlowDateRangePicker` as `{ value, onApply }`. Give `Flow
 Run `FlowsPage.test.tsx`. Date changes must refetch and reset selection; account/movement changes must remain client-side and preserve window totals.
 
 References: `frontend/src/pages/flows/FlowsPage.tsx:99-103,196-208`; `frontend/src/pages/flows/FlowFilters.tsx:21-54`; `frontend/src/pages/flows/FlowDateRangePicker.tsx:56-64`; `frontend/src/domain/flowWindow.ts:10-13`.
+
+Implemented in commit `42fec382`; see [shared verification result](README.md#verification-of-findings-137-164).

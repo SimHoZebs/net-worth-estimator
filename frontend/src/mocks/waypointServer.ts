@@ -953,6 +953,12 @@ export function stubTestServer(
 				}
 			}, undefined);
 		}
+		if (path === "/v1/payment-terms" && method === "GET") {
+			return ok({
+				paymentTerms: structuredClone(current.paymentTerms ?? []),
+				revision: revisionValue,
+			});
+		}
 		if (path === "/v1/payment-terms" && method === "POST") {
 			const terms = structuredClone(body) as Record<string, unknown>;
 			return write(() => {

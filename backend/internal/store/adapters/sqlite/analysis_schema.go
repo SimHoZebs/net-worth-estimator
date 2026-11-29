@@ -50,9 +50,8 @@ var analysisSchema = []string{
 
 // analysisFactDirtyDDL is the durable dirty set for incremental payment
 // streams: one row per changed bank fact with the revision that changed it.
-// Tombstones have no foreign key so deletes survive the row delete. Fresh
-// databases get it from the shared schema; pre-existing databases gain it
-// on first incremental use, so no operator migration converts anything.
+// Tombstones have no foreign key so deletes survive the row delete. Setup
+// creates it for fresh databases and requires it for existing databases.
 const analysisFactDirtyDDL = `CREATE TABLE IF NOT EXISTS analysis_fact_dirty (
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	transaction_id TEXT NOT NULL,
@@ -63,8 +62,8 @@ const analysisFactDirtyDDL = `CREATE TABLE IF NOT EXISTS analysis_fact_dirty (
 
 // analysisPaymentStreamsDDL is the durable payment-stream cache: one row per
 // stream with opaque stats, member bank fact IDs, the consumed analysis
-// revision, and the identity version. Fresh databases get it from the shared
-// schema; pre-existing databases gain it on first incremental use.
+// revision, and the identity version. Setup creates it for fresh databases and
+// requires it for existing databases.
 const analysisPaymentStreamsDDL = `CREATE TABLE IF NOT EXISTS analysis_payment_streams (
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	stream_id TEXT NOT NULL,

@@ -59,7 +59,6 @@ export function thresholdEvaluation(
 	evaluation: EditableEvaluation,
 	envelope: EvaluationResultEnvelope | undefined,
 	current: number,
-	final: number,
 ): EvaluationResult {
 	const config = valueRecord(evaluation.config);
 	const { name, firstDate } = evaluatedEvaluation(evaluation, envelope);
@@ -74,7 +73,6 @@ export function thresholdEvaluation(
 		},
 		firstDate,
 		current,
-		final,
 	};
 }
 
@@ -99,7 +97,6 @@ export function balanceEvaluation(
 		},
 		firstDate,
 		current: summary?.startingBalance ?? 0,
-		final: summary?.endingBalance ?? 0,
 	};
 }
 

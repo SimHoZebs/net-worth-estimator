@@ -881,13 +881,7 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 	// the shared base path. Branch state only; never a fresh Prepare.
 
 	ValidateConfig: ValidateFIPlanConfig,
-	ParseConfig: func(config any) (any, error) {
-		parsed, err := ParseFIPlan(config)
-		if err != nil {
-			return nil, err
-		}
-		return parsed, nil
-	},
+	ParseConfig:    typedConfigParser(ParseFIPlan),
 
 	DescribeStochasticWork: func(ctx *EvaluationContext, config any) *EvaluationWorkloadPlan {
 		typed := config.(types.FIPlan)

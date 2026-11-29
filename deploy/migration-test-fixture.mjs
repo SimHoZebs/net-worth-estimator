@@ -21,6 +21,7 @@ const TOOLS = [
   ["upgrade-statement-closing-day", "./scripts/one-time/statement-closing-day"],
   ["upgrade-provisional-postings", "./scripts/one-time/provisional-postings"],
   ["repair-claimed-posted-time", "./scripts/one-time/repair-claimed-posted-time"],
+  ["projection-cache-flat", "./scripts/one-time/projection-cache-flat"],
 ];
 
 // setupdb embeds the shared backend schema, so the cache key covers every Go

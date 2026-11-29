@@ -72,11 +72,11 @@ Loading per harness:
   suite seeds `INTEGRATION_PACK` automatically when set. Harness-specific
   seeds are read through the pack accessors (`BankFeeds`, `LedgerExpected`,
   `SyncState`, `SharingScript`, `InviteScript`).
-- Browser harness (observed regression specs only):
+- Browser harness (current 19 observed regression specs):
   `INTEGRATION_PACK=<pack>` in the environment. The
   fixtureapi harness applies the pack's model and settings seeds on its own isolated ports and throwaway database; the
   Playwright config forwards the variable explicitly. Empty keeps the default
-  fixture. A re-added regression spec would run against this harness.
+  fixture. New specs run against this harness only for observed regressions.
 - Manual demo: `scripts/dev demo --pack safe-spending` starts the same
   fixture API and Vite on isolated ports, sets the browser clock to the pack's
   anchor date, and opens a headed browser. `safe-spending-shortfall` shows the
@@ -135,7 +135,7 @@ throwaway databases, never reused across runs.
 Isolation: the Go leg uses throwaway SQLite files and httptest HTTP only —
 no servers, no fixed ports, no canonical stack, no tailnet or issuer
 changes. The `--browser` leg runs observed regression specs per pack (or
-reports an empty baseline if none exist). Use `--specs=` to select a spec;
+runs the current observed regression specs). Use `--specs=` to select a spec;
 duo/full/group journeys run in the Go suite.
 
 ## Known findings (not failures)

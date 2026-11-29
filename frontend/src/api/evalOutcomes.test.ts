@@ -32,11 +32,10 @@ describe("eval outcome renderers", () => {
 			enabled: true,
 			config: { target: 500 },
 		};
-		expect(thresholdEvaluation(evaluation, envelope(), 60, 160)).toMatchObject({
+		expect(thresholdEvaluation(evaluation, envelope(), 60)).toMatchObject({
 			evaluation: { id: "t", kind: "net-worth", target: 500, accountId: null },
 			firstDate: null,
 			current: 60,
-			final: 160,
 		});
 		const balances = new Map([
 			["cash", { startingBalance: 100, endingBalance: 200 }],
@@ -50,7 +49,6 @@ describe("eval outcome renderers", () => {
 		).toMatchObject({
 			evaluation: { kind: "reserve", accountId: "cash" },
 			current: 100,
-			final: 200,
 		});
 	});
 

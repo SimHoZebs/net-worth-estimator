@@ -172,9 +172,8 @@ sidecar write back, so the two never diverge. The row records `action`
 (`assign` or `clear`), the assigned key (for a clear, the removed key, or
 null when the clear removed nothing), plus a snapshot of the bank row at
 review time (`name`, `direction`, `facts_json`) and `created_at` unix
-seconds. The table is additive and self-heals like `transaction_categories`:
-fresh databases create it during setup, and existing databases gain it through
-the first journal read or write, with no migration file.
+seconds. Setup creates the table for fresh databases and requires its current
+shape for existing databases; runtime reads never repair it.
 Deletes cascade exactly like the sidecar: removing a transaction or a user drops its
 journal rows. Normal paths never update or delete journal rows. Bank and
 inferred writes are not journaled; only owner choices train.

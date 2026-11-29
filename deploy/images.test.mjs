@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 const workflow = readFileSync(new URL("../.github/workflows/images.yml", import.meta.url), "utf8");
@@ -22,6 +25,12 @@ function reusePaths(component) {
   const match = workflow.match(new RegExp(`${component}\\)[\\s\\S]*?paths=\\(([^)]+)\\)`));
   assert.ok(match, `workflow must list reuse paths for ${component}`);
   return match[1].trim().split(/\s+/);
+}
+
+function reuseExclusions() {
+  const match = workflow.match(/test_only=\(([\s\S]*?)\n\s*\)/);
+  assert.ok(match, "workflow must list test-only reuse exclusions");
+  return match[1].trim().split(/\s+/).map((path) => path.replace(/^':\(exclude\)|'$/g, ""));
 }
 
 function contextCopySources(dockerfile, target = "") {
@@ -80,12 +89,20 @@ function contextCopySources(dockerfile, target = "") {
 }
 
 function covers(path, roots) {
-  return roots.some(
-    (root) => path === root || path.startsWith(root.endsWith("/") ? root : `${root}/`),
-  );
+  return roots.some((root) => {
+    if (!root.includes("*")) return path === root || path.startsWith(root.endsWith("/") ? root : `${root}/`);
+    const pattern = root
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*\*\//g, "\u0000")
+      .replace(/\*\*$/g, "\u0000")
+      .replace(/\*/g, "[^/]*")
+      .replace(/\u0000/g, ".*");
+    return new RegExp(`^${pattern}$`).test(path);
+  });
 }
 
-const changesInput = (roots, changed) => changed.some((path) => covers(path, roots));
+const changesInput = (roots, changed, excluded = []) =>
+  changed.some((path) => covers(path, roots) && !covers(path, excluded));
 
 test("publishes commit-addressed images only after a green main Tests run", () => {
   assert.match(workflow, /workflows: \["Tests"\]/);
@@ -104,7 +121,8 @@ test("publishes commit-addressed images only after a green main Tests run", () =
   }
 });
 
-test("build exclusions and Dockerfile inputs invalidate every image while unrelated Markdown can reuse", () => {
+test("build exclusions and Dockerfile inputs invalidate every image while test-only changes reuse", () => {
+  const exclusions = reuseExclusions();
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /docker buildx imagetools inspect/);
   assert.match(workflow, /git diff --name-only/);
@@ -128,11 +146,14 @@ test("build exclusions and Dockerfile inputs invalidate every image while unrela
       changesInput(paths, [".dockerignore"]),
       `${component} must rebuild for .dockerignore`,
     );
-    assert.equal(
-      changesInput(paths, ["README.md"]),
-      false,
-      `${component} must reuse for unrelated Markdown`,
-    );
+    assert.equal(changesInput(paths, ["README.md"]), false, `${component} must reuse for unrelated Markdown`);
+    const testOnly = {
+      backend: ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/account-displays/test_upgrade.py", "deploy/migrations.test.mjs", "deploy/one-time/evaluation-outputs/test.sh"],
+      frontend: ["frontend/src/domain/model.test.ts", "frontend/src/components/Editor.test.tsx", "frontend/tests/integration/selectLabels.spec.ts", "frontend/scripts/lint-design-system.test.ts", "frontend/playwright.config.ts"],
+      "backend-northflank": ["backend/internal/domain/model_test.go", "deploy/northflank/test_runtime.py", "deploy/northflank/container.test.mjs"],
+      auth: ["auth/better-auth/src/server.test.ts", "auth/better-auth/test-support.ts"],
+    }[component];
+    for (const path of testOnly) assert.equal(changesInput(paths, [path], exclusions), false, `${component} must reuse for test-only ${path}`);
 
     for (const source of contextCopySources(dockerfile, imageTargets[component])) {
       assert.ok(
@@ -146,6 +167,11 @@ test("build exclusions and Dockerfile inputs invalidate every image while unrela
     }
   }
 
+  for (const component of ["backend", "backend-northflank"]) {
+    assert.equal(changesInput(reusePaths(component), ["backend/internal/receipts/adapters/mock/testdata/market.json"], exclusions), true, `${component} must rebuild for runtime go:embed fixture`);
+  }
+  for (const component of ["frontend", "auth"]) assert.equal(changesInput(reusePaths(component), [".bun-version"], exclusions), true, `${component} must rebuild when Bun changes`);
+
   // Shared frontend recipes are copied individually so each file invalidates
   // identity reuse without pulling the whole frontend workspace into its inputs.
   const authPaths = reusePaths("auth");
@@ -157,6 +183,28 @@ test("build exclusions and Dockerfile inputs invalidate every image while unrela
       `shared component source must invalidate auth reuse explicitly: ${source}`,
     );
   }
+});
+
+test("Docker contexts exclude tests while retaining runtime embedded fixtures", () => {
+  const directory = mkdtempSync(join(tmpdir(), "waypoint-dockerignore-"));
+  try {
+    assert.equal(spawnSync("git", ["init", "--quiet", directory], { encoding: "utf8" }).status, 0);
+    writeFileSync(join(directory, ".gitignore"), readFileSync(new URL("../.dockerignore", import.meta.url)));
+    const included = ["backend/cmd/server/main.go", "backend/internal/receipts/adapters/mock/testdata/market.json", "backend/internal/receipts/adapters/mock/testdata/market.png", "backend/internal/simplefin/profiles.json", "backend/internal/businesslogos/logos/example.svg", "frontend/src/main.tsx"];
+    const excluded = ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/account-displays/test_upgrade.py", "frontend/tests/integration/selectLabels.spec.ts", "frontend/src/domain/model.test.ts", "frontend/scripts/lint-design-system.test.ts", "deploy/migrations.test.mjs", "deploy/northflank/test_runtime.py", "deploy/one-time/evaluation-outputs/test.sh"];
+    const result = spawnSync("git", ["-C", directory, "check-ignore", "--no-index", "--stdin"], { input: [...included, ...excluded].join("\n") + "\n", encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stdout.trim().split("\n"), excluded);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("frontend Docker pins the repository Bun version and checks production sources only", () => {
+  const pinned = readFileSync(new URL("../.bun-version", import.meta.url), "utf8").trim();
+  assert.match(dockerfiles.frontend, new RegExp(`ARG BUN_VERSION=${pinned.replaceAll(".", "\\.")}`));
+  assert.match(dockerfiles.frontend, /FROM oven\/bun:\$\{BUN_VERSION\}-alpine AS bun/);
+  assert.match(dockerfiles.frontend, /COPY --from=bun \/usr\/local\/bin\/bun \/usr\/local\/bin\/bun/);
+  assert.match(dockerfiles.frontend, /\(cd frontend && bun check\)/);
+  assert.doesNotMatch(dockerfiles.frontend, /bun --filter \.\/frontend typecheck/);
 });
 
 test("publishes all four images and a production-only Bun identity runtime", () => {
@@ -193,11 +241,13 @@ test("Northflank co-location is an explicit image target, not the default backen
     "utf8",
   );
   assert.match(backend, /FROM python:3\.12-slim AS northflank/);
+  assert.doesNotMatch(backend, /8766\/health/);
   assert.match(backend, /FROM standalone AS default\s*$/);
   assert.match(backend, /COPY --from=standalone[^\n]*\/app\/repair-claimed-posted-time/);
+  assert.match(backend, /COPY --from=standalone[^\n]*\/app\/projection-cache-flat/);
   assert.match(workflow, /image: backend-northflank[\s\S]*?target: northflank/);
   const paths = reusePaths("backend-northflank");
   assert.ok(paths.includes("ml"));
-  assert.ok(paths.includes("deploy/northflank"));
+  assert.ok(paths.includes("deploy/northflank/runtime.py"));
   assert.match(release, /repository\}-backend-northflank:sha-/);
 });

@@ -138,9 +138,7 @@ export function ReceiptPanel({
 						}
 						onRetry={() => void collection.refetch()}
 						retryLabel="Retry receipts"
-						retryClassName="mt-2 px-0 py-0.5 text-xs font-semibold"
-						descriptionClassName="min-w-0 break-words"
-						separateRetry={false}
+						retryClassName="px-0 py-0.5 text-xs font-semibold"
 					/>
 				)}
 				{receipts.length > 0 && (
