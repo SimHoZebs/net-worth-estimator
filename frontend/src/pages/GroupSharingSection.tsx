@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { getUserScope } from "../auth/resourceScope.ts";
 import { ApiError } from "../api/http.ts";
 import { AccountToggle } from "../components/AccountToggle.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -15,7 +16,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { notifyError, notifySuccess } from "../state/notifications.ts";
 import { useSavedAccounts } from "../state/savedState.ts";
 import {
-	refreshSharingViewsFor,
+	refreshSharingViews,
 	useSetSharingPolicy,
 	useSharingGrants,
 	useSharingPolicy,
@@ -227,7 +228,7 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 					throw cause;
 				}
 			}
-			void refreshSharingViewsFor(groupId);
+			void refreshSharingViews(getUserScope(), groupId);
 			setAccountIds(null);
 			setStartDate(null);
 			setEndDate(null);
@@ -237,7 +238,7 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 		} catch (cause) {
 			// Refresh every sharing view so the visible state matches the
 			// server and a retry re-reads from live rows, never a stale list.
-			void refreshSharingViewsFor(groupId);
+			void refreshSharingViews(getUserScope(), groupId);
 			const message = serverMessage(cause, "Sharing could not be stopped.");
 			notifyError("groups", message);
 		} finally {

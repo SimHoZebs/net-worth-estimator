@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { LogOut } from "lucide-react";
 import {
 	dismissKey,
@@ -18,11 +18,11 @@ import {
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { redirectToSignIn } from "./navigation.ts";
-import { useSession } from "./sessionContext.ts";
+import { SessionContext } from "./sessionContext.ts";
 import { useUserResources } from "./userApi.ts";
 
 export function AccountPage() {
-	const account = useSession();
+	const account = useContext(SessionContext);
 	const session = account?.session ?? null;
 	const logout = account?.logout ?? (async () => {});
 	const logoutPending = account?.logoutPending ?? false;

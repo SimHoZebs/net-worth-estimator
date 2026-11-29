@@ -167,7 +167,7 @@ func (s *sqliteStore) UpdateTransaction(transaction types.Transaction) (types.Tr
 	}
 	// Updates dirty from projection start: an edit can re-date the row in
 	// either direction, and only a stored read would reveal the old date.
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Transaction{}, err
 	}
 	return transaction, nil
@@ -209,7 +209,7 @@ func (s *sqliteStore) DeleteTransaction(id string) error {
 	if err != nil {
 		return err
 	}
-	return s.markDirtyStart()
+	return s.markDirty()
 }
 
 func (s *sqliteStore) MoveTransaction(id, beforeID string) error {
@@ -218,5 +218,5 @@ func (s *sqliteStore) MoveTransaction(id, beforeID string) error {
 	}); err != nil {
 		return err
 	}
-	return s.markDirtyStart()
+	return s.markDirty()
 }

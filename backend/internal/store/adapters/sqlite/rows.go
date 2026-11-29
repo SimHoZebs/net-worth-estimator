@@ -358,7 +358,7 @@ func (s *sqliteStore) UpdateAccount(account types.Account) (types.Account, error
 	}); err != nil {
 		return types.Account{}, err
 	}
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Account{}, err
 	}
 	if account.Display == nil {
@@ -400,7 +400,7 @@ func (s *sqliteStore) UpdateAccountWithBalance(account types.Account, balance *f
 	}); err != nil {
 		return types.Account{}, err
 	}
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Account{}, err
 	}
 	if account.Display == nil {
@@ -465,7 +465,7 @@ func (s *sqliteStore) UpdateSchedule(rule types.Schedule) (types.Schedule, error
 	if err != nil {
 		return types.Schedule{}, err
 	}
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Schedule{}, err
 	}
 	return rule, nil
@@ -479,7 +479,7 @@ func (s *sqliteStore) DeleteSchedule(id string) error {
 	if err != nil {
 		return err
 	}
-	return s.markDirtyStart()
+	return s.markDirty()
 }
 
 // MoveSchedule positions one rule before another (or appends).
@@ -489,7 +489,7 @@ func (s *sqliteStore) MoveSchedule(id, beforeID string) error {
 	}); err != nil {
 		return err
 	}
-	return s.markDirtyStart()
+	return s.markDirty()
 }
 
 // SaveCheckpoint upserts one owner checkpoint by account/instant. An owner
@@ -729,7 +729,7 @@ func (s *sqliteStore) SavePaymentTerms(terms types.PaymentTerms) (types.PaymentT
 	if err != nil {
 		return types.PaymentTerms{}, err
 	}
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.PaymentTerms{}, err
 	}
 	return terms, nil
@@ -754,7 +754,7 @@ func (s *sqliteStore) DeletePaymentTerms(accountID string) error {
 	if err != nil {
 		return err
 	}
-	return s.markDirtyStart()
+	return s.markDirty()
 }
 
 // ListAccountLinks returns all bridge-to-model bindings.

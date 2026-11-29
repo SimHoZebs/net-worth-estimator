@@ -88,27 +88,30 @@ func TestEvaluateAccountBalanceEmptyPath(t *testing.T) {
 	}
 }
 
-func TestValidateAccountBalanceConfig(t *testing.T) {
+func TestParseAccountBalanceConfigDiagnostics(t *testing.T) {
 	cases := []struct {
 		name    string
 		config  any
-		wantErr bool
+		wantErr string
 	}{
-		{"valid", map[string]any{"accountId": "checking", "target": 30000.0}, false},
-		{"missing account", map[string]any{"target": 30000.0}, true},
-		{"empty account", map[string]any{"accountId": "", "target": 30000.0}, true},
-		{"missing target", map[string]any{"accountId": "checking"}, true},
-		{"non-numeric target", map[string]any{"accountId": "checking", "target": "30000"}, true},
-		{"not an object", "checking", true},
+		{"valid", map[string]any{"accountId": "checking", "target": 30000.0}, ""},
+		{"missing account", map[string]any{"target": 30000.0}, "Account balance evaluation must name an account."},
+		{"empty account", map[string]any{"accountId": "", "target": 30000.0}, "Account balance evaluation must name an account."},
+		{"missing target", map[string]any{"accountId": "checking"}, "Account balance target must be a finite number."},
+		{"non-numeric target", map[string]any{"accountId": "checking", "target": "30000"}, "Account balance target must be a finite number."},
+		{"not an object", "checking", "Account balance target must be an object."},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			err := ValidateAccountBalanceConfig(testCase.config)
-			if testCase.wantErr && err == nil {
-				t.Fatalf("expected an error, got nil")
+			_, err := ParseAccountBalanceConfig(testCase.config)
+			if testCase.wantErr == "" {
+				if err != nil {
+					t.Fatalf("expected no error, got %v", err)
+				}
+				return
 			}
-			if !testCase.wantErr && err != nil {
-				t.Fatalf("expected no error, got %v", err)
+			if err == nil || err.Error() != testCase.wantErr {
+				t.Fatalf("error = %v, want %q", err, testCase.wantErr)
 			}
 		})
 	}

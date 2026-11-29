@@ -16,10 +16,6 @@ type evaluationOutput struct {
 	Body writeResult[store.EvaluationUpdate] `json:"body"`
 }
 
-func evalSlice(model *types.FinancialModel, evalType string) *[]types.EvaluationInstance[types.JsonValue] {
-	return model.Evaluations.ByType(evalType)
-}
-
 func evalToInstance(item store.EvaluationUpdate) types.EvaluationInstance[types.JsonValue] {
 	return types.EvaluationInstance[types.JsonValue]{InstanceID: item.InstanceID, Name: item.Name, Enabled: item.Enabled, Config: types.JsonValue(item.Config)}
 }
@@ -31,7 +27,7 @@ func instanceIDOf(instance types.EvaluationInstance[types.JsonValue]) string {
 func (s *handler) createEvaluation(_ context.Context, input *evaluationInput) (*evaluationOutput, error) {
 	item := input.Body
 	row, issues, saved, revision, err := runRowWrite(s, func(model *types.FinancialModel) {
-		if slice := evalSlice(model, item.Type); slice != nil {
+		if slice := model.Evaluations.ByType(item.Type); slice != nil {
 			*slice = replaceByID(*slice, item.InstanceID, instanceIDOf, evalToInstance(item))
 		}
 	}, func() (store.EvaluationUpdate, error) {
@@ -54,11 +50,11 @@ func (s *handler) updateEvaluation(_ context.Context, input *struct {
 		// everywhere first, then insert into the target table. The store
 		// does the same atomically and keeps the pin.
 		for _, evalType := range types.EvaluationTypeOrder {
-			if slice := evalSlice(model, evalType); slice != nil {
+			if slice := model.Evaluations.ByType(evalType); slice != nil {
 				*slice = removeByID(*slice, item.InstanceID, instanceIDOf)
 			}
 		}
-		if slice := evalSlice(model, item.Type); slice != nil {
+		if slice := model.Evaluations.ByType(item.Type); slice != nil {
 			*slice = replaceByID(*slice, item.InstanceID, instanceIDOf, evalToInstance(item))
 		}
 	}, func() (store.EvaluationUpdate, error) {
@@ -76,7 +72,7 @@ func (s *handler) deleteEvaluation(_ context.Context, input *struct {
 	instanceID := input.InstanceID
 	_, _, _, revision, err := runRowWrite(s, func(model *types.FinancialModel) {
 		for _, evalType := range types.EvaluationTypeOrder {
-			if slice := evalSlice(model, evalType); slice != nil {
+			if slice := model.Evaluations.ByType(evalType); slice != nil {
 				*slice = removeByID(*slice, instanceID, instanceIDOf)
 			}
 		}

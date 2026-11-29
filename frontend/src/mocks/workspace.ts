@@ -19,16 +19,6 @@ export function setServerStatusFixture(status: ServerStatus) {
 	serverQueryClient().setQueryData(userResourceKey("status"), status);
 }
 
-/**
- * Row caches for the delete-guard. Production reads row queries instead of
- * the model document; this primes the four caches the guard needs.
- */
-export function setServerModelOnly(
-	data: FinancialModelFixture = financialModelFixture,
-) {
-	setServerModelFixture(data);
-}
-
 export interface ServerModelFixtureOverrides {
 	revision?: string;
 	model?: FinancialModel | null;

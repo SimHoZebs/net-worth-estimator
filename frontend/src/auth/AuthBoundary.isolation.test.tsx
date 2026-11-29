@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useQuery } from "@tanstack/react-query";
-import { StrictMode } from "react";
+import { StrictMode, useContext } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	deterministicQueryKey,
@@ -17,7 +17,7 @@ import { setServerRevisionFixture } from "@/mocks/workspace.ts";
 import { getUserScope, suspendUserScope } from "@/auth/resourceScope.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import { ok } from "@/mocks/fetch.ts";
-import { useSession } from "@/auth/sessionContext.ts";
+import { SessionContext } from "@/auth/sessionContext.ts";
 import { clearPersistedMemory } from "@/state/persisted.ts";
 import {
 	defaultSafeSpendingSettings,
@@ -86,7 +86,7 @@ function route(input: RequestInfo | URL, init?: RequestInit) {
 }
 
 function WorkspaceProbe() {
-	const account = useSession();
+	const account = useContext(SessionContext);
 	const scope = useUserScope();
 	const revision = useQuery(
 		{ ...balancesOptions(scope), enabled: false },
@@ -100,7 +100,7 @@ function WorkspaceProbe() {
 }
 
 function StatusProbe() {
-	const account = useSession();
+	const account = useContext(SessionContext);
 	return (
 		<p data-testid="session-status">
 			{`${account?.phase ?? "none"}:${account?.error ?? ""}`}

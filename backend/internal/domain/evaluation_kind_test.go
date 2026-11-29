@@ -80,8 +80,7 @@ func TestReaderEvaluationCannotResimulate(t *testing.T) {
 		Type: "test-resimulate",
 		Name: "test resimulate",
 		// Reader subtype: resimulation is refused by the guard.
-		ValidateConfig: func(any) error { return nil },
-		ParseConfig:    func(config any) (any, error) { return config, nil },
+		ParseConfig: func(config any) (any, error) { return config, nil },
 		EvaluatePath: func(ctx *EvaluationContext, _ any) (PathResult, error) {
 			if _, err := Simulate(types.SimulationRequest{}); err != nil {
 				return nil, err
@@ -264,10 +263,9 @@ func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
 	unblock := func() { once.Do(func() { close(release) }) }
 	defer unblock()
 	blockingReader := &Evaluator{
-		Type:           "test-blocking-reader",
-		Name:           "test blocking reader",
-		ValidateConfig: func(any) error { return nil },
-		ParseConfig:    func(config any) (any, error) { return config, nil },
+		Type:        "test-blocking-reader",
+		Name:        "test blocking reader",
+		ParseConfig: func(config any) (any, error) { return config, nil },
 		EvaluatePath: func(ctx *EvaluationContext, _ any) (PathResult, error) {
 			close(entered)
 			<-release
@@ -291,10 +289,9 @@ func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
 	}()
 	<-entered
 	simulator := &Evaluator{Simulator: true,
-		Type:           "test-concurrent-simulator",
-		Name:           "test concurrent simulator",
-		ValidateConfig: func(any) error { return nil },
-		ParseConfig:    func(config any) (any, error) { return config, nil },
+		Type:        "test-concurrent-simulator",
+		Name:        "test concurrent simulator",
+		ParseConfig: func(config any) (any, error) { return config, nil },
 		EvaluatePath: func(ctx *EvaluationContext, _ any) (PathResult, error) {
 			if err := requireResimulationAllowed("simulatePurchases"); err != nil {
 				return nil, err

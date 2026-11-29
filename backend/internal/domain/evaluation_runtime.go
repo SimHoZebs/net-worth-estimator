@@ -101,8 +101,7 @@ type Evaluator struct {
 	Name      string
 	Simulator bool
 
-	ValidateConfig func(config any) error
-	ParseConfig    func(config any) (any, error)
+	ParseConfig func(config any) (any, error)
 
 	EvaluatePath func(ctx *EvaluationContext, config any) (PathResult, error)
 	Status       func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus
@@ -132,6 +131,17 @@ func typedConfigParser[T any](parse func(any) (T, error)) func(any) (any, error)
 // Base returns the definition itself; model validation calls through this
 // seam so it never needs to know the concrete registration shape.
 func (e *Evaluator) Base() *Evaluator { return e }
+
+// ValidateConfig validates a raw config through the evaluator's single parse
+// hook. Model validation and runtime parsing therefore share one authority and
+// one set of diagnostics; the parsed value is discarded here.
+func (e *Evaluator) ValidateConfig(config any) error {
+	if e == nil || e.ParseConfig == nil {
+		return nil
+	}
+	_, err := e.ParseConfig(config)
+	return err
+}
 
 // IsSimulator reports whether this definition may run simulations.
 func (e *Evaluator) IsSimulator() bool { return e != nil && e.Simulator }

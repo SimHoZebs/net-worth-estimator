@@ -662,14 +662,12 @@ func ValidateAmountDescriptor(amount types.TransactionAmountResolution, referenc
 	sort.Strings(names)
 	for _, name := range names {
 		binding := amount.Inputs[name]
+		// The binding's own validator is the literal-shape authority: a
+		// literal that reaches here already carries a finite float64 value.
 		if err := binding.Validate(); err != nil {
 			return nil, amtErrf("Invalid amount input '%s': %v", name, err)
 		}
 		if binding.Source == "literal" {
-			value, ok := binding.Value.(float64)
-			if !ok || math.IsNaN(value) || math.IsInf(value, 0) {
-				return nil, amtErrf("Literal amount input '%s' must be a finite number.", name)
-			}
 			continue
 		}
 		provider, ok := LookupAmountProvider(binding.Provider)

@@ -13,10 +13,6 @@ func (s *sqliteStore) markDirty(_ ...int64) error {
 	return err
 }
 
-func (s *sqliteStore) markDirtyStart() error {
-	return s.markDirty()
-}
-
 // dirtyDay maps a YYYY-MM-DD date to its UTC midnight instant, or zero.
 func dirtyDay(day string) int64 {
 	if day == "" {

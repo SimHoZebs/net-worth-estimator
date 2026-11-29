@@ -119,7 +119,7 @@ func (s *sqliteStore) SupersedeAccount(manualID, syncedID, bridgeID string) (sto
 	if err != nil {
 		return store.AccountSupersedeResult{}, err
 	}
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return result, err
 	}
 	return result, nil
@@ -290,7 +290,7 @@ func deleteCheckpointsTx(tx *userTx, accountIDs []string) error {
 	if len(accountIDs) == 0 {
 		return nil
 	}
-	placeholders, args := sliceIDArgs(accountIDs)
+	placeholders, args := sqlArgs(accountIDs)
 	if _, err := tx.Exec(`DELETE FROM checkpoint_available_balances WHERE model_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...); err != nil {
 		return fmt.Errorf("delete available balances for %v: %w", accountIDs, err)
 	}

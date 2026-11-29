@@ -535,24 +535,14 @@ function generatedStringObject(
 	return value;
 }
 
-function toGeneratedAmountInputBinding(
-	binding: AmountInputBinding,
-): GeneratedAmountInputBinding {
-	if (binding.source === "literal")
-		return { source: "literal", value: binding.value };
-	return {
-		source: "provider",
-		provider: binding.provider,
-		arguments: binding.arguments,
-	};
-}
-
 function toGeneratedResolutionInputs(
 	inputs: Record<string, AmountInputBinding> | null | undefined,
 ): GeneratedTransactionAmountResolutionInputs {
+	// AmountInputBinding is the generated union itself, so each binding already
+	// has the exact wire shape; copying it again would only restate that union.
 	const result: GeneratedTransactionAmountResolutionInputs = {};
 	for (const [name, binding] of Object.entries(inputs ?? {}))
-		result[name] = toGeneratedAmountInputBinding(binding);
+		result[name] = binding;
 	return result;
 }
 

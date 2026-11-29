@@ -1,10 +1,31 @@
 package domain
 
 import (
+	"math"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
+
+// The binding's own validator is the only literal-shape authority. Descriptor
+// validation and resolution must surface that exact diagnostic rather than a
+// second hand-written finite-number check.
+func TestAmountBindingDiagnosticIsSharedByDescriptorAndResolution(t *testing.T) {
+	amount := types.TransactionAmountResolution{
+		Resolver: "expression",
+		Config:   map[string]types.JsonValue{"expression": "x"},
+		Inputs: map[string]types.AmountInputBinding{
+			"x": {Source: "literal", Value: math.NaN()},
+		},
+	}
+	const want = "Invalid amount input 'x': literal amount input must be a finite number"
+	if _, err := ValidateAmountDescriptor(amount, nil); err == nil || err.Error() != want {
+		t.Fatalf("validate = %v, want %q", err, want)
+	}
+	if _, err := ResolveTransactionAmountDescriptor(amount, &AmountProviderContext{}); err == nil || err.Error() != want {
+		t.Fatalf("resolve = %v, want %q", err, want)
+	}
+}
 
 // Plugins extend amounts without touching Validate/Resolve: a resolver plus
 // a provider registered here resolve through the generic path.

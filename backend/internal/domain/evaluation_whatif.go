@@ -15,53 +15,48 @@ var whatIfAllowedKeys = map[string]bool{
 	"disabledAccountIds": true, "disabledTransactionIds": true, "disabledScheduleIds": true,
 }
 
-func validateWhatIfConfig(config any) error {
+// parseWhatIfConfig validates the override shape and decodes it in one pass.
+// Model validation and the evaluation runtime both call this one parser.
+func parseWhatIfConfig(config any) (any, error) {
 	object, ok := config.(map[string]any)
 	if !ok {
-		return fmt.Errorf("What-if config must be an object.")
+		return nil, fmt.Errorf("What-if config must be an object.")
 	}
 	for key, value := range object {
 		if !whatIfAllowedKeys[key] {
-			return fmt.Errorf("What-if field %q is not supported.", key)
+			return nil, fmt.Errorf("What-if field %q is not supported.", key)
 		}
 		if value == nil {
 			continue
 		}
 		list, ok := value.([]any)
 		if !ok {
-			return fmt.Errorf("What-if field %q must be an array.", key)
+			return nil, fmt.Errorf("What-if field %q must be an array.", key)
 		}
 		switch key {
 		case "disabledAccountIds", "disabledTransactionIds", "disabledScheduleIds":
 			for _, item := range list {
 				s, ok := item.(string)
 				if !ok || s == "" {
-					return fmt.Errorf("What-if field %q must be an array of non-empty IDs.", key)
+					return nil, fmt.Errorf("What-if field %q must be an array of non-empty IDs.", key)
 				}
 			}
 		case "addedAccounts", "addedTransactions", "addedSchedules":
 			for _, item := range list {
 				object, ok := item.(map[string]any)
 				if !ok {
-					return fmt.Errorf("What-if field %q must be an array of objects.", key)
+					return nil, fmt.Errorf("What-if field %q must be an array of objects.", key)
 				}
 				id, ok := object["id"]
 				if !ok {
-					return fmt.Errorf("What-if field %q items must include an id.", key)
+					return nil, fmt.Errorf("What-if field %q items must include an id.", key)
 				}
 				idString, ok := id.(string)
 				if !ok || idString == "" {
-					return fmt.Errorf("What-if field %q items must include a non-empty id.", key)
+					return nil, fmt.Errorf("What-if field %q items must include a non-empty id.", key)
 				}
 			}
 		}
-	}
-	return nil
-}
-
-func parseWhatIfConfig(config any) (any, error) {
-	if err := validateWhatIfConfig(config); err != nil {
-		return nil, err
 	}
 	raw, err := json.Marshal(config)
 	if err != nil {
@@ -188,7 +183,6 @@ func whatIfStatus(deterministic PathResult, probabilistic types.JsonValue) types
 var whatIfDefinition = &Evaluator{Simulator: true,
 	Type:              types.EvaluationTypeWhatIf,
 	Name:              "What-if",
-	ValidateConfig:    validateWhatIfConfig,
 	ParseConfig:       parseWhatIfConfig,
 	EvaluatePath:      evaluateWhatIf,
 	CreateAccumulator: createWhatIfAccumulator,

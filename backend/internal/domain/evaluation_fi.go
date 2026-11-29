@@ -880,8 +880,7 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 	// Simulator: FI applies continuing transactions in branch transitions against
 	// the shared base path. Branch state only; never a fresh Prepare.
 
-	ValidateConfig: ValidateFIPlanConfig,
-	ParseConfig:    typedConfigParser(ParseFIPlan),
+	ParseConfig: typedConfigParser(ParseFIPlan),
 
 	DescribeStochasticWork: func(ctx *EvaluationContext, config any) *EvaluationWorkloadPlan {
 		typed := config.(types.FIPlan)

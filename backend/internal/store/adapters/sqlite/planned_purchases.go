@@ -92,7 +92,7 @@ func (s *sqliteStore) UpdatePlannedPurchase(p types.PlannedPurchase) (types.Plan
 	if err != nil {
 		return types.PlannedPurchase{}, err
 	}
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.PlannedPurchase{}, err
 	}
 	return p, err
@@ -116,7 +116,7 @@ func (s *sqliteStore) DeletePlannedPurchase(id string) error {
 	if err != nil {
 		return err
 	}
-	return s.markDirtyStart()
+	return s.markDirty()
 }
 
 // Purchases order by priority, then position. A move normalizes both so equal
@@ -163,5 +163,5 @@ func (s *sqliteStore) MovePlannedPurchase(id, beforeID string) error {
 	if err != nil {
 		return err
 	}
-	return s.markDirtyStart()
+	return s.markDirty()
 }

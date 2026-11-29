@@ -241,14 +241,10 @@ func (o *FIRunOutcome) toJSON() types.JsonValue {
 	if o.Withdrawals != nil {
 		payload["withdrawals"] = o.Withdrawals.toJSON()
 	} else {
-		payload["withdrawals"] = emptyWithdrawalsJSON()
+		payload["withdrawals"] = summarizeWithdrawals(nil).toJSON()
 	}
 	payload["balanceTrajectory"] = o.BalanceTrajectory
 	return payload
-}
-
-func emptyWithdrawalsJSON() map[string]any {
-	return summarizeWithdrawals(nil).toJSON()
 }
 
 func (r *FIAnalysisResult) ToJSON() types.JsonValue {

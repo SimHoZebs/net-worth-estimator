@@ -26,9 +26,6 @@ func sqlArgs(ids []string) (string, []any) {
 	return strings.Join(placeholders, ","), args
 }
 
-// sliceIDArgs is retained as the name used by callers for the same helper.
-func sliceIDArgs(ids []string) (string, []any) { return sqlArgs(ids) }
-
 type projectionStateScanner interface {
 	Scan(dest ...any) error
 }

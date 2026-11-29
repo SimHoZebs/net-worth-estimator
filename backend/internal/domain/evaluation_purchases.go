@@ -7,13 +7,14 @@ import (
 )
 
 // PlannedPurchasesConfig deliberately has no independent queue state. The
-// evaluator reads the purchase inputs from the effective model.
-func validatePlannedPurchasesConfig(config any) error {
+// evaluator reads the purchase inputs from the effective model. Parsing and
+// validation are one pass so model validation and runtime parsing agree.
+func parsePlannedPurchasesConfig(config any) (any, error) {
 	object, ok := config.(map[string]any)
 	if !ok || len(object) != 0 {
-		return fmt.Errorf("Planned purchases config must be an empty object.")
+		return nil, fmt.Errorf("Planned purchases config must be an empty object.")
 	}
-	return nil
+	return config, nil
 }
 
 type PurchaseOutcome struct {
@@ -77,10 +78,7 @@ func evaluatePlannedPurchases(ctx *EvaluationContext, _ any) (PathResult, error)
 var plannedPurchasesDefinition = NewReachedDateSimulator(
 	types.EvaluationTypePlannedPurchases,
 	"Planned purchases",
-	validatePlannedPurchasesConfig,
-	func(config any) (any, error) {
-		return config, validatePlannedPurchasesConfig(config)
-	},
+	parsePlannedPurchasesConfig,
 	evaluatePlannedPurchases,
 	func(deterministic PathResult) bool {
 		return deterministic.(*PlannedPurchasesPathResult).AllFunded

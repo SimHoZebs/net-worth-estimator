@@ -91,7 +91,7 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 	// Claims dirty from projection start: a claim can clear a pending row
 	// whose own dates predate the occurrence, and only a stored read would
 	// reveal that. The uniform rule needs no reads.
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return nil, err
 	}
 	return updated, nil

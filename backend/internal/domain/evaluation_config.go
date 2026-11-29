@@ -8,8 +8,9 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Evaluation configuration validation and normalization. Kept beside validation
-// so model cross-validation and evaluation runtimes share one source of truth.
+// Evaluation configuration parsing and normalization. Each evaluator has one
+// parser that checks the raw shape and extracts the typed value in the same
+// pass, so model validation and runtime parsing cannot disagree on diagnostics.
 
 func finiteNonNegative(value, fallback float64) float64 {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
@@ -123,76 +124,99 @@ func stringArrayField(obj map[string]any, key string) ([]string, bool) {
 	return out, true
 }
 
-// ValidateFIPlanConfig validates raw FI config JSON and returns the normalized
-// plan.
-func ValidateFIPlanConfig(config any) error {
+func invalidFIConfig() error { return fmt.Errorf("Financial independence configuration is invalid.") }
+
+// ParseFIPlan validates raw FI config JSON and returns the normalized plan.
+// Shape checks and extraction share one pass; the diagnostics are the same
+// ones model validation and the evaluation runtime have always reported.
+func ParseFIPlan(config any) (types.FIPlan, error) {
 	obj, ok := asObject(config)
 	if !ok {
-		return fmt.Errorf("Financial independence configuration is invalid.")
-	}
-	if _, present := obj["sources"]; !present {
-		return fmt.Errorf("Financial independence configuration is invalid.")
+		return types.FIPlan{}, invalidFIConfig()
 	}
 	sourcesRaw, ok := obj["sources"].([]any)
 	if !ok {
-		return fmt.Errorf("Financial independence configuration is invalid.")
+		return types.FIPlan{}, invalidFIConfig()
 	}
+	plan := types.FIPlan{}
 	for _, sourceRaw := range sourcesRaw {
 		source, ok := sourceRaw.(map[string]any)
 		if !ok {
-			return fmt.Errorf("Financial independence configuration is invalid.")
+			return types.FIPlan{}, invalidFIConfig()
 		}
-		if _, ok := source["included"].(bool); !ok {
-			return fmt.Errorf("Financial independence configuration is invalid.")
+		included, ok := source["included"].(bool)
+		if !ok {
+			return types.FIPlan{}, invalidFIConfig()
 		}
+		fiSource := types.FISource{Included: included}
 		switch source["type"] {
 		case "cashflow":
-			if _, ok := source["transactionId"].(string); !ok || len(source) > 3 {
-				return fmt.Errorf("Financial independence configuration is invalid.")
+			transactionID, ok := source["transactionId"].(string)
+			if !ok || len(source) > 3 {
+				return types.FIPlan{}, invalidFIConfig()
 			}
+			fiSource.Type = "cashflow"
+			fiSource.TransactionID = transactionID
 		case "asset":
-			if _, ok := source["accountId"].(string); !ok {
-				return fmt.Errorf("Financial independence configuration is invalid.")
+			accountID, ok := source["accountId"].(string)
+			if !ok {
+				return types.FIPlan{}, invalidFIConfig()
 			}
 			if override, present := source["withdrawalRateOverride"]; present {
-				num, okNum := override.(float64)
-				if !okNum || math.IsNaN(num) || math.IsInf(num, 0) {
-					return fmt.Errorf("Financial independence configuration is invalid.")
+				num, ok := override.(float64)
+				if !ok || math.IsNaN(num) || math.IsInf(num, 0) {
+					return types.FIPlan{}, invalidFIConfig()
 				}
+				fiSource.WithdrawalRateOverride = &num
 			}
 			if len(source) > 4 {
-				return fmt.Errorf("Financial independence configuration is invalid.")
+				return types.FIPlan{}, invalidFIConfig()
 			}
+			fiSource.Type = "asset"
+			fiSource.AccountID = accountID
 		default:
-			return fmt.Errorf("Financial independence configuration is invalid.")
+			return types.FIPlan{}, invalidFIConfig()
 		}
+		plan.Sources = append(plan.Sources, fiSource)
 	}
-	if _, ok := stringArrayField(obj, "continuingTransactionIds"); !ok {
-		return fmt.Errorf("Financial independence configuration is invalid.")
+	ids, ok := stringArrayField(obj, "continuingTransactionIds")
+	if !ok {
+		return types.FIPlan{}, invalidFIConfig()
 	}
+	plan.ContinuingTransactionIDs = ids
 	policyValue, present := obj["principalPolicy"]
 	if !present {
-		return fmt.Errorf("Financial independence configuration is invalid.")
+		return types.FIPlan{}, invalidFIConfig()
 	}
 	policyString, ok := policyValue.(string)
 	if !ok {
-		return fmt.Errorf("Financial independence configuration is invalid.")
+		return types.FIPlan{}, invalidFIConfig()
 	}
 	switch policyString {
-	case string(types.PrincipalAllowDrawdown), string(types.PrincipalPreserveNominal), string(types.PrincipalPreserveReal):
+	case string(types.PrincipalPreserveNominal):
+		plan.PrincipalPolicy = types.PrincipalPreserveNominal
+	case string(types.PrincipalPreserveReal):
+		plan.PrincipalPolicy = types.PrincipalPreserveReal
+	case string(types.PrincipalAllowDrawdown):
+		plan.PrincipalPolicy = types.PrincipalAllowDrawdown
 	default:
-		return fmt.Errorf("Financial independence configuration is invalid.")
+		return types.FIPlan{}, invalidFIConfig()
 	}
 	if basisRaw, present := obj["annualExpenseTargetBasis"]; present {
 		basis, ok := basisRaw.(string)
 		if !ok {
-			return fmt.Errorf("Financial independence configuration is invalid.")
+			return types.FIPlan{}, invalidFIConfig()
 		}
 		switch basis {
-		case string(types.ExpenseBasisProjectionStart), string(types.ExpenseBasisFIDateDollars):
+		case string(types.ExpenseBasisProjectionStart):
+			plan.AnnualExpenseTargetBasis = types.ExpenseBasisProjectionStart
+		case string(types.ExpenseBasisFIDateDollars):
+			plan.AnnualExpenseTargetBasis = types.ExpenseBasisFIDateDollars
 		default:
-			return fmt.Errorf("Financial independence configuration is invalid.")
+			return types.FIPlan{}, invalidFIConfig()
 		}
+	} else {
+		plan.AnnualExpenseTargetBasis = types.ExpenseBasisFIDateDollars
 	}
 	numericKeys := []string{
 		"minimumNetWorth",
@@ -204,24 +228,9 @@ func ValidateFIPlanConfig(config any) error {
 	}
 	for _, key := range numericKeys {
 		if _, ok := numberField(obj, key); !ok {
-			return fmt.Errorf("Financial independence %s must be a finite number.", fiKeyLabel(key))
+			return types.FIPlan{}, fmt.Errorf("Financial independence %s must be a finite number.", key)
 		}
 	}
-	return nil
-}
-
-func fiKeyLabel(key string) string { return key }
-
-// ParseFIPlan converts validated JSON into a typed normalized plan.
-func ParseFIPlan(config any) (types.FIPlan, error) {
-	if err := ValidateFIPlanConfig(config); err != nil {
-		return types.FIPlan{}, err
-	}
-	obj, ok := asObject(config)
-	if !ok {
-		return types.FIPlan{}, fmt.Errorf("Financial independence configuration is invalid.")
-	}
-	plan := types.FIPlan{}
 	plan.MinimumNetWorth, _ = numberField(obj, "minimumNetWorth")
 	plan.AnnualExpenseTarget, _ = numberField(obj, "annualExpenseTarget")
 	plan.AnnualExpenseGrowthRate, _ = numberField(obj, "annualExpenseGrowthRate")
@@ -229,160 +238,70 @@ func ParseFIPlan(config any) (types.FIPlan, error) {
 	evaluationYears, _ := numberField(obj, "evaluationYears")
 	plan.EvaluationYears = int(evaluationYears)
 	plan.RequiredConfidence, _ = numberField(obj, "requiredConfidence")
-	switch obj["principalPolicy"] {
-	case string(types.PrincipalPreserveNominal):
-		plan.PrincipalPolicy = types.PrincipalPreserveNominal
-	case string(types.PrincipalPreserveReal):
-		plan.PrincipalPolicy = types.PrincipalPreserveReal
-	default:
-		plan.PrincipalPolicy = types.PrincipalAllowDrawdown
-	}
-	if basisRaw, present := obj["annualExpenseTargetBasis"]; present {
-		if basis, ok := basisRaw.(string); ok && basis == string(types.ExpenseBasisProjectionStart) {
-			plan.AnnualExpenseTargetBasis = types.ExpenseBasisProjectionStart
-		} else {
-			plan.AnnualExpenseTargetBasis = types.ExpenseBasisFIDateDollars
-		}
-	} else {
-		plan.AnnualExpenseTargetBasis = types.ExpenseBasisFIDateDollars
-	}
-	if sourcesRaw, ok := obj["sources"].([]any); ok {
-		for _, sourceRaw := range sourcesRaw {
-			source, ok := sourceRaw.(map[string]any)
-			if !ok {
-				return types.FIPlan{}, fmt.Errorf("Financial independence configuration is invalid.")
-			}
-			included, ok := source["included"].(bool)
-			if !ok {
-				return types.FIPlan{}, fmt.Errorf("Financial independence configuration is invalid.")
-			}
-			fiSource := types.FISource{Included: included}
-			if source["type"] == "cashflow" {
-				transactionID, ok := stringField(source, "transactionId")
-				if !ok {
-					return types.FIPlan{}, fmt.Errorf("Financial independence configuration is invalid.")
-				}
-				fiSource.Type = "cashflow"
-				fiSource.TransactionID = transactionID
-			} else {
-				accountID, ok := stringField(source, "accountId")
-				if !ok {
-					return types.FIPlan{}, fmt.Errorf("Financial independence configuration is invalid.")
-				}
-				fiSource.Type = "asset"
-				fiSource.AccountID = accountID
-				if override, present := source["withdrawalRateOverride"]; present {
-					num, ok := override.(float64)
-					if !ok {
-						return types.FIPlan{}, fmt.Errorf("Financial independence configuration is invalid.")
-					}
-					fiSource.WithdrawalRateOverride = &num
-				}
-			}
-			plan.Sources = append(plan.Sources, fiSource)
-		}
-	}
-	ids, _ := stringArrayField(obj, "continuingTransactionIds")
-	plan.ContinuingTransactionIDs = ids
 	return NormalizeFIPlan(plan), nil
 }
 
-// ValidateThresholdConfig validates net worth threshold config JSON.
-func ValidateThresholdConfig(config any) error {
+// ParseThresholdConfig validates net worth threshold config JSON and returns
+// the typed config.
+func ParseThresholdConfig(config any) (types.NetWorthThresholdConfig, error) {
+	var parsed types.NetWorthThresholdConfig
 	obj, ok := asObject(config)
 	if !ok {
-		return fmt.Errorf("Net worth threshold target must be a finite number.")
+		return parsed, fmt.Errorf("Net worth threshold target must be a finite number.")
 	}
 	target, ok := numberField(obj, "target")
 	if !ok {
-		return fmt.Errorf("Net worth threshold target must be a finite number.")
+		return parsed, fmt.Errorf("Net worth threshold target must be a finite number.")
 	}
-	_ = target
-	return nil
-}
-
-// ParseThresholdConfig converts validated JSON into a typed config.
-func ParseThresholdConfig(config any) (types.NetWorthThresholdConfig, error) {
-	var parsed types.NetWorthThresholdConfig
-	if err := ValidateThresholdConfig(config); err != nil {
-		return parsed, err
-	}
-	obj := config.(map[string]any)
-	target, _ := numberField(obj, "target")
 	parsed.Target = target
 	return parsed, nil
 }
 
-// ValidateAccountBalanceConfig validates account balance config JSON. The
-// account reference is checked against the model by the model validator;
-// this validates the config's own shape.
-func ValidateAccountBalanceConfig(config any) error {
+// ParseAccountBalanceConfig validates account balance config JSON and returns
+// the typed config. The account reference is checked against the model by the
+// model validator; this checks the config's own shape.
+func ParseAccountBalanceConfig(config any) (types.AccountBalanceConfig, error) {
+	var parsed types.AccountBalanceConfig
 	obj, ok := asObject(config)
 	if !ok {
-		return fmt.Errorf("Account balance target must be an object.")
+		return parsed, fmt.Errorf("Account balance target must be an object.")
 	}
 	accountID, ok := stringField(obj, "accountId")
 	if !ok || accountID == "" {
-		return fmt.Errorf("Account balance evaluation must name an account.")
+		return parsed, fmt.Errorf("Account balance evaluation must name an account.")
 	}
-	if _, ok := numberField(obj, "target"); !ok {
-		return fmt.Errorf("Account balance target must be a finite number.")
+	target, ok := numberField(obj, "target")
+	if !ok {
+		return parsed, fmt.Errorf("Account balance target must be a finite number.")
 	}
-	return nil
-}
-
-// ParseAccountBalanceConfig converts validated JSON into a typed config.
-func ParseAccountBalanceConfig(config any) (types.AccountBalanceConfig, error) {
-	var parsed types.AccountBalanceConfig
-	if err := ValidateAccountBalanceConfig(config); err != nil {
-		return parsed, err
-	}
-	obj := config.(map[string]any)
-	accountID, _ := stringField(obj, "accountId")
-	target, _ := numberField(obj, "target")
 	parsed.AccountID = accountID
 	parsed.Target = target
 	return parsed, nil
 }
 
-// ValidateFulfillmentConfig validates transaction fulfillment config JSON.
-func ValidateFulfillmentConfig(config any) error {
-	obj, ok := asObject(config)
-	if !ok {
-		return fmt.Errorf("Transaction fulfillment configuration must be an object.")
-	}
-	raw, present := obj["transactionIds"]
-	if !present || raw == nil {
-		return nil
-	}
-	list, ok := raw.([]any)
-	if !ok {
-		return fmt.Errorf("Transaction fulfillment transactionIds must be null or an array of IDs.")
-	}
-	for _, item := range list {
-		id, ok := item.(string)
-		if !ok || strings.TrimSpace(id) == "" {
-			return fmt.Errorf("Transaction fulfillment transactionIds must be null or an array of IDs.")
-		}
-	}
-	return nil
-}
-
-// ParseFulfillmentConfig converts validated JSON into a typed config,
-// de-duplicating IDs while preserving order.
+// ParseFulfillmentConfig validates transaction fulfillment config JSON and
+// returns the typed config, de-duplicating IDs while preserving order. A null
+// or absent transactionIds list stays empty rather than becoming a list.
 func ParseFulfillmentConfig(config any) (types.TransactionFulfillmentConfig, error) {
 	var parsed types.TransactionFulfillmentConfig
-	if err := ValidateFulfillmentConfig(config); err != nil {
-		return parsed, err
+	obj, ok := asObject(config)
+	if !ok {
+		return parsed, fmt.Errorf("Transaction fulfillment configuration must be an object.")
 	}
-	obj := config.(map[string]any)
 	raw, present := obj["transactionIds"]
 	if !present || raw == nil {
 		return parsed, nil
 	}
+	list, ok := raw.([]any)
+	if !ok {
+		return parsed, fmt.Errorf("Transaction fulfillment transactionIds must be null or an array of IDs.")
+	}
 	seen := map[string]bool{}
-	for _, item := range raw.([]any) {
-		id := item.(string)
+	for _, item := range list {
+		id, ok := item.(string)
+		if !ok || strings.TrimSpace(id) == "" {
+			return parsed, fmt.Errorf("Transaction fulfillment transactionIds must be null or an array of IDs.")
+		}
 		if seen[id] {
 			continue
 		}
@@ -392,47 +311,36 @@ func ParseFulfillmentConfig(config any) (types.TransactionFulfillmentConfig, err
 	return parsed, nil
 }
 
-// ValidateCycleFulfillmentConfig validates card cycle budget config JSON.
-// The account references are checked against the model by the model
-// validator; this validates the config's own shape.
-func ValidateCycleFulfillmentConfig(config any) error {
+// ParseCycleFulfillmentConfig validates card cycle budget config JSON and
+// returns the typed config, de-duplicating IDs while preserving order. Account
+// references are checked against the model by the model validator.
+func ParseCycleFulfillmentConfig(config any) (types.CycleFulfillmentConfig, error) {
+	var parsed types.CycleFulfillmentConfig
 	obj, ok := asObject(config)
 	if !ok {
-		return fmt.Errorf("Cycle fulfillment configuration must be an object.")
+		return parsed, fmt.Errorf("Cycle fulfillment configuration must be an object.")
 	}
 	ids, ok := stringArrayField(obj, "accountIds")
 	if !ok || len(ids) == 0 {
-		return fmt.Errorf("Cycle fulfillment must list at least one account.")
+		return parsed, fmt.Errorf("Cycle fulfillment must list at least one account.")
 	}
 	for _, id := range ids {
 		if strings.TrimSpace(id) == "" {
-			return fmt.Errorf("Cycle fulfillment must list at least one account.")
+			return parsed, fmt.Errorf("Cycle fulfillment must list at least one account.")
 		}
 	}
 	dayRaw, present := obj["statementDay"]
 	if !present {
-		return fmt.Errorf("Cycle fulfillment statementDay must be an integer between 1 and 28.")
+		return parsed, fmt.Errorf("Cycle fulfillment statementDay must be an integer between 1 and 28.")
 	}
 	day, ok := dayRaw.(float64)
 	if !ok || math.IsNaN(day) || math.IsInf(day, 0) || day != math.Trunc(day) || day < 1 || day > 28 {
-		return fmt.Errorf("Cycle fulfillment statementDay must be an integer between 1 and 28.")
+		return parsed, fmt.Errorf("Cycle fulfillment statementDay must be an integer between 1 and 28.")
 	}
 	budget, ok := numberField(obj, "budget")
 	if !ok || budget < 0 {
-		return fmt.Errorf("Cycle fulfillment budget must be a finite number at or above zero.")
+		return parsed, fmt.Errorf("Cycle fulfillment budget must be a finite number at or above zero.")
 	}
-	return nil
-}
-
-// ParseCycleFulfillmentConfig converts validated JSON into a typed config,
-// de-duplicating IDs while preserving order.
-func ParseCycleFulfillmentConfig(config any) (types.CycleFulfillmentConfig, error) {
-	var parsed types.CycleFulfillmentConfig
-	if err := ValidateCycleFulfillmentConfig(config); err != nil {
-		return parsed, err
-	}
-	obj := config.(map[string]any)
-	ids, _ := stringArrayField(obj, "accountIds")
 	seen := map[string]bool{}
 	for _, id := range ids {
 		if seen[id] {
@@ -441,8 +349,6 @@ func ParseCycleFulfillmentConfig(config any) (types.CycleFulfillmentConfig, erro
 		seen[id] = true
 		parsed.AccountIDs = append(parsed.AccountIDs, id)
 	}
-	day, _ := numberField(obj, "statementDay")
-	budget, _ := numberField(obj, "budget")
 	parsed.StatementDay = int(day)
 	parsed.Budget = budget
 	return parsed, nil

@@ -159,11 +159,6 @@ export function refreshSharingViews(
 	]).then(() => undefined);
 }
 
-/** Current-scope refresh for call sites outside mutation hooks. */
-export function refreshSharingViewsFor(groupId?: string) {
-	return refreshSharingViews(getUserScope(), groupId);
-}
-
 export function useSetSharingPolicy() {
 	const scope = useUserScope();
 	const cache = serverQueryClient();

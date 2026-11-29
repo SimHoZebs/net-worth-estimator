@@ -26,7 +26,7 @@ export const dateLabel = (value: string, full = false) =>
 		...(full ? { day: "numeric" as const } : {}),
 		year: "numeric",
 		timeZone: "UTC",
-	}).format(new Date(`${value.slice(0, 10)}T12:00:00Z`));
+	}).format(utcDate(value));
 export const monthDay = (value: string) =>
 	new Intl.DateTimeFormat("en-US", {
 		month: "short",
@@ -43,12 +43,16 @@ export function nextUtcMidnight(timestamp: number): number {
 	return utcDate(tomorrow).setUTCHours(0);
 }
 export function shiftDate({ date, days }: { date: string; days: number }) {
-	const value = new Date(`${date}T12:00:00Z`);
+	const value = utcDate(date);
 	value.setUTCDate(value.getUTCDate() + days);
 	return isoDate(value);
 }
 
-/** Single browser date owner. All YYYY-MM-DD parsing goes through here. */
+/**
+ * Lenient display parser, not a validator. It accepts whatever `Date` accepts
+ * and rolls impossible days, so production validation must use `isIsoDate`,
+ * which delegates to the strict calendar-day authority.
+ */
 export function utcDate(iso: string): Date {
 	return new Date(`${iso.slice(0, 10)}T12:00:00Z`);
 }

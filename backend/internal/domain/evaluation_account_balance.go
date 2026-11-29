@@ -92,7 +92,6 @@ func (r *AccountBalancePathResult) firstReached() *string { return r.FirstReache
 var accountBalanceDefinition = NewReachedDateReader(
 	types.EvaluationTypeAccountBalance,
 	"Account balance",
-	ValidateAccountBalanceConfig,
 	typedConfigParser(ParseAccountBalanceConfig),
 	func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.AccountBalanceConfig)

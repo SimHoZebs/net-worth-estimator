@@ -29,11 +29,6 @@ func (r *TransactionFulfillmentPathResult) ToJSON() types.JsonValue {
 	}
 }
 
-// roundAmount is kept as an alias so fulfillment and cycle results use one
-// currency rounding owner with path.go. mathRound stays separate: it rounds
-// halves toward +Infinity for percentile buffers and differs on negative .5.
-func roundAmount(value float64) float64 { return roundCurrency(value) }
-
 // EvaluateTransactionFulfillmentTimeline evaluates fulfillment over the selected transactions.
 func EvaluateTransactionFulfillmentTimeline(timeline *types.EvaluationTimeline, config types.TransactionFulfillmentConfig) *TransactionFulfillmentPathResult {
 	if timeline == nil {
@@ -70,10 +65,10 @@ func EvaluateTransactionFulfillmentTimeline(timeline *types.EvaluationTimeline, 
 	if requestedAmount > 0 {
 		completionRate = math.Max(0, 1-unfulfilledAmount/requestedAmount)
 	}
-	result.RequestedAmount = roundAmount(requestedAmount)
-	result.RealizedAmount = roundAmount(realizedAmount)
-	result.DestinationLimitedAmount = roundAmount(destinationLimitedAmount)
-	result.UnfulfilledAmount = roundAmount(unfulfilledAmount)
+	result.RequestedAmount = roundCurrency(requestedAmount)
+	result.RealizedAmount = roundCurrency(realizedAmount)
+	result.DestinationLimitedAmount = roundCurrency(destinationLimitedAmount)
+	result.UnfulfilledAmount = roundCurrency(unfulfilledAmount)
 	result.CompletionRate = completionRate
 	result.FirstUnderfulfilledDate = firstUnderfulfilledDate
 	return result
@@ -107,8 +102,7 @@ var transactionFulfillmentDefinition = &Evaluator{
 
 	// Reader: answers from the cached path's transaction events only.
 
-	ValidateConfig: ValidateFulfillmentConfig,
-	ParseConfig:    typedConfigParser(ParseFulfillmentConfig),
+	ParseConfig: typedConfigParser(ParseFulfillmentConfig),
 
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.TransactionFulfillmentConfig)

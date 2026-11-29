@@ -127,6 +127,3 @@ func IsInboxRoute(path string) bool {
 		path == "/v1/inbox/shares/decline" || path == "/v1/inbox/shares/dismiss" ||
 		path == "/v1/inbox/shares/read"
 }
-
-// isGroupRoute is the internal alias used by the request pipeline.
-func isGroupRoute(path string) bool { return IsGroupRoute(path) }

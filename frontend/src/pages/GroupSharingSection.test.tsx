@@ -45,7 +45,7 @@ vi.mock("../state/sharing.ts", () => ({
 			error: null,
 		};
 	},
-	refreshSharingViewsFor: vi.fn(),
+	refreshSharingViews: vi.fn(),
 }));
 vi.mock("../state/notifications.ts", () => ({
 	notifyError: vi.fn(),

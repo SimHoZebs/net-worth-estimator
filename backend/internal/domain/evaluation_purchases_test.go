@@ -135,8 +135,8 @@ func TestPlannedPurchasesSampleUsesTheBaselineSample(t *testing.T) {
 
 func TestPlannedPurchasesValidationAndDisabledEvaluation(t *testing.T) {
 	for _, config := range []any{nil, []any{}, map[string]any{"queue": true}} {
-		if validatePlannedPurchasesConfig(config) == nil {
-			t.Fatalf("accepted config %v", config)
+		if _, err := parsePlannedPurchasesConfig(config); err == nil || err.Error() != "Planned purchases config must be an empty object." {
+			t.Fatalf("accepted config %v with error %v", config, err)
 		}
 	}
 	tables := types.EmptyEvaluationTables()

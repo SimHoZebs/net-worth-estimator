@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext } from "react";
 import type { SessionUser } from "./resourceScope.ts";
 
 export interface Session {
@@ -31,7 +31,3 @@ interface SessionContextValue {
 // AuthBoundary exposes the session hook's state and actions. Sidebar
 // consumers share them without a second request or another identity store.
 export const SessionContext = createContext<SessionContextValue | null>(null);
-
-export function useSession() {
-	return useContext(SessionContext);
-}

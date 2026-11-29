@@ -40,18 +40,18 @@ func (r *CycleFulfillmentPathResult) ToJSON() types.JsonValue {
 	return map[string]any{
 		"accountIds":     r.AccountIDs,
 		"statementDay":   r.StatementDay,
-		"budget":         roundAmount(r.Budget),
+		"budget":         roundCurrency(r.Budget),
 		"cycleStart":     r.CycleStart,
 		"cycleEnd":       r.CycleEnd,
 		"windowStart":    r.WindowStart,
 		"daysTotal":      r.DaysTotal,
 		"daysLeft":       r.DaysLeft,
-		"recordedSpend":  roundAmount(r.RecordedSpend),
-		"scheduledSpend": roundAmount(r.ScheduledSpend),
-		"spent":          roundAmount(r.Spent),
-		"remaining":      roundAmount(r.Budget - r.Spent),
+		"recordedSpend":  roundCurrency(r.RecordedSpend),
+		"scheduledSpend": roundCurrency(r.ScheduledSpend),
+		"spent":          roundCurrency(r.Spent),
+		"remaining":      roundCurrency(r.Budget - r.Spent),
 		"withinBudget":   r.WithinBudget,
-		"shortfall":      roundAmount(r.Shortfall),
+		"shortfall":      roundCurrency(r.Shortfall),
 	}
 }
 
@@ -158,8 +158,8 @@ func EvaluateCycleFulfillmentTimeline(timeline *types.EvaluationTimeline, config
 		scheduled += cycleOutflow(event, accountSet)
 	}
 	spent := recorded + scheduled
-	roundedSpent := roundAmount(spent)
-	roundedBudget := roundAmount(config.Budget)
+	roundedSpent := roundCurrency(spent)
+	roundedBudget := roundCurrency(config.Budget)
 	shortfall := 0.0
 	withinBudget := roundedSpent <= roundedBudget
 	if !withinBudget {
@@ -228,8 +228,7 @@ var cycleFulfillmentDefinition = &Evaluator{
 
 	// Reader: answers from the cached path's rows and events only.
 
-	ValidateConfig: ValidateCycleFulfillmentConfig,
-	ParseConfig:    typedConfigParser(ParseCycleFulfillmentConfig),
+	ParseConfig: typedConfigParser(ParseCycleFulfillmentConfig),
 
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.CycleFulfillmentConfig)
@@ -245,7 +244,7 @@ var cycleFulfillmentDefinition = &Evaluator{
 	Accumulate: func(accumulator Accumulator, pathResult PathResult) error {
 		acc := accumulator.(*binaryOutcomeAccumulator)
 		result := pathResult.(*CycleFulfillmentPathResult)
-		acc.add(result.WithinBudget, roundAmount(result.Spent))
+		acc.add(result.WithinBudget, roundCurrency(result.Spent))
 		return nil
 	},
 	Finalize: func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error) {

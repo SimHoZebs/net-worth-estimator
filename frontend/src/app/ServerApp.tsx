@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { Outlet, useMatches } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { FieldError } from "@/components/ui/field.tsx";
-import { useSession, type Session } from "../auth/sessionContext.ts";
+import { SessionContext, type Session } from "../auth/sessionContext.ts";
 import { useUserScope } from "../state/useUserScope.ts";
 import { useServerStatus } from "../state/workspaceResources.ts";
 import { useWorkspaceSyncMonitor } from "../state/useWorkspaceSyncMonitor.ts";
@@ -59,7 +59,7 @@ export function ServerApp({ invalidLink = false }: { invalidLink?: boolean }) {
 		}
 	}, [page]);
 
-	const sessionState = useSession();
+	const sessionState = useContext(SessionContext);
 	const session = sessionState?.session ?? null;
 	const phase = sessionState?.phase ?? "checking";
 	const sessionError = sessionState?.error ?? "";

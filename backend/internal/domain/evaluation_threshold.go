@@ -54,12 +54,11 @@ func (r *NetWorthThresholdPathResult) firstReached() *string { return r.FirstRea
 
 func NewReachedDateReader(
 	evalType, name string,
-	validate func(config any) error,
 	parse func(config any) (any, error),
 	evaluate func(ctx *EvaluationContext, config any) (PathResult, error),
 	satisfied func(deterministic PathResult) bool,
 ) *Evaluator {
-	definition := newReachedDateEvaluator(evalType, name, validate, parse, evaluate, satisfied)
+	definition := newReachedDateEvaluator(evalType, name, parse, evaluate, satisfied)
 	return &definition
 }
 
@@ -68,19 +67,17 @@ func NewReachedDateReader(
 // shared base path state (purchases). Same wiring, simulator subtype.
 func NewReachedDateSimulator(
 	evalType, name string,
-	validate func(config any) error,
 	parse func(config any) (any, error),
 	evaluate func(ctx *EvaluationContext, config any) (PathResult, error),
 	satisfied func(deterministic PathResult) bool,
 ) *Evaluator {
-	definition := newReachedDateEvaluator(evalType, name, validate, parse, evaluate, satisfied)
+	definition := newReachedDateEvaluator(evalType, name, parse, evaluate, satisfied)
 	definition.Simulator = true
 	return &definition
 }
 
 func newReachedDateEvaluator(
 	evalType, name string,
-	validate func(config any) error,
 	parse func(config any) (any, error),
 	evaluate func(ctx *EvaluationContext, config any) (PathResult, error),
 	satisfied func(deterministic PathResult) bool,
@@ -89,9 +86,8 @@ func newReachedDateEvaluator(
 		Type: evalType,
 		Name: name,
 
-		ValidateConfig: validate,
-		ParseConfig:    parse,
-		EvaluatePath:   evaluate,
+		ParseConfig:  parse,
+		EvaluatePath: evaluate,
 
 		CreateAccumulator: func(config any, deterministic PathResult) (Accumulator, error) {
 			return &thresholdAccumulator{reachedDates: []string{}}, nil
@@ -190,7 +186,6 @@ func datePercentile(sortedDates []string, percentile float64) *string {
 var netWorthThresholdDefinition = NewReachedDateReader(
 	types.EvaluationTypeNetWorthThreshold,
 	"Net worth threshold",
-	ValidateThresholdConfig,
 	typedConfigParser(ParseThresholdConfig),
 	func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.NetWorthThresholdConfig)

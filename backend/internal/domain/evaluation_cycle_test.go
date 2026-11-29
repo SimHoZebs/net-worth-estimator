@@ -32,37 +32,43 @@ func cyclePath(start string, transactions []types.Transaction, events []types.Tr
 	return path
 }
 
-func TestValidateCycleFulfillmentConfig(t *testing.T) {
+func TestParseCycleFulfillmentConfigDiagnostics(t *testing.T) {
+	const accountsErr = "Cycle fulfillment must list at least one account."
+	const dayErr = "Cycle fulfillment statementDay must be an integer between 1 and 28."
+	const budgetErr = "Cycle fulfillment budget must be a finite number at or above zero."
 	cases := []struct {
 		name    string
 		config  any
-		wantErr bool
+		wantErr string
 	}{
-		{"valid", map[string]any{"accountIds": []any{"prime_card", "ultimate_card"}, "statementDay": 15.0, "budget": 800.0}, false},
-		{"zero budget allowed", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 1.0, "budget": 0.0}, false},
-		{"missing accounts", map[string]any{"statementDay": 15.0, "budget": 800.0}, true},
-		{"empty accounts", map[string]any{"accountIds": []any{}, "statementDay": 15.0, "budget": 800.0}, true},
-		{"null accounts", map[string]any{"accountIds": nil, "statementDay": 15.0, "budget": 800.0}, true},
-		{"blank account", map[string]any{"accountIds": []any{""}, "statementDay": 15.0, "budget": 800.0}, true},
-		{"missing statement day", map[string]any{"accountIds": []any{"prime_card"}, "budget": 800.0}, true},
-		{"statement day zero", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 0.0, "budget": 800.0}, true},
-		{"statement day 29", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 29.0, "budget": 800.0}, true},
-		{"statement day fractional", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.5, "budget": 800.0}, true},
-		{"statement day string", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": "15", "budget": 800.0}, true},
-		{"missing budget", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0}, true},
-		{"negative budget", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0, "budget": -1.0}, true},
-		{"non-numeric budget", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0, "budget": "800"}, true},
-		{"nan budget", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0, "budget": math.NaN()}, true},
-		{"not an object", "prime_card", true},
+		{"valid", map[string]any{"accountIds": []any{"prime_card", "ultimate_card"}, "statementDay": 15.0, "budget": 800.0}, ""},
+		{"zero budget allowed", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 1.0, "budget": 0.0}, ""},
+		{"missing accounts", map[string]any{"statementDay": 15.0, "budget": 800.0}, accountsErr},
+		{"empty accounts", map[string]any{"accountIds": []any{}, "statementDay": 15.0, "budget": 800.0}, accountsErr},
+		{"null accounts", map[string]any{"accountIds": nil, "statementDay": 15.0, "budget": 800.0}, accountsErr},
+		{"blank account", map[string]any{"accountIds": []any{""}, "statementDay": 15.0, "budget": 800.0}, accountsErr},
+		{"missing statement day", map[string]any{"accountIds": []any{"prime_card"}, "budget": 800.0}, dayErr},
+		{"statement day zero", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 0.0, "budget": 800.0}, dayErr},
+		{"statement day 29", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 29.0, "budget": 800.0}, dayErr},
+		{"statement day fractional", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.5, "budget": 800.0}, dayErr},
+		{"statement day string", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": "15", "budget": 800.0}, dayErr},
+		{"missing budget", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0}, budgetErr},
+		{"negative budget", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0, "budget": -1.0}, budgetErr},
+		{"non-numeric budget", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0, "budget": "800"}, budgetErr},
+		{"nan budget", map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0, "budget": math.NaN()}, budgetErr},
+		{"not an object", "prime_card", "Cycle fulfillment configuration must be an object."},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			err := ValidateCycleFulfillmentConfig(testCase.config)
-			if testCase.wantErr && err == nil {
-				t.Fatalf("expected an error, got nil")
+			_, err := ParseCycleFulfillmentConfig(testCase.config)
+			if testCase.wantErr == "" {
+				if err != nil {
+					t.Fatalf("expected no error, got %v", err)
+				}
+				return
 			}
-			if !testCase.wantErr && err != nil {
-				t.Fatalf("expected no error, got %v", err)
+			if err == nil || err.Error() != testCase.wantErr {
+				t.Fatalf("error = %v, want %q", err, testCase.wantErr)
 			}
 		})
 	}

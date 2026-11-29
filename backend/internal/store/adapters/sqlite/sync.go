@@ -253,7 +253,7 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 		for i, item := range items {
 			bridgeIDs[i] = item.BridgeID
 		}
-		placeholders, args := sliceIDArgs(bridgeIDs)
+		placeholders, args := sqlArgs(bridgeIDs)
 		rows, err := tx.Query(`SELECT bridge_account_id, model_account_id FROM account_links WHERE bridge_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...)
 		if err != nil {
 			return nil, 0, nil, fmt.Errorf("read account links: %w", err)
@@ -278,7 +278,7 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 		for _, modelID := range linkByBridge {
 			ids = append(ids, modelID)
 		}
-		placeholders, args := sliceIDArgs(ids)
+		placeholders, args := sqlArgs(ids)
 		rows, err := tx.Query(`SELECT id FROM accounts WHERE id IN (`+placeholders+`) AND user_id = :user_id`, args...)
 		if err != nil {
 			return nil, 0, nil, fmt.Errorf("check accounts: %w", err)

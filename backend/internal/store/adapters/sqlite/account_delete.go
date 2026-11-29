@@ -186,7 +186,7 @@ func resolveDeletionAccounts(model *types.FinancialModel, id string) ([]string, 
 
 func deletionHasDirectSyncedEvidence(tx *userTx, model *types.FinancialModel, accounts map[string]bool) (bool, error) {
 	accountIDs := orderedAccountIDs(model, accounts)
-	placeholders, args := sliceIDArgs(accountIDs)
+	placeholders, args := sqlArgs(accountIDs)
 	var links int
 	if err := tx.QueryRow(`SELECT COUNT(*) FROM account_links WHERE model_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...).Scan(&links); err != nil {
 		return false, fmt.Errorf("count linked accounts for deletion: %w", err)
@@ -564,7 +564,7 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 			return err
 		}
 	}
-	placeholders, args := sliceIDArgs(plan.accountIDs)
+	placeholders, args := sqlArgs(plan.accountIDs)
 	if _, err := tx.Exec(`DELETE FROM payment_terms WHERE model_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...); err != nil {
 		return fmt.Errorf("delete payment terms: %w", err)
 	}

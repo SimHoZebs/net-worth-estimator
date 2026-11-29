@@ -108,7 +108,7 @@ func (s *sqliteStore) DeleteScheduleCreatingTransaction(scheduleID string, trans
 	if err != nil {
 		return types.Transaction{}, err
 	}
-	if err := s.markDirtyStart(); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Transaction{}, err
 	}
 	return transaction, nil
