@@ -67,7 +67,7 @@ func (f cashFlow) net() *float64 {
 	return money(net)
 }
 
-func computeForecast(st *cutState, incomes []paydayForecast, incomeScheduleKnown bool, nextIncomeDate, end string, reserves []statementPayoff, carriedDebt, outsideHorizonDebt *float64, cycle, following cycleBudgetScope) {
+func computeForecast(st *cutState, incomes, cycleIncomes []paydayForecast, nextIncomeDate, end string, reserves []statementPayoff, carriedDebt, outsideHorizonDebt *float64, cycle, following cycleBudgetScope) {
 	s := st.s
 	today, payoff := s.CashAsOf, s.PayoffDate
 	timeline, current, next := cashFlow{}, cashFlow{}, cashFlow{}
@@ -147,9 +147,11 @@ func computeForecast(st *cutState, incomes []paydayForecast, incomeScheduleKnown
 		s.SafeToSpend = money(max(0, min(*fundingMinimum, *fullMinimum)))
 	}
 	// The cycle budget is independent of the cash timeline: it belongs to the
-	// paycheck funding the active spending cycle, not the upcoming payoff.
-	computeCycleBudget(st, incomes, reserves, carriedDebt, outsideHorizonDebt, nextIncomeDate, cycle)
-	computeFollowingBudget(st, incomes, reserves, carriedDebt, nextIncomeDate, following)
+	// paycheck funding the active spending cycle, not the upcoming payoff. Its
+	// income ledger retains settled funding occurrences that the future-only
+	// cash timeline correctly omits.
+	computeCycleBudget(st, cycleIncomes, reserves, carriedDebt, outsideHorizonDebt, nextIncomeDate, cycle, following)
+	computeFollowingBudget(st, cycleIncomes, reserves, carriedDebt, nextIncomeDate, following)
 	if s.NextCycleIncome != nil && s.NextCycleCarryover != nil {
 		s.NextCycleDiscretionary = money(*s.NextCycleIncome + *s.NextCycleCarryover)
 	}

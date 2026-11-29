@@ -1,7 +1,9 @@
 package safespending
 
 import (
+	"fmt"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
@@ -170,5 +172,221 @@ func TestPayoffDateDifferentFromSelectedPayday(t *testing.T) {
 	}
 	if s.IncomeFunded == nil || s.SavingsAllowance == nil {
 		t.Fatal("payoff on the configured date was dropped when the payday differs")
+	}
+}
+
+func TestPostedEarlierPaycheckRaisesCashWithoutRaisingCycleCushion(t *testing.T) {
+	model, settings := paydayFixture()
+	settings.AccountIDs = []string{}
+	cut := stamp("2026-11-27T12:00:00Z")
+	before := BuildAtCut(model, settings, cut)
+	if before.CycleFundingPayday == nil || *before.CycleFundingPayday != "2026-12-30" {
+		t.Fatalf("cycle funding payday = %v, want 2026-12-30", before.CycleFundingPayday)
+	}
+
+	receipt := payment("november-salary", 400, "2026-11-27T09:00:00Z")
+	receipt.SourceAccountID = nil
+	receipt.Destinations = []string{"checking"}
+	receipt.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
+	model.Transactions = append(model.Transactions, receipt)
+	after := BuildAtCut(model, settings, cut)
+
+	assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+400)
+	assertMoney(t, after.FundingRoom, *before.FundingRoom)
+	if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-12-30" {
+		t.Fatalf("posted earlier paycheck moved cycle funding payday: %v", after.CycleFundingPayday)
+	}
+	if after.Payday == nil || *after.Payday != "2026-12-30" {
+		t.Fatalf("actual next payday = %v, want 2026-12-30", after.Payday)
+	}
+}
+
+func TestEarlierPostedPaycheckKeepsDatedForecastBoundary(t *testing.T) {
+	model, settings := paydayFixture()
+	model.Checkpoints = append(model.Checkpoints,
+		types.Checkpoint{AccountID: "card-a", Balance: 0, ObservedAt: domain.DayCloseUnix("2026-11-19")},
+		types.Checkpoint{AccountID: "card-b", Balance: 0, ObservedAt: domain.DayCloseUnix("2026-11-19")},
+	)
+	cut := stamp("2026-11-27T12:00:00Z")
+	before := BuildAtCut(model, settings, cut)
+
+	receipt := payment("november-salary", 400, "2026-11-27T09:00:00Z")
+	receipt.SourceAccountID = nil
+	receipt.Destinations = []string{"checking"}
+	receipt.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
+	model.Transactions = append(model.Transactions, receipt)
+	after := BuildAtCut(model, settings, cut)
+
+	assertMoney(t, after.StatementReserve, *before.StatementReserve)
+	assertMoney(t, after.PrePaydayRoom, *before.PrePaydayRoom+400)
+	assertMoney(t, after.PostIncomeRoom, *before.PostIncomeRoom)
+}
+
+func TestEarlyPostedCycleFundingPaycheckKeepsFundingDateAndUsesActualAmount(t *testing.T) {
+	for _, actual := range []float64{7449.65, 7000} {
+		t.Run(fmt.Sprintf("actual %.2f", actual), func(t *testing.T) {
+			model, settings := novemberForecastFixture()
+			cut := stamp("2026-11-18T12:00:00Z")
+			before := BuildAtCut(model, settings, cut)
+			if before.CycleFundingPayday == nil || *before.CycleFundingPayday != "2026-11-30" {
+				t.Fatalf("cycle funding payday = %v, want 2026-11-30", before.CycleFundingPayday)
+			}
+
+			receipt := payment("november-salary", actual, "2026-11-18T09:00:00Z")
+			receipt.SourceAccountID = nil
+			receipt.Destinations = []string{"checking"}
+			receipt.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
+			model.Transactions = append(model.Transactions, receipt)
+			after := BuildAtCut(model, settings, cut)
+
+			assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+actual)
+			if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-11-30" {
+				t.Fatalf("early settlement moved cycle funding payday: %v", after.CycleFundingPayday)
+			}
+			if after.Payday == nil || *after.Payday != "2026-12-30" {
+				t.Fatalf("actual next payday = %v, want 2026-12-30", after.Payday)
+			}
+			assertMoney(t, after.IncomeFunded, math.Round((*before.IncomeFunded+actual-7449.65)*100)/100)
+			assertMoney(t, after.FundingRoom, math.Round((*before.FundingRoom+actual-7449.65)*100)/100)
+			assertMoney(t, after.NextCycleIncome, *before.NextCycleIncome)
+		})
+	}
+}
+
+func TestEarlyPostedFollowingPaycheckDoesNotRaiseCarryover(t *testing.T) {
+	model, settings := paydayFixture()
+	settings.AccountIDs = []string{}
+	cut := stamp("2026-12-15T12:00:00Z")
+	before := BuildAtCut(model, settings, cut)
+
+	receipt := payment("january-salary", 400, "2026-12-15T09:00:00Z")
+	receipt.SourceAccountID = nil
+	receipt.Destinations = []string{"checking"}
+	receipt.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2027-01-30"}
+	model.Transactions = append(model.Transactions, receipt)
+	after := BuildAtCut(model, settings, cut)
+
+	assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+400)
+	assertMoney(t, after.FundingRoom, *before.FundingRoom)
+	assertMoney(t, after.NextCycleIncome, *before.NextCycleIncome)
+	assertMoney(t, after.NextCycleDiscretionary, *before.NextCycleDiscretionary)
+}
+
+func TestUnrelatedPostedCashIsNotCycleIncome(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		source *string
+		dest   string
+		delta  float64
+	}{
+		{name: "refund", dest: "checking", delta: 400},
+		{name: "transfer", source: ptr("checking"), dest: "card-a", delta: -400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			model, settings := paydayFixture()
+			settings.AccountIDs = []string{}
+			cut := stamp("2026-11-27T12:00:00Z")
+			before := BuildAtCut(model, settings, cut)
+
+			receipt := payment("merchant-"+tc.name, 400, "2026-11-27T09:00:00Z")
+			receipt.SourceAccountID = tc.source
+			receipt.Destinations = []string{tc.dest}
+			model.Transactions = append(model.Transactions, receipt)
+			after := BuildAtCut(model, settings, cut)
+
+			assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+tc.delta)
+			assertMoney(t, after.FundingRoom, *before.FundingRoom+tc.delta)
+		})
+	}
+}
+
+func TestOlderPaycheckOccurrenceRemainsCashCarryover(t *testing.T) {
+	model, settings := paydayFixture()
+	settings.AccountIDs = []string{}
+	model.Schedules[1].StartDate = "2026-10-30"
+	cut := stamp("2026-11-27T12:00:00Z")
+	before := BuildAtCut(model, settings, cut)
+
+	receipt := payment("october-salary", 400, "2026-11-15T09:00:00Z")
+	receipt.SourceAccountID = nil
+	receipt.Destinations = []string{"checking"}
+	receipt.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-10-30"}
+	model.Transactions = append(model.Transactions, receipt)
+	after := BuildAtCut(model, settings, cut)
+
+	assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+400)
+	assertMoney(t, after.FundingRoom, *before.FundingRoom+400)
+}
+
+func TestPostedEarlierPaycheckOffsetsPriorCommitmentsWithoutSurplus(t *testing.T) {
+	for _, priorBill := range []float64{300, 500} {
+		t.Run(fmt.Sprintf("prior bill %.2f", priorBill), func(t *testing.T) {
+			model, settings := paydayFixture()
+			settings.AccountIDs = []string{}
+			settings.CycleStartDay = 10
+			early := model.Schedules[1]
+			early.ID, early.StartDate, early.EndDate = "early-salary", "2026-11-15", ptr("2026-11-15")
+			model.Schedules[1].StartDate = "2026-12-30"
+			model.Schedules = append(model.Schedules, early)
+			settings.IncomeScheduleIDs = append(settings.IncomeScheduleIDs, early.ID)
+			prior := bill("prior-commitment", "2026-11-05", priorBill)
+			model.Schedules = append(model.Schedules, prior)
+			settings.TransactionIDs = append(settings.TransactionIDs, prior.ID)
+			cut := stamp("2026-11-16T12:00:00Z")
+			before := BuildAtCut(model, settings, cut)
+
+			receipt := payment("early-salary-receipt", 400, "2026-11-15T09:00:00Z")
+			receipt.SourceAccountID = nil
+			receipt.Destinations = []string{"checking"}
+			receipt.Claim = &types.TransactionClaim{ScheduleID: early.ID, OccurrenceDate: early.StartDate}
+			model.Transactions = append(model.Transactions, receipt)
+			after := BuildAtCut(model, settings, cut)
+
+			assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+400)
+			assertMoney(t, before.FundingRoom, *before.CheckingAvailable+*before.IncomeFunded-priorBill)
+			assertMoney(t, after.FundingRoom, *before.FundingRoom+min(priorBill, 400))
+		})
+	}
+}
+
+func TestUnknownPostedCycleFundingAmountKeepsCashAndDateButWithholdsBudget(t *testing.T) {
+	model, settings := novemberForecastFixture()
+	model.Checkpoints[0] = types.Checkpoint{
+		AccountID: "checking", Balance: 7841.65, ObservedAt: stamp("2026-11-18T10:00:00Z"),
+	}
+	receipt := payment("november-salary", 7449.65, "2026-11-18T09:00:00Z")
+	receipt.SourceAccountID = nil
+	receipt.Destinations = []string{"checking"}
+	receipt.Amount.Resolver = "unavailable"
+	receipt.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
+	model.Transactions = append(model.Transactions, receipt)
+
+	s := BuildAtCut(model, settings, stamp("2026-11-18T12:00:00Z"))
+	assertMoney(t, s.CheckingAvailable, 7841.65)
+	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
+		t.Fatalf("cycle funding payday = %v, want 2026-11-30", s.CycleFundingPayday)
+	}
+	if s.Payday == nil || *s.Payday != "2026-12-30" {
+		t.Fatalf("actual next payday = %v, want 2026-12-30", s.Payday)
+	}
+	if s.IncomeFunded != nil || s.FundingRoom != nil || !slices.Contains(s.Reasons, ReasonIncomeUnavailable) {
+		t.Fatalf("unknown posted amount produced a cycle budget: %+v", s)
+	}
+}
+
+func TestPostedCycleIncomeOutsideSelectedCashLeavesCushionUnknown(t *testing.T) {
+	model, settings := paydayFixture()
+	settings.AccountIDs = []string{}
+	model.Accounts = append(model.Accounts, types.Account{ID: "savings", Kind: types.AccountKindCash, Enabled: true})
+	receipt := payment("november-salary", 400, "2026-11-27T09:00:00Z")
+	receipt.SourceAccountID = nil
+	receipt.Destinations = []string{"savings"}
+	receipt.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
+	model.Transactions = append(model.Transactions, receipt)
+
+	s := BuildAtCut(model, settings, stamp("2026-11-27T12:00:00Z"))
+	assertMoney(t, s.CheckingAvailable, 900)
+	if s.FundingRoom != nil || !slices.Contains(s.Reasons, ReasonIncomeUnavailable) {
+		t.Fatalf("non-selected receipt produced a selected-cash cushion: %+v", s)
 	}
 }

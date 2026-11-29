@@ -41,11 +41,12 @@ func fundingDate(incomes []paydayForecast, incomeScheduleKnown bool, payoff stri
 
 // computeCycleBudget derives the paycheck-funded amounts from the dated bill
 // ledger, the statement payoff due on the configured payoff date, and the
-// scheduled income on the funding payday. The cash cushion is observed cash
-// reduced by deficits left by earlier commitments, never increased by a whole
-// earlier paycheck. An unknown income, bill, or payoff leaves the dependent
-// total unknown rather than turning it into zero or a verified positive number.
-func computeCycleBudget(st *cutState, incomes []paydayForecast, reserves []statementPayoff, carriedDebt, outsideHorizonDebt *float64, nextIncomeDate string, scope cycleBudgetScope) {
+// scheduled income on the funding payday. Settled cycle paychecks are removed
+// from observed cash before earlier deficits are applied, so they can offset
+// commitments without their surplus raising the cushion. The following
+// cycle's funding receipt is also removed because that budget adds it back.
+// An unknown income, bill, or payoff leaves the dependent total unknown.
+func computeCycleBudget(st *cutState, cycleIncomes []paydayForecast, reserves []statementPayoff, carriedDebt, outsideHorizonDebt *float64, nextIncomeDate string, scope, following cycleBudgetScope) {
 	cycle, prior := cashFlow{}, cashFlow{}
 	for _, bill := range st.s.Bills {
 		amount, outstanding := billCashDebit(bill)
@@ -69,12 +70,17 @@ func computeCycleBudget(st *cutState, incomes []paydayForecast, reserves []state
 			day.income += *income.income
 		}
 	}
-	for _, income := range incomes {
+	received, receiptsKnown := 0.0, true
+	for _, income := range cycleIncomes {
 		switch {
 		case income.date == scope.payday:
 			addIncome(cycle, income.date, income)
 		case income.date < scope.payday:
 			addIncome(prior, income.date, income)
+		}
+		if income.date <= scope.payday || (following.known && income.date == following.payday) {
+			received += income.received
+			receiptsKnown = receiptsKnown && !income.receiptUnknown
 		}
 	}
 	if !scope.known {
@@ -105,14 +111,18 @@ func computeCycleBudget(st *cutState, incomes []paydayForecast, reserves []state
 	if st.s.IncomeFunded != nil {
 		st.s.SavingsAllowance = money(*st.s.IncomeFunded - st.settings.SavingsTarget)
 	}
-	// FundingRoom adds only deficits left by earlier commitments. An earlier
-	// paycheck cannot lift the cushion above observed cash. When an earlier
-	// flow is unknown its deficit is not invented: the cushion stays at
-	// observed cash, leaving FundingRoom an upper bound rather than a verified
-	// shortfall. Missing cash leaves the cushion unknown without erasing the
-	// paycheck-funded amount.
-	if st.s.CheckingAvailable != nil && st.s.IncomeFunded != nil {
-		cushion := *st.s.CheckingAvailable
+	// FundingRoom starts with observed cash after removing paychecks already
+	// represented in this cycle's income ledger. Earlier income can offset an
+	// earlier deficit, but a positive earlier flow cannot lift the cushion.
+	// When an earlier flow is unknown its deficit is not invented: the cushion
+	// stays at adjusted observed cash, leaving FundingRoom an upper bound rather
+	// than a verified shortfall. Missing cash leaves the cushion unknown without
+	// erasing the paycheck-funded amount.
+	if !receiptsKnown {
+		reason(&st.s.Reasons, ReasonIncomeUnavailable)
+	}
+	if receiptsKnown && st.s.CheckingAvailable != nil && st.s.IncomeFunded != nil {
+		cushion := *st.s.CheckingAvailable - received
 		if net := prior.net(); net != nil && *net < 0 {
 			cushion += *net
 		}
@@ -126,7 +136,7 @@ func computeCycleBudget(st *cutState, incomes []paydayForecast, reserves []state
 // an unbounded horizon. Its own card payoff is part of those dues. When that
 // payoff has no estimate the total stays unknown; known cash and cycle
 // amounts elsewhere are left intact.
-func computeFollowingBudget(st *cutState, incomes []paydayForecast, reserves []statementPayoff, carriedDebt *float64, nextIncomeDate string, scope cycleBudgetScope) {
+func computeFollowingBudget(st *cutState, cycleIncomes []paydayForecast, reserves []statementPayoff, carriedDebt *float64, nextIncomeDate string, scope cycleBudgetScope) {
 	cycle := cashFlow{}
 	for _, bill := range st.s.Bills {
 		amount, outstanding := billCashDebit(bill)
@@ -135,7 +145,7 @@ func computeFollowingBudget(st *cutState, incomes []paydayForecast, reserves []s
 		}
 		cycle.at(bill.Date).debit(amount)
 	}
-	for _, income := range incomes {
+	for _, income := range cycleIncomes {
 		if income.date != scope.payday {
 			continue
 		}

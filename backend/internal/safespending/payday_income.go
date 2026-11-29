@@ -62,37 +62,62 @@ func incomeRules(st *cutState, model *types.FinancialModel, settings *types.Safe
 }
 
 type paydayForecast struct {
-	date   string
-	income *float64
+	date           string
+	income         *float64
+	received       float64
+	receiptUnknown bool
 }
 
-// forecastPaydays merges selected occurrences by date. A posted claim has
-// already entered cash; a pending claim cannot establish the incoming amount.
-// The configured day provides dates, not amounts, when no schedule supplies
-// an upcoming payday.
+// forecastPaydays is the future-only cash-timeline input. A posted claim has
+// already entered cash, so it advances the actual next payday instead of
+// supplying another inflow. Pending claims cannot establish the amount.
 func forecastPaydays(st *cutState, today, payoff string) ([]paydayForecast, bool) {
+	return forecastIncome(st, today, today, payoff, false)
+}
+
+// forecastCyclePaydays keeps the scheduled funding occurrence in the cycle
+// budget even when its posted claim is absent from the future cash timeline.
+// Its amount is the recorded actual, not a second scheduled inflow.
+func forecastCyclePaydays(st *cutState, windowStart, payoff string) ([]paydayForecast, bool) {
+	return forecastIncome(st, windowStart, st.s.CashAsOf, payoff, true)
+}
+
+func forecastIncome(st *cutState, windowStart, today, payoff string, includeSettled bool) ([]paydayForecast, bool) {
 	rules := incomeRules(st, st.model, st.settings)
-	occurrences := domain.ResolveOccurrences(rules, nil, today, domain.AddMonthsClamped(today, 12), true)
-	claims := st.claims
+	occurrences := domain.ResolveOccurrences(rules, nil, windowStart, domain.AddMonthsClamped(today, 12), true)
 	var forecasts []paydayForecast
 	for date, rows := range occurrences.ByDate {
+		item := paydayForecast{date: date}
 		total := 0.0
 		known, remaining := true, false
 		for _, row := range rows {
 			claim := types.TransactionClaim{ScheduleID: row.Rule.ID, OccurrenceDate: date}
-			if claims.settled[claim] {
+			if st.claims.settled[claim] {
+				if !includeSettled {
+					continue
+				}
+				remaining = true
+				if amount, ok := recordedIncomeAmount(st, *st.claims.byClaim[claim]); ok {
+					total += amount
+					item.received += amount
+				} else {
+					known = false
+					item.receiptUnknown = true
+				}
+				continue
+			}
+			if date < today {
 				continue
 			}
 			remaining = true
 			amount, err := st.ctx.resolve(row, date)
-			if claims.pending[claim] || err != nil || amount < 0 || !allDestinationsSelected(row.Rule.Destinations, st.selected) {
+			if st.claims.pending[claim] || err != nil || amount < 0 || !allDestinationsSelected(row.Rule.Destinations, st.selected) {
 				known = false
 			} else {
 				total += amount
 			}
 		}
 		if remaining {
-			item := paydayForecast{date: date}
 			if known {
 				item.income = money(total)
 			}
@@ -108,6 +133,17 @@ func forecastPaydays(st *cutState, today, payoff string) ([]paydayForecast, bool
 		reason(&st.s.Reasons, ReasonIncomeUnavailable)
 	}
 	return forecasts, true
+}
+
+// recordedIncomeAmount is the actual selected-cash receipt for a settled
+// income claim. Split or non-selected routing cannot establish how much of the
+// posted movement entered the cash cushion.
+func recordedIncomeAmount(st *cutState, tx types.Transaction) (float64, bool) {
+	if tx.SourceAccountID != nil || len(tx.Destinations) != 1 || !st.selected[tx.Destinations[0]] {
+		return 0, false
+	}
+	amount, ok := st.ctx.latest[tx.ID]
+	return amount, ok && amount >= 0
 }
 
 func allDestinationsSelected(destinations []string, selected map[string]bool) bool {

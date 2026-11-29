@@ -139,8 +139,9 @@ amounts describe that cycle:
   assigned to that cycle and the recurring cash bills dated inside the active
   cycle. It can be negative.
 - **With cash cushion** adds existing cash after deficits left by earlier
-  commitments. An earlier paycheck never raises the cushion above observed
-  cash, so its whole amount is not added.
+  commitments. A posted paycheck linked to a selected income schedule still
+  appears in checking. Deposits linked to earlier paychecks in the active
+  cycle or to either displayed funding payday do not increase the cushion.
 - **After savings goal** deducts the savings target from the paycheck-funded
   amount, not from existing cash. The projected extra cash saved is a change
   to the cash cushion, not to net worth.
