@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"reflect"
 	"testing"
 	"time"
@@ -11,11 +12,11 @@ import (
 func seedAnalysisEvidence(t *testing.T, s *sqliteStore) string {
 	t.Helper()
 	seedAccount(t, s, "checking")
-	keys := bankKeys(ProviderSimpleFIN, "bank", "charge")
+	keys := bankKeys(store.ProviderSimpleFIN, "bank", "charge")
 	facts := types.TransactionFacts{Description: "KLARNA PAY IN 4", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800}
-	applyDirectives(t, s, []BankDirective{
-		bankUpsertDirective(bankSeedTransaction("KLARNA", "checking", "25", false), ProviderSimpleFIN, "bank", "charge"),
-		{Observe: &BankObservation{Keys: keys, Facts: facts}},
+	applyDirectives(t, s, []store.BankDirective{
+		bankUpsertDirective(bankSeedTransaction("KLARNA", "checking", "25", false), store.ProviderSimpleFIN, "bank", "charge"),
+		{Observe: &store.BankObservation{Keys: keys, Facts: facts}},
 	})
 	rows, err := s.LoadBankTransactions()
 	if err != nil || len(rows) != 1 {
@@ -52,7 +53,7 @@ func TestAnalysisEvidenceIsIndependentAndDeduplicated(t *testing.T) {
 	if _, _, claimed, err := s.ClaimAnalysis("bnpl", "v1"); err != nil || claimed {
 		t.Fatalf("duplicate claim=%v err=%v", claimed, err)
 	}
-	applyDirectives(t, s, []BankDirective{{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bank", "charge"), Facts: types.TransactionFacts{Description: "KLARNA PAY IN 4", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800}}}})
+	applyDirectives(t, s, []store.BankDirective{{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bank", "charge"), Facts: types.TransactionFacts{Description: "KLARNA PAY IN 4", Amount: "-25.00", Currency: "USD", PostedTime: 1785628800}}}})
 	if _, _, claimed, err := s.ClaimAnalysis("bnpl", "v1"); err != nil || claimed {
 		t.Fatalf("identical observation scheduled analysis: %v %v", claimed, err)
 	}
@@ -88,7 +89,7 @@ func TestAnalysisStaleCompletionRecoveryAndWithdrawal(t *testing.T) {
 	if _, _, other, err := s.ClaimAnalysis("bnpl", "v2"); err != nil || other {
 		t.Fatalf("concurrent claim %v %v", other, err)
 	}
-	applyDirectives(t, s, []BankDirective{{Observe: &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bank", "charge"), Facts: types.TransactionFacts{Description: "KLARNA PAY NOW", Amount: "-25", Currency: "USD"}}}})
+	applyDirectives(t, s, []store.BankDirective{{Observe: &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bank", "charge"), Facts: types.TransactionFacts{Description: "KLARNA PAY NOW", Amount: "-25", Currency: "USD"}}}})
 	if err := s.CompleteAnalysis(run, nil, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -142,11 +143,11 @@ func TestAnalysisIsolationImportAndClear(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := insertTransactionSyncKey(tx, transactionSyncKey{provider: ProviderSimpleFIN, accountID: "bank", bankTransactionID: "charge", transactionID: sharedID}); err != nil {
+		if err := insertTransactionSyncKey(tx, transactionSyncKey{provider: store.ProviderSimpleFIN, accountID: "bank", bankTransactionID: "charge", transactionID: sharedID}); err != nil {
 			tx.Rollback()
 			t.Fatal(err)
 		}
-		if err := observeBankTransaction(tx, &BankObservation{Keys: bankKeys(ProviderSimpleFIN, "bank", "charge"), Facts: types.TransactionFacts{Description: "KLARNA PAY IN 4", Amount: "-25", Currency: "USD"}}); err != nil {
+		if err := observeBankTransaction(tx, &store.BankObservation{Keys: bankKeys(store.ProviderSimpleFIN, "bank", "charge"), Facts: types.TransactionFacts{Description: "KLARNA PAY IN 4", Amount: "-25", Currency: "USD"}}); err != nil {
 			tx.Rollback()
 			t.Fatal(err)
 		}
@@ -156,7 +157,7 @@ func TestAnalysisIsolationImportAndClear(t *testing.T) {
 	}
 	fa := completeTestAnalysis(t, a, "v1")
 	fb := completeTestAnalysis(t, b, "v1")
-	if err := a.DismissAnalysisFinding(fb.ID, true, ""); err != ErrNotFound {
+	if err := a.DismissAnalysisFinding(fb.ID, true, ""); err != store.ErrNotFound {
 		t.Fatalf("cross-user review=%v", err)
 	}
 	filtered, err := a.ListAnalysisFindings(types.AnalysisFindingFilter{TransactionIDs: []string{"missing"}})

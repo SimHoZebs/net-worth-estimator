@@ -8,7 +8,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func mustLoad(t *testing.T, s store.Store) *types.FinancialModel {
+func mustLoad(t *testing.T, s *sqliteStore) *types.FinancialModel {
 	t.Helper()
 	m, err := s.LoadModel()
 	if err != nil {
@@ -68,7 +68,7 @@ func TestPassthroughProvisionedOnSync(t *testing.T) {
 	if _, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]SyncProvision{{BridgeID: "b1", Name: "Synced", Currency: "USD"}})
+	resolved, provisioned, _, err := s.ProvisionSyncAccounts([]store.SyncProvision{{BridgeID: "b1", Name: "Synced", Currency: "USD"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestPassthroughProvisionedOnSync(t *testing.T) {
 
 func TestDeleteAccountCascadesDisplay(t *testing.T) {
 	impl := openSQLiteStore(t)
-	s := store.Store(impl)
+	s := impl
 	if _, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}

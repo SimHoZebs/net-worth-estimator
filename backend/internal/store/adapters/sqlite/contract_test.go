@@ -1,102 +1,20 @@
-// Package storetest provides the conformance gate for every Store adapter.
-package storetest
+// SQLite persistence contract tests preserve the product rules formerly checked by the shared conformance harness.
+package sqlite
 
 import (
 	"context"
 	"errors"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-const receiptTransactionID = "01900000-0000-7000-8000-000000000099"
-
-// Run proves any Store implementation honors the persistence contract using
-// only the public interface: no SQL, no file paths, no implementation types.
-// A replacement backend (Turso, Postgres, CSV files, S3 blobs, a human with
-// paper and mic, …) earns the Store name by calling this with its own factory:
-//
-//	func TestTursoConformance(t *testing.T) {
-//		storetest.Run(t, openTursoTestStore)
-//	}
-//
-// SQLite-only concerns (schema shape, raw scripts, file layout) stay in the
-// sqlite adapter tests.
-func Run(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestEvaluationOutputs(t *testing.T) {
 	t.Helper()
-	t.Run("EvaluationOutputs", func(t *testing.T) { testEvaluationOutputs(t, newStore) })
-	t.Run("PlannedPurchases", func(t *testing.T) { testPlannedPurchases(t, newStore) })
-	t.Run("ReceiptEvidence", func(t *testing.T) { testReceiptConformance(t, newStore) })
-	t.Run("AnalysisEvidence", func(t *testing.T) { testAnalysisConformance(t, newStore) })
-	t.Run("InitializeModel", func(t *testing.T) {
-		testInitializeModel(t, newStore)
-	})
-	t.Run("RoundTripsCanonicalModelMetadataAndOrder", func(t *testing.T) {
-		testStoreRoundTripsCanonicalModelMetadataAndOrder(t, newStore)
-	})
-	t.Run("RowWritesUseStoredSyncOwnership", func(t *testing.T) {
-		testRowWritesUseStoredSyncOwnership(t, newStore)
-	})
-	t.Run("OwnerCheckpointWinsKeyCollision", func(t *testing.T) {
-		testOwnerCheckpointWinsKeyCollision(t, newStore)
-	})
-	t.Run("RowRoundTripsPreserveOrder", func(t *testing.T) {
-		testRowRoundTripsPreserveOrder(t, newStore)
-	})
-	t.Run("ApplySyncCheckpointLifecycle", func(t *testing.T) {
-		testApplySyncCheckpointLifecycle(t, newStore)
-	})
-	t.Run("ApplySyncSkipsUserCheckpoint", func(t *testing.T) {
-		testApplySyncSkipsUserCheckpoint(t, newStore)
-	})
-	t.Run("TimestampedCheckpointsPreserveMultipleObservationsPerDay", func(t *testing.T) {
-		testTimestampedCheckpointsPreserveMultipleObservationsPerDay(t, newStore)
-	})
-	t.Run("ApplySyncRetainsBackdatedObservation", func(t *testing.T) {
-		testApplySyncRetainsBackdatedObservation(t, newStore)
-	})
-	t.Run("ApplySyncOwnerWinsSameInstant", func(t *testing.T) {
-		testApplySyncOwnerWinsSameInstant(t, newStore)
-	})
-	t.Run("ApplySyncRejectsCheckpointsWithoutProviderSource", func(t *testing.T) {
-		testApplySyncRejectsCheckpointsWithoutProviderSource(t, newStore)
-	})
-	t.Run("ApplySyncKeepsProviderCheckpointIdentity", func(t *testing.T) {
-		testApplySyncKeepsProviderCheckpointIdentity(t, newStore)
-	})
-	t.Run("DeleteSyncCheckpointsRemovesOnlySyncRows", func(t *testing.T) {
-		testDeleteSyncCheckpoints(t, newStore)
-	})
-	t.Run("SettledBankRowRoundTrip", func(t *testing.T) {
-		testSettledBankRowRoundTrip(t, newStore)
-	})
-	t.Run("ApplySyncRefreshesPendingSnapshot", func(t *testing.T) {
-		testApplySyncRefreshesPendingSnapshot(t, newStore)
-	})
-	t.Run("SyncStateDefaultsEmptyAndRoundTrips", func(t *testing.T) {
-		testSyncStateDefaultsEmptyAndRoundTrips(t, newStore)
-	})
-	t.Run("SyncCredentialRoundTripAndClear", func(t *testing.T) {
-		testSyncCredentialConformance(t, newStore)
-	})
-	t.Run("GmailCredentialRoundTripAndClear", func(t *testing.T) {
-		testGmailCredentialConformance(t, newStore)
-	})
-	t.Run("EmailReceiptRoundTripReviewAndClear", func(t *testing.T) {
-		testEmailReceiptConformance(t, newStore)
-	})
-	t.Run("AmountPresetsRoundTripAndReorder", func(t *testing.T) {
-		testAmountPresetConformanceRoundTrip(t, newStore)
-	})
-}
-
-func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.Store) {
-	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	const stateID = "contract-evaluations"
 	first := types.EvaluationOutput{
 		StateID: stateID, Kind: "deterministic", InstanceID: "second", Position: 1,
@@ -141,9 +59,9 @@ func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.Store) 
 	}
 }
 
-func testSyncCredentialConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestSyncCredentialRoundTripAndClear(t *testing.T) {
 	t.Helper()
-	database := newStore(t)
+	database := openSQLiteStore(t)
 	credential, err := database.GetSyncCredential()
 	if err != nil || credential.Configured() {
 		t.Fatalf("default credential = %+v, err %v", credential, err)
@@ -171,9 +89,9 @@ func testSyncCredentialConformance(t *testing.T, newStore func(*testing.T) store
 	}
 }
 
-func testGmailCredentialConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestGmailCredentialRoundTripAndClear(t *testing.T) {
 	t.Helper()
-	database := newStore(t)
+	database := openSQLiteStore(t)
 	credential, err := database.GetGmailCredential()
 	if err != nil || credential.Connected() {
 		t.Fatalf("default gmail credential = %+v, err %v", credential, err)
@@ -234,9 +152,9 @@ func testGmailCredentialConformance(t *testing.T, newStore func(*testing.T) stor
 	}
 }
 
-func testEmailReceiptConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestEmailReceiptRoundTripReviewAndClear(t *testing.T) {
 	t.Helper()
-	database := newStore(t)
+	database := openSQLiteStore(t)
 	if scanned, err := database.IsGmailMessageScanned("msg-1"); err != nil || scanned {
 		t.Fatalf("scanned = %v, err %v, want false before triage", scanned, err)
 	}
@@ -317,9 +235,9 @@ func testEmailReceiptConformance(t *testing.T, newStore func(*testing.T) store.S
 	}
 }
 
-func testInitializeModel(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestInitializeModel(t *testing.T) {
 	t.Helper()
-	database := newStore(t)
+	database := openSQLiteStore(t)
 	if model, err := database.LoadModel(); err != nil || model != nil {
 		t.Fatalf("uninitialized model = %+v, %v", model, err)
 	}
@@ -351,9 +269,9 @@ func testInitializeModel(t *testing.T, newStore func(*testing.T) store.Store) {
 	}
 }
 
-func testAmountPresetConformanceRoundTrip(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestAmountPresetsRoundTripAndReorder(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	created, err := st.CreateAmountPreset(testPresetFixture("conformance"))
 	if err != nil {
 		t.Fatalf("create preset: %v", err)
@@ -387,19 +305,8 @@ func testAmountPresetConformanceRoundTrip(t *testing.T, newStore func(*testing.T
 	}
 }
 
-func testPresetFixture(name string) types.AmountPreset {
-	return types.AmountPreset{
-		Name: name, Label: "Label " + name, Enabled: true,
-		Amount: types.TransactionAmountResolution{
-			Resolver: "expression",
-			Config:   map[string]any{"expression": "10"},
-			Inputs:   map[string]types.AmountInputBinding{},
-		},
-	}
-}
-
-func testReceiptConformance(t *testing.T, newStore func(*testing.T) store.Store) {
-	s := newStore(t)
+func TestReceiptEvidence(t *testing.T) {
+	s := openSQLiteStore(t)
 	p := seedReceiptTransaction(t, s)
 	r, err := s.CreateReceipt(context.Background(), p.ID, "receipt.png", types.ReceiptImage{Bytes: []byte("pixels"), MediaType: "image/png"})
 	if err != nil {
@@ -436,19 +343,9 @@ func testReceiptConformance(t *testing.T, newStore func(*testing.T) store.Store)
 	}
 }
 
-func seedReceiptTransaction(t *testing.T, s store.Store) types.Transaction {
+func TestRowRoundTripsPreserveOrder(t *testing.T) {
 	t.Helper()
-	seedAccount(t, s, "checking")
-	p, err := s.CreateTransaction(testTransactionFixture(receiptTransactionID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
-
-func testRowRoundTripsPreserveOrder(t *testing.T, newStore func(*testing.T) store.Store) {
-	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	for _, id := range []string{"a", "b", "c"} {
 		if _, err := st.CreateAccount(types.Account{ID: id, Name: id}); err != nil {
 			t.Fatalf("create %s: %v", id, err)
@@ -470,21 +367,9 @@ func testRowRoundTripsPreserveOrder(t *testing.T, newStore func(*testing.T) stor
 	}
 }
 
-func testTransactionFixture(id string) types.Transaction {
-	source := "checking"
-	return types.Transaction{
-		ID:              id,
-		Name:            "Transaction " + id,
-		SourceAccountID: &source,
-		Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "10"}, Inputs: map[string]types.AmountInputBinding{}},
-		PostedTime:      1782950400, TransactionTime: 1782950400,
-		Enabled: true,
-	}
-}
-
-func testStoreRoundTripsCanonicalModelMetadataAndOrder(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestRoundTripsCanonicalModelMetadataAndOrder(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	if _, err := st.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
 		t.Fatalf("create account: %v", err)
 	}
@@ -537,16 +422,9 @@ func testStoreRoundTripsCanonicalModelMetadataAndOrder(t *testing.T, newStore fu
 	}
 }
 
-func seedAccount(t *testing.T, st store.Store, id string) {
+func TestSyncStateDefaultsEmptyAndRoundTrips(t *testing.T) {
 	t.Helper()
-	if _, err := st.CreateAccount(types.Account{ID: id, Name: id, Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func testSyncStateDefaultsEmptyAndRoundTrips(t *testing.T, newStore func(*testing.T) store.Store) {
-	t.Helper()
-	database := newStore(t)
+	database := openSQLiteStore(t)
 	if got, err := database.GetLastSyncTime(); err != nil || got != "" {
 		t.Fatalf("fresh last sync = %q, err %v, want empty", got, err)
 	}
@@ -564,9 +442,9 @@ func testSyncStateDefaultsEmptyAndRoundTrips(t *testing.T, newStore func(*testin
 	}
 }
 
-func testRowWritesUseStoredSyncOwnership(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestRowWritesUseStoredSyncOwnership(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	seedSyncState(t, st)
 
@@ -648,9 +526,9 @@ func testRowWritesUseStoredSyncOwnership(t *testing.T, newStore func(*testing.T)
 	}
 }
 
-func testOwnerCheckpointWinsKeyCollision(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestOwnerCheckpointWinsKeyCollision(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	seedSyncState(t, st)
 
@@ -678,9 +556,9 @@ func testOwnerCheckpointWinsKeyCollision(t *testing.T, newStore func(*testing.T)
 	}
 }
 
-func testApplySyncCheckpointLifecycle(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestApplySyncCheckpointLifecycle(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	// An owner model first, mirroring production (seeded DB): sync rows
 	// merge into the visible model instead of an empty store.
 	seedOwnerModel(t, st)
@@ -717,9 +595,9 @@ func testApplySyncCheckpointLifecycle(t *testing.T, newStore func(*testing.T) st
 	}
 }
 
-func testApplySyncSkipsUserCheckpoint(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestApplySyncSkipsUserCheckpoint(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	extra, err := st.SaveCheckpoint(types.Checkpoint{
 		ObservedAt: 1785974399, AccountID: "checking", Balance: 999,
@@ -744,9 +622,9 @@ func testApplySyncSkipsUserCheckpoint(t *testing.T, newStore func(*testing.T) st
 	}
 }
 
-func testDeleteSyncCheckpoints(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestDeleteSyncCheckpointsRemovesOnlySyncRows(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	first, err := st.ApplySync([]store.SyncCheckpoint{
 		{AccountID: "checking", Balance: 100, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1785974399},
@@ -797,9 +675,9 @@ func testDeleteSyncCheckpoints(t *testing.T, newStore func(*testing.T) store.Sto
 	}
 }
 
-func testApplySyncRefreshesPendingSnapshot(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestApplySyncRefreshesPendingSnapshot(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	seedAccount(t, st, "prime_card")
 
@@ -855,48 +733,12 @@ func testApplySyncRefreshesPendingSnapshot(t *testing.T, newStore func(*testing.
 	}
 }
 
-func withSourceUser(checkpoints []types.Checkpoint) []types.Checkpoint {
-	out := make([]types.Checkpoint, len(checkpoints))
-	for i, checkpoint := range checkpoints {
-		checkpoint.Source = store.SourceUser
-		out[i] = checkpoint
-	}
-	return out
-}
-
-func syncPendingTransaction(id, accountID, day string) store.SyncTransaction {
-	stamp, err := time.ParseInLocation("2006-01-02", day, time.UTC)
-	if err != nil {
-		stamp = time.Unix(1785628800, 0).UTC()
-	}
-	return store.SyncTransaction{
-		ProviderAccountID: "bridge-" + accountID,
-		TransactionID:     id,
-		Transaction: types.Transaction{
-			Name:            "Pending " + id,
-			SourceAccountID: &accountID,
-			Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "10"}, Inputs: map[string]types.AmountInputBinding{}},
-			PostedTime:      stamp.Unix(),
-			TransactionTime: stamp.Unix(),
-		},
-	}
-}
-
-func syncPendingDirective(item store.SyncTransaction) store.BankDirective {
-	item.Source = store.SourceBankSync
-	item.Pending = true
-	return store.BankDirective{Upsert: &store.BankUpsert{
-		Transaction: item.Transaction,
-		Keys:        []store.BankKey{{Provider: store.ProviderSimpleFIN, AccountID: item.ProviderAccountID, TransactionID: item.TransactionID}},
-	}}
-}
-
 // testApplySyncRejectsCheckpointsWithoutProviderSource proves the
 // boundary validates provenance: blank and owner sources are rejected, no
 // provider is ever defaulted, and nothing is written.
-func testApplySyncRejectsCheckpointsWithoutProviderSource(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestApplySyncRejectsCheckpointsWithoutProviderSource(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	for name, checkpoint := range map[string]store.SyncCheckpoint{
 		"blank source":     {AccountID: "checking", Balance: 100, ObservedAt: 1785974399},
@@ -920,9 +762,9 @@ func testApplySyncRejectsCheckpointsWithoutProviderSource(t *testing.T, newStore
 // keep provider identity: the same provider refreshes its own checkpoint,
 // while a different provider never overwrites it. Owner precedence stays
 // with testApplySyncOwnerWinsSameInstant.
-func testApplySyncKeepsProviderCheckpointIdentity(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestApplySyncKeepsProviderCheckpointIdentity(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	const instant = int64(1785974399)
 	first, err := st.ApplySync(
@@ -976,110 +818,9 @@ func testApplySyncKeepsProviderCheckpointIdentity(t *testing.T, newStore func(*t
 	}
 }
 
-const ownerTransactionID = "01900000-0000-7000-8000-000000000010"
-
-func seedOwnerModel(t *testing.T, st store.Store) {
+func TestTimestampedCheckpointsPreserveMultipleObservationsPerDay(t *testing.T) {
 	t.Helper()
-	model := ownerModel()
-	for _, account := range model.Accounts {
-		if _, err := st.CreateAccount(account); err != nil {
-			t.Fatalf("seed account %s: %v", account.ID, err)
-		}
-	}
-	for _, checkpoint := range model.Checkpoints {
-		if _, err := st.SaveCheckpoint(checkpoint); err != nil {
-			t.Fatalf("seed checkpoint: %v", err)
-		}
-	}
-	for _, transaction := range model.Transactions {
-		if _, err := st.CreateTransaction(transaction); err != nil {
-			t.Fatalf("seed transaction %s: %v", transaction.ID, err)
-		}
-	}
-}
-
-func seedSyncState(t *testing.T, st store.Store) {
-	t.Helper()
-	if _, err := st.CreateAccount(types.Account{ID: "prime_card", Name: "Prime", Enabled: true}); err != nil {
-		t.Fatalf("seed card account: %v", err)
-	}
-	seed := syncPendingTransaction("tx1", "prime_card", "2026-08-02")
-	summary, err := st.ApplySync(
-		[]store.SyncCheckpoint{{AccountID: "checking", ObservedAt: 1785628799, Balance: 111, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN}},
-		[]store.BankDirective{syncPendingDirective(seed)})
-	if err != nil || summary.CheckpointsInserted != 1 || summary.PendingInserted != 1 {
-		t.Fatalf("seed sync state = %+v, err %v", summary, err)
-	}
-}
-
-func loadTransactionIDs(t *testing.T, st store.Store) (ids []string, sources map[string]string) {
-	t.Helper()
-	loaded, err := st.LoadModel()
-	if err != nil {
-		t.Fatalf("load model: %v", err)
-	}
-	return transactionIDsFromModel(loaded)
-}
-
-func findCheckpoint(model *types.FinancialModel, accountID string, observedAt int64) (types.Checkpoint, bool) {
-	if model == nil {
-		return types.Checkpoint{}, false
-	}
-	for _, checkpoint := range model.Checkpoints {
-		if checkpoint.AccountID == accountID && checkpoint.ObservedAt == observedAt {
-			return checkpoint, true
-		}
-	}
-	return types.Checkpoint{}, false
-}
-
-func ownerModel() *types.FinancialModel {
-	checking := "checking"
-	return &types.FinancialModel{
-		SourcePath: "test-source",
-		Accounts: []types.Account{{
-			ID: "checking", Name: "Checking", Enabled: true,
-		}},
-		Checkpoints: []types.Checkpoint{
-			{ObservedAt: 1782950399, AccountID: "checking", Balance: 500},
-		},
-		Evaluations: types.EmptyEvaluationTables(),
-		Transactions: []types.Transaction{{
-			ID: ownerTransactionID, Name: "Owner", SourceAccountID: &checking,
-			Amount:     types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "10"}, Inputs: map[string]types.AmountInputBinding{}},
-			PostedTime: 1782950400, TransactionTime: 1782950400,
-		}},
-	}
-}
-
-func transactionIDsFromModel(model *types.FinancialModel) (ids []string, sources map[string]string) {
-	sources = map[string]string{}
-	if model == nil {
-		return ids, sources
-	}
-	for _, transaction := range model.Transactions {
-		ids = append(ids, transaction.ID)
-		sources[transaction.ID] = transaction.Source
-	}
-	return ids, sources
-}
-
-func syncedPendingIDs(model *types.FinancialModel) []string {
-	var ids []string
-	if model == nil {
-		return ids
-	}
-	for _, transaction := range model.Transactions {
-		if transaction.Pending && transaction.Source != store.SourceUser {
-			ids = append(ids, transaction.ID)
-		}
-	}
-	return ids
-}
-
-func testTimestampedCheckpointsPreserveMultipleObservationsPerDay(t *testing.T, newStore func(*testing.T) store.Store) {
-	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	morning := types.Checkpoint{AccountID: "checking", Balance: 1000, ObservedAt: 1785882000}
 	evening := types.Checkpoint{AccountID: "checking", Balance: 900, ObservedAt: 1785903600}
@@ -1130,9 +871,9 @@ func testTimestampedCheckpointsPreserveMultipleObservationsPerDay(t *testing.T, 
 	}
 }
 
-func testApplySyncRetainsBackdatedObservation(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestApplySyncRetainsBackdatedObservation(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	fresh, err := st.ApplySync(
 		[]store.SyncCheckpoint{{AccountID: "checking", Balance: 1000, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1785903600}},
@@ -1176,9 +917,9 @@ func testApplySyncRetainsBackdatedObservation(t *testing.T, newStore func(*testi
 	}
 }
 
-func testApplySyncOwnerWinsSameInstant(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestApplySyncOwnerWinsSameInstant(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	const instant = int64(1785903600)
 	if _, err := st.SaveCheckpoint(types.Checkpoint{AccountID: "checking", Balance: 999, ObservedAt: instant}); err != nil {
@@ -1208,9 +949,9 @@ func testApplySyncOwnerWinsSameInstant(t *testing.T, newStore func(*testing.T) s
 	}
 }
 
-func testSettledBankRowRoundTrip(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestSettledBankRowRoundTrip(t *testing.T) {
 	t.Helper()
-	st := newStore(t)
+	st := openSQLiteStore(t)
 	seedOwnerModel(t, st)
 	settled := store.SyncTransaction{
 		ProviderAccountID: "bridge-checking",

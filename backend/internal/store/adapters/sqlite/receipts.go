@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"strings"
 	"time"
 
@@ -21,7 +22,7 @@ func receiptTransaction(q queryer, id string) (types.Transaction, error) {
 		if err := rows.Err(); err != nil {
 			return types.Transaction{}, err
 		}
-		return types.Transaction{}, ErrReceiptNotFound
+		return types.Transaction{}, store.ErrReceiptNotFound
 	}
 	p, err := scanTransactionRow(rows)
 	return p, err
@@ -44,10 +45,10 @@ func (s *sqliteStore) CreateReceipt(ctx context.Context, transactionID, filename
 			return err
 		}
 		if transaction.SourceAccountID == nil && len(transaction.Destinations) == 0 {
-			return ErrReceiptIneligible
+			return store.ErrReceiptIneligible
 		}
 		if transaction.Pending || transaction.Void {
-			return ErrReceiptIneligible
+			return store.ErrReceiptIneligible
 		}
 		var existing string
 		if err := tx.QueryRow(`SELECT payload FROM receipts WHERE transaction_id = ? AND digest = ? AND user_id = :user_id`, transactionID, image.Digest).Scan(&existing); err == nil {
@@ -59,10 +60,10 @@ func (s *sqliteStore) CreateReceipt(ctx context.Context, transactionID, filename
 		if err := tx.QueryRow(`SELECT COALESCE(SUM(size),0), COUNT(*) FROM receipts WHERE user_id = :user_id`).Scan(&used, &count); err != nil {
 			return err
 		}
-		if used+int64(len(image.Bytes)) > ReceiptStorageLimit || count >= 500 {
-			return ErrReceiptQuota
+		if used+int64(len(image.Bytes)) > store.ReceiptStorageLimit || count >= 500 {
+			return store.ErrReceiptQuota
 		}
-		out = types.Receipt{TransactionID: transactionID, Filename: filename, MediaType: image.MediaType, Digest: image.Digest, Size: int64(len(image.Bytes)), Revision: 1, Status: "attached", TransactionFingerprint: TransactionReceiptFingerprint(transaction)}
+		out = types.Receipt{TransactionID: transactionID, Filename: filename, MediaType: image.MediaType, Digest: image.Digest, Size: int64(len(image.Bytes)), Revision: 1, Status: "attached", TransactionFingerprint: store.TransactionReceiptFingerprint(transaction)}
 		return nil
 	}
 	// Reject ineligible parents, duplicates, and quota failures before provider I/O.
@@ -151,7 +152,7 @@ func (s *sqliteStore) GetReceipt(id string) (out types.Receipt, err error) {
 	var payload string
 	err = s.db.QueryRow(`SELECT payload FROM receipts WHERE id = ? AND user_id = :user_id`, id).Scan(&payload)
 	if err == sql.ErrNoRows {
-		return out, ErrReceiptNotFound
+		return out, store.ErrReceiptNotFound
 	}
 	if err != nil {
 		return out, err
@@ -171,7 +172,7 @@ func (s *sqliteStore) SaveReceipt(receipt types.Receipt, expectedRevision int64)
 	err := withRowTx(s.db, func(tx *userTx) error {
 		var payload string
 		if err := tx.QueryRow(`SELECT payload FROM receipts WHERE id = ? AND user_id = :user_id`, receipt.ID).Scan(&payload); err == sql.ErrNoRows {
-			return ErrReceiptNotFound
+			return store.ErrReceiptNotFound
 		} else if err != nil {
 			return err
 		}
@@ -180,7 +181,7 @@ func (s *sqliteStore) SaveReceipt(receipt types.Receipt, expectedRevision int64)
 			return err
 		}
 		if previous.Revision != expectedRevision {
-			return ErrReceiptConflict
+			return store.ErrReceiptConflict
 		}
 		// Immutable image/parent attributes cannot change through metadata writes.
 		if receipt.TransactionID != previous.TransactionID || receipt.Digest != previous.Digest || receipt.Filename != previous.Filename || receipt.MediaType != previous.MediaType || receipt.Size != previous.Size || receipt.CreatedAt != previous.CreatedAt {
@@ -198,7 +199,7 @@ func (s *sqliteStore) SaveReceipt(receipt types.Receipt, expectedRevision int64)
 		}
 		count, err := result.RowsAffected()
 		if err == nil && count == 0 {
-			return ErrReceiptConflict
+			return store.ErrReceiptConflict
 		}
 		return err
 	})
@@ -212,7 +213,7 @@ func (s *sqliteStore) DeleteReceipt(ctx context.Context, id string) error {
 	err := withRowTx(s.db, func(tx *userTx) error {
 		var exists string
 		if err := tx.QueryRow(`SELECT transaction_id FROM receipts WHERE id = ? AND user_id = :user_id`, id).Scan(&exists); err == sql.ErrNoRows {
-			return ErrReceiptNotFound
+			return store.ErrReceiptNotFound
 		} else if err != nil {
 			return err
 		}

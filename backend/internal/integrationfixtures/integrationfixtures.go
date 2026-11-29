@@ -361,7 +361,7 @@ func (p Pack) LedgerExpected() *LedgerExpected {
 // Apply runs the seeds that mutate the user's saved state. Harness-specific
 // seeds are intentionally not applied here; their owning suites read them
 // through the typed accessors above.
-func Apply(scoped store.Store, pack Pack) error {
+func Apply(scoped store.FinanceStore, pack Pack) error {
 	for _, seed := range pack.Seeds {
 		switch seed.Kind {
 		case SeedKindModel:
@@ -382,17 +382,20 @@ func Apply(scoped store.Store, pack Pack) error {
 // the pack's state seeds through ImportModel and SetSafeSpendingSettings,
 // which replace content the same way the browser harness reseed does. Callers
 // must use throwaway databases: seeding replaces the user's model.
-func SeedUser(db store.Database, issuer, subject, name string) (store.Store, Pack, error) {
+func SeedUser[T store.FinanceStore](db interface {
+	EnsureUser(userID, issuer, subject string) (T, error)
+}, issuer, subject, name string) (T, Pack, error) {
+	var zero T
 	pack, err := Load(name)
 	if err != nil {
-		return nil, Pack{}, err
+		return zero, Pack{}, err
 	}
 	scoped, err := db.EnsureUser(authorization.ActorKey(issuer, subject), issuer, subject)
 	if err != nil {
-		return nil, Pack{}, fmt.Errorf("integrationfixtures: ensure user: %w", err)
+		return zero, Pack{}, fmt.Errorf("integrationfixtures: ensure user: %w", err)
 	}
 	if err := Apply(scoped, pack); err != nil {
-		return nil, Pack{}, fmt.Errorf("integrationfixtures: seed pack %q: %w", name, err)
+		return zero, Pack{}, fmt.Errorf("integrationfixtures: seed pack %q: %w", name, err)
 	}
 	return scoped, pack, nil
 }

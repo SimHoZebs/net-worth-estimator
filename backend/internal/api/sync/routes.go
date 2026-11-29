@@ -6,13 +6,22 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
+// Store is the persistence needed by SimpleFIN connection, account-link, and
+// manual-to-synced account replacement operations.
+type Store interface {
+	store.ModelReader
+	store.SyncCredentialStore
+	store.AccountLinkStore
+	SupersedeAccount(manualAccountID, syncedAccountID, bridgeAccountID string) (store.AccountSupersedeResult, error)
+}
+
 type handler struct {
-	store  store.Store
+	store  Store
 	runner *simplefin.Runner
 }
 
 // Register adds SimpleFIN configuration, account links, and sync operations.
-func Register(api huma.API, st store.Store, runner *simplefin.Runner) {
+func Register(api huma.API, st Store, runner *simplefin.Runner) {
 	s := &handler{store: st, runner: runner}
 	api = huma.NewGroup(api, "/v1/sync/simplefin")
 	huma.Register(api, huma.Operation{

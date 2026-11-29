@@ -7,6 +7,7 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -47,7 +48,7 @@ func flowSettledTransaction(id, name, account, amount, occurredDay, postedDay st
 	return transaction
 }
 
-func applyFlow(t *testing.T, database store.Store, pending, settled []store.SyncTransaction) store.SyncApplySummary {
+func applyFlow(t *testing.T, database *sqlite.SQLiteStore, pending, settled []store.SyncTransaction) store.SyncApplySummary {
 	t.Helper()
 	bank, err := database.LoadBankTransactions()
 	if err != nil {
@@ -61,7 +62,7 @@ func applyFlow(t *testing.T, database store.Store, pending, settled []store.Sync
 	return summary
 }
 
-func bankRowIDs(t *testing.T, database store.Store) map[string]types.Transaction {
+func bankRowIDs(t *testing.T, database *sqlite.SQLiteStore) map[string]types.Transaction {
 	t.Helper()
 	rows, err := database.LoadBankTransactions()
 	if err != nil {
@@ -418,7 +419,7 @@ func settledFlowFeedWithoutTransactedAt(id string, posted int64) *AccountSet {
 	}}}
 }
 
-func seedFlowChecking(t *testing.T, database store.Store) {
+func seedFlowChecking(t *testing.T, database *sqlite.SQLiteStore) {
 	t.Helper()
 	if _, err := database.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
 		t.Fatalf("seed account: %v", err)
@@ -428,7 +429,7 @@ func seedFlowChecking(t *testing.T, database store.Store) {
 	}
 }
 
-func applyProviderFeed(t *testing.T, database store.Store, set *AccountSet, now time.Time) (store.SyncApplySummary, *types.FinancialModel) {
+func applyProviderFeed(t *testing.T, database *sqlite.SQLiteStore, set *AccountSet, now time.Time) (store.SyncApplySummary, *types.FinancialModel) {
 	t.Helper()
 	translation, err := Translate(set, map[string]string{testAccountKey("bridge-checking"): "checking"}, now)
 	if err != nil {

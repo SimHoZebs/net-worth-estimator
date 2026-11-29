@@ -17,7 +17,7 @@ validation and projection orchestration
       ↓
 shared domain transitions and evaluation runtime
       ↓
-Store interface backed by SQLite
+Consumer store ports backed by SQLite
 ```
 
 - `internal/api` parses HTTP configuration, resolves stored or request-scoped inputs, applies access policy, and serializes results.
@@ -66,8 +66,8 @@ Image bytes also have a separate blob storage port (`backend/internal/blobstore`
 with SQLite and filesystem adapters, private references, and durable cleanup
 in `backend/internal/store/adapters/sqlite/blob_storage.go`).
 
-`store.Database` owns the shared connection. Each financial store holds one
-immutable user ID. The user router creates that scope only after Casbin verifies
+The SQLite `Database` owns the shared connection. Each scoped store holds
+one immutable user ID. The user router creates that scope only after Casbin verifies
 access. `users` identifies users by immutable issuer and subject. Financial
 `accounts` remain model entities.
 
@@ -93,7 +93,7 @@ stay within `projections`, with the shared-run registry separate from transport.
 Whole-router HTTP contracts live in `api/integration`; private helper tests
 stay with their feature package.
 
-`api.New(store.Store, api.Config)` constructs the router. `api.Config` contains the normalized origin allowlist, read-only flag, and optional `simplefin.Runner`. The server wraps user APIs with Better Auth OIDC sessions and embedded Casbin authorization. Only the isolated fixture API omits that boundary. The frontend image serves the SPA and proxies `/v1` to the backend.
+`api.New(api.Persistence, api.Config)` constructs the router. `api.Config` contains the normalized origin allowlist, read-only flag, and optional `simplefin.Runner`. The server wraps user APIs with Better Auth OIDC sessions and embedded Casbin authorization. Only the isolated fixture API omits that boundary. The frontend image serves the SPA and proxies `/v1` to the backend.
 
 The container boundary is split. `backend/Dockerfile` produces the default API-only image and an explicit `northflank` target that adds the Python/River sidecar and supervisor. `frontend/Dockerfile` produces a static Nginx image whose `BACKEND_URL` runtime setting controls the `/v1` proxy. The proxy preserves the browser `Origin` header and keeps stochastic SSE unbuffered. `docker-compose.yml` is the local full-stack composition.
 
@@ -246,17 +246,11 @@ The kill switch rejects writes with 403 without a separate endpoint list. The pr
 
 ### Store contract
 
-`store.Store` is the persistence boundary. Its methods cover:
+Persistence is expressed as consumer-specific ports in `internal/store` — finance, model, projection, sync, receipts, analysis, Gmail, email receipts, and categorization. Identity has its own `IdentityStore` port. The API composition root combines the HTTP consumer ports into `api.Persistence`; each consumer depends only on the port it uses. SQLite is the single implementation and its concrete scoped store is returned by `Database.User`.
 
-- canonical model load (writes go through row create/update/delete/move);
-- row writes with server-generated UUIDv7 IDs and a shared cross-table ID registry;
-- projection state, slices, rows, generated facts, statistics, and evaluation outputs;
-- bridge-to-model account links;
-- model replacement import;
-- transactional SimpleFIN application with provisioning;
-- test/import clear and close.
+The ports still cover canonical model load, row writes with server-generated UUIDv7 IDs and a shared cross-table ID registry, projection state and outputs, bridge-to-model account links, model replacement import, and transactional SimpleFIN application. Test/import `Clear` and scoped `Close` are methods on the concrete SQLite store, not on consumer ports.
 
-`Database.User` returns the scoped interface, not the SQLite implementation. `RunConformance` exercises that interface for row round trips, ID-registry conflicts, ownership, link behavior, sync provisioning, and import rollback. `store.Open` remains an isolated fixture helper, not the runtime constructor.
+Contract tests live in the SQLite adapter package itself. They assert row round trips, ID-registry conflicts, ownership, link behavior, sync provisioning, and import rollback against the concrete store without a separate multi-backend harness.
 
 ### SQLite setup
 

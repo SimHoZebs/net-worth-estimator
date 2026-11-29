@@ -40,17 +40,17 @@ func (s *sqliteStore) deleteAccount(id string, loanOnly bool) error {
 			return err
 		}
 		if baseline == nil {
-			return NotFound(id)
+			return store.NotFound(id)
 		}
 		if _, ok := supersedeFindAccount(baseline, id); !ok {
-			return NotFound(id)
+			return store.NotFound(id)
 		}
 		accountIDs, ownerID, err := resolveDeletionAccounts(baseline, id)
 		if err != nil {
 			return err
 		}
 		if loanOnly && ownerID != id {
-			return NotFound(id)
+			return store.NotFound(id)
 		}
 		accounts := stringSet(accountIDs)
 		synced, err := deletionHasDirectSyncedEvidence(tx, baseline, accounts)
@@ -73,7 +73,7 @@ func (s *sqliteStore) deleteAccount(id string, loanOnly bool) error {
 			return store.AccountDeletionRejected{Issues: issues}
 		}
 		for _, transaction := range baseline.Transactions {
-			if plan.transactions[transaction.ID] && transaction.Source != SourceUser {
+			if plan.transactions[transaction.ID] && transaction.Source != store.SourceUser {
 				return store.ErrAccountSynced
 			}
 		}
@@ -136,7 +136,7 @@ func resolveDeletionAccounts(model *types.FinancialModel, id string) ([]string, 
 	}
 	target, ok := supersedeFindAccount(model, id)
 	if !ok {
-		return nil, "", NotFound(id)
+		return nil, "", store.NotFound(id)
 	}
 	ownerID := id
 	components := []string{id}

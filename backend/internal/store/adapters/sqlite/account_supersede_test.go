@@ -27,7 +27,7 @@ func openSupersedeTestDB(t *testing.T) *Database {
 	return d
 }
 
-func supersedeMember(t *testing.T, d *Database, subject string, accounts ...string) (string, store.Store) {
+func supersedeMember(t *testing.T, d *Database, subject string, accounts ...string) (string, *sqliteStore) {
 	t.Helper()
 	userID := authorization.ActorKey(supersedeIssuer, subject)
 	scoped, err := d.EnsureUser(userID, supersedeIssuer, subject)

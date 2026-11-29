@@ -208,7 +208,7 @@ func BuildBulkModel(spec BulkSpec) *types.FinancialModel {
 }
 
 // InjectBulk adds one bulk model beside existing rows. It never replaces.
-func InjectBulk(scoped store.Store, spec BulkSpec) (BulkResult, error) {
+func InjectBulk(scoped store.FinanceStore, spec BulkSpec) (BulkResult, error) {
 	var result BulkResult
 	if spec.Accounts == 0 {
 		return result, nil
@@ -243,7 +243,7 @@ func InjectBulk(scoped store.Store, spec BulkSpec) (BulkResult, error) {
 // ClearSeed removes bulk-tagged accounts through the store's transactional
 // cascade. Destination-only and amount-dependent rows go with them; counts
 // report the actual before/after row reduction, including those cascades.
-func ClearSeed(scoped store.Store) (BulkResult, error) {
+func ClearSeed(scoped store.FinanceStore) (BulkResult, error) {
 	var result BulkResult
 	before, err := scoped.LoadModel()
 	if err != nil {

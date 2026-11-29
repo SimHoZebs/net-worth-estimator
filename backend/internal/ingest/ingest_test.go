@@ -55,17 +55,17 @@ func (a *fakeAdapter) WithoutStale(native any, stale []string) any {
 	return kept
 }
 
-func (a *fakeAdapter) Translate(_ context.Context, _ store.Store, _ any, resolved map[string]string, _ time.Time) ([]store.SyncCheckpoint, []store.BankDirective, map[string]int, error) {
+func (a *fakeAdapter) Translate(_ context.Context, _ store.BankReader, _ any, resolved map[string]string, _ time.Time) ([]store.SyncCheckpoint, []store.BankDirective, map[string]int, error) {
 	return a.checkpoints(resolved), a.directives, a.skipped, nil
 }
 
-func openIngestStore(t *testing.T) store.Store {
+func openIngestStore(t *testing.T) *sqlite.SQLiteStore {
 	t.Helper()
 	_, st := openIngestDatabase(t)
 	return st
 }
 
-func openIngestDatabase(t *testing.T) (*sqlite.Database, store.Store) {
+func openIngestDatabase(t *testing.T) (*sqlite.Database, *sqlite.SQLiteStore) {
 	t.Helper()
 	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "ingest.db"))
 	if err != nil {
@@ -79,7 +79,7 @@ func openIngestDatabase(t *testing.T) (*sqlite.Database, store.Store) {
 	return database, st
 }
 
-func seedIngestLink(t *testing.T, st store.Store, bridgeID, modelID string) {
+func seedIngestLink(t *testing.T, st *sqlite.SQLiteStore, bridgeID, modelID string) {
 	t.Helper()
 	if _, err := st.CreateAccount(types.Account{ID: modelID, Name: modelID, Kind: types.AccountKindCash}); err != nil {
 		t.Fatal(err)

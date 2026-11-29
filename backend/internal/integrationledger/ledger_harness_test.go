@@ -35,7 +35,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/integrationfixtures"
 	receiptmock "github.com/simhozebs/net-worth-estimator/backend/internal/receipts/adapters/mock"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -51,7 +50,7 @@ type ledgerWorld struct {
 	plan http.Handler
 
 	ownerSubject string
-	ownerSC      store.Store
+	ownerSC      *sqlite.SQLiteStore
 
 	pack     integrationfixtures.Pack
 	expected *integrationfixtures.LedgerExpected
@@ -131,7 +130,7 @@ func ledgerSetup(t *testing.T, gmailService *gmail.Service) *ledgerWorld {
 	return world
 }
 
-func ledgerSeedUser(t *testing.T, db *sqlite.Database, subject string) (store.Store, integrationfixtures.Pack) {
+func ledgerSeedUser(t *testing.T, db *sqlite.Database, subject string) (*sqlite.SQLiteStore, integrationfixtures.Pack) {
 	t.Helper()
 	scoped, pack, err := integrationfixtures.SeedUser(db, ledgerIssuer, subject, integrationfixtures.PackLedger)
 	if err != nil {
@@ -181,7 +180,7 @@ func ledgerApplyFeeds(t *testing.T, world *ledgerWorld, from, to int) {
 }
 
 // ledgerTransactionIDs returns stored transaction IDs by name.
-func ledgerTransactionIDs(t *testing.T, scoped store.Store) map[string][]string {
+func ledgerTransactionIDs(t *testing.T, scoped *sqlite.SQLiteStore) map[string][]string {
 	t.Helper()
 	model, err := scoped.LoadModel()
 	if err != nil {
@@ -197,7 +196,7 @@ func ledgerTransactionIDs(t *testing.T, scoped store.Store) map[string][]string 
 // ledgerDetect runs the real recurring detector over the real claimed
 // snapshot and completes the run, returning the stored findings with the
 // snapshot revision confirmations must quote.
-func ledgerDetect(t *testing.T, scoped store.Store) ([]types.AnalysisFinding, int64) {
+func ledgerDetect(t *testing.T, scoped *sqlite.SQLiteStore) ([]types.AnalysisFinding, int64) {
 	t.Helper()
 	run, input, claimed, err := scoped.ClaimAnalysis("recurring", analysis.RecurringVersion)
 	if err != nil || !claimed {

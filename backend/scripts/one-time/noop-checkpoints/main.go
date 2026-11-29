@@ -117,7 +117,7 @@ func upgrade(path string, dryRun bool) (counts, error) {
 	// aborts before any deletion anywhere.
 	type pending struct {
 		userID string
-		scoped store.Store
+		scoped store.SyncStore
 		keys   []store.SyncCheckpointKey
 	}
 	pendings := make([]pending, 0, len(users))

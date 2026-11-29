@@ -27,13 +27,18 @@ func (f extractorFunc) Extract(ctx context.Context, input receipts.ExtractionInp
 
 const transactionID = "01900000-0000-7000-8000-000000000088"
 
-func serviceFixture(t *testing.T, source *receipts.Source) (store.Store, *receipts.Service, types.Receipt) {
+func serviceFixture(t *testing.T, source *receipts.Source) (*sqlite.SQLiteStore, *receipts.Service, types.Receipt) {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "receipts.db"))
+	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "receipts.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() { _ = database.Close() })
+	const issuer, subject = "https://receipts.test", "receipts-test-user"
+	db, err := database.EnsureUser(subject, issuer, subject)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}

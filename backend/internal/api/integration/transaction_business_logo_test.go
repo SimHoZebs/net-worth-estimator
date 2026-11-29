@@ -10,13 +10,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 type recordingTransactionEvidenceStore struct {
-	store.Store
+	api.Persistence
 	reads int
 	ids   []string
 }
@@ -24,7 +25,7 @@ type recordingTransactionEvidenceStore struct {
 func (s *recordingTransactionEvidenceStore) LoadTransactionSourceFacts(transactionIDs []string) (map[string]types.TransactionFacts, error) {
 	s.reads++
 	s.ids = append(s.ids, transactionIDs...)
-	return s.Store.LoadTransactionSourceFacts(transactionIDs)
+	return s.Persistence.LoadTransactionSourceFacts(transactionIDs)
 }
 
 func (s *recordingTransactionEvidenceStore) LoadBankTransactions() ([]store.BankRow, error) {
@@ -62,7 +63,7 @@ func transactionLogoRows(t *testing.T, handler http.Handler) (map[string]map[str
 
 func TestTransactionBusinessLogoEvidencePrecedenceAndSafety(t *testing.T) {
 	database := openAPIStore(t)
-	scoped := &recordingTransactionEvidenceStore{Store: database}
+	scoped := &recordingTransactionEvidenceStore{Persistence: database}
 	handler := New(scoped, Config{})
 	accountID := createNamedAccount(t, handler, "Checking")
 	savingsID := createNamedAccount(t, handler, "Savings")

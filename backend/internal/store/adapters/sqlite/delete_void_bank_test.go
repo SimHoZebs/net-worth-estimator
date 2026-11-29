@@ -6,11 +6,11 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
-func seedVoidBankRow(t *testing.T, database store.Store, name, account, amount, key string) string {
+func seedVoidBankRow(t *testing.T, database *sqliteStore, name, account, amount, key string) string {
 	t.Helper()
 	seed := bankSeedTransaction(name, account, amount, true)
-	summary := applyDirectives(t, database, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: seed, Keys: bankKeys(ProviderSimpleFIN, "bridge-"+account, key)},
+	summary := applyDirectives(t, database, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: seed, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-"+account, key)},
 	}})
 	if summary.PendingInserted != 1 {
 		t.Fatalf("seed pending = %+v", summary)
@@ -30,7 +30,7 @@ func seedVoidBankRow(t *testing.T, database store.Store, name, account, amount, 
 	if id == "" {
 		t.Fatalf("seeded pending row %s missing", key)
 	}
-	voided := applyDirectives(t, database, []BankDirective{{Void: id}})
+	voided := applyDirectives(t, database, []store.BankDirective{{Void: id}})
 	if voided.PendingDeleted != 1 {
 		t.Fatalf("void = %+v", voided)
 	}
@@ -42,8 +42,8 @@ func TestDeleteTransactionRemovesPhantomVoid(t *testing.T) {
 	seedAccount(t, database, "prime_card")
 	voidID := seedVoidBankRow(t, database, "Bistro", "prime_card", "50.00", "auth-a")
 	settled := bankSeedTransaction("Bistro", "prime_card", "58.00", false)
-	if inserted := applyDirectives(t, database, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: settled, Keys: bankKeys(ProviderSimpleFIN, "bridge-prime", "post-a")},
+	if inserted := applyDirectives(t, database, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: settled, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-prime", "post-a")},
 	}}); inserted.SettledInserted != 1 {
 		t.Fatalf("seed settled = %+v", inserted)
 	}
@@ -69,8 +69,8 @@ func TestDeleteTransactionAllowsSettledBankRows(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
 	settled := bankSeedTransaction("Bistro", "prime_card", "58.00", false)
-	inserted := applyDirectives(t, database, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: settled, Keys: bankKeys(ProviderSimpleFIN, "bridge-prime", "post-a")},
+	inserted := applyDirectives(t, database, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: settled, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-prime", "post-a")},
 	}})
 	if inserted.SettledInserted != 1 {
 		t.Fatalf("seed settled = %+v", inserted)

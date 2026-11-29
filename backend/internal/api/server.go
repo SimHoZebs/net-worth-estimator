@@ -53,8 +53,20 @@ type Config struct {
 	AssetService *businesslogos.Service
 }
 
+// Persistence is the API composition-root contract. Feature packages depend on
+// the narrower consumer ports embedded here.
+type Persistence interface {
+	model.Store
+	analyses.Store
+	store.ProjectionStore
+	store.ReceiptStore
+	synchttp.Store
+	gmailhttp.Store
+	store.SyncStatusStore
+}
+
 // New builds the chi router with all routes.
-func New(st store.Store, serverConfig Config) http.Handler {
+func New(st Persistence, serverConfig Config) http.Handler {
 	router := chi.NewRouter()
 	router.Use(corsMiddleware(serverConfig.AllowedOrigins))
 	// Compress JSON payloads (8 MB deterministic results gzip to ~400 KB).

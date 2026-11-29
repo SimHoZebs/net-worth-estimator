@@ -8,7 +8,7 @@ import (
 
 	receiptmock "github.com/simhozebs/net-worth-estimator/backend/internal/receipts/adapters/mock"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -18,7 +18,7 @@ import (
 // financial model or its forecast; only a genuine model edit may. Bank
 // source rows stay byte-identical unless the bank itself sends new rows,
 // and no flow may mint duplicate accounts, transactions, rules, or receipts.
-func qa03CanonicalModel(t *testing.T, scoped store.Store) string {
+func qa03CanonicalModel(t *testing.T, scoped *sqlite.SQLiteStore) string {
 	t.Helper()
 	model, err := scoped.LoadModel()
 	if err != nil {

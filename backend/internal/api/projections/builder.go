@@ -530,7 +530,7 @@ type evaluationOutputReader interface {
 	ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error)
 }
 
-type storeEvaluationReader struct{ store store.Store }
+type storeEvaluationReader struct{ store evaluationOutputReader }
 
 func (r storeEvaluationReader) ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error) {
 	return r.store.ListEvaluationOutputs(stateID, kind)

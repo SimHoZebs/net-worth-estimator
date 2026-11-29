@@ -2,16 +2,46 @@ package store
 
 import "github.com/simhozebs/net-worth-estimator/backend/internal/types"
 
+// TransactionFactsReader reads retained bank evidence for model and analysis
+// consumers that need source facts for named transactions.
+type TransactionFactsReader interface {
+	LoadTransactionSourceFacts(transactionIDs []string) (map[string]types.TransactionFacts, error)
+}
+
+// PatternScheduleReader reads every promotion row for the user, used to
+// recover the persisted merchant key for auto-claim matching.
+type PatternScheduleReader interface {
+	ListPatternToNewSchedules() ([]types.PatternToNewSchedule, error)
+}
+
+// TransferLinkReader reads confirmed transfer pairs.
+type TransferLinkReader interface {
+	ListTransferLinks() ([]types.TransferLink, error)
+}
+
+// TransferLinkStore owns confirmed transfer pairs and their analysis actions.
+type TransferLinkStore interface {
+	TransferLinkReader
+	// ConfirmTransferPair wires one detector-ranked opposite-leg pair as a
+	// single transfer: it validates both legs, replaces any active link
+	// touching either leg, and records analysis feedback acceptance for the
+	// finding in the same transaction. Confirming the same pair again
+	// returns the same link. Same-sign pairs are out of scope and rejected.
+	ConfirmTransferPair(findingID, peerTransactionID, actor string) (types.TransferLink, error)
+	// RemoveTransferLinkByLeg deletes the active link touching one leg.
+	// A leg with no active link reports ErrNotFound.
+	RemoveTransferLinkByLeg(transactionID string) (types.TransferLink, error)
+}
+
 // AnalysisStore owns evidence and derived results plus the pattern-action
 // writes that atomically persist acceptance with the finance change.
 // Claim takes a consistent snapshot and a bounded durable lease atomically.
 // Pattern previews read evidence, findings, and saved rows only; pattern
 // actions save acceptance and the finance change in one transaction.
 type AnalysisStore interface {
-	// LoadTransactionSourceFacts returns retained bank evidence for the named
-	// transaction IDs in this user scope. Missing IDs are omitted. Callers can
-	// request a bounded list; the adapter batches large inputs.
-	LoadTransactionSourceFacts(transactionIDs []string) (map[string]types.TransactionFacts, error)
+	TransactionFactsReader
+	PatternScheduleReader
+	TransferLinkStore
 	ClaimAnalysis(kind, version string) (types.AnalysisRun, types.AnalysisSnapshot, bool, error)
 	CompleteAnalysis(run types.AnalysisRun, findings []types.AnalysisDetection, problem string) error
 	ListAnalysisRuns() ([]types.AnalysisRun, int64, error)
@@ -26,21 +56,7 @@ type AnalysisStore interface {
 	// Pattern actions save acceptance and the finance change in one transaction.
 	CreatePatternSchedule(findingID, patternKey, merchantKey, actor string, schedule types.Schedule) (types.Schedule, error)
 	SetPatternTransactionClaims(findingID, actor string, claims []types.TransactionClaimUpdate) ([]types.Transaction, error)
-	// ListPatternToNewSchedules returns every promotion row for the user, used
-	// to recover the persisted merchant key for auto-claim matching.
-	ListPatternToNewSchedules() ([]types.PatternToNewSchedule, error)
 	PreviewPatternToExistingSchedule(findingID, ruleID string) (types.PatternToExistingSchedulePreview, error)
-	// ConfirmTransferPair wires one detector-ranked opposite-leg pair as a
-	// single transfer: it validates both legs, replaces any active link
-	// touching either leg, and records analysis feedback acceptance for the
-	// finding in the same transaction. Confirming the same pair again
-	// returns the same link. Same-sign pairs are out of scope and rejected.
-	ConfirmTransferPair(findingID, peerTransactionID, actor string) (types.TransferLink, error)
-	// RemoveTransferLinkByLeg deletes the active link touching one leg.
-	// A leg with no active link reports ErrNotFound.
-	RemoveTransferLinkByLeg(transactionID string) (types.TransferLink, error)
-	// ListTransferLinks returns every active confirmed pair in leg order.
-	ListTransferLinks() ([]types.TransferLink, error)
 	// ListAnalysisDirtyFacts reports bank facts that changed after sinceRevision.
 	// Rows are durable tombstones (including deletes) ordered by revision.
 	// Consumers advance their per-stream consumed revision instead of deleting.

@@ -13,12 +13,12 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func newCategoryStore(t *testing.T) (store.Store, *sqlite.Database) {
+func newCategoryStore(t *testing.T) (*sqlite.SQLiteStore, *sqlite.Database) {
 	t.Helper()
 	return newCategoryStoreAt(t, filepath.Join(t.TempDir(), "categories.db"))
 }
 
-func newCategoryStoreAt(t *testing.T, path string) (store.Store, *sqlite.Database) {
+func newCategoryStoreAt(t *testing.T, path string) (*sqlite.SQLiteStore, *sqlite.Database) {
 	t.Helper()
 	database, err := sqlite.SetupDatabase(path)
 	if err != nil {
@@ -35,12 +35,12 @@ func newCategoryStoreAt(t *testing.T, path string) (store.Store, *sqlite.Databas
 	return scoped, database
 }
 
-func seedCharge(t *testing.T, scoped store.Store, name, transactionID, bankCategory string) string {
+func seedCharge(t *testing.T, scoped *sqlite.SQLiteStore, name, transactionID, bankCategory string) string {
 	t.Helper()
 	return seedChargeAt(t, scoped, name, transactionID, bankCategory, 1785628800)
 }
 
-func seedChargeAt(t *testing.T, scoped store.Store, name, transactionID, bankCategory string, posted int64) string {
+func seedChargeAt(t *testing.T, scoped *sqlite.SQLiteStore, name, transactionID, bankCategory string, posted int64) string {
 	t.Helper()
 	account := "checking"
 	facts := types.TransactionFacts{Description: name, Amount: "-42.00", Currency: "USD", PostedTime: posted}
@@ -76,7 +76,7 @@ func seedChargeAt(t *testing.T, scoped store.Store, name, transactionID, bankCat
 	return ""
 }
 
-func categoryOf(t *testing.T, scoped store.Store, transactionID string) types.TransactionCategory {
+func categoryOf(t *testing.T, scoped *sqlite.SQLiteStore, transactionID string) types.TransactionCategory {
 	t.Helper()
 	items, err := scoped.LoadTransactionCategories([]string{transactionID})
 	if err != nil {
@@ -445,7 +445,7 @@ func TestWorkerProcessesOneBatchPerUserAndPreservesProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, scoped := range []store.Store{a, b} {
+	for _, scoped := range []*sqlite.SQLiteStore{a, b} {
 		if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
 			t.Fatal(err)
 		}

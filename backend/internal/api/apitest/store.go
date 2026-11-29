@@ -12,18 +12,23 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
-func OpenStore(t *testing.T) store.Store {
+func OpenStore(t *testing.T) *sqlite.SQLiteStore {
 	t.Helper()
-	database, err := sqlite.Open(filepath.Join(t.TempDir(), "api.db"))
+	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "api.db"))
 	if err != nil {
-		t.Fatalf("open API store: %v", err)
+		t.Fatalf("open API database: %v", err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	return database
+	const issuer, subject = "https://apitest.test", "api-test-user"
+	scoped, err := database.EnsureUser(subject, issuer, subject)
+	if err != nil {
+		t.Fatalf("ensure API test user: %v", err)
+	}
+	return scoped
 }
 
 // SeedBaseline seeds the store from the baseline integration pack.
-func SeedBaseline(t *testing.T, s store.Store) {
+func SeedBaseline(t *testing.T, s store.FinanceStore) {
 	t.Helper()
 	pack, err := integrationfixtures.Load(integrationfixtures.PackBaseline)
 	if err != nil {

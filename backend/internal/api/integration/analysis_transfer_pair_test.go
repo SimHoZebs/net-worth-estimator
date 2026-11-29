@@ -8,10 +8,11 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func seedAPITransferPair(t *testing.T, scoped store.Store) (outFinding, inFinding types.AnalysisFinding) {
+func seedAPITransferPair(t *testing.T, scoped *sqlite.SQLiteStore) (outFinding, inFinding types.AnalysisFinding) {
 	t.Helper()
 	for _, account := range []types.Account{
 		{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true},

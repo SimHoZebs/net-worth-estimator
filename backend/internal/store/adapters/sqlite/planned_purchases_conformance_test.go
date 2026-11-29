@@ -1,4 +1,4 @@
-package storetest
+package sqlite
 
 import (
 	"reflect"
@@ -8,8 +8,8 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func testPlannedPurchases(t *testing.T, newStore func(*testing.T) store.Store) {
-	s := newStore(t)
+func TestPlannedPurchases(t *testing.T) {
+	s := openSQLiteStore(t)
 	account := "purchase-cash"
 	if _, err := s.CreateAccount(types.Account{ID: account, Name: "Cash", Kind: "cash", Enabled: true}); err != nil {
 		t.Fatal(err)

@@ -47,7 +47,7 @@ func seedStochasticProjectionTest(t *testing.T) (*sqliteStore, []types.Projectio
 		t.Fatal(err)
 	}
 	slices := []types.ProjectionSlice{first, second}
-	if err := s.SaveProjectionRows([]ProjectionRowPayload{
+	if err := s.SaveProjectionRows([]store.ProjectionRowPayload{
 		{SliceID: first.ID, Date: "2026-06-01", Payload: `{}`},
 		{SliceID: second.ID, Date: "2027-06-01", Payload: `{}`},
 	}); err != nil {

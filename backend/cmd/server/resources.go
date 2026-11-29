@@ -12,7 +12,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
@@ -118,14 +117,14 @@ type userRouterConfig struct {
 // resource, not by plan file.
 type userRouter struct {
 	mu       sync.Mutex
-	database store.Database
+	database *sqlite.Database
 	config   userRouterConfig
 	public   http.Handler
 	opened   map[string]http.Handler
 	closed   bool
 }
 
-func newUserRouter(database store.Database, config userRouterConfig) (*userRouter, error) {
+func newUserRouter(database *sqlite.Database, config userRouterConfig) (*userRouter, error) {
 	if database == nil {
 		return nil, errors.New("user routing requires the application database")
 	}

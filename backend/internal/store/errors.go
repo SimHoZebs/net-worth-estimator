@@ -1,12 +1,6 @@
-// Package store defines the persistence ports behind the canonical model,
-// projection artifacts, and SimpleFIN sync state.
-//
-// The server, API handlers, and sync runner depend only on the interfaces
-// and types in this package. The SQLite file backend lives in
-// adapters/sqlite and implements these ports. A replacement backend
-// (CSV files, S3 blobs, a human with paper and mic, Turso, Postgres, …)
-// implements these interfaces plus a constructor, then runs the
-// conformance suite in storetest to prove it.
+// Package store defines consumer-specific persistence ports and shared domain
+// types for the canonical model, projection artifacts, receipts, analysis,
+// SimpleFIN sync, Gmail, categorization, and identity.
 //
 // This package imports no database/sql, no sqlite driver, no file paths,
 // and no CSV code. If this package needs a new import for a storage

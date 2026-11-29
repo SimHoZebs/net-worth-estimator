@@ -8,8 +8,8 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func bankKeys(provider, account, transaction string) []BankKey {
-	return []BankKey{{Provider: provider, AccountID: account, TransactionID: transaction}}
+func bankKeys(provider, account, transaction string) []store.BankKey {
+	return []store.BankKey{{Provider: provider, AccountID: account, TransactionID: transaction}}
 }
 
 func bankSeedTransaction(name, account, amount string, pending bool) types.Transaction {
@@ -20,7 +20,7 @@ func bankSeedTransaction(name, account, amount string, pending bool) types.Trans
 	}
 	return types.Transaction{
 		Name:            name,
-		Source:          SourceBankSync,
+		Source:          store.SourceBankSync,
 		SourceAccountID: source,
 		Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": amount}, Inputs: map[string]types.AmountInputBinding{}},
 		PostedTime:      posted,
@@ -30,14 +30,14 @@ func bankSeedTransaction(name, account, amount string, pending bool) types.Trans
 	}
 }
 
-func bankUpsertDirective(transaction types.Transaction, provider, account, bankTransactionID string) BankDirective {
-	return BankDirective{Upsert: &BankUpsert{
+func bankUpsertDirective(transaction types.Transaction, provider, account, bankTransactionID string) store.BankDirective {
+	return store.BankDirective{Upsert: &store.BankUpsert{
 		Transaction: transaction,
 		Keys:        bankKeys(provider, account, bankTransactionID),
 	}}
 }
 
-func applyDirectives(t *testing.T, database store.Store, directives []BankDirective) SyncApplySummary {
+func applyDirectives(t *testing.T, database *sqliteStore, directives []store.BankDirective) store.SyncApplySummary {
 	t.Helper()
 	summary, err := database.ApplySync(nil, directives)
 	if err != nil {
@@ -49,8 +49,8 @@ func applyDirectives(t *testing.T, database store.Store, directives []BankDirect
 func TestClaimedPendingSurvivesBankRefresh(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
-	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "prime_card", "42.10", true), ProviderSimpleFIN, "bridge-prime", "pend1")
-	if first := applyDirectives(t, database, []BankDirective{upsert}); first.PendingInserted != 1 {
+	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "prime_card", "42.10", true), store.ProviderSimpleFIN, "bridge-prime", "pend1")
+	if first := applyDirectives(t, database, []store.BankDirective{upsert}); first.PendingInserted != 1 {
 		t.Fatalf("seed = %+v", first)
 	}
 	loaded, err := database.LoadModel()
@@ -69,7 +69,7 @@ func TestClaimedPendingSurvivesBankRefresh(t *testing.T) {
 	}
 	// The bank still shows the authorization as pending: the refresh must
 	// not demote the claimed occurrence back to a disabled seed.
-	if second := applyDirectives(t, database, []BankDirective{upsert}); second.PendingUpdated != 1 {
+	if second := applyDirectives(t, database, []store.BankDirective{upsert}); second.PendingUpdated != 1 {
 		t.Fatalf("refresh = %+v", second)
 	}
 	after, err := database.LoadModel()
@@ -97,7 +97,7 @@ func TestClaimedSettledPreservesPostedTimeOnPendingRefresh(t *testing.T) {
 	settled := bankSeedTransaction("BANK OF AMERICA ONLINE PMT", "prime_card", "363.62", false)
 	settled.PostedTime = 1794657600
 	settled.TransactionTime = 1794657600
-	if first := applyDirectives(t, database, []BankDirective{bankUpsertDirective(settled, ProviderSimpleFIN, "bridge-prime", "post1")}); first.SettledInserted != 1 {
+	if first := applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(settled, store.ProviderSimpleFIN, "bridge-prime", "post1")}); first.SettledInserted != 1 {
 		t.Fatalf("seed = %+v", first)
 	}
 	loaded, err := database.LoadModel()
@@ -120,7 +120,7 @@ func TestClaimedSettledPreservesPostedTimeOnPendingRefresh(t *testing.T) {
 	pendingRefresh := bankSeedTransaction("BANK OF AMERICA ONLINE PMT", "prime_card", "363.62", true)
 	pendingRefresh.PostedTime = 0
 	pendingRefresh.TransactionTime = 1794657600
-	if second := applyDirectives(t, database, []BankDirective{bankUpsertDirective(pendingRefresh, ProviderSimpleFIN, "bridge-prime", "post1")}); second.PendingUpdated != 1 {
+	if second := applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(pendingRefresh, store.ProviderSimpleFIN, "bridge-prime", "post1")}); second.PendingUpdated != 1 {
 		t.Fatalf("refresh = %+v", second)
 	}
 	after, err := database.LoadModel()
@@ -145,8 +145,8 @@ func TestClaimedSettledPreservesPostedTimeOnPendingRefresh(t *testing.T) {
 func TestConvertPreservesOccurrenceClaim(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
-	applyDirectives(t, database, []BankDirective{bankUpsertDirective(
-		bankSeedTransaction("Corner Store", "prime_card", "42.10", true), ProviderSimpleFIN, "bridge-prime", "pend1")})
+	applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(
+		bankSeedTransaction("Corner Store", "prime_card", "42.10", true), store.ProviderSimpleFIN, "bridge-prime", "pend1")})
 	loaded, err := database.LoadModel()
 	if err != nil || len(loaded.Transactions) != 1 {
 		t.Fatalf("rows = %+v, err %v", loaded, err)
@@ -162,10 +162,10 @@ func TestConvertPreservesOccurrenceClaim(t *testing.T) {
 		t.Fatalf("claim = %v", err)
 	}
 	settled := bankSeedTransaction("Corner Store", "prime_card", "42.10", false)
-	summary := applyDirectives(t, database, []BankDirective{{Convert: &BankConvert{
+	summary := applyDirectives(t, database, []store.BankDirective{{Convert: &store.BankConvert{
 		ID:          id,
 		Transaction: settled,
-		AddKeys:     bankKeys(ProviderSimpleFIN, "bridge-prime", "post1"),
+		AddKeys:     bankKeys(store.ProviderSimpleFIN, "bridge-prime", "post1"),
 	}}})
 	if summary.SettledConverted != 1 {
 		t.Fatalf("convert = %+v", summary)
@@ -192,7 +192,7 @@ func TestSetTransactionClaimsPromotesPendingPostedTime(t *testing.T) {
 	seedAccount(t, database, "prime_card")
 	seed := bankSeedTransaction("Bistro", "prime_card", "50.00", true)
 	seed.PostedTime = 0
-	applyDirectives(t, database, []BankDirective{bankUpsertDirective(seed, ProviderSimpleFIN, "bridge-prime", "pend1")})
+	applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(seed, store.ProviderSimpleFIN, "bridge-prime", "pend1")})
 	loaded, err := database.LoadModel()
 	if err != nil || len(loaded.Transactions) != 1 {
 		t.Fatalf("rows = %+v, err %v", loaded, err)
@@ -218,7 +218,7 @@ func TestOwnerUpdateClearsClaimedProvisionalPosting(t *testing.T) {
 	seedAccount(t, database, "checking")
 	seed := bankSeedTransaction("Rent", "checking", "1000", true)
 	seed.TransactionTime = autoClaimNoon("2026-04-01")
-	applyDirectives(t, database, []BankDirective{bankUpsertDirective(seed, ProviderSimpleFIN, "bridge-checking", "pend-apr")})
+	applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(seed, store.ProviderSimpleFIN, "bridge-checking", "pend-apr")})
 	model, err := database.LoadModel()
 	if err != nil || len(model.Transactions) != 1 {
 		t.Fatalf("rows = %+v, err %v", model, err)
@@ -246,7 +246,7 @@ func TestOwnerUpdateClearsClaimedProvisionalPosting(t *testing.T) {
 	}
 	refresh := bankSeedTransaction("Rent", "checking", "1000", true)
 	refresh.TransactionTime = edited.TransactionTime
-	applyDirectives(t, database, []BankDirective{bankUpsertDirective(refresh, ProviderSimpleFIN, "bridge-checking", "pend-apr")})
+	applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(refresh, store.ProviderSimpleFIN, "bridge-checking", "pend-apr")})
 	after, err := database.LoadBankTransactions()
 	if err != nil || len(after) != 1 {
 		t.Fatalf("refresh = %+v, err %v", after, err)
@@ -280,7 +280,7 @@ func TestDeleteScheduleClearsClaimedProvisionalPosting(t *testing.T) {
 	seedAccount(t, database, "checking")
 	seed := bankSeedTransaction("Rent", "checking", "1000", true)
 	seed.TransactionTime = autoClaimNoon("2026-04-01")
-	applyDirectives(t, database, []BankDirective{bankUpsertDirective(seed, ProviderSimpleFIN, "bridge-checking", "pend-apr")})
+	applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(seed, store.ProviderSimpleFIN, "bridge-checking", "pend-apr")})
 	model, err := database.LoadModel()
 	if err != nil || len(model.Transactions) != 1 {
 		t.Fatalf("rows = %+v, err %v", model, err)
@@ -311,7 +311,7 @@ func TestImportModelPreservesClaimedBankProvisionalPosting(t *testing.T) {
 	seedAccount(t, database, "checking")
 	seed := bankSeedTransaction("Rent", "checking", "1000", true)
 	seed.TransactionTime = autoClaimNoon("2026-04-01")
-	applyDirectives(t, database, []BankDirective{bankUpsertDirective(seed, ProviderSimpleFIN, "bridge-checking", "pend-apr")})
+	applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(seed, store.ProviderSimpleFIN, "bridge-checking", "pend-apr")})
 	model, err := database.LoadModel()
 	if err != nil || len(model.Transactions) != 1 {
 		t.Fatalf("rows = %+v, err %v", model, err)
@@ -369,7 +369,7 @@ func TestClaimPendingPromotesPostedTime(t *testing.T) {
 	// authorization instant.
 	seed := bankSeedTransaction("Bistro", "prime_card", "50.00", true)
 	seed.PostedTime = 0
-	applyDirectives(t, database, []BankDirective{bankUpsertDirective(seed, ProviderSimpleFIN, "bridge-prime", "pend1")})
+	applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(seed, store.ProviderSimpleFIN, "bridge-prime", "pend1")})
 	loaded, err := database.LoadModel()
 	if err != nil || len(loaded.Transactions) != 1 {
 		t.Fatalf("rows = %+v, err %v", loaded, err)
@@ -408,7 +408,7 @@ func TestClaimPendingWithExplicitPostedDateIsNotProvisional(t *testing.T) {
 			database := openSQLiteStore(t)
 			seedAccount(t, database, "prime_card")
 			seed := bankSeedTransaction("Bistro", "prime_card", "50.00", true)
-			applyDirectives(t, database, []BankDirective{bankUpsertDirective(seed, ProviderSimpleFIN, "bridge-prime", "pend1")})
+			applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(seed, store.ProviderSimpleFIN, "bridge-prime", "pend1")})
 			loaded, err := database.LoadModel()
 			if err != nil || len(loaded.Transactions) != 1 {
 				t.Fatalf("rows = %+v, err %v", loaded, err)
@@ -436,11 +436,11 @@ func TestClaimPendingWithExplicitPostedDateIsNotProvisional(t *testing.T) {
 func TestBankUpsertInsertsAndUpdatesByKey(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
-	upsert := BankDirective{Upsert: &BankUpsert{
+	upsert := store.BankDirective{Upsert: &store.BankUpsert{
 		Transaction: bankSeedTransaction("Corner Store", "prime_card", "42.10", true),
-		Keys:        bankKeys(ProviderSimpleFIN, "bridge-prime", "pend1"),
+		Keys:        bankKeys(store.ProviderSimpleFIN, "bridge-prime", "pend1"),
 	}}
-	first := applyDirectives(t, database, []BankDirective{upsert})
+	first := applyDirectives(t, database, []store.BankDirective{upsert})
 	if first.PendingInserted != 1 {
 		t.Fatalf("insert = %+v", first)
 	}
@@ -454,7 +454,7 @@ func TestBankUpsertInsertsAndUpdatesByKey(t *testing.T) {
 	}
 	updated := upsert
 	updated.Upsert.Transaction.Name = "Corner Store updated"
-	second := applyDirectives(t, database, []BankDirective{updated})
+	second := applyDirectives(t, database, []store.BankDirective{updated})
 	if second.PendingUpdated != 1 || second.PendingInserted != 0 {
 		t.Fatalf("update = %+v", second)
 	}
@@ -463,7 +463,7 @@ func TestBankUpsertInsertsAndUpdatesByKey(t *testing.T) {
 		t.Fatalf("update changed identity or missed values: %+v", after)
 	}
 	// Duplicate delivery of the same key stays one row.
-	third := applyDirectives(t, database, []BankDirective{upsert, upsert})
+	third := applyDirectives(t, database, []store.BankDirective{upsert, upsert})
 	if third.PendingUpdated != 2 {
 		t.Fatalf("duplicate = %+v", third)
 	}
@@ -477,9 +477,9 @@ func TestBankVoidFlipsOnceAndIgnoresMissing(t *testing.T) {
 	seedAccount(t, database, "prime_card")
 	transaction := bankSeedTransaction("Pending", "prime_card", "10", true)
 	transaction.Enabled = true
-	applyDirectives(t, database, []BankDirective{{Upsert: &BankUpsert{
+	applyDirectives(t, database, []store.BankDirective{{Upsert: &store.BankUpsert{
 		Transaction: transaction,
-		Keys:        bankKeys(ProviderSimpleFIN, "bridge-prime", "pend1"),
+		Keys:        bankKeys(store.ProviderSimpleFIN, "bridge-prime", "pend1"),
 	}}})
 	loaded, err := database.LoadModel()
 	if err != nil {
@@ -489,11 +489,11 @@ func TestBankVoidFlipsOnceAndIgnoresMissing(t *testing.T) {
 		t.Fatal("void transition must start with an enabled transaction")
 	}
 	id := loaded.Transactions[0].ID
-	first := applyDirectives(t, database, []BankDirective{{Void: id}})
+	first := applyDirectives(t, database, []store.BankDirective{{Void: id}})
 	if first.PendingDeleted != 1 {
 		t.Fatalf("void = %+v", first)
 	}
-	second := applyDirectives(t, database, []BankDirective{{Void: id}})
+	second := applyDirectives(t, database, []store.BankDirective{{Void: id}})
 	if second.PendingDeleted != 0 {
 		t.Fatalf("repeat void churned: %+v", second)
 	}
@@ -506,8 +506,8 @@ func TestBankVoidFlipsOnceAndIgnoresMissing(t *testing.T) {
 func TestDeleteTransactionSuppressesBankKeysAcrossSyncs(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
-	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "prime_card", "42.10", false), ProviderSimpleFIN, "bridge-prime", "post1")
-	if first := applyDirectives(t, database, []BankDirective{upsert}); first.SettledInserted != 1 {
+	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "prime_card", "42.10", false), store.ProviderSimpleFIN, "bridge-prime", "post1")
+	if first := applyDirectives(t, database, []store.BankDirective{upsert}); first.SettledInserted != 1 {
 		t.Fatalf("seed = %+v", first)
 	}
 	loaded, err := database.LoadModel()
@@ -522,16 +522,16 @@ func TestDeleteTransactionSuppressesBankKeysAcrossSyncs(t *testing.T) {
 	if got := countRows(t, database, "suppressed_sync_keys", ""); got != 1 {
 		t.Fatalf("suppressions = %d, want the removed key", got)
 	}
-	second := applyDirectives(t, database, []BankDirective{upsert})
-	if second != (SyncApplySummary{}) {
+	second := applyDirectives(t, database, []store.BankDirective{upsert})
+	if second != (store.SyncApplySummary{}) {
 		t.Fatalf("resupply counted: %+v", second)
 	}
 	if got := countRows(t, database, "transactions", ""); got != 0 {
 		t.Fatalf("resupply resurrected %d rows", got)
 	}
 	// Suppression is per key: an unrelated charge still imports.
-	other := bankUpsertDirective(bankSeedTransaction("Bistro", "prime_card", "58.00", false), ProviderSimpleFIN, "bridge-prime", "post2")
-	if third := applyDirectives(t, database, []BankDirective{other}); third.SettledInserted != 1 {
+	other := bankUpsertDirective(bankSeedTransaction("Bistro", "prime_card", "58.00", false), store.ProviderSimpleFIN, "bridge-prime", "post2")
+	if third := applyDirectives(t, database, []store.BankDirective{other}); third.SettledInserted != 1 {
 		t.Fatalf("unrelated = %+v", third)
 	}
 }
@@ -555,9 +555,9 @@ func TestDeleteOwnerTransactionSuppressesNothing(t *testing.T) {
 	}
 	// Deleting an owner-authored row records no bank-key suppression: a
 	// fresh bank delivery with its own key must still import normally.
-	imported := applyDirectives(t, database, []BankDirective{bankUpsertDirective(
+	imported := applyDirectives(t, database, []store.BankDirective{bankUpsertDirective(
 		bankSeedTransaction("Bank after owner delete", "prime_card", "10", true),
-		ProviderSimpleFIN, "bridge-prime", "pend-owner-delete",
+		store.ProviderSimpleFIN, "bridge-prime", "pend-owner-delete",
 	)})
 	if imported.PendingInserted != 1 {
 		t.Fatalf("bank import after owner delete = %+v", imported)
@@ -571,14 +571,14 @@ func TestDeleteOwnerTransactionSuppressesNothing(t *testing.T) {
 func TestDeleteVoidSuppressesNothingAndSameKeyStillImports(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
-	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "prime_card", "42.10", true), ProviderSimpleFIN, "bridge-prime", "pend1")
-	applyDirectives(t, database, []BankDirective{upsert})
+	upsert := bankUpsertDirective(bankSeedTransaction("Corner Store", "prime_card", "42.10", true), store.ProviderSimpleFIN, "bridge-prime", "pend1")
+	applyDirectives(t, database, []store.BankDirective{upsert})
 	loaded, err := database.LoadModel()
 	if err != nil || len(loaded.Transactions) != 1 {
 		t.Fatalf("rows = %+v, err %v", loaded, err)
 	}
 	id := loaded.Transactions[0].ID
-	if first := applyDirectives(t, database, []BankDirective{{Void: id}}); first.PendingDeleted != 1 {
+	if first := applyDirectives(t, database, []store.BankDirective{{Void: id}}); first.PendingDeleted != 1 {
 		t.Fatalf("void = %+v", first)
 	}
 	// Removing a void hold records nothing: its keys already left the
@@ -589,7 +589,7 @@ func TestDeleteVoidSuppressesNothingAndSameKeyStillImports(t *testing.T) {
 	if got := countRows(t, database, "suppressed_sync_keys", ""); got != 0 {
 		t.Fatalf("void delete suppressed %d keys", got)
 	}
-	if second := applyDirectives(t, database, []BankDirective{upsert}); second.PendingInserted != 1 {
+	if second := applyDirectives(t, database, []store.BankDirective{upsert}); second.PendingInserted != 1 {
 		t.Fatalf("re-authorized hold skipped: %+v", second)
 	}
 }
@@ -599,13 +599,13 @@ func TestBankConvertSkipsRemovedRow(t *testing.T) {
 	seedAccount(t, database, "prime_card")
 	// A conversion racing a removal lands nowhere: the removal stands,
 	// and the sync stays green.
-	summary, err := database.ApplySync(nil, []BankDirective{{
-		Convert: &BankConvert{ID: "missing", Transaction: bankSeedTransaction("C", "prime_card", "10", false)},
+	summary, err := database.ApplySync(nil, []store.BankDirective{{
+		Convert: &store.BankConvert{ID: "missing", Transaction: bankSeedTransaction("C", "prime_card", "10", false)},
 	}})
 	if err != nil {
 		t.Fatalf("convert of removed row errored: %v", err)
 	}
-	if summary != (SyncApplySummary{}) {
+	if summary != (store.SyncApplySummary{}) {
 		t.Fatalf("convert of removed row counted: %+v", summary)
 	}
 }
@@ -613,20 +613,20 @@ func TestBankConvertSkipsRemovedRow(t *testing.T) {
 func TestBankDirectivesRejectInvalidInput(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
-	for name, directives := range map[string][]BankDirective{
+	for name, directives := range map[string][]store.BankDirective{
 		"empty":   {{}},
-		"no keys": {{Upsert: &BankUpsert{Transaction: bankSeedTransaction("C", "prime_card", "10", true)}}},
-		"bad key": {{Upsert: &BankUpsert{Transaction: bankSeedTransaction("C", "prime_card", "10", true), Keys: []BankKey{{Provider: "x"}}}}},
-		"user source": {{Upsert: &BankUpsert{Transaction: func() types.Transaction {
+		"no keys": {{Upsert: &store.BankUpsert{Transaction: bankSeedTransaction("C", "prime_card", "10", true)}}},
+		"bad key": {{Upsert: &store.BankUpsert{Transaction: bankSeedTransaction("C", "prime_card", "10", true), Keys: []store.BankKey{{Provider: "x"}}}}},
+		"user source": {{Upsert: &store.BankUpsert{Transaction: func() types.Transaction {
 			p := bankSeedTransaction("C", "prime_card", "10", true)
-			p.Source = SourceUser
+			p.Source = store.SourceUser
 			return p
-		}(), Keys: bankKeys(ProviderSimpleFIN, "bridge-prime", "pend1")}}},
-		"no account": {{Upsert: &BankUpsert{Transaction: func() types.Transaction {
+		}(), Keys: bankKeys(store.ProviderSimpleFIN, "bridge-prime", "pend1")}}},
+		"no account": {{Upsert: &store.BankUpsert{Transaction: func() types.Transaction {
 			p := bankSeedTransaction("C", "prime_card", "10", true)
 			p.SourceAccountID = nil
 			return p
-		}(), Keys: bankKeys(ProviderSimpleFIN, "bridge-prime", "pend1")}}},
+		}(), Keys: bankKeys(store.ProviderSimpleFIN, "bridge-prime", "pend1")}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := database.ApplySync(nil, directives); err == nil {

@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"fmt"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -60,12 +61,12 @@ func seedCategoryTransaction(t *testing.T, s *sqliteStore, name, bankID string, 
 	transaction := bankSeedTransaction(name, "checking", "42.00", false)
 	transaction.PostedTime = posted
 	transaction.TransactionTime = posted
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(transaction, ProviderSimpleFIN, "bridge", bankID, facts),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(transaction, store.ProviderSimpleFIN, "bridge", bankID, facts),
 	})
 	var id string
 	if err := s.db.QueryRow(`SELECT transaction_id FROM transaction_sync_keys WHERE provider = ? AND bridge_account_id = ? AND bank_transaction_id = ? AND user_id = :user_id`,
-		ProviderSimpleFIN, "bridge", bankID).Scan(&id); err != nil {
+		store.ProviderSimpleFIN, "bridge", bankID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -208,15 +209,10 @@ func TestCategoryCandidatesUseDurableKeysetCursorAndWrap(t *testing.T) {
 
 	// The cursor survives reopening, and a backdated new row is found by the
 	// single wrap to the head rather than by a newest-first rescan.
-	if err := s.Close(); err != nil {
+	if err := s.application.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s = reopened.(*sqliteStore)
-	t.Cleanup(func() { _ = s.Close() })
+	s = reopenSQLiteStoreAt(t, path)
 	newHead := seedCategoryTransaction(t, s, "NEW HEAD", "new-head", 50, facts)
 	candidates, err = s.ListTransactionCategoryCandidates(2)
 	if err != nil || len(candidates) != 1 || candidates[0].TransactionID != newHead {

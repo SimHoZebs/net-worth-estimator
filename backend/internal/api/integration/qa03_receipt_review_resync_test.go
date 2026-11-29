@@ -15,6 +15,7 @@ import (
 	receiptmock "github.com/simhozebs/net-worth-estimator/backend/internal/receipts/adapters/mock"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -29,7 +30,7 @@ import (
 
 // qa03BankSync applies bank rows through the real reconcile path and returns
 // the stored transactions keyed by bank transaction ID.
-func qa03BankSync(t *testing.T, scoped store.Store, transactions []simplefin.Transaction) {
+func qa03BankSync(t *testing.T, scoped *sqlite.SQLiteStore, transactions []simplefin.Transaction) {
 	t.Helper()
 	set := &simplefin.AccountSet{Accounts: []simplefin.Account{{
 		ID: "bank", ConnID: "test-conn", Currency: "USD", Balance: "1000", Transactions: transactions,
@@ -49,7 +50,7 @@ func qa03BankTxn(id, description, amount string, posted int64) simplefin.Transac
 
 // qa03BankFacts snapshots every stored transaction as canonical JSON keyed by
 // ID: the byte-level record a re-sync must leave untouched.
-func qa03BankFacts(t *testing.T, scoped store.Store) map[string]string {
+func qa03BankFacts(t *testing.T, scoped *sqlite.SQLiteStore) map[string]string {
 	t.Helper()
 	model, err := scoped.LoadModel()
 	if err != nil {

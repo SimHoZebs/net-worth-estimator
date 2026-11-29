@@ -3,11 +3,11 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -19,15 +19,15 @@ const otherSyncedTransactionID = "01900000-0000-7000-8000-000000000012"
 func withSourceUser(checkpoints []types.Checkpoint) []types.Checkpoint {
 	out := make([]types.Checkpoint, len(checkpoints))
 	for i, checkpoint := range checkpoints {
-		checkpoint.Source = SourceUser
+		checkpoint.Source = store.SourceUser
 		out[i] = checkpoint
 	}
 	return out
 }
 
-func execSyncSetup(t *testing.T, store *sqliteStore, statements []string) {
+func execSyncSetup(t *testing.T, scoped *sqliteStore, statements []string) {
 	t.Helper()
-	tx, err := store.db.Begin()
+	tx, err := scoped.db.Begin()
 	if err != nil {
 		t.Fatalf("begin sync setup: %v", err)
 	}
@@ -42,9 +42,9 @@ func execSyncSetup(t *testing.T, store *sqliteStore, statements []string) {
 	}
 }
 
-func seedSyncRows(t *testing.T, store *sqliteStore) {
+func seedSyncRows(t *testing.T, scoped *sqliteStore) {
 	t.Helper()
-	execSyncSetup(t, store, []string{
+	execSyncSetup(t, scoped, []string{
 		`INSERT INTO accounts (id, position, name, enabled, user_id) VALUES ('prime_card', 1, 'Prime', 1, :user_id)`,
 		`INSERT INTO account_displays (account_id, display_json, user_id) VALUES ('prime_card', '{"name":"Prime","components":[{"accountId":"prime_card","role":"primary"}],"interestScheduleId":"","paymentScheduleId":""}', :user_id)`,
 		`INSERT INTO entity_ids (id, kind, user_id) VALUES ('prime_card', 'account', :user_id)`,
@@ -60,21 +60,21 @@ func seedSyncRows(t *testing.T, store *sqliteStore) {
 
 // seedOwnerModel writes the owner fixture through row CRUD, replacing
 // the retired whole-model save in tests.
-func seedOwnerModel(t *testing.T, store store.Store) {
+func seedOwnerModel(t *testing.T, scoped *sqliteStore) {
 	t.Helper()
 	model := ownerModel()
 	for _, account := range model.Accounts {
-		if _, err := store.CreateAccount(account); err != nil {
+		if _, err := scoped.CreateAccount(account); err != nil {
 			t.Fatalf("seed account %s: %v", account.ID, err)
 		}
 	}
 	for _, checkpoint := range model.Checkpoints {
-		if _, err := store.SaveCheckpoint(checkpoint); err != nil {
+		if _, err := scoped.SaveCheckpoint(checkpoint); err != nil {
 			t.Fatalf("seed checkpoint: %v", err)
 		}
 	}
 	for _, transaction := range model.Transactions {
-		if _, err := store.CreateTransaction(transaction); err != nil {
+		if _, err := scoped.CreateTransaction(transaction); err != nil {
 			t.Fatalf("seed transaction %s: %v", transaction.ID, err)
 		}
 	}
@@ -101,23 +101,23 @@ func ownerModel() *types.FinancialModel {
 
 // seedSyncState creates one synced checkpoint plus one synced pending
 // transaction through the public API, so conformance tests never depend on SQL.
-func seedSyncState(t *testing.T, store store.Store) {
+func seedSyncState(t *testing.T, scoped *sqliteStore) {
 	t.Helper()
-	if _, err := store.CreateAccount(types.Account{ID: "prime_card", Name: "Prime", Enabled: true}); err != nil {
+	if _, err := scoped.CreateAccount(types.Account{ID: "prime_card", Name: "Prime", Enabled: true}); err != nil {
 		t.Fatalf("seed card account: %v", err)
 	}
 	seed := syncPendingTransaction("tx1", "prime_card", "2026-08-02")
-	summary, err := store.ApplySync(
-		[]SyncCheckpoint{{AccountID: "checking", Balance: 111, Source: SourceBankSync, Provider: ProviderSimpleFIN, ObservedAt: 1785628799}},
-		[]BankDirective{syncPendingDirective(seed)})
+	summary, err := scoped.ApplySync(
+		[]store.SyncCheckpoint{{AccountID: "checking", Balance: 111, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: 1785628799}},
+		[]store.BankDirective{syncPendingDirective(seed)})
 	if err != nil || summary.CheckpointsInserted != 1 || summary.PendingInserted != 1 {
 		t.Fatalf("seed sync state = %+v, err %v", summary, err)
 	}
 }
 
-func loadTransactionIDs(t *testing.T, store store.Store) (ids []string, sources map[string]string) {
+func loadTransactionIDs(t *testing.T, scoped *sqliteStore) (ids []string, sources map[string]string) {
 	t.Helper()
-	loaded, err := store.LoadModel()
+	loaded, err := scoped.LoadModel()
 	if err != nil {
 		t.Fatalf("load model: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestDeleteSyncedAccountFailsWithoutChangingSyncRows(t *testing.T) {
 	s := openTestStore(t)
 	seedOwnerModel(t, s)
 	seedSyncState(t, s)
-	if _, err := s.SaveAccountLink(AccountLink{BridgeAccountID: "bridge-checking", ModelAccountID: "checking", BridgeName: "College"}); err != nil {
+	if _, err := s.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-checking", ModelAccountID: "checking", BridgeName: "College"}); err != nil {
 		t.Fatalf("seed link: %v", err)
 	}
 	if err := s.DeleteAccount("checking"); !errors.Is(err, store.ErrAccountSynced) {
@@ -180,10 +180,10 @@ func TestRemergePreservesProviderSources(t *testing.T) {
 	// A second bank-data provider (stand-in "plaid") coexists with SimpleFIN
 	// rows. Model replace must keep bank rows as bank facts with the
 	// supplying provider on the checkpoint row so origins stay distinct.
-	store := openSQLiteStore(t)
-	seedOwnerModel(t, store)
-	seedSyncRows(t, store)
-	execSyncSetup(t, store, []string{
+	scoped := openSQLiteStore(t)
+	seedOwnerModel(t, scoped)
+	seedSyncRows(t, scoped)
+	execSyncSetup(t, scoped, []string{
 		`INSERT INTO checkpoints (id, position, model_account_id, balance, source, provider, observed_at, user_id) VALUES (11, 11, 'checking', 222, 'banksync', 'simplefin', 1785715199, :user_id)`,
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, user_id)
 		 VALUES ('` + otherSyncedTransactionID + `', 'Plaid pending', 'checking', 'null', '` + syncTestAmountJSON + `', 1785628800, 1785628800, 'banksync', 1, :user_id)`,
@@ -191,10 +191,10 @@ func TestRemergePreservesProviderSources(t *testing.T) {
 		 VALUES ('` + otherSyncedTransactionID + `', 11, 0, 0, :user_id)`,
 		`INSERT INTO entity_ids (id, kind, user_id) VALUES ('` + otherSyncedTransactionID + `', 'transaction', :user_id)`,
 	})
-	if _, err := store.ImportModel(ownerModel()); err != nil {
+	if _, err := scoped.ImportModel(ownerModel()); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
-	loaded, err := store.LoadModel()
+	loaded, err := scoped.LoadModel()
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -219,12 +219,12 @@ func TestRemergePreservesProviderSources(t *testing.T) {
 	}
 }
 
-func syncPendingTransaction(id, accountID, day string) SyncTransaction {
+func syncPendingTransaction(id, accountID, day string) store.SyncTransaction {
 	stamp, err := time.ParseInLocation("2006-01-02", day, time.UTC)
 	if err != nil {
 		stamp = time.Unix(1785628800, 0).UTC()
 	}
-	return SyncTransaction{
+	return store.SyncTransaction{
 		ProviderAccountID: "bridge-" + accountID,
 		TransactionID:     id,
 		Transaction: types.Transaction{
@@ -237,14 +237,14 @@ func syncPendingTransaction(id, accountID, day string) SyncTransaction {
 	}
 }
 
-func countRows(t *testing.T, store *sqliteStore, table, where string) int {
+func countRows(t *testing.T, scoped *sqliteStore, table, where string) int {
 	t.Helper()
 	var count int
 	query := `SELECT COUNT(*) FROM ` + table + ` WHERE user_id = :user_id`
 	if where != "" {
 		query += ` AND ` + where
 	}
-	if err := store.db.QueryRow(query).Scan(&count); err != nil {
+	if err := scoped.db.QueryRow(query).Scan(&count); err != nil {
 		t.Fatalf("count %s: %v", table, err)
 	}
 	return count
@@ -272,7 +272,7 @@ func syncedPendingIDs(model *types.FinancialModel) []string {
 		return ids
 	}
 	for _, transaction := range model.Transactions {
-		if transaction.Pending && transaction.Source != SourceUser {
+		if transaction.Pending && transaction.Source != store.SourceUser {
 			ids = append(ids, transaction.ID)
 		}
 	}
@@ -281,38 +281,38 @@ func syncedPendingIDs(model *types.FinancialModel) []string {
 
 // syncPendingDirective mirrors what adapters emit for a pending seed:
 // bank source with explicit pending lifecycle.
-func syncPendingDirective(item SyncTransaction) BankDirective {
-	item.Source = SourceBankSync
+func syncPendingDirective(item store.SyncTransaction) store.BankDirective {
+	item.Source = store.SourceBankSync
 	item.Pending = true
-	return BankDirective{Upsert: &BankUpsert{
+	return store.BankDirective{Upsert: &store.BankUpsert{
 		Transaction: item.Transaction,
-		Keys:        []BankKey{{Provider: ProviderSimpleFIN, AccountID: item.ProviderAccountID, TransactionID: item.TransactionID}},
+		Keys:        []store.BankKey{{Provider: store.ProviderSimpleFIN, AccountID: item.ProviderAccountID, TransactionID: item.TransactionID}},
 	}}
 }
 
 func TestApplySyncSparesOwnerRows(t *testing.T) {
 	// Ownership, not lifecycle state or ID formatting, protects owner rows.
-	store := openSQLiteStore(t)
-	seedAccount(t, store, "prime_card")
-	execSyncSetup(t, store, []string{
+	scoped := openSQLiteStore(t)
+	seedAccount(t, scoped, "prime_card")
+	execSyncSetup(t, scoped, []string{
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, user_id)
 		 VALUES ('` + ownerTransactionID + `', 'Manual', 'prime_card', 'null', '` + syncTestAmountJSON + `', 1785628800, 1785628800, 'user', 1, :user_id)`,
 		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id)
 		 VALUES ('` + ownerTransactionID + `', 0, 1, 0, :user_id)`,
 	})
-	summary, err := store.ApplySync(nil, []BankDirective{
+	summary, err := scoped.ApplySync(nil, []store.BankDirective{
 		syncPendingDirective(syncPendingTransaction("a", "prime_card", "2026-08-02")),
 	})
 	if err != nil || summary.PendingInserted != 1 {
 		t.Fatalf("apply = %+v, err %v", summary, err)
 	}
-	model, err := store.LoadModel()
+	model, err := scoped.LoadModel()
 	if err != nil {
 		t.Fatal(err)
 	}
 	ownerRowPresent := false
 	for _, transaction := range model.Transactions {
-		if transaction.ID == ownerTransactionID && transaction.Name == "Manual" && transaction.Source == SourceUser {
+		if transaction.ID == ownerTransactionID && transaction.Name == "Manual" && transaction.Source == store.SourceUser {
 			ownerRowPresent = true
 		}
 	}
@@ -322,36 +322,36 @@ func TestApplySyncSparesOwnerRows(t *testing.T) {
 }
 
 func TestApplySyncConvertsNamedRowKeepingUUID(t *testing.T) {
-	store := openSQLiteStore(t)
-	seedAccount(t, store, "prime_card")
+	scoped := openSQLiteStore(t)
+	seedAccount(t, scoped, "prime_card")
 	seed := syncPendingTransaction("a", "prime_card", "2026-08-02")
-	if _, err := store.ApplySync(nil, []BankDirective{syncPendingDirective(seed)}); err != nil {
+	if _, err := scoped.ApplySync(nil, []store.BankDirective{syncPendingDirective(seed)}); err != nil {
 		t.Fatal(err)
 	}
-	model, err := store.LoadModel()
+	model, err := scoped.LoadModel()
 	if err != nil || len(model.Transactions) != 1 {
 		t.Fatal("seed pending missing")
 	}
 	id := model.Transactions[0].ID
 	settled := syncSettledTransaction("posted-a", "prime_card", "Pending a", "2026-08-03")
-	settled.Source = SourceBankSync
-	summary, err := store.ApplySync(nil, []BankDirective{{Convert: &BankConvert{
+	settled.Source = store.SourceBankSync
+	summary, err := scoped.ApplySync(nil, []store.BankDirective{{Convert: &store.BankConvert{
 		ID:          id,
 		Transaction: settled.Transaction,
-		AddKeys:     []BankKey{{Provider: ProviderSimpleFIN, AccountID: "bridge-prime_card", TransactionID: "posted-a"}},
+		AddKeys:     []store.BankKey{{Provider: store.ProviderSimpleFIN, AccountID: "bridge-prime_card", TransactionID: "posted-a"}},
 	}}})
 	if err != nil || summary.SettledConverted != 1 {
 		t.Fatalf("convert = %+v, err %v", summary, err)
 	}
-	converted, err := store.LoadModel()
+	converted, err := scoped.LoadModel()
 	if err != nil || len(converted.Transactions) != 1 {
 		t.Fatal("convert changed row count")
 	}
 	row := converted.Transactions[0]
-	if row.ID != id || row.Name != "Pending a" || row.Source != SourceBankSync || row.Pending || row.Void || !row.Enabled {
+	if row.ID != id || row.Name != "Pending a" || row.Source != store.SourceBankSync || row.Pending || row.Void || !row.Enabled {
 		t.Fatalf("converted row = %+v, want the settled name, enabled settled participant", row)
 	}
-	rows, err := store.LoadBankTransactions()
+	rows, err := scoped.LoadBankTransactions()
 	if err != nil || len(rows) != 1 || len(rows[0].Keys) != 1 || rows[0].Keys[0].TransactionID != "posted-a" {
 		t.Fatalf("keys after rotation = %+v, %v", rows, err)
 	}
@@ -361,10 +361,10 @@ func TestModelReplacementPreservesBankRowsAndTheirReceipts(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
 	settled := syncSettledTransaction("posted-a", "prime_card", "Corner Store", "2026-08-03")
-	settled.Source = SourceBankSync
-	if _, err := database.ApplySync(nil, []BankDirective{{Upsert: &BankUpsert{
+	settled.Source = store.SourceBankSync
+	if _, err := database.ApplySync(nil, []store.BankDirective{{Upsert: &store.BankUpsert{
 		Transaction: settled.Transaction,
-		Keys:        []BankKey{{Provider: ProviderSimpleFIN, AccountID: "bridge-prime_card", TransactionID: "posted-a"}},
+		Keys:        []store.BankKey{{Provider: store.ProviderSimpleFIN, AccountID: "bridge-prime_card", TransactionID: "posted-a"}},
 	}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -396,12 +396,12 @@ func TestModelReplacementPreservesBankRowsAndTheirReceipts(t *testing.T) {
 	}
 }
 
-func syncSettledTransaction(id, accountID, name, day string) SyncTransaction {
+func syncSettledTransaction(id, accountID, name, day string) store.SyncTransaction {
 	stamp, err := time.ParseInLocation("2006-01-02", day, time.UTC)
 	if err != nil {
 		stamp = time.Unix(1785628800, 0).UTC()
 	}
-	return SyncTransaction{
+	return store.SyncTransaction{
 		ProviderAccountID: "bridge-" + accountID,
 		TransactionID:     id,
 		Transaction: types.Transaction{

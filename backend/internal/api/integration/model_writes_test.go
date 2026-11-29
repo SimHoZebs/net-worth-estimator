@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -27,7 +28,7 @@ func decodePlanEntrySave[T any](t *testing.T, response *httptest.ResponseRecorde
 	return result
 }
 
-func assertSavedModelIdentity(t *testing.T, database store.Store, revision string) *types.FinancialModel {
+func assertSavedModelIdentity(t *testing.T, database *sqlite.SQLiteStore, revision string) *types.FinancialModel {
 	t.Helper()
 	model, err := database.LoadModel()
 	if err != nil {

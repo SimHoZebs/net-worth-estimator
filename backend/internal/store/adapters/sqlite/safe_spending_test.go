@@ -11,10 +11,7 @@ import (
 
 func TestSafeSpendingSettingsPersistAndClear(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.db")
-	database, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	database := openSQLiteStoreAt(t, path)
 	empty, err := database.GetSafeSpendingSettings()
 	if err != nil || empty != nil {
 		t.Fatalf("fresh = %v, %v", empty, err)
@@ -33,14 +30,10 @@ func TestSafeSpendingSettingsPersistAndClear(t *testing.T) {
 	if err := database.SetSafeSpendingSettings(settings); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.Close(); err != nil {
+	if err := database.application.Close(); err != nil {
 		t.Fatal(err)
 	}
-	database, err = Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
+	database = reopenSQLiteStoreAt(t, path)
 	for _, invalid := range []types.SafeSpendingSettings{
 		{CycleStartDay: -1}, {CycleStartDay: 32}, {PaydayDay: -1}, {PaydayDay: 32},
 		{SavingsTarget: -1}, {SavingsTarget: math.NaN()}, {SavingsTarget: math.Inf(1)},

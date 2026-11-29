@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"io"
 	"os"
 	"path/filepath"
@@ -102,13 +103,13 @@ func TestReceiptBlobAdapterSwapAndAuthorization(t *testing.T) {
 		t.Fatalf("external read = %+v %v", got, err)
 	}
 	puts, opens, deletes := blobs.puts, blobs.opens, blobs.deletes
-	if _, err := b.GetReceiptImage(ctx, r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := b.GetReceiptImage(ctx, r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatal(err)
 	}
-	if _, err := b.ReplaceReceiptImage(ctx, r.ID, r.Revision, "other.png", image); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := b.ReplaceReceiptImage(ctx, r.ID, r.Revision, "other.png", image); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatal(err)
 	}
-	if err := b.DeleteReceipt(ctx, r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if err := b.DeleteReceipt(ctx, r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatal(err)
 	}
 	if puts != blobs.puts || opens != blobs.opens || deletes != blobs.deletes {
@@ -201,7 +202,7 @@ func TestBlobReplacementConflictAndReadRace(t *testing.T) {
 		return err
 	}
 	newImage := types.ReceiptImage{Bytes: []byte("new pixels"), MediaType: "image/jpeg"}
-	if _, err := s.ReplaceReceiptImage(ctx, r.ID, r.Revision, "new.jpg", newImage); !errors.Is(err, ErrReceiptConflict) {
+	if _, err := s.ReplaceReceiptImage(ctx, r.ID, r.Revision, "new.jpg", newImage); !errors.Is(err, store.ErrReceiptConflict) {
 		t.Fatalf("concurrent replacement = %v", err)
 	}
 	if receiptBlobKey(t, s, r.ID) != oldKey {
@@ -236,7 +237,7 @@ func TestReceiptDeletionRetainsRetryWorkWhenProviderFails(t *testing.T) {
 	if err := s.DeleteReceipt(t.Context(), r.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GetReceiptImage(t.Context(), r.ID); !errors.Is(err, ErrReceiptNotFound) {
+	if _, err := s.GetReceiptImage(t.Context(), r.ID); !errors.Is(err, store.ErrReceiptNotFound) {
 		t.Fatal("deleted evidence still accessible", err)
 	}
 	var state string

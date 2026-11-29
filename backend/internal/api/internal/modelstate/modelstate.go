@@ -33,7 +33,7 @@ func WriteError(err error) error {
 }
 
 // CurrentRevision identifies the current stored model, including an empty one.
-func CurrentRevision(st store.Store) (string, error) {
+func CurrentRevision(st store.ModelReader) (string, error) {
 	model, err := st.LoadModel()
 	if err != nil {
 		return "", err

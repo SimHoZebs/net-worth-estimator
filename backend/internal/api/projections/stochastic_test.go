@@ -54,7 +54,7 @@ func projectionTestHandler(t *testing.T) http.Handler {
 	return projectionTestHandlerWithStore(t, apitest.OpenStore(t))
 }
 
-func projectionTestHandlerWithStore(t *testing.T, st store.Store) http.Handler {
+func projectionTestHandlerWithStore(t *testing.T, st store.ProjectionStore) http.Handler {
 	router := chi.NewRouter()
 	api := humachi.New(router, huma.DefaultConfig("Test", "1.0.0"))
 	Register(api, st, t.Name())
@@ -62,7 +62,7 @@ func projectionTestHandlerWithStore(t *testing.T, st store.Store) http.Handler {
 }
 
 type recordingStochasticStore struct {
-	store.Store
+	store.ProjectionStore
 	reads     int
 	hits      int
 	writes    int
@@ -71,7 +71,7 @@ type recordingStochasticStore struct {
 
 func (s *recordingStochasticStore) ReadStochasticProjection(stateID, kind string, revision int64, evaluationsJSON string) (*store.StochasticProjectionRead, bool, error) {
 	s.reads++
-	snapshot, served, err := s.Store.ReadStochasticProjection(stateID, kind, revision, evaluationsJSON)
+	snapshot, served, err := s.ProjectionStore.ReadStochasticProjection(stateID, kind, revision, evaluationsJSON)
 	if served {
 		s.hits++
 	}
@@ -81,7 +81,7 @@ func (s *recordingStochasticStore) ReadStochasticProjection(stateID, kind string
 func (s *recordingStochasticStore) SaveStochasticProjection(write store.StochasticProjectionWrite) (bool, error) {
 	s.writes++
 	s.lastWrite = write
-	return s.Store.SaveStochasticProjection(write)
+	return s.ProjectionStore.SaveStochasticProjection(write)
 }
 
 func TestStochasticSSEAttachJoinsInFlightRun(t *testing.T) {
@@ -300,7 +300,7 @@ func TestStochasticSSESavedRangeEligibilityAndCountSynchronization(t *testing.T)
 					t.Fatal(err)
 				}
 			}
-			recording := &recordingStochasticStore{Store: base}
+			recording := &recordingStochasticStore{ProjectionStore: base}
 			handler := projectionTestHandlerWithStore(t, recording)
 			body := savedRangeBody(t, nil, types.EmptyModelOverrides(), test.runCount, 42)
 			first := stochasticResult(t, apitest.PostStochastic(t, handler, body))

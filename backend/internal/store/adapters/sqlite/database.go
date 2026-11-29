@@ -181,7 +181,7 @@ func (d *Database) LookupUser(userID string) (issuer, subject string, found bool
 	return issuer, subject, true, nil
 }
 
-func (d *Database) User(userID string) (store.Store, error) {
+func (d *Database) User(userID string) (*sqliteStore, error) {
 	exists, err := d.HasUser(userID)
 	if err != nil {
 		return nil, err
@@ -196,14 +196,22 @@ func (d *Database) User(userID string) (store.Store, error) {
 // first create. Identity is verified: a reused user ID with a different
 // issuer/subject fails, and a reused issuer/subject with a different user
 // ID fails via UNIQUE(issuer, subject).
-func (d *Database) EnsureUser(userID, issuer, subject string) (store.Store, error) {
+func (d *Database) EnsureUser(userID, issuer, subject string) (*sqliteStore, error) {
 	if userID == "" || issuer == "" || subject == "" {
 		return nil, fmt.Errorf("user requires a user, issuer, and subject")
 	}
 	return d.ensureUser(userID, issuer, subject)
 }
 
-func (d *Database) ensureUser(userID, issuer, subject string) (store.Store, error) {
+func (d *Database) AnalysisUser(userID string) (store.AnalysisStore, error) {
+	return d.User(userID)
+}
+
+func (d *Database) CategoryUser(userID string) (store.CategoryStore, error) {
+	return d.User(userID)
+}
+
+func (d *Database) ensureUser(userID, issuer, subject string) (*sqliteStore, error) {
 	tx, err := d.db.Begin()
 	if err != nil {
 		return nil, err

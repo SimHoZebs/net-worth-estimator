@@ -14,7 +14,7 @@ func at(day int) int64 {
 	return time.Date(2026, time.August, day, 12, 0, 0, 0, time.UTC).Unix()
 }
 
-func seedPruneUser(t *testing.T, db *sqlite.Database, user string) store.Store {
+func seedPruneUser(t *testing.T, db *sqlite.Database, user string) *sqlite.SQLiteStore {
 	t.Helper()
 	scoped, err := db.EnsureUser(user, "https://issuer.test", user)
 	if err != nil {
@@ -26,7 +26,7 @@ func seedPruneUser(t *testing.T, db *sqlite.Database, user string) store.Store {
 	return scoped
 }
 
-func applySync(t *testing.T, scoped store.Store, balance float64, available *float64, observedAt int64) {
+func applySync(t *testing.T, scoped *sqlite.SQLiteStore, balance float64, available *float64, observedAt int64) {
 	t.Helper()
 	summary, err := scoped.ApplySync([]store.SyncCheckpoint{{
 		AccountID: "checking", Balance: balance, AvailableBalance: available,
@@ -37,7 +37,7 @@ func applySync(t *testing.T, scoped store.Store, balance float64, available *flo
 	}
 }
 
-func checkpointBalances(t *testing.T, scoped store.Store) map[int64]float64 {
+func checkpointBalances(t *testing.T, scoped *sqlite.SQLiteStore) map[int64]float64 {
 	t.Helper()
 	model, err := scoped.LoadModel()
 	if err != nil {

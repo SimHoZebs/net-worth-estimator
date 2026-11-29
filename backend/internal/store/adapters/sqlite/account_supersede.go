@@ -348,7 +348,7 @@ func deleteRuleTx(tx *userTx, ruleID string) error {
 		return err
 	}
 	if affected == 0 {
-		return NotFound(ruleID)
+		return store.NotFound(ruleID)
 	}
 	return releaseRowID(tx, ruleID)
 }

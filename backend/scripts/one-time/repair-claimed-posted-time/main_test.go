@@ -13,7 +13,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func seedSettled(t *testing.T, scoped store.Store) string {
+func seedSettled(t *testing.T, scoped *sqlite.SQLiteStore) string {
 	t.Helper()
 	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
 		t.Fatal(err)

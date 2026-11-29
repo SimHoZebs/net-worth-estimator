@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"strings"
 	"testing"
 
@@ -31,124 +32,124 @@ func testRuleFixture(id string) types.Schedule {
 }
 
 func TestRowAccountCRUD(t *testing.T) {
-	store := openTestStore(t)
-	created, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true})
+	scoped := openTestStore(t)
+	created, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true})
 	if err != nil {
 		t.Fatalf("create account: %v", err)
 	}
 	if created.ID != "checking" {
 		t.Fatalf("account id = %q", created.ID)
 	}
-	generated, err := store.CreateAccount(types.Account{Name: "Generated", Enabled: true})
+	generated, err := scoped.CreateAccount(types.Account{Name: "Generated", Enabled: true})
 	if err != nil {
 		t.Fatalf("create generated account: %v", err)
 	}
 	if generated.ID == "" {
 		t.Fatal("generated account has no id")
 	}
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Dupe"}); !IsIDConflict(err) {
+	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Dupe"}); !store.IsIDConflict(err) {
 		t.Fatalf("duplicate account err = %v, want id-conflict", err)
 	}
-	updated, err := store.UpdateAccount(types.Account{ID: "checking", Name: "Renamed", Enabled: false})
+	updated, err := scoped.UpdateAccount(types.Account{ID: "checking", Name: "Renamed", Enabled: false})
 	if err != nil || updated.Name != "Renamed" || updated.Enabled {
 		t.Fatalf("update account = %+v, err %v", updated, err)
 	}
-	if _, err := store.UpdateAccount(types.Account{ID: "missing", Name: "Missing"}); !IsNotFound(err) {
+	if _, err := scoped.UpdateAccount(types.Account{ID: "missing", Name: "Missing"}); !store.IsNotFound(err) {
 		t.Fatalf("update missing err = %v, want not-found", err)
 	}
-	if err := store.MoveAccount(generated.ID, "checking"); err != nil {
+	if err := scoped.MoveAccount(generated.ID, "checking"); err != nil {
 		t.Fatalf("move account: %v", err)
 	}
-	loaded, err := store.LoadModel()
+	loaded, err := scoped.LoadModel()
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
 	if len(loaded.Accounts) != 2 || loaded.Accounts[0].ID != generated.ID || loaded.Accounts[1].ID != "checking" {
 		t.Fatalf("account order = %+v", loaded.Accounts)
 	}
-	if err := store.MoveAccount("ghost", ""); !IsNotFound(err) {
+	if err := scoped.MoveAccount("ghost", ""); !store.IsNotFound(err) {
 		t.Fatalf("move missing err = %v, want not-found", err)
 	}
-	if err := store.MoveAccount("checking", "ghost"); !IsNotFound(err) {
+	if err := scoped.MoveAccount("checking", "ghost"); !store.IsNotFound(err) {
 		t.Fatalf("move before missing err = %v, want not-found", err)
 	}
-	if err := store.DeleteAccount(generated.ID); err != nil {
+	if err := scoped.DeleteAccount(generated.ID); err != nil {
 		t.Fatalf("delete account: %v", err)
 	}
-	if err := store.DeleteAccount(generated.ID); !IsNotFound(err) {
+	if err := scoped.DeleteAccount(generated.ID); !store.IsNotFound(err) {
 		t.Fatalf("delete missing err = %v, want not-found", err)
 	}
 	// A released ID is claimable again.
-	if _, err := store.CreateAccount(types.Account{ID: generated.ID, Name: "Reclaimed"}); err != nil {
+	if _, err := scoped.CreateAccount(types.Account{ID: generated.ID, Name: "Reclaimed"}); err != nil {
 		t.Fatalf("reclaim id: %v", err)
 	}
 }
 
 func TestRowIDRegistrySpansTables(t *testing.T) {
-	store := openTestStore(t)
+	scoped := openTestStore(t)
 	const shared = "01900000-0000-7000-8000-000000000020"
-	seedAccount(t, store, "checking")
-	if _, err := store.CreateAccount(types.Account{ID: shared, Name: "Account"}); err != nil {
+	seedAccount(t, scoped, "checking")
+	if _, err := scoped.CreateAccount(types.Account{ID: shared, Name: "Account"}); err != nil {
 		t.Fatalf("create account: %v", err)
 	}
-	if _, err := store.CreateTransaction(testTransactionFixture(shared)); !IsIDConflict(err) {
+	if _, err := scoped.CreateTransaction(testTransactionFixture(shared)); !store.IsIDConflict(err) {
 		t.Fatalf("transaction over account id err = %v, want id-conflict", err)
 	}
-	if _, err := store.CreateSchedule(testRuleFixture(shared)); !IsIDConflict(err) {
+	if _, err := scoped.CreateSchedule(testRuleFixture(shared)); !store.IsIDConflict(err) {
 		t.Fatalf("rule over account id err = %v, want id-conflict", err)
 	}
-	if _, err := store.CreateEvaluation(EvaluationUpdate{Type: "netWorthThreshold", InstanceID: shared, Name: "Eval"}); !IsIDConflict(err) {
+	if _, err := scoped.CreateEvaluation(store.EvaluationUpdate{Type: "netWorthThreshold", InstanceID: shared, Name: "Eval"}); !store.IsIDConflict(err) {
 		t.Fatalf("evaluation over account id err = %v, want id-conflict", err)
 	}
-	if err := store.DeleteAccount(shared); err != nil {
+	if err := scoped.DeleteAccount(shared); err != nil {
 		t.Fatalf("delete account: %v", err)
 	}
-	if _, err := store.CreateTransaction(testTransactionFixture(shared)); err != nil {
+	if _, err := scoped.CreateTransaction(testTransactionFixture(shared)); err != nil {
 		t.Fatalf("transaction over released id: %v", err)
 	}
 }
 
 func TestRowTransactionRuleCheckpointCRUD(t *testing.T) {
-	store := openTestStore(t)
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
+	scoped := openTestStore(t)
+	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
 		t.Fatalf("create account: %v", err)
 	}
-	if _, err := store.CreateTransaction(testTransactionFixture("")); err != nil {
+	if _, err := scoped.CreateTransaction(testTransactionFixture("")); err != nil {
 		t.Fatalf("create generated transaction: %v", err)
 	}
-	rule, err := store.CreateSchedule(testRuleFixture("rent"))
+	rule, err := scoped.CreateSchedule(testRuleFixture("rent"))
 	if err != nil {
 		t.Fatalf("create rule: %v", err)
 	}
 	rule.Priority = 9
-	if _, err := store.UpdateSchedule(rule); err != nil {
+	if _, err := scoped.UpdateSchedule(rule); err != nil {
 		t.Fatalf("update rule: %v", err)
 	}
-	saved, err := store.SaveCheckpoint(types.Checkpoint{AccountID: "checking", Balance: 100, ObservedAt: 1785974399})
-	if err != nil || saved.Source != SourceUser {
+	saved, err := scoped.SaveCheckpoint(types.Checkpoint{AccountID: "checking", Balance: 100, ObservedAt: 1785974399})
+	if err != nil || saved.Source != store.SourceUser {
 		t.Fatalf("save checkpoint = %+v, err %v", saved, err)
 	}
-	saved, err = store.SaveCheckpoint(types.Checkpoint{AccountID: "checking", Balance: 150, ObservedAt: 1785974399})
+	saved, err = scoped.SaveCheckpoint(types.Checkpoint{AccountID: "checking", Balance: 150, ObservedAt: 1785974399})
 	if err != nil || saved.Balance != 150 {
 		t.Fatalf("upsert checkpoint = %+v, err %v", saved, err)
 	}
-	if err := store.DeleteCheckpointAt("checking", 1785974399); err != nil {
+	if err := scoped.DeleteCheckpointAt("checking", 1785974399); err != nil {
 		t.Fatalf("delete checkpoint: %v", err)
 	}
-	if err := store.DeleteCheckpointAt("checking", 1785974399); !IsNotFound(err) || !strings.Contains(err.Error(), "checking/1785974399") {
+	if err := scoped.DeleteCheckpointAt("checking", 1785974399); !store.IsNotFound(err) || !strings.Contains(err.Error(), "checking/1785974399") {
 		t.Fatalf("delete missing checkpoint err = %v, want not-found with account/instant", err)
 	}
 	terms := types.PaymentTerms{AccountID: "checking", MinimumFixed: 25, DueDay: 10}
-	if _, err := store.SavePaymentTerms(terms); err != nil {
+	if _, err := scoped.SavePaymentTerms(terms); err != nil {
 		t.Fatalf("save terms: %v", err)
 	}
-	if err := store.DeletePaymentTerms("checking"); err != nil {
+	if err := scoped.DeletePaymentTerms("checking"); err != nil {
 		t.Fatalf("delete terms: %v", err)
 	}
-	if err := store.DeleteSchedule("rent"); err != nil {
+	if err := scoped.DeleteSchedule("rent"); err != nil {
 		t.Fatalf("delete rule: %v", err)
 	}
-	loaded, err := store.LoadModel()
+	loaded, err := scoped.LoadModel()
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -161,26 +162,26 @@ func TestRowTransactionRuleCheckpointCRUD(t *testing.T) {
 }
 
 func TestRowEvaluationCRUD(t *testing.T) {
-	store := openTestStore(t)
-	created, err := store.CreateEvaluation(EvaluationUpdate{Type: "netWorthThreshold", Name: "Target", Enabled: true, Config: map[string]any{"target": 100}})
+	scoped := openTestStore(t)
+	created, err := scoped.CreateEvaluation(store.EvaluationUpdate{Type: "netWorthThreshold", Name: "Target", Enabled: true, Config: map[string]any{"target": 100}})
 	if err != nil || created.InstanceID == "" {
 		t.Fatalf("create evaluation = %+v, err %v", created, err)
 	}
-	if _, err := store.CreateEvaluation(EvaluationUpdate{Type: "bogus", Name: "Bogus"}); err == nil {
+	if _, err := scoped.CreateEvaluation(store.EvaluationUpdate{Type: "bogus", Name: "Bogus"}); err == nil {
 		t.Fatal("expected unknown evaluation type to fail")
 	}
 	created.Name = "Renamed"
-	if _, err := store.UpdateEvaluation(created); err != nil {
+	if _, err := scoped.UpdateEvaluation(created); err != nil {
 		t.Fatalf("update evaluation: %v", err)
 	}
-	second, err := store.CreateEvaluation(EvaluationUpdate{Type: "netWorthThreshold", Name: "Second"})
+	second, err := scoped.CreateEvaluation(store.EvaluationUpdate{Type: "netWorthThreshold", Name: "Second"})
 	if err != nil {
 		t.Fatalf("create second: %v", err)
 	}
-	if err := store.MoveEvaluation("netWorthThreshold", second.InstanceID, created.InstanceID); err != nil {
+	if err := scoped.MoveEvaluation("netWorthThreshold", second.InstanceID, created.InstanceID); err != nil {
 		t.Fatalf("move evaluation: %v", err)
 	}
-	loaded, err := store.LoadModel()
+	loaded, err := scoped.LoadModel()
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -188,53 +189,53 @@ func TestRowEvaluationCRUD(t *testing.T) {
 	if len(got) != 2 || got[0].InstanceID != second.InstanceID || got[1].Name != "Renamed" {
 		t.Fatalf("evaluation order = %+v", got)
 	}
-	if err := store.DeleteEvaluation(created.InstanceID); err != nil {
+	if err := scoped.DeleteEvaluation(created.InstanceID); err != nil {
 		t.Fatalf("delete evaluation: %v", err)
 	}
-	if err := store.DeleteEvaluation(created.InstanceID); !IsNotFound(err) {
+	if err := scoped.DeleteEvaluation(created.InstanceID); !store.IsNotFound(err) {
 		t.Fatalf("delete missing err = %v, want not-found", err)
 	}
 }
 
 func TestAccountLinksCRUD(t *testing.T) {
-	store := openTestStore(t)
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
+	scoped := openTestStore(t)
+	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
 		t.Fatalf("create account: %v", err)
 	}
-	if _, err := store.CreateAccount(types.Account{ID: "other", Name: "Other"}); err != nil {
+	if _, err := scoped.CreateAccount(types.Account{ID: "other", Name: "Other"}); err != nil {
 		t.Fatalf("create other: %v", err)
 	}
-	if _, err := store.SaveAccountLink(AccountLink{BridgeAccountID: "b9", ModelAccountID: "ghost"}); !IsAccountMissing(err) {
+	if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "b9", ModelAccountID: "ghost"}); !store.IsAccountMissing(err) {
 		t.Fatalf("link missing account err = %v, want account-missing", err)
 	}
-	saved, err := store.SaveAccountLink(AccountLink{BridgeAccountID: "b1", ModelAccountID: "checking", BridgeName: "College", Currency: "USD"})
-	if err != nil || saved.Origin != LinkOriginManual {
+	saved, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "b1", ModelAccountID: "checking", BridgeName: "College", Currency: "USD"})
+	if err != nil || saved.Origin != store.LinkOriginManual {
 		t.Fatalf("save link = %+v, err %v", saved, err)
 	}
-	if _, err := store.SaveAccountLink(AccountLink{BridgeAccountID: "b2", ModelAccountID: "checking"}); !IsIDConflict(err) {
+	if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "b2", ModelAccountID: "checking"}); !store.IsIDConflict(err) {
 		t.Fatalf("double-link err = %v, want id-conflict", err)
 	}
-	links, err := store.ListAccountLinks()
+	links, err := scoped.ListAccountLinks()
 	if err != nil || len(links) != 1 {
 		t.Fatalf("links = %+v, err %v", links, err)
 	}
-	if err := store.DeleteAccountLink("b1"); err != nil {
+	if err := scoped.DeleteAccountLink("b1"); err != nil {
 		t.Fatalf("delete link: %v", err)
 	}
-	if err := store.DeleteAccountLink("b1"); !IsNotFound(err) {
+	if err := scoped.DeleteAccountLink("b1"); !store.IsNotFound(err) {
 		t.Fatalf("delete missing link err = %v, want not-found", err)
 	}
 }
 
 func TestProvisionSyncAccounts(t *testing.T) {
-	store := openTestStore(t)
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
+	scoped := openTestStore(t)
+	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
 		t.Fatalf("create account: %v", err)
 	}
-	if _, err := store.SaveAccountLink(AccountLink{BridgeAccountID: "bridge-checking", ModelAccountID: "checking", BridgeName: "Old"}); err != nil {
+	if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-checking", ModelAccountID: "checking", BridgeName: "Old"}); err != nil {
 		t.Fatalf("save link: %v", err)
 	}
-	resolved, provisioned, stale, err := store.ProvisionSyncAccounts([]SyncProvision{
+	resolved, provisioned, stale, err := scoped.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-checking", Name: "College", Currency: "USD"},
 		{BridgeID: "bridge-new", Name: "New Card", Currency: "USD"},
 	})
@@ -245,7 +246,7 @@ func TestProvisionSyncAccounts(t *testing.T) {
 		t.Fatalf("provisioned = %d, want 1", provisioned)
 	}
 	newID := resolved["bridge-new"]
-	loaded, err := store.LoadModel()
+	loaded, err := scoped.LoadModel()
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -260,18 +261,18 @@ func TestProvisionSyncAccounts(t *testing.T) {
 	if !found {
 		t.Fatalf("provisioned account missing or mislabeled: %+v", loaded.Accounts)
 	}
-	links, err := store.ListAccountLinks()
+	links, err := scoped.ListAccountLinks()
 	if err != nil || len(links) != 2 {
 		t.Fatalf("links = %+v, err %v", links, err)
 	}
 	// Re-running is idempotent: links resolve, nothing new is created.
-	_, provisioned, stale, err = store.ProvisionSyncAccounts([]SyncProvision{
+	_, provisioned, stale, err = scoped.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-new", Name: "Renamed Card", Currency: "USD"},
 	})
 	if err != nil || provisioned != 0 {
 		t.Fatalf("re-provision = %d, err %v", provisioned, err)
 	}
-	links, err = store.ListAccountLinks()
+	links, err = scoped.ListAccountLinks()
 	if err != nil {
 		t.Fatalf("links: %v", err)
 	}
@@ -286,14 +287,14 @@ func TestProvisionSyncAccounts(t *testing.T) {
 }
 
 func TestProvisionStoresInstitutionOnLink(t *testing.T) {
-	store := openTestStore(t)
-	_, _, _, err := store.ProvisionSyncAccounts([]SyncProvision{
+	scoped := openTestStore(t)
+	_, _, _, err := scoped.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-chase", Name: "Checking 8472", Institution: "Chase", Currency: "USD"},
 	})
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
-	links, err := store.ListAccountLinks()
+	links, err := scoped.ListAccountLinks()
 	if err != nil || len(links) != 1 {
 		t.Fatalf("links = %+v, err %v", links, err)
 	}
@@ -302,12 +303,12 @@ func TestProvisionStoresInstitutionOnLink(t *testing.T) {
 	}
 	// A later sync that reports no institution keeps the stored bank
 	// name instead of wiping it.
-	if _, _, _, err := store.ProvisionSyncAccounts([]SyncProvision{
+	if _, _, _, err := scoped.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-chase", Name: "Checking 8472", Currency: "USD"},
 	}); err != nil {
 		t.Fatalf("re-provision: %v", err)
 	}
-	links, err = store.ListAccountLinks()
+	links, err = scoped.ListAccountLinks()
 	if err != nil {
 		t.Fatalf("links: %v", err)
 	}
@@ -315,12 +316,12 @@ func TestProvisionStoresInstitutionOnLink(t *testing.T) {
 		t.Fatalf("institution wiped by empty sync: %+v", links[0])
 	}
 	// A moved bank name does update on a later sync.
-	if _, _, _, err := store.ProvisionSyncAccounts([]SyncProvision{
+	if _, _, _, err := scoped.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-chase", Name: "Checking 8472", Institution: "JPMorgan Chase", Currency: "USD"},
 	}); err != nil {
 		t.Fatalf("re-provision renamed: %v", err)
 	}
-	links, err = store.ListAccountLinks()
+	links, err = scoped.ListAccountLinks()
 	if err != nil {
 		t.Fatalf("links: %v", err)
 	}
@@ -330,19 +331,19 @@ func TestProvisionStoresInstitutionOnLink(t *testing.T) {
 }
 
 func TestProvisionReportsStaleLinks(t *testing.T) {
-	store := openSQLiteStore(t)
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
+	scoped := openSQLiteStore(t)
+	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
 		t.Fatalf("create account: %v", err)
 	}
-	if _, err := store.SaveAccountLink(AccountLink{BridgeAccountID: "bridge-checking", ModelAccountID: "checking", BridgeName: "College"}); err != nil {
+	if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-checking", ModelAccountID: "checking", BridgeName: "College"}); err != nil {
 		t.Fatalf("save link: %v", err)
 	}
-	execSyncSetup(t, store, []string{
+	execSyncSetup(t, scoped, []string{
 		`DELETE FROM account_displays WHERE account_id = 'checking' AND user_id = :user_id`,
 		`DELETE FROM accounts WHERE id = 'checking' AND user_id = :user_id`,
 		`DELETE FROM entity_ids WHERE id = 'checking' AND user_id = :user_id`,
 	})
-	resolved, provisioned, stale, err := store.ProvisionSyncAccounts([]SyncProvision{
+	resolved, provisioned, stale, err := scoped.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-checking", Name: "College", Currency: "USD"},
 	})
 	if err != nil {
@@ -358,10 +359,10 @@ func TestProvisionReportsStaleLinks(t *testing.T) {
 		t.Fatalf("stale = %v, want [bridge-checking]", stale)
 	}
 	// Recreating the account under its ID resumes flow through the kept link.
-	if _, err := store.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
+	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
 		t.Fatalf("recreate account: %v", err)
 	}
-	resolved, _, stale, err = store.ProvisionSyncAccounts([]SyncProvision{
+	resolved, _, stale, err = scoped.ProvisionSyncAccounts([]store.SyncProvision{
 		{BridgeID: "bridge-checking", Name: "College", Currency: "USD"},
 	})
 	if err != nil || resolved["bridge-checking"] != "checking" || len(stale) != 0 {

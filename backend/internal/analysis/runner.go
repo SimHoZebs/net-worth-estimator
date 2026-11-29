@@ -37,7 +37,7 @@ func Definitions() []Definition {
 
 type Database interface {
 	ListAnalysisUsers() ([]string, error)
-	User(string) (store.Store, error)
+	AnalysisUser(string) (store.AnalysisStore, error)
 }
 
 type Runner struct {
@@ -70,7 +70,7 @@ func (r *Runner) RunOnce(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		scoped, err := r.database.User(user)
+		scoped, err := r.database.AnalysisUser(user)
 		if err != nil {
 			if firstError == nil {
 				firstError = err

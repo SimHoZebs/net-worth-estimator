@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
 type fakeFetcher struct {
@@ -46,7 +47,7 @@ func (f *fakeFetcher) GetMessage(_ context.Context, _ string, id string) (Messag
 	return message, nil
 }
 
-func connectTestStore(t *testing.T) store.Store {
+func connectTestStore(t *testing.T) *sqlite.SQLiteStore {
 	t.Helper()
 	st, _ := openTestStore(t, "scanner")
 	if _, err := st.ConnectGmail(store.GmailCredential{
@@ -176,7 +177,7 @@ func TestExtractReceiptWithoutAmountNeedsReview(t *testing.T) {
 	}
 }
 
-func connectAndScan(t *testing.T, fetcher *fakeFetcher) (store.Store, *Service, ScanSummary) {
+func connectAndScan(t *testing.T, fetcher *fakeFetcher) (*sqlite.SQLiteStore, *Service, ScanSummary) {
 	t.Helper()
 	st := connectTestStore(t)
 	service := testService(&fakeExchange{}, &fakeRoundTripper{profileCode: 200})

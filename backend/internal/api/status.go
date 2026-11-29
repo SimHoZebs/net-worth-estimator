@@ -26,7 +26,12 @@ type statusOutput struct {
 	}
 }
 
-func registerStatus(api huma.API, st store.Store, config Config) {
+type statusStore interface {
+	ModelExists() (bool, error)
+	store.SyncStatusStore
+}
+
+func registerStatus(api huma.API, st statusStore, config Config) {
 	huma.Register(api, huma.Operation{
 		OperationID: "get-server-status",
 		Method:      "GET",

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -332,11 +333,11 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, user_id)
 		 VALUES (?,?,?,?,?,?,?,?,?,?, :user_id)`,
 		transaction.ID, transaction.Name, nullable(transaction.SourceAccountID), string(destinationsJSON), string(amountJSON),
-		transaction.PostedTime, transaction.TransactionTime, source, boolToInt(source != SourceUser && transaction.Pending), boolToInt(transaction.Void),
+		transaction.PostedTime, transaction.TransactionTime, source, boolToInt(source != store.SourceUser && transaction.Pending), boolToInt(transaction.Void),
 	); err != nil {
 		return fmt.Errorf("insert transaction %s: %w", transaction.ID, err)
 	}
-	if source != SourceUser && transaction.Claim != nil && transaction.PostedTimeProvisional {
+	if source != store.SourceUser && transaction.Claim != nil && transaction.PostedTimeProvisional {
 		if err := setTransactionProvisionalPosting(tx, transaction.ID, true); err != nil {
 			return fmt.Errorf("insert provisional posting %s: %w", transaction.ID, err)
 		}

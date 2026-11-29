@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"database/sql"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"time"
 
 	"github.com/google/uuid"
@@ -72,10 +73,10 @@ func (s *sqliteStore) SaveStatementAllocation(allocation types.StatementAllocati
 		allocation.ID = id
 	}
 	if id, err := uuid.Parse(allocation.ID); err != nil || id.String() != allocation.ID {
-		return types.StatementAllocation{}, InvalidID(allocation.ID)
+		return types.StatementAllocation{}, store.InvalidID(allocation.ID)
 	}
 	if _, _, ok := types.ParseDerivedStatementID(allocation.StatementID); !ok {
-		return types.StatementAllocation{}, InvalidID(allocation.StatementID)
+		return types.StatementAllocation{}, store.InvalidID(allocation.StatementID)
 	}
 	if allocation.State == "" {
 		allocation.State = "confirmed"
@@ -96,7 +97,7 @@ func (s *sqliteStore) SaveStatementAllocation(allocation types.StatementAllocati
 			allocation.Amount, allocation.State, allocation.Evidence, allocation.Actor, now, now)
 		if err != nil {
 			if isUniqueViolation(err) {
-				return IDConflict(allocation.TransactionID)
+				return store.IDConflict(allocation.TransactionID)
 			}
 			return err
 		}
@@ -110,7 +111,7 @@ func (s *sqliteStore) SaveStatementAllocation(allocation types.StatementAllocati
 
 func (s *sqliteStore) ReactivateStatementAllocation(id, statementID string, amount float64, evidence, actor string) (types.StatementAllocation, error) {
 	if _, _, ok := types.ParseDerivedStatementID(statementID); !ok {
-		return types.StatementAllocation{}, InvalidID(statementID)
+		return types.StatementAllocation{}, store.InvalidID(statementID)
 	}
 	var allocation types.StatementAllocation
 	err := withRowTx(s.db, func(tx *userTx) error {
@@ -118,12 +119,12 @@ func (s *sqliteStore) ReactivateStatementAllocation(id, statementID string, amou
 		var state, transactionID string
 		if err := tx.QueryRow(`SELECT state, transaction_id FROM statement_allocations WHERE id = ? AND user_id = :user_id`, id).Scan(&state, &transactionID); err != nil {
 			if err == sql.ErrNoRows {
-				return NotFound(id)
+				return store.NotFound(id)
 			}
 			return err
 		}
 		if state != "dismissed" {
-			return IDConflict(transactionID)
+			return store.IDConflict(transactionID)
 		}
 		result, err := tx.Exec(`UPDATE statement_allocations SET statement_id = ?, amount = ?, state = 'confirmed', evidence = ?, actor = ?, updated_at = ? WHERE id = ? AND user_id = :user_id`,
 			statementID, amount, evidence, actor, now, id)
@@ -135,7 +136,7 @@ func (s *sqliteStore) ReactivateStatementAllocation(id, statementID string, amou
 			return err
 		}
 		if count == 0 {
-			return NotFound(id)
+			return store.NotFound(id)
 		}
 		if err := appendAllocationEvent(tx, id, "confirmed", actor, now); err != nil {
 			return err
@@ -160,7 +161,7 @@ func (s *sqliteStore) SetStatementAllocationState(id, state, actor string) (type
 		var current string
 		if err := tx.QueryRow(`SELECT state FROM statement_allocations WHERE id = ? AND user_id = :user_id`, id).Scan(&current); err != nil {
 			if err == sql.ErrNoRows {
-				return NotFound(id)
+				return store.NotFound(id)
 			}
 			return err
 		}
@@ -180,7 +181,7 @@ func (s *sqliteStore) SetStatementAllocationState(id, state, actor string) (type
 			return err
 		}
 		if count == 0 {
-			return NotFound(id)
+			return store.NotFound(id)
 		}
 		if err := appendAllocationEvent(tx, id, state, actor, now); err != nil {
 			return err

@@ -67,7 +67,7 @@ func runFinanceRowWriteGuarded[T any](s *handler, guard func(*types.FinancialMod
 // creation shares the manual row-write contract: validation, revision, and
 // last-write-wins.
 // Generated rules append after the current maximum priority.
-func PersistFinanceSchedule(st store.Store, rule types.Schedule, persist func(types.Schedule) (types.Schedule, error)) (types.Schedule, []types.ModelValidationIssue, bool, string, error) {
+func PersistFinanceSchedule(st store.ModelReader, rule types.Schedule, persist func(types.Schedule) (types.Schedule, error)) (types.Schedule, []types.ModelValidationIssue, bool, string, error) {
 	resolved := rule
 	return runFinanceRowWriteWithStore(st, func(model *types.FinancialModel) {
 		max := -1
@@ -85,7 +85,7 @@ func PersistFinanceSchedule(st store.Store, rule types.Schedule, persist func(ty
 
 // runFinanceRowWriteWithStore is runFinanceRowWrite over an explicit store
 // so pattern creation reuses the finance boundary without duplicating it.
-func runFinanceRowWriteWithStore[T any](st store.Store, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
+func runFinanceRowWriteWithStore[T any](st store.ModelReader, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
 	var baseline []types.ModelValidationIssue
 	return runRowWriteWithValidator(st, func(model *types.FinancialModel) {
 		baseline = domain.EvaluationReferenceIssues(model)
@@ -100,7 +100,7 @@ func runFinanceRowWriteWithStore[T any](st store.Store, mutate func(model *types
 // linking shares the manual row-write contract: validation, revision, and
 // last-write-wins. The enabled-rule recheck and empty-assignment guard stay
 // in the handler; persistence itself goes through SetPatternTransactionClaims.
-func PersistPatternTransactionClaims(st store.Store, mutate func(model *types.FinancialModel), persist func() ([]types.Transaction, error)) ([]types.Transaction, []types.ModelValidationIssue, bool, string, error) {
+func PersistPatternTransactionClaims(st store.ModelReader, mutate func(model *types.FinancialModel), persist func() ([]types.Transaction, error)) ([]types.Transaction, []types.ModelValidationIssue, bool, string, error) {
 	var baseline []types.ModelValidationIssue
 	return runRowWriteWithValidatorAndPersistError(st, func(model *types.FinancialModel) {
 		baseline = domain.EvaluationReferenceIssues(model)
@@ -125,11 +125,11 @@ func patternPersistError(err error) error {
 	}
 }
 
-func runRowWriteWithValidator[T any](st store.Store, mutate func(model *types.FinancialModel), persist func() (T, error), validateCandidate, validateStored func(*types.FinancialModel) []types.ModelValidationIssue, guards ...func(*types.FinancialModel) error) (T, []types.ModelValidationIssue, bool, string, error) {
+func runRowWriteWithValidator[T any](st store.ModelReader, mutate func(model *types.FinancialModel), persist func() (T, error), validateCandidate, validateStored func(*types.FinancialModel) []types.ModelValidationIssue, guards ...func(*types.FinancialModel) error) (T, []types.ModelValidationIssue, bool, string, error) {
 	return runRowWriteWithValidatorAndPersistError(st, mutate, persist, validateCandidate, validateStored, modelstate.WriteError, guards...)
 }
 
-func runRowWriteWithValidatorAndPersistError[T any](st store.Store, mutate func(model *types.FinancialModel), persist func() (T, error), validateCandidate, validateStored func(*types.FinancialModel) []types.ModelValidationIssue, persistError func(error) error, guards ...func(*types.FinancialModel) error) (T, []types.ModelValidationIssue, bool, string, error) {
+func runRowWriteWithValidatorAndPersistError[T any](st store.ModelReader, mutate func(model *types.FinancialModel), persist func() (T, error), validateCandidate, validateStored func(*types.FinancialModel) []types.ModelValidationIssue, persistError func(error) error, guards ...func(*types.FinancialModel) error) (T, []types.ModelValidationIssue, bool, string, error) {
 	var zero T
 	model, err := st.LoadModel()
 	if err != nil {

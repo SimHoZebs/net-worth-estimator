@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"testing"
 	"time"
 
@@ -73,22 +74,22 @@ func TestAutoClaimSweepBackfillsManualAndBankRows(t *testing.T) {
 
 	settledBank := types.Transaction{
 		Name:            "Rent",
-		Source:          SourceBankSync,
+		Source:          store.SourceBankSync,
 		SourceAccountID: &checking,
 		Amount:          autoClaimAmount("1000"),
 		PostedTime:      autoClaimNoon("2026-03-01"),
 		TransactionTime: autoClaimNoon("2026-03-01"),
 		Enabled:         true,
 	}
-	if summary, err := database.ApplySync(nil, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: settledBank, Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "post-mar")},
+	if summary, err := database.ApplySync(nil, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: settledBank, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "post-mar")},
 	}}); err != nil || summary.SettledInserted != 1 {
 		t.Fatalf("seed settled bank = %+v, err %v", summary, err)
 	}
 
 	pendingBank := types.Transaction{
 		Name:            "Rent",
-		Source:          SourceBankSync,
+		Source:          store.SourceBankSync,
 		SourceAccountID: &checking,
 		Amount:          autoClaimAmount("1000"),
 		PostedTime:      0,
@@ -96,8 +97,8 @@ func TestAutoClaimSweepBackfillsManualAndBankRows(t *testing.T) {
 		Enabled:         false,
 		Pending:         true,
 	}
-	if summary, err := database.ApplySync(nil, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: pendingBank, Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "pend-apr")},
+	if summary, err := database.ApplySync(nil, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: pendingBank, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "pend-apr")},
 	}}); err != nil || summary.PendingInserted != 1 {
 		t.Fatalf("seed pending bank = %+v, err %v", summary, err)
 	}
@@ -205,7 +206,7 @@ func TestAutoClaimSweepSkipsDisabledAndVoid(t *testing.T) {
 
 	pending := types.Transaction{
 		Name:            "Rent",
-		Source:          SourceBankSync,
+		Source:          store.SourceBankSync,
 		SourceAccountID: &checking,
 		Amount:          autoClaimAmount("1000"),
 		PostedTime:      0,
@@ -213,8 +214,8 @@ func TestAutoClaimSweepSkipsDisabledAndVoid(t *testing.T) {
 		Enabled:         false,
 		Pending:         true,
 	}
-	if summary, err := database.ApplySync(nil, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: pending, Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "pend-may")},
+	if summary, err := database.ApplySync(nil, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: pending, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "pend-may")},
 	}}); err != nil || summary.PendingInserted != 1 {
 		t.Fatalf("seed pending = %+v, err %v", summary, err)
 	}
@@ -228,7 +229,7 @@ func TestAutoClaimSweepSkipsDisabledAndVoid(t *testing.T) {
 			voidID = transaction.ID
 		}
 	}
-	if voided, err := database.ApplySync(nil, []BankDirective{{Void: voidID}}); err != nil || voided.PendingDeleted != 1 {
+	if voided, err := database.ApplySync(nil, []store.BankDirective{{Void: voidID}}); err != nil || voided.PendingDeleted != 1 {
 		t.Fatalf("void = %+v, err %v", voided, err)
 	}
 
@@ -282,7 +283,7 @@ func TestAutoClaimSweepUsesPromotionMerchantKey(t *testing.T) {
 	bankRow := func(name, amount, day string) types.Transaction {
 		return types.Transaction{
 			Name:            name,
-			Source:          SourceBankSync,
+			Source:          store.SourceBankSync,
 			SourceAccountID: &checking,
 			Amount:          autoClaimAmount(amount),
 			PostedTime:      autoClaimNoon(day),
@@ -291,14 +292,14 @@ func TestAutoClaimSweepUsesPromotionMerchantKey(t *testing.T) {
 		}
 	}
 	renamedDescriptor := bankRow("RENT PAYMENT", "1000", "2026-02-02")
-	if summary, err := database.ApplySync(nil, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: renamedDescriptor, Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "renamed-desc")},
+	if summary, err := database.ApplySync(nil, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: renamedDescriptor, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "renamed-desc")},
 	}}); err != nil || summary.SettledInserted != 1 {
 		t.Fatalf("seed renamed descriptor = %+v, err %v", summary, err)
 	}
 	nameDescriptor := bankRow("Plain Rent", "500", "2026-02-03")
-	if summary, err := database.ApplySync(nil, []BankDirective{{
-		Upsert: &BankUpsert{Transaction: nameDescriptor, Keys: bankKeys(ProviderSimpleFIN, "bridge-checking", "name-desc")},
+	if summary, err := database.ApplySync(nil, []store.BankDirective{{
+		Upsert: &store.BankUpsert{Transaction: nameDescriptor, Keys: bankKeys(store.ProviderSimpleFIN, "bridge-checking", "name-desc")},
 	}}); err != nil || summary.SettledInserted != 1 {
 		t.Fatalf("seed name descriptor = %+v, err %v", summary, err)
 	}

@@ -17,8 +17,8 @@ func categoryFacts(description, category string) types.TransactionFacts {
 	}
 }
 
-func categoryUpsertDirective(transaction types.Transaction, provider, account, bankTransactionID string, facts types.TransactionFacts) BankDirective {
-	return BankDirective{Upsert: &BankUpsert{
+func categoryUpsertDirective(transaction types.Transaction, provider, account, bankTransactionID string, facts types.TransactionFacts) store.BankDirective {
+	return store.BankDirective{Upsert: &store.BankUpsert{
 		Transaction: transaction,
 		Keys:        bankKeys(provider, account, bankTransactionID),
 		Facts:       &facts,
@@ -38,8 +38,8 @@ func TestBankCategoryStoresOnFirstUpsertWithFacts(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
 	facts := categoryFacts("WHOLE FOODS MARKET", "FOOD_AND_DRINK_GROCERIES")
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS MARKET", "checking", "42.00", false), ProviderSimpleFIN, "bridge", "food", facts),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS MARKET", "checking", "42.00", false), store.ProviderSimpleFIN, "bridge", "food", facts),
 	})
 	rows, err := s.LoadBankTransactions()
 	if err != nil || len(rows) != 1 {
@@ -47,7 +47,7 @@ func TestBankCategoryStoresOnFirstUpsertWithFacts(t *testing.T) {
 	}
 	id := rows[0].Transaction.ID
 	got := loadedCategory(t, s, id)
-	if got.Category != types.CategoryFoodAndDrink || got.Source != types.CategorySourceBank || got.Producer != ProviderSimpleFIN {
+	if got.Category != types.CategoryFoodAndDrink || got.Source != types.CategorySourceBank || got.Producer != store.ProviderSimpleFIN {
 		t.Fatalf("category=%+v", got)
 	}
 	var raw string
@@ -59,8 +59,8 @@ func TestBankCategoryStoresOnFirstUpsertWithFacts(t *testing.T) {
 func TestUserCategoryWinsAndResetRestoresBankValue(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "42.00", false), ProviderSimpleFIN, "bridge", "food", categoryFacts("WHOLE FOODS", "FOOD_AND_DRINK")),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "42.00", false), store.ProviderSimpleFIN, "bridge", "food", categoryFacts("WHOLE FOODS", "FOOD_AND_DRINK")),
 	})
 	id := mustBankTransactionID(t, s)
 	userCategory := types.CategoryMedical
@@ -69,8 +69,8 @@ func TestUserCategoryWinsAndResetRestoresBankValue(t *testing.T) {
 	}
 	// A later bank refresh with another supported value must not replace the
 	// owner's choice.
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "48.00", false), ProviderSimpleFIN, "bridge", "food", categoryFacts("WHOLE FOODS", "GENERAL_MERCHANDISE")),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "48.00", false), store.ProviderSimpleFIN, "bridge", "food", categoryFacts("WHOLE FOODS", "GENERAL_MERCHANDISE")),
 	})
 	if got := loadedCategory(t, s, id); got.Category != types.CategoryMedical || got.Source != types.CategorySourceUser {
 		t.Fatalf("user category lost: %+v", got)
@@ -86,8 +86,8 @@ func TestUserCategoryWinsAndResetRestoresBankValue(t *testing.T) {
 func TestResetWithoutBankValueClearsTheAssignment(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("LOCAL SHOP", "checking", "10.00", false), ProviderSimpleFIN, "bridge", "shop", categoryFacts("LOCAL SHOP", "UNKNOWN_PROVIDER_VALUE")),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("LOCAL SHOP", "checking", "10.00", false), store.ProviderSimpleFIN, "bridge", "shop", categoryFacts("LOCAL SHOP", "UNKNOWN_PROVIDER_VALUE")),
 	})
 	id := mustBankTransactionID(t, s)
 	userCategory := types.CategoryGeneralMerchandise
@@ -105,8 +105,8 @@ func TestResetWithoutBankValueClearsTheAssignment(t *testing.T) {
 func TestCategoryBatchNeverReplacesBankOrUser(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("LOCAL SHOP", "checking", "10.00", false), ProviderSimpleFIN, "bridge", "shop", categoryFacts("LOCAL SHOP", "UNKNOWN_PROVIDER_VALUE")),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("LOCAL SHOP", "checking", "10.00", false), store.ProviderSimpleFIN, "bridge", "shop", categoryFacts("LOCAL SHOP", "UNKNOWN_PROVIDER_VALUE")),
 	})
 	id := mustBankTransactionID(t, s)
 	candidates, err := s.ListTransactionCategoryCandidates(1)
@@ -120,7 +120,7 @@ func TestCategoryBatchNeverReplacesBankOrUser(t *testing.T) {
 	}
 	// A bank assignment that appears before publication keeps precedence.
 	if err := withRowTx(s.db, func(tx *userTx) error {
-		return writeTransactionCategory(tx, id, types.CategoryGeneralMerchandise, types.CategorySourceBank, ProviderSimpleFIN)
+		return writeTransactionCategory(tx, id, types.CategoryGeneralMerchandise, types.CategorySourceBank, store.ProviderSimpleFIN)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -141,9 +141,9 @@ func TestCategoryBatchNeverReplacesBankOrUser(t *testing.T) {
 func TestCategoryCandidatesSkipCategorizedVoidAndUserRows(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("PENDING HOLD", "checking", "12.00", true), ProviderSimpleFIN, "bridge", "pending", categoryFacts("PENDING HOLD", "")),
-		categoryUpsertDirective(bankSeedTransaction("SETTLED SHOP", "checking", "20.00", false), ProviderSimpleFIN, "bridge", "settled", categoryFacts("SETTLED SHOP", "GENERAL_MERCHANDISE")),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("PENDING HOLD", "checking", "12.00", true), store.ProviderSimpleFIN, "bridge", "pending", categoryFacts("PENDING HOLD", "")),
+		categoryUpsertDirective(bankSeedTransaction("SETTLED SHOP", "checking", "20.00", false), store.ProviderSimpleFIN, "bridge", "settled", categoryFacts("SETTLED SHOP", "GENERAL_MERCHANDISE")),
 	})
 	candidates, err := s.ListTransactionCategoryCandidates(10)
 	if err != nil || len(candidates) != 1 {
@@ -157,8 +157,8 @@ func TestCategoryCandidatesSkipCategorizedVoidAndUserRows(t *testing.T) {
 func TestDeletingTransactionRemovesItsCategory(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
-	applyDirectives(t, s, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "42.00", false), ProviderSimpleFIN, "bridge", "food", categoryFacts("WHOLE FOODS", "FOOD_AND_DRINK")),
+	applyDirectives(t, s, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "42.00", false), store.ProviderSimpleFIN, "bridge", "food", categoryFacts("WHOLE FOODS", "FOOD_AND_DRINK")),
 	})
 	id := mustBankTransactionID(t, s)
 	if err := s.DeleteTransaction(id); err != nil {
@@ -179,11 +179,11 @@ func TestCategoryAssignmentsStayUserScoped(t *testing.T) {
 	seedAccount(t, a, "checking")
 	seedAccount(t, b, "checking")
 	facts := categoryFacts("WHOLE FOODS", "FOOD_AND_DRINK")
-	applyDirectives(t, a, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "42.00", false), ProviderSimpleFIN, "bridge-a", "food", facts),
+	applyDirectives(t, a, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "42.00", false), store.ProviderSimpleFIN, "bridge-a", "food", facts),
 	})
-	applyDirectives(t, b, []BankDirective{
-		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "42.00", false), ProviderSimpleFIN, "bridge-b", "food", facts),
+	applyDirectives(t, b, []store.BankDirective{
+		categoryUpsertDirective(bankSeedTransaction("WHOLE FOODS", "checking", "42.00", false), store.ProviderSimpleFIN, "bridge-b", "food", facts),
 	})
 	idA, idB := mustBankTransactionID(t, a), mustBankTransactionID(t, b)
 	userCategory := types.CategoryMedical

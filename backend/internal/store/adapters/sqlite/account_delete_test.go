@@ -155,7 +155,7 @@ func TestDeleteAccountRejectsSyncedEvidence(t *testing.T) {
 	t.Run("link without bank rows", func(t *testing.T) {
 		s := openSQLiteStore(t)
 		seedAccount(t, s, "manual")
-		if _, err := s.SaveAccountLink(AccountLink{BridgeAccountID: "bridge", ModelAccountID: "manual", Origin: LinkOriginManual}); err != nil {
+		if _, err := s.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge", ModelAccountID: "manual", Origin: store.LinkOriginManual}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.DeleteAccount("manual"); !errors.Is(err, store.ErrAccountSynced) {
@@ -264,7 +264,7 @@ func TestDeleteAccountRejectsLoanWithSyncedComponent(t *testing.T) {
 	if _, err := s.SaveLoan(bundle, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SaveAccountLink(AccountLink{BridgeAccountID: "bridge-interest", ModelAccountID: "loan-interest", BridgeName: "Interest"}); err != nil {
+	if _, err := s.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-interest", ModelAccountID: "loan-interest", BridgeName: "Interest"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteAccount("loan-principal"); !errors.Is(err, store.ErrAccountSynced) {

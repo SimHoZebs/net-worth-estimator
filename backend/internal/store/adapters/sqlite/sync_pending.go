@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"strings"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -47,15 +48,15 @@ func suppressTransactionKeys(tx *userTx, transactionID string, now int64) error 
 	return err
 }
 
-func loadSuppressedKeys(tx *userTx) (map[BankKey]struct{}, error) {
+func loadSuppressedKeys(tx *userTx) (map[store.BankKey]struct{}, error) {
 	rows, err := tx.Query(`SELECT provider, bridge_account_id, bank_transaction_id FROM suppressed_sync_keys WHERE user_id = :user_id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[BankKey]struct{}{}
+	out := map[store.BankKey]struct{}{}
 	for rows.Next() {
-		var key BankKey
+		var key store.BankKey
 		if err := rows.Scan(&key.Provider, &key.AccountID, &key.TransactionID); err != nil {
 			return nil, err
 		}
@@ -67,7 +68,7 @@ func loadSuppressedKeys(tx *userTx) (map[BankKey]struct{}, error) {
 // suppressedUpsert reports whether every key of an upsert sits on the
 // do-not-import list. A removed charge stays removed: the feed keeps
 // sending it, apply keeps skipping it.
-func suppressedUpsert(suppressed map[BankKey]struct{}, upsert *BankUpsert) bool {
+func suppressedUpsert(suppressed map[store.BankKey]struct{}, upsert *store.BankUpsert) bool {
 	if len(upsert.Keys) == 0 {
 		return false
 	}
@@ -81,15 +82,15 @@ func suppressedUpsert(suppressed map[BankKey]struct{}, upsert *BankUpsert) bool 
 
 // LoadBankTransactions returns every bank-reported transaction with the upstream
 // identities pointing at it. Adapters reconcile snapshots against this.
-func (s *sqliteStore) LoadBankTransactions() ([]BankRow, error) {
-	rows, err := s.db.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.projection_slice_id IS NULL AND p.user_id = :user_id ORDER BY s.position`, SourceUser)
+func (s *sqliteStore) LoadBankTransactions() ([]store.BankRow, error) {
+	rows, err := s.db.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.projection_slice_id IS NULL AND p.user_id = :user_id ORDER BY s.position`, store.SourceUser)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []BankRow
+	var out []store.BankRow
 	for rows.Next() {
-		var row BankRow
+		var row store.BankRow
 		var err error
 		row.Transaction, err = scanTransactionRow(rows)
 		if err != nil {
@@ -105,13 +106,13 @@ func (s *sqliteStore) LoadBankTransactions() ([]BankRow, error) {
 		return nil, err
 	}
 	defer keys.Close()
-	byTransaction := map[string][]BankKey{}
+	byTransaction := map[string][]store.BankKey{}
 	for keys.Next() {
 		var provider, account, transaction, transactionID string
 		if err := keys.Scan(&provider, &account, &transaction, &transactionID); err != nil {
 			return nil, err
 		}
-		byTransaction[transactionID] = append(byTransaction[transactionID], BankKey{Provider: provider, AccountID: account, TransactionID: transaction})
+		byTransaction[transactionID] = append(byTransaction[transactionID], store.BankKey{Provider: provider, AccountID: account, TransactionID: transaction})
 	}
 	if err := keys.Err(); err != nil {
 		return nil, err
@@ -122,11 +123,11 @@ func (s *sqliteStore) LoadBankTransactions() ([]BankRow, error) {
 	return out, nil
 }
 
-func validBankKey(key BankKey) bool {
+func validBankKey(key store.BankKey) bool {
 	return key.Provider != "" && key.AccountID != "" && key.TransactionID != ""
 }
 
-func resolveBankKeys(tx *userTx, keys []BankKey) (string, error) {
+func resolveBankKeys(tx *userTx, keys []store.BankKey) (string, error) {
 	resolved := ""
 	for _, key := range keys {
 		if !validBankKey(key) {
@@ -151,8 +152,8 @@ func resolveBankKeys(tx *userTx, keys []BankKey) (string, error) {
 
 // batchResolveBankKeys loads every distinct upsert key in the directive batch
 // with chunked tuple-IN queries instead of one point SELECT per key.
-func batchResolveBankKeys(tx *userTx, directives []BankDirective) (map[BankKey]string, error) {
-	unique := map[BankKey]struct{}{}
+func batchResolveBankKeys(tx *userTx, directives []store.BankDirective) (map[store.BankKey]string, error) {
+	unique := map[store.BankKey]struct{}{}
 	for _, directive := range directives {
 		if directive.Upsert == nil {
 			continue
@@ -164,11 +165,11 @@ func batchResolveBankKeys(tx *userTx, directives []BankDirective) (map[BankKey]s
 			unique[key] = struct{}{}
 		}
 	}
-	out := map[BankKey]string{}
+	out := map[store.BankKey]string{}
 	if len(unique) == 0 {
 		return out, nil
 	}
-	keys := make([]BankKey, 0, len(unique))
+	keys := make([]store.BankKey, 0, len(unique))
 	for key := range unique {
 		keys = append(keys, key)
 	}
@@ -190,7 +191,7 @@ func batchResolveBankKeys(tx *userTx, directives []BankDirective) (map[BankKey]s
 			return nil, err
 		}
 		for rows.Next() {
-			var key BankKey
+			var key store.BankKey
 			var transactionID string
 			if err := rows.Scan(&key.Provider, &key.AccountID, &key.TransactionID, &transactionID); err != nil {
 				rows.Close()
@@ -207,7 +208,7 @@ func batchResolveBankKeys(tx *userTx, directives []BankDirective) (map[BankKey]s
 	return out, nil
 }
 
-func resolveBankKeysFromMap(keys []BankKey, byKey map[BankKey]string) (string, error) {
+func resolveBankKeysFromMap(keys []store.BankKey, byKey map[store.BankKey]string) (string, error) {
 	resolved := ""
 	for _, key := range keys {
 		if !validBankKey(key) {
@@ -225,7 +226,7 @@ func resolveBankKeysFromMap(keys []BankKey, byKey map[BankKey]string) (string, e
 	return resolved, nil
 }
 
-func recordBankKeys(tx *userTx, transactionID string, keys []BankKey) error {
+func recordBankKeys(tx *userTx, transactionID string, keys []store.BankKey) error {
 	if len(keys) == 0 {
 		return nil
 	}
@@ -288,7 +289,7 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 		return err
 	}
 	result, err := tx.Exec(`UPDATE transactions SET name = ?, source_account_id = ?, destination_account_ids = ?, amount_resolution_json = ?, posted_time = ?, transaction_time = ?, pending = ?, void = ? WHERE id = ? AND source != ? AND user_id = :user_id`,
-		transaction.Name, nullable(transaction.SourceAccountID), string(destinations), string(amount), posted, transaction.TransactionTime, boolToInt(pending), boolToInt(transaction.Void), id, SourceUser)
+		transaction.Name, nullable(transaction.SourceAccountID), string(destinations), string(amount), posted, transaction.TransactionTime, boolToInt(pending), boolToInt(transaction.Void), id, store.SourceUser)
 	if err != nil {
 		return err
 	}
@@ -312,7 +313,7 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 }
 
 func checkBankTransaction(transaction types.Transaction) error {
-	if transaction.Source == "" || transaction.Source == SourceUser {
+	if transaction.Source == "" || transaction.Source == store.SourceUser {
 		return fmt.Errorf("bank rows must carry a non-user source")
 	}
 	if _, ok := mirrorAccount(transaction); !ok {
@@ -338,7 +339,7 @@ func mirrorAccount(transaction types.Transaction) (string, bool) {
 // transaction. Counters classify by before/after state, never by provider
 // behavior: inserts split on the carried lifecycle flag, updates count as
 // refreshes, conversions and void flips count on actual change.
-func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncApplySummary) error {
+func applyBankDirectives(tx *userTx, directives []store.BankDirective, summary *store.SyncApplySummary) error {
 	// Install evidence invalidation before the first bank mutation, including
 	// the first sync of a database whose category sidecars are not provisioned.
 	if err := ensureCategorySchema(tx); err != nil {
@@ -373,7 +374,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 			// deliberately retained (lazy cleanup): every shared read
 			// re-checks void at read time, so the retained row can never
 			// serve a withdrawn transaction.
-			result, err := tx.Exec(`UPDATE transactions SET pending = 0, void = 1 WHERE id = ? AND source != ? AND pending = 1 AND user_id = :user_id`, directive.Void, SourceUser)
+			result, err := tx.Exec(`UPDATE transactions SET pending = 0, void = 1 WHERE id = ? AND source != ? AND pending = 1 AND user_id = :user_id`, directive.Void, store.SourceUser)
 			if err != nil {
 				return err
 			}
@@ -415,7 +416,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				return err
 			}
 			if conversion.Facts != nil {
-				if err := observeBankTransaction(tx, &BankObservation{Keys: conversion.AddKeys, Facts: *conversion.Facts}); err != nil {
+				if err := observeBankTransaction(tx, &store.BankObservation{Keys: conversion.AddKeys, Facts: *conversion.Facts}); err != nil {
 					return err
 				}
 			}
@@ -454,7 +455,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 					return err
 				}
 				if upsert.Facts != nil {
-					if err := observeBankTransaction(tx, &BankObservation{Keys: upsert.Keys, Facts: *upsert.Facts}); err != nil {
+					if err := observeBankTransaction(tx, &store.BankObservation{Keys: upsert.Keys, Facts: *upsert.Facts}); err != nil {
 						return err
 					}
 				}
@@ -471,7 +472,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				return err
 			}
 			if upsert.Facts != nil {
-				if err := observeBankTransaction(tx, &BankObservation{Keys: upsert.Keys, Facts: *upsert.Facts}); err != nil {
+				if err := observeBankTransaction(tx, &store.BankObservation{Keys: upsert.Keys, Facts: *upsert.Facts}); err != nil {
 					return err
 				}
 			}

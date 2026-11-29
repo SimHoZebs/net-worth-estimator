@@ -67,7 +67,7 @@ func (f *fakeRoundTripper) RoundTrip(request *http.Request) (*http.Response, err
 	}, nil
 }
 
-func openTestStore(t *testing.T, name string) (store.Store, *sqlite.Database) {
+func openTestStore(t *testing.T, name string) (*sqlite.SQLiteStore, *sqlite.Database) {
 	t.Helper()
 	database, err := sqlite.SetupDatabase(t.TempDir() + "/" + name + ".db")
 	if err != nil {

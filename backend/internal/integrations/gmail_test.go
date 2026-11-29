@@ -13,7 +13,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
-func openGmailUserStore(t *testing.T, database *sqlite.Database, subject string) store.Store {
+func openGmailUserStore(t *testing.T, database *sqlite.Database, subject string) *sqlite.SQLiteStore {
 	t.Helper()
 	userStore, err := database.EnsureUser(authorization.ActorKey("https://identity.example", subject), "https://identity.example", subject)
 	if err != nil {

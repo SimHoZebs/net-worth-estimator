@@ -10,7 +10,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func observeBankTransaction(tx *userTx, observation *BankObservation) error {
+func observeBankTransaction(tx *userTx, observation *store.BankObservation) error {
 	if err := ensureCategorySchema(tx); err != nil {
 		return fmt.Errorf("ensure transaction categories: %w", err)
 	}

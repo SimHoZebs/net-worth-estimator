@@ -12,14 +12,14 @@ import (
 // credential endpoint and the same sync readiness as server status, without
 // exposing the stored Access URL.
 type SimpleFIN struct {
-	store  store.Store
+	store  store.SyncStatusStore
 	runner *simplefin.Runner
 }
 
 // NewSimpleFIN builds the SimpleFIN provider adapter. The runner may be nil
 // (tests, scopes without sync); sync then reports unconfigured, matching
 // server status behavior.
-func NewSimpleFIN(st store.Store, runner *simplefin.Runner) *SimpleFIN {
+func NewSimpleFIN(st store.SyncStatusStore, runner *simplefin.Runner) *SimpleFIN {
 	return &SimpleFIN{store: st, runner: runner}
 }
 

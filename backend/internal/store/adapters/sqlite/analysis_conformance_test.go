@@ -1,4 +1,4 @@
-package storetest
+package sqlite
 
 import (
 	"testing"
@@ -7,9 +7,9 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func testAnalysisConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func TestAnalysisEvidence(t *testing.T) {
 	t.Helper()
-	s := newStore(t)
+	s := openSQLiteStore(t)
 	if _, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}

@@ -148,7 +148,7 @@ func oauthContext(ctx context.Context, config Config) context.Context {
 // user's row and returns the Google authorization URL carrying exactly the
 // read-only scope with offline access (refresh token) and a consent
 // prompt, so re-connects re-confirm the account and scope.
-func (s *Service) AuthURL(ctx context.Context, st store.Store) (string, error) {
+func (s *Service) AuthURL(ctx context.Context, st store.GmailStore) (string, error) {
 	if s == nil || !s.Configured() {
 		return "", ErrNotConfigured
 	}
@@ -182,7 +182,7 @@ func newState() (string, error) {
 // A consumed or expired pending state clears; a mismatched state is
 // rejected without clearing so a forged callback cannot wipe an in-flight
 // flow, and the code never reaches the exchange.
-func (s *Service) Callback(ctx context.Context, st store.Store, code, state string) (store.GmailCredential, error) {
+func (s *Service) Callback(ctx context.Context, st store.GmailStore, code, state string) (store.GmailCredential, error) {
 	if s == nil || !s.Configured() {
 		return store.GmailCredential{}, ErrNotConfigured
 	}
@@ -262,7 +262,7 @@ func (s *Service) profileEmail(ctx context.Context, accessToken string) (string,
 // Disconnect revokes the grant at Google (best-effort: revocation failure
 // never blocks the local disconnect) and forgets the user's tokens,
 // account display, and scan cursor.
-func (s *Service) Disconnect(ctx context.Context, st store.Store) error {
+func (s *Service) Disconnect(ctx context.Context, st store.GmailStore) error {
 	credential, err := st.GetGmailCredential()
 	if err != nil {
 		return err
@@ -294,12 +294,12 @@ func (s *Service) revoke(ctx context.Context, token string) error {
 // ValidToken returns a usable access token, refreshing server-side when
 // the stored one is missing or within a minute of expiry. Rotation
 // persists before return so concurrent scans share the new grant.
-func (s *Service) ValidToken(ctx context.Context, st store.Store) (string, error) {
+func (s *Service) ValidToken(ctx context.Context, st store.GmailStore) (string, error) {
 	return validTokenForScan(ctx, s, st)
 }
 
 // SetLookback stores the configurable initial scan window in days.
-func (s *Service) SetLookback(_ context.Context, st store.Store, days int) (store.GmailCredential, error) {
+func (s *Service) SetLookback(_ context.Context, st store.GmailStore, days int) (store.GmailCredential, error) {
 	if days < 1 || days > MaxLookbackDays {
 		return store.GmailCredential{}, fmt.Errorf("gmail lookback: days must be between 1 and %d", MaxLookbackDays)
 	}
@@ -334,7 +334,7 @@ func WindowFor(credential store.GmailCredential, now time.Time) ScanWindow {
 }
 
 // Window loads the calling user's stored state and derives its scan window.
-func (s *Service) Window(_ context.Context, st store.Store) (ScanWindow, error) {
+func (s *Service) Window(_ context.Context, st store.GmailStore) (ScanWindow, error) {
 	credential, err := st.GetGmailCredential()
 	if err != nil {
 		return ScanWindow{}, err

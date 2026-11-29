@@ -62,7 +62,7 @@ func (fixedJudgmentSession) Evaluate(_ context.Context, requests []types.Analysi
 	return decisions, nil
 }
 
-func seedIncomeUser(t *testing.T, db *sqlite.Database, owner string) store.Store {
+func seedIncomeUser(t *testing.T, db *sqlite.Database, owner string) *sqlite.SQLiteStore {
 	t.Helper()
 	scoped, err := db.EnsureUser(owner, "issuer", owner)
 	if err != nil {
@@ -86,7 +86,7 @@ func seedIncomeUser(t *testing.T, db *sqlite.Database, owner string) store.Store
 	return scoped
 }
 
-func incomeFindings(t *testing.T, scoped store.Store) []types.AnalysisFinding {
+func incomeFindings(t *testing.T, scoped *sqlite.SQLiteStore) []types.AnalysisFinding {
 	t.Helper()
 	findings, err := scoped.ListAnalysisFindings(types.AnalysisFindingFilter{})
 	if err != nil || len(findings) != 3 {

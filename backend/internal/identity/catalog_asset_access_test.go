@@ -11,7 +11,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/blobstore/adapters/memory"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/businesslogos"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
 func TestCatalogAssetsArePublicWithoutWeakeningUserDataRoutes(t *testing.T) {
@@ -23,11 +22,7 @@ func TestCatalogAssetsArePublicWithoutWeakeningUserDataRoutes(t *testing.T) {
 	if err := service.Seed(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	database, err := sqlite.Open(filepath.Join(t.TempDir(), "financial.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
+	database := openFinancialStore(t)
 	s := newService(t, p, filepath.Join(t.TempDir(), "sessions.db"), func(c *Config) {
 		c.RequireResourceHeader = true
 	})

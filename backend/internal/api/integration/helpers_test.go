@@ -22,7 +22,7 @@ type Config = api.Config
 
 // New always exercises the real composition root. Namespace disposable stores
 // as production users are namespaced, without access to projection internals.
-func New(st store.Store, config Config) http.Handler {
+func New(st api.Persistence, config Config) http.Handler {
 	if config.ResourceID == "" {
 		config.ResourceID = fmt.Sprintf("test:%p", st)
 	}
@@ -114,7 +114,11 @@ func hasErrorIssues(issues []types.ModelValidationIssue) bool {
 // claim/complete cycle. It replaces seedAPIRecurringPattern and
 // seedAPIPaymentPattern so integration has one parameterized seed
 // (kind, cadence, description, amount, provider, role).
-func seedAPIPattern(t *testing.T, scoped store.Store, kind, cadence, description, amount, provider, role string) []types.AnalysisFinding {
+func seedAPIPattern(t *testing.T, scoped interface {
+	store.FinanceStore
+	store.SyncStore
+	store.AnalysisStore
+}, kind, cadence, description, amount, provider, role string) []types.AnalysisFinding {
 	t.Helper()
 	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
 		t.Fatal(err)
