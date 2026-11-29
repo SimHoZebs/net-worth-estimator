@@ -170,7 +170,7 @@ export function EvaluationEditor({
 							if (parsed) setKind(parsed);
 						}}
 						options={[
-							{ value: "net-worth", label: "Household net worth" },
+							{ value: "net-worth", label: "Net worth" },
 							{ value: "reserve", label: "An account balance" },
 						]}
 						disabled={saving}

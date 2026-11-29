@@ -17,7 +17,7 @@ display identity; BRD-02 explicitly keeps opaque IDs and DB keys stable.
 ## Fit criteria (from PRODUCT_INTENT.md, docs/TERMS.md, docs/UI_UX_PRINCIPLES.md)
 
 - Plain-outcome language: position, base case, range, shortfall, goal.
-- Single-household planner; no specialist jargon; recognition over reading.
+- Planner-focused; no specialist jargon; recognition over reading.
 - Short, memorable, distinct; no negative connotation; works as `name · Page`
   document titles and a `name.` wordmark in the style of `Brand.tsx`.
 
