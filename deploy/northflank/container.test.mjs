@@ -28,6 +28,22 @@ async function waitForReady(name, expected, deadlineMs = 90000) {
   assert.fail(`Container did not report ${expected}: ${await docker("logs", name)}`);
 }
 
+async function waitForProvider(name, deadlineMs = 60000) {
+  const deadline = Date.now() + deadlineMs;
+  while (Date.now() < deadline) {
+    try {
+      assert.equal(JSON.parse(await docker("exec", name, "busybox", "wget", "-qO-", "http://127.0.0.1:8766/health")).ok, true);
+      return;
+    } catch {
+      const state = JSON.parse(await docker("inspect", name))[0].State;
+      const logs = state.Running ? "" : await exec("docker", ["logs", name]);
+      assert.ok(state.Running, `Container stopped before ML was ready: ${logs.stdout}\n${logs.stderr}`);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  assert.fail(`ML provider did not become ready: ${await docker("logs", name)}`);
+}
+
 test("Northflank target persists learning and keeps the API independent of ML within Sandbox limits", { skip: !image, timeout: 240000 }, async (t) => {
   const name = `nwe-northflank-${randomUUID()}`;
   const volume = `${name}-data`;
@@ -64,6 +80,9 @@ exec python /app/northflank-runtime.py
     image, "/bin/sh", "-c", boot);
 
   await waitForReady(name, "ok");
+  // API readiness no longer waits for the optional provider, so wait for the
+  // provider before exercising durable learning.
+  await waitForProvider(name);
   // The gate must fail closed when the container is not in maintenance.
   await assert.rejects(docker("exec", name, "/bin/sh", "-c", verifyCommand));
   const feedback = `
