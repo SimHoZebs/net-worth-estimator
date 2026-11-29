@@ -38,6 +38,8 @@ test("Northflank target persists learning and supervises both processes within S
   const config = JSON.parse(await docker("image", "inspect", image))[0].Config;
   assert.equal(config.User, "app:app");
   assert.deepEqual(config.Cmd, ["python", "/app/northflank-runtime.py"]);
+  // migrate.sh invokes this offline converter; it must ship in the target image.
+  await docker("run", "--rm", image, "/bin/busybox", "test", "-f", "/app/one-time/evaluation-outputs/migrate-evaluation-outputs.sh");
   const boot = `
 set -eu
 mkdir -p /tmp/provider/.well-known

@@ -82,6 +82,7 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 # repair-claimed-posted-time is included because migrate.sh runs it on the
 # verified candidate.
 COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/upgrade-transaction-sim-split /app/upgrade-planned-purchases /app/simplefin-v2-keys /app/prune-noop-checkpoints /app/repair-claimed-posted-time /app/upgrade-statement-closing-day /app/upgrade-provisional-postings /app/api-boot.sh /app/migrate.sh /app/analysis-schema.sql /app/
+COPY --from=standalone --chown=app:app /app/one-time/ /app/one-time/
 # Runtime imports only server, model, and evidence. Test modules stay out
 # of the image.
 COPY ml/server.py ml/model.py ml/evidence.py /app/ml/
