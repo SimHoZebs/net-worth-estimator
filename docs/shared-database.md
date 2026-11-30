@@ -22,7 +22,7 @@ an existing, compatible database. A financial store holds
 one immutable user ID. The authenticated router resolves access before it creates
 that scope. An empty or missing scope never selects a default private user.
 
-Schema migration records are global. Model metadata, sync state, settings,
+Current-schema marker records are global. Model metadata, sync state, settings,
 ordering, presets, identity registries, and projection caches are user-scoped.
 Application sessions, provider grants, and logout retry records remain global
 identity tables. Financial clear, refresh, and guest publication
@@ -38,14 +38,11 @@ the complete current schema. Repeat setup validates that schema and preserves
 stored rows. It can tighten file permissions, but it never adds missing tables,
 columns, indexes, or triggers to an existing database.
 
-Schema and data upgrades require a separately reviewed offline operation. Stop the
-API and create a verified backup before an upgrade. Setup and runtime validate
-the required objects of the current schema.
-This tree supplies the [planned-purchase upgrade](purchase-queue.md#persistence)
-and the separate [deployment operation](../deploy/MIGRATIONS.md), which also
-removes completed transaction-ID audit bookkeeping before model refresh or publication.
-For other unsupported shapes, restore a verified current-schema backup or prepare
-an operator upgrade specific to the source. No replacement converter is supplied.
+The financial database is disposable. A schema change resets it with every API
+writer stopped, then `setupdb` creates the current schema. Existing financial
+rows are not converted. Better Auth and Casbin state stay separate and unchanged;
+existing users receive a blank workspace on first authorized access. Follow
+[the reset SOP](../deploy/MIGRATIONS.md). A verified financial backup is optional.
 
 Provider group membership assigns permissions separately at account creation.
 Schema setup does not grant access. User workspace flags are in the auth runbook.
@@ -62,48 +59,39 @@ WAL/SHM journaling remains part of database operation.
 
 Fresh setup creates only current tables and indexes. Retired inert
 `friendships`, `splits`, `split_allocations`, `split_settlements`, and
-`split_settlement_requests` tables are neither created nor required, and
-existing volume copies are left untouched. Migration-ledger and history rows
-are preserved.
+`split_settlement_requests` tables are neither created nor required.
 
 Use the same private environment file and volume for setup and the API. Komodo
 runs this setup as the stack `post_deploy` step on every deploy. That step
-provisions a fresh database or validates a current one. It does not perform
-version upgrades. Complete any required one-time upgrade before the new API
-starts. Keep version upgrades and data conversion out of the server entrypoint
-and any automatic startup dependency. Fresh or current schema provisioning may
-run through `/app/api-boot.sh`, as [the migration SOP](../deploy/MIGRATIONS.md)
-describes. Outside Komodo, run setup and any conversion explicitly.
-Dev setup and the isolated fixture harness also provision explicitly.
+provisions a fresh database or validates a current one. A financial schema reset
+is a separate stopped-API maintenance operation. Keep data conversion out of the
+server entrypoint and automatic startup dependencies. Fresh or current schema
+provisioning may run through `/app/api-boot.sh`, as
+[the reset SOP](../deploy/MIGRATIONS.md) describes. Outside Komodo, run reset and
+setup explicitly. Dev setup and the isolated fixture harness also provision
+explicitly.
 
 New user signup still inserts user and default-preset rows. It does not
 create database files or change schema.
 
-## Backups, rollback, and recovery
+## Backups and reset recovery
 
-Every schema upgrade runs under the [migration SOP](../deploy/MIGRATIONS.md):
-stop all API writers, take a new private backup set with the SQLite backup
-API, verify `PRAGMA integrity_check` and `PRAGMA foreign_key_check` on the
-backup, and record the backup hash with the source/target SHAs and run ID in
-the release checklist. Never overwrite a backup set on retry, and never copy a
-live database file alone.
+A financial backup is optional because the database is disposable. When a backup
+is needed, stop every API writer and use SQLite's backup API or `sqlite3 .backup`.
+Verify `PRAGMA integrity_check` and `PRAGMA foreign_key_check` on the backup and
+record its hash with the release SHA and run ID. Never copy a live database file
+alone.
 
-The SOP owns the exact backup and integrity-check commands.
+A reset removes the configured financial database and its WAL/SHM sidecars, then
+`setupdb` creates the current schema. If reset or setup fails, keep the API stopped
+or in maintenance and retry the same reviewed target. A failure before reset
+leaves the old file in place; a later failure can leave it absent or freshly
+provisioned.
 
-Downgrade recovery restores the verified backup, never a reverse migration.
-With all API writers still stopped, verify the backup, publish it over the
-database with the backup API, and verify the restored file. The SOP owns the
-restore commands and their verification order.
-
-Then confirm the restored users and financial rows match the recorded backup
-hash (`sha256sum` against the backup set's `sha256sum.txt`), restore the
-previous images, and restart the API only after the
-readiness and login checks in the SOP pass.
-
-Before new writes, this restore returns the exact pre-upgrade state. After new
-writes, a rollback requires reconciliation or an accepted loss of those writes.
-Do not silently restore an older backup over current user data. Infrastructure
-rollback alone cannot undo data changes.
+Restoring a financial backup is an explicit recovery decision, not an automatic
+rollback. Verify the restored file and restart only after readiness and login
+checks pass. After new writes, restoration requires reconciliation or an accepted
+loss of those writes. Identity state remains in Better Auth and Casbin throughout.
 
 ## Backups and financial replacement
 
@@ -114,7 +102,7 @@ never serve as published guest data or a frontend asset.
 A financial replacement selects one explicit user. It preserves all other users
 and all identity state. Sample publication creates an approved snapshot, not a
 live alias. It removes private upstream identities, links, sync times, source
-paths, migration history, and projection history from the published content.
+paths, schema-marker history, and projection history from the published content.
 
 SimpleFIN credentials stay in each user's own rows.
 Other users never inherit those credentials. The global
@@ -139,8 +127,8 @@ The current deployment keeps one API instance and one SQLite writer.
 
 ## Offline user replacement
 
-The destination private user must already exist. Use a separate migrated source
-snapshot and stop the application before this operation:
+The destination private user must already exist. Use a separate current-schema
+source snapshot and stop the application before this operation:
 
 ```bash
 CGO_ENABLED=0 go -C backend run ./cmd/refreshmodel \
@@ -159,10 +147,9 @@ Direct command users must take that backup themselves.
 The API container includes `setupdb` and `refreshmodel` under `/app`.
 Run operator tools in a separate stopped-stack maintenance container with the
 same non-root user and explicit private volume mounts. Do not use an active
-server container for migration or user replacement.
+server container for a database reset or user replacement.
 
-One-time upgrades belong in the deployment repository's single replaceable
-migration script, not in `setupdb` or server startup. Production uses the
-[migration SOP](../deploy/MIGRATIONS.md).
-The SOP requires a verified backup, an offline rehearsal, explicit postconditions,
-and a rollback plan.
+Production schema changes reset the disposable financial database under
+[the reset SOP](../deploy/MIGRATIONS.md), then run `setupdb`. The server and setup
+never convert old rows. The SOP requires stopped writers, current-schema setup,
+and readiness plus login/persistence verification.

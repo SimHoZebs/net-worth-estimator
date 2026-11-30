@@ -12,9 +12,10 @@ See [the shared database guide](shared-database.md) for `setupdb` usage.
 
 The fresh schema includes user-scoped receipts and private blob storage. Existing
 databases must already have the complete current schema. Neither setup nor
-runtime repairs missing tables, fields, indexes, or triggers. Schema upgrades
-require separate one-time operator scripts and a verified backup with the API
-stopped. A schema downgrade requires a compatible backup.
+runtime repairs missing tables, fields, indexes, or triggers. An incompatible
+financial database is reset with the API stopped, which discards its receipts
+and other financial rows. Follow [the reset SOP](../deploy/MIGRATIONS.md). A
+verified backup is optional for this disposable data.
 
 Image bytes use the private blob storage port (`backend/internal/blobstore`,
 SQLite default plus filesystem adapter, lifecycle in

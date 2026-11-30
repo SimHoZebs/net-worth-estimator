@@ -108,19 +108,11 @@ posted instant equals the occurred instant. Repeat feeds are then no-ops. Any
 non-claim owner save clears the marker, so an owner-edited positive posted date
 is settled even when it equals occurred time.
 
-For databases that predate the satellite, the offline backfill first applies the
-legacy lifecycle and equality conditions, then requires persisted source facts
-with `pending` exactly boolean `true` and a present numeric `postedTime` exactly
-equal to zero. Both signals are required because a pending feed item can carry a
-positive posted timestamp and a settled item can carry zero. Future SimpleFIN
-facts persist `pending` from `Transaction.IsPending()`.
-
-Legacy facts with `pending: false`, absent pending, or any other unknown shape
-remain unmarked; pre-flag documents normally backfill zero markers. A positive
-posted time also stays unmarked even when `pending` is true. Missing facts, a
-missing facts table, and non-numeric values remain unknown so owner edits and
-exclusions survive. Malformed candidate facts abort the migration before
-publication. Equality alone is never applied universally as settlement evidence.
+Current setup creates `transaction_provisional_postings`. There is no offline
+backfill for older databases: an incompatible financial database is reset under
+[the reset SOP](../deploy/MIGRATIONS.md). SimpleFIN facts persist `pending` from
+`Transaction.IsPending()`, and runtime settlement never uses timestamp equality
+alone as evidence.
 
 Validation requires each claimed occurrence to be a scheduled date of an
 existing rule, with one claim per rule and date.

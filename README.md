@@ -27,7 +27,7 @@ Use **http://localhost:5178**, or the HTTPS URL printed by setup for tailnet acc
 
 ## Deploy
 
-The split deployment builds a Go API image and an Nginx frontend image. The frontend proxies `/v1` to the API under one public origin. The runtime and reverse-proxy contracts, provider guides, and migration steps are in the deployment runbook.
+The split deployment builds a Go API image and an Nginx frontend image. The frontend proxies `/v1` to the API under one public origin. The runtime and reverse-proxy contracts, provider guides, and financial database reset steps are in the deployment runbook.
 
 Better Auth on Bun authenticates users in dev and production. The Go API verifies OIDC and embeds Casbin for application-owned authorization. Setup is in the auth runbook.
 

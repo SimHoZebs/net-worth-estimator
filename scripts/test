@@ -64,8 +64,7 @@ Matrix:
   e2e          E2E_TEST_MUTATIONS=1 node auth/test-e2e.mjs (disposable provider,
                real images, real browser; covers the manual credential-gated
                 regressions: identity journeys, smoke scripts,
-               proxy-header and deployment-image checks,
-               migration-on-image verification)
+               proxy-header and deployment-image checks)
                INTEGRATION_PACK=<pack> seeds the fixture harness from
                  backend/testdata/integration/v1 for any integration run
   edge-matrix  scripts/test --matrix: INTEGRATION_PACK x

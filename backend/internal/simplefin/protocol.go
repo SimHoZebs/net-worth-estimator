@@ -41,7 +41,7 @@ func AccountKey(connID, accountID string) string {
 }
 
 // ParseAccountKey decodes a canonical account key. A bare v1 account ID is
-// not a valid key, which lets the sync fail closed on an unmigrated store.
+// not a valid key, which lets the sync fail closed on an incompatible store.
 func ParseAccountKey(key string) (connID, accountID string, ok bool) {
 	parts := strings.Split(key, ".")
 	if len(parts) != 3 || parts[0] != accountKeyPrefix || parts[1] == "" || parts[2] == "" {

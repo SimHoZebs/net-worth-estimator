@@ -148,7 +148,7 @@ test("build exclusions and Dockerfile inputs invalidate every image while test-o
     );
     assert.equal(changesInput(paths, ["README.md"]), false, `${component} must reuse for unrelated Markdown`);
     const testOnly = {
-      backend: ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/account-displays/test_upgrade.py", "deploy/migrations.test.mjs", "deploy/one-time/evaluation-outputs/test.sh"],
+      backend: ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go"],
       frontend: ["frontend/src/domain/model.test.ts", "frontend/src/components/Editor.test.tsx", "frontend/tests/integration/selectLabels.spec.ts", "frontend/scripts/lint-design-system.test.ts", "frontend/playwright.config.ts"],
       "backend-northflank": ["backend/internal/domain/model_test.go", "deploy/northflank/test_runtime.py", "deploy/northflank/container.test.mjs"],
       auth: ["auth/better-auth/src/server.test.ts", "auth/better-auth/test-support.ts"],
@@ -191,7 +191,7 @@ test("Docker contexts exclude tests while retaining runtime embedded fixtures", 
     assert.equal(spawnSync("git", ["init", "--quiet", directory], { encoding: "utf8" }).status, 0);
     writeFileSync(join(directory, ".gitignore"), readFileSync(new URL("../.dockerignore", import.meta.url)));
     const included = ["backend/cmd/server/main.go", "backend/internal/receipts/adapters/mock/testdata/market.json", "backend/internal/receipts/adapters/mock/testdata/market.png", "backend/internal/simplefin/profiles.json", "backend/internal/businesslogos/logos/example.svg", "frontend/src/main.tsx"];
-    const excluded = ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/account-displays/test_upgrade.py", "frontend/tests/integration/selectLabels.spec.ts", "frontend/src/domain/model.test.ts", "frontend/scripts/lint-design-system.test.ts", "deploy/migrations.test.mjs", "deploy/northflank/test_runtime.py", "deploy/one-time/evaluation-outputs/test.sh"];
+    const excluded = ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "frontend/tests/integration/selectLabels.spec.ts", "frontend/src/domain/model.test.ts", "frontend/scripts/lint-design-system.test.ts", "deploy/northflank/test_runtime.py"];
     const result = spawnSync("git", ["-C", directory, "check-ignore", "--no-index", "--stdin"], { input: [...included, ...excluded].join("\n") + "\n", encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trim().split("\n"), excluded);
@@ -243,8 +243,8 @@ test("Northflank co-location is an explicit image target, not the default backen
   assert.match(backend, /FROM python:3\.12-slim AS northflank/);
   assert.doesNotMatch(backend, /8766\/health/);
   assert.match(backend, /FROM standalone AS default\s*$/);
-  assert.match(backend, /COPY --from=standalone[^\n]*\/app\/repair-claimed-posted-time/);
-  assert.match(backend, /COPY --from=standalone[^\n]*\/app\/projection-cache-flat/);
+  assert.match(backend, /COPY --from=standalone[^\n]*\/app\/server \/app\/setupdb \/app\/authzctl \/app\/api-boot\.sh/);
+  assert.doesNotMatch(backend, /migrate\.sh|analysis-schema\.sql|one-time|upgrade-transaction|upgrade-planned-purchases|simplefin-v2-keys|prune-noop-checkpoints|repair-claimed-posted-time|upgrade-statement-closing-day|upgrade-provisional-postings|projection-cache-flat/);
   assert.match(workflow, /image: backend-northflank[\s\S]*?target: northflank/);
   const paths = reusePaths("backend-northflank");
   assert.ok(paths.includes("ml"));

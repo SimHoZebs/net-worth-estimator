@@ -12,26 +12,6 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o /out/ \
     ./cmd/server ./cmd/setupdb ./cmd/refreshmodel ./cmd/authzctl
 
-# Independent one-time operator tools. Neither server nor setupdb imports them.
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-transaction-sim-split ./scripts/one-time/transaction-sim-split
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-planned-purchases ./scripts/one-time/planned-purchases
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/simplefin-v2-keys ./scripts/one-time/simplefin-v2-keys
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/prune-noop-checkpoints ./scripts/one-time/noop-checkpoints
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-transaction-rename ./scripts/one-time/transaction-rename
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/repair-claimed-posted-time ./scripts/one-time/repair-claimed-posted-time
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-statement-closing-day ./scripts/one-time/statement-closing-day
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-provisional-postings ./scripts/one-time/provisional-postings
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/projection-cache-flat ./scripts/one-time/projection-cache-flat
-
 FROM alpine:3.22 AS standalone
 
 RUN apk add --no-cache ca-certificates busybox-extras sqlite \
@@ -45,10 +25,7 @@ WORKDIR /app
 
 COPY --from=build --chown=app:app /out/ /app/
 COPY --chown=app:app deploy/api-boot.sh /app/api-boot.sh
-COPY --chown=app:app deploy/migrate.sh /app/migrate.sh
-COPY --chown=app:app deploy/analysis-schema.sql /app/analysis-schema.sql
-COPY --chown=app:app deploy/one-time/ /app/one-time/
-RUN chmod 0555 /app/api-boot.sh /app/migrate.sh /app/one-time/evaluation-outputs/migrate-evaluation-outputs.sh
+RUN chmod 0555 /app/api-boot.sh
 
 ENV HOST=0.0.0.0 \
     PORT=8787 \
@@ -79,12 +56,8 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     uv export --frozen --no-dev --no-hashes --no-emit-project --project /app/ml -o /tmp/requirements.txt && \
     uv pip install --system --no-cache --compile-bytecode -r /tmp/requirements.txt && \
     rm /tmp/requirements.txt
-# Copy only the runtime binaries the Sandbox needs. refreshmodel and
-# upgrade-transaction-rename stay operator-only outside the migration body;
-# repair-claimed-posted-time is included because migrate.sh runs it on the
-# verified candidate.
-COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/upgrade-transaction-sim-split /app/upgrade-planned-purchases /app/simplefin-v2-keys /app/prune-noop-checkpoints /app/repair-claimed-posted-time /app/upgrade-statement-closing-day /app/upgrade-provisional-postings /app/projection-cache-flat /app/api-boot.sh /app/migrate.sh /app/analysis-schema.sql /app/
-COPY --from=standalone --chown=app:app /app/one-time/ /app/one-time/
+# Copy only the runtime binaries the Sandbox needs.
+COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/api-boot.sh /app/
 # Runtime imports only server, model, and evidence. Test modules stay out
 # of the image.
 COPY ml/server.py ml/model.py ml/evidence.py /app/ml/

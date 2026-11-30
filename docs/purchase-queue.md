@@ -101,4 +101,6 @@ account foreign key uses that same user scope. Import, clear, private refresh,
 and approved guest publication include these rows. Canonical JSON exports preserve
 purchases. The canonical model does not represent them.
 
-Version upgrades use a separate one-time operator script. Follow [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md) and the [planned purchases upgrade script](../backend/scripts/one-time/planned-purchases/README.md). Neither the server nor `setupdb` invokes conversion.
+The financial database is disposable. A schema change resets it rather than
+converting older purchase rows. Follow [the reset SOP](../deploy/MIGRATIONS.md).
+Neither the server nor `setupdb` invokes conversion.

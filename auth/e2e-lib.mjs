@@ -55,7 +55,6 @@ export const E2E_STEPS = Object.freeze([
   "direct-share",
   "group-feed",
   "receipts",
-  "migration",
   "proxy-headers",
   "teardown",
 ]);

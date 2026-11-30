@@ -56,8 +56,8 @@ func seedUserTables(tx *userTx) error {
 }
 
 // suppressedSyncKeysDDL is the do-not-import list: bank ids the owner
-// removed stay removed. Fresh and migrated databases receive it from
-// schemaStatements; unmigrated databases fail current-schema validation.
+// removed stay removed. Fresh databases receive it from schemaStatements;
+// incomplete databases fail current-schema validation.
 const suppressedSyncKeysDDL = `CREATE TABLE IF NOT EXISTS suppressed_sync_keys (
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	provider TEXT NOT NULL,
@@ -180,8 +180,8 @@ func categorySchemaTriggerDDLs() []string {
 }
 
 // checkpointAvailableBalancesDDL is bank evidence tied to one checkpoint.
-// It is additive metadata: fresh and migrated databases receive it from
-// schemaStatements; unmigrated databases fail current-schema validation.
+// Fresh databases receive it from schemaStatements; incomplete databases fail
+// current-schema validation.
 // The posted balance stays the financial authority; this table only records
 // the Bridge's separate available figure.
 const checkpointAvailableBalancesDDL = `CREATE TABLE IF NOT EXISTS checkpoint_available_balances (

@@ -28,11 +28,10 @@ scripts/test --gate
 ```
 
 Local command coverage and recipes live in [TESTING.md](../TESTING.md#completion-gate).
-The local aggregate is not the entire hosted workflow: hosted jobs also
-verify the income sidecar, Northflank deployment image, and Python
-payment-pattern upgrade. The workflow owns that inventory. Unit checks
-need no pre-existing stack, Docker daemon, or external credentials;
-package tests may create disposable local listeners.
+The local aggregate is not the entire hosted workflow: hosted jobs also verify
+the income sidecar and Northflank deployment image. Unit checks need no
+pre-existing stack, Docker daemon, or external credentials; package tests may
+create disposable local listeners.
 
 The frontend browser tier runs the current 19 observed-regression specs.
 Build `frontend/dist` before `TEST_PRODUCTION=1` because the preview server does
@@ -44,7 +43,7 @@ Frontend and extension execution recipes remain in the testing guide and
 Real-provider identity checks run automatically through the
 [disposable E2E gate](e2e-gate.md) with generated credentials. It runs
 nightly, on dispatch, and for pull requests carrying the `e2e` label.
-Dispatch it for auth, image, migration, and proxy changes. Partial E2E
+Dispatch it for auth, image, database-reset, and proxy changes. Partial E2E
 selections are debugging evidence, not a full release gate.
 
 Cross-feature journeys (QA-03) must pass repeatedly with no flakes
@@ -60,10 +59,11 @@ the QA-03 test files' headers and in section 4 below.
 
 ## 2. Data and deployment gates
 
-- One-time database upgrades follow the shared handover in
-  [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md) on every supported
-  target, with conversion-correctness, data-safety, and rollback tests
-  under `backend/scripts/one-time/`.
+- Financial schema changes follow the stopped-API reset handover in
+  [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md) on every supported target.
+  Reset only the configured financial SQLite file and its sidecars, require
+  current-schema setup through `setupdb`, and verify readiness plus login and
+  write persistence. Financial backups are optional; identity state stays intact.
 - Payment-pattern scale-up to hundreds of active overlapping classifications
   on arbitrary histories stays gated on broader CPU/memory/load measurements
   before enabling such workloads.
@@ -81,14 +81,15 @@ the QA-03 test files' headers and in section 4 below.
    because their gate job was skipped. Landing and release are distinct.
    An actual Northflank release
    requires its exact `main-<12-char-sha>` workflow run ID, `concluded: true` and
-   `status: success`, a successful migrate step with exit code zero, and public
-   readiness exactly `ok`. The post-dispatch GitHub job verifies those facts
-   through the Northflank read API and requires the repository secret
-   `NORTHFLANK_API_TOKEN` with Project > Workflows > Runs > Read permission;
-   the migration backup hash remains an operator record.
-   A release that stops at the migration leaves the API in maintenance with the
-   database unchanged. Request the release again and record the retried run;
-   the retry procedure and dispatch caveat are in
+   `status: success`, a successful `migrate` ref with exit code zero, and public
+   readiness exactly `ok`. The ref name stays fixed for verification; its action
+   resets the disposable financial database. The post-dispatch GitHub job
+   verifies those facts through the Northflank read API and requires the
+   repository secret `NORTHFLANK_API_TOKEN` with Project > Workflows > Runs >
+   Read permission. Record a financial backup hash only when a backup was taken.
+   A release that stops at the reset leaves the API in maintenance. The financial
+   file can be absent or freshly provisioned, so retry the same reviewed target
+   and record the retried run; the retry procedure and dispatch caveat are in
    [the Northflank release window](../deploy/northflank/README.md#release-window-and-recovery).
 
 ## 3. Credential-gated and manual gates

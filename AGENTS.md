@@ -18,9 +18,9 @@
 
 - This is pre-production software. Keep only the current model, schema, API, configuration, and browser-storage formats.
 - Delete application legacy aliases, migration fallbacks, retired modes, and tests dedicated to legacy acceptance, rejection, or migration.
-- Database upgrades belong in separate one-time operator scripts. Never put conversion logic in runtime, setup, or normal import paths.
-- Keep current-state validation and tests. Test one-time scripts for conversion correctness and data safety.
-- Retire one-time scripts through `deploy/MIGRATIONS.md` only after every supported target verifies the upgrade.
+- The financial SQLite database is disposable. Schema changes reset it during a stopped-API maintenance window under `deploy/MIGRATIONS.md`; do not add offline converters or runtime/setup conversion logic.
+- Keep current-state schema setup and validation. After reset, `setupdb` creates the current schema and existing Better Auth users receive a blank workspace on first authorized access.
+- Keep Better Auth, Casbin policy state, and ML state outside the financial reset.
 
 ## Parallel work
 
@@ -75,9 +75,9 @@ gh run watch "$run" --exit-status --interval 10
 - Land only when the branch run is green and the landing is allowed: a minor change under the auto-ship rule, or explicit user approval for anything else. The one exception is a failure that reproduces on the exact current `origin/main` SHA: link that failing run in the landing message and file the fix before or with the landing. A release still requires every gate to pass on the release commit.
 - After the landing push, resolve the `main` run for the new SHA and watch it. Squash or rebase mints a different commit from the one you tested. If the landed run is red for a new reason, fix it immediately. A documentation-only landing is green with skipped test jobs and no downstream release, which is the expected result.
 - Use `gh run watch ... --exit-status` for GitHub deploy workflows and release requests. A successful GitHub Northflank request confirms acceptance; the rollout has its own run. Resolve the `waypoint-release` run ID for the exact landed SHA and start one bounded background shell command that runs `northflank get workflow-run --project net-worth --workflow waypoint-release --run "$run" --quiet --output json` every 20–30 seconds. Exit when `concluded` is true, with exit 0 only for `status: success`, or exit nonzero on timeout. Use the shell completion notification to continue release verification without a fixed follow-up timer or parallel status checks.
-- Separate landing verification from release verification as defined in `docs/release-gates.md`. For an actual release, verify that the Northflank `waypoint-release` run for the landed SHA is `success` with its `migrate` step at exit 0, that `GET https://http--nwe-api--bc5m9smksgps.code.run/readyz` returns `ok` and never `maintenance`, and record the workflow run ID and migration backup hash. If an enabled release failed, inspect the failed stage and retry the same reviewed target before declaring that release complete. A documentation-only commit has no release to verify by design.
+- Separate landing verification from release verification as defined in `docs/release-gates.md`. For an actual release, verify that the Northflank `waypoint-release` run for the landed SHA is `success` with its `migrate` reset action at exit 0, that `GET https://http--nwe-api--bc5m9smksgps.code.run/readyz` returns `ok` and never `maintenance`, and record the workflow run ID plus any optional financial backup hash. If an enabled release failed, inspect the failed stage and retry the same reviewed target before declaring that release complete. A documentation-only commit has no release to verify by design.
 - Verify the frontend deploy. Check that the `vercel-release` run for the landed SHA is `success`, which means its production deployment for that SHA is ready, and record the deployment id from the run log. When the Vercel project id is unset, the deploy job never runs and the frontend deploy is not requested; report it as not requested, never as a successful deployment.
-- Dispatch `End-to-end tests` for changes to auth, images, migrations, or the proxy. Otherwise, it runs nightly, on dispatch, and on pull requests carrying the `e2e` label.
+- Dispatch `End-to-end tests` for changes to auth, images, database resets, or the proxy. Otherwise, it runs nightly, on dispatch, and on pull requests carrying the `e2e` label.
 - For frontend interaction changes, capture and share one WebM recording per affected workflow. For static visual changes, screenshots are sufficient. Pace recordings at one interaction every three seconds.
 
 ## Landing visualization (viz/)

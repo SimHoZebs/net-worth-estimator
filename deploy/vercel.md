@@ -78,9 +78,9 @@ documentation-only push skips the frontend deploy because the code gates did
 not run; manual dispatch still deploys the current `main` commit.
 
 Leave the project's Ignored Build Step empty. A skip command also cancels API
-and CLI deployments. During a database or API-contract migration, disable the
-deploy workflow for the window and run it again after Northflank finishes; see
-[the migration SOP](MIGRATIONS.md).
+and CLI deployments. During a financial database reset or API-contract change,
+disable the deploy workflow for the window and run it again after Northflank
+finishes; see [the reset SOP](MIGRATIONS.md).
 
 See [the deployment index](README.md) for the shared runtime and reverse-proxy contracts.
 

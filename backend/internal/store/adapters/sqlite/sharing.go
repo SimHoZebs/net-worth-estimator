@@ -59,8 +59,8 @@ func sharingSchemaStatements() []string {
 		)`,
 		`CREATE INDEX IF NOT EXISTS sharing_copies_source ON sharing_copies(source_owner_id, source_transaction_id)`,
 	}
-	// The visibility index and audit log ship with the consent schema so
-	// fresh and migrated databases gain them together.
+	// The visibility index and audit log ship with the consent schema so fresh
+	// databases gain them together.
 	statements = append(statements, sharingPolicySchemaStatements()...)
 	statements = append(statements, sharingVisibilitySchemaStatements()...)
 	return append(statements, sharingAuditSchemaStatements()...)

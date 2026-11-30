@@ -26,7 +26,6 @@ failure. Leftover containers, volumes, or networks fail the gate.
 | `direct-share` | Share → inbox accept → copy → revoke across two real users, including dismiss/restore, decline, accept retry idempotency, and revoked-read denial | QA-03 journey with a stand-in identity |
 | `group-feed` | Group policy → feed → exclusion: viewer totals, explicit-grant copy, exclusion narrowing, revoke plus policy-off denial, copy survival | QA-03 journey with a stand-in identity |
 | `receipts` | Multipart upload through the real storage path, metadata and image round-trip, cross-user denial, deletion | Receipt checklist against live stacks |
-| `migration` | `/app/migrate.sh` from the target image against a snapshot copy: exit 0 on the complete-shape repeat path, integrity and foreign-key checks, live database byte-identical | Migration SOP rehearsal on the image (conversion-path coverage stays in `deploy/migrations.test.mjs`) |
 | `proxy-headers` | Existing large-provider-header and receipt-upload-limit regressions against the built frontend image, Origin enforcement, gateway health, and sessionless probes | Separate manual Nginx image preparation |
 | `teardown` | Compose removal plus explicit empty checks for containers, volumes, networks, and project processes | Manual `docker ps` forensics |
 

@@ -179,8 +179,8 @@ func TestRefreshRequiresSuppressionTable(t *testing.T) {
 	if got := count(target, "owner"); got != "1" {
 		t.Fatalf("suppressions carried = %s, want 1", got)
 	}
-	// A snapshot lacking the do-not-import list is no longer accepted:
-	// migrate it to the current schema before refresh.
+	// A snapshot lacking the do-not-import list is no longer accepted;
+	// use a current-schema snapshot before refresh.
 	exec(source, `DROP TABLE suppressed_sync_keys`)
 	if err := refresh(target, source, "other", "owner", false); err == nil {
 		t.Fatal("refresh from pre-table snapshot succeeded without the do-not-import list")

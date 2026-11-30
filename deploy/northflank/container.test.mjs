@@ -9,8 +9,48 @@ const exec = promisify(execFile);
 const image = process.env.NORTHFLANK_TEST_IMAGE;
 const docker = async (...args) => (await exec("docker", args, { timeout: 120000 })).stdout.trim();
 const release = JSON.parse(await readFile(new URL("./release.json", import.meta.url), "utf8"));
-const verifyCommand = release.spec.spec.steps
-  .find((step) => step.ref === "verify-maintenance").spec.spec.data.command;
+const steps = release.spec.spec.steps;
+const verifyCommand = steps.find((step) => step.ref === "verify-maintenance").spec.spec.data.command;
+const resetCommand = steps.find((step) => step.ref === "migrate").spec.spec.data.command;
+
+test("Northflank release gates the financial reset and preserves identity provisioning", () => {
+  assert.deepEqual(steps.map((step) => step.ref), [
+    "await-api-writers", "stop-api-writers", "stage-images-and-backup", "deploy-identity-image",
+    "await-api-container", "verify-maintenance", "migrate", "clear-maintenance", "start-api",
+  ]);
+  const reset = steps.find((step) => step.ref === "migrate").spec.spec;
+  assert.equal(reset.type, "execute");
+  assert.equal(reset.condition, "running");
+  assert.equal(reset.data.serviceId, "nwe-api");
+  assert.equal(reset.data.options.dispatchOnly, false);
+  assert.equal(reset.data.user, "10001");
+  assert.equal(reset.data.group, "10001");
+  assert.equal(resetCommand, "/bin/sh -c 'set -eu; rm -f \"$NET_WORTH_ESTIMATOR_DB\" \"$NET_WORTH_ESTIMATOR_DB-wal\" \"$NET_WORTH_ESTIMATOR_DB-shm\"; exec /app/setupdb --db \"$NET_WORTH_ESTIMATOR_DB\"'");
+  const stagedSteps = steps.find((step) => step.ref === "stage-images-and-backup").spec.steps;
+  assert.ok(stagedSteps.some((step) => step.ref === "identity-backup" && step.kind === "AddonBackup"));
+  assert.ok(steps.some((step) => step.ref === "deploy-identity-image" && step.kind === "Release"));
+});
+
+test("Northflank release definition is manual, queued, and pinned", async () => {
+  const definition = JSON.parse(await readFile(new URL("./release.json", import.meta.url), "utf8"));
+  assert.deepEqual(definition.arguments, {
+    RELEASE_SHA: "", API_IMAGE: "", IDENTITY_IMAGE: "", IDENTITY_SERVICE_ID: "", IDENTITY_DATABASE_ADDON_ID: "",
+  });
+  assert.equal(definition.options.concurrencyPolicy, "queue");
+  assert.equal(definition.options.autorun, false);
+  assert.equal(definition.spec.spec.type, "sequential");
+  assert.equal(definition.triggers[0].kind, "webhook");
+  assert.equal(definition.triggers[0].spec.token, "INJECT_PRIVATE_WEBHOOK_TOKEN");
+  assert.ok(definition.spec.spec.steps.every((step) => step.kind !== "RunTemplate" || step.spec.templateType !== "template"));
+  const stageParallel = definition.spec.spec.steps.find((step) => step.ref === "stage-images-and-backup");
+  assert.equal(stageParallel.kind, "Workflow");
+  assert.equal(stageParallel.spec.type, "parallel");
+  assert.deepEqual(stageParallel.spec.steps.map((step) => step.ref), ["identity-backup", "deploy-maintenance-image"]);
+  const source = JSON.stringify(definition);
+  assert.match(source, /\$\{args\.API_IMAGE\}/);
+  assert.match(source, /\$\{args\.IDENTITY_IMAGE\}/);
+  assert.match(source, /\$\{args\.IDENTITY_SERVICE_ID\}/);
+});
 
 async function waitForReady(name, expected, deadlineMs = 90000) {
   const deadline = Date.now() + deadlineMs;
@@ -55,8 +95,6 @@ test("Northflank target persists learning and keeps the API independent of ML wi
   assert.equal(config.User, "app:app");
   assert.deepEqual(config.Cmd, ["python", "/app/northflank-runtime.py"]);
   assert.doesNotMatch(config.Healthcheck.Test[1], /8766/);
-  // migrate.sh invokes this offline converter; it must ship in the target image.
-  await docker("run", "--rm", image, "/bin/busybox", "test", "-f", "/app/one-time/evaluation-outputs/migrate-evaluation-outputs.sh");
   const boot = `
 set -eu
 mkdir -p /tmp/provider/.well-known

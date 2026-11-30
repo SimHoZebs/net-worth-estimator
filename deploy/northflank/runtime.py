@@ -14,9 +14,8 @@ live database fails loud so an operator decides.
 Maintenance marker: /data/waypoint-maintenance is the release contract.
 While it exists at boot, the runtime answers /readyz with "maintenance"
 from a generated docroot and starts neither the ML sidecar nor the API,
-so the migration owns the only write path. The release workflow creates
-and removes the marker and restarts the service; the service command
-never changes.
+so the reset owns the only write path. The release workflow creates and
+removes the marker and restarts the service; the service command never changes.
 """
 import os
 import shutil

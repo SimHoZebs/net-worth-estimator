@@ -22,12 +22,12 @@ templates, so `release.json` is self-contained: it creates the durable marker
 `/data/waypoint-maintenance` on the volume before deploying the target image,
 and the supervisor answers `/readyz` as `maintenance` from
 `/tmp/waypoint-maintenance` when the marker was present at boot, starting
-neither the ML sidecar nor `/app/server`. After a successful migration the workflow removes
-the marker and restarts the service; the supervisor runs
-`/app/api-boot.sh` immediately and that wrapper provisions or validates the
-shared application database before `/app/server`. An unavailable ML provider
-never delays or blocks this boot. Do not change the identity provider or issuer
-as part of adopting this packaging.
+neither the ML sidecar nor `/app/server`. After a successful financial database
+reset the workflow removes the marker and restarts the service; the supervisor
+runs `/app/api-boot.sh` immediately and that wrapper creates the current schema
+before `/app/server`. An unavailable ML provider never delays or blocks this
+boot. Do not change the identity provider or issuer as part of adopting this
+packaging.
 
 The existing API volume holds three current application databases whose paths
 come from the service environment:
@@ -61,7 +61,7 @@ a successful image build does not prove capacity. The constrained image test
 exercises startup, feedback, duplicate delivery, provider failure, persisted
 restart, and graceful shutdown at those limits.
 
-River commits model and delivery state atomically. Back up persistent storage with SQLite's backup API; the application migration backup does not include the River database, and no automatic volume snapshot is assumed.
+River commits model and delivery state atomically. Back up persistent storage with SQLite's backup API when a backup is needed. The financial reset does not include the River database, and no automatic volume snapshot is assumed.
 
 ## Release webhook
 
@@ -78,8 +78,10 @@ manual run. [`release.json`](release.json) owns the argument list.
 
 The dispatch name is `main-<12-char-sha>`, within Northflank's 39-character run-name limit. After dispatch, a separate GitHub job
 reads Northflank through the public REST API and requires that exact run to be
-concluded and successful, its `migrate` step to have succeeded with exit code
-zero, and public `/readyz` to return exactly `ok`. This is read-only. It requires
+concluded and successful, its `migrate` ref to have succeeded with exit code
+zero, and public `/readyz` to return exactly `ok`. The ref name stays fixed for
+release verification even though the action now resets the database. This is
+read-only. It requires
 a repository secret named `NORTHFLANK_API_TOKEN` with
 **Project > Workflows > Runs > Read** permission; this is distinct from the
 expired local Komodo token and no token value belongs in Git. Without that
@@ -90,67 +92,57 @@ relying on the release workflow.
 
 The release waits for the running API container, writes the marker into its
 volume, and deploys the target image. The restarted supervisor sees the marker,
-answers `/readyz` with `maintenance`, and starts no ML or API writer, so the
-migration owns the only write path. Before the migration, the workflow reads
-that local `/readyz` and fails unless the body is exactly `maintenance`. A
-target that is not in maintenance answers `ok`, so the release fails instead of
-migrating under live writers. That target keeps serving writers after the
-failure; stop it and ensure a marker-aware image boots with the marker before
-any manual migration. The migration runs inside that single
-container on the real volume. Only a zero exit removes the marker and restarts
-the API. For a marker-aware image, a failed step leaves the marker in place, so
-the maintenance answer survives retries; any other target keeps answering
-`ok`. The identity backup and API image deploy run in parallel because
-they touch different resources (identity addon vs API service); the identity
-image still deploys after that parallel block, so the backup completes first
-and the API container is already settled when the migration attaches to it.
+answers `/readyz` with `maintenance`, and starts no ML or API writer. Before the
+reset, the workflow reads that local `/readyz` and fails unless the body is
+exactly `maintenance`. A target that is not in maintenance answers `ok`, so the
+release fails instead of resetting under live writers. That target keeps serving
+writers after the failure; stop it and ensure a marker-aware image boots with
+the marker before any manual reset.
 
-If the service is not running before a release, restart it before requesting
-the release so the marker execute action has a container to reach.
+The action still named `migrate` removes only the disposable
+`$NET_WORTH_ESTIMATOR_DB`, `$NET_WORTH_ESTIMATOR_DB-wal`, and
+`$NET_WORTH_ESTIMATOR_DB-shm`, then runs `setupdb` to create the current schema
+in the same gated command. This is destructive: financial workspaces and
+application sessions in that file are discarded. Better Auth users, Casbin
+policies, and ML state stay intact. Only a zero exit from both steps removes the
+marker and restarts the API.
 
-The workflow runs that migration as an execute action, which Northflank caps
-at 15 seconds with no configurable timeout. A conversion near that wall fails
-the step even when the body would finish, so measure a new conversion before
-its window and recover an overrun with the CLI command below, which has no such
-wall, then request a green release.
+The identity backup and API image deploy run in parallel because they touch
+different resources. The identity image still deploys after that parallel block,
+so the backup completes first and the API container is settled before the reset.
+A failed step leaves a marker-aware API stopped or in maintenance. A failure
+before the reset leaves the old file in place; a later failure can leave the
+financial database absent or freshly provisioned. Retry the same reviewed target
+or a newer one; never promote older code over the reset.
 
-Northflank can still refuse that command with `No running container found`
-when the container was replaced moments earlier. The migration never mutates
-the database before it publishes, so a refused command leaves the API in
-maintenance with the database unchanged. Request the release again. A GitHub
-manual dispatch of the release workflow requests the current `main` commit and
-its published images, so use it while `main` still points at the failed commit.
-To release the failed target exactly, run the workflow from the Northflank UI
-or API with `RELEASE_SHA`, `API_IMAGE`, `IDENTITY_IMAGE`, `IDENTITY_SERVICE_ID`,
-and `IDENTITY_DATABASE_ADDON_ID` overridden to that target's values, as
-[the migration SOP](../MIGRATIONS.md) describes. The identity IDs are prepared
-Northflank IDs supplied automatically by the gated workflow and needed explicitly
-only for this manual run; [`release.json`](release.json) owns the full list. A
-release that fails after the migration published must release that same
-reviewed target, or a newer commit that contains that migration, and never
-older code. A second release queues behind the first and never overlaps it.
+Northflank can refuse an execute action with `No running container found` when
+the container was replaced moments earlier. Request the release again. A GitHub
+manual dispatch requests the current `main` commit and its published images, so
+use it while `main` still points at the failed commit. To release an exact target,
+run the workflow from the Northflank UI or API with `RELEASE_SHA`, `API_IMAGE`,
+`IDENTITY_IMAGE`, `IDENTITY_SERVICE_ID`, and `IDENTITY_DATABASE_ADDON_ID`
+overridden to that target's values, as [the reset SOP](../MIGRATIONS.md)
+describes. The identity IDs are prepared Northflank IDs supplied automatically
+by the gated workflow and needed explicitly only for this manual run;
+[`release.json`](release.json) owns the full list. A second release queues behind
+the first and never overlaps it.
 
-The policy for a failed release lives in [the migration SOP](../MIGRATIONS.md):
-inspect the failed stage, repair and retry the same reviewed target, and never
-promote old code over partial changes. A failed step leaves a marker-aware API
-stopped or in maintenance. When the API is in maintenance, recovering the
-window takes these steps. If verification failed because `/readyz` answered
-`ok`, the target is not in maintenance and may still be serving writers: stop
-it and ensure a marker-aware image boots with the marker before any manual
-migration.
+When the API is in maintenance, recover the window with these steps. If
+verification failed because `/readyz` answered `ok`, the target is not in
+maintenance and may still be serving writers: stop it and ensure a marker-aware
+image boots with the marker before resetting by hand.
 
-1. Wait until `/readyz` answers `maintenance`. That answer shows the
-   maintenance container is serving. If the migration command is refused again
-   with `No running container found`, wait for that answer and run it again.
-   When nothing serves `/readyz`, the container is not up; restart the service
-   before requesting the release again instead of running the migration.
-2. Run the migration as the API user and require exit zero.
+1. Wait until `/readyz` answers `maintenance`. If the reset command is refused
+   with `No running container found`, wait for that answer and retry. When
+   nothing serves `/readyz`, restart the service before requesting the release
+   again instead of running the reset.
+2. Run the reset and current-schema setup as the API user and require exit zero.
 3. Remove the marker and restart the API. Clearing the marker is the whole
    switch; the service command stays `python /app/northflank-runtime.py`.
 
 ```bash
 northflank exec service --project net-worth --service nwe-api --user 10001 --group 10001 \
-  --shell-cmd 'sh -c' --cmd 'test -f "$NET_WORTH_ESTIMATOR_DB" && exec /app/migrate.sh'
+  --shell-cmd 'sh -c' --cmd 'set -eu; rm -f "$NET_WORTH_ESTIMATOR_DB" "$NET_WORTH_ESTIMATOR_DB-wal" "$NET_WORTH_ESTIMATOR_DB-shm"; exec /app/setupdb --db "$NET_WORTH_ESTIMATOR_DB"'
 northflank exec service --project net-worth --service nwe-api --user 10001 --group 10001 \
   --shell-cmd 'sh -c' --cmd 'rm -f /data/waypoint-maintenance'
 northflank restart service --project net-worth --service nwe-api
@@ -158,9 +150,10 @@ northflank restart service --project net-worth --service nwe-api
 
 `--shell-cmd 'sh -c'` runs the command through the container shell, so
 `$NET_WORTH_ESTIMATOR_DB` expands inside the container rather than locally.
-Confirm `/readyz` answers `ok` and never `maintenance` afterwards. A release
-that fails after the API was stopped still requires a full green release of the
-reviewed target before it is complete.
+Confirm `/readyz` answers `ok` and never `maintenance`, sign in with an existing
+Better Auth user, confirm a blank financial workspace, and verify an authorized
+write survives restart. A release that fails after the API was stopped still
+requires a full green release of the reviewed target before it is complete.
 
 If the API image cannot boot at all, so no container accepts `exec`, the manual
 service-command patch remains the last-resort path: patch the command to

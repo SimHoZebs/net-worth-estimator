@@ -2,9 +2,9 @@
 
 The frontend and API can use different providers. They share one public browser origin through a reverse proxy, and neither application contains provider addresses. SQLite and Better Auth remain separate stateful dependencies. Database-engine and identity-provider migrations are outside this contract.
 
-Application and data migrations run through the shared migration SOP in `MIGRATIONS.md`. Every deployment adapter invokes the target image's `/app/migrate.sh` with the API stopped; it is not part of server startup. Stop all API writers and take a verified backup before any migration.
+The financial SQLite database is disposable. Schema changes reset it during a stopped-API maintenance window rather than upgrading existing rows. Follow the reset SOP in `MIGRATIONS.md`. Better Auth, Casbin policy state, and ML state stay separate and unchanged; existing users receive a blank financial workspace on first authorized access.
 
-`backend/Dockerfile` has a default Go-only target plus an explicit `northflank` target that adds the Python/River sidecar and its supervisor. `deploy/` owns the host adapters and runtime hooks that wrap either image, including the boot wrapper, the migration body, and the release definitions.
+`backend/Dockerfile` has a default Go-only target plus an explicit `northflank` target that adds the Python/River sidecar and its supervisor. `deploy/` owns the host adapters and runtime hooks that wrap either image, including the boot wrapper and release definitions.
 
 ## Runtime contract
 
@@ -62,13 +62,13 @@ The policy database is separate. Provision it once before the first API start, f
 
 See [authorization](../docs/authorization.md) for the policy model and later role assignments.
 
-`/app/server` never creates a missing application database and never adds missing required tables or repairs the required schema. Startup stops with an operator error when required tables are missing. Hosts configured to run `/app/api-boot.sh` provision or validate the shared application database before the server starts; that wrapper does not create the policy database or provision users. Complete any one-time upgrade before the new API starts.
+`/app/server` never creates a missing application database and never adds missing required tables or repairs the required schema. Startup stops with an operator error when required tables are missing. Hosts configured to run `/app/api-boot.sh` provision or validate the shared application database before the server starts; that wrapper does not create the policy database or provision users. Reset an incompatible disposable financial database and run current-schema setup before the new API starts.
 
 ## Backups
 
-Treat the whole application database as a credential store. It holds provider tokens and financial data for every user, so a full backup stays private and never serves as published guest data. Never copy a live database file alone; use the SQLite backup API and verify the backup before relying on it. The commands and verification steps are in [the migration SOP](MIGRATIONS.md#3-back-up-execute-and-verify).
+Treat the whole application database as a credential store. It holds provider tokens and financial data for every user, so a full backup stays private and never serves as published guest data. Backups are optional for disposable financial data. When one is needed, stop writers, use the SQLite backup API, and verify it before relying on it. The reset and verification steps are in [the reset SOP](MIGRATIONS.md).
 
-Before new writes, restoring a verified backup returns the exact pre-upgrade state. After new writes, a rollback requires reconciliation or an accepted loss of those writes.
+Restoring an older financial backup is an explicit recovery decision. After new writes, it requires reconciliation or an accepted loss of those writes.
 
 ## Reverse proxy
 
@@ -94,7 +94,7 @@ Deliver stochastic POST responses incrementally. Preserve `text/event-stream`, d
 - [API on Render or another container host](render.md) — service settings, disk maintenance, setupdb usage.
 - [Northflank Sandbox](northflank/README.md) — pinned images, release webhook, ML sidecar supervisor, maintenance window.
 - [GHCR container images](images.md) — published images, digest pins, publisher checks.
-- [Shared migration SOP](MIGRATIONS.md) — one-time `/app/migrate.sh` contract every adapter runs.
+- [Financial database reset SOP](MIGRATIONS.md) — stopped-API reset, current-schema setup, and verification.
 - [Deployment watchdog](../.opencode/skills/deployment-watchdog/SKILL.md) — fix a failed release, the failure classes, and the boundaries.
 - [Release gates](../docs/release-gates.md) — the ship/no-ship checklist, the manual operator checks, and the known coverage gaps.
 

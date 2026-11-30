@@ -29,8 +29,8 @@ advanced.
      release and verify. Do not change code for a transient.
    - **Live infrastructure.** The workflow definition, the service command, or
      the trigger. Patch live state, then re-request.
-   - **Code.** A migration, a schema, an image, or CI. Branch, fix, test, land,
-     and let the release run.
+   - **Code.** A database reset, a schema, an image, or CI. Branch, fix, test,
+     land, and let the release run.
 3. Fix forward. Reproduce the failing step before and after the change.
 4. Re-run the release for the current `main` tip.
 5. Verify: the `migrate` step exits zero, readiness answers `ok`, and the
@@ -38,9 +38,10 @@ advanced.
 
 ## No rollback
 
-A failed migration leaves the database unchanged because the migration body
-fails closed and keeps a verified backup. Repair the cause and re-run. Never
-restore a backup to recover a failed release.
+The `migrate` ref resets the disposable financial database. A failure before the
+reset leaves the old file in place; a later failure can leave it absent or
+freshly provisioned. Keep the API in maintenance, repair the cause, and re-run
+the same reviewed target. Never restore a backup to recover a failed release.
 
 ## When changes arrive mid-fix
 
@@ -53,9 +54,9 @@ every pass.
   fix onto the new tip, or drop it when the new commit already contains the fix.
 - The new tip's release has not started: wait. It supersedes the failed target.
 
-Never release a `main` commit older than the one that already published a
-migration. After a migration publishes, release that same reviewed target or a
-newer commit that contains it, never older code.
+Never release a `main` commit older than the one that already ran the financial
+reset. After a reset completes, release that same reviewed target or a newer
+commit, never older code.
 
 ## Boundaries
 

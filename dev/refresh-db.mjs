@@ -30,7 +30,7 @@ export async function main(args) {
   const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log(
-      "Usage: scripts/dev refresh-db --user USER_ID --source-user SOURCE_ID [--from migrated-app.db] [--slot NAME]",
+      "Usage: scripts/dev refresh-db --user USER_ID --source-user SOURCE_ID [--from current-app.db] [--slot NAME]",
     );
     return;
   }

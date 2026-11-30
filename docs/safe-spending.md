@@ -18,11 +18,11 @@ A statement is assigned to the next applicable payoff after closing.
 Monthly days that do not exist in a given month fall on its last day. Dates in
 the spending cycle and payment window use UTC.
 
-Existing saved settings need the [offline migration](../deploy/MIGRATIONS.md)
-before the updated API reads them. The migration fills missing settings and
-carries the retired reserve into the savings goal where the saved goal is
-missing or zero. An authored nonzero goal is preserved. No settings are created
-for a user without a saved document.
+Saved settings belong to the disposable financial database. A schema reset
+discards them with the rest of that user's financial workspace; new workspaces
+start with the current defaults. Setup and runtime never convert older settings
+documents. Follow [the reset SOP](../deploy/MIGRATIONS.md) when the current
+schema is required.
 
 ## One obligation, one payment
 
