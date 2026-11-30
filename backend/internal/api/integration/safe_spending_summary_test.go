@@ -70,10 +70,9 @@ func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *tes
 	}); err != nil {
 		t.Fatal(err)
 	}
-	cycleStartDay := now.Day() + 1
-	if cycleStartDay > 31 {
-		cycleStartDay = 31
-	}
+	// Start the active cycle after the 45-day-old payroll but before today's
+	// pending credit, including when that credit is timestamped yesterday.
+	cycleStartDay := now.AddDate(0, 0, -15).Day()
 	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{
 		CycleStartDay: cycleStartDay, PaydayDay: 1, SpendingAccountIDs: []string{"checking"},
 		IncomeScheduleIDs: []string{"funding"}, TransactionIDs: []string{"commitments"}, AccountIDs: []string{},
@@ -138,7 +137,9 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 			if _, err := st.ApplySync([]store.SyncCheckpoint{{AccountID: account, Balance: cash + 50, AvailableBalance: &cash, ObservedAt: midnight.Unix() - 1, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN}}, nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := st.SetSafeSpendingSettings(types.SafeSpendingSettings{SavingsTarget: float64(25 + i), IncomeScheduleIDs: []string{"income"}, SpendingAccountIDs: []string{account}, TransactionIDs: []string{"same-bill"}}); err != nil {
+			// Tomorrow's income must land by the payoff so it offsets today's
+			// bill in payoff capacity at month boundaries and month starts.
+			if err := st.SetSafeSpendingSettings(types.SafeSpendingSettings{CycleStartDay: 1, PaydayDay: midnight.AddDate(0, 0, 1).Day(), SavingsTarget: float64(25 + i), IncomeScheduleIDs: []string{"income"}, SpendingAccountIDs: []string{account}, TransactionIDs: []string{"same-bill"}}); err != nil {
 				t.Fatal(err)
 			}
 		})
