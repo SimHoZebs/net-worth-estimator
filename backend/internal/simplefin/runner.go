@@ -62,10 +62,18 @@ func (e *NotConfiguredError) Error() string {
 // the next run with no restart.
 type CredentialProvider func() string
 
+// Store is the scoped persistence one SimpleFIN runner reads and writes.
+type Store interface {
+	ingest.Store
+	SetLastSyncTime(string) error
+	SetSyncError(store.SyncError) error
+	ClearSyncError() error
+}
+
 // Runner orchestrates fetch, map, and apply. The zero value is unusable;
 // construct with NewRunner.
 type Runner struct {
-	store      store.Store
+	store      Store
 	config     Config
 	fetch      func(ctx context.Context, start, end time.Time) (*AccountSet, error)
 	credential CredentialProvider
@@ -120,7 +128,7 @@ func (r *Runner) rateLimitWait(rateLimited *RateLimitedError) time.Duration {
 // NewRunner builds a runner. client may be nil only when Fetch is stubbed.
 // When client is non-nil the provider resolves its AccessURL so status and
 // fetch never disagree.
-func NewRunner(database store.Store, config Config, client *Client) *Runner {
+func NewRunner(database Store, config Config, client *Client) *Runner {
 	var provider CredentialProvider
 	if client != nil {
 		accessURL := client.AccessURL
@@ -143,7 +151,7 @@ func NewRunner(database store.Store, config Config, client *Client) *Runner {
 
 // NewRunnerWithProvider builds a runner whose Bridge credential resolves per
 // run from the provider (database credential).
-func NewRunnerWithProvider(database store.Store, config Config, provider CredentialProvider, httpClient *http.Client) *Runner {
+func NewRunnerWithProvider(database Store, config Config, provider CredentialProvider, httpClient *http.Client) *Runner {
 	runner := &Runner{store: database, config: config, credential: provider, httpClient: httpClient, now: time.Now, sleep: sleepContext}
 	runner.fetch = runner.fetchWithCredential
 	return runner

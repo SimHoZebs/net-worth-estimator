@@ -8,8 +8,9 @@ import (
 )
 
 // Store is the persistence boundary behind the canonical model, projection
-// artifacts, and SimpleFIN sync state. The server, API handlers, and sync
-// runner depend on this interface; SQLite implements it in adapters/sqlite.
+// artifacts, and SimpleFIN sync state. Consumers depend on narrower ports in
+// their owning packages; the server composition root wires this interface.
+// SQLite implements it in adapters/sqlite.
 //
 // Contract notes:
 //   - Every operation belongs to one immutable user scope. There is no default
@@ -19,11 +20,6 @@ import (
 //   - Readers always see the latest committed state.
 //   - A fresh store reports ModelExists() == false. InitializeModel
 //     activates an empty model without replacing existing data.
-//   - Clear resets this user's model, sync state (including the Bridge key
-//     and card selection), Gmail OAuth state (tokens, account, cursor),
-//     settings, and artifacts. It preserves amount presets, other users,
-//     and identity state. Use
-//     ClearSyncCredential to disconnect the key while keeping cards.
 //   - Missing rows report ErrNotFound (or IsNotFound); driver and file errors
 //     are never leaked.
 type Store interface {
@@ -33,7 +29,6 @@ type Store interface {
 	LoadModel() (*types.FinancialModel, error)
 	ModelExists() (bool, error)
 	InitializeModel() error
-	ImportModel(doc *types.FinancialModel) (*types.FinancialModel, error)
 	CreateAccount(account types.Account) (types.Account, error)
 	SaveLoan(bundle types.LoanBundle, create bool) (types.Account, error)
 	DeleteLoan(id string) error
@@ -202,8 +197,14 @@ type Store interface {
 	// builds.
 	SaveEvaluationOutputs(stateID, kind string, outputs []types.EvaluationOutput, builtRevision int64) error
 	ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error)
-	ListProviderConnections() ([]types.ProviderConnection, error)
-	SaveProviderConnection(conn types.ProviderConnection) (types.ProviderConnection, error)
+}
+
+// FixtureStore is the test and fixture harness boundary. ImportModel and Clear
+// replace user state, while Close releases an isolated database owned by the
+// handle. Production consumers use Store or a narrower consumer-local port.
+type FixtureStore interface {
+	Store
+	ImportModel(doc *types.FinancialModel) (*types.FinancialModel, error)
 	Clear() error
 	Close() error
 }

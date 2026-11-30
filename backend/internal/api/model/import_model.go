@@ -105,7 +105,7 @@ func mergeStoredLifecycle(candidate *types.FinancialModel, current *types.Financ
 // rejectLinkedAccountOmission preflights the reviewed document before any row
 // write. Linked accounts are synced state even when they currently have no bank
 // rows, so replacement must retain them rather than fail halfway through apply.
-func rejectLinkedAccountOmission(st store.Store, current, next *types.FinancialModel) error {
+func rejectLinkedAccountOmission(st modelStore, current, next *types.FinancialModel) error {
 	if current == nil {
 		return nil
 	}
@@ -132,7 +132,7 @@ func rejectLinkedAccountOmission(st store.Store, current, next *types.FinancialM
 // applyImportedModel reconciles the reviewed document against the stored
 // model. Writes are per row, matching the documented multi-row import
 // promise; every row was validated against the candidate first.
-func applyImportedModel(st store.Store, current *types.FinancialModel, next *types.FinancialModel) error {
+func applyImportedModel(st modelStore, current *types.FinancialModel, next *types.FinancialModel) error {
 	// Deletions run children-first so account removal cannot strand rows.
 	for _, transaction := range current.Transactions {
 		if !containsID(next.Transactions, transaction.ID, func(row types.Transaction) string { return row.ID }) {
@@ -255,7 +255,7 @@ func applyImportedModel(st store.Store, current *types.FinancialModel, next *typ
 	return nil
 }
 
-func createImportedModel(st store.Store, next *types.FinancialModel) error {
+func createImportedModel(st modelStore, next *types.FinancialModel) error {
 	for _, account := range next.Accounts {
 		if _, err := st.CreateAccount(account); err != nil {
 			return err
@@ -284,7 +284,7 @@ func createImportedModel(st store.Store, next *types.FinancialModel) error {
 	return upsertEvaluations(st, next)
 }
 
-func deleteMissingEvaluations(st store.Store, current, next *types.FinancialModel) error {
+func deleteMissingEvaluations(st modelStore, current, next *types.FinancialModel) error {
 	for _, table := range evaluationTables(current) {
 		for _, instance := range table.rows {
 			if !containsInstance(evaluationTables(next), table.kind, instance.InstanceID) {
@@ -297,7 +297,7 @@ func deleteMissingEvaluations(st store.Store, current, next *types.FinancialMode
 	return nil
 }
 
-func upsertEvaluations(st store.Store, next *types.FinancialModel) error {
+func upsertEvaluations(st modelStore, next *types.FinancialModel) error {
 	for _, table := range evaluationTables(next) {
 		for _, instance := range table.rows {
 			config, err := evaluationConfig(instance.Config)

@@ -31,15 +31,33 @@ type Config struct {
 	ReadOnly       bool
 }
 
+type database interface {
+	EnsureGroupUser(issuer, subject string) (string, error)
+	TouchMemberDisplay(userID, displayName string)
+	ListGroupsForUser(userID string) ([]store.Group, error)
+	CreateGroup(userID, name, displayName string) (store.Group, error)
+	GetGroup(groupID, userID string) (store.Group, error)
+	ListGroupMembers(groupID, userID string) ([]store.GroupMember, error)
+	RenameGroup(groupID, userID, name string) error
+	DeleteGroup(groupID, userID string) error
+	LeaveGroup(groupID, userID string) error
+	UpdateMemberRole(groupID, callerID, targetID, role string) error
+	RemoveMember(groupID, callerID, targetID string) error
+	ListInvites(groupID, userID string) ([]store.GroupInvite, error)
+	CreateInvite(groupID, userID string, maxUses int, ttl time.Duration) (store.GroupInvite, string, error)
+	RevokeInvite(groupID, inviteID, userID string) error
+	AcceptInvite(code, userID, displayName string) (store.Group, error)
+}
+
 // Handler routes group requests. The identity middleware supplies Principal.
 type Handler struct {
-	db       store.Database
+	db       database
 	issuer   string
 	readOnly bool
 	origins  []string
 }
 
-func New(db store.Database, issuer string, config Config) *Handler {
+func New(db database, issuer string, config Config) *Handler {
 	return &Handler{db: db, issuer: issuer, readOnly: config.ReadOnly, origins: config.AllowedOrigins}
 }
 

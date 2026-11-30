@@ -6,17 +6,70 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/receipts"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+type modelStore interface {
+	LoadModel() (*types.FinancialModel, error)
+	CreateAccount(types.Account) (types.Account, error)
+	UpdateAccount(types.Account) (types.Account, error)
+	DeleteAccount(string) error
+	MoveAccount(id, beforeID string) error
+	CreateAccountWithBalance(types.Account, *float64, int64) (types.Account, error)
+	UpdateAccountWithBalance(types.Account, *float64, int64) (types.Account, error)
+	SaveLoan(types.LoanBundle, bool) (types.Account, error)
+	CreateTransaction(types.Transaction) (types.Transaction, error)
+	UpdateTransaction(types.Transaction) (types.Transaction, error)
+	DeleteTransaction(string) error
+	MoveTransaction(id, beforeID string) error
+	CreateScheduleClaimingTransaction(types.Schedule, string, string) (types.Schedule, error)
+	DeleteScheduleCreatingTransaction(string, types.Transaction) (types.Transaction, error)
+	CreateSchedule(types.Schedule) (types.Schedule, error)
+	UpdateSchedule(types.Schedule) (types.Schedule, error)
+	DeleteSchedule(string) error
+	MoveSchedule(id, beforeID string) error
+	SaveCheckpoint(types.Checkpoint) (types.Checkpoint, error)
+	DeleteCheckpointAt(accountID string, observedAt int64) error
+	CreateEvaluation(store.EvaluationUpdate) (store.EvaluationUpdate, error)
+	UpdateEvaluation(store.EvaluationUpdate) (store.EvaluationUpdate, error)
+	DeleteEvaluation(string) error
+	SavePaymentTerms(types.PaymentTerms) (types.PaymentTerms, error)
+	DeletePaymentTerms(string) error
+	ListStatementAllocations(string) ([]types.StatementAllocation, error)
+	SaveStatementAllocation(types.StatementAllocation) (types.StatementAllocation, error)
+	ReactivateStatementAllocation(id, statementID string, amount float64, evidence, actor string) (types.StatementAllocation, error)
+	SetStatementAllocationState(id, state, actor string) (types.StatementAllocation, error)
+	ListAmountPresets() ([]types.AmountPreset, error)
+	CreateAmountPreset(types.AmountPreset) (types.AmountPreset, error)
+	UpdateAmountPreset(types.AmountPreset) (types.AmountPreset, error)
+	DeleteAmountPreset(string) error
+	MoveAmountPreset(id, beforeID string) error
+	ListPinnedEvaluations() ([]string, error)
+	SetPinnedEvaluations([]string) ([]string, error)
+	GetSafeSpendingSettings() (*types.SafeSpendingSettings, error)
+	SetSafeSpendingSettings(types.SafeSpendingSettings) error
+	ListAccountLinks() ([]store.AccountLink, error)
+	LoadBankTransactions() ([]store.BankRow, error)
+	LoadTransactionCategories([]string) (map[string]types.TransactionCategory, error)
+	LoadTransactionSourceFacts([]string) (map[string]types.TransactionFacts, error)
+	SetUserTransactionCategory(string, *string) (types.TransactionCategory, error)
+	ListPatternToNewSchedules() ([]types.PatternToNewSchedule, error)
+	ListTransferLinks() ([]types.TransferLink, error)
+	CreatePlannedPurchase(types.PlannedPurchase) (types.PlannedPurchase, error)
+	UpdatePlannedPurchase(types.PlannedPurchase) (types.PlannedPurchase, error)
+	DeletePlannedPurchase(string) error
+	MovePlannedPurchase(id, beforeID string) error
+}
+
 type handler struct {
-	store    store.Store
+	store    modelStore
 	receipts *receipts.Service
 	readOnly bool
 	actor    func(context.Context) string
 }
 
 // Register adds canonical model reads and writes to the shared Huma API.
-func Register(api huma.API, st store.Store, receiptService *receipts.Service, readOnly bool, actor func(context.Context) string) {
+func Register(api huma.API, st modelStore, receiptService *receipts.Service, readOnly bool, actor func(context.Context) string) {
 	s := &handler{store: st, receipts: receiptService, readOnly: readOnly, actor: actor}
 	api = huma.NewGroup(api, "/v1")
 	s.registerPlannedPurchaseRoutes(api)

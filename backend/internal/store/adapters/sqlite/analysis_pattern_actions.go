@@ -99,7 +99,7 @@ func (s *sqliteStore) CreatePatternSchedule(findingID, patternKey, merchantKey, 
 	if err != nil {
 		return types.Schedule{}, err
 	}
-	if err := s.markDirty(dirtyDay(string(schedule.StartDate))); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Schedule{}, err
 	}
 	return schedule, nil

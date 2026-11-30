@@ -120,13 +120,13 @@ func TestSyncCredentialIsolatedBetweenPlans(t *testing.T) {
 	if other, err := planB.GetSyncCredential(); err != nil || other.Configured() {
 		t.Fatalf("plan B credential = %+v, err %v, want empty", other, err)
 	}
-	if err := planB.Clear(); err != nil {
+	if err := planB.(*sqliteStore).Clear(); err != nil {
 		t.Fatal(err)
 	}
 	if kept, err := planA.GetSyncCredential(); err != nil || !kept.Configured() {
 		t.Fatalf("plan A credential after B clear = %+v, err %v", kept, err)
 	}
-	if err := planA.Clear(); err != nil {
+	if err := planA.(*sqliteStore).Clear(); err != nil {
 		t.Fatal(err)
 	}
 	if cleared, err := planA.GetSyncCredential(); err != nil || cleared.Configured() {

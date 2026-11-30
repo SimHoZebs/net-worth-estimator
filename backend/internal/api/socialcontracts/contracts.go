@@ -141,10 +141,6 @@ type InboxList struct {
 	UnreadCount int                    `json:"unreadCount"`
 }
 
-type InboxCount struct {
-	UnreadCount int `json:"unreadCount"`
-}
-
 type InboxItemOutput struct {
 	Item store.InboxShareItem `json:"item"`
 }
@@ -175,13 +171,4 @@ type DeviceTokens struct {
 	AccessToken  string `json:"accessToken,omitempty"`
 	RefreshToken string `json:"refreshToken,omitempty"`
 	ExpiresIn    int    `json:"expiresIn,omitempty"`
-}
-
-// Problem is the shared error body. 404s stay non-enumerable: the catalog
-// records them without advertising which resources exist.
-type Problem struct {
-	Status int    `json:"status"`
-	Title  string `json:"title,omitempty"`
-	Detail string `json:"detail,omitempty"`
-	Code   string `json:"code,omitempty"`
 }

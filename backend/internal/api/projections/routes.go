@@ -3,15 +3,29 @@ package projections
 import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+type handlerStore interface {
+	LoadModel() (*types.FinancialModel, error)
+	ListTransferLinks() ([]types.TransferLink, error)
+	GetProjectionState() (types.ProjectionState, error)
+	InitializeProjectionState(projectionStart, horizonEnd, scopeID, engineVersion string) (types.ProjectionState, error)
+	ReadDeterministicProjection(stateID string, revision int64) (*store.ProjectionPayload, []store.ProjectionEvent, bool, error)
+	SaveDeterministicProjection(write store.DeterministicProjectionWrite) (bool, error)
+	ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error)
+	SaveEvaluationOutputs(stateID, kind string, outputs []types.EvaluationOutput, builtRevision int64) error
+	SaveStochasticProjection(write store.StochasticProjectionWrite) (bool, error)
+	ReadStochasticProjection(stateID, kind string, revision int64, evaluationsJSON string) (*store.StochasticProjectionRead, bool, error)
+}
+
 type handler struct {
-	store      store.Store
+	store      handlerStore
 	resourceID string
 }
 
 // Register adds position and projection operations to a compute-enabled API.
-func Register(api huma.API, st store.Store, resourceID string) {
+func Register(api huma.API, st handlerStore, resourceID string) {
 	s := &handler{store: st, resourceID: resourceID}
 	compute := huma.NewGroup(api, "/v1")
 	huma.Register(compute, huma.Operation{

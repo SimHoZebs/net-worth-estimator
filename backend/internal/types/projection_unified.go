@@ -1,22 +1,6 @@
 package types
 
-// Unified projection wire types. Source decides fact versus output.
-// Facts use user or banksync. Engine output uses projected.
-
-const (
-	TransactionSourceUser      = "user"
-	TransactionSourceBankSync  = "banksync"
-	TransactionSourceProjected = "projected"
-)
-
-// ProviderConnection tracks one bank bridge connection per scope.
-type ProviderConnection struct {
-	ID           string `json:"id"`
-	ProviderKey  string `json:"providerKey"`
-	Status       string `json:"status"`
-	SyncCursor   string `json:"syncCursor"`
-	LastSyncedAt string `json:"lastSyncedAt"`
-}
+// Unified projection wire types.
 
 // ProjectionState owns one scope projection build. Dirty is a coarse flag: any
 // authoritative write invalidates the whole window and bumps Revision. The

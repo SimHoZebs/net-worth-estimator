@@ -412,10 +412,15 @@ func (p Pack) LedgerExpected() *LedgerExpected {
 	return nil
 }
 
+type fixtureDatabase interface {
+	EnsureGroupUser(issuer, subject string) (string, error)
+	EnsureUser(userID, issuer, subject string) (store.Store, error)
+}
+
 // Apply runs the seeds that mutate the user's saved state. Harness-specific
 // seeds are intentionally not applied here; their owning suites read them
 // through the typed accessors above.
-func Apply(scoped store.Store, pack Pack) error {
+func Apply(scoped store.FixtureStore, pack Pack) error {
 	for _, seed := range pack.Seeds {
 		switch seed.Kind {
 		case SeedKindModel:
@@ -436,7 +441,7 @@ func Apply(scoped store.Store, pack Pack) error {
 // the pack's state seeds through ImportModel and SetSafeSpendingSettings,
 // which replace content the same way the browser harness reseed does. Callers
 // must use throwaway databases: seeding replaces the user's model.
-func SeedUser(db store.Database, issuer, subject, name string) (store.Store, Pack, error) {
+func SeedUser(db fixtureDatabase, issuer, subject, name string) (store.FixtureStore, Pack, error) {
 	pack, err := Load(name)
 	if err != nil {
 		return nil, Pack{}, err
@@ -449,8 +454,12 @@ func SeedUser(db store.Database, issuer, subject, name string) (store.Store, Pac
 	if err != nil {
 		return nil, Pack{}, fmt.Errorf("integrationfixtures: ensure user: %w", err)
 	}
-	if err := Apply(scoped, pack); err != nil {
+	fixture, ok := scoped.(store.FixtureStore)
+	if !ok {
+		return nil, Pack{}, fmt.Errorf("integrationfixtures: user store does not support fixture operations")
+	}
+	if err := Apply(fixture, pack); err != nil {
 		return nil, Pack{}, fmt.Errorf("integrationfixtures: seed pack %q: %w", name, err)
 	}
-	return scoped, pack, nil
+	return fixture, pack, nil
 }

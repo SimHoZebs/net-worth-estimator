@@ -32,15 +32,25 @@ type Config struct {
 	ReadOnly       bool
 }
 
+type database interface {
+	EnsureGroupUser(issuer, subject string) (string, error)
+	EnsureFinancialUser(userID, issuer, subject string) error
+	ListInboxItems(recipientID string) ([]store.InboxShareItem, error)
+	AcceptInboxShare(recipientID, ownerID, transactionID string) (store.InboxShareItem, error)
+	DeclineInboxShare(recipientID, ownerID, transactionID string) (store.InboxShareItem, error)
+	SetInboxShareDismissed(recipientID, ownerID, transactionID string, dismissed bool) (store.InboxShareItem, error)
+	SetInboxShareRead(recipientID, ownerID, transactionID string, read bool) (store.InboxShareItem, error)
+}
+
 // Handler routes inbox requests. The identity middleware supplies Principal.
 type Handler struct {
-	db       store.Database
+	db       database
 	issuer   string
 	readOnly bool
 	origins  []string
 }
 
-func New(db store.Database, issuer string, config Config) *Handler {
+func New(db database, issuer string, config Config) *Handler {
 	return &Handler{db: db, issuer: issuer, readOnly: config.ReadOnly, origins: config.AllowedOrigins}
 }
 
@@ -235,7 +245,7 @@ func (h *Handler) serveAccept(w http.ResponseWriter, r *http.Request) {
 	// Accepting seeds the recipient's private model when this is their
 	// first financial access, mirroring the shared-copies path. Copies
 	// are ordinary recipient rows afterwards.
-	if _, err := h.db.EnsureUser(recipient, h.issuer, subject); err != nil {
+	if err := h.db.EnsureFinancialUser(recipient, h.issuer, subject); err != nil {
 		writeProblem(w, http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
 		return
 	}

@@ -55,7 +55,7 @@ func (a *fakeAdapter) WithoutStale(native any, stale []string) any {
 	return kept
 }
 
-func (a *fakeAdapter) Translate(_ context.Context, _ store.Store, _ any, resolved map[string]string, _ time.Time) ([]store.SyncCheckpoint, []store.BankDirective, map[string]int, error) {
+func (a *fakeAdapter) Translate(_ context.Context, _ TranslationStore, _ any, resolved map[string]string, _ time.Time) ([]store.SyncCheckpoint, []store.BankDirective, map[string]int, error) {
 	return a.checkpoints(resolved), a.directives, a.skipped, nil
 }
 

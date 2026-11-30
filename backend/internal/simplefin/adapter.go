@@ -110,7 +110,7 @@ func (a bridgeAdapter) WithoutStale(native any, stale []string) any {
 	return &filtered
 }
 
-func (a bridgeAdapter) Translate(ctx context.Context, st store.Store, native any, resolved map[string]string, now time.Time) ([]store.SyncCheckpoint, []store.BankDirective, map[string]int, error) {
+func (a bridgeAdapter) Translate(ctx context.Context, st ingest.TranslationStore, native any, resolved map[string]string, now time.Time) ([]store.SyncCheckpoint, []store.BankDirective, map[string]int, error) {
 	set, ok := native.(*AccountSet)
 	if !ok || set == nil {
 		return nil, nil, map[string]int{}, nil

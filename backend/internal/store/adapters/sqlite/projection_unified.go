@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -289,45 +288,6 @@ func deleteMonteCarloStatistics(db projectionExecer, stateID string) error {
 		return fmt.Errorf("delete statistics: %w", err)
 	}
 	return nil
-}
-
-// ListProviderConnections returns connections in key order.
-func (s *sqliteStore) ListProviderConnections() ([]types.ProviderConnection, error) {
-	rows, err := s.db.Query(`SELECT id, provider_key, status, sync_cursor, last_synced_at FROM provider_connections WHERE user_id = :user_id ORDER BY provider_key`)
-	if err != nil {
-		return nil, fmt.Errorf("list provider connections: %w", err)
-	}
-	defer rows.Close()
-	out := []types.ProviderConnection{}
-	for rows.Next() {
-		var c types.ProviderConnection
-		if err := rows.Scan(&c.ID, &c.ProviderKey, &c.Status, &c.SyncCursor, &c.LastSyncedAt); err != nil {
-			return nil, fmt.Errorf("scan provider connection: %w", err)
-		}
-		out = append(out, c)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate provider connections: %w", err)
-	}
-	return out, nil
-}
-
-// SaveProviderConnection upserts one connection.
-func (s *sqliteStore) SaveProviderConnection(conn types.ProviderConnection) (types.ProviderConnection, error) {
-	if conn.ID == "" {
-		id, err := uuid.NewV7()
-		if err != nil {
-			return types.ProviderConnection{}, fmt.Errorf("connection id: %w", err)
-		}
-		conn.ID = id.String()
-	}
-	if _, err := s.db.Exec(`INSERT INTO provider_connections (id, provider_key, status, sync_cursor, last_synced_at, user_id)
-		VALUES (?, ?, ?, ?, ?, :user_id)
-		ON CONFLICT(user_id, id) DO UPDATE SET provider_key = excluded.provider_key, status = excluded.status, sync_cursor = excluded.sync_cursor, last_synced_at = excluded.last_synced_at`,
-		conn.ID, conn.ProviderKey, conn.Status, conn.SyncCursor, conn.LastSyncedAt); err != nil {
-		return types.ProviderConnection{}, fmt.Errorf("save provider connection: %w", err)
-	}
-	return conn, nil
 }
 
 var projectionOutputTables = []string{"evaluation_outputs"}

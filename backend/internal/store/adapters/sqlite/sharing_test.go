@@ -25,7 +25,7 @@ func openSharingTestDB(t *testing.T) *Database {
 	return d
 }
 
-func sharingUser(t *testing.T, d *Database, subject string) (string, store.Store) {
+func sharingUser(t *testing.T, d *Database, subject string) (string, store.FixtureStore) {
 	t.Helper()
 	user, err := d.EnsureGroupUser(sharingIssuer, subject)
 	if err != nil {
@@ -38,7 +38,7 @@ func sharingUser(t *testing.T, d *Database, subject string) (string, store.Store
 	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	return user, scoped
+	return user, scoped.(store.FixtureStore)
 }
 
 func sharingTransaction(t *testing.T, scoped store.Store, id string) types.Transaction {

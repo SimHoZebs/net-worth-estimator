@@ -156,6 +156,15 @@ func loadAnalysisAccounts(tx *userTx, bridges map[string]bool, extraTypes map[st
 	return result, nil
 }
 
+// AnalysisUser returns only the analysis persistence for one existing user.
+func (d *Database) AnalysisUser(userID string) (store.AnalysisStore, error) {
+	scoped, err := d.User(userID)
+	if err != nil {
+		return nil, err
+	}
+	return scoped, nil
+}
+
 // ListAnalysisUsers discovers saved input revisions without a request or sync hook.
 func (d *Database) ListAnalysisUsers() ([]string, error) {
 	rows, err := d.db.Query(`SELECT user_id FROM analysis_inputs ORDER BY user_id`)

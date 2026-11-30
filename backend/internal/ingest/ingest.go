@@ -29,6 +29,22 @@ type Notifier interface {
 	Notices(native any) []Notice
 }
 
+// TranslationStore is the persisted bank snapshot one adapter reads while
+// translating a provider response.
+type TranslationStore interface {
+	LoadBankTransactions() ([]store.BankRow, error)
+}
+
+// Store is the persistence the provider-neutral sync orchestration needs.
+type Store interface {
+	TranslationStore
+	GetLastSyncTime() (string, error)
+	ProvisionSyncAccounts([]store.SyncProvision) (map[string]string, int, []string, error)
+	LoadModel() (*types.FinancialModel, error)
+	ApplySync([]store.SyncCheckpoint, []store.BankDirective) (store.SyncApplySummary, error)
+	DeleteSyncCheckpoints([]store.SyncCheckpointKey) (int, error)
+}
+
 // Adapter is one bank provider behind the TransactionProvider interface.
 // Native snapshots stay opaque to the orchestrator: only the adapter
 // interprets them. The orchestrator owns provisioning, apply, last-sync
@@ -42,7 +58,7 @@ type Adapter interface {
 	WithoutStale(native any, stale []string) any
 	// Translate maps the snapshot plus resolved model links to sync
 	// checkpoints and bank directives. Skip counts stay provider-spelled.
-	Translate(ctx context.Context, st store.Store, native any, resolved map[string]string, now time.Time) ([]store.SyncCheckpoint, []store.BankDirective, map[string]int, error)
+	Translate(ctx context.Context, st TranslationStore, native any, resolved map[string]string, now time.Time) ([]store.SyncCheckpoint, []store.BankDirective, map[string]int, error)
 }
 
 // Result is one provider-neutral sync run.
@@ -55,7 +71,7 @@ type Result struct {
 
 // Sync runs fetch, link resolution, provisioning, translation, and apply
 // for one adapter. Stale links never reach translation.
-func Sync(ctx context.Context, st store.Store, adapter Adapter, now time.Time) (Result, error) {
+func Sync(ctx context.Context, st Store, adapter Adapter, now time.Time) (Result, error) {
 	var out Result
 	lastSync, err := st.GetLastSyncTime()
 	if err != nil {
@@ -119,7 +135,7 @@ func Sync(ctx context.Context, st store.Store, adapter Adapter, now time.Time) (
 // coverage or anchor history. A forward
 // observation that carries a changed available balance is also kept because
 // that figure is separate evidence.
-func pruneNoOpCheckpoints(st store.Store, before *types.FinancialModel, checkpoints []store.SyncCheckpoint) (int, error) {
+func pruneNoOpCheckpoints(st Store, before *types.FinancialModel, checkpoints []store.SyncCheckpoint) (int, error) {
 	if before == nil || len(checkpoints) == 0 {
 		return 0, nil
 	}

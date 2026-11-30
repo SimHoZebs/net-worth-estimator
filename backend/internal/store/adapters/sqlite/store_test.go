@@ -63,7 +63,7 @@ func TestStoreRoundTripsPaymentTerms(t *testing.T) {
 	}
 }
 
-func openTestStore(t *testing.T) store.Store {
+func openTestStore(t *testing.T) store.FixtureStore {
 	t.Helper()
 	return openSQLiteStore(t)
 }
@@ -106,7 +106,7 @@ func projectRoot(t *testing.T) string {
 	return filepath.Clean(filepath.Join(workingDirectory, "..", "..", "..", "..", ".."))
 }
 
-func seedBaseline(t *testing.T, s store.Store) {
+func seedBaseline(t *testing.T, s store.FixtureStore) {
 	t.Helper()
 	pack, err := integrationfixtures.Load(integrationfixtures.PackBaseline)
 	if err != nil {

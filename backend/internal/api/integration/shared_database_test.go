@@ -24,14 +24,15 @@ func TestSharedDatabaseAPICanonicalReadsRemainUserScoped(t *testing.T) {
 	}
 	defer database.Close()
 	const issuer = "https://identity.example"
-	stores := make([]store.Store, 2)
+	stores := make([]store.FixtureStore, 2)
 	handlers := make([]http.Handler, 2)
 	for i, subject := range []string{"alice", "bob"} {
 		resource := authorization.ResourceFor(issuer, subject)
-		stores[i], err = database.EnsureUser(authorization.ActorKey(issuer, subject), issuer, subject)
+		scoped, err := database.EnsureUser(authorization.ActorKey(issuer, subject), issuer, subject)
 		if err != nil {
 			t.Fatal(err)
 		}
+		stores[i] = scoped.(store.FixtureStore)
 		if _, err := stores[i].CreateAccount(types.Account{ID: "same-id", Name: subject, Kind: "cash", Enabled: true}); err != nil {
 			t.Fatal(err)
 		}

@@ -13,7 +13,7 @@ import (
 // credentials or another user's scope.
 type Database interface {
 	ListCategoryUsers() ([]string, error)
-	User(string) (store.Store, error)
+	CategoryUser(string) (store.CategoryStore, error)
 }
 
 // Worker fills uncategorized bank transactions in the background. It scans durable
@@ -47,7 +47,7 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		scoped, err := w.database.User(user)
+		scoped, err := w.database.CategoryUser(user)
 		if err != nil {
 			if firstError == nil {
 				firstError = err

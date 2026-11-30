@@ -10,8 +10,9 @@ import (
 )
 
 var (
-	_ store.Store    = (*sqliteStore)(nil)
-	_ store.Database = (*Database)(nil)
+	_ store.Store        = (*sqliteStore)(nil)
+	_ store.FixtureStore = (*sqliteStore)(nil)
+	_ store.Database     = (*Database)(nil)
 )
 
 // sqliteStore is the embedded-SQLite Store implementation. Pure-Go driver
@@ -25,7 +26,7 @@ type sqliteStore struct {
 // Open creates or opens an ordinary isolated user scope for tests and
 // fixture tools. Runtime callers must use OpenDatabase. Incompatible
 // databases are rejected and never converted here.
-func Open(path string) (store.Store, error) {
+func Open(path string) (store.FixtureStore, error) {
 	db, err := SetupDatabase(path)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -36,8 +37,9 @@ func Open(path string) (store.Store, error) {
 		db.Close()
 		return nil, err
 	}
-	st.(*sqliteStore).owned = db
-	return st, nil
+	implementation := st.(*sqliteStore)
+	implementation.owned = db
+	return implementation, nil
 }
 
 // Close releases an owned isolated database. Shared user handles never close it.

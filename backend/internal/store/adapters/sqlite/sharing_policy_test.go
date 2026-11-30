@@ -21,7 +21,7 @@ func policyNoon(day string) int64 {
 	return stamp.Add(12 * time.Hour).Unix()
 }
 
-func policyMember(t *testing.T, d *Database, subject string, accounts ...string) (string, store.Store) {
+func policyMember(t *testing.T, d *Database, subject string, accounts ...string) (string, store.FixtureStore) {
 	t.Helper()
 	user, scoped := sharingUser(t, d, subject)
 	for _, account := range accounts {

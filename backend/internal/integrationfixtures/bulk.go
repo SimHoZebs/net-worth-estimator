@@ -207,8 +207,15 @@ func BuildBulkModel(spec BulkSpec) *types.FinancialModel {
 	return model
 }
 
+type bulkStore interface {
+	CreateAccount(types.Account) (types.Account, error)
+	SaveCheckpoint(types.Checkpoint) (types.Checkpoint, error)
+	CreateSchedule(types.Schedule) (types.Schedule, error)
+	CreateTransaction(types.Transaction) (types.Transaction, error)
+}
+
 // InjectBulk adds one bulk model beside existing rows. It never replaces.
-func InjectBulk(scoped store.Store, spec BulkSpec) (BulkResult, error) {
+func InjectBulk(scoped bulkStore, spec BulkSpec) (BulkResult, error) {
 	var result BulkResult
 	if spec.Accounts == 0 {
 		return result, nil
@@ -240,10 +247,15 @@ func InjectBulk(scoped store.Store, spec BulkSpec) (BulkResult, error) {
 	return result, nil
 }
 
+type clearSeedStore interface {
+	LoadModel() (*types.FinancialModel, error)
+	DeleteAccount(string) error
+}
+
 // ClearSeed removes bulk-tagged accounts through the store's transactional
 // cascade. Destination-only and amount-dependent rows go with them; counts
 // report the actual before/after row reduction, including those cascades.
-func ClearSeed(scoped store.Store) (BulkResult, error) {
+func ClearSeed(scoped clearSeedStore) (BulkResult, error) {
 	var result BulkResult
 	before, err := scoped.LoadModel()
 	if err != nil {

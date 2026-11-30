@@ -30,10 +30,24 @@ func sharingKey(t *testing.T) string {
 	return id.String()
 }
 
+type sharingAuditEvent struct {
+	Seq           int64
+	ActorUserID   string
+	Action        string
+	OwnerUserID   string
+	TransactionID string
+	Audience      string
+	AudienceID    string
+	LinkID        string
+	Status        string
+	RequestID     string
+	CreatedAt     int64
+}
+
 // sharingAudit reads committed audit rows directly from the table. The
 // store read path and HTTP audit route are gone; audit writes still land,
 // and this helper verifies them without reintroducing a public reader.
-func sharingAudit(t *testing.T, d *Database, owner, transaction string) []store.SharingAuditEvent {
+func sharingAudit(t *testing.T, d *Database, owner, transaction string) []sharingAuditEvent {
 	t.Helper()
 	rows, err := d.db.Query(`SELECT id, actor_user_id, kind, owner_user_id, transaction_id, audience_type, audience_id, group_id, detail_json, created_at
 		FROM sharing_audit WHERE owner_user_id = ? AND transaction_id = ? ORDER BY id`, owner, transaction)
@@ -41,9 +55,9 @@ func sharingAudit(t *testing.T, d *Database, owner, transaction string) []store.
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	events := []store.SharingAuditEvent{}
+	events := []sharingAuditEvent{}
 	for rows.Next() {
-		var event store.SharingAuditEvent
+		var event sharingAuditEvent
 		var groupID, detail string
 		if err := rows.Scan(&event.Seq, &event.ActorUserID, &event.Action, &event.OwnerUserID, &event.TransactionID,
 			&event.Audience, &event.AudienceID, &groupID, &detail, &event.CreatedAt); err != nil {
@@ -392,7 +406,7 @@ func TestSharingClearResetsKeysAndAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := scoped.Clear(); err != nil {
+	if err := scoped.(*sqliteStore).Clear(); err != nil {
 		t.Fatal(err)
 	}
 	if events := sharingAudit(t, d, alice, sharingTransactionA); len(events) != 0 {

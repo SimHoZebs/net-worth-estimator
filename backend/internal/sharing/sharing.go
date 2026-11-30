@@ -61,15 +61,32 @@ type Config struct {
 	ReadOnly       bool
 }
 
+type database interface {
+	EnsureGroupUser(issuer, subject string) (string, error)
+	EnsureFinancialUser(userID, issuer, subject string) error
+	ListSharingGrants(ownerID string) ([]store.SharingGrant, error)
+	GrantSharedTransaction(ownerID, transactionID, audienceType, audienceID, requestID string) (store.SharingGrant, error)
+	RevokeSharedTransaction(ownerID, transactionID, audienceType, audienceID, requestID string) error
+	ExcludeSharedTransaction(ownerID, transactionID, audienceType, audienceID, requestID string) (store.SharingGrant, error)
+	RemoveSharedExclusion(ownerID, transactionID, audienceType, audienceID, requestID string) error
+	ListSharedTransactions(requesterID string) ([]store.SharedTransactionRef, error)
+	ReadSharedTransaction(ownerID, transactionID, requesterID string) (types.Transaction, error)
+	PreviewSharingPolicyDraft(ownerID, groupID string, input store.SharingPolicyInput) (store.SharingPolicyPreview, error)
+	GetSharingPolicy(ownerID, groupID string) (store.SharingPolicy, error)
+	SetSharingPolicy(ownerID, groupID string, input store.SharingPolicyInput) (store.SharingPolicy, error)
+	CopySharedTransaction(ownerID, transactionID, requesterID, requestID string) (types.Transaction, error)
+	ListGroupSharedFeed(requesterID, groupID string) ([]store.GroupFeedItem, error)
+}
+
 // Handler routes sharing requests. The identity middleware supplies Principal.
 type Handler struct {
-	db       store.Database
+	db       database
 	issuer   string
 	readOnly bool
 	origins  []string
 }
 
-func New(db store.Database, issuer string, config Config) *Handler {
+func New(db database, issuer string, config Config) *Handler {
 	return &Handler{db: db, issuer: issuer, readOnly: config.ReadOnly, origins: config.AllowedOrigins}
 }
 
@@ -471,7 +488,7 @@ func (h *Handler) serveCopies(w http.ResponseWriter, r *http.Request) {
 	// Accepting seeds the recipient's private model when this is their
 	// first financial access, mirroring first-authorized-access
 	// provisioning. Copies are ordinary recipient rows afterwards.
-	if _, err := h.db.EnsureUser(requester, h.issuer, subject); err != nil {
+	if err := h.db.EnsureFinancialUser(requester, h.issuer, subject); err != nil {
 		writeProblem(w, http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
 		return
 	}

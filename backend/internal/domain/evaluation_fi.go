@@ -82,15 +82,6 @@ type FIRunOutcome struct {
 	isEligible bool
 }
 
-// FIBalanceTrajectoryRow is one trajectory snapshot.
-type FIBalanceTrajectoryRow struct {
-	Date     IsoDate `json:"date"`
-	Accounts []struct {
-		AccountID string  `json:"accountId"`
-		Balance   float64 `json:"balance"`
-	} `json:"accounts"`
-}
-
 // FIAnalysisResult is the full deterministic FI result.
 type FIAnalysisResult struct {
 	Rows        []FIRow         `json:"rows"`
@@ -863,14 +854,6 @@ type fiAccumulator struct {
 	checkedCandidateCount int
 	evaluatedCycleCount   int
 	runCount              int
-}
-
-// FIProbabilisticResult is the stochastic finalize output shape.
-type FIProbabilisticResult struct {
-	FiCycleSuccessProbability float64  `json:"fiCycleSuccessProbability"`
-	MedianCoverageDate        *IsoDate `json:"medianCoverageDate"`
-	SelfSustainingDate        *IsoDate `json:"selfSustainingDate"`
-	SelfSustainingProbability *float64 `json:"selfSustainingProbability"`
 }
 
 var financialIndependenceDefinition = &Evaluator{Simulator: true,

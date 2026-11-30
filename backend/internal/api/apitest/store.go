@@ -12,7 +12,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
-func OpenStore(t *testing.T) store.Store {
+func OpenStore(t *testing.T) store.FixtureStore {
 	t.Helper()
 	database, err := sqlite.Open(filepath.Join(t.TempDir(), "api.db"))
 	if err != nil {
@@ -23,7 +23,7 @@ func OpenStore(t *testing.T) store.Store {
 }
 
 // SeedBaseline seeds the store from the baseline integration pack.
-func SeedBaseline(t *testing.T, s store.Store) {
+func SeedBaseline(t *testing.T, s store.FixtureStore) {
 	t.Helper()
 	pack, err := integrationfixtures.Load(integrationfixtures.PackBaseline)
 	if err != nil {

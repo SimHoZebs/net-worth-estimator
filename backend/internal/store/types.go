@@ -425,26 +425,6 @@ type InboxShareItem struct {
 // sharing_audit kinds ('grant', 'revoke', 'exclude', 'unexclude').
 const SharingAuditCopyAccepted = "copy-accepted"
 
-// SharingAuditEvent is one committed cross-user change: who acted, what
-// they did, which owner-scoped transaction it targets, and when.
-// Audience names the consent target for grant/revoke/exclude/unexclude
-// rows. Link, Status, and RequestID decode from the audit detail payload:
-// the accepted-copy link, the outcome, and the idempotency key that
-// executed the mutation. The event never carries transaction evidence.
-type SharingAuditEvent struct {
-	Seq           int64  `json:"seq"`
-	ActorUserID   string `json:"actorUserId"`
-	Action        string `json:"action"`
-	OwnerUserID   string `json:"ownerUserId"`
-	TransactionID string `json:"transactionId"`
-	Audience      string `json:"audienceType,omitempty"`
-	AudienceID    string `json:"audienceId,omitempty"`
-	LinkID        string `json:"linkId,omitempty"`
-	Status        string `json:"status,omitempty"`
-	RequestID     string `json:"requestId,omitempty"`
-	CreatedAt     int64  `json:"createdAt"`
-}
-
 // SharingRevocation names one removed consent row: the owner-scoped
 // transaction plus the audience it no longer covers. It is the recorded
 // outcome of a revoke or exclusion-removal request, so retries return it.

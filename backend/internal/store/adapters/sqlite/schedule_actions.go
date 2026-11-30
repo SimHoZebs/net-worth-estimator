@@ -53,7 +53,7 @@ func (s *sqliteStore) CreateScheduleClaimingTransaction(schedule types.Schedule,
 	if err != nil {
 		return types.Schedule{}, err
 	}
-	if err := s.markDirty(dirtyDay(string(schedule.StartDate))); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Schedule{}, err
 	}
 	return schedule, nil

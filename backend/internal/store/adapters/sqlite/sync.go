@@ -419,8 +419,8 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 	}
 	// Every applied plan dirties the whole projection window. Direct callers
 	// get the same invalidation as the ingest orchestrator.
-	if _, changed := dirtyFromSync(checkpoints, directives); changed {
-		if _, err := s.MarkProjectionDirty(); err != nil {
+	if syncPlanDirtiesProjection(checkpoints, directives) {
+		if err := s.markDirty(); err != nil {
 			return summary, fmt.Errorf("mark projection dirty: %w", err)
 		}
 	}
@@ -438,7 +438,7 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, erro
 		return 0, nil
 	}
 	deleted := 0
-	dirty := int64(0)
+	dirty := false
 	err := withRowTx(s.db, func(tx *userTx) error {
 		for _, key := range keys {
 			result, err := tx.Exec(
@@ -462,8 +462,8 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, erro
 				return fmt.Errorf("delete sync checkpoint available balance %s %d: %w", key.AccountID, key.ObservedAt, err)
 			}
 			deleted++
-			if dirty == 0 || key.ObservedAt < dirty {
-				dirty = key.ObservedAt
+			if key.ObservedAt > 0 {
+				dirty = true
 			}
 		}
 		return nil
@@ -471,8 +471,8 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, erro
 	if err != nil {
 		return 0, err
 	}
-	if dirty != 0 {
-		if err := s.markDirty(dirty); err != nil {
+	if dirty {
+		if err := s.markDirty(); err != nil {
 			return 0, err
 		}
 	}

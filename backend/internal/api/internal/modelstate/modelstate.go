@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 // WriteError maps storage failures to the existing model-write HTTP errors.
@@ -32,8 +33,12 @@ func WriteError(err error) error {
 	}
 }
 
+type modelReader interface {
+	LoadModel() (*types.FinancialModel, error)
+}
+
 // CurrentRevision identifies the current stored model, including an empty one.
-func CurrentRevision(st store.Store) (string, error) {
+func CurrentRevision(st modelReader) (string, error) {
 	model, err := st.LoadModel()
 	if err != nil {
 		return "", err

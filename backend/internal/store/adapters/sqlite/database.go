@@ -190,6 +190,13 @@ func (d *Database) EnsureUser(userID, issuer, subject string) (store.Store, erro
 	return d.ensureUser(userID, issuer, subject)
 }
 
+// EnsureFinancialUser provisions the user's financial tables without exposing
+// the returned store to consumers that only need the provisioning side effect.
+func (d *Database) EnsureFinancialUser(userID, issuer, subject string) error {
+	_, err := d.EnsureUser(userID, issuer, subject)
+	return err
+}
+
 func (d *Database) ensureUser(userID, issuer, subject string) (store.Store, error) {
 	tx, err := d.db.Begin()
 	if err != nil {

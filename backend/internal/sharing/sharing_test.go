@@ -21,7 +21,7 @@ import (
 const testIssuer = "https://issuer.test"
 const sharedTransactionID = "01900000-0000-7000-8000-0000000000b1"
 
-func testHandler(t *testing.T, readOnly bool) (*sharing.Handler, store.Database) {
+func testHandler(t *testing.T, readOnly bool) (*sharing.Handler, *sqlite.Database) {
 	t.Helper()
 	db, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "sharing-http.db"))
 	if err != nil {
@@ -49,7 +49,7 @@ func do(t *testing.T, h *sharing.Handler, method, target, subject, body string) 
 	return w
 }
 
-func mustUser(t *testing.T, db store.Database, subject string) (string, store.Store) {
+func mustUser(t *testing.T, db *sqlite.Database, subject string) (string, store.Store) {
 	t.Helper()
 	user, err := db.EnsureGroupUser(testIssuer, subject)
 	if err != nil {
@@ -79,7 +79,7 @@ func mustTransaction(t *testing.T, scoped store.Store, id string) {
 	}
 }
 
-func mustGroup(t *testing.T, db store.Database, owner string, members ...string) string {
+func mustGroup(t *testing.T, db *sqlite.Database, owner string, members ...string) string {
 	t.Helper()
 	ownerID, err := db.EnsureGroupUser(testIssuer, owner)
 	if err != nil {
@@ -258,7 +258,7 @@ func TestSharingHTTPOnlySourceOwnerGrants(t *testing.T) {
 	}
 }
 
-func mustGroupID(t *testing.T, db store.Database, owner string) string {
+func mustGroupID(t *testing.T, db *sqlite.Database, owner string) string {
 	t.Helper()
 	ownerID, err := db.EnsureGroupUser(testIssuer, owner)
 	if err != nil {
@@ -507,7 +507,7 @@ func TestSharingHTTPDeferredSourceWrites(t *testing.T) {
 	}
 }
 
-func mustID(t *testing.T, db store.Database, subject string) string {
+func mustID(t *testing.T, db *sqlite.Database, subject string) string {
 	t.Helper()
 	user, err := db.EnsureGroupUser(testIssuer, subject)
 	if err != nil {

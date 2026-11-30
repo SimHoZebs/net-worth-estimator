@@ -22,6 +22,15 @@ import (
 
 const categoryChunkSize = 200
 
+// CategoryUser returns only the category persistence for one existing user.
+func (d *Database) CategoryUser(userID string) (store.CategoryStore, error) {
+	scoped, err := d.User(userID)
+	if err != nil {
+		return nil, err
+	}
+	return scoped, nil
+}
+
 // ListCategoryUsers discovers user scopes with bank transactions. The worker uses
 // it to resume after restart without a queue table.
 func (d *Database) ListCategoryUsers() ([]string, error) {

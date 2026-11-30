@@ -22,14 +22,6 @@ func (r *NetWorthThresholdPathResult) ToJSON() types.JsonValue {
 	}
 }
 
-// NetWorthThresholdProbabilisticResult is the stochastic result shape.
-type NetWorthThresholdProbabilisticResult struct {
-	Probability       float64 `json:"probability"`
-	P10ReachedDate    *string `json:"p10ReachedDate"`
-	MedianReachedDate *string `json:"medianReachedDate"`
-	P90ReachedDate    *string `json:"p90ReachedDate"`
-}
-
 type thresholdAccumulator struct {
 	reachedDates []string
 	totalRuns    int
@@ -138,17 +130,11 @@ func finalizeReachedDates(acc *thresholdAccumulator) types.JsonValue {
 	if acc.totalRuns > 0 {
 		probability = float64(len(dates)) / float64(acc.totalRuns)
 	}
-	result := NetWorthThresholdProbabilisticResult{
-		Probability:       probability,
-		P10ReachedDate:    datePercentile(dates, 0.1),
-		MedianReachedDate: datePercentile(dates, 0.5),
-		P90ReachedDate:    datePercentile(dates, 0.9),
-	}
 	return map[string]any{
-		"probability":       result.Probability,
-		"p10ReachedDate":    result.P10ReachedDate,
-		"medianReachedDate": result.MedianReachedDate,
-		"p90ReachedDate":    result.P90ReachedDate,
+		"probability":       probability,
+		"p10ReachedDate":    datePercentile(dates, 0.1),
+		"medianReachedDate": datePercentile(dates, 0.5),
+		"p90ReachedDate":    datePercentile(dates, 0.9),
 	}
 }
 

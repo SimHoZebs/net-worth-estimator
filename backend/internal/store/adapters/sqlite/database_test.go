@@ -287,7 +287,7 @@ func TestSharedDatabaseOwnershipLifecycleAndSeedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	seedAccount(t, ordinary, "checking")
-	if err := ordinary.Close(); err != nil {
+	if err := ordinary.(*sqliteStore).Close(); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Close(); err != nil {

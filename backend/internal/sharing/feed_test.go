@@ -7,6 +7,7 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
 const feedGroupTransactionA = "01900000-0000-7000-8000-0000000000d1"
@@ -42,7 +43,7 @@ type feedResponse struct {
 	} `json:"page"`
 }
 
-func feedGroup(t *testing.T, db store.Database, owner, name, member string) string {
+func feedGroup(t *testing.T, db *sqlite.Database, owner, name, member string) string {
 	t.Helper()
 	ownerID, err := db.EnsureGroupUser(testIssuer, owner)
 	if err != nil {
@@ -80,7 +81,7 @@ func getFeed(t *testing.T, h *sharing.Handler, target, subject string) (int, fee
 	return w.Code, response
 }
 
-func feedSetup(t *testing.T) (*sharing.Handler, store.Database, string, string, string) {
+func feedSetup(t *testing.T) (*sharing.Handler, *sqlite.Database, string, string, string) {
 	t.Helper()
 	h, db := testHandler(t, false)
 	alice, storeA := mustUser(t, db, "alice")
@@ -213,7 +214,7 @@ func TestGroupFeedExclusionsTotals(t *testing.T) {
 	}
 }
 
-func mustUserID(t *testing.T, db store.Database, subject string) string {
+func mustUserID(t *testing.T, db *sqlite.Database, subject string) string {
 	t.Helper()
 	user, err := db.EnsureGroupUser(testIssuer, subject)
 	if err != nil {

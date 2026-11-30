@@ -237,9 +237,13 @@ func main() {
 	defer application.Close()
 	stopBlobCleanup := application.StartBlobCleanup(context.Background(), func(err error) { log.Printf("blob cleanup: %v", err) })
 	defer stopBlobCleanup()
-	database, err := application.EnsureUser(fixtureActor, fixtureIssuer, fixtureSubject)
+	scoped, err := application.EnsureUser(fixtureActor, fixtureIssuer, fixtureSubject)
 	if err != nil {
 		log.Fatalf("ensure fixture user: %v", err)
+	}
+	database, ok := scoped.(store.FixtureStore)
+	if !ok {
+		log.Fatal("fixture user store does not support fixture operations")
 	}
 
 	readOnly := parseBool(os.Getenv("NET_WORTH_ESTIMATOR_READ_ONLY"))

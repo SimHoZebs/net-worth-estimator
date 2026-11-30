@@ -7,7 +7,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func testAnalysisConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func testAnalysisConformance(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	s := newStore(t)
 	if _, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {

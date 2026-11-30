@@ -1,68 +1,33 @@
 package sqlite
 
-import (
-	"time"
-)
-
 // Dirty marking is coarse: any authoritative write invalidates the whole
-// projection window. The optional instants are accepted so existing callers
-// need no date bookkeeping; the flag itself carries no date.
-
-func (s *sqliteStore) markDirty(_ ...int64) error {
+// projection window and advances its revision.
+func (s *sqliteStore) markDirty() error {
 	_, err := s.MarkProjectionDirty()
 	return err
 }
 
-// dirtyDay maps a YYYY-MM-DD date to its UTC midnight instant, or zero.
-func dirtyDay(day string) int64 {
-	if day == "" {
-		return 0
-	}
-	moment, err := time.Parse("2006-01-02", day)
-	if err != nil {
-		return 0
-	}
-	return moment.UTC().Unix()
-}
-
-// dirtyTransaction returns the earlier of a transaction's two stored times.
-func dirtyTransaction(postedTime, transactionTime int64) int64 {
-	if postedTime <= 0 {
-		return transactionTime
-	}
-	if transactionTime <= 0 || transactionTime >= postedTime {
-		return postedTime
-	}
-	return transactionTime
-}
-
-// dirtyFromSync returns the earliest affected instant across sync
-// checkpoints and bank directives. Zero when the plan is empty.
-func dirtyFromSync(checkpoints []SyncCheckpoint, directives []BankDirective) (int64, bool) {
-	earliest := int64(0)
-	note := func(unix int64) {
-		if unix <= 0 {
-			return
-		}
-		if earliest == 0 || unix < earliest {
-			earliest = unix
-		}
-	}
+// syncPlanDirtiesProjection preserves the effective pre-flatten invalidation
+// predicate without computing or threading a date. Only a positive checkpoint
+// instant or a positive posted/transaction instant on an upsert or conversion
+// changes the projection; observation and void directives alone do not.
+func syncPlanDirtiesProjection(checkpoints []SyncCheckpoint, directives []BankDirective) bool {
 	for _, checkpoint := range checkpoints {
-		note(checkpoint.ObservedAt)
+		if checkpoint.ObservedAt > 0 {
+			return true
+		}
 	}
 	for _, directive := range directives {
 		switch {
 		case directive.Upsert != nil:
-			note(directive.Upsert.Transaction.PostedTime)
-			note(directive.Upsert.Transaction.TransactionTime)
+			if directive.Upsert.Transaction.PostedTime > 0 || directive.Upsert.Transaction.TransactionTime > 0 {
+				return true
+			}
 		case directive.Convert != nil:
-			note(directive.Convert.Transaction.PostedTime)
-			note(directive.Convert.Transaction.TransactionTime)
+			if directive.Convert.Transaction.PostedTime > 0 || directive.Convert.Transaction.TransactionTime > 0 {
+				return true
+			}
 		}
 	}
-	if earliest == 0 {
-		return 0, false
-	}
-	return earliest, true
+	return false
 }

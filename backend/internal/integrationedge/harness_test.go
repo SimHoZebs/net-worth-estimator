@@ -241,7 +241,7 @@ func advSetup(t *testing.T) *advWorld {
 		if err != nil {
 			t.Fatalf("integration fixture pack %q: %v", pack, err)
 		}
-		if _, err := world.ownerSC.ImportModel(model); err != nil {
+		if _, err := world.ownerSC.(store.FixtureStore).ImportModel(model); err != nil {
 			t.Fatalf("seed pack %q: %v", pack, err)
 		}
 		seeded, err := world.ownerSC.LoadModel()

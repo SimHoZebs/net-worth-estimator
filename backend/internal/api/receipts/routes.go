@@ -2,22 +2,28 @@ package receipts
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/receipts"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
+
+type handlerStore interface {
+	DeleteReceipt(context.Context, string) error
+	GetReceiptImage(context.Context, string) (types.ReceiptImage, error)
+}
 
 type handler struct {
 	service *receipts.Service
-	store   store.Store
+	store   handlerStore
 }
 
 // Register adds receipt operations to the shared Huma API.
-func Register(api huma.API, service *receipts.Service, st store.Store) {
+func Register(api huma.API, service *receipts.Service, st handlerStore) {
 	s := &handler{service: service, store: st}
 	upload := huma.Middlewares{receiptUploadLimit(api)}
 	huma.Register(api, huma.Operation{OperationID: "list-receipts", Method: "GET", Path: "/v1/transactions/{id}/receipts", Summary: "List private receipt evidence for a recorded transaction"}, s.listReceipts)

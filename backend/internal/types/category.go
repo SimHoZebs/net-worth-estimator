@@ -234,13 +234,3 @@ type CategoryFeedback struct {
 	Facts         *TransactionFacts `json:"facts,omitempty"`
 	CreatedAt     int64             `json:"createdAt"`
 }
-
-// UserCategoryLabel is one transaction whose current intent is a user
-// assignment, with the bank evidence joined. Newest first.
-type UserCategoryLabel struct {
-	TransactionID string
-	Category      string
-	Name          string
-	Direction     string
-	Facts         *TransactionFacts
-}

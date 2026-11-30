@@ -68,7 +68,7 @@ func (s *sqliteStore) CreateTransaction(transaction types.Transaction) (types.Tr
 	if err != nil {
 		return types.Transaction{}, err
 	}
-	if err := s.markDirty(dirtyTransaction(transaction.PostedTime, transaction.TransactionTime)); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Transaction{}, err
 	}
 	return transaction, nil

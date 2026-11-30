@@ -22,14 +22,6 @@ func (r *AccountBalancePathResult) ToJSON() types.JsonValue {
 	}
 }
 
-// AccountBalanceProbabilisticResult is the stochastic result shape.
-type AccountBalanceProbabilisticResult struct {
-	Probability       float64 `json:"probability"`
-	P10ReachedDate    *string `json:"p10ReachedDate"`
-	MedianReachedDate *string `json:"medianReachedDate"`
-	P90ReachedDate    *string `json:"p90ReachedDate"`
-}
-
 // EvaluateAccountBalanceTimeline finds the first projected date at which the named
 // account's own balance reaches target. Rows where the account is absent are
 // skipped rather than treated as zero, so a disabled or removed account cannot

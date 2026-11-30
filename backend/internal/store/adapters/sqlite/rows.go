@@ -326,7 +326,7 @@ func (s *sqliteStore) CreateAccountWithBalance(account types.Account, balance *f
 		return types.Account{}, err
 	}
 	if balance != nil {
-		if err := s.markDirty(observedAt); err != nil {
+		if err := s.markDirty(); err != nil {
 			return types.Account{}, err
 		}
 	}
@@ -438,7 +438,7 @@ func (s *sqliteStore) CreateSchedule(rule types.Schedule) (types.Schedule, error
 	if err != nil {
 		return types.Schedule{}, err
 	}
-	if err := s.markDirty(dirtyDay(string(rule.StartDate))); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Schedule{}, err
 	}
 	return rule, nil
@@ -502,7 +502,7 @@ func (s *sqliteStore) SaveCheckpoint(checkpoint types.Checkpoint) (types.Checkpo
 	if err != nil {
 		return types.Checkpoint{}, err
 	}
-	if err := s.markDirty(checkpoint.ObservedAt); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.Checkpoint{}, err
 	}
 	return checkpoint, nil
@@ -517,7 +517,7 @@ func (s *sqliteStore) DeleteCheckpointAt(accountID string, observedAt int64) err
 	}); err != nil {
 		return err
 	}
-	return s.markDirty(observedAt)
+	return s.markDirty()
 }
 
 func deleteCheckpoints(tx *userTx, accountID string, observedAt int64) error {

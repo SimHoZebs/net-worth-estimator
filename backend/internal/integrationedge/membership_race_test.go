@@ -3,6 +3,8 @@ package integrationedge
 import (
 	"net/http"
 	"testing"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
 // Membership and consent ripped out from under live reads. Leaving must
@@ -158,7 +160,7 @@ func TestIntegrationEdgeGroupDeletedAndModelClearedMidFlow_RealSQLite_RealHTTP(t
 		t.Fatalf("inbox accept = %+v, want the direct share unaffected by the group deletion", accept)
 	}
 	// Clearing the owner's model withdraws every row at once.
-	if err := world.ownerSC.Clear(); err != nil {
+	if err := world.ownerSC.(store.FixtureStore).Clear(); err != nil {
 		t.Fatal(err)
 	}
 	leak := advServe(t, world.sharing.Routes(), http.MethodGet,

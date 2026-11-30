@@ -15,9 +15,9 @@ import (
 
 const receiptTransactionID = "01900000-0000-7000-8000-000000000099"
 
-// Run exercises the Store contract through only the public interface.
+// Run exercises the Store contract through the fixture harness interface.
 // SQLite-only concerns stay in the sqlite adapter tests.
-func Run(t *testing.T, newStore func(*testing.T) store.Store) {
+func Run(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	t.Run("EvaluationOutputs", func(t *testing.T) { testEvaluationOutputs(t, newStore) })
 	t.Run("PlannedPurchases", func(t *testing.T) { testPlannedPurchases(t, newStore) })
@@ -85,7 +85,7 @@ func Run(t *testing.T, newStore func(*testing.T) store.Store) {
 	})
 }
 
-func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.Store) {
+func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	const stateID = "contract-evaluations"
@@ -132,7 +132,7 @@ func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.Store) 
 	}
 }
 
-func testSyncCredentialConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func testSyncCredentialConformance(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	database := newStore(t)
 	credential, err := database.GetSyncCredential()
@@ -162,7 +162,7 @@ func testSyncCredentialConformance(t *testing.T, newStore func(*testing.T) store
 	}
 }
 
-func testGmailCredentialConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func testGmailCredentialConformance(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	database := newStore(t)
 	credential, err := database.GetGmailCredential()
@@ -225,7 +225,7 @@ func testGmailCredentialConformance(t *testing.T, newStore func(*testing.T) stor
 	}
 }
 
-func testEmailReceiptConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func testEmailReceiptConformance(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	database := newStore(t)
 	if scanned, err := database.IsGmailMessageScanned("msg-1"); err != nil || scanned {
@@ -308,7 +308,7 @@ func testEmailReceiptConformance(t *testing.T, newStore func(*testing.T) store.S
 	}
 }
 
-func testInitializeModel(t *testing.T, newStore func(*testing.T) store.Store) {
+func testInitializeModel(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	database := newStore(t)
 	if model, err := database.LoadModel(); err != nil || model != nil {
@@ -342,7 +342,7 @@ func testInitializeModel(t *testing.T, newStore func(*testing.T) store.Store) {
 	}
 }
 
-func testAmountPresetConformanceRoundTrip(t *testing.T, newStore func(*testing.T) store.Store) {
+func testAmountPresetConformanceRoundTrip(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	created, err := st.CreateAmountPreset(testPresetFixture("conformance"))
@@ -389,7 +389,7 @@ func testPresetFixture(name string) types.AmountPreset {
 	}
 }
 
-func testReceiptConformance(t *testing.T, newStore func(*testing.T) store.Store) {
+func testReceiptConformance(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	s := newStore(t)
 	p := seedReceiptTransaction(t, s)
 	r, err := s.CreateReceipt(context.Background(), p.ID, "receipt.png", types.ReceiptImage{Bytes: []byte("pixels"), MediaType: "image/png"})
@@ -437,7 +437,7 @@ func seedReceiptTransaction(t *testing.T, s store.Store) types.Transaction {
 	return p
 }
 
-func testRowRoundTripsPreserveOrder(t *testing.T, newStore func(*testing.T) store.Store) {
+func testRowRoundTripsPreserveOrder(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	for _, id := range []string{"a", "b", "c"} {
@@ -473,7 +473,7 @@ func testTransactionFixture(id string) types.Transaction {
 	}
 }
 
-func testStoreRoundTripsCanonicalModelMetadataAndOrder(t *testing.T, newStore func(*testing.T) store.Store) {
+func testStoreRoundTripsCanonicalModelMetadataAndOrder(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	if _, err := st.CreateAccount(types.Account{ID: "checking", Name: "Checking", Enabled: true}); err != nil {
@@ -535,7 +535,7 @@ func seedAccount(t *testing.T, st store.Store, id string) {
 	}
 }
 
-func testSyncStateDefaultsEmptyAndRoundTrips(t *testing.T, newStore func(*testing.T) store.Store) {
+func testSyncStateDefaultsEmptyAndRoundTrips(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	database := newStore(t)
 	if got, err := database.GetLastSyncTime(); err != nil || got != "" {
@@ -555,7 +555,7 @@ func testSyncStateDefaultsEmptyAndRoundTrips(t *testing.T, newStore func(*testin
 	}
 }
 
-func testRowWritesUseStoredSyncOwnership(t *testing.T, newStore func(*testing.T) store.Store) {
+func testRowWritesUseStoredSyncOwnership(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -639,7 +639,7 @@ func testRowWritesUseStoredSyncOwnership(t *testing.T, newStore func(*testing.T)
 	}
 }
 
-func testOwnerCheckpointWinsKeyCollision(t *testing.T, newStore func(*testing.T) store.Store) {
+func testOwnerCheckpointWinsKeyCollision(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -669,7 +669,7 @@ func testOwnerCheckpointWinsKeyCollision(t *testing.T, newStore func(*testing.T)
 	}
 }
 
-func testApplySyncCheckpointLifecycle(t *testing.T, newStore func(*testing.T) store.Store) {
+func testApplySyncCheckpointLifecycle(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	// An owner model first, mirroring production (seeded DB): sync rows
@@ -708,7 +708,7 @@ func testApplySyncCheckpointLifecycle(t *testing.T, newStore func(*testing.T) st
 	}
 }
 
-func testApplySyncSkipsUserCheckpoint(t *testing.T, newStore func(*testing.T) store.Store) {
+func testApplySyncSkipsUserCheckpoint(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -735,7 +735,7 @@ func testApplySyncSkipsUserCheckpoint(t *testing.T, newStore func(*testing.T) st
 	}
 }
 
-func testDeleteSyncCheckpoints(t *testing.T, newStore func(*testing.T) store.Store) {
+func testDeleteSyncCheckpoints(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -788,7 +788,7 @@ func testDeleteSyncCheckpoints(t *testing.T, newStore func(*testing.T) store.Sto
 	}
 }
 
-func testApplySyncRefreshesPendingSnapshot(t *testing.T, newStore func(*testing.T) store.Store) {
+func testApplySyncRefreshesPendingSnapshot(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -885,7 +885,7 @@ func syncPendingDirective(item store.SyncTransaction) store.BankDirective {
 // testApplySyncRejectsCheckpointsWithoutProviderSource proves the
 // boundary validates provenance: blank and owner sources are rejected, no
 // provider is ever defaulted, and nothing is written.
-func testApplySyncRejectsCheckpointsWithoutProviderSource(t *testing.T, newStore func(*testing.T) store.Store) {
+func testApplySyncRejectsCheckpointsWithoutProviderSource(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -911,7 +911,7 @@ func testApplySyncRejectsCheckpointsWithoutProviderSource(t *testing.T, newStore
 // keep provider identity: the same provider refreshes its own checkpoint,
 // while a different provider never overwrites it. Owner precedence stays
 // with testApplySyncOwnerWinsSameInstant.
-func testApplySyncKeepsProviderCheckpointIdentity(t *testing.T, newStore func(*testing.T) store.Store) {
+func testApplySyncKeepsProviderCheckpointIdentity(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -1068,7 +1068,7 @@ func syncedPendingIDs(model *types.FinancialModel) []string {
 	return ids
 }
 
-func testTimestampedCheckpointsPreserveMultipleObservationsPerDay(t *testing.T, newStore func(*testing.T) store.Store) {
+func testTimestampedCheckpointsPreserveMultipleObservationsPerDay(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -1121,7 +1121,7 @@ func testTimestampedCheckpointsPreserveMultipleObservationsPerDay(t *testing.T, 
 	}
 }
 
-func testApplySyncRetainsBackdatedObservation(t *testing.T, newStore func(*testing.T) store.Store) {
+func testApplySyncRetainsBackdatedObservation(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -1167,7 +1167,7 @@ func testApplySyncRetainsBackdatedObservation(t *testing.T, newStore func(*testi
 	}
 }
 
-func testApplySyncOwnerWinsSameInstant(t *testing.T, newStore func(*testing.T) store.Store) {
+func testApplySyncOwnerWinsSameInstant(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)
@@ -1199,7 +1199,7 @@ func testApplySyncOwnerWinsSameInstant(t *testing.T, newStore func(*testing.T) s
 	}
 }
 
-func testSettledBankRowRoundTrip(t *testing.T, newStore func(*testing.T) store.Store) {
+func testSettledBankRowRoundTrip(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
 	seedOwnerModel(t, st)

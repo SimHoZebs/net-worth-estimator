@@ -131,7 +131,7 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 			income.StartDate = midnight.AddDate(0, 0, 1).Format("2006-01-02")
 			model.Schedules = append(model.Schedules, income)
 			model.Checkpoints = nil // Available balances are bank evidence, not owner import rows.
-			if _, err := st.ImportModel(model); err != nil {
+			if _, err := st.(store.FixtureStore).ImportModel(model); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := st.ApplySync([]store.SyncCheckpoint{{AccountID: account, Balance: cash + 50, AvailableBalance: &cash, ObservedAt: midnight.Unix() - 1, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN}}, nil); err != nil {

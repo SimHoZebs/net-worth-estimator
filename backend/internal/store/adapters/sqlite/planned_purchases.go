@@ -70,7 +70,7 @@ func (s *sqliteStore) CreatePlannedPurchase(p types.PlannedPurchase) (types.Plan
 	if err != nil {
 		return types.PlannedPurchase{}, err
 	}
-	if err := s.markDirty(dirtyDay(string(p.EarliestDate))); err != nil {
+	if err := s.markDirty(); err != nil {
 		return types.PlannedPurchase{}, err
 	}
 	return p, err

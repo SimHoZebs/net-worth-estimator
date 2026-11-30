@@ -4,15 +4,25 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+type handlerStore interface {
+	LoadModel() (*types.FinancialModel, error)
+	ListAccountLinks() ([]store.AccountLink, error)
+	SupersedeAccount(manualAccountID, syncedAccountID, bridgeAccountID string) (store.AccountSupersedeResult, error)
+	GetSyncCredential() (store.SyncCredential, error)
+	SetSyncCredential(accessURL, bridgeHost string) (store.SyncCredential, error)
+	ClearSyncCredential() error
+}
+
 type handler struct {
-	store  store.Store
+	store  handlerStore
 	runner *simplefin.Runner
 }
 
 // Register adds SimpleFIN configuration, account links, and sync operations.
-func Register(api huma.API, st store.Store, runner *simplefin.Runner) {
+func Register(api huma.API, st handlerStore, runner *simplefin.Runner) {
 	s := &handler{store: st, runner: runner}
 	api = huma.NewGroup(api, "/v1/sync/simplefin")
 	huma.Register(api, huma.Operation{

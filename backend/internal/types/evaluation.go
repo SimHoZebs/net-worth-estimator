@@ -64,9 +64,6 @@ type CycleFulfillmentConfig struct {
 	Budget       float64  `json:"budget"`
 }
 
-// WhatIfConfig is the canonical override name for what-if evaluation configs.
-type WhatIfConfig = ModelOverrides
-
 // EvaluationInstance is the generic configured evaluation row.
 type EvaluationInstance[T any] struct {
 	InstanceID string `json:"instanceId"`

@@ -19,14 +19,31 @@ type analysisStatus struct {
 	Run             *types.AnalysisRun `json:"run,omitempty"`
 }
 
+type handlerStore interface {
+	LoadModel() (*types.FinancialModel, error)
+	ListAnalysisRuns() ([]types.AnalysisRun, int64, error)
+	ListAnalysisFindings(types.AnalysisFindingFilter) ([]types.AnalysisFinding, error)
+	DismissAnalysisFinding(id string, dismissed bool, actor string) error
+	ReviewAnalysisFinding(id string, input types.AnalysisFeedbackInput) (types.AnalysisFeedback, error)
+	PreviewPatternToNewSchedule(findingID string) (types.PatternToNewSchedulePreview, error)
+	CreatePatternSchedule(findingID, patternKey, merchantKey, actor string, schedule types.Schedule) (types.Schedule, error)
+	PreviewPatternToExistingSchedule(findingID, ruleID string) (types.PatternToExistingSchedulePreview, error)
+	SetPatternTransactionClaims(findingID, actor string, claims []types.TransactionClaimUpdate) ([]types.Transaction, error)
+	ConfirmTransferPair(findingID, peerTransactionID, actor string) (types.TransferLink, error)
+	RemoveTransferLinkByLeg(transactionID string) (types.TransferLink, error)
+	ListTransferLinks() ([]types.TransferLink, error)
+	ListStatementAllocations(statementID string) ([]types.StatementAllocation, error)
+	GetSafeSpendingSettings() (*types.SafeSpendingSettings, error)
+}
+
 type handler struct {
-	store    store.Store
+	store    handlerStore
 	canWrite func(context.Context) bool
 	actor    func(context.Context) string
 }
 
 // Register adds passive Analysis reads and explicit review operations.
-func Register(api huma.API, st store.Store, canWrite func(context.Context) bool, actor func(context.Context) string) {
+func Register(api huma.API, st handlerStore, canWrite func(context.Context) bool, actor func(context.Context) string) {
 	s := &handler{store: st, canWrite: canWrite, actor: actor}
 	huma.Register(api, huma.Operation{OperationID: "list-analyses", Method: "GET", Path: "/v1/analyses", Summary: "Read background analysis status without starting work"}, s.listAnalyses)
 	huma.Register(api, huma.Operation{OperationID: "list-analysis-findings", Method: "GET", Path: "/v1/analysis-findings", Summary: "Read saved transaction findings"}, s.listAnalysisFindings)
