@@ -78,7 +78,7 @@ export async function verifyNorthflankRelease({
   const readinessUrl = env.RELEASE_READINESS_URL ?? DEFAULT_READINESS_URL;
   const pollIntervalMs = positiveInteger(env.NORTHFLANK_VERIFY_POLL_MS, "NORTHFLANK_VERIFY_POLL_MS", 5000);
   const timeoutMs = positiveInteger(env.NORTHFLANK_VERIFY_TIMEOUT_MS, "NORTHFLANK_VERIFY_TIMEOUT_MS", 30 * 60 * 1000);
-  const runName = `main-${sha}`;
+  const runName = `main-${sha.slice(0, 12)}`;
   const runsPath = `/v1/projects/${encodeURIComponent(projectId)}/workflows/${encodeURIComponent(workflowId)}/runs`;
   const startedAt = now();
   const deadline = startedAt + timeoutMs;

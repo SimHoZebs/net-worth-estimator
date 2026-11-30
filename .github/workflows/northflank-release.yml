@@ -131,7 +131,7 @@ jobs:
           url.searchParams.set("IDENTITY_IMAGE", identityImage);
           url.searchParams.set("IDENTITY_SERVICE_ID", identityService);
           url.searchParams.set("IDENTITY_DATABASE_ADDON_ID", identityDatabase);
-          url.searchParams.set("name", `main-${sha}`);
+          url.searchParams.set("name", `main-${sha.slice(0, 12)}`);
           let response;
           try {
             response = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(60000) });

@@ -2116,7 +2116,7 @@ test("Northflank release waits for a green main Tests run and rejects unsafe cal
   assert.match(workflow, /may still have accepted the release/);
   assert.match(workflow, /secrets\.NORTHFLANK_API_TOKEN/);
   assert.match(workflow, /node scripts\/verify-northflank-release\.mjs/);
-  assert.match(workflow, /url\.searchParams\.set\("name", `main-\$\{sha\}`\)/);
+  assert.match(workflow, /url\.searchParams\.set\("name", `main-\$\{sha\.slice\(0, 12\)\}`\)/);
   const verifyScript = await readFile(new URL("../scripts/verify-northflank-release.mjs", import.meta.url), "utf8");
   assert.match(verifyScript, /Project > Workflows > Runs > Read/);
 

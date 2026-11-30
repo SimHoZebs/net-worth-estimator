@@ -4,7 +4,7 @@ import test from "node:test";
 import { assess, needsAgent, report } from "./incident.mjs";
 
 const TIP = "987e006855014eee50ae9e3424a26d530104d5e5";
-const SHORT = TIP;
+const SHORT = TIP.slice(0, 12);
 
 // Older than the boot grace, so readiness counts as evidence.
 const CONCLUDED = "2026-11-10T22:53:38.180Z";

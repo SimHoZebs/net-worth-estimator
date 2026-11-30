@@ -13,7 +13,7 @@ const baseEnv = {
 };
 const exactRun = {
   id: "run-exact",
-  name: `main-${sha}`,
+  name: `main-${sha.slice(0, 12)}`,
   status: "success",
   concluded: true,
   createdAt: "2026-11-29T12:00:01.000Z",
@@ -54,7 +54,7 @@ test("verifies exact dispatched run, successful migrate, and public readiness ex
 
 test("does not accept another name, an older run, or a non-concluded exact run", async () => {
   for (const runs of [
-    [{ ...exactRun, name: `main-${"b".repeat(40)}` }],
+    [{ ...exactRun, name: `main-${"b".repeat(12)}` }],
     [{ ...exactRun, createdAt: "2026-11-29T11:59:59.999Z" }],
     [{ ...exactRun, concluded: false, status: "running" }],
     [],

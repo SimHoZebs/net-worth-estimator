@@ -76,7 +76,7 @@ drive the deployment. The two identity IDs are prepared Northflank IDs that the
 gated workflow supplies automatically; they are needed explicitly only for a
 manual run. [`release.json`](release.json) owns the argument list.
 
-The dispatch name is `main-<full-sha>`. After dispatch, a separate GitHub job
+The dispatch name is `main-<12-char-sha>`, within Northflank's 39-character run-name limit. After dispatch, a separate GitHub job
 reads Northflank through the public REST API and requires that exact run to be
 concluded and successful, its `migrate` step to have succeeded with exit code
 zero, and public `/readyz` to return exactly `ok`. This is read-only. It requires

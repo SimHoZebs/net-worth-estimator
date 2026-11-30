@@ -198,7 +198,7 @@ read-only repository access; its webhook secret can only request workflow runs.
 The dispatch job does not hold a Northflank API credential. A separate
 read-only verification job then uses the repository secret
 `NORTHFLANK_API_TOKEN` (**Project > Workflows > Runs > Read**) to confirm the
-exact `main-<full-sha>` run, concluded success, a successful migrate step with
+exact `main-<12-char-sha>` run, concluded success, a successful migrate step with
 exit code zero, and public readiness exactly `ok`. The token value never enters
 Git. This verification is implemented and contract-tested; live Northflank
 verification still requires that repository secret and an actual release run.

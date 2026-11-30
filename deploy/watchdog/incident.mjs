@@ -86,7 +86,7 @@ export async function assess({
     const refs = call("git", ["ls-remote", "origin", MAIN_REF]);
     tip = refs.trim().split(/\s+/)[0];
     if (!/^[a-f0-9]{40}$/.test(tip ?? "")) throw new Error(`unexpected main ref: ${refs.trim()}`);
-    short = tip;
+    short = tip.slice(0, 12);
   } catch (error) {
     blind.push(`main tip: ${error.message}`);
   }
