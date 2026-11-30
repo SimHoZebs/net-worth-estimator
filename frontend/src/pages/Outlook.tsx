@@ -11,8 +11,10 @@ import {
 } from "@/components/ui/empty.tsx";
 import type { Account } from "../domain/model.ts";
 import { usePinnedEvaluations } from "../state/pinnedEvaluations.ts";
-import { useSavedAccounts, useSavedEvaluations } from "../state/savedState.ts";
-import { useAccountBalances } from "../state/workspaceResources.ts";
+import {
+	useSavedAccountsQuery,
+	useSavedEvaluations,
+} from "../state/savedState.ts";
 import { useUserReadOnly } from "../state/useUserScope.ts";
 import { useWorkspaceOverlayActions } from "../workspace/useWorkspaceOverlayActions.ts";
 import { useWorkspaceOverlays } from "../workspace/useWorkspaceOverlays.ts";
@@ -30,11 +32,16 @@ export function Outlook() {
 	);
 }
 
-function SafeSpendingPreviewPanel() {
+function SafeSpendingPreviewPanel({
+	accounts,
+}: {
+	accounts: Account[] | null;
+}) {
 	const overlays = useWorkspaceOverlays();
 	return (
 		<div className="min-w-0">
 			<SafeSpendingPreview
+				accounts={accounts}
 				detail={overlays.safeSpendingDetail}
 				onDetail={(tab) => {
 					if (tab) overlays.openSafeSpendingDetail(tab);
@@ -74,7 +81,7 @@ function OutlookProjectionSections({
 			<div className="grid grid-cols-1 gap-6 @3xl/outlook:grid-cols-2">
 				{/* Each card owns its cell so sibling alerts, status text, and
 				    the portaled detail sheet never become grid items. */}
-				<SafeSpendingPreviewPanel />
+				<SafeSpendingPreviewPanel accounts={accounts} />
 				<div className="min-w-0">
 					<ProjectionChart
 						accounts={accounts}
@@ -98,8 +105,7 @@ function OutlookContent() {
 	// wave after data arrives, and every "always" refetch policy would then
 	// duplicate the first request.
 	const overlays = useWorkspaceOverlayActions();
-	const accounts = useSavedAccounts();
-	const balances = useAccountBalances();
+	const { query: balances, accounts } = useSavedAccountsQuery();
 	const writeBlocked = useUserReadOnly();
 	const balancesFailed = balances.isError || balances.isRefetchError;
 	const balancesError =

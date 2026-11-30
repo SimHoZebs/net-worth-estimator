@@ -28,7 +28,6 @@ export const workspaceSearchSchema = z.object({
 	tab: safeSpendingTab.optional(),
 	editTransaction: z.string().min(1).optional(),
 	returnEvidence: evidenceKind.optional(),
-	returnId: z.string().min(1).optional(),
 	gmail: gmailOutcome.optional().catch(undefined),
 });
 
@@ -106,7 +105,6 @@ export function validateWorkspaceSearch(
 				tab: value.tab,
 				editTransaction: value.editTransaction,
 				returnEvidence: value.returnEvidence,
-				returnId: value.returnId,
 				gmail: value.gmail,
 			}
 		: GmailOnly(value.gmail);
@@ -127,7 +125,6 @@ function GmailOnly(gmail: WorkspaceSearch["gmail"]): WorkspaceSearch {
 		tab: undefined,
 		editTransaction: undefined,
 		returnEvidence: undefined,
-		returnId: undefined,
 		gmail,
 	};
 }
@@ -135,10 +132,11 @@ function GmailOnly(gmail: WorkspaceSearch["gmail"]): WorkspaceSearch {
 // Each overlay kind may carry the params; exactly one kind or none is valid,
 // and kind-specific params never stand alone.
 function isConsistent(value: Exclude<WorkspaceSearch, undefined>): boolean {
-	if (value.returnEvidence !== undefined || value.returnId !== undefined) {
-		if (!value.editor || !value.returnEvidence) return false;
-		if (value.returnId !== undefined) return false;
-	}
+	if (
+		value.returnEvidence !== undefined &&
+		(!value.editor || !value.returnEvidence)
+	)
+		return false;
 	const kinds = [value.evidence, value.editor, value.detail].filter(
 		(kind) => kind !== undefined,
 	);

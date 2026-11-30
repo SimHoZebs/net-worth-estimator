@@ -14,10 +14,10 @@ import {
 	DEFAULT_TRANSACTION_ORDER,
 	type TransactionOrder,
 } from "@/domain/transactionSort.ts";
+import type { Account } from "@/domain/model.ts";
 import {
-	useSavedAccounts,
 	useSavedSchedules,
-	useSavedTransactions,
+	useSavedTransactionsForAccounts,
 } from "@/state/savedState.ts";
 import { useTransferLinks } from "@/state/analyses.ts";
 import type { SafeSpendingDetailTab } from "./safeSpendingDetailModel.ts";
@@ -50,16 +50,17 @@ function SafeSpendingCardHeader({ action }: { action?: React.ReactNode }) {
 }
 
 export function SafeSpendingPreview({
+	accounts,
 	detail,
 	onDetail,
 	onTabChange,
 }: {
+	accounts: Account[] | null;
 	detail: SafeSpendingDetailTab | null;
 	onDetail: (tab: SafeSpendingDetailTab | null) => void;
 	onTabChange: (tab: SafeSpendingDetailTab) => void;
 }) {
-	const accounts = useSavedAccounts();
-	const transactions = useSavedTransactions();
+	const transactions = useSavedTransactionsForAccounts(accounts);
 	const savedSchedules = useSavedSchedules();
 	const settingsState = useSafeSpendingSettings();
 	const summary = useSafeSpendingSummary();

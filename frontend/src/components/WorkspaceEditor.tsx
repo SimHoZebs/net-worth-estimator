@@ -5,8 +5,6 @@ import { EvaluationEditor } from "./editors/EvaluationEditor.tsx";
 import { AddScheduleDialog } from "./editors/AddScheduleDialog.tsx";
 import { AddTransactionDialog } from "./editors/AddTransactionDialog.tsx";
 
-export type { EditorTarget } from "../domain/accountEdits.ts";
-
 /**
  * Account-scoped workspace editor. Existing transactions open the shared
  * TransactionDetail; only new transactions use the create form. Each editor

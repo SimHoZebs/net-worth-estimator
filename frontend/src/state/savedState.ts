@@ -41,22 +41,29 @@ import {
  * render.
  */
 
-/** Saved balance rows as display accounts. */
-export function useSavedAccounts(): Account[] | null {
-	const balances = useAccountBalances().data;
-	return useMemo(
+/** One balance-query owner with its saved display-account derivation. */
+export function useSavedAccountsQuery() {
+	const query = useAccountBalances();
+	const accounts = useMemo(
 		() =>
-			balances
-				? toDisplayAccounts(balances.accounts.map(balanceRowToDisplay))
+			query.data
+				? toDisplayAccounts(query.data.accounts.map(balanceRowToDisplay))
 				: null,
-		[balances],
+		[query.data],
 	);
+	return { query, accounts };
 }
 
-/** Saved transaction query rows as display transactions. */
-export function useSavedTransactions(): Transaction[] | null {
+/** Saved balance rows as display accounts. */
+export function useSavedAccounts(): Account[] | null {
+	return useSavedAccountsQuery().accounts;
+}
+
+/** Saved transaction query rows mapped with an already-owned account list. */
+export function useSavedTransactionsForAccounts(
+	accounts: Account[] | null,
+): Transaction[] | null {
 	const list = useTransactions().data;
-	const accounts = useSavedAccounts();
 	return useMemo(
 		() =>
 			list
@@ -66,6 +73,11 @@ export function useSavedTransactions(): Transaction[] | null {
 				: null,
 		[list, accounts],
 	);
+}
+
+/** Saved transaction query rows as display transactions. */
+export function useSavedTransactions(): Transaction[] | null {
+	return useSavedTransactionsForAccounts(useSavedAccounts());
 }
 
 /**

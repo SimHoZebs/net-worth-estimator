@@ -11,8 +11,6 @@ import {
 	type TransactionTone,
 } from "./activityStyles.ts";
 
-export type { TransactionTone } from "./activityStyles.ts";
-
 export type TransactionItemSlots = {
 	subtitle?: ReactNode;
 	mobile?: ReactNode;

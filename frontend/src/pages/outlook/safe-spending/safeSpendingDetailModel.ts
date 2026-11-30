@@ -36,5 +36,3 @@ export interface ObligationRow {
 	/** Status wording for estimated statement rows. */
 	detail: string | null;
 }
-
-export type { BillCandidate } from "../../../domain/safeSpendingBills.ts";

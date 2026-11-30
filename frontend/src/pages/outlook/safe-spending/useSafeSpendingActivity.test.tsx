@@ -11,7 +11,6 @@ import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
 const observers = vi.hoisted(() => ({
 	summary: vi.fn(),
 	settings: vi.fn(),
-	accounts: vi.fn(),
 	transactions: vi.fn(),
 	schedules: vi.fn(),
 	transferLinks: vi.fn(),
@@ -24,8 +23,7 @@ vi.mock("@/state/useSafeSpendingSettings.ts", () => ({
 	useSafeSpendingSettings: observers.settings,
 }));
 vi.mock("@/state/savedState.ts", () => ({
-	useSavedAccounts: observers.accounts,
-	useSavedTransactions: observers.transactions,
+	useSavedTransactionsForAccounts: observers.transactions,
 	useSavedSchedules: observers.schedules,
 }));
 vi.mock("@/state/analyses.ts", () => ({
@@ -68,7 +66,6 @@ beforeEach(() => {
 		updateSettings: vi.fn(),
 		retry: vi.fn(),
 	});
-	observers.accounts.mockReset().mockReturnValue(accounts);
 	observers.transactions.mockReset().mockReturnValue(transactions);
 	observers.schedules.mockReset().mockReturnValue([]);
 	observers.transferLinks.mockReset().mockReturnValue({
@@ -119,6 +116,7 @@ describe("useSafeSpendingActivity", () => {
 	it("keeps one summary observer when the detail is open", () => {
 		render(
 			<SafeSpendingPreview
+				accounts={accounts}
 				detail="configure"
 				onDetail={vi.fn()}
 				onTabChange={vi.fn()}
@@ -127,5 +125,6 @@ describe("useSafeSpendingActivity", () => {
 
 		expect(screen.getByRole("dialog")).toBeTruthy();
 		expect(observers.summary).toHaveBeenCalledOnce();
+		expect(observers.transactions).toHaveBeenCalledWith(accounts);
 	});
 });

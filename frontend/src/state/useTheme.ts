@@ -1,5 +1,9 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { appLocalStorage, THEME_STORAGE_KEY } from "./persisted.ts";
+import {
+	readThemeStorage,
+	THEME_STORAGE_KEY,
+	writeThemeStorage,
+} from "./persisted.ts";
 
 export type ThemePreference = "system" | "light" | "dark";
 type ResolvedTheme = "light" | "dark";
@@ -14,7 +18,7 @@ function isPreference(value: unknown): value is ThemePreference {
 /** The stored format is the plain preference string. Anything else is system. */
 function readStored(): ThemePreference {
 	try {
-		const raw = appLocalStorage.getItem(THEME_STORAGE_KEY);
+		const raw = readThemeStorage();
 		if (isPreference(raw)) return raw;
 	} catch {
 		// Private mode or unavailable storage: fall back to system.
@@ -37,7 +41,7 @@ export function setThemePreference(next: ThemePreference): void {
 	if (!isPreference(next) || currentPreference === next) return;
 	currentPreference = next;
 	try {
-		appLocalStorage.setItem(THEME_STORAGE_KEY, next);
+		writeThemeStorage(next);
 	} catch {
 		// Ignore persistence failures; theme still applies this session.
 	}

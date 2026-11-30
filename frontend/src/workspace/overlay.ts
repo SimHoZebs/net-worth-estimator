@@ -185,8 +185,7 @@ export function editorReturnSearch(
 	target: EvidenceTarget | null,
 ): WorkspaceSearch {
 	if (!target) return {};
-	const search = evidenceSearch(target);
-	return { returnEvidence: search.evidence, returnId: search.id };
+	return { returnEvidence: evidenceSearch(target).evidence };
 }
 
 export function editorReturnTarget(

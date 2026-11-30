@@ -23,7 +23,7 @@ export function memoryStorage(): Storage & { values: Map<string, string> } {
 /** Point both the global and window localStorage at the given store. */
 export function stubStorage(storage: Storage) {
 	vi.stubGlobal("localStorage", storage);
-	// appLocalStorage reads window.localStorage; keep both in sync in jsdom.
+	// Theme storage reads window.localStorage; keep both in sync in jsdom.
 	try {
 		Object.defineProperty(window, "localStorage", {
 			value: storage,

@@ -17,8 +17,6 @@ import { dateLabel, money } from "@/domain/format.ts";
 import type { Evaluation } from "@/domain/model.ts";
 import type { EvaluationResult } from "@/domain/result.ts";
 
-export type { EvaluationPin } from "@/components/evaluationCard.ts";
-
 export function EvaluationCard({
 	evaluation,
 	result,

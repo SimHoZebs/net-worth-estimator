@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { evaluationFixture, projectionFixture } from "@/mocks/projection.ts";
-import type { Account, Evaluation } from "@/domain/model.ts";
+import type { Account, Evaluation, Transaction } from "@/domain/model.ts";
 import type { Projection, RangeResult } from "@/domain/result.ts";
 import {
 	DEFAULT_PROJECTION_YEARS,
@@ -20,13 +20,27 @@ type RemoteResult = {
 	retryProjection: () => void;
 };
 
+type BalancesResult = {
+	data: { accounts: unknown[] } | undefined;
+	isError: boolean;
+	isRefetchError: boolean;
+	error: Error | null;
+	refetch: () => void;
+};
+
 const state = vi.hoisted(() => ({
 	accounts: null as Account[] | null,
+	transactions: null as Transaction[] | null,
+	transactionAccountCalls: [] as (Account[] | null)[],
+	activityInputs: [] as unknown[],
 	evaluations: null as Evaluation[] | null,
 	pins: null as string[] | null,
 	remote: null as RemoteResult | null,
 	calls: [] as UseRemoteProjectionOptions[],
 	pinToggles: [] as string[],
+	balances: null as BalancesResult | null,
+	balanceCalls: 0,
+	balanceRetries: 0,
 	retries: 0,
 	readOnly: false,
 }));
@@ -44,7 +58,16 @@ vi.mock("@/state/useRemoteProjection.ts", async (importOriginal) => {
 });
 
 vi.mock("@/state/savedState.ts", () => ({
-	useSavedAccounts: () => state.accounts,
+	useSavedAccountsQuery: () => {
+		state.balanceCalls++;
+		if (!state.balances) throw new Error("Missing balance fixture");
+		return { query: state.balances, accounts: state.accounts };
+	},
+	useSavedTransactionsForAccounts: (accounts: Account[] | null) => {
+		state.transactionAccountCalls.push(accounts);
+		return state.transactions;
+	},
+	useSavedSchedules: () => [],
 	useSavedEvaluations: () => state.evaluations,
 }));
 
@@ -60,13 +83,6 @@ vi.mock("@/state/pinnedEvaluations.ts", () => ({
 }));
 
 vi.mock("@/state/workspaceResources.ts", () => ({
-	useAccountBalances: () => ({
-		data: { accounts: [] },
-		isError: false,
-		isRefetchError: false,
-		error: null,
-		refetch: () => {},
-	}),
 	useCheckpoints: () => ({ data: undefined }),
 	useServerStatus: () => ({ data: { readOnly: state.readOnly } }),
 }));
@@ -84,8 +100,33 @@ vi.mock("@/workspace/useWorkspaceOverlays.ts", () => ({
 	useWorkspaceOverlays: () => ({ safeSpendingDetail: null }),
 }));
 
-vi.mock("./safe-spending/SafeSpendingPreview.tsx", () => ({
-	SafeSpendingPreview: () => "Safe spending",
+vi.mock("@/state/useSafeSpendingSettings.ts", () => ({
+	useSafeSpendingSettings: () => ({
+		saved: { savingsTarget: 0 },
+		pending: false,
+		error: false,
+		retry: vi.fn(),
+	}),
+}));
+vi.mock("@/state/useSafeSpendingSummary.ts", () => ({
+	useSafeSpendingSummary: () => ({
+		data: {},
+		isError: false,
+		isPending: false,
+		refetch: vi.fn(),
+	}),
+}));
+vi.mock("@/state/analyses.ts", () => ({
+	useTransferLinks: () => ({ data: { links: [] }, isError: false }),
+}));
+vi.mock("./safe-spending/useSafeSpendingActivity.ts", () => ({
+	useSafeSpendingActivity: (input: unknown) => {
+		state.activityInputs.push(input);
+		return { count: 1 };
+	},
+}));
+vi.mock("./safe-spending/SafeSpendingBudget.tsx", () => ({
+	SafeSpendingBudget: () => "Safe spending budget",
 }));
 
 vi.mock("../../components/chart/NetWorthTrendPlot.tsx", () => ({
@@ -97,6 +138,7 @@ vi.mock("../../components/chart/AccountLinesPlot.tsx", () => ({
 }));
 
 const checking: Account = financialModelFixture.accounts[0]!;
+const transactions = financialModelFixture.transactions;
 const evaluations: Evaluation[] = financialModelFixture.evaluations;
 const pinned: Evaluation = evaluations[0]!;
 
@@ -121,19 +163,41 @@ afterEach(cleanup);
 
 beforeEach(() => {
 	state.accounts = [checking];
+	state.transactions = transactions;
+	state.transactionAccountCalls = [];
+	state.activityInputs = [];
 	state.evaluations = evaluations;
 	state.pins = [pinned.id];
 	state.remote = remoteResult();
 	state.calls = [];
 	state.pinToggles = [];
+	state.balances = {
+		data: { accounts: [] },
+		isError: false,
+		isRefetchError: false,
+		error: null,
+		refetch: () => {
+			state.balanceRetries++;
+		},
+	};
+	state.balanceCalls = 0;
+	state.balanceRetries = 0;
 	state.retries = 0;
 	state.readOnly = false;
 });
 
 describe("Outlook projection ownership", () => {
-	it("mounts one projection chain for the chart and pinned cards", () => {
+	it("mounts one balance observer and one projection chain for the page", () => {
 		render(<Outlook />);
 
+		expect(state.balanceCalls).toBe(1);
+		expect(state.transactionAccountCalls).toEqual([[checking]]);
+		expect(state.activityInputs.at(-1)).toMatchObject({
+			accounts: [checking],
+			transactions,
+		});
+		expect(screen.getByRole("region", { name: "Safe spending" })).toBeTruthy();
+		expect(screen.getByText("1 transaction this cycle")).toBeTruthy();
 		expect(state.calls).toEqual([
 			{ enabled: true, years: DEFAULT_PROJECTION_YEARS, ranges: true },
 		]);
@@ -156,6 +220,48 @@ describe("Outlook projection ownership", () => {
 
 		expect(screen.getByText("Your workspace is ready")).toBeTruthy();
 		expect(state.calls).toEqual([]);
+	});
+
+	it("reports a first-load balance failure and retries the shared query", () => {
+		state.accounts = null;
+		state.balances = {
+			data: undefined,
+			isError: true,
+			isRefetchError: false,
+			error: new Error("Balances unavailable"),
+			refetch: () => {
+				state.balanceRetries++;
+			},
+		};
+		render(<Outlook />);
+
+		const alert = screen.getByRole("alert", {
+			name: "Outlook account balances",
+		});
+		expect(alert.textContent).toContain("Balances unavailable");
+		expect(state.calls).toEqual([]);
+		screen.getByRole("button", { name: "Retry" }).click();
+		expect(state.balanceRetries).toBe(1);
+	});
+
+	it("keeps cached projection content visible on a balance refetch failure", () => {
+		state.balances = {
+			data: { accounts: [] },
+			isError: false,
+			isRefetchError: true,
+			error: new Error("Refresh failed"),
+			refetch: () => {
+				state.balanceRetries++;
+			},
+		};
+		render(<Outlook />);
+
+		expect(
+			screen.getByRole("alert", { name: "Outlook account balances" }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("region", { name: /Net worth over the trailing/ }),
+		).toBeTruthy();
 	});
 
 	it("disables ranges when the last matching pin is removed", () => {

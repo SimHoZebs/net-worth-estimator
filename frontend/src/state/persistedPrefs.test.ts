@@ -8,7 +8,7 @@ import {
 	getUserScope,
 	suspendUserScope,
 } from "../auth/resourceScope.ts";
-import { THEME_STORAGE_KEY, clearPersistedMemory } from "./persisted.ts";
+import { THEME_STORAGE_KEY, clearThemeMemory } from "./persisted.ts";
 import {
 	getThemePreference,
 	rehydrateThemeFromStorage,
@@ -115,7 +115,7 @@ beforeEach(async () => {
 	vi.unstubAllGlobals();
 	suspendUserScope();
 	stubStorage(memoryStorage());
-	clearPersistedMemory();
+	clearThemeMemory();
 	setThemePreference("system");
 	resetSafeSpendingSettings();
 	server.backend.clear();
@@ -134,7 +134,7 @@ beforeEach(async () => {
 
 afterEach(() => {
 	suspendUserScope();
-	clearPersistedMemory();
+	clearThemeMemory();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });

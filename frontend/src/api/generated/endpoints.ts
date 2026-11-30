@@ -32,13 +32,11 @@ import type {
 	DismissAnalysisFindingResponse,
 	EvaluationSummaryOutputBody,
 	EvaluationUpdate,
-	FinancialModelResponse,
 	FlowsOutputBody,
 	GetReceiptImageParams,
 	GmailAuthURLOutputBody,
 	GmailCredentialBody,
 	GmailLookbackInputBody,
-	GmailOauthCallbackParams,
 	GmailReceiptOutputBody,
 	GmailReceiptsOutputBody,
 	GmailReviewInputBody,
@@ -63,6 +61,7 @@ import type {
 	MoveAmountPresetRequest,
 	MoveAmountPresetResponse,
 	MoveScheduleRequest,
+	PaymentTermsList,
 	PinnedEvaluationsInputBody,
 	PinnedEvaluationsOutputBody,
 	PlannedPurchaseBody,
@@ -121,42 +120,6 @@ import type {
 	WriteResultPlannedPurchase,
 	WriteResultSchedule,
 	WriteResultTransaction,
-} from "./model";
-import type {
-	AcceptInvite,
-	CreateGroup,
-	CreateInvite,
-	DeletedGroup,
-	DevicePoll,
-	DeviceRefresh,
-	DeviceStart,
-	DeviceTokens,
-	ExclusionOutput,
-	GrantList,
-	GrantOutput,
-	GrantRequest,
-	GroupDetail,
-	GroupList,
-	GroupWrite,
-	InboxItemOutput,
-	InboxList,
-	InboxMutation,
-	InviteList,
-	InviteWrite,
-	LeftGroup,
-	MemberList,
-	PaymentTermsList,
-	PolicyInput,
-	PolicyOutput,
-	PreviewInput,
-	PreviewOutput,
-	RemovedExclusion,
-	RemovedMember,
-	RevokedGrant,
-	RevokedInvite,
-	UpdateGroup,
-	UpdateMemberRole,
-	UpdatedMember,
 } from "./model";
 import {
 	type WaypointRequestOptions,
@@ -268,11 +231,6 @@ export const routes = {
 		method: "POST",
 		json: true,
 	},
-	getBusinessLogo: { path: "/v1/assets/business-logos/{key}", method: "GET" },
-	getBusinessLogoVersion: {
-		path: "/v1/assets/business-logos/{key}/{version}",
-		method: "GET",
-	},
 	changeAccountPassword: {
 		path: "/v1/auth/change-password",
 		method: "POST",
@@ -314,15 +272,9 @@ export const routes = {
 		method: "PATCH",
 		json: true,
 	},
-	getFinancialModel: { path: "/v1/financial-model", method: "GET" },
 	buildFlowGraph: { path: "/v1/flows", method: "POST", json: true },
 	listIntegrations: { path: "/v1/integrations", method: "GET" },
 	getGmailAuthUrl: { path: "/v1/integrations/gmail/auth-url", method: "GET" },
-	gmailOauthCallback: {
-		path: "/v1/integrations/gmail/callback",
-		method: "GET",
-		query: true,
-	},
 	disconnectGmailCredential: {
 		path: "/v1/integrations/gmail/credential",
 		method: "DELETE",
@@ -501,93 +453,6 @@ export const routes = {
 		path: "/v1/transfer-links/by-leg/{transactionId}",
 		method: "DELETE",
 	},
-	listGroups: { path: "/v1/groups", method: "GET" },
-	createGroup: { path: "/v1/groups", method: "POST", json: true },
-	getGroup: { path: "/v1/groups/{groupId}", method: "GET" },
-	updateGroup: { path: "/v1/groups/{groupId}", method: "PATCH", json: true },
-	deleteGroup: { path: "/v1/groups/{groupId}", method: "DELETE" },
-	leaveGroup: { path: "/v1/groups/{groupId}/leave", method: "POST" },
-	listInvites: { path: "/v1/groups/{groupId}/invites", method: "GET" },
-	createInvite: {
-		path: "/v1/groups/{groupId}/invites",
-		method: "POST",
-		json: true,
-	},
-	revokeInvite: {
-		path: "/v1/groups/{groupId}/invites/{inviteId}",
-		method: "DELETE",
-	},
-	listMembers: { path: "/v1/groups/{groupId}/members", method: "GET" },
-	updateMemberRole: {
-		path: "/v1/groups/{groupId}/members/{accountId}",
-		method: "PATCH",
-		json: true,
-	},
-	removeMember: {
-		path: "/v1/groups/{groupId}/members/{accountId}",
-		method: "DELETE",
-	},
-	acceptInvite: { path: "/v1/invites/accept", method: "POST", json: true },
-	getSharingPolicy: { path: "/v1/shared/policies/{groupId}", method: "GET" },
-	setSharingPolicy: {
-		path: "/v1/shared/policies/{groupId}",
-		method: "PUT",
-		json: true,
-	},
-	previewSharingPolicy: {
-		path: "/v1/shared/policies/{groupId}/preview",
-		method: "POST",
-		json: true,
-	},
-	listSharingGrants: { path: "/v1/shared/grants", method: "GET" },
-	grantSharedTransaction: {
-		path: "/v1/shared/grants",
-		method: "POST",
-		json: true,
-	},
-	revokeSharedTransaction: {
-		path: "/v1/shared/grants",
-		method: "DELETE",
-		json: true,
-	},
-	excludeSharedTransaction: {
-		path: "/v1/shared/exclusions",
-		method: "POST",
-		json: true,
-	},
-	removeSharedExclusion: {
-		path: "/v1/shared/exclusions",
-		method: "DELETE",
-		json: true,
-	},
-	listInbox: { path: "/v1/inbox", method: "GET" },
-	acceptInboxShare: {
-		path: "/v1/inbox/shares/accept",
-		method: "POST",
-		json: true,
-	},
-	declineInboxShare: {
-		path: "/v1/inbox/shares/decline",
-		method: "POST",
-		json: true,
-	},
-	dismissInboxShare: {
-		path: "/v1/inbox/shares/dismiss",
-		method: "POST",
-		json: true,
-	},
-	markInboxShareRead: {
-		path: "/v1/inbox/shares/read",
-		method: "POST",
-		json: true,
-	},
-	deviceStart: { path: "/v1/auth/device/start", method: "POST" },
-	devicePoll: { path: "/v1/auth/device/poll", method: "POST", json: true },
-	deviceRefresh: {
-		path: "/v1/auth/device/refresh",
-		method: "POST",
-		json: true,
-	},
 } as const satisfies Record<
 	string,
 	{
@@ -657,44 +522,6 @@ function request<T>(
 }
 
 /* Response types */
-export type listGroupsResponseSuccess = Envelope<GroupList, 200>;
-export type createGroupResponseSuccess = Envelope<GroupWrite, 200>;
-export type getGroupResponseSuccess = Envelope<GroupDetail, 200>;
-export type updateGroupResponseSuccess = Envelope<GroupWrite, 200>;
-export type deleteGroupResponseSuccess = Envelope<DeletedGroup, 200>;
-export type leaveGroupResponseSuccess = Envelope<LeftGroup, 200>;
-export type listInvitesResponseSuccess = Envelope<InviteList, 200>;
-export type createInviteResponseSuccess = Envelope<InviteWrite, 200>;
-export type revokeInviteResponseSuccess = Envelope<RevokedInvite, 200>;
-export type listMembersResponseSuccess = Envelope<MemberList, 200>;
-export type updateMemberRoleResponseSuccess = Envelope<UpdatedMember, 200>;
-export type removeMemberResponseSuccess = Envelope<RemovedMember, 200>;
-export type acceptInviteResponseSuccess = Envelope<GroupWrite, 200>;
-export type getSharingPolicyResponseSuccess = Envelope<PolicyOutput, 200>;
-export type setSharingPolicyResponseSuccess = Envelope<PolicyOutput, 200>;
-export type previewSharingPolicyResponseSuccess = Envelope<PreviewOutput, 200>;
-export type listSharingGrantsResponseSuccess = Envelope<GrantList, 200>;
-export type grantSharedTransactionResponseSuccess = Envelope<GrantOutput, 200>;
-export type revokeSharedTransactionResponseSuccess = Envelope<
-	RevokedGrant,
-	200
->;
-export type excludeSharedTransactionResponseSuccess = Envelope<
-	ExclusionOutput,
-	200
->;
-export type removeSharedExclusionResponseSuccess = Envelope<
-	RemovedExclusion,
-	200
->;
-export type listInboxResponseSuccess = Envelope<InboxList, 200>;
-export type acceptInboxShareResponseSuccess = Envelope<InboxItemOutput, 200>;
-export type declineInboxShareResponseSuccess = Envelope<InboxItemOutput, 200>;
-export type dismissInboxShareResponseSuccess = Envelope<InboxItemOutput, 200>;
-export type markInboxShareReadResponseSuccess = Envelope<InboxItemOutput, 200>;
-export type deviceStartResponseSuccess = Envelope<DeviceStart, 200>;
-export type devicePollResponseSuccess = Envelope<DeviceTokens, 200>;
-export type deviceRefreshResponseSuccess = Envelope<DeviceTokens, 200>;
 export type listPaymentTermsResponseSuccess = Envelope<PaymentTermsList, 200>;
 export type createAccountResponseSuccess = Envelope<WriteResultAccount, 200>;
 export type listAccountBalancesResponseSuccess = Envelope<
@@ -760,8 +587,6 @@ export type confirmTransferPairResponseSuccess = Envelope<
 	ConfirmTransferPairResponse,
 	200
 >;
-export type getBusinessLogoResponse = Envelope<void, 302 | 404>;
-export type getBusinessLogoVersionResponseSuccess = Envelope<Blob, 200>;
 export type changeAccountPasswordResponseSuccess = Envelope<
 	AccountPasswordChanged,
 	200
@@ -800,10 +625,6 @@ export type updateEvaluationResponseSuccess = Envelope<
 	WriteResultEvaluationUpdate,
 	200
 >;
-export type getFinancialModelResponseSuccess = Envelope<
-	FinancialModelResponse,
-	200
->;
 export type buildFlowGraphResponseSuccess = Envelope<FlowsOutputBody, 200>;
 export type listIntegrationsResponseSuccess = Envelope<
 	IntegrationListOutputBody,
@@ -813,7 +634,6 @@ export type getGmailAuthUrlResponseSuccess = Envelope<
 	GmailAuthURLOutputBody,
 	200
 >;
-export type gmailOauthCallbackResponse = Envelope<void, 302>;
 export type disconnectGmailCredentialResponseSuccess = Envelope<
 	GmailCredentialBody,
 	200
@@ -1128,18 +948,6 @@ export const confirmTransferPair = (
 		args: [id],
 		body: JSON.stringify(confirmTransferPairRequest),
 	});
-export const getBusinessLogo = (key: string, options?: Options) =>
-	request<getBusinessLogoResponse>("getBusinessLogo", options, { args: [key] });
-export const getBusinessLogoVersion = (
-	key: string,
-	version: string,
-	options?: Options,
-) =>
-	request<getBusinessLogoVersionResponseSuccess>(
-		"getBusinessLogoVersion",
-		options,
-		{ args: [key, version] },
-	);
 export const changeAccountPassword = (
 	accountPasswordChange: NonReadonly<AccountPasswordChange>,
 	options?: Options,
@@ -1227,8 +1035,6 @@ export const updateEvaluation = (
 		args: [instanceId],
 		body: JSON.stringify(evaluationUpdate),
 	});
-export const getFinancialModel = (options?: Options) =>
-	request<getFinancialModelResponseSuccess>("getFinancialModel", options);
 export const buildFlowGraph = (
 	projectionRequestBody: NonReadonly<ProjectionRequestBody>,
 	options?: Options,
@@ -1240,13 +1046,6 @@ export const listIntegrations = (options?: Options) =>
 	request<listIntegrationsResponseSuccess>("listIntegrations", options);
 export const getGmailAuthUrl = (options?: Options) =>
 	request<getGmailAuthUrlResponseSuccess>("getGmailAuthUrl", options);
-export const gmailOauthCallback = (
-	params?: GmailOauthCallbackParams,
-	options?: Options,
-) =>
-	request<gmailOauthCallbackResponse>("gmailOauthCallback", options, {
-		params,
-	});
 export const disconnectGmailCredential = (options?: Options) =>
 	request<disconnectGmailCredentialResponseSuccess>(
 		"disconnectGmailCredential",
@@ -1667,190 +1466,4 @@ export const listTransferLinks = (options?: Options) =>
 export const removeTransferLink = (transactionId: string, options?: Options) =>
 	request<removeTransferLinkResponseSuccess>("removeTransferLink", options, {
 		args: [transactionId],
-	});
-
-export const listGroups = (options?: Options) =>
-	request<listGroupsResponseSuccess>("listGroups", options);
-export const createGroup = (
-	createGroup: NonReadonly<CreateGroup>,
-	options?: Options,
-) =>
-	request<createGroupResponseSuccess>("createGroup", options, {
-		body: JSON.stringify(createGroup),
-	});
-export const getGroup = (groupId: string, options?: Options) =>
-	request<getGroupResponseSuccess>("getGroup", options, { args: [groupId] });
-export const updateGroup = (
-	groupId: string,
-	updateGroup: NonReadonly<UpdateGroup>,
-	options?: Options,
-) =>
-	request<updateGroupResponseSuccess>("updateGroup", options, {
-		args: [groupId],
-		body: JSON.stringify(updateGroup),
-	});
-export const deleteGroup = (groupId: string, options?: Options) =>
-	request<deleteGroupResponseSuccess>("deleteGroup", options, {
-		args: [groupId],
-	});
-export const leaveGroup = (groupId: string, options?: Options) =>
-	request<leaveGroupResponseSuccess>("leaveGroup", options, {
-		args: [groupId],
-	});
-export const listInvites = (groupId: string, options?: Options) =>
-	request<listInvitesResponseSuccess>("listInvites", options, {
-		args: [groupId],
-	});
-export const createInvite = (
-	groupId: string,
-	createInvite: NonReadonly<CreateInvite>,
-	options?: Options,
-) =>
-	request<createInviteResponseSuccess>("createInvite", options, {
-		args: [groupId],
-		body: JSON.stringify(createInvite),
-	});
-export const revokeInvite = (
-	groupId: string,
-	inviteId: string,
-	options?: Options,
-) =>
-	request<revokeInviteResponseSuccess>("revokeInvite", options, {
-		args: [groupId, inviteId],
-	});
-export const listMembers = (groupId: string, options?: Options) =>
-	request<listMembersResponseSuccess>("listMembers", options, {
-		args: [groupId],
-	});
-export const updateMemberRole = (
-	groupId: string,
-	accountId: string,
-	updateMemberRole: NonReadonly<UpdateMemberRole>,
-	options?: Options,
-) =>
-	request<updateMemberRoleResponseSuccess>("updateMemberRole", options, {
-		args: [groupId, accountId],
-		body: JSON.stringify(updateMemberRole),
-	});
-export const removeMember = (
-	groupId: string,
-	accountId: string,
-	options?: Options,
-) =>
-	request<removeMemberResponseSuccess>("removeMember", options, {
-		args: [groupId, accountId],
-	});
-export const acceptInvite = (
-	acceptInvite: NonReadonly<AcceptInvite>,
-	options?: Options,
-) =>
-	request<acceptInviteResponseSuccess>("acceptInvite", options, {
-		body: JSON.stringify(acceptInvite),
-	});
-export const getSharingPolicy = (groupId: string, options?: Options) =>
-	request<getSharingPolicyResponseSuccess>("getSharingPolicy", options, {
-		args: [groupId],
-	});
-export const setSharingPolicy = (
-	groupId: string,
-	policyInput: NonReadonly<PolicyInput>,
-	options?: Options,
-) =>
-	request<setSharingPolicyResponseSuccess>("setSharingPolicy", options, {
-		args: [groupId],
-		body: JSON.stringify(policyInput),
-	});
-export const previewSharingPolicy = (
-	groupId: string,
-	previewInput: NonReadonly<PreviewInput>,
-	options?: Options,
-) =>
-	request<previewSharingPolicyResponseSuccess>(
-		"previewSharingPolicy",
-		options,
-		{ args: [groupId], body: JSON.stringify(previewInput) },
-	);
-export const listSharingGrants = (options?: Options) =>
-	request<listSharingGrantsResponseSuccess>("listSharingGrants", options);
-export const grantSharedTransaction = (
-	grantRequest: NonReadonly<GrantRequest>,
-	options?: Options,
-) =>
-	request<grantSharedTransactionResponseSuccess>(
-		"grantSharedTransaction",
-		options,
-		{ body: JSON.stringify(grantRequest) },
-	);
-export const revokeSharedTransaction = (
-	grantRequest: NonReadonly<GrantRequest>,
-	options?: Options,
-) =>
-	request<revokeSharedTransactionResponseSuccess>(
-		"revokeSharedTransaction",
-		options,
-		{ body: JSON.stringify(grantRequest) },
-	);
-export const excludeSharedTransaction = (
-	grantRequest: NonReadonly<GrantRequest>,
-	options?: Options,
-) =>
-	request<excludeSharedTransactionResponseSuccess>(
-		"excludeSharedTransaction",
-		options,
-		{ body: JSON.stringify(grantRequest) },
-	);
-export const removeSharedExclusion = (
-	grantRequest: NonReadonly<GrantRequest>,
-	options?: Options,
-) =>
-	request<removeSharedExclusionResponseSuccess>(
-		"removeSharedExclusion",
-		options,
-		{ body: JSON.stringify(grantRequest) },
-	);
-export const listInbox = (options?: Options) =>
-	request<listInboxResponseSuccess>("listInbox", options);
-export const acceptInboxShare = (
-	inboxMutation: NonReadonly<InboxMutation>,
-	options?: Options,
-) =>
-	request<acceptInboxShareResponseSuccess>("acceptInboxShare", options, {
-		body: JSON.stringify(inboxMutation),
-	});
-export const declineInboxShare = (
-	inboxMutation: NonReadonly<InboxMutation>,
-	options?: Options,
-) =>
-	request<declineInboxShareResponseSuccess>("declineInboxShare", options, {
-		body: JSON.stringify(inboxMutation),
-	});
-export const dismissInboxShare = (
-	inboxMutation: NonReadonly<InboxMutation>,
-	options?: Options,
-) =>
-	request<dismissInboxShareResponseSuccess>("dismissInboxShare", options, {
-		body: JSON.stringify(inboxMutation),
-	});
-export const markInboxShareRead = (
-	inboxMutation: NonReadonly<InboxMutation>,
-	options?: Options,
-) =>
-	request<markInboxShareReadResponseSuccess>("markInboxShareRead", options, {
-		body: JSON.stringify(inboxMutation),
-	});
-export const deviceStart = (options?: Options) =>
-	request<deviceStartResponseSuccess>("deviceStart", options);
-export const devicePoll = (
-	devicePoll: NonReadonly<DevicePoll>,
-	options?: Options,
-) =>
-	request<devicePollResponseSuccess>("devicePoll", options, {
-		body: JSON.stringify(devicePoll),
-	});
-export const deviceRefresh = (
-	deviceRefresh: NonReadonly<DeviceRefresh>,
-	options?: Options,
-) =>
-	request<deviceRefreshResponseSuccess>("deviceRefresh", options, {
-		body: JSON.stringify(deviceRefresh),
 	});

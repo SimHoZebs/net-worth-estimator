@@ -91,7 +91,6 @@ function emptySearch(): WorkspaceSearch {
 		tab: undefined,
 		editTransaction: undefined,
 		returnEvidence: undefined,
-		returnId: undefined,
 		gmail: undefined,
 	};
 }

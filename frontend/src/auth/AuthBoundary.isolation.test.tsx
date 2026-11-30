@@ -18,7 +18,7 @@ import { getUserScope, suspendUserScope } from "@/auth/resourceScope.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import { ok } from "@/mocks/fetch.ts";
 import { SessionContext } from "@/auth/sessionContext.ts";
-import { clearPersistedMemory } from "@/state/persisted.ts";
+import { clearThemeMemory } from "@/state/persisted.ts";
 import {
 	defaultSafeSpendingSettings,
 	useSafeSpendingSettings,
@@ -139,7 +139,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	settingsByResource.clear();
 	suspendUserScope();
-	clearPersistedMemory();
+	clearThemeMemory();
 	published = [];
 	vi.spyOn(toast, "add").mockImplementation((options) => {
 		published.push(options);
@@ -150,7 +150,7 @@ afterEach(() => {
 	cleanup();
 	delete window.__WAYPOINT_CONFIG__;
 	resetServerQueryCache();
-	clearPersistedMemory();
+	clearThemeMemory();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });

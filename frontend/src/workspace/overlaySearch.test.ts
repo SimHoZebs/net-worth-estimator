@@ -18,7 +18,6 @@ const empty: WorkspaceSearch = {
 	tab: undefined,
 	editTransaction: undefined,
 	returnEvidence: undefined,
-	returnId: undefined,
 	gmail: undefined,
 };
 
@@ -53,23 +52,9 @@ describe("validateWorkspaceSearch", () => {
 			id: "new",
 			returnEvidence: "position",
 		});
-		for (const search of [
-			{ returnEvidence: "position" },
-			{
-				editor: "account",
-				id: "new",
-				returnEvidence: "position",
-				returnId: "checking",
-			},
-			{ editor: "account", id: "new", returnId: "checking" },
-			{
-				editor: "account",
-				id: "new",
-				returnEvidence: "shortfall",
-				returnId: "checking",
-			},
-		])
-			expect(validateWorkspaceSearch(search)).toEqual(empty);
+		expect(validateWorkspaceSearch({ returnEvidence: "position" })).toEqual(
+			empty,
+		);
 	});
 	test("empty search validates to no overlay", () => {
 		expect(validateWorkspaceSearch({})).toEqual(empty);

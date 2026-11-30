@@ -54,8 +54,6 @@ import type {
 	Item1 as GeneratedTransactionAccountDelta,
 	ModelValidationIssue as GeneratedModelValidationIssue,
 	PaymentTerms as GeneratedPaymentTerms,
-	PinnedEvaluationsInputBody as GeneratedPinnedEvaluationsInputBody,
-	PinnedEvaluationsOutputBody as GeneratedPinnedEvaluationsOutputBody,
 	PlannedPurchase as GeneratedPlannedPurchase,
 	PositionRequestBody as GeneratedPositionRequestBody,
 	ProjectionAccountSummary as GeneratedProjectionAccountSummary,
@@ -71,13 +69,10 @@ import type {
 	RecurrenceMonthlyMode as GeneratedRecurrenceMonthlyMode,
 	RecurrenceUnit as GeneratedRecurrenceUnit,
 	SafeSpendingBody as GeneratedSafeSpendingBody,
-	SafeSpendingOutputBody as GeneratedSafeSpendingOutputBody,
 	SafeSpendingSettings as GeneratedSafeSpendingSettings,
 	Schedule as GeneratedSchedule,
 	StatusOutputBody as GeneratedStatusOutputBody,
 	StochasticConfig as GeneratedStochasticConfig,
-	SyncCredentialBody as GeneratedSyncCredentialBody,
-	SyncCredentialInputBody as GeneratedSyncCredentialInputBody,
 	SyncError as GeneratedSyncError,
 	Transaction as GeneratedTransaction,
 	TransactionAmountResolution as GeneratedTransactionAmountResolution,
@@ -92,14 +87,12 @@ import type {
 // Client-owned value types.
 
 export type IsoDate = string;
-export type IsoDateTime = string;
 
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonObject | JsonValue[];
 export interface JsonObject {
 	[key: string]: JsonValue;
 }
-export type JsonRecord = Record<string, JsonValue>;
 
 export interface HumaLink {
 	href: string;
@@ -156,38 +149,7 @@ export type TransactionAmountResolution = Omit<
 	inputs?: Record<string, AmountInputBinding> | null;
 };
 
-export type ExpressionTransactionAmountResolution = Omit<
-	TransactionAmountResolution,
-	"config" | "resolver"
-> & {
-	resolver: "expression";
-	config: ExpressionAmountConfig;
-};
-
-export type OtherTransactionAmountResolution = Omit<
-	TransactionAmountResolution,
-	"resolver"
-> & {
-	resolver: string;
-};
-
 export type AmountFieldSpec = GeneratedAmountFieldSpec;
-
-export type AmountResolverSpec = Omit<
-	import("./generated/model/index.ts").AmountResolverInfo,
-	"description" | "configFields"
-> & {
-	description?: string;
-	configFields?: AmountFieldSpec[];
-};
-
-export type AmountProviderSpec = Omit<
-	import("./generated/model/index.ts").AmountProviderInfo,
-	"description" | "argFields"
-> & {
-	description?: string;
-	argFields?: AmountFieldSpec[];
-};
 
 /** Client-owned template copy; the server exposes wiring, not display words. */
 export interface AmountTemplate {
@@ -263,15 +225,8 @@ export type EvaluationInstance<
 	TConfig extends EvaluationConfig = EvaluationConfig,
 > = Omit<GeneratedEvaluationInstance, "config"> & { config: TConfig };
 
-export type AccountBalanceEvaluation = EvaluationInstance<AccountBalanceConfig>;
 export type FinancialIndependenceEvaluation =
 	EvaluationInstance<FinancialIndependenceConfig>;
-export type NetWorthThresholdEvaluation =
-	EvaluationInstance<NetWorthThresholdConfig>;
-export type TransactionFulfillmentEvaluation =
-	EvaluationInstance<TransactionFulfillmentConfig>;
-export type CycleFulfillmentEvaluation =
-	EvaluationInstance<CycleFulfillmentConfig>;
 
 type EvaluationInstanceTables = {
 	financialIndependence: EvaluationInstance[];
@@ -416,9 +371,7 @@ export type DeterministicProjectionRequest = Omit<
 
 export type DeterministicProjectionResponse = GeneratedDeterministicOutputBody;
 
-export type ProjectionRequest = DeterministicProjectionRequest;
 export type ProjectionRequestBody = DeterministicProjectionRequest;
-export type ProjectionResponse = DeterministicProjectionResponse;
 
 // SSE payloads and stochastic inputs are client-owned: the stream is untyped
 // text and the generated client only declares the request and the base config.
@@ -467,15 +420,8 @@ export interface StochasticProjectionResponse {
 	error?: string;
 }
 
-export type StochasticResponse = StochasticProjectionResponse;
-
 export type ServerStatus = GeneratedStatusOutputBody;
-export type StatusResponse = ServerStatus;
 export type SyncError = GeneratedSyncError;
-export type SyncCredentialStatus = GeneratedSyncCredentialBody;
-export type SyncCredentialConnectRequest = GeneratedSyncCredentialInputBody;
-export type PinnedEvaluationsResponse = GeneratedPinnedEvaluationsOutputBody;
-export type PinnedEvaluationsRequest = GeneratedPinnedEvaluationsInputBody;
 
 export type FinancialModelResponse = Omit<
 	GeneratedFinancialModelResponse,
@@ -485,7 +431,6 @@ export type FinancialModelResponse = Omit<
 	issues: ModelValidationIssue[];
 	receiptLinks?: Record<string, string[]>;
 };
-export type ModelResponse = FinancialModelResponse;
 
 export interface ProgressSSEData {
 	progress: StochasticProgress;
@@ -500,12 +445,6 @@ export interface ResultSSEData {
 export interface ErrorSSEData {
 	error: string;
 }
-export type StochasticSSEData =
-	| ProgressSSEData
-	| PartialSSEData
-	| ResultSSEData
-	| ErrorSSEData;
-
 export type SafeSpendingSettings = Omit<
 	GeneratedSafeSpendingSettings,
 	"cycleStartDay" | "paydayDay" | "savingsTarget" | "incomeScheduleIds"
@@ -516,11 +455,6 @@ export type SafeSpendingSettings = Omit<
 	/** Explicit recurrence rule sources. Empty means no automatic income. */
 	incomeScheduleIds: string[];
 };
-
-export type SafeSpendingSettingsResponse = Omit<
-	GeneratedSafeSpendingOutputBody,
-	"settings"
-> & { settings: SafeSpendingSettings | null };
 
 // Typed adapters from the client view to the generated wire shapes. They are
 // the only bridge between the two trees: every field is copied explicitly so

@@ -1,5 +1,5 @@
 import type { EvidenceTarget } from "../components/EvidenceDialog.tsx";
-import type { EditorTarget } from "../components/WorkspaceEditor.tsx";
+import type { EditorTarget } from "../domain/accountEdits.ts";
 import type { SafeSpendingDetailTab } from "../pages/outlook/safe-spending/safeSpendingDetailModel.ts";
 import { useRouterState } from "@tanstack/react-router";
 import {

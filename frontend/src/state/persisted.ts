@@ -1,57 +1,44 @@
-import type { StateStorage } from "zustand/middleware";
-
 export const THEME_STORAGE_KEY = "waypoint-theme";
 
-const memory = new Map<string, string>();
+let memory: string | null = null;
 
-function hasBrowserStorage(): boolean {
+function browserStorage(): Storage | null {
 	try {
-		return (
-			typeof window !== "undefined" &&
-			typeof window.localStorage !== "undefined" &&
-			window.localStorage !== null
-		);
+		if (typeof window === "undefined") return null;
+		return window.localStorage ?? null;
 	} catch {
-		return false;
+		return null;
 	}
 }
 
-/**
- * Single localStorage entry point for lightweight UI prefs.
- * Falls back to process memory when browser storage is unavailable
- * (SSR, private mode, tests without a stub) so stores stay usable.
- */
-export const appLocalStorage: StateStorage = {
-	getItem: (name) => {
+/** Read the theme preference, falling back to memory when storage is blocked. */
+export function readThemeStorage(): string | null {
+	const storage = browserStorage();
+	if (storage) {
 		try {
-			if (hasBrowserStorage()) return window.localStorage.getItem(name);
+			return storage.getItem(THEME_STORAGE_KEY);
 		} catch {
 			// Fall through to memory.
 		}
-		return memory.get(name) ?? null;
-	},
-	setItem: (name, value) => {
+	}
+	return memory;
+}
+
+/** Persist the theme preference, keeping a memory copy when storage is blocked. */
+export function writeThemeStorage(value: string): void {
+	const storage = browserStorage();
+	if (storage) {
 		try {
-			if (hasBrowserStorage()) {
-				window.localStorage.setItem(name, value);
-				return;
-			}
+			storage.setItem(THEME_STORAGE_KEY, value);
+			return;
 		} catch {
-			// Storage full or blocked: keep memory copy only.
+			// Storage full or blocked: keep the memory copy only.
 		}
-		memory.set(name, value);
-	},
-	removeItem: (name) => {
-		try {
-			if (hasBrowserStorage()) window.localStorage.removeItem(name);
-		} catch {
-			// Ignore removal failures.
-		}
-		memory.delete(name);
-	},
-};
+	}
+	memory = value;
+}
 
 /** Test hook: clears the memory fallback between cases. */
-export function clearPersistedMemory(): void {
-	memory.clear();
+export function clearThemeMemory(): void {
+	memory = null;
 }
