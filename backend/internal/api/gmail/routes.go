@@ -185,7 +185,7 @@ type gmailScanOutput struct {
 	Body gmailservice.ScanSummary
 }
 
-// scan runs receipt discovery with the INT-02 token and cursor: the
+// scan runs receipt discovery with the Gmail token and cursor: the
 // service refreshes the access token server-side, lists the initial or
 // incremental window, triages each unseen message, and advances the
 // history cursor. Per-message failures are isolated in the summary;

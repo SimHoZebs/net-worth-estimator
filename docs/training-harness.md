@@ -13,7 +13,7 @@ gitignored; production wiring is untouched.
 | --- | --- | --- |
 | Go backend detection | Kinds, grouping, recurrence, signals, classifications; emits judgment inputs | `backend/` |
 | Python River service (`ml/`) | Assessments behind the opaque revision protocol (`PaymentModelStore.state`/`evaluate`/`observe` only) | `ml/model.py`, `ml/server.py` |
-| Training harness | Turns backend behavior into ordered training and measurement events; scores lift, drift response, and per-event latency | `backend/cmd/testing/evalharness/main.go` plus `ml/eval/` |
+| Training harness | Turns backend behavior into ordered training and measurement events; scores lift, learning trajectories, and per-event latency | `backend/cmd/testing/evalharness/main.go` plus `ml/eval/` |
 
 ## Halves
 
@@ -33,7 +33,7 @@ focused siblings:
 | `datasets.py` | Dataset constants, downloaders, loaders, sampling, alias derivation, and the locked label-to-category mapping tables |
 | `events.py` | Go invocation, plus findings/request shaping helpers |
 | `scoring.py` | Deterministic scoring, category scoring, alias hit rate, signal support, accuracy helpers |
-| `training.py` | `LearnerRun`, ordering, run arms, shift probe, seed recipe |
+| `training.py` | `LearnerRun`, ordering, run arms, batch probes, seed recipe |
 
 `seed_export.py` sits alongside: standalone seed export and verification
 (`export`/`verify` subcommands), reused by the seed recipe.
@@ -78,9 +78,8 @@ Per-source reports land under `ml/eval/.cache/report{suffix}.json` with a
 stdout summary: `deterministic` and `category_deterministic` (pair-counted
 precision/recall/F1 plus strict exact-set accuracy), `signal_support`
 (backed vs hint-only requests), `strength` (strong vs moderate findings),
-`learner` and `category_learner` (pre/post accuracy, lift, ADWIN
-trips/warnings, per-event train/eval latency, peak RSS), and
-`shift_probe` (synthetic flipped-label drift response).
+`learner` and `category_learner` (pre/post accuracy, lift, batch-probe
+trajectory, per-event train/eval latency, peak RSS).
 
 Train and seed exports use the
 [canonical seed procedure](../ml/eval/README.md#regenerate-the-canonical-seed).
@@ -90,13 +89,12 @@ then requires a separate deliberate copy to the versioned seed.
 The canonical recipe trains every source's interleaved payment baseline
 order in sequence (mitul payments excluded: single occurrences carry no
 recurrence signal), then every source's interleaved category order
-(HF, then MoneyData, then mitul), in manual drift mode with
-dismiss-and-retry so one shift never wipes the seed. Export fails loudly
-unless every payment classifier kind and every mapped category kind clears
-its coverage minimum; a probe set verifies that a fresh load of the seed
-evaluates identically to the in-memory trained state. The canonical seed
-is versioned at `ml/seed.sqlite3`; its provenance is recorded in
-`docs/eval-datasets.md`, and the regeneration and copy procedure lives in
+(HF, then MoneyData, then mitul). Export fails loudly unless every payment
+classifier kind and every mapped category kind clears its coverage minimum;
+a probe set verifies that a fresh load of the seed evaluates identically to
+the in-memory trained state. The canonical seed is versioned at
+`ml/seed.sqlite3`; its provenance is recorded in `docs/eval-datasets.md`, and
+the regeneration and copy procedure lives in
 [the evaluation harness README](../ml/eval/README.md#regenerate-the-canonical-seed).
 Real-vs-synthesized accounting lives in `ml/eval/README.md`.
 

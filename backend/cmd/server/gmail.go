@@ -10,7 +10,7 @@ import (
 // client credentials leave the service unconfigured: consent endpoints
 // report 503 and the integrations list shows Gmail disconnected, so a
 // deployment without Google verification never starts a consent flow.
-// Production needs a verified OAuth client (INT-02 gates production on
+// Production needs a verified OAuth client (the Gmail connection gates production on
 // provider verification/privacy review, not on this change).
 func configureGmail() *gmail.Service {
 	return gmail.New(gmail.Config{

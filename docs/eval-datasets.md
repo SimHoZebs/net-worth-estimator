@@ -16,7 +16,7 @@ No raw rows live there.
 | Source | Rows | License / attribution | Use |
 | --- | --- | --- | --- |
 | `DoDataThings/us-bank-transaction-categories-v2` (Hugging Face) | 68,000 descriptions, 17 categories, 4,000 each | MIT | Descriptor breadth: US statement formats across our exact kinds (Rent, Utilities, Insurance, Income) plus true-negative categories |
-| Laramee MoneyData (`laramee26openBankTransactionData.xlsx`, Mendeley `dnxtg6n4rv`, mirror `kaggle.com/datasets/ank1r0/bank-transactions-dataset`) | 6,567 real transactions, one UK account | CC BY 4.0 — cite Firat et al., *MoneyVis: Open Bank Transaction Data and Beyond*, EuroVis Short Papers 2023 | Real timelines and amounts; UK direct-debit recurrence (water, broadband); UK descriptor generalization; year-over-year drift runs |
+| Laramee MoneyData (`laramee26openBankTransactionData.xlsx`, Mendeley `dnxtg6n4rv`, mirror `kaggle.com/datasets/ank1r0/bank-transactions-dataset`) | 6,567 real transactions, one UK account | CC BY 4.0 — cite Firat et al., *MoneyVis: Open Bank Transaction Data and Beyond*, EuroVis Short Papers 2023 | Real timelines and amounts; UK direct-debit recurrence (water, broadband); UK descriptor generalization; year-over-year recurrence |
 | `mitulshah/transaction-categorization` (Hugging Face, gated — local copy, never vendored) | 4,501,043 rows, 10 balanced categories (~450k each); eval sample 48,003 unique descriptions (4,000 per mapped key, TRANSFER_OUT 3) | Gated, license unconfirmed — eval-use only | Clean merchant-name descriptor breadth (no statement noise, no direction markers); per-key category coverage incl. HOME_IMPROVEMENT and GOVERNMENT_AND_NON_PROFIT |
 
 Ruled out, on record: IEEE-CIS (masked columns, fraud-only — no purpose
@@ -79,10 +79,7 @@ plus the 48,003-row mitul sample (55,425 stream-level events: 4,156
 payment-pattern plus 51,269 single-transaction category — 24,925 HF, 1,223
 MoneyData, 25,121 mitul), interleaved per source with payment orders first
 (mitul excluded: single occurrences carry no recurrence signal) then
-category orders HF, MoneyData, mitul, in manual drift mode with
-dismiss-and-retry (17 detections, all dismissed with weights kept and the
-detector restarted; three twice-tripping batches were halved and retrained
-in halves, no event skipped). Coverage gate enforced at export: every
+category orders HF, MoneyData, mitul. Coverage gate enforced at export: every
 payment classifier kind and every mapped category kind ≥ 50 examples
 (payment actual: income 2,924, rent 208, utility 551, auto-insurance 473;
 category actual: INCOME 1,519, TRANSFER_IN 1,502, TRANSFER_OUT 3,603,
@@ -125,19 +122,18 @@ a learner trained on HF-only baseline findings scores 10/11 on
 MoneyData agreeing probes (utility 7/7 including UK merchants, income
 3/3; the single miss is the lone rent row, which carries no rent
 signal in any dialect — a documented descriptor gap, not a model
-failure). An ADWIN trip fired mid-training without collapsing the
-transfer.
+failure).
 
 ## Boot behavior (`deploy/northflank/runtime.py`)
 
 Seed wiring is live: at boot the runtime installs the baked seed over a
 missing or unlearned live database, keeps a database that recorded
-feedback or holds a pending drift review, and fails loud on corruption.
+feedback, and fails loud on corruption.
 
 The ML service starts before the Go server. When `ML_SEED_PATH` points at
 the baked seed, it is installed as `ML_MODEL_PATH` only if the live
-database is missing or shows zero learning (empty `events` table, no
-pending drift review). A database that recorded feedback is never
-overwritten; a corrupt one fails loud for the operator. `ML_SEED_DISABLE=1`
-skips seeding. The Northflank image sets `ML_SEED_PATH=/app/ml/seed.sqlite3`;
-the default Go-only image has no learner and is unaffected.
+database is missing or shows zero learning (empty `events` table). A
+database that recorded feedback is never overwritten; a corrupt one fails
+loud for the operator. `ML_SEED_DISABLE=1` skips seeding. The Northflank
+image sets `ML_SEED_PATH=/app/ml/seed.sqlite3`; the default Go-only image
+has no learner and is unaffected.

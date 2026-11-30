@@ -250,7 +250,7 @@ The kill switch rejects writes with 403 without a separate endpoint list. The pr
 
 - canonical model load (writes go through row create/update/delete/move);
 - row writes with server-generated UUIDv7 IDs and a shared cross-table ID registry;
-- projection state, slices, rows, generated facts, statistics, and evaluation outputs;
+- projection state, assembled results, projected events, statistics, and evaluation outputs;
 - bridge-to-model account links;
 - model replacement import;
 - transactional SimpleFIN application with provisioning;
@@ -311,7 +311,7 @@ The authenticated user router initializes a blank private workspace on first aut
 
 ### Row writes and ownership
 
-Each row write validates the resulting state at its finance or evaluation boundary, then inserts, replaces, deletes, or reorders one row. There is no whole-model replace at runtime; `replaceModel` survives only as the model replacement path used by fixture packs and tests. Creates use the new row's instant and checkpoints use their instant; updates, deletes, moves, schedule starts and endings, claims, accounts, and payment terms dirty from projection start with no preceding read, so an early date is never missed. Evaluation writes, pins, presets, links, and safe-spending settings do not dirty. Generated `projected` rows carry a slice id and never appear in model, sync, or analysis reads; every one of those reads filters them by null slice.
+Each row write validates the resulting state at its finance or evaluation boundary, then inserts, replaces, deletes, or reorders one row. There is no whole-model replace at runtime; `replaceModel` survives only as the model replacement path used by fixture packs and tests. Creates, checkpoints, updates, deletes, moves, schedule starts and endings, claims, accounts, and payment terms set the coarse projection dirty flag and bump its revision; there is no dirty date and no preceding read. Evaluation writes, pins, presets, links, and safe-spending settings do not dirty. Projected events live in `projection_events` and do not appear in model, sync, or analysis reads.
 
 1. Creates claim the row ID in `entity_ids` (server-generated UUIDv7 when omitted); duplicates return 409.
 2. Updates replace one owner row by ID; deletes remove it; moves rewrite positions.
@@ -332,16 +332,20 @@ lives in `transaction_sync_keys`, separate from local transaction IDs (see
 
 ### Result durability
 
-Slices, generated rows, statistics, and evaluation outputs persist in
-`projection_states`, `projection_slices`, `projection_rows`,
+The canonical projection state, assembled deterministic payload, projected
+events, Monte Carlo statistics, and evaluation outputs persist in
+`projection_states`, `projection_results`, `projection_events`,
 `monte_carlo_statistics`, and `evaluation_outputs` (see
 `backend/internal/types/projection_unified.go` and
-`backend/internal/store/adapters/sqlite/schema.go`). Canonical edits are
-durable only when the SQLite file is durable. A container or service without
-persistent storage for its database loses canonical edits on replacement.
-The `Projection-Source` header stays `computed` or `shared`; it does not
-carry a stored marker. See [unified projection](docs/unified-projection.md)
-for slice lifecycle, revision validity, and canonical bypass rules.
+`backend/internal/store/adapters/sqlite/schema.go`). Any authoritative write
+sets a coarse dirty flag and bumps the revision; the next canonical request
+recomputes the full window and publishes the result atomically. There are no
+yearly slices or suffix rebuilds. Canonical edits are durable only when the
+SQLite file is durable. A container or service without persistent storage for
+its database loses canonical edits on replacement. The `Projection-Source`
+header stays `computed` or `shared`; it does not carry a stored marker. See
+[unified projection](docs/unified-projection.md) for revision validity and
+canonical bypass rules.
 
 ### Social operations
 
@@ -380,14 +384,18 @@ ordering at the store boundary.
 
 ## 4. Result Identity
 
-Slices, generated rows, statistics, and evaluation outputs persist and are
-assembled when the stored state is clean and the request matches the built
-state (run count, frozen seed, evaluation tables). Every cache-miss canonical
-build computes the full window, persists the invalid suffix, and assembles
-from stored rows; non-canonical inputs bypass stored rows and compute
-directly. Repeat identical inputs produce identical outputs because the
-kernels are deterministic for a fixed seed. The `Projection-Source` header
-stays `computed` or `shared` and does not carry a stored marker. See
+The assembled deterministic result and projected events persist keyed by
+state and revision. Statistics are keyed by state, account, and date;
+evaluation outputs are keyed by state, kind, and instance and carry the built
+revision as metadata. Stored results are served when
+the stored state is clean, the published revision matches, and the request's
+run count, frozen seed, and evaluation tables match the built state. Every
+cache-miss canonical build computes the full window and publishes the result
+atomically; non-canonical inputs bypass stored rows and compute directly.
+There are no yearly slices, suffix rebuilds, or prefix adoption. Repeat
+identical inputs produce identical outputs because the kernels are
+deterministic for a fixed seed. The `Projection-Source` header stays
+`computed` or `shared` and does not carry a stored marker. See
 [unified projection](docs/unified-projection.md).
 
 Consequences:

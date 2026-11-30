@@ -1,4 +1,4 @@
-// Package gmail owns the Gmail read-only OAuth connection (INT-02):
+// Package gmail owns the Gmail read-only OAuth connection:
 // explicit scoped consent, server-side token storage and refresh, a
 // configurable initial lookback (default 90 days), and the incremental
 // scan cursor. It never fetches message bodies: receipt discovery runs in
@@ -247,7 +247,7 @@ func (s *Service) Callback(ctx context.Context, st CredentialStore, code, state 
 }
 
 // profileEmail resolves the consented account for display. The address is
-// the only message-adjacent value INT-02 keeps; bodies and metadata stay
+// the only message-adjacent value the connection keeps; bodies and metadata stay
 // unfetched until INT-03 scans with a short-lived access token.
 func (s *Service) profileEmail(ctx context.Context, accessToken string) (string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://www.googleapis.com/gmail/v1/users/me/profile", nil)

@@ -22,14 +22,8 @@ const themeSvg = (text: string) =>
 const svg = (name: string) => themeSvg(readFileSync(join(dir, `${name}.svg`), "utf8").trim());
 
 const sections: Array<{ id: string; title: string; blurb: string }> = [
-  { id: "architecture-overview", title: "1. Architecture overview", blurb: "The six blocks end to end: ingestion, unified model including generated projection rows and evaluation outputs, shared pipeline, incremental cache control, evaluation plugins, unified read API." },
-  { id: "data-ingestion", title: "2. Data ingestion", blurb: "Providers supply transactions through the ingest orchestrator plus adapters. Manual entry writes directly." },
-  { id: "unified-data-model", title: "3. Unified data model", blurb: "User-scoped accounts and financial facts plus projection outputs. Current recurrence columns replace the retired frequency; Monte Carlo retains only the live P10-P90 bands and evaluation outputs carry verbatim JSON." },
-  { id: "recurrence-workflow", title: "4. Recurrence workflow", blurb: "Rules classify as deterministic or stochastic, run through the baseline engine or the Monte Carlo runner, and land in the unified reader." },
-  { id: "incremental-slices", title: "5. Incremental slices", blurb: "One projection state owns yearly slices, projection rows, Monte Carlo statistics, and one evaluation_outputs table. Generated transactions carry a slice id; no generated checkpoints persist." },
-  { id: "slice-lifecycle", title: "6. Slice lifecycle", blurb: "Writes mark a single dirty date. The first invalid slice starts the suffix rebuild; the prefix is adopted and the revision publishes." },
-  { id: "evaluation-plugins", title: "7. Evaluation plugins", blurb: "The reader answers from stored rows. The simulator runs branch evaluations, including isolated what-if inputs." },
-  { id: "unified-read-api", title: "8. Unified read API", blurb: "Canonical requests assemble from slices. Anything else computes directly through the existing kernels." },
+  { id: "recurrence-workflow", title: "1. Recurrence workflow", blurb: "Rules classify as deterministic or stochastic, run through the baseline engine or the Monte Carlo runner, and land in the unified reader." },
+  { id: "evaluation-plugins", title: "2. Evaluation plugins", blurb: "The reader answers from the flat projection cache plus live history. The simulator runs branch evaluations, including isolated what-if inputs." },
 ];
 
 const nav = sections.map((s) => `<a href="#${s.id}">${s.title}</a>`).join("\n      ");

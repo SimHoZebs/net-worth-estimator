@@ -104,7 +104,7 @@ func (c SyncCredential) Configured() bool { return c.AccessURL != "" }
 // GmailCredential is the stored per-user Gmail OAuth state. RefreshToken
 // and AccessToken are secrets: they live only in this row and must never
 // leave the server in API payloads or logs. Message contents are never
-// stored here (INT-02 keeps connection state only); INT-03 scans through
+// stored here (the Gmail connection keeps state only); receipt scanning reads through
 // short-lived access tokens without persisting message bodies.
 type GmailCredential struct {
 	RefreshToken string `json:"-"`

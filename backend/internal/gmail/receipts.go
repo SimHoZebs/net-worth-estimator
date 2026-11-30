@@ -4,7 +4,7 @@
 // recognize evidence shapes, never identities, and their confidence is
 // qualitative, not a calibrated probability. No accuracy guarantee exists.
 //
-// The scanner consumes the INT-02 connection pieces: ValidToken supplies
+// The scanner consumes the Gmail connection pieces: ValidToken supplies
 // the short-lived access token, Window/SWindowFor supply the initial or
 // incremental scan range, and SetGmailScanCursor advances the history
 // cursor after a completed scan. Scanning writes only email-receipt

@@ -215,7 +215,7 @@ browser tests. The normal backend and frontend completion gates still apply.
 
 Image attachments above stay manual. Gmail receipt discovery (INT-03)
 scans the connected mailbox for purchase and refund receipts through the
-INT-02 token and history cursor; see the [technical contract](../TECHNICAL_OVERVIEW.md#gmail-receipt-discovery).
+Gmail token and history cursor; see the [technical contract](../TECHNICAL_OVERVIEW.md#gmail-receipt-discovery).
 Extracted rows live in `email_receipts`, keyed by Gmail message ID for
 repeat-scan dedupe, with `gmail-receipt-email/v1` provenance, confidence,
 and a user correction overlay that never rewrites the original
