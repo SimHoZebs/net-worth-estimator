@@ -1,6 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import { Wallet } from "lucide-react";
 import { ProjectionChart } from "../components/ProjectionChart.tsx";
-import { Button } from "@/components/ui/button.tsx";
+import { buttonVariants } from "@/components/ui/button.tsx";
 import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import {
 	Empty,
@@ -133,15 +134,9 @@ function OutlookContent() {
 				</EmptyHeader>
 				{!readOnly && (
 					<EmptyContent>
-						<Button
-							type="button"
-							variant="default"
-							onClick={() =>
-								overlays.openEditor({ kind: "account", item: null })
-							}
-						>
-							Add your first account
-						</Button>
+						<Link to="/sources" search={{}} className={buttonVariants()}>
+							Connect bank accounts
+						</Link>
 					</EmptyContent>
 				)}
 			</Empty>

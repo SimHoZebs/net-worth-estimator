@@ -71,7 +71,7 @@ async function expectEmptyTitle(title: Locator) {
 	expect(Number.parseFloat(style.letterSpacing)).toBeCloseTo(-0.35, 1);
 }
 
-test("outlook empty title keeps heading role with preset appearance", async ({
+test("outlook empty title keeps its role and links to bank sync", async ({
 	page,
 }) => {
 	await seedBlankModel();
@@ -79,4 +79,20 @@ test("outlook empty title keeps heading role with preset appearance", async ({
 	await expectEmptyTitle(
 		page.getByRole("heading", { name: "Your workspace is ready" }),
 	);
+	const connect = page.getByRole("link", {
+		name: "Connect bank accounts",
+		exact: true,
+	});
+	await expect(connect).toHaveAttribute("href", "/sources");
+	await expect(
+		page.getByRole("button", { name: "Add your first account" }),
+	).toHaveCount(0);
+	await connect.click();
+	await expect(page).toHaveURL(/\/sources$/);
+	await expect(
+		page.getByRole("tab", { name: "Bank sync", exact: true }),
+	).toHaveAttribute("aria-selected", "true");
+	await expect(
+		page.getByRole("heading", { name: "Connect bank accounts", exact: true }),
+	).toBeVisible();
 });

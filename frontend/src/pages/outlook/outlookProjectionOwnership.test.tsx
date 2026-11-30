@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import type { AnchorHTMLAttributes, PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { evaluationFixture, projectionFixture } from "@/mocks/projection.ts";
@@ -43,6 +44,26 @@ const state = vi.hoisted(() => ({
 	balanceRetries: 0,
 	retries: 0,
 	readOnly: false,
+	sourceSearch: null as unknown,
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({
+		to,
+		search,
+		children,
+		...props
+	}: PropsWithChildren<AnchorHTMLAttributes<HTMLAnchorElement>> & {
+		to: string;
+		search: unknown;
+	}) => {
+		state.sourceSearch = search;
+		return (
+			<a href={to} {...props}>
+				{children}
+			</a>
+		);
+	},
 }));
 
 vi.mock("@/state/useRemoteProjection.ts", async (importOriginal) => {
@@ -184,6 +205,7 @@ beforeEach(() => {
 	state.balanceRetries = 0;
 	state.retries = 0;
 	state.readOnly = false;
+	state.sourceSearch = null;
 });
 
 describe("Outlook projection ownership", () => {
@@ -214,11 +236,32 @@ describe("Outlook projection ownership", () => {
 		expect(screen.getByText("Net worth")).toBeTruthy();
 	});
 
-	it("does not mount a projection chain for an empty workspace", () => {
+	it("links an empty writable workspace to bank sync without a projection chain", () => {
 		state.accounts = [];
 		render(<Outlook />);
 
 		expect(screen.getByText("Your workspace is ready")).toBeTruthy();
+		const link = screen.getByRole("link", { name: "Connect bank accounts" });
+		expect(link.getAttribute("href")).toBe("/sources");
+		expect(state.sourceSearch).toEqual({});
+		expect(
+			screen.queryByRole("button", { name: "Add your first account" }),
+		).toBeNull();
+		expect(state.calls).toEqual([]);
+	});
+
+	it("keeps an empty read-only workspace free of connection actions", () => {
+		state.accounts = [];
+		state.readOnly = true;
+		render(<Outlook />);
+
+		expect(screen.getByText("Your workspace is ready")).toBeTruthy();
+		expect(
+			screen.queryByRole("link", { name: "Connect bank accounts" }),
+		).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Add your first account" }),
+		).toBeNull();
 		expect(state.calls).toEqual([]);
 	});
 

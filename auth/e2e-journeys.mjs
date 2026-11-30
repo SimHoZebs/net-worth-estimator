@@ -371,9 +371,10 @@ export async function secondUserSignup(ctx, hooks) {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: /No financial model/ })).toHaveCount(0);
   }
-  // The first-account entry point lives on the landing route the signup
-  // flow ends on (mirrors the proven order: loop, then click in place).
-  await page.getByRole("button", { name: "Add your first account" }).click();
+  await page.getByRole("link", { name: "Connect bank accounts", exact: true }).click();
+  await expect(page).toHaveURL(`${origin}/sources`);
+  await page.goto(`${origin}/accounts`);
+  await page.getByRole("button", { name: "Add account", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add account", exact: true });
   await dialog.getByLabel("Account name", { exact: true }).fill("Second checking");
   await dialog.getByLabel("Balance", { exact: true }).fill("1250");
