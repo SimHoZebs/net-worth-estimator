@@ -3,7 +3,9 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
@@ -53,6 +55,12 @@ func (s *handler) importModel(_ context.Context, input *struct {
 		}
 	}
 	if current != nil {
+		if err := rejectSelectedCashEvidenceRemoval(s.store, &candidate); err != nil {
+			if errors.Is(err, errCashEvidenceUnavailable) {
+				return nil, huma.Error500InternalServerError("Cannot load Safe Spending settings; the model was not changed")
+			}
+			return nil, huma.Error422UnprocessableEntity(err.Error())
+		}
 		if err := applyImportedModel(s.store, current, &candidate); err != nil {
 			return nil, huma.Error422UnprocessableEntity(err.Error())
 		}
@@ -70,6 +78,36 @@ func (s *handler) importModel(_ context.Context, input *struct {
 	output.Body.Saved = true
 	output.Body.Revision = revision
 	return output, nil
+}
+
+// rejectSelectedCashEvidenceRemoval keeps the Safe Spending invariant: an
+// explicitly selected cash account must keep recorded balance evidence. An
+// import that drops its last applicable checkpoint is rejected before any row
+// is written. A null or empty selection keeps the automatic fallback and is
+// unaffected.
+var errCashEvidenceUnavailable = errors.New("safe spending settings unavailable")
+
+func rejectSelectedCashEvidenceRemoval(st modelStore, candidate *types.FinancialModel) error {
+	settings, err := st.GetSafeSpendingSettings()
+	if err != nil {
+		return fmt.Errorf("%w: %v", errCashEvidenceUnavailable, err)
+	}
+	if settings == nil || len(settings.SpendingAccountIDs) == 0 {
+		return nil
+	}
+	observed := map[string]bool{}
+	cut := time.Now().Unix()
+	for _, checkpoint := range candidate.Checkpoints {
+		if checkpoint.ObservedAt <= cut {
+			observed[checkpoint.AccountID] = true
+		}
+	}
+	for _, id := range settings.SpendingAccountIDs {
+		if !observed[id] {
+			return fmt.Errorf("import would remove the recorded balance for selected spending account %s", id)
+		}
+	}
+	return nil
 }
 
 // mergeStoredLifecycle keeps server-owned fields for rows that already exist.

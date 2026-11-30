@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -56,6 +57,30 @@ func (s *handler) getSafeSpendingSettings(_ context.Context, _ *struct{}) (*safe
 
 func (s *handler) setSafeSpendingSettings(_ context.Context, input *safeSpendingInput) (*safeSpendingOutput, error) {
 	settings := types.SafeSpendingSettings(input.Body)
+	// A null or empty selection keeps the existing automatic cash-account
+	// fallback. An explicit selection must name cash accounts that actually
+	// have balance evidence; otherwise the summary cannot show a cash figure.
+	if len(settings.SpendingAccountIDs) > 0 {
+		model, err := s.store.LoadModel()
+		if err != nil {
+			return nil, huma.Error500InternalServerError("Cannot load the financial model")
+		}
+		observed := map[string]bool{}
+		cut := time.Now().Unix()
+		if model == nil {
+			return nil, huma.Error422UnprocessableEntity("No account has a recorded balance yet. Save account balances before selecting Safe Spending cash accounts.")
+		}
+		for _, checkpoint := range model.Checkpoints {
+			if checkpoint.ObservedAt <= cut {
+				observed[checkpoint.AccountID] = true
+			}
+		}
+		for _, id := range settings.SpendingAccountIDs {
+			if !observed[id] {
+				return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("Spending account %s has no recorded balance, so Safe Spending cannot show cash. Select an account with a balance check.", id))
+			}
+		}
+	}
 	if err := s.store.SetSafeSpendingSettings(settings); err != nil {
 		return nil, huma.Error500InternalServerError("Cannot save safe card spending settings")
 	}

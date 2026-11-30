@@ -8,6 +8,38 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+func TestSafeSpendingSettingsRejectAccountWithoutCashEvidence(t *testing.T) {
+	database := openAPIStore(t)
+	seedBaseline(t, database)
+	handler := New(database, Config{})
+	const path = "/v1/safe-spending-settings"
+	model, err := database.LoadModel()
+	if err != nil || model == nil {
+		t.Fatalf("load seeded model: %v", err)
+	}
+	known := model.Checkpoints[0].AccountID
+	unknown := "no-balance-account"
+	model.Accounts = append(model.Accounts, types.Account{ID: unknown, Name: "No balance", Kind: types.AccountKindCash, Enabled: true})
+	if _, err := database.(interface {
+		CreateAccount(types.Account) (types.Account, error)
+	}).CreateAccount(model.Accounts[len(model.Accounts)-1]); err != nil {
+		t.Fatalf("seed cash account: %v", err)
+	}
+	withEvidence := `{"accountIds":[],"incomeScheduleIds":[],"transactionIds":[],"spendingAccountIds":["` + known + `"]}`
+	if got := doRowRequest(t, handler, http.MethodPut, path, withEvidence); got.Code != 200 {
+		t.Fatalf("PUT with balance evidence = %d %s", got.Code, got.Body.String())
+	}
+	withoutEvidence := `{"accountIds":[],"incomeScheduleIds":[],"transactionIds":[],"spendingAccountIds":["` + unknown + `"]}`
+	got := doRowRequest(t, handler, http.MethodPut, path, withoutEvidence)
+	if got.Code != 422 {
+		t.Fatalf("PUT without balance evidence = %d %s, want 422", got.Code, got.Body.String())
+	}
+	if got := doRowRequest(t, handler, http.MethodGet, path, ""); got.Code != 200 ||
+		!json.Valid(got.Body.Bytes()) {
+		t.Fatalf("GET after rejected update = %d %s", got.Code, got.Body.String())
+	}
+}
+
 func TestSafeSpendingSettingsHTTP(t *testing.T) {
 	database := openAPIStore(t)
 	handler := New(database, Config{})

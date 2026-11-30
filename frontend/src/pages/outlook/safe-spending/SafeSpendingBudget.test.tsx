@@ -71,16 +71,28 @@ describe("safe spending cycle budget", () => {
 		expect(withCheckpoint).not.toContain('data-testid="safe-to-spend"');
 	});
 
-	it("shows a short status on the unknown primary while known siblings stay visible", () => {
+	it("names the actual cash evidence problem while known siblings stay visible", () => {
 		const html = render(500, {
 			fundingRoom: null,
 			incomeFunded: 595.52,
 			savingsAllowance: 95.52,
 			checkingAvailable: null,
+			reasons: ["cash-baseline-missing"],
 		});
 		expect(html).toContain(
 			'data-testid="with-cash-cushion">Cash balance missing',
 		);
+		const uncertain = render(500, {
+			fundingRoom: null,
+			incomeFunded: 595.52,
+			savingsAllowance: 95.52,
+			checkingAvailable: null,
+			reasons: ["posted-amount-unavailable"],
+		});
+		expect(uncertain).toContain(
+			'data-testid="with-cash-cushion">Cash evidence incomplete',
+		);
+		expect(uncertain).not.toContain("Cash balance missing");
 		expect(html).toContain('data-testid="income-funded">+$595.52');
 		expect(html).toContain('data-testid="savings-allowance">+$95.52');
 		expect(html).not.toContain("—");

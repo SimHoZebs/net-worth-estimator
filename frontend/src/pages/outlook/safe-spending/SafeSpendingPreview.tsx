@@ -1,7 +1,14 @@
-import { CalendarDays, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronRight, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "@/components/ui/empty.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import {
 	Card,
@@ -30,6 +37,7 @@ import { useSafeSpendingSummary } from "@/state/useSafeSpendingSummary.ts";
 import { SafeSpendingBudget } from "./SafeSpendingBudget.tsx";
 import { SafeSpendingDetail } from "./SafeSpendingDetail.tsx";
 import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
+
 
 function SafeSpendingCardHeader({ action }: { action?: React.ReactNode }) {
 	return (
@@ -70,6 +78,7 @@ export function SafeSpendingPreview({
 		DEFAULT_TRANSACTION_ORDER,
 	);
 	const accountList = useMemo(() => accounts ?? [], [accounts]);
+	const noCashAccount = summary.data?.reasons?.includes("cash-accounts-missing") ?? false;
 	const schedules = useMemo(() => savedSchedules ?? [], [savedSchedules]);
 	const activity = useSafeSpendingActivity({
 		accounts,
@@ -124,6 +133,22 @@ export function SafeSpendingPreview({
 						<div aria-busy="true">
 							<Skeleton className="h-32 w-full" />
 						</div>
+					) : noCashAccount ? (
+						<Empty>
+							<EmptyHeader>
+								<EmptyMedia variant="icon">
+									<Wallet aria-hidden="true" />
+								</EmptyMedia>
+								<EmptyTitle>Configure a cash account</EmptyTitle>
+								<EmptyDescription>
+									Safe spending needs a cash account with a recorded
+									balance before it can show a spending allowance.
+								</EmptyDescription>
+							</EmptyHeader>
+							<Button variant="link" onClick={() => onDetail("configure")}>
+								Configure Safe Spending
+							</Button>
+						</Empty>
 					) : (
 						<>
 							<SafeSpendingBudget
