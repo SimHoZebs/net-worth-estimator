@@ -64,8 +64,8 @@ func FromEnv(getenv func(string) string) (Config, error) {
 	if c.Provider == "" {
 		c.Provider = "better-auth"
 	}
-	if c.Provider != "better-auth" {
-		return c, fmt.Errorf("AUTH_PROVIDER must be better-auth")
+	if c.Provider == "" || c.Provider != strings.TrimSpace(c.Provider) || strings.ContainsRune(c.Provider, '\x00') {
+		return c, fmt.Errorf("AUTH_PROVIDER must be a non-empty, trimmed label without NUL characters")
 	}
 	if v := getenv("NET_WORTH_ESTIMATOR_AUTH_SESSION_LIFETIME"); v != "" {
 		d, err := time.ParseDuration(v)

@@ -1,12 +1,39 @@
 # Authentication and authorization
 
-Waypoint uses Better Auth on Bun for authentication and embedded Go Casbin for
-authorization.
+Waypoint uses provider-neutral OIDC authentication and embedded Go Casbin for
+authorization. Better Auth on Bun is the default identity provider.
 
 Better Auth owns passwords, passkeys, OAuth grants, and provider sessions. The Go
 API verifies OIDC and maintains durable application sessions. Casbin evaluates
 user-resource policies from the separate application-owned authorization database.
 Financial ownership still derives from the exact issuer and immutable subject.
+
+## Identity provider contract
+
+The Go API uses standard OIDC discovery and verification for every provider.
+`NET_WORTH_ESTIMATOR_AUTH_PROVIDER` is a display label returned in the session
+response. It defaults to `better-auth` and accepts any non-empty, trimmed label
+without NUL characters. The label does not select a Go adapter or bypass
+capability checks.
+
+An issuer must:
+
+- publish OIDC discovery metadata with token introspection and back-channel
+  logout support; Go rejects providers that omit either capability;
+- implement `/waypoint/account` for profile and password operations, including
+  provider-session revocation on password change. Better Auth's implementation
+  is in `auth/better-auth/src/account.ts`. Application-session listing and
+  revocation are Go-owned and use the application grant store.
+
+The issuer, registered client credentials, browser origins, provisioned guest
+subject, and OIDC scopes are deployment configuration. The Go API requests
+`openid`, `profile`, `email`, and `offline_access`; configure the provider and
+client to support them. `NET_WORTH_ESTIMATOR_AUTH_INTERNAL_URL` changes only
+server transport and never the verified issuer.
+
+Switching providers changes configuration and the provider-side implementation
+of this contract, not Go code. Preserve the exact issuer and immutable subjects
+that own existing data.
 
 ## Fresh installation
 
@@ -56,13 +83,19 @@ go -C backend run ./cmd/authzctl --setup --db /private/authorization.db --issuer
 ```
 
 Configure the Go API with the same issuer/client credentials, its public app URL,
-`NET_WORTH_ESTIMATOR_GUEST_SUBJECT`, and `NET_WORTH_ESTIMATOR_AUTHZ_DB`.
-`NET_WORTH_ESTIMATOR_AUTH_PROVIDER` is `better-auth`. An optional internal URL
-changes transport only, never the verified issuer.
+`NET_WORTH_ESTIMATOR_GUEST_SUBJECT`, and `NET_WORTH_ESTIMATOR_AUTHZ_DB`. The
+backend calls the issuer's `/waypoint/account` endpoint for profile and password
+operations; `NET_WORTH_ESTIMATOR_AUTH_ACCOUNT_URL` points users to the provider's
+browser account page. `NET_WORTH_ESTIMATOR_AUTH_PROVIDER` defaults to
+`better-auth` and labels the configured provider in session responses. An
+optional internal URL changes transport only, never the verified issuer.
 
-Public identity and application callbacks require HTTPS except on loopback.
-The OAuth 2.1 provider does not permit plain-HTTP LAN callback addresses. Use
-the existing HTTPS tailnet routes instead. Internal container transport can use HTTP.
+Public identity and application callbacks require HTTPS outside loopback by
+default. `NET_WORTH_ESTIMATOR_ALLOW_PRIVATE_HTTP` is a provider-neutral Go
+opt-in for plain-HTTP app and issuer origins on a trusted LAN. The current
+Better Auth provider accepts HTTP public origins only on loopback and does not
+honor that flag, so use the existing HTTPS tailnet routes with Better Auth.
+Internal container transport can use HTTP.
 
 For a public Northflank identity port, set
 `AUTH_CLIENT_IP_HEADER=x-envoy-external-address`. Northflank replaces that header

@@ -1,9 +1,10 @@
 # Authentication and recovery
 
-Better Auth runs as a Bun service. It owns password verification, passkeys,
-provider sessions, and OAuth/OIDC grants. Go never receives login passwords.
-The account password-change route forwards credentials to Better Auth over the
-private service transport. Authentication setup is in [the auth guide](../auth/README.md).
+Better Auth on Bun is the default identity provider. It owns password
+verification, passkeys, provider sessions, and OAuth/OIDC grants. Go never
+receives login passwords. The account password-change route forwards credentials
+to the configured provider over the private service transport. Authentication
+setup and the provider-neutral contract are in [the auth guide](../auth/README.md).
 
 Deployments never create users. Human accounts use the ordinary signup endpoint
 at any time, independent of infrastructure setup or app age. Exceptional ops

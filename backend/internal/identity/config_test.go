@@ -20,7 +20,10 @@ func TestProviderConfiguration(t *testing.T) {
 	}{
 		{"valid", "", "", false}, {"better auth", "NET_WORTH_ESTIMATOR_AUTH_PROVIDER", "better-auth", false},
 		{"default provider", "NET_WORTH_ESTIMATOR_AUTH_PROVIDER", "", false},
-		{"unknown provider", "NET_WORTH_ESTIMATOR_AUTH_PROVIDER", "typo", true},
+		{"custom provider", "NET_WORTH_ESTIMATOR_AUTH_PROVIDER", "casdoor", false},
+		{"blank provider", "NET_WORTH_ESTIMATOR_AUTH_PROVIDER", "   ", true},
+		{"provider with surrounding whitespace", "NET_WORTH_ESTIMATOR_AUTH_PROVIDER", " casdoor ", true},
+		{"provider with NUL", "NET_WORTH_ESTIMATOR_AUTH_PROVIDER", "cas\x00door", true},
 		{"empty issuer", "NET_WORTH_ESTIMATOR_AUTH_ISSUER", "", true},
 		{"missing guest subject", "NET_WORTH_ESTIMATOR_GUEST_SUBJECT", "", true},
 		{"blank guest subject", "NET_WORTH_ESTIMATOR_GUEST_SUBJECT", "   ", true},
@@ -58,6 +61,15 @@ func TestProviderConfiguration(t *testing.T) {
 			}
 			if err == nil && (c.Store != nil || c.Lifetime != 7*24*time.Hour) {
 				t.Fatalf("unexpected defaults: %+v", c)
+			}
+			if err == nil && test.key == "NET_WORTH_ESTIMATOR_AUTH_PROVIDER" {
+				want := test.value
+				if want == "" {
+					want = "better-auth"
+				}
+				if c.Provider != want {
+					t.Fatalf("provider=%q, want %q", c.Provider, want)
+				}
 			}
 		})
 	}
