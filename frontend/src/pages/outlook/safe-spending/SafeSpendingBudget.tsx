@@ -12,6 +12,17 @@ import { buildCycleBudgetGraph } from "./cycleBudgetGraph.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 import { SafeSpendingPayday } from "./SafeSpendingPayday.tsx";
 
+// A null cash figure has many causes. Name the actual one instead of blaming
+// the balance for every uncertain summary.
+function cashEvidenceText(summary: SafeSpendingSummary): string {
+	const reasons = summary.reasons ?? [];
+	if (reasons.includes("cash-accounts-missing")) return "No cash account selected";
+	if (reasons.includes("cash-baseline-missing") || summary.status === "missing")
+		return "Cash balance missing";
+	if (reasons.length > 0) return "Cash evidence incomplete";
+	return "Cash balance unavailable";
+}
+
 export function SafeSpendingBudget({
 	summary,
 	savingsTarget,
@@ -103,7 +114,7 @@ export function SafeSpendingBudget({
 							testId="with-cash-cushion"
 							missingText={
 								summary.checkingAvailable == null
-									? "Cash balance missing"
+									? cashEvidenceText(summary)
 									: missingIncome
 							}
 							describeShortfall={(amount) => `Over by ${amount}`}
