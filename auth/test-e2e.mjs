@@ -446,6 +446,35 @@ try {
   await journey("group-feed", () => groupFeedCycle(journeyCtx, ownerBundle, secondBundle));
   await journey("receipts", () => receiptUpload(journeyCtx, ownerBundle, secondBundle, pngFixture()));
 
+  // ---- migration against the image -------------------------------------------
+  // The candidate is a snapshot copy: the image migration must verify and
+  // back up without ever touching the live database file.
+  await journey("migration", async () => {
+    const { stdout: liveBefore } = await run("sha256sum", [primaryDB]);
+    const candidate = resolve(dataDir, "migrate-candidate.db");
+    await snapshotFile(primaryDB, candidate);
+    const out = await sh("docker", ["run", "--rm", "--network", "none",
+      "-v", `${dataDir}:/data`, "--user", `${uid}:${gid}`,
+      "--env", "NET_WORTH_ESTIMATOR_DB=/data/migrate-candidate.db",
+      apiTag, "/app/migrate.sh"], { timeout: 600_000, log: resolve(logDir, "migrate.log") });
+    assert.match(out, /verified, nothing to do/, "complete target must repeat read-only with no writes");
+    const { stdout: integrity } = await run("docker", ["run", "--rm", "--network", "none",
+      "-v", `${dataDir}:/data`, "--user", `${uid}:${gid}`, apiTag,
+      "sqlite3", "/data/migrate-candidate.db", "PRAGMA integrity_check;"]);
+    assert.equal(integrity.trim(), "ok", "migrated candidate must pass integrity_check");
+    const { stdout: fkeys } = await run("docker", ["run", "--rm", "--network", "none",
+      "-v", `${dataDir}:/data`, "--user", `${uid}:${gid}`, apiTag,
+      "sqlite3", "/data/migrate-candidate.db", "PRAGMA foreign_key_check;"]);
+    assert.equal(fkeys.trim(), "", "migrated candidate must pass foreign_key_check");
+    const { stdout: liveAfter } = await run("sha256sum", [primaryDB]);
+    assert.equal(
+      liveAfter.split(/\s/)[0],
+      liveBefore.split(/\s/)[0],
+      "image migration must leave the live database byte-identical",
+    );
+    console.log("e2e: image migration with backup/verify semantics PASS");
+  });
+
   // ---- provider headers through the real proxy image --------------------------
   await journey("proxy-headers", async () => {
     await sh("node", ["--test", "scripts/nginx-provider.test.mjs", "scripts/nginx-receipts.test.mjs"], {

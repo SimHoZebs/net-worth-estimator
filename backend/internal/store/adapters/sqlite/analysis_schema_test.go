@@ -9,7 +9,7 @@ import (
 )
 
 func TestSetupAndRuntimeRejectMissingAnalysisSchemaWithoutChanges(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "incomplete.db")
+	path := filepath.Join(t.TempDir(), "upgrade.db")
 	d, err := SetupDatabase(path)
 	if err != nil {
 		t.Fatal(err)

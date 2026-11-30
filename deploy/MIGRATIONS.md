@@ -1,114 +1,256 @@
-# Financial database reset SOP
+# Migration SOP for every deployment
 
-## Policy
+## One contract
 
-The financial SQLite database named by `NET_WORTH_ESTIMATOR_DB` is disposable.
-Schema changes reset it; they do not upgrade or convert existing rows. A reset
-removes every financial workspace, application session, provider credential,
-and cached result in that file. Existing Better Auth users keep their identity
-and receive a blank workspace on first authorized access.
+`deploy/migrate.sh` is the single replaceable migration body. The API image
+contains it at `/app/migrate.sh`. Deployment adapters run it from the **target
+image**, with its normal environment, non-root user, and actual data mount.
+A nonzero exit prevents API startup. The server never invokes this script.
 
-Better Auth state, the Casbin policy database, and the ML database are separate.
-Do not remove or rewrite them. Keep the existing issuer, subjects, grants, and
-identity provisioning.
+Financial data must survive every upgrade. Never remove or reset the live
+database to accommodate a schema change. Every step converts a verified
+candidate copy and publishes it only after the canonical financial rows and
+every row retained by the target schema are proven preserved. Explicitly
+retired or derived rows follow the exceptions recorded in this ledger. A reset
+is not a migration.
 
-## Maintenance window
+Keep one-time SQL and provider edits in this file. Do not add a migration
+registry, numbered chain, or historical-model converter to the backend.
+Use existing `setupdb` and `refreshmodel` tools where appropriate.
+The image also provides `sqlite3` for offline SQL and SQLite-safe backups.
 
-1. Pin the reviewed API image and release SHA. Pause overlapping deploys.
-2. Stop every API writer, including the scheduler and any maintenance shell that
-   can write SQLite. Verify that no API process or replica remains active.
-3. Confirm the real data mount and the value of `NET_WORTH_ESTIMATOR_DB` inside
-   the maintenance container. A job without that mount cannot reset production.
-4. A financial backup is optional because the data is disposable. If one is
-   required, stop writers first and use SQLite's backup API or `sqlite3 .backup`.
-   Verify `PRAGMA integrity_check` and `PRAGMA foreign_key_check` on the backup,
-   keep it private, and record its hash. Never copy an active database file alone.
-5. Keep identity backup and provisioning steps in the release. They do not back
-   up or convert the financial database.
+The authoritative step list is the body itself; this SOP states the contract
+around it, not the step list. In short: every conversion runs inside a candidate copy of a verified backup,
+`setupdb` validates the complete current schema on that candidate, and only
+the verified candidate is published over the original database. Failed
+conversion, setup, or postconditions leave the original database
+byte-identical with the verified backup retained. No automatic rollback
+resumes the API and the body never restores over the data file. The private
+`<database>.analysis-migration-pending` file from an actual previous attempt
+is recognized fail-closed. Retain this body until every supported target
+verifies it.
 
-## Reset command
+Databases that still carry pre-rename tables must first run the one-time
+`/app/upgrade-transaction-rename` tool (with the API stopped), then run this
+body. See [its README](../backend/scripts/one-time/transaction-rename/README.md)
+for the exact command.
 
-Run as the normal non-root API user with the real data mount attached. Remove
-the disposable database and create the current schema in one gated command:
+`api-boot.sh` provisions or validates current schema on hosts configured
+for that command. It does not provision users. This is fresh/current schema
+setup, not the deployment migration hook. Keep the two separate.
 
-```sh
-/bin/sh -c 'set -eu; rm -f "$NET_WORTH_ESTIMATOR_DB" "$NET_WORTH_ESTIMATOR_DB-wal" "$NET_WORTH_ESTIMATOR_DB-shm"; exec /app/setupdb --db "$NET_WORTH_ESTIMATOR_DB"'
-```
+## Pending one-time migrations
 
-The removal is idempotent and touches only the configured financial database and
-its WAL/SHM sidecars. `setupdb` creates a fresh current schema and validates an
-existing current schema; it does not convert old rows or provision user
-workspaces. A nonzero setup exit keeps the maintenance marker in place.
+Retire each script through this ledger only after every supported target
+verifies the upgrade. Do not auto-release a pending migration to an existing
+target before its operator window is complete. Entries marked mandatory are
+not optional cleanups: the API now fails closed until the offline body has
+provisioned them on that target.
 
-### Northflank
+| Migration | Operator doc | Status and notes |
+| --- | --- | --- |
+| Payment patterns | [payment-patterns README](../backend/scripts/one-time/payment-patterns/README.md) | Unverified on Compose, dev, and Northflank. Existing income targets need the offline upgrade and a fresh learner database. |
+| Account displays | [Existing databases](../docs/account-displays.md#existing-databases) | The shared candidate-copy body provisions `account_displays`, backfills only well-formed 1:1 passthroughs, and verifies original rows; the unique `backend/scripts/one-time/account-displays/upgrade.py` tool remains only for explicitly reviewed loan-link creation. Target verification remains pending. |
+| Transaction simulation split | Tool at `backend/scripts/one-time/transaction-sim-split` | Retain until every supported target records the split. Never run the planned-purchase conversion against a pre-split target on its own; the body orders the split first. |
+| Planned purchases | [planned-purchases README](../backend/scripts/one-time/planned-purchases/README.md) | Runs inside the body after the split and converts retired purchase policies. Unsafe inputs leave the original unchanged. |
+| Bank source normalization | [bank-source README](../backend/scripts/one-time/bank-source/README.md); shared candidate-copy body in `deploy/migrate.sh` | The shared body rewrites legacy `simplefin` transaction/checkpoint sources to `banksync`, preserves provider identity, verifies every other row, and runs on every supported target before the strict settlement matcher. Both legacy counts must read zero before the API starts. The standalone script remains a retained primitive until migration retirement is approved. |
+| No-op checkpoint prune | [noop-checkpoints README](../backend/scripts/one-time/noop-checkpoints/README.md) | Unverified on Compose, dev, and Northflank. Runs inside the body after provisioning; deletes only forward sync-owned zero-delta checkpoints. |
+| SimpleFIN v2 keys | Tool usage: `simplefin-v2-keys --db PATH (--mapping PATH \| --write-mapping PATH)` | Runs inside the body. When bare keys exist, supply `SIMPLEFIN_V2_MAPPING` as a mode-0600 JSON map produced by `--write-mapping` before the window; the map tool performs the only provider read. A missing, ambiguous, or colliding mapping fails before publication. No-op when no SimpleFIN rows exist. |
+| Promotion merchant key | Body in `deploy/migrate.sh` (additive `analysis_promotions.merchant_key`) | The Northflank database carries the column with no NULL keys across its promotions, so the add path ran there; the release that applied it is not recorded. Unverified on Compose and dev. Adds `merchant_key TEXT NOT NULL DEFAULT ''` to existing promotions with no row rewrites; the frozen offline DDL carries it for fresh sources. |
+| Schedule recurrences | Body in `deploy/migrate.sh` (recurrence columns plus frequency backfill) | Verified on Northflank: the first attempt of release `main-ece20d55ae00` (run `a2f1eb8b-1c08-4448-835c-c68c31a8e811`) converted all nine monthly rules to unit `month` with interval 1 and `byDate`, passed the candidate postconditions, and published them; the green retry `691f6dab-9cc0-4822-8e46-0cf484e0b483` then took the no-op path. Unverified on Compose and dev. Rebuilds `recurrence_rules` from the retired `frequency` column (daily to every day, weekly to the start weekday, monthly to the clamped start day, quarterly to every third month, annual to the yearly date) with row-count and mapping postconditions; unknown frequencies and undated weekly rows fail the source preflight. Fresh databases carry the recurrence columns from `setupdb` with no legacy path. |
+| Statement closing day | [statement-closing-day tool](../backend/scripts/one-time/statement-closing-day/main.go) | Runs inside the body. Reconciles the retired household cycle start in `safe_spending_settings.settings_json` and the optional per-card `payment_terms.statement_day` into one authoritative `accounts.statement_closing_day` (1..31, default 19) on every account, including cards with no payment terms. An authored card value is preserved unchanged; the household cycle start moves back one day (1 wraps to 31, so the default start 20 yields 19) only where no card value was authored. The tool strips the retired JSON keys, drops the retired terms column, and marks the source. The source and target shapes are mutually exclusive and fail closed otherwise. Unverified on Compose, dev, and Northflank. |
+| Safe Spending settings and savings goal | Body in `deploy/migrate.sh` | Unverified on Compose, dev, and Northflank. After the closing-day reconciliation, adds missing `cycleStartDay` (20), `paydayDay` (30), and `savingsTarget` (0) to each saved settings document, then carries the retired `reserve` into `savingsTarget` where the goal is missing or zero, preserves a nonzero goal, and removes `reserve`. Only saved documents are edited; no row is created for an unsaved user. |
+| Derived card statements | Body in `deploy/migrate.sh` (rekey `statement_allocations`, drop `card_statements`, `derived-card-statements-v1` marker) | Unverified on Compose, dev, and Northflank. Statements are now derived from the card's closing-day cadence plus bank evidence, so `card_statements` is removed. On a legacy target every allocation is mapped through the row it references to `closingDate~accountId` before that table is dropped; unmappable allocations fail closed. The allocations table is rebuilt without the retired statement FK and events are preserved. Fresh targets provision only `statement_allocations`, `statement_allocation_events`, and the new marker, all empty. Fails closed on any partial table, marker, or key shape. |
+| Claimed posted-time repair | [repair-claimed-posted-time README](../backend/scripts/one-time/repair-claimed-posted-time/README.md); target-image command: `repair-claimed-posted-time --db PATH [--dry-run]` | Unverified on Compose, dev, and Northflank. `deploy/migrate.sh` runs the tool on the verified candidate after the transaction satellite split and before provisional-posting backfill. It copies `transaction_time` into `posted_time` only for settled bank rows with a non-positive posted time and a positive transaction time. Owner, pending, and void rows stay unchanged. Postcondition: every settled bank row has a positive integer `posted_time`, with candidate integrity and foreign-key checks passing before publication. Use the standalone command only against a verified backup copy during an explicit stopped-API recovery or rehearsal. |
+| Provisional posting state | [provisional-postings README](../backend/scripts/one-time/provisional-postings/README.md) | Verified on Northflank at `main-23ef1920fa01`: run `59b25972-3b93-40c7-8c80-d7002791b457` published the satellite with 0 legacy markers and retained backup `/data/waypoint.db.analysis-backup.2c8VpE/before.db` (sha256 `12c7df83b48a7cb347c4b097ab428846fa53d4225a442b2cc8d5b1de0762aa13`), but the execute attach hit its 15-second wall after publication. A same-image `northflank exec` no-op returned exit 0, and retry run `0ef8d54a-e616-4a73-9e70-9da6e29900fe` completed with migrate exit 0, readiness `ok`, integrity `ok`, and no foreign-key violations. Unverified on Compose and dev. Runs inside the body after the transaction satellite split. Creates `transaction_provisional_postings` only when absent. Lifecycle and timestamp equality narrow legacy claimed bank candidates; only persisted source facts with `pending` exactly boolean `true` and a present numeric `postedTime` exactly equal to zero prove pending origin and receive a marker. Both signals are required because pending feed items can carry positive posted timestamps and settled items can carry zero. Legacy facts with `pending: false`, absent pending, or any other unknown shape stay unmarked, so pre-flag documents normally backfill zero markers. Missing facts, a missing facts table, and malformed candidate JSON are handled conservatively; malformed candidates fail closed before publication. When the satellite already exists, its exact shape and marker invariants are verified and its rows remain byte-identical; classification never reruns. Transaction rows are not rewritten. |
+| Declared credit-card kind | Body in `deploy/migrate.sh` | Unverified on Compose, dev, and Northflank. Idempotent data promotion: an account still labelled `debt` that is explicitly named in a saved `accountIds` selection becomes `credit_card`, so an owner's tracked cards survive the switch to declared-card-only Safe Spending. Names and the generic debt fallback are never used to classify; an unselected debt account that only looks like a card by name is flagged in the migration output for operator review, not changed. Fails closed when an explicitly selected debt account survives the promotion. |
+| Analysis run input snapshot | [one-time README](one-time/README.md#commands) (`drop-analysis-run-input-json.sh`); shared candidate-copy body in `deploy/migrate.sh` | The shared body drops `analysis_runs.input_json` on the verified candidate, preserves every retained run value, checks integrity/foreign keys, and runs before API startup. The standalone script remains a retained primitive until migration retirement is approved. Historical Northflank evidence: verified on The release `main-2f93a9b2c4c1` (run `89cd6ad4-0c4f-4f2f-87d5-26f16584e58a`) published the claim INSERT first, so claims failed under the retained `NOT NULL` column until a manual maintenance window on 2026-11-23 dropped it; retained all 90 runs, `PRAGMA integrity_check` returned `ok`, backup retained at `/data/waypoint.db.analysis-input-json-backup.dxaIAl/before.db` (sha256 `82c403298c00c90305759bf7685b7f7a3b7b4ce1bcb8d0574dfbcf43cb003850`). Compose/dev status remains unverified. The stored snapshot is never read back. Idempotent, backup-first, fails closed on partial shape. |
+| Monte Carlo summary columns | [one-time README](one-time/README.md#commands) (`drop-monte-carlo-summary-columns.sh`); shared candidate-copy body in `deploy/migrate.sh` | The shared body drops the five summary columns on the verified candidate, retains every live band value, checks integrity/foreign keys, and runs before API startup. The standalone script remains a retained primitive until migration retirement is approved. Historical Northflank evidence: verified in the same 2026-11-23 window: the table was empty, `PRAGMA integrity_check` returned `ok`, backup retained at `/data/waypoint.db.mc-summary-backup.F40zi0/before.db` (sha256 `e1e489241597acb6bee79ff79ada948f5b1678003357c59555f31ae2e53c3eff`). Unverified on Compose and dev. Drops `sample_count`, `mean`, `median`, `std_dev`, and `probability_below_zero` from `monte_carlo_statistics`; only `as_of_at` and P10-P90 remain live. Discards duplicate computed output without touching retained rows. Idempotent, backup-first, fails closed on partial shape. |
+| Evaluation outputs | [one-time converter](one-time/evaluation-outputs/migrate-evaluation-outputs.sh); self-test `one-time/evaluation-outputs/test.sh`, wired into `scripts/test-contracts`; shared candidate-copy body in `deploy/migrate.sh` | **Unverified on Compose, dev, and Northflank.** The shared body copies every row from `net_worth_threshold_outputs`, `account_balance_outputs`, `transaction_fulfillment_outputs`, `cycle_fulfillment_outputs`, `planned_purchases_outputs`, `financial_independence_outputs`, and `whatif_outputs` into `evaluation_outputs`, rebuilding each deterministic and probabilistic payload in the exact shape the retired reader served. Idempotent through `INSERT OR IGNORE`, backup-first, and fails closed unless all seven legacy tables are present with their current columns (or none are). The old tables are left in place and harmless. Converted payloads reproduce the retired reader's shape; freshly computed rows store the domain payload verbatim, so a stale result can differ in shape until its next recompute. |
+| Category, Gmail, and email-receipt schema | Body in `deploy/migrate.sh` (frozen category, Gmail, and email-receipt DDL mirroring `backend/internal/store/adapters/sqlite`) | **Mandatory offline upgrade; unverified on Compose, dev, and Northflank.** Runtime setup now fails closed unless `transaction_categories`, `category_scan_progress`, `category_evaluations`, `category_feedback`, their three indexes, the four category invalidation triggers, `gmail_credentials`, and `email_receipts` all match the current schema. Every existing target must run this body with the API stopped before the API starts again. The body creates absent objects with `CREATE TABLE IF NOT EXISTS`, preserves rows a legacy runtime already self-healed, validates exact column sets, keys, indexes, and triggers after creation, and fails closed on partial or incompatible shapes before taking a backup. A current target is a read-only no-op. Friendships and the split/settlement tables are retired: absent on current targets, preserved byte-identical on existing volumes, and never provisioned or required here. No standalone primitive is needed; retire this provisioning path only after every supported target records a green migration and readiness. |
+| Flat projection cache | [projection-cache-flat README](../backend/scripts/one-time/projection-cache-flat/README.md); self-test `go test ./scripts/one-time/projection-cache-flat/...`; tool in `deploy/migrate.sh` | **Unverified on Compose, dev, and Northflank.** Now part of the shared candidate-copy offline body, run on the verified candidate before setup validation, no-op checkpoint prune, and the remaining current-schema steps. Replaces `dirty_from` with a coarse `dirty` flag, drops `projection_slices` and `projection_rows`, provisions `projection_results` and `projection_events`, rebuilds empty `monte_carlo_statistics` keyed by state and date, and deletes only generated transactions carrying a slice key. Cached values are discarded rather than converted because the dirty flag invalidates the whole window. Canonical owner and bank transaction rows are snapshotted before and after and must be byte-identical; the body rechecks them against the backup, then requires current flat schema, integrity `ok`, and no foreign-key violations before publication. A fully absent projection group is provisioned flat; a partial or mixed shape fails closed before any backup. Idempotent: a current flat target takes the read-only no-op path. Run only with every API writer stopped. |
 
-`deploy/northflank/release.json` owns the existing maintenance sequence. It:
+## Supported execution paths
 
-1. waits for the API container and writes `/data/waypoint-maintenance`;
-2. deploys the pinned images and preserves the identity backup and identity
-   image release;
-3. requires local `/readyz` to answer exactly `maintenance`;
-4. runs the reset-plus-setup command above in the action still named `migrate`,
-   because release verification requires that ref and a zero exit code;
-5. clears the marker only after reset and setup both succeed and restarts the
-   API;
-6. lets `/app/api-boot.sh` revalidate the schema before `/app/server` starts.
+| Target | Adapter | Storage access and gate |
+| --- | --- | --- |
+| Home-server Komodo | Infrastructure `net-worth-estimator/migrate.sh` | Build target images, stop frontend/API, run `/app/migrate.sh` with `net-worth-data`; continue Compose only on exit 0. |
+| Northflank | `northflank/release.json` | Deploy pinned GHCR images, back up identity, set the durable maintenance marker on the existing volume, verify `/readyz` answers `maintenance`, run `/app/migrate.sh`, clear the marker and restart only on success. |
+| Other container hosts | Explicit stopped-API maintenance operation | Run the same image command with the real disk attached. A job without that disk does not migrate production. |
 
-For manual recovery while the maintenance container is running, use the same
-reset-plus-setup command as UID/GID `10001`, then clear the marker and restart:
+Vercel contains no financial database and needs no database migration hook.
+Render disks are unavailable to pre-deploy jobs. Use [explicit disk maintenance](render.md#explicit-disk-maintenance-on-render).
+A new host is covered only after its adapter passes failure and storage checks.
+Do not infer coverage from a successful build.
 
-```bash
-northflank exec service --project net-worth --service nwe-api --user 10001 --group 10001 \
-  --shell-cmd 'sh -c' --cmd 'set -eu; rm -f "$NET_WORTH_ESTIMATOR_DB" "$NET_WORTH_ESTIMATOR_DB-wal" "$NET_WORTH_ESTIMATOR_DB-shm"; exec /app/setupdb --db "$NET_WORTH_ESTIMATOR_DB"'
-northflank exec service --project net-worth --service nwe-api --user 10001 --group 10001 \
-  --shell-cmd 'sh -c' --cmd 'rm -f /data/waypoint-maintenance'
-northflank restart service --project net-worth --service nwe-api
-```
+## 1. Prepare and review
 
-Prefer rerunning the reviewed release when its reset action was refused or the
-later release step failed. The reset is safe to repeat.
+1. List every target, current app SHA, database schema, and identity version.
+2. Inspect actual mounts. Preserve issuer, subjects, credentials, keys, and ownership.
+3. Define exact source and target states. Reject unknown or partial states before mutation.
+4. Define retry behavior from actual data. Never reset existing users on retry.
+5. Define rollback and the point after which new writes require reconciliation.
+6. Replace `deploy/migrate.sh`. Keep platform orchestration outside the body.
+7. Rehearse with disposable state, including failure, retry, and repeat success,
+   and record the full-conversion wall time against the target's execute-action
+   budget.
+8. Verify migration and API use the same immutable target image.
+9. Run affected tests, image checks, shell syntax, and adapter contract checks.
+10. Review the exact staged diff before the semantic commit and push.
 
-### Komodo and other container hosts
+Run `node --test deploy/analysis-migration.test.mjs deploy/migrations.test.mjs`
+for the current body's preflight, backup, row-preservation, failure, retry, and
+repeat checks. These local checks need Go and SQLite CLI, not live credentials.
 
-Build or pin the target API image. Stop the frontend and API, then run a one-off
-container from that image with the existing financial data volume attached.
-Use the host's actual volume name and database path in place of the examples:
+SQL conversion and provider-policy updates use the same path. Their bodies
+differ; their deployment contract does not. Pass target-specific values through
+private runtime settings. Do not embed host paths or provider names in the body.
+Keep credentials out of Git, command arguments, workflow arguments, and logs.
 
-```bash
-docker run --rm --user 10001:10001 \
-  --mount type=volume,source=<financial-data-volume>,target=/data \
-  --env NET_WORTH_ESTIMATOR_DB=/data/waypoint.db \
-  <api-image> /bin/sh -c '
-    set -eu
-    rm -f "$NET_WORTH_ESTIMATOR_DB" "$NET_WORTH_ESTIMATOR_DB-wal" "$NET_WORTH_ESTIMATOR_DB-shm"
-    /app/setupdb --db "$NET_WORTH_ESTIMATOR_DB"
-  '
-```
+## 2. Open the maintenance window
 
-Start the API only after setup exits zero. On a host whose normal command is
-`/app/api-boot.sh`, the restart performs the setup instead. Render and similar
-hosts must use an attached-disk maintenance shell or process; pre-deploy jobs
-cannot access the disk. See [the Render guide](render.md#explicit-disk-maintenance-on-render).
+1. Record and pause deploy triggers. Check active builds, deploys, syncs, and backups.
+2. Disable paths that bypass the adapter before pushing a pending migration.
+3. Pin the reviewed app SHA. Build before stopping services where possible.
+4. Stop every API writer, including its scheduler. Keep one SQLite writer only.
+5. Confirm the maintenance process has the original data mount.
 
-Vercel contains no financial database and needs no reset step.
+For provider edits, stop applicable provider writers or use a documented
+provider-consistent backup and mutation procedure. A financial backup is not an
+identity backup. Preserve provider credentials, signing keys, config, subjects,
+and sessions required for paired recovery.
 
-## Verify before closing the window
+## 3. Back up, execute, and verify
 
-1. Require the reset and `setupdb` steps to exit zero.
-2. Require public `/readyz` to return exactly `ok`, never `maintenance`.
-3. Sign in with an existing Better Auth user. Confirm the financial workspace is
-   blank and created on first authorized access.
-4. Make one authorized write, restart the API, and confirm the write persists.
-5. Confirm another user's workspace remains isolated and the existing identity,
-   session, issuer, subjects, and Casbin grants still work.
-6. Record the target, release SHA, workflow or deployment run ID, reset result,
-   readiness result, and login/persistence result. Record a backup hash only when
-   a backup was taken.
+1. Create a new private backup set. Never overwrite it on retry.
+2. Use SQLite's backup API or `sqlite3 .backup`. Never copy an active database file alone.
+3. Verify restored backup integrity and foreign keys before production mutation.
+4. Record backup hashes, source/target SHAs, target name, and deployment/workflow run ID.
+5. Run `/app/migrate.sh` with the API stopped and the real database mounted.
+6. Require exit 0 and explicit postconditions before allowing API startup.
+7. Compare preserved identities and private rows with the backup.
+8. Verify exact images, readiness, login/logout, permissions, isolation, and persistence.
 
-## Failure handling
+For an API contract change, hold Vercel production deploys until Northflank
+passes the migration and API checks. Disable the `Deploy frontend to Vercel`
+workflow for the window; preview builds can continue. Re-enable it only after
+the new API contract is live. The workflow then deploys the matching tested
+frontend commit; Git production deployments stay disabled.
 
-Keep the API stopped or in maintenance until the reset and current-schema setup
-succeed. A failure before the reset leaves the old file in place; a failure after
-the reset leaves it absent or freshly provisioned. Do not start old code against
-a partial state. Repair the failed step and retry the same reviewed target or a
-newer one. Infrastructure rollback cannot restore discarded financial data.
+Require exactly `ok` from `PRAGMA integrity_check` and no rows from
+`PRAGMA foreign_key_check`. A candidate database permits checks before
+publication. Keep backup paths private and preserve numeric ownership.
+
+On failure, the adapter leaves a marker-aware API stopped or in maintenance; a
+target that is not in maintenance can keep running, so stop it
+before any manual migration. Inspect the
+failed stage. Repair and retry the same reviewed target or perform paired
+restore. Never automatically resume old code against partial changes.
+After new writes, restore an older backup only after an explicit reconciliation
+or accepted-data-loss decision. Infrastructure rollback cannot undo data.
+
+## 4. Complete every target before retiring the body
+
+Keep one release checklist with deployment evidence:
+
+| Target | Source/target SHA | Backup/restore checks | Migration/deployment run ID | Runtime checks | Result |
+| --- | --- | --- | --- | --- | --- |
+| Komodo | Record | Record | Record | Record | Pending/pass/fail |
+| Northflank | Record | Record | Record | Record | Pending/pass/fail |
+
+1. Keep the body until every supported target passes its postconditions.
+2. Resolve failed or offline targets before declaring the release complete.
+3. Replace the completed body with a no-op in a separate reviewed commit.
+4. Keep the executed body and rehearsal tests in Git history.
+5. Deploy and verify the retired body on each target.
+6. Restore recorded triggers through the gated adapters. Read them back.
+
+Do not retire a migration after only one host succeeds. A delayed target still
+needs that image's migration. Retain its exact image and recovery set.
+
+## Northflank adapter
+
+The files in `northflank/` define only the `waypoint-release` project workflow.
+Project workflows cannot invoke team templates, so the definition is
+self-contained and references no team template.
+
+The release waits for the running API container, creates the durable marker
+`/data/waypoint-maintenance` with an execute action, and deploys the target
+image. On boot, `/app/northflank-runtime.py` sees the marker and answers
+`/readyz` as `maintenance` from `/tmp/waypoint-maintenance`. It starts neither
+the ML sidecar nor `/app/server`, and its docroot never includes `/data`.
+Before it runs the migration, the workflow reads the container's local
+`/readyz` and requires the body to be exactly `maintenance`. A target that is
+not in maintenance answers `ok` and fails that step, so the release never
+migrates under live writers. Clearing the marker and restarting the service is
+the only switch back to the API.
+
+Use workflow concurrency `queue` so releases never overlap or drop newer commits.
+Disable per-service CI/CD bypasses: disable direct Git CI and pin both services
+to published image tags, not `latest`. For a manual **Northflank UI/API** run,
+override `RELEASE_SHA`, `API_IMAGE`, `IDENTITY_IMAGE`, `IDENTITY_SERVICE_ID`, and
+`IDENTITY_DATABASE_ADDON_ID` with reviewed values. The identity IDs are prepared
+Northflank IDs supplied automatically by the gated workflow and needed explicitly
+only for this manual run; [`northflank/release.json`](northflank/release.json)
+owns the argument list.
+GitHub's manual dispatch instead requests the current `main` commit and its
+published images. Releases stay sequential: one at a time.
+
+`.github/workflows/northflank-release.yml` triggers on the `Tests` workflow for
+the exact `main` push. A documentation-only push leaves the code gates skipped,
+so no release is requested for that commit. The workflow waits for the pinned
+backend-northflank and Better Auth image manifests, then requests the workflow
+with those image references. The release job has
+read-only repository access; its webhook secret can only request workflow runs.
+The dispatch job does not hold a Northflank API credential. A separate
+read-only verification job then uses the repository secret
+`NORTHFLANK_API_TOKEN` (**Project > Workflows > Runs > Read**) to confirm the
+exact `main-<12-char-sha>` run, concluded success, a successful migrate step with
+exit code zero, and public readiness exactly `ok`. The token value never enters
+Git. This verification is implemented and contract-tested; live Northflank
+verification still requires that repository secret and an actual release run.
+
+The ReadWriteOnce volume stays attached to its one API service. Northflank
+terminates the old pod before starting another pod with that volume. The
+maintenance process serves only `/tmp/waypoint-maintenance`, never `/data`.
+The API and scheduler are absent. Its `/readyz` body says `maintenance`, not
+`ok`. The workflow deploys the target image, requires that same `maintenance`
+body from inside the container, and runs `/app/migrate.sh` as
+UID/GID `10001`, with `dispatchOnly: false` so the node awaits that command.
+Northflank caps an execute action at 15 seconds and has no timeout field for
+it, so the await ends at that wall, and a wall failure is a step failure, not a
+migration verdict. Budget a new conversion against it on the target compute
+plan. The no-op verify path on the live database takes 2 seconds, while the
+first schedule-recurrence conversion took 13 seconds at `nf-compute-10`; with
+the exec attach that step hit the wall. The body publishes only at its end and
+keeps its verified backup. Recover an overrun by running the same body through
+`northflank exec service`, which has no wall, requiring exit 0, and then
+requesting the release again; read its failure line before acting on the
+retained backup.
+Only a zero exit removes `/data/waypoint-maintenance` and restarts the service;
+the supervisor then runs `/app/api-boot.sh` to validate the migrated schema
+before the server starts. The workflow waits for the API container to be
+running; the post-dispatch verification then requires public `/readyz` to answer
+exactly `ok` before treating the release as complete. If the service is not running before a release, restart it first
+so the marker action has a container to reach. If the API image cannot boot at
+all, the manual service-command patch remains the last-resort path: patch the
+command to clear the marker, then restore `python /app/northflank-runtime.py`.
+If the verification step failed because the container answered `ok`, that
+target is not in maintenance and may still serve writers. Stop it and ensure a
+marker-aware image boots with the marker before running any migration by hand.
+
+Postgres dumps precede identity-image replacement. They do not back up SQLite.
+A pending migration must take and verify the financial backup in its shared
+body before data edits. Volume snapshots are a separate account capability,
+not a prerequisite for SQLite's backup operation.
+
+Reapply reviewed JSON through the Northflank API when definitions change.
+Read back the workflow, image pins, single-instance setting, mount, and service
+command. Pause the release trigger during a migration window.
+
+## References
+
+- [Northflank migrations](https://northflank.com/docs/v1/application/release/run-migrations)
+- [Northflank workflows](https://northflank.com/docs/v1/application/release/configure-workflows)
+- [CI/CD override](https://northflank.com/docs/v1/application/release/manage-ci-cd)
+- [Volume access](https://northflank.com/docs/v1/application/databases-and-persistence/add-a-volume)

@@ -1,0 +1,133 @@
+// Shared fixture for migration tests. The eight Go tools are built into one
+// content-addressed cache guarded by an atomic lock, so the test runner's
+// per-file process isolation does not rebuild them for every test file.
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { promisify } from "node:util";
+
+export const run = promisify(execFile);
+export const root = new URL("../", import.meta.url).pathname;
+export const migrateScript = new URL("./migrate.sh", import.meta.url).pathname;
+
+const TOOLS = [
+  ["setupdb", "./cmd/setupdb"],
+  ["upgrade-transaction-sim-split", "./scripts/one-time/transaction-sim-split"],
+  ["upgrade-planned-purchases", "./scripts/one-time/planned-purchases"],
+  ["simplefin-v2-keys", "./scripts/one-time/simplefin-v2-keys"],
+  ["prune-noop-checkpoints", "./scripts/one-time/noop-checkpoints"],
+  ["upgrade-statement-closing-day", "./scripts/one-time/statement-closing-day"],
+  ["upgrade-provisional-postings", "./scripts/one-time/provisional-postings"],
+  ["repair-claimed-posted-time", "./scripts/one-time/repair-claimed-posted-time"],
+  ["projection-cache-flat", "./scripts/one-time/projection-cache-flat"],
+];
+
+// setupdb embeds the shared backend schema, so the cache key covers every Go
+// source under backend, not just the eight tool packages.
+async function hashSources(directory, hash) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    hash.update(entry.name);
+    if (entry.isDirectory()) await hashSources(path, hash);
+    else if (entry.isFile() && (entry.name.endsWith(".go") || entry.name === "go.mod" || entry.name === "go.sum")) {
+      hash.update(await readFile(path));
+    }
+  }
+}
+
+async function cacheKey() {
+  const hash = createHash("sha256").update(JSON.stringify(TOOLS.map(([name]) => name)));
+  await hashSources(join(root, "backend"), hash);
+  return hash.digest("hex").slice(0, 20);
+}
+
+async function acquireLock(lock) {
+  const deadline = Date.now() + 10 * 60 * 1000;
+  while (Date.now() < deadline) {
+    try {
+      await mkdir(lock);
+      return true;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+    const info = await stat(lock).catch(() => null);
+    if (!info) {
+      // The builder released the lock; try to acquire it again.
+      continue;
+    }
+    if (Date.now() - info.mtimeMs > 15 * 60 * 1000) {
+      // A killed builder left a stale lock; take it over.
+      await rm(lock, { recursive: true, force: true });
+      continue;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for migration tool build at ${lock}`);
+}
+
+async function ensureTools() {
+  const cache = join(tmpdir(), `waypoint-migration-tools-${await cacheKey()}`);
+  const bin = join(cache, "bin");
+  await mkdir(cache, { recursive: true });
+  if (await stat(join(bin, "setupdb")).then(() => true, () => false)) return bin;
+
+  const lock = join(cache, "lock");
+  if (!(await acquireLock(lock))) return bin;
+  // Another suite may have finished the build just before this lock was taken.
+  if (await stat(join(bin, "setupdb")).then(() => true, () => false)) {
+    await rm(lock, { recursive: true, force: true });
+    return bin;
+  }
+  try {
+    const staging = await mkdtemp(join(cache, "build-"));
+    for (const [name, pkg] of TOOLS) {
+      await run("go", ["build", "-o", join(staging, name), pkg], {
+        cwd: join(root, "backend"),
+        env: { ...process.env, CGO_ENABLED: "0" },
+      });
+    }
+    await rename(staging, bin);
+  } catch (error) {
+    await rm(lock, { recursive: true, force: true });
+    throw error;
+  }
+  await rm(lock, { recursive: true, force: true });
+  return bin;
+}
+
+export const tools = await ensureTools();
+
+export const sqlite = (db, sql) => run("sqlite3", [db, sql]);
+export const rows = async (db, sql) => (await sqlite(db, sql)).stdout.trim();
+export const sha256File = async (path) =>
+  createHash("sha256").update(await readFile(path)).digest("hex");
+export const backups = async (directory) =>
+  (await readdir(directory)).filter((name) => name.includes(".analysis-backup."));
+
+export const migrate = async (db, extraEnv = {}) => {
+  let mapping = "";
+  try {
+    await stat(db);
+    const users = (await run("sqlite3", ["-readonly", db, "SELECT id FROM users ORDER BY id;"])).stdout.trim().split("\n").filter(Boolean);
+    if (users.length > 0) {
+      mapping = join(db + ".simplefin-map.json");
+      const usersMap = Object.fromEntries(users.map((id) => [id, { connections: [{ connId: "CON-TEST", name: "Test Bank" }], accounts: {} }]));
+      await writeFile(mapping, JSON.stringify({ version: 1, users: usersMap }), { mode: 0o600 });
+    }
+  } catch {
+    mapping = "";
+  }
+  return run("/bin/sh", [migrateScript], {
+    env: {
+      ...process.env,
+      PATH: `${tools}${delimiter}${process.env.PATH}`,
+      SIMPLEFIN_V2_MAPPING: mapping,
+      ...extraEnv,
+      NET_WORTH_ESTIMATOR_DB: db,
+    },
+  });
+};

@@ -22,11 +22,11 @@ Unit tests run without application servers. Package and configuration tests may 
 
 The root aliases are `bun run test:unit`, `bun run test:integration`, and `E2E_TEST_MUTATIONS=1 bun run test:e2e`. The e2e alias keeps the deliberate disposable-run confirmation.
 
-Unit includes the Go verify script, frontend unit tests, Better Auth provider tests with disposable databases, and `scripts/test-contracts` for configuration, script, E2E contract, Northflank runtime, image reuse, and deployment safety suites. Run the whole unit file list, not only a new test. Integration boots real HTTP servers. E2E exercises real provider and deployment images against disposable state. Physical passkeys, external recovery delivery, and production mutations remain manual. `--all` covers tests, not the lint, typecheck, and build gates.
+Unit includes the Go verify script, frontend unit tests, Better Auth provider tests with disposable databases, and `scripts/test-contracts` for configuration, script, E2E contract, Northflank runtime, evaluation-output migration, and host migration safety suites. Host migration checks need Go and sqlite3. Run the whole unit file list, not only a new test. Integration boots real HTTP servers. E2E exercises real provider and deployment images against disposable state. Physical passkeys, external recovery delivery, and production mutations remain manual. `--all` covers tests, not the lint, typecheck, and build gates.
 
 The purchase-capture extension adds `bun --filter ./extension test` to unit and `bun --filter ./extension test:browser` to integration. Its completion gate also runs `bun --filter ./extension lint` and `bun --filter ./extension build`. See [extension setup and verification](extension/README.md).
 
-Standalone planned-purchase CRUD and user isolation run in the API/store suites. See [purchase persistence](docs/purchase-queue.md#persistence).
+Standalone planned-purchase CRUD and user isolation run in the API/store suites. The one-time upgrade script has its own tests under `backend/scripts/one-time/planned-purchases/`, included in the backend gate. See [purchase persistence](docs/purchase-queue.md#persistence).
 
 Gate rules and tier details live in [release gates](docs/release-gates.md), [integration edge gates](docs/integration-edge-gates.md), [the e2e gate](docs/e2e-gate.md), [shared database](docs/shared-database.md), [authentication](docs/authentication.md), and [receipts](docs/receipts.md#verification).
 
@@ -126,7 +126,7 @@ Agents run the narrowest local check, push the branch, and watch hosted `Tests` 
 scripts/test --gate
 ```
 
-That command checks install drift, generates the API client, runs backend, frontend, provider, extension, and shared contract groups, then runs the observed frontend regressions and extension browser suite. Use `--no-browser` to skip browsers, `--shards=N` to control frontend fan-out, and `KEEP_GATE_LOGS=1` for logs. Hosted Tests additionally verifies the income sidecar and Northflank deployment image. The local aggregate does not reproduce those jobs. The pre-commit hook checks install drift and formatting only; it runs no tests. See [integration edge gates](docs/integration-edge-gates.md) for the matrix.
+That command checks install drift, generates the API client, runs backend, frontend, provider, extension, and shared contract groups, then runs the observed frontend regressions and extension browser suite. Use `--no-browser` to skip browsers, `--shards=N` to control frontend fan-out, and `KEEP_GATE_LOGS=1` for logs. Hosted Tests additionally verifies the income sidecar, Northflank deployment image, and Python payment-pattern upgrade. The local aggregate does not reproduce those jobs. The pre-commit hook checks install drift and formatting only; it runs no tests. See [integration edge gates](docs/integration-edge-gates.md) for the matrix.
 
 `node scripts/check-install.mjs` compares each workspace `package.json` against the root `bun.lock` and installed `node_modules`. Install or refresh everything with `bun install` from the repository root.
 
@@ -173,7 +173,7 @@ bun --filter @waypoint/auth test
 
 `scripts/smoke-compose.sh` checks the provisioned guest user on the authenticated stack; its viewer grants allow reads and projections on its own data. Run its request-contract regressions with `node --test scripts/smoke-compose.test.mjs`, and the real-Nginx provider-header regression with `NGINX_TEST_IMAGE=nginx:alpine node --test scripts/nginx-provider.test.mjs` (Docker required; it skips without the image). See [the authentication guide](auth/README.md) for provider setup and offline recovery.
 
-`E2E_TEST_MUTATIONS=1 scripts/test --e2e` runs the disposable end-to-end gate against real images and a real browser: owner, provisioned guest, and second-user isolation; OIDC, CSRF, restart persistence, private writes, guest projection/SSE, cross-user rejection, stale resource headers, logout, provider grants and revocation, plus share/inbox, group feed, receipt, and proxy legs. See [the e2e gate](docs/e2e-gate.md). Physical passkeys and phone recovery use the [manual checklist](docs/authentication.md#manual-physical-device-and-recovery-checklist).
+`E2E_TEST_MUTATIONS=1 scripts/test --e2e` runs the disposable end-to-end gate against real images and a real browser: owner, provisioned guest, and second-user isolation; OIDC, CSRF, restart persistence, private writes, guest projection/SSE, cross-user rejection, stale resource headers, logout, provider grants and revocation, plus share/inbox, group feed, receipt, migration, and proxy legs. See [the e2e gate](docs/e2e-gate.md). Physical passkeys and phone recovery use the [manual checklist](docs/authentication.md#manual-physical-device-and-recovery-checklist).
 
 Browser-origin identity checks:
 
@@ -190,15 +190,15 @@ backend/scripts/verify.sh ./internal/ingress
 go -C backend test ./internal/identity -run TestDeploymentProxy
 backend/scripts/verify.sh ./cmd/server
 node --test deploy/vercel.test.mjs scripts/smoke-compose.test.mjs
-node --test deploy/images.test.mjs deploy/northflank/container.test.mjs
+node --test deploy/migrations.test.mjs
 docker build -f backend/Dockerfile -t waypoint-deployment-test .
-DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test deploy/container.test.mjs
+DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test deploy/container.test.mjs deploy/migrations.test.mjs deploy/analysis-migration.test.mjs
 docker build -f backend/Dockerfile --target northflank -t waypoint-northflank-test .
 python3 -B -m unittest discover -s deploy/northflank -p 'test_*.py' -v
 NORTHFLANK_TEST_IMAGE=waypoint-northflank-test node --test deploy/northflank/container.test.mjs
 ```
 
-These checks use disposable state, not the dev stack or production database. They cover authenticated and Host-preserving HTTP proxies, real API writes, CSRF denial, incremental streaming, persistent sessions and artifacts, public probes, command overrides, and a provider-assigned API port. See [the Vercel guide](deploy/vercel.md), [the Render/container-host guide](deploy/render.md), and [the deployment index](deploy/README.md). Financial schema changes follow the [reset SOP](deploy/MIGRATIONS.md) on every supported target.
+These checks use disposable state, not the dev stack or production database. They cover authenticated and Host-preserving HTTP proxies, real API writes, CSRF denial, incremental streaming, persistent sessions and artifacts, public probes, command overrides, and a provider-assigned API port. See [the Vercel guide](deploy/vercel.md), [the Render/container-host guide](deploy/render.md), and [the deployment index](deploy/README.md). Migration changes also require the [shared SOP](deploy/MIGRATIONS.md) gate on every supported target.
 
 ## Scoped Go tests
 

@@ -32,15 +32,34 @@ selected account owns a display relationship. Deleting a loan removes both compo
 
 ## Existing databases
 
-Current databases already carry `account_displays`. Runtime and normal setup
-never convert existing accounts or infer loan relationships. An incompatible
-financial database is reset during a stopped-API maintenance window, which
-discards its financial rows. Follow [the reset SOP](../deploy/MIGRATIONS.md) and
-recreate or import current data afterwards.
+Stop every API writer and run the shared target-image migration. Its verified
+candidate-copy body provisions `account_displays`, writes a stored 1:1
+passthrough display row for every account that lacks visible coverage, leaves
+grouped loan displays untouched, and publishes only a verified candidate:
 
-There is no offline loan-link converter. Use the current loan form for each new
-principal-plus-interest relationship. Future debt products can extend the
-explicit role mapping and their own setup compiler. Capitalization can use a
-transfer from principal to interest under a separate product contract.
-Ordinary accounts carry a stored 1:1 passthrough display row written at creation;
-grouped displays work as before.
+```sh
+NET_WORTH_ESTIMATOR_DB=/data/waypoint.db /app/migrate.sh
+```
+
+Runtime and normal setup never convert existing accounts or infer relationships.
+
+To link an existing loan pair, first run the shared migration, stop every API
+writer, and retain a verified backup. Then use the unique loan-link tool with a reviewed
+JSON file with `userId`, `principalId`, `interestId`,
+`interestScheduleId`, `paymentScheduleId`, and `name`. Pass its path through
+`--link` to `backend/scripts/one-time/account-displays/upgrade.py`. It preserves all account and rule
+IDs, amounts, and history. Do not use the same backup destination twice.
+The link tool rejects calculated payments, custom interest formulas, volatility,
+annual caps, end dates, and mismatched inclusion. Those rules cannot round-trip
+through this loan form. Fixed payments use decimal literals in whole cents,
+without a leading plus sign. Name-only edits retain the exact supported descriptors.
+Payments must use an existing non-debt funding account owned by the same user.
+Run separately for each user relationship. Verify the result through the
+ordinary account view after deployment.
+
+Future debt products can extend the explicit role mapping and their own
+setup compiler. Capitalization can use a transfer from principal to interest
+under a separate product contract. Ordinary accounts carry a stored 1:1
+passthrough display row written at creation; grouped displays work as before.
+Existing databases gain their passthrough rows through the shared
+`/app/migrate.sh` candidate-copy migration rather than at runtime.

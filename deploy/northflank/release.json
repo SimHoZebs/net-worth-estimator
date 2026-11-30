@@ -1,6 +1,6 @@
 {
   "name": "waypoint-release",
-  "description": "Deploy pinned images, hold API writers behind a durable maintenance marker, reset the disposable financial database on the real volume, then restart the API.",
+  "description": "Deploy pinned images, hold API writers behind a durable maintenance marker, run the shared migration on the real volume, then restart the API.",
   "apiVersion": "v1.2",
   "arguments": { "RELEASE_SHA": "", "API_IMAGE": "", "IDENTITY_IMAGE": "", "IDENTITY_SERVICE_ID": "", "IDENTITY_DATABASE_ADDON_ID": "" },
   "options": { "autorun": false, "concurrencyPolicy": "queue" },
@@ -121,7 +121,7 @@
               "condition": "running",
               "data": {
                 "serviceId": "nwe-api",
-                "command": "/bin/sh -c 'set -eu; rm -f \"$NET_WORTH_ESTIMATOR_DB\" \"$NET_WORTH_ESTIMATOR_DB-wal\" \"$NET_WORTH_ESTIMATOR_DB-shm\"; exec /app/setupdb --db \"$NET_WORTH_ESTIMATOR_DB\"'",
+                "command": "/bin/sh -c 'test -f \"$NET_WORTH_ESTIMATOR_DB\" && exec /app/migrate.sh'",
                 "options": { "dispatchOnly": false },
                 "user": "10001",
                 "group": "10001"

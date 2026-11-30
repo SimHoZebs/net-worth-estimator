@@ -282,10 +282,11 @@ remain the evidence, schedules remain the forecast.
   Plan duration stays BNPL-specific and never corrects a recurrence claim.
 
 Setup installs `analysis_promotions` alongside the other Analysis tables;
-runtime rejects an incomplete schema. A user clear removes
-pattern-to-new-schedule records with the model rows they name. A financial
-schema reset creates these tables through `setupdb`; there is no offline
-conversion path.
+runtime rejects an incomplete schema. The deployment body provisions the
+record table for sources that predate it and verifies it on candidates. A
+user clear removes pattern-to-new-schedule records with the model rows they name.
+Existing income deployments also require the explicit offline
+[payment-patterns upgrade](../backend/scripts/one-time/payment-patterns/README.md).
 
 ## Pattern to existing schedule
 
@@ -403,13 +404,17 @@ existing exclusions. Browser refreshes read results only; they never run analysi
 
 ## Deployment and verification
 
-Stop the API before changing the financial schema. Setup installs
+Back up the application database. Stop the API. Run the existing explicit
+`setupdb` command before starting the new server. Setup installs
 `transaction-analysis-v1`, `analysis-feedback-v1`, and
-`analysis-transfer-links-v1` on a fresh database; runtime rejects an incomplete
-schema. Schema changes reset the disposable financial database and then run
-`setupdb`. A financial backup is optional. See
-[the reset SOP](../deploy/MIGRATIONS.md). The backend's HTTP Analysis routes live
-in `backend/internal/api/analyses`, under the shared Huma write policy.
+`analysis-transfer-links-v1`; runtime rejects an incomplete schema. Restore a
+compatible backup for schema rollback.
+
+Container releases run that setup through the shared `deploy/migrate.sh` hook.
+The hook verifies and preserves a private backup, rejects partial schemas, and
+compares existing application rows before API startup. See
+[the migration contract](../deploy/MIGRATIONS.md). The backend's HTTP Analysis
+routes live in `backend/internal/api/analyses`, under the shared Huma write policy.
 
 Tests cover source retention, known-key backfill, independent execution,
 restart recovery, leases, stale publication, withdrawal, dismissal, isolation,

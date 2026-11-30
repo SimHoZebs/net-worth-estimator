@@ -22,7 +22,7 @@ Store interface backed by SQLite
 
 - `internal/api` parses HTTP configuration, resolves stored or request-scoped inputs, applies access policy, and serializes results.
 - `internal/domain` validates the model, prepares history, executes transaction transitions, and runs evaluations.
-- `internal/store` owns transactions, ordering, explicit fresh-schema setup, row ownership, and projection caches. Incompatible financial databases are reset under `deploy/MIGRATIONS.md`, never converted by the runtime store.
+- `internal/store` owns transactions, ordering, explicit fresh-schema setup, row ownership, and projection caches. Offline version upgrades belong to `deploy/migrate.sh`, not the runtime store.
 - `internal/types` defines the JSON and domain values shared across those layers.
 
 The model aggregate is `types.FinancialModel`. Payroll is modeled as ordinary recurrence rules chained by priority and model-value references: gross pay, pre-tax contributions, employer match, and progressive-bracket tax are separate rules, not a separate income pipeline.
@@ -261,9 +261,9 @@ The kill switch rejects writes with 403 without a separate endpoint list. The pr
 ### SQLite setup
 
 `store.SetupDatabase(path)` owns explicit deployment schema setup. `cmd/setupdb`
-creates its private parent directory. Fixture provisioning also calls this setup
-constructor explicitly. Setup includes every identity table and index and selects
-WAL journal mode.
+creates its private parent directory. Migration and fixture provisioning also call
+this setup constructor explicitly. Setup includes every identity table and index
+and selects WAL journal mode.
 
 `store.OpenDatabase(path)` requires an existing complete schema. It opens the
 pure-Go SQLite driver with `mode=rw` and sets:
@@ -279,16 +279,26 @@ normal WAL/SHM sidecars during operation.
 
 Setup creates the complete schema only in a fresh database. Existing databases
 must already have the current schema. Setup never converts data or repairs
-missing schema objects. A financial schema change resets the disposable database
-with all API writers stopped, then runs `setupdb` to create the current schema.
-The reset removes only `NET_WORTH_ESTIMATOR_DB` and its WAL/SHM sidecars.
-Better Auth, Casbin policy state, and ML state stay separate and unchanged.
-Existing users receive a blank financial workspace on first authorized access.
-A financial backup is optional. See `deploy/MIGRATIONS.md`.
+missing schema objects. The shared candidate-copy migration in
+`deploy/migrate.sh` owns version upgrades; retained one-time scripts are
+recovery primitives only. Restore a compatible backup instead of downgrading.
 
-The server and setup never convert old rows. Current databases use the schema
-defined by the store directly, including instant-keyed observations, Analysis
-tables, and the unified `evaluation_outputs` table.
+Timestamped observations use the one-time offline body in `deploy/migrate.sh`.
+The deployment adapter runs `/app/migrate.sh` from the target image with all
+API writers stopped and the actual data mount attached. The image's SQLite
+CLI converts each legacy date to 23:59:59 UTC and drops the date column.
+The body validates the source state and creates a private SQLite-safe backup.
+It converts a disposable candidate, applies the frozen Analysis SQL, invokes
+the standalone purchase conversion tool, removes completed transaction-ID audit
+bookkeeping, normalizes legacy bank row sources, drops the unread
+`analysis_runs.input_json` snapshot, and drops retired Monte Carlo summary
+columns. It also copies retired typed evaluation outputs into the single
+`evaluation_outputs` table. The audit and pre-upgrade column shapes remain in
+the verified backup. `setupdb` only validates the finished schema. The body
+verifies preserved rows, integrity, and foreign keys before publication.
+Complete target databases only verify on retries. Fresh databases use
+`SetupDatabase` before the hook.
+The server and setup never invoke the migration. See `deploy/MIGRATIONS.md`.
 
 The store's schema definition is authoritative for tables, columns, and indexes. This document owns the persistence contract around it, not a table inventory.
 
@@ -738,7 +748,7 @@ the user correction overlay.
 `internal/simplefin` is configured once in `cmd/server`:
 
 - The Bridge key is connected per user through `POST /v1/sync/simplefin/credential` and stored in `sync_credentials`.
-- Account links live in the `account_links` table. Bridge identity is the connection-scoped key `sf2.<conn_id>.<account_id>`, not a bare account ID. Sync uses current keys and fails closed on an incompatible stored key.
+- Account links live in the `account_links` table. Bridge identity is the connection-scoped key `sf2.<conn_id>.<account_id>`, not a bare account ID. Sync uses current keys without a runtime migration check. Offline key conversion remains available through `simplefin-v2-keys`.
 - The client sends SimpleFIN protocol version 2 and rejects a response without both `errlist` and `connections`. General and authentication errors fail the run, except the verified `gen.api` notices for the 90-day cap and 45-day recommendation. Those notices accompany usable data and remain visible while the database accepts the data. Connection and account errors exclude only the affected rows, so an incomplete snapshot never voids healthy pending holds. The last condition is stored on the provider connection row and exposed as `syncError` on `/v1/status`; a clean success clears it. Structured response logs record requested dates, connection/account/transaction counts, and notice codes before error classification. Applied-sync logs record provisioning and row-change counts. Neither log contains credentials, balances, account names, or transaction details.
 - Bank mirroring covers every mapped account, independent of safe-spending account selection.
 - Bridge accounts with no link are auto-provisioned as model accounts (investment when holdings are reported, cash otherwise) with an `auto` link; `GET /v1/sync/simplefin/accounts` lists links and snapshots for user relinking. Disaster recovery is a database backup: links live in `account_links` beside the data.
@@ -749,15 +759,17 @@ the user correction overlay.
 
 The adapter reconciles the snapshot against stored bank rows into directives (`backend/internal/simplefin/reconcile.go`); `Store.ApplySync` applies checkpoints and directives in one transaction without interpreting provider behavior, then marks the projection dirty from the earliest applied Unix instant. Settled bank posts are normal participants at transaction time: the translation emits them enabled with the event time normalized to the posted instant, and history application executes them through the same actual path as manual transactions. There is no bank-evidence-only participation policy. Pending and void rows stay disabled and never move balances.
 
-Settled bank rows honor the owner's stored `enabled` value. Delete-plus-tombstone
-exclusions remain suppressed. Backdated observations are retained as distinct
-instant-keyed rows while an owner row at the same instant keeps precedence and a
-same-instant sync row replaces idempotently. Exact provider/account/transaction
-keys map to store-allocated UUIDs, so repeat feeds refresh the same rows. Vanished
-pending rows void in place; nothing the bank reported is ever deleted. The
-settlement matcher reads merchant behavior classes from
-`backend/internal/simplefin/profiles.json`. `GET /v1/transactions/{id}/settle-candidates`
-exposes the same ranked candidates to the browser, so the frontend keeps no
-matching rule.
+One-off legacy interpretation, stated plainly: in databases written
+before this change, a disabled settled bank row does not distinguish the
+old importer default from an explicit pre-upgrade API owner disable
+(`UpdateTransaction` persists `enabled` on settled bank rows, and bank rows
+are readable in the UI but only the API could have written the flag).
+The shared offline migration therefore enables ALL legacy settled bank
+rows, including any pre-upgrade API disables; that is the documented
+cost of the repair, and operator release notes should call it out.
+Post-upgrade owner disables remain honored: the migration only converts
+legacy date-shaped databases and only verifies already-converted ones,
+so a repeat run never re-enables an explicit disable. Delete-plus-
+tombstone exclusions are preserved in both cases. Backdated observations are retained as distinct instant-keyed rows while an owner row at the same instant keeps precedence and a same-instant sync row replaces idempotently. Exact provider/account/transaction keys map to store-allocated UUIDs, so repeat feeds refresh the same rows. Vanished pending rows void in place; nothing the bank reported is ever deleted. The settlement matcher reads merchant behavior classes from `backend/internal/simplefin/profiles.json`. `GET /v1/transactions/{id}/settle-candidates` exposes the same ranked candidates to the browser, so the frontend keeps no matching rule.
 
 The scheduler calls `Runner.Sync` every 6 hours at the next 6-hour boundary (00, 06, 12, 18 local) plus a random minute offset. Manual triggers use `Runner.Trigger`, which rejects concurrent and too-recent successful runs. Successful runs persist their completion time; `GET /v1/status` exposes it as `lastSyncAt` alongside `syncConfigured`.

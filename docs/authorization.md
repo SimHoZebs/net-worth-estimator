@@ -85,6 +85,7 @@ Replacing that data requires another explicit publication.
 Fresh schemas do not create `friendships`, `splits`, `split_allocations`,
 `split_settlements`, or `split_settlement_requests`. Existing volume copies are
 inert and untouched; they are not required, not copied, and grant no access.
+Migration-ledger and history references remain intact.
 
 ## Browser isolation
 
@@ -119,7 +120,7 @@ of wiping the UI; cached data stays behind the previous user boundary.
 Only an explicit denial or a first load
 without a verified session takes over the full screen.
 
-## Deployment and identity continuity
+## Deployment and migration
 
 The rule is the same in dev and production. Better Auth and a provisioned Casbin
 policy database are required. Missing state fails closed at startup.
@@ -128,11 +129,8 @@ Retain the exact issuer and subjects. Grant reviewed effective action decisions,
 not inferred username ownership. Verify guest, member, second-user, denial,
 revocation, and provider-outage cases before release.
 
-A financial database reset leaves Better Auth and Casbin state untouched.
-Existing users keep their identity and receive a blank financial workspace on
-first authorized access. See [the shared database guide](shared-database.md) and
-[the reset SOP](../deploy/MIGRATIONS.md). Runtime startup never merges files or
-guesses an owner.
+See [the shared database guide](shared-database.md) for backup and rollback.
+Runtime startup never merges files or guesses an owner.
 
 No source update automatically publishes private data or changes live identity
 permissions. Account creation records member on first verified access and viewer

@@ -17,7 +17,3 @@ Keep it until BRD-02 is approved.
 Do not start deferred source-transaction edits, a custom event broker, or an
 unbenchmarked invalidation rewrite. The cache decision is already recorded in
 [the unified projection architecture](../docs/unified-projection.md).
-
-Deployment target status and financial database reset verification follow the
-shared SOP in `deploy/MIGRATIONS.md`. Do not invent SHAs or declare a reset
-complete without readiness and login/persistence evidence.

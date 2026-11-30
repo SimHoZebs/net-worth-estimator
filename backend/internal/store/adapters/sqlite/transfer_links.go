@@ -18,9 +18,9 @@ import (
 // (leg_a < leg_b, enforced by CHECK) with one membership row per leg; the
 // member primary key keeps one leg in at most one link. Transaction and
 // finding cascades drop links with the rows they name, so no link ever
-// dangles. Fresh databases gain both tables from the shared analysis schema;
-// incomplete databases fail current-schema validation. Runtime never converts
-// old rows.
+// dangles. Fresh databases gain both tables from the shared analysis
+// schema; pre-existing databases fail current-schema validation until the
+// offline upgrade provisions them. No runtime migration converts old rows.
 const analysisTransferLinksDDL = `CREATE TABLE IF NOT EXISTS analysis_transfer_links (
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	leg_a TEXT NOT NULL,

@@ -27,7 +27,7 @@ The authoritative schema is `backend/internal/store/adapters/sqlite/schema.go`. 
 
 Every authoritative write increments the projection revision and sets the coarse dirty flag. There is no dirty date and no per-slice built revision. The next canonical request recomputes the whole window and publishes the assembled result atomically. Readers serve stored rows only when the state is clean, the published revision matches, and the request's evaluation tables match the built tables. A concurrent identical build is shared per user.
 
-Evaluation and pinned-evaluation writes do not dirty the projection. New empty accounts and empty sync runs do not dirty either. A sync plan dirties only when it carries a positive checkpoint instant or a positive posted/transaction instant on an upsert or conversion; observation and void directives alone do not. No runtime or setup path converts an older projection shape. An incompatible database is reset during a stopped-API maintenance window under [the reset SOP](../deploy/MIGRATIONS.md); no offline conversion body exists.
+Evaluation and pinned-evaluation writes do not dirty the projection. New empty accounts and empty sync runs do not dirty either. A sync plan dirties only when it carries a positive checkpoint instant or a positive posted/transaction instant on an upsert or conversion; observation and void directives alone do not. No runtime or setup path converts an older projection shape. Deprecated artifacts are handled by the operator migration body only.
 
 ## Pipeline
 

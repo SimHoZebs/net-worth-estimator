@@ -14,7 +14,7 @@ import (
 const sharedSchemaVersion = "shared-accounts-v1"
 
 // ErrSetupRequired identifies a missing or incompatible current database.
-var ErrSetupRequired = errors.New("current database schema required: use setupdb for a new database or reset disposable financial data")
+var ErrSetupRequired = errors.New("current database schema required: use setupdb for a new database or upgrade existing data separately")
 
 // Database owns the shared SQLite connection. Financial operations use a Store
 // returned for an explicit user.

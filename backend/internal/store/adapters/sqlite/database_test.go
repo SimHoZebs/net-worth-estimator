@@ -140,7 +140,7 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 		if err := s.SetLastSyncTime("before"); err != nil {
 			t.Fatal(err)
 		}
-		// Another source database may contain the exact same local sync UUID.
+		// Migrated sources may contain the exact same local sync UUID.
 		tx, err := s.db.Begin()
 		if err != nil {
 			t.Fatal(err)
