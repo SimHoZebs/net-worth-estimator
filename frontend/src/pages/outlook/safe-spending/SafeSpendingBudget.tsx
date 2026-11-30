@@ -17,7 +17,9 @@ import { SafeSpendingPayday } from "./SafeSpendingPayday.tsx";
 function cashEvidenceText(summary: SafeSpendingSummary): string {
 	const reasons = summary.reasons ?? [];
 	if (reasons.includes("cash-accounts-missing")) return "No cash account selected";
-	if (reasons.includes("cash-baseline-missing") || summary.status === "missing")
+	// A missing summary means cash evidence was genuinely absent at the cut.
+	// Reasons such as posting uncertainty still have a recorded balance.
+	if (summary.status === "missing" || reasons.includes("cash-baseline-missing"))
 		return "Cash balance missing";
 	if (reasons.length > 0) return "Cash evidence incomplete";
 	return "Cash balance unavailable";
