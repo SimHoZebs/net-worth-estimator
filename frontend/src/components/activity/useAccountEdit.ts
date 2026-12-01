@@ -21,6 +21,7 @@ import {
 	usePaymentTerms,
 } from "../../state/workspaceResources.ts";
 import { performSave } from "../../state/workspaceWrites.ts";
+import { useBeforeUnload } from "../../state/useBeforeUnload.ts";
 import {
 	persistSyncedAccountKind,
 	syncedKindError,
@@ -148,6 +149,21 @@ export function useAccountEdit(
 		},
 	});
 	const balanceAtTime = balanceAtTimeQuery.data;
+	const balanceForDirty = parseDisplayNumber(draft.balance);
+	const adjustmentPending =
+		observedAt !== null &&
+		(balanceForDirty === null ||
+			balanceAtTime === undefined ||
+			balanceAtTimeQuery.isFetching ||
+			balanceAtTimeQuery.isPending ||
+			balanceAtTimeQuery.isError);
+	const moved =
+		observedAt !== null &&
+		balanceForDirty !== null &&
+		balanceAtTime !== undefined &&
+		balanceForDirty !== balanceAtTime;
+	const dirty = editor.dirty || adjustmentPending || moved;
+	useBeforeUnload(dirty || saving);
 	const update: (
 		patch: Partial<typeof source>,
 		field: AccountEditField,
@@ -239,10 +255,8 @@ export function useAccountEdit(
 				closingDay ?? undefined,
 			);
 			setSaving(false);
-			if (ok) {
-				setActiveField(null);
-				dismissConfirm();
-			} else {
+			if (ok) reset();
+			else {
 				setError(
 					"The account could not be saved. Review the workspace notice and try again.",
 				);
@@ -337,8 +351,7 @@ export function useAccountEdit(
 			setError("Load the balance at the selected time before saving.");
 			return;
 		}
-		const moved = observedAt !== null && balance !== balanceAtTime;
-		if (!editor.dirty && !moved) {
+		if (!dirty) {
 			reset();
 			return;
 		}
@@ -399,7 +412,7 @@ export function useAccountEdit(
 		clearTerms,
 		error,
 		saving,
-		dirty: editor.dirty,
+		dirty,
 		confirmCancel,
 		setConfirmCancel: editor.setConfirmCancel,
 		observedAt,

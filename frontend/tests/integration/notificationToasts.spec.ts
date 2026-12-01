@@ -11,11 +11,11 @@ test("a non-action success dismisses after five seconds", async ({ page }) => {
 	await page.goto("/accounts/checking");
 
 	const bar = page.locator("[data-account-action-bar]");
-	await expect(bar).toBeVisible();
+	await expect(bar).toHaveCount(0);
 	const name = page.getByLabel("Account name");
-	const save = bar.getByRole("button", { name: "Save changes" });
-	await expect(save).toBeDisabled();
 	await name.fill("Toast lifecycle checking");
+	await expect(bar).toBeVisible();
+	const save = bar.getByRole("button", { name: "Save changes" });
 	await expect(save).toBeEnabled();
 	await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
 
