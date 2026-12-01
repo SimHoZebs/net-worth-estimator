@@ -26,7 +26,6 @@ const rentBill: SafeSpendingBill = {
 // docs "November 17 example" fully-populated summary.
 const fullSummary: SafeSpendingSummary = summaryFixture({
 	cashAsOf: "2026-11-17",
-	payday: "2026-11-30",
 	cycleFundingPayday: "2026-11-30",
 	payoffDate: "2026-11-30",
 	paymentPeriodStart: "2026-10-31",
@@ -36,12 +35,6 @@ const fullSummary: SafeSpendingSummary = summaryFixture({
 	daysUntilReset: 3,
 	nextCycleEnd: "2026-12-19",
 	checkingAvailable: 300.92,
-	expectedPay: 7449.65,
-	prePaydayBills: 91.08,
-	paydayBills: 0,
-	statementReserve: 2890.56,
-	prePaydayRoom: 300.92,
-	postIncomeRoom: 4860.01,
 	incomeFunded: 4559.09,
 	savingsAllowance: 4059.09,
 	fundingRoom: 4951.09,
@@ -58,7 +51,6 @@ const fullSummary: SafeSpendingSummary = summaryFixture({
 // no funding paycheck, negative next-cycle projection.
 const shortfallSummary: SafeSpendingSummary = summaryFixture({
 	cashAsOf: "2026-11-17",
-	payday: "2026-11-30",
 	cycleFundingPayday: null,
 	payoffDate: "2026-11-30",
 	paymentPeriodStart: "2026-10-31",

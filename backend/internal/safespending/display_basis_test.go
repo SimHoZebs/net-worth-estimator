@@ -144,7 +144,6 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 
 			// The same debt appears once in the dated cash timing check.
 			atCut := BuildAtCut(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}, stamp("2026-11-15T12:00:00Z"))
-			assertMoney(t, atCut.PrePaydayBills, 60)
 			assertMoney(t, atCut.CheckingAvailable, 1568.05)
 		})
 	}

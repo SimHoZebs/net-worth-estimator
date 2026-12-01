@@ -41,7 +41,6 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 	st.s.PayoffDate = payoff
 	st.s.PaymentPeriodStart = nextIsoDay(lastClosingBefore(payoffDay, payoff))
 	incomes, _ := forecastPaydays(st, today, payoff)
-	st.s.Payday, st.s.ExpectedPay = &incomes[0].date, incomes[0].income
 	cycleIncomes, cycleIncomeScheduleKnown := forecastCyclePaydays(st, st.cycleStart, payoff)
 	// Funding boundaries and the forecast horizon keep scheduled occurrences
 	// even when an early posted claim removes them from the future cash timeline.
@@ -73,8 +72,7 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 		}
 	}
 	buildObligations(st.s, model, settings, st.selected, st.ctx, st.claims, st.s.PaymentPeriodStart, horizon)
-	st.s.PrePaydayBills, st.s.PaydayBills = splitObligations(st.s, payoff)
-	st.s.StatementReserve = buildStatements(st, payoff)
+	firstReserve := buildStatements(st, payoff)
 
 	payoffs := []string{payoff}
 	for date := nextPayoff; date <= horizon; date = nextClosingAfter(payoffDay, date) {
@@ -85,60 +83,13 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 	if following.payoff > payoffs[len(payoffs)-1] {
 		payoffs = append(payoffs, following.payoff)
 	}
-	reserves, carriedDebt, outsideHorizonDebt := followingStatementReserves(st, payoffs, nextIncomeDate)
+	reserves, carriedDebt, outsideHorizonDebt := followingStatementReserves(st, payoffs, nextIncomeDate, firstReserve)
 	computeForecast(st, incomes, cycleIncomes, nextIncomeDate, horizon, reserves, carriedDebt, outsideHorizonDebt, cycle, following)
 	computePaymentProgress(st)
 	// Later bills are timeline inputs, not the upcoming payment ledger.
 	st.s.Bills = st.s.Bills[:sortedBillsThrough(st.s.Bills, payoff)]
 	st.gateStatus()
 	return *st.s
-}
-
-// splitObligations partitions the single dated bill ledger into obligations
-// due before payday and those due on payday. A paid row happened by the
-// evidence cut: its movement or hold is already in the cash ledger, so it is
-// neither a deduction here nor a reason to withhold the subtotal. A remaining
-// group stays unknown when any of its rows has uncertain coverage, so
-// ambiguous evidence never becomes zero.
-func splitObligations(s *types.SafeSpendingSummary, payday string) (*float64, *float64) {
-	// Without a selected income date there is no window to total. The dated
-	// bills remain visible as evidence, but neither subtotal is invented.
-	if payday == "" {
-		return nil, nil
-	}
-	pre, onPayday := 0.0, 0.0
-	preExact, paydayExact := true, true
-	for _, bill := range s.Bills {
-		if bill.Date > payday {
-			continue
-		}
-		amount, outstanding := billCashDebit(bill)
-		if !outstanding {
-			continue
-		}
-		uncertain := amount == nil
-		if bill.Date == payday {
-			if uncertain {
-				paydayExact = false
-			} else {
-				onPayday += *amount
-			}
-			continue
-		}
-		if uncertain {
-			preExact = false
-		} else {
-			pre += *amount
-		}
-	}
-	var before, on *float64
-	if preExact {
-		before = money(pre)
-	}
-	if paydayExact {
-		on = money(onPayday)
-	}
-	return before, on
 }
 
 func calendarDay(value, fallback int) int {

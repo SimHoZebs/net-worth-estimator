@@ -70,7 +70,6 @@ func TestInWindowSettlementBarsOnlyItsOwnEarlierOccurrence(t *testing.T) {
 	}
 	assertMoney(t, s.PaidByPayday, 90)
 	assertMoney(t, s.UnpaidByPayday, 250)
-	assertMoney(t, s.PrePaydayBills, 250)
 }
 
 // A bill that came due after the period boundary is overdue but still inside
@@ -96,7 +95,6 @@ func TestOverdueBillInPaymentPeriodRemainsReserved(t *testing.T) {
 		}
 	}
 	assertMoney(t, s.UnpaidByPayday, 370)
-	assertMoney(t, s.PrePaydayBills, 370)
 }
 
 // The payment bar reports non-card bills only. Card payoffs stay separate in
@@ -106,7 +104,6 @@ func TestPaymentProgressExcludesCardPayoffFromBar(t *testing.T) {
 	model, settings := novemberForecastFixture()
 	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
 	assertMoney(t, s.UnpaidByPayday, 91.08)
-	assertMoney(t, s.StatementReserve, 2890.56)
 	if len(s.Bills) != 1 || s.Bills[0].ScheduleID == nil || *s.Bills[0].ScheduleID != "rent" {
 		t.Fatalf("card payoff entered the bill detail %+v", s.Bills)
 	}
@@ -123,9 +120,6 @@ func TestScheduledSingleCardRepaymentExcludedFromBarAndDetail(t *testing.T) {
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, s.UnpaidByPayday, 250)
-	assertMoney(t, s.StatementReserve, 500)
-	assertMoney(t, s.PrePaydayBills, 250)
-	assertMoney(t, s.PaydayBills, 150)
 	if len(s.Bills) != 1 || s.Bills[0].ScheduleID == nil || *s.Bills[0].ScheduleID != "rent" {
 		t.Fatalf("single-card repayment entered the bar detail %+v", s.Bills)
 	}
@@ -142,9 +136,6 @@ func TestScheduledSplitCardTransferStaysInBarAndDetail(t *testing.T) {
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, s.UnpaidByPayday, 400)
-	if s.StatementReserve != nil {
-		t.Fatalf("split transfer produced a precise card payoff %+v", s.StatementReserve)
-	}
 	found := false
 	for _, row := range s.Bills {
 		if row.ScheduleID != nil && *row.ScheduleID == split.ID {
@@ -163,8 +154,5 @@ func TestMissingStatementEstimateDoesNotNullPaymentBar(t *testing.T) {
 	model.Checkpoints = model.Checkpoints[:2] // drop card-b's closing observation
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
-	if s.StatementReserve != nil {
-		t.Fatalf("missing estimate produced a precise card payoff %+v", s.StatementReserve)
-	}
 	assertMoney(t, s.UnpaidByPayday, 250)
 }

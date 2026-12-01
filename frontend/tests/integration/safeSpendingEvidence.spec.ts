@@ -520,7 +520,13 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		const summary = await response.json();
 		expect(summary.status).toBe("available");
 		expect(summary.statements.length).toBeGreaterThan(0);
-		expect(summary.statementReserve).toBe(125);
+		expect(summary.reasons ?? []).toEqual([]);
+		expect(summary.checkingAvailable).toBe(1244.43);
+		expect(summary.unpaidByPayday).toBe(0);
+		expect(summary.bills).toEqual([]);
+		expect(summary.fundingRoom).not.toBeNull();
+		expect(summary.incomeFunded).not.toBeNull();
+		expect(summary.forecastCashRoom).not.toBeNull();
 		const closed = summary.statements.find(
 			(statement: { kind: string }) => statement.kind === "closed",
 		);
@@ -680,7 +686,7 @@ test("the dated allowance and recorded transactions come from the server", async
 			return new Date(Date.UTC(year, monthIndex, Math.min(30, lastDay), 12));
 		};
 		const payoffMonth = payoffIn(month) < today ? month + 1 : month;
-		const payday = payoffIn(payoffMonth).toISOString().slice(0, 10);
+		const payoffDate = payoffIn(payoffMonth).toISOString().slice(0, 10);
 		const periodStart = payoffIn(payoffMonth - 1);
 		periodStart.setUTCDate(periodStart.getUTCDate() + 1);
 		const cycleLabel = (value: string) =>
@@ -691,10 +697,8 @@ test("the dated allowance and recorded transactions come from the server", async
 				timeZone: "UTC",
 			}).format(new Date(`${value}T12:00:00Z`));
 		expect(summary).toMatchObject({
-			payday,
 			paymentPeriodStart: periodStart.toISOString().slice(0, 10),
-			payoffDate: payday,
-			expectedPay: 400,
+			payoffDate,
 			checkingAvailable: 1244.43,
 		});
 		expect(typeof summary.cycleStart).toBe("string");
@@ -703,16 +707,23 @@ test("the dated allowance and recorded transactions come from the server", async
 		expect(summary).not.toHaveProperty("start");
 		expect(summary).not.toHaveProperty("end");
 		expect(summary).not.toHaveProperty("cashAfterBills");
+		expect(summary).not.toHaveProperty("payday");
+		expect(summary).not.toHaveProperty("expectedPay");
+		expect(summary).not.toHaveProperty("safeToSpend");
+		expect(summary).not.toHaveProperty("statementReserve");
 		expect(Array.isArray(summary.bills)).toBe(true);
 		expect(Array.isArray(summary.statements)).toBe(true);
-		expect(summary).toHaveProperty("safeToSpend");
+		expect(summary.fundingRoom).not.toBeNull();
+		expect(summary.incomeFunded).not.toBeNull();
+		expect(summary.unpaidByPayday).not.toBeNull();
+		expect(summary.forecastCashRoom).not.toBeNull();
 
 		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
 		const browserSummary = page.waitForResponse(isSummary);
 		await page.goto("/outlook");
 		const served = await (await browserSummary).json();
 		expect(served).toMatchObject({
-			payday,
+			payoffDate,
 			cycleStart: summary.cycleStart,
 			cycleEnd: summary.cycleEnd,
 		});
@@ -1001,11 +1012,7 @@ test("no cash balance leaves recorded transactions visible", async ({
 					...body,
 					status: "missing",
 					checkingAvailable: null,
-					safeToSpend: null,
 					fundingRoom: null,
-					prePaydayRoom: null,
-					postIncomeRoom: null,
-					paymentRoom: null,
 					nextCycleDiscretionary: null,
 					nextCycleIncome: null,
 					nextCycleCarryover: null,
@@ -1101,7 +1108,9 @@ test("a linked transaction confirms its bill and keeps a numeric allowance", asy
 		);
 		expect(bill).toMatchObject({ status: "paid" });
 		expect(bill.transactionId).not.toBeNull();
-		expect(summary.safeToSpend).not.toBeNull();
+		expect(summary.fundingRoom).not.toBeNull();
+		expect(summary.incomeFunded).not.toBeNull();
+		expect(summary.checkingAvailable).not.toBeNull();
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");
@@ -1140,9 +1149,11 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 		const response = await api.get(`${FIXTURE_API}/v1/safe-spending-summary`);
 		expect(response.ok(), await response.text()).toBe(true);
 		const summary = await response.json();
-		expect(summary.safeToSpend).toBeNull();
-		expect(summary.statementReserve).toBeNull();
-		expect(summary.prePaydayRoom).not.toBeNull();
+		expect(summary.fundingRoom).toBeNull();
+		expect(summary.incomeFunded).toBeNull();
+		expect(summary.checkingAvailable).not.toBeNull();
+		expect(summary.unpaidByPayday).not.toBeNull();
+		expect(summary.reasons).toContain("statement-estimate-unavailable");
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");

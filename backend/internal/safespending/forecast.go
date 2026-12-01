@@ -77,7 +77,7 @@ func buildCashLedger(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 		if !outstanding {
 			continue
 		}
-		ledger.add(max(today, bill.Date), viewCapacity|viewTimeline|viewFunding, amount, false)
+		ledger.add(max(today, bill.Date), viewTimeline, amount, false)
 		switch {
 		case bill.Date >= cycle.start && bill.Date <= cycle.end:
 			ledger.add(bill.Date, viewCycle, amount, false)
@@ -96,7 +96,7 @@ func buildCashLedger(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 		if income.date > end {
 			break
 		}
-		ledger.add(income.date, viewCapacity|viewTimeline|viewFunding, income.income, true)
+		ledger.add(income.date, viewTimeline, income.income, true)
 	}
 	for _, income := range cycleIncomes {
 		switch {
@@ -121,7 +121,7 @@ func buildCashLedger(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 	// cycle's cushion. The following cycle prices its payoff once, net of any
 	// current-cycle debt that payoff still carries.
 	for _, reserve := range reserves {
-		ledger.add(reserve.date, viewTimeline|viewFunding, reserve.amount, false)
+		ledger.add(reserve.date, viewTimeline, reserve.amount, false)
 		switch {
 		case reserve.date == cycle.payoff:
 			ledger.add(cycle.payoff, viewCycle, reserve.amount, false)
@@ -153,9 +153,6 @@ func buildCashLedger(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 	// bucket, plus debt beyond the horizon, without adding another bank
 	// withdrawal. The cycle reserves the same debt at its own payoff when that
 	// payoff lands inside the current funding bucket.
-	fundingThrough := previousIsoDay(nextIncomeDate)
-	ledger.add(fundingThrough, viewFunding, carriedDebt, false)
-	ledger.add(fundingThrough, viewFunding, outsideHorizonDebt, false)
 	if cycle.payoff < nextIncomeDate {
 		ledger.add(cycle.payoff, viewCycle, carriedDebt, false)
 	}
@@ -165,38 +162,12 @@ func buildCashLedger(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 
 func computeForecast(st *cutState, incomes, cycleIncomes []paydayForecast, nextIncomeDate, end string, reserves []statementPayoff, carriedDebt, outsideHorizonDebt *float64, cycle, following cycleBudgetScope) {
 	s := st.s
-	payoff := s.PayoffDate
 	ledger := buildCashLedger(st, incomes, cycleIncomes, nextIncomeDate, end, reserves, carriedDebt, outsideHorizonDebt, cycle, following)
 
-	// The capacity checkpoint precedes statement reserves.
-	capacity := ledger.flow(viewCapacity)
-	s.CardPayoffCapacity, _ = capacity.checkpoint(s.CheckingAvailable, payoff)
-
 	timeline := ledger.flow(viewTimeline)
-	beforeIncome := previousIsoDay(*s.Payday)
-	cashBeforeIncome, _ := timeline.checkpoint(s.CheckingAvailable, beforeIncome)
-	if cashBeforeIncome != nil {
-		s.PrePaydayRoom = money(*cashBeforeIncome)
-	}
-	postPaydayBalance, paymentRoom := timeline.checkpoint(s.CheckingAvailable, payoff)
-	s.PaymentRoom = paymentRoom
-	if postPaydayBalance != nil {
-		s.PostIncomeRoom = postPaydayBalance
-	} else {
-		s.PostIncomeRoom = nil
-		s.PaymentRoom = nil // The exact payoff checkpoint is still unknown.
-	}
 	endBalance, fullMinimum := timeline.checkpoint(s.CheckingAvailable, end)
 	if endBalance != nil || fullMinimum != nil && *fullMinimum < 0 {
 		s.ForecastCashRoom = fullMinimum
-	}
-
-	funding := ledger.flow(viewFunding)
-	fundingBalance, fundingMinimum := funding.checkpoint(s.CheckingAvailable, previousIsoDay(nextIncomeDate))
-	if fullMinimum != nil && *fullMinimum <= 0 || fundingMinimum != nil && *fundingMinimum <= 0 {
-		s.SafeToSpend = money(0)
-	} else if fundingBalance != nil && endBalance != nil {
-		s.SafeToSpend = money(max(0, min(*fundingMinimum, *fullMinimum)))
 	}
 
 	// The cycle budget is independent of the cash timeline: it belongs to the

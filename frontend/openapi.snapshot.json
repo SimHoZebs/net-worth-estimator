@@ -5298,10 +5298,6 @@
 						},
 						"type": ["array", "null"]
 					},
-					"cardPayoffCapacity": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
 					"cashAsOf": {
 						"description": "UTC calendar date of the cash evidence cut",
 						"type": "string"
@@ -5315,7 +5311,7 @@
 						"type": "string"
 					},
 					"cycleFundingPayday": {
-						"description": "Paycheck funding the active spending cycle; Payday stays the actual next income",
+						"description": "Paycheck funding the active spending cycle",
 						"type": ["string", "null"]
 					},
 					"cycleReset": {
@@ -5328,10 +5324,6 @@
 					"daysUntilReset": {
 						"format": "int64",
 						"type": "integer"
-					},
-					"expectedPay": {
-						"format": "double",
-						"type": ["number", "null"]
 					},
 					"forecastCashRoom": {
 						"description": "Lowest projected cash balance; signed",
@@ -5362,38 +5354,15 @@
 						"type": ["number", "null"]
 					},
 					"paidByPayday": {
-						"description": "Non-card cash bills paid through the payoff date; excludes card payoffs reported separately in statementReserve",
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"payday": {
-						"type": ["string", "null"]
-					},
-					"paydayBills": {
+						"description": "Non-card cash bills paid through the payoff date",
 						"format": "double",
 						"type": ["number", "null"]
 					},
 					"paymentPeriodStart": {
 						"type": "string"
 					},
-					"paymentRoom": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
 					"payoffDate": {
 						"type": "string"
-					},
-					"postIncomeRoom": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"prePaydayBills": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"prePaydayRoom": {
-						"format": "double",
-						"type": ["number", "null"]
 					},
 					"reasons": {
 						"items": {
@@ -5404,15 +5373,7 @@
 					"revision": {
 						"type": "string"
 					},
-					"safeToSpend": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
 					"savingsAllowance": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"statementReserve": {
 						"format": "double",
 						"type": ["number", "null"]
 					},
@@ -5426,7 +5387,7 @@
 						"type": "string"
 					},
 					"unpaidByPayday": {
-						"description": "Non-card cash bills still unpaid through the payoff date; excludes card payoffs reported separately in statementReserve and does not depend on statement estimate availability",
+						"description": "Non-card cash bills still unpaid through the payoff date; does not depend on statement estimate availability",
 						"format": "double",
 						"type": ["number", "null"]
 					}
@@ -5439,17 +5400,8 @@
 					"baselines",
 					"checkingAvailable",
 					"bills",
-					"payday",
 					"cycleFundingPayday",
 					"payoffDate",
-					"expectedPay",
-					"prePaydayBills",
-					"paydayBills",
-					"statementReserve",
-					"prePaydayRoom",
-					"postIncomeRoom",
-					"paymentRoom",
-					"cardPayoffCapacity",
 					"cycleReset",
 					"cycleStart",
 					"cycleEnd",
@@ -5465,7 +5417,6 @@
 					"paymentPeriodStart",
 					"paidByPayday",
 					"unpaidByPayday",
-					"safeToSpend",
 					"statements"
 				],
 				"type": "object"

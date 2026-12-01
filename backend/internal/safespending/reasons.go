@@ -4,7 +4,6 @@ package safespending
 // obligation reasons. They are the single source for both emission and the
 // availability gate in BuildAtCut.
 const (
-	ReasonFutureCycle                  = "future-cycle"
 	ReasonPostedRoutingUnknown         = "posted-routing-unknown"
 	ReasonPostedAmountUnavailable      = "posted-amount-unavailable"
 	ReasonCashBaselineMissing          = "cash-baseline-missing"

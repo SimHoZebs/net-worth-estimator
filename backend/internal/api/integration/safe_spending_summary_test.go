@@ -177,20 +177,12 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 			wantCash += 50 // Bob chose posted while Alice kept available.
 			wantBasis = "posted"
 		}
-		want := wantCash - 20
-		if got.CashAsOf != day || got.Revision != revision || got.SafeToSpend == nil || *got.SafeToSpend != want || len(got.Baselines) != 1 || got.Baselines[0].AccountName != subject || len(got.Bills) != 1 || got.Bills[0].Name != subject+" bill" || got.Bills[0].Status != "unpaid" {
+		if got.CashAsOf != day || got.Revision != revision || len(got.Baselines) != 1 || got.Baselines[0].AccountName != subject || len(got.Bills) != 1 || got.Bills[0].Name != subject+" bill" || got.Bills[0].Status != "unpaid" {
 			t.Fatalf("%s summary %+v", subject, got)
 		}
-		if got.PaymentRoom == nil || *got.PaymentRoom != want {
-			t.Fatalf("%s payment room %+v", subject, got.PaymentRoom)
-		}
-		// expected pay and the pre-payday bill are both 20, so capacity is cash.
+		// The pre-payday bill is 20, so cash reflects the account display basis.
 		if got.CheckingAvailable == nil || *got.CheckingAvailable != wantCash || got.Baselines[0].Basis != wantBasis {
 			t.Fatalf("%s summary did not follow account display basis: %+v", subject, got)
-		}
-		wantCapacity := wantCash
-		if got.CardPayoffCapacity == nil || *got.CardPayoffCapacity != wantCapacity {
-			t.Fatalf("%s card payoff capacity %v want %v", subject, got.CardPayoffCapacity, wantCapacity)
 		}
 		if got.IncomeFunded == nil || got.SavingsAllowance == nil ||
 			*got.IncomeFunded-*got.SavingsAllowance != float64(25+i) {

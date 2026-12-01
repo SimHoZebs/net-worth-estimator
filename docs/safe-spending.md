@@ -54,8 +54,7 @@ occurrence.
 
 The payment bar and bill details cover non-card cash bills through the displayed
 payoff date. Card payoffs and repayments owned by a single tracked card are
-summarized separately by the server's `statementReserve`, not shown as cash bills
-in the bar.
+summarized separately in the card section, not shown as cash bills in the bar.
 A missing statement estimate does not make the bar unknown. A split card transfer
 that cannot be allocated to one tracked card stays in the bar and bill details so
 its deduction is not lost. Card repayments remain forecast inputs even though
@@ -132,7 +131,7 @@ retains both reported balances for display.
 
 ## Spending room and next cycle
 
-**Payday** remains the actual next income, and its card payoff stays in the
+**Payoff date** is when selected cards are paid, and its card payoff stays in the
 payment ledger. **Cycle funding payday** is the scheduled paycheck that funds
 the active spending cycle, `[reset start, next reset)`. The three budget
 amounts describe that cycle:
@@ -202,8 +201,7 @@ proves there is nothing safe to spend today.
 ## November 17 example
 
 At the Nov 17 cut the active cycle is Oct 20–Nov 19, funded by the Nov 30
-paycheck. With $392 cash and $91.08 due before that payday, the immediate cash
-check is $300.92. The $7,449.65 paycheck less the $2,890.56 card payoff leaves
+paycheck. With $392 of cash less $91.08 due before that payday leaves $300.92. The $7,449.65 paycheck less the $2,890.56 card payoff leaves
 $4,559.09, or $4,059.09 after a $500 savings target. Adding observed cash
 gives $4,951.09 of combined room, which is not all cash today.
 

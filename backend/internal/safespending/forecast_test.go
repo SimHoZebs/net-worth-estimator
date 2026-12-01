@@ -17,10 +17,6 @@ func TestNovemberCashFundingAndNextCycleAreSeparate(t *testing.T) {
 	}
 	assertMoney(t, statementAmount(t, s, "card-a", "closed", "2026-11-17"), 275.55)
 	assertMoney(t, statementAmount(t, s, "card-b", "estimated", "2026-11-19"), 2615.01)
-	assertMoney(t, s.ExpectedPay, 7449.65)
-	assertMoney(t, s.StatementReserve, 2890.56)
-	assertMoney(t, s.PrePaydayRoom, 300.92)
-	assertMoney(t, s.SafeToSpend, 300.92)
 	assertMoney(t, s.NextCycleIncome, 3395)
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycle funding payday = %v, want 2026-11-30", s.CycleFundingPayday)
@@ -42,9 +38,6 @@ func TestSavingsTargetOnlyChangesTheAfterGoalAmount(t *testing.T) {
 		name string
 		get  func(*types.SafeSpendingSummary) *float64
 	}{
-		{"pre-payday room", func(s *types.SafeSpendingSummary) *float64 { return s.PrePaydayRoom }},
-		{"post-income room", func(s *types.SafeSpendingSummary) *float64 { return s.PostIncomeRoom }},
-		{"safe to spend", func(s *types.SafeSpendingSummary) *float64 { return s.SafeToSpend }},
 		{"with cash cushion", func(s *types.SafeSpendingSummary) *float64 { return s.FundingRoom }},
 		{"without cash cushion", func(s *types.SafeSpendingSummary) *float64 { return s.IncomeFunded }},
 		{"next cycle carryover", func(s *types.SafeSpendingSummary) *float64 { return s.NextCycleCarryover }},
@@ -58,8 +51,6 @@ func TestSavingsTargetOnlyChangesTheAfterGoalAmount(t *testing.T) {
 	assertMoney(t, before.SavingsAllowance, 4059.09)
 	assertMoney(t, after.SavingsAllowance, 3659.09)
 	assertMoney(t, before.FundingRoom, 4951.09)
-	assertMoney(t, before.PrePaydayRoom, 300.92)
-	assertMoney(t, before.SafeToSpend, 300.92)
 }
 
 func novemberForecastFixture() (*types.FinancialModel, *types.SafeSpendingSettings) {
@@ -91,8 +82,6 @@ func TestCurrentCycleCardPurchaseAfterItsCloseConsumesCarryoverOnce(t *testing.T
 	charge.SourceAccountID = ptr("card-a")
 	model.Transactions = append(model.Transactions, charge)
 	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-18"))
-	assertMoney(t, s.StatementReserve, 2890.56)
-	assertMoney(t, s.SafeToSpend, 300.92)
 	assertMoney(t, s.NextCycleCarryover, 4851.09)
 	assertMoney(t, s.NextCycleIncome, 3395)
 	assertMoney(t, s.NextCycleDiscretionary, 8246.09)
@@ -101,7 +90,6 @@ func TestCurrentCycleCardPurchaseAfterItsCloseConsumesCarryoverOnce(t *testing.T
 	// today's cash spending, even though the bill is paid next month.
 	model.Schedules[1].Amount = fixed(6883.21)
 	s = BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-18"))
-	assertMoney(t, s.SafeToSpend, 230)
 	assertMoney(t, s.NextCycleCarryover, 4284.65)
 	assertMoney(t, s.IncomeFunded, 3892.65)
 }
@@ -112,15 +100,11 @@ func TestConfiguredPayoffDoesNotMoveScheduledIncome(t *testing.T) {
 	model.Checkpoints[0].Balance = 500
 	model.Checkpoints[0].AvailableBalance = nil
 	s := BuildAtCut(model, settings, stamp(paydayCut))
-	if s.PayoffDate != "2026-11-18" || s.Payday == nil || *s.Payday != "2026-11-30" {
-		t.Fatalf("payoff %q, payday %v", s.PayoffDate, s.Payday)
+	if s.PayoffDate != "2026-11-18" {
+		t.Fatalf("payoff %q, want 2026-11-18", s.PayoffDate)
 	}
-	assertMoney(t, s.CardPayoffCapacity, 500)
-	assertMoney(t, s.PrePaydayRoom, -400)
 	assertMoney(t, s.IncomeFunded, 400)
 	assertMoney(t, s.FundingRoom, 900)
-	assertMoney(t, s.PaymentRoom, -150)
-	assertMoney(t, s.SafeToSpend, 0)
 }
 
 func TestLaterCashShortfallLimitsTodayEvenWhenNextIncomeIsPositive(t *testing.T) {
@@ -143,7 +127,6 @@ func TestLaterCashShortfallLimitsTodayEvenWhenNextIncomeIsPositive(t *testing.T)
 	assertMoney(t, s.NextCycleCarryover, 1450)
 	assertMoney(t, s.NextCycleIncome, 3250)
 	assertMoney(t, s.ForecastCashRoom, -300)
-	assertMoney(t, s.SafeToSpend, 0)
 }
 
 func TestUnpricedFutureBillLeavesExactSafeToSpendUnknown(t *testing.T) {
@@ -154,10 +137,6 @@ func TestUnpricedFutureBillLeavesExactSafeToSpendUnknown(t *testing.T) {
 	settings.TransactionIDs = append(settings.TransactionIDs, unknown.ID)
 
 	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
-	assertMoney(t, s.StatementReserve, 2890.56)
-	if s.SafeToSpend != nil {
-		t.Fatal("an unpriced future bill cannot prove an exact safe-to-spend amount")
-	}
 	if s.ForecastCashRoom != nil {
 		t.Fatal("a low cash checkpoint is not a proven shortfall for payments")
 	}
@@ -173,10 +152,9 @@ func TestFallbackAndGlobalCycleClampIndependently(t *testing.T) {
 	s := BuildAtCut(model, settings, stamp("2028-02-29T12:00:00Z"))
 	if s.CycleReset != "2028-03-31" || s.NextCycleEnd != "2028-04-29" || s.DaysUntilReset != 31 ||
 		s.CycleStart != "2028-02-29" || s.CycleEnd != "2028-03-30" ||
-		s.PayoffDate != "2028-02-29" || s.Payday == nil || *s.Payday != "2028-02-29" || s.ExpectedPay != nil {
+		s.PayoffDate != "2028-02-29" {
 		t.Fatalf("unexpected dates and income forecast: %+v", s)
 	}
-	assertMoney(t, s.PrePaydayRoom, 900)
 }
 
 func TestStatementClosingOnPayoffAndLatePostingBelongToFollowingPayoff(t *testing.T) {
@@ -192,7 +170,6 @@ func TestStatementClosingOnPayoffAndLatePostingBelongToFollowingPayoff(t *testin
 	model.Transactions = []types.Transaction{charge}
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, s.StatementReserve, 650)
 	assertMoney(t, s.NextCycleCarryover, 1000)
 	assertMoney(t, s.NextCycleIncome, 150)
 	if slices.ContainsFunc(s.Statements, func(row types.SafeSpendingStatement) bool { return row.ClosingDate == s.PayoffDate }) {
@@ -225,7 +202,6 @@ func TestPaidAndUnpaidByPayoffKeepOccurrenceAndActualDates(t *testing.T) {
 	after := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, after.PaidByPayday, 80)
 	assertMoney(t, after.UnpaidByPayday, 250)
-	assertMoney(t, after.PrePaydayBills, 0)
 	if len(after.Bills) != 2 || after.Bills[0].Date != lateBill.StartDate ||
 		after.Bills[0].ActualDate == nil || *after.Bills[0].ActualDate != "2026-11-14" ||
 		after.Bills[1].Status != "pending" || after.Bills[1].ActualDate != nil {

@@ -37,8 +37,6 @@ func TestKnownPendingCardChargeForecastsIntoOpenStatement(t *testing.T) {
 	assertMoney(t, statementAmount(t, s, "card-b", "closed", "2026-10-19"), 150)
 	assertMoney(t, statementAmount(t, s, "card-a", "estimated", "2026-11-19"), 35)
 	assertMoney(t, statementAmount(t, s, "card-b", "estimated", "2026-11-19"), 0)
-	assertMoney(t, s.StatementReserve, 685)
-	assertMoney(t, s.SafeToSpend, 365)
 	if slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) ||
 		slices.Contains(s.Reasons, ReasonStatementBalanceUnavailable) {
 		t.Fatalf("priced hold still blanked the payoff: %v", s.Reasons)
@@ -67,15 +65,12 @@ func TestLatePricedPendingChargeReservesCarryoverWithoutMovingNextIncome(t *test
 	s := buildBeyondHorizon(t, &hold)
 
 	assertMoney(t, statementAmount(t, s, "card-a", "closed", "2026-10-30"), 500)
-	assertMoney(t, s.StatementReserve, 650)
 	// Carryover is the cycle budget with the cash cushion; the cash timing
 	// check is separate from the cycle budget.
 	assertMoney(t, base.FundingRoom, 1050)
 	assertMoney(t, base.NextCycleCarryover, 1050)
-	assertMoney(t, base.SafeToSpend, 400)
 	assertMoney(t, s.FundingRoom, 1050)
 	assertMoney(t, s.NextCycleCarryover, 1050)
-	assertMoney(t, s.SafeToSpend, 365)
 	assertMoney(t, base.NextCycleIncome, 400)
 	assertMoney(t, s.NextCycleIncome, 365)
 	if slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
@@ -88,8 +83,7 @@ func TestUnknownPendingBeyondHorizonRetainsShortfallGate(t *testing.T) {
 	s := buildBeyondHorizon(t, &hold)
 
 	assertMoney(t, statementAmount(t, s, "card-a", "closed", "2026-10-30"), 500)
-	assertMoney(t, s.StatementReserve, 650)
-	if s.FundingRoom != nil || s.NextCycleCarryover != nil || s.SafeToSpend != nil ||
+	if s.FundingRoom != nil || s.NextCycleCarryover != nil ||
 		!slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("unpriced beyond-horizon charge lost its shortfall gate: %+v", s)
 	}
@@ -106,7 +100,6 @@ func TestExactLinkedScheduleReplacesPendingEstimate(t *testing.T) {
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, s, "card-a", "estimated", "2026-11-19"), 50)
-	assertMoney(t, s.StatementReserve, 700)
 	if slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("exact claimed occurrence left the payoff unknown: %v", s.Reasons)
 	}
@@ -123,8 +116,6 @@ func TestPendingCardChargePostsAsOneExpense(t *testing.T) {
 	model.Transactions[0].PostedTime = stamp("2026-11-14T13:00:00Z")
 	after := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, after, "card-a", "estimated", "2026-11-19"), 35)
-	assertMoney(t, after.StatementReserve, 685)
-	assertMoney(t, after.SafeToSpend, 365)
 }
 
 func TestPendingClaimAndPostedReplacementCountOnce(t *testing.T) {
@@ -141,7 +132,6 @@ func TestPendingClaimAndPostedReplacementCountOnce(t *testing.T) {
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, s, "card-a", "estimated", "2026-11-19"), 50)
-	assertMoney(t, s.StatementReserve, 700)
 }
 
 func TestUnknownPendingAmountOnlyBlanksAffectedEstimate(t *testing.T) {
@@ -154,7 +144,6 @@ func TestUnknownPendingAmountOnlyBlanksAffectedEstimate(t *testing.T) {
 	assertMoney(t, statementAmount(t, s, "card-b", "closed", "2026-10-19"), 150)
 	assertMoney(t, statementAmount(t, s, "card-b", "estimated", "2026-11-19"), 0)
 	if statementAmount(t, s, "card-a", "estimated", "2026-11-19") != nil ||
-		s.StatementReserve != nil || s.SafeToSpend != nil ||
 		!slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("unknown amount affected more than its own estimate: %+v", s)
 	}
@@ -170,8 +159,7 @@ func TestPendingCardRepaymentIsNotConfirmedCash(t *testing.T) {
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, s, "card-a", "closed", "2026-10-19"), 500)
-	if statementAmount(t, s, "card-a", "estimated", "2026-11-19") != nil ||
-		s.StatementReserve != nil || s.SafeToSpend != nil {
+	if statementAmount(t, s, "card-a", "estimated", "2026-11-19") != nil {
 		t.Fatalf("unconfirmed repayment reduced the payoff or invented cash: %+v", s)
 	}
 }

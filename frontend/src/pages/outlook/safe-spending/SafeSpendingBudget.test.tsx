@@ -8,14 +8,11 @@ const render = (savingsTarget = 500, overrides = {}) =>
 		<SafeSpendingBudget
 			summary={summaryFixture({
 				cashAsOf: "2026-11-17",
-				payday: "2026-11-30",
 				cycleFundingPayday: "2026-11-27",
 				payoffDate: "2026-12-30",
 				cycleReset: "2026-11-20",
 				daysUntilReset: 3,
 				checkingAvailable: 300.92,
-				expectedPay: 7449.65,
-				statementReserve: 2890.56,
 				fundingRoom: 896.44,
 				incomeFunded: 595.52,
 				savingsAllowance: 95.52,
@@ -60,7 +57,10 @@ describe("safe spending cycle budget", () => {
 
 	it("renders the same cycle amounts regardless of the cash checkpoint", () => {
 		const withCheckpoint = render(500);
-		const withoutCheckpoint = render(500, { safeToSpend: 300.92 });
+		const withoutCheckpoint = render(500, {
+			checkingAvailable: null,
+			cashAsOf: "2026-11-18",
+		});
 		for (const markup of [withCheckpoint, withoutCheckpoint]) {
 			expect(markup).toContain('data-testid="with-cash-cushion">$896.44');
 			expect(markup).toContain("Without cash cushion · $595.52");
@@ -92,8 +92,6 @@ describe("safe spending cycle budget", () => {
 			fundingRoom: null,
 			incomeFunded: null,
 			savingsAllowance: null,
-			expectedPay: null,
-			statementReserve: null,
 		});
 		expect(html).not.toContain("Next paycheck unknown");
 		expect(html).not.toContain("Next card payoff unverified");
@@ -143,7 +141,6 @@ describe("safe spending cycle budget", () => {
 		const first = render();
 		const second = render(500, {
 			cashAsOf: "2026-10-01",
-			payday: "2026-12-15",
 			cycleFundingPayday: "2026-12-12",
 			payoffDate: "2027-01-30",
 			cycleReset: "2026-12-20",

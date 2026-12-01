@@ -9,8 +9,6 @@ import (
 func TestPendingClaimWithDifferentRouteDoesNotEraseCashBill(t *testing.T) {
 	model, settings := paydayFixture()
 	model.Accounts = append(model.Accounts, types.Account{ID: "other-checking", Kind: types.AccountKindCash, Enabled: true})
-	before := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, before.SafeToSpend, 400)
 
 	hold := payment("unselected-hold", 250, "2026-11-14T12:00:00Z")
 	hold.Pending = true
@@ -20,8 +18,6 @@ func TestPendingClaimWithDifferentRouteDoesNotEraseCashBill(t *testing.T) {
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, s.CheckingAvailable, 900)
-	assertMoney(t, s.PrePaydayBills, 250)
-	assertMoney(t, s.SafeToSpend, 400)
 	if len(s.Bills) != 1 || s.Bills[0].Status != "unpaid" {
 		t.Fatalf("unfunded claim replaced the cash bill: %+v", s.Bills)
 	}
@@ -39,7 +35,6 @@ func TestUnclaimedCoveredHoldDoesNotClearBill(t *testing.T) {
 	// The pending movement is already covered by the checkpoint; no gap
 	// inference links it to the scheduled bill, so the bill stays reserved.
 	assertMoney(t, s.CheckingAvailable, 900)
-	assertMoney(t, s.PrePaydayBills, 250)
 	assertMoney(t, s.PaidByPayday, 0)
 }
 
@@ -54,8 +49,6 @@ func TestPartiallyCoveredPendingBillReservesRemainingEstimate(t *testing.T) {
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, s.CheckingAvailable, 900)
-	assertMoney(t, s.PrePaydayBills, 200)
-	assertMoney(t, s.SafeToSpend, 450)
 	assertMoney(t, s.Bills[0].Amount, 250)
 	assertMoney(t, s.UnpaidByPayday, 250)
 }

@@ -121,9 +121,6 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 				if derived.Kind != "unknown" || derived.Balance != nil || safe != nil {
 					t.Fatalf("missing in-cycle check invented a balance: derived=%+v safe=%v", derived, safe)
 				}
-				if summary.StatementReserve != nil {
-					t.Fatalf("unknown closed statement produced reserve %v", *summary.StatementReserve)
-				}
 				return
 			}
 			if derived.Kind != "closed" {
@@ -131,7 +128,6 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 			}
 			assertMoney(t, derived.Balance, tc.want)
 			assertMoney(t, safe, tc.want)
-			assertMoney(t, summary.StatementReserve, tc.reserve)
 		})
 	}
 }

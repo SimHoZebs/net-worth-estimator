@@ -55,10 +55,8 @@ func TestPendingEmbeddedIncomeReducesCycleCushionWithoutChangingCheckingOrBudget
 	assertMoney(t, after.IncomeFunded, 1612.89)
 	assertMoney(t, after.FundingRoom, 1958.22)
 	assertMoney(t, after.NextCycleCarryover, 1958.22)
-	assertMoney(t, after.ExpectedPay, 7458.34)
-	if after.Payday == nil || *after.Payday != "2026-11-30" ||
-		after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-12-30" {
-		t.Fatalf("income dates changed: payday=%v funding=%v", after.Payday, after.CycleFundingPayday)
+	if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-12-30" {
+		t.Fatalf("income dates changed: funding=%v", after.CycleFundingPayday)
 	}
 	if model.Transactions[0].Enabled || !model.Transactions[0].Pending || model.Transactions[0].Claim != nil {
 		t.Fatalf("summary mutated pending bank evidence: %+v", model.Transactions[0])
@@ -294,7 +292,6 @@ func TestEmbeddedIncomePreservesEarlierCycleDeficits(t *testing.T) {
 			// The known shortfall itself is retained in the independent dated
 			// cash timing forecast.
 			if priorBill > 7458.34 {
-				assertMoney(t, summary.SafeToSpend, 0)
 				if summary.ForecastCashRoom == nil || *summary.ForecastCashRoom >= 0 {
 					t.Fatalf("known earlier-cycle shortfall erased from cash timing forecast: %v", summary.ForecastCashRoom)
 				}

@@ -79,10 +79,6 @@ func TestSituationMidCycleBaseline(t *testing.T) {
 func TestSituationPaycheckScheduled(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").build()
 	assertMoney(t, s.CheckingAvailable, 1000)
-	if s.Payday == nil || *s.Payday != "2026-11-30" {
-		t.Fatalf("payday %v", s.Payday)
-	}
-	assertMoney(t, s.ExpectedPay, 4000)
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 5000)
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
@@ -110,9 +106,7 @@ func TestSituationPaycheckPending(t *testing.T) {
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycleFundingPayday %v", s.CycleFundingPayday)
 	}
-	if s.Payday == nil || *s.Payday != "2026-12-30" {
-		t.Fatalf("payday %v", s.Payday)
-	}
+
 }
 
 // TestSituationPaycheckPostedEarly: a paycheck posted before its scheduled
@@ -132,9 +126,7 @@ func TestSituationPaycheckPostedEarly(t *testing.T) {
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycleFundingPayday %v", s.CycleFundingPayday)
 	}
-	if s.Payday == nil || *s.Payday != "2026-12-30" {
-		t.Fatalf("payday %v", s.Payday)
-	}
+
 }
 
 // card scenario shared context: card "visa" closing day 19, currently owed
@@ -144,7 +136,7 @@ func TestSituationPaycheckPostedEarly(t *testing.T) {
 
 // TestSituationStatementClosed: statement close 2026-11-19 has passed (cut
 // 2026-11-20). Card observed inside its cycle at -$500, no activity.
-// closed statement @2026-11-19 = $500; statementReserve = $500 (owed at close,
+// closed statement @2026-11-19 = $500 (owed at close,
 // no post-close payment); checking = $1,000.
 func TestSituationStatementClosed(t *testing.T) {
 	s := newScenario(t).at("2026-11-20T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
@@ -155,12 +147,11 @@ func TestSituationStatementClosed(t *testing.T) {
 		t.Fatalf("closed statement missing %+v", s.Statements)
 	}
 	assertMoney(t, closed.Amount, 500)
-	assertMoney(t, s.StatementReserve, 500)
 }
 
 // TestSituationStatementStillOpen: statement close 2026-11-19 not yet reached
 // (cut 2026-11-15); previous closed @2026-10-19 = $500; open cycle has no
-// charges → estimated @2026-11-19 = $0; statementReserve = $500 + $0 = $500;
+// charges → estimated @2026-11-19 = $0; payoff total = $500 + $0 = $500;
 // checking = $1,000.
 func TestSituationStatementStillOpen(t *testing.T) {
 	s := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
@@ -176,14 +167,13 @@ func TestSituationStatementStillOpen(t *testing.T) {
 		t.Fatalf("estimated statement missing %+v", s.Statements)
 	}
 	assertMoney(t, estimated.Amount, 0)
-	assertMoney(t, s.StatementReserve, 500)
 }
 
 // TestSituationCardPaymentPosted: posted $500 payment paying the statement in
 // full. Cut 2026-11-15; card owed $500; payment 2026-11-14T21:00 from main.
 // main checkpoint (11-14T20:00, $1,000) + payment after it → checking = $500.
 // closed @2026-10-19 = $500; $500 payment applied oldest-first → payoff = $0;
-// statementReserve = $0. Payment is a transfer, not a cash bill.
+// payoff total = $0. Payment is a transfer, not a cash bill.
 func TestSituationCardPaymentPosted(t *testing.T) {
 	s := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
 		observedAt("visa", "2026-10-19T23:59:59Z").observedAt("main", "2026-11-14T20:00:00Z").
@@ -194,7 +184,6 @@ func TestSituationCardPaymentPosted(t *testing.T) {
 		t.Fatalf("closed statement missing %+v", s.Statements)
 	}
 	assertMoney(t, closed.Amount, 500)
-	assertMoney(t, s.StatementReserve, 0)
 	assertMoney(t, s.PaidByPayday, 0)
 	assertMoney(t, s.UnpaidByPayday, 0)
 	if len(s.Bills) != 0 {
@@ -205,7 +194,7 @@ func TestSituationCardPaymentPosted(t *testing.T) {
 // TestSituationCardPaymentPending: pending $500 card payment hold.
 // Pending counts once for cash: checking = $1,000 - $500 = $500.
 // But a pending repayment is not confirmed cash and keeps the conservative
-// statement gate: estimated payoff unknown, statementReserve = unknown (null).
+// statement gate: estimated payoff unknown.
 func TestSituationCardPaymentPending(t *testing.T) {
 	s := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
 		observedAt("visa", "2026-10-19T23:59:59Z").observedAt("main", "2026-11-14T20:00:00Z").
@@ -220,15 +209,13 @@ func TestSituationCardPaymentPending(t *testing.T) {
 	if estimated != nil && estimated.Amount != nil {
 		t.Fatalf("pending payment lowered an unconfirmed payoff %+v", estimated)
 	}
-	if s.StatementReserve != nil {
-		t.Fatalf("pending repayment produced a precise payoff %v", *s.StatementReserve)
-	}
+
 }
 
 // TestSituationPartialCardPayment: posted $200 payment that does NOT pay the
 // $500 statement in full. checking = $1,000 - $200 = $800. closed @2026-10-19
 // = $500; payment applies $200 oldest-first → remaining payoff = $500 - $200 =
-// $300; statementReserve = $300. Statement not marked paid; not a cash bill.
+// $300. Statement not marked paid; not a cash bill.
 func TestSituationPartialCardPayment(t *testing.T) {
 	s := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
 		observedAt("visa", "2026-10-19T23:59:59Z").observedAt("main", "2026-11-14T20:00:00Z").
@@ -239,7 +226,6 @@ func TestSituationPartialCardPayment(t *testing.T) {
 		t.Fatalf("closed statement missing %+v", s.Statements)
 	}
 	assertMoney(t, closed.Amount, 500)
-	assertMoney(t, s.StatementReserve, 300)
 	if len(s.Bills) != 0 {
 		t.Fatalf("card repayment entered cash bills %+v", s.Bills)
 	}
@@ -265,7 +251,6 @@ func TestSituationBillPaid(t *testing.T) {
 	assertMoney(t, s.CheckingAvailable, 750)
 	assertMoney(t, s.PaidByPayday, 250)
 	assertMoney(t, s.UnpaidByPayday, 0)
-	assertMoney(t, s.PrePaydayBills, 0)
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 4750)
 }
@@ -287,7 +272,6 @@ func TestSituationBillPending(t *testing.T) {
 	assertMoney(t, s.CheckingAvailable, 750)
 	assertMoney(t, s.PaidByPayday, 0)
 	assertMoney(t, s.UnpaidByPayday, 250)
-	assertMoney(t, s.PrePaydayBills, 0)
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 4750)
 }
@@ -295,7 +279,7 @@ func TestSituationBillPending(t *testing.T) {
 // TestSituationBillOverdueInPaymentPeriod: rent dated 2026-11-05 (already due
 // at cut 2026-11-17, inside payment period 10-31..11-30), unpaid. Overdue
 // occurrences due in the window still need coverage and stay reserved.
-// checking = $1,000. unpaidByPayday = $250; paidByPayday = $0; prePaydayBills
+// checking = $1,000. unpaidByPayday = $250; paidByPayday = $0; bills before payday
 // = $250. rent dated inside active cycle Oct20-Nov19 → incomeFunded = $4,000 -
 // $250 = $3,750; savingsAllowance = $3,750; fundingRoom = $3,750 + $1,000 =
 // $4,750. status unpaid, not dropped as earlier-period arrears.
@@ -310,7 +294,6 @@ func TestSituationBillOverdueInPaymentPeriod(t *testing.T) {
 	assertMoney(t, s.CheckingAvailable, 1000)
 	assertMoney(t, s.UnpaidByPayday, 250)
 	assertMoney(t, s.PaidByPayday, 0)
-	assertMoney(t, s.PrePaydayBills, 250)
 	assertMoney(t, s.IncomeFunded, 3750)
 	assertMoney(t, s.SavingsAllowance, 3750)
 	assertMoney(t, s.FundingRoom, 4750)
@@ -318,7 +301,7 @@ func TestSituationBillOverdueInPaymentPeriod(t *testing.T) {
 
 // TestSituationBillUnknownAmount: rent 2026-11-20 with unresolvable amount.
 // Row stays, status unknown, amount null; unpaidByPayday = null (not zero);
-// prePaydayBills = null; obligation-amount-unavailable reason. Known totals
+// obligation-amount-unavailable reason. Known totals
 // survive: checking = $1,000; incomeFunded = $4,000. rent dated inside the
 // next cycle with unknown amount poisons next-cycle income → nextCycleIncome =
 // null, nextCycleDiscretionary = null.
@@ -335,9 +318,7 @@ func TestSituationBillUnknownAmount(t *testing.T) {
 	if s.UnpaidByPayday != nil {
 		t.Fatalf("unknown bill unpaid total not null %v", *s.UnpaidByPayday)
 	}
-	if s.PrePaydayBills != nil {
-		t.Fatalf("unknown bill prePayday not null %v", *s.PrePaydayBills)
-	}
+
 	if !hasReason(s, ReasonObligationAmountUnavailable) {
 		t.Fatalf("missing obligation-amount-unavailable %+v", s.Reasons)
 	}
@@ -369,7 +350,7 @@ func TestSituationMissingCashBalance(t *testing.T) {
 
 // TestSituationNoIncomeConfigured: no income schedule selected and no recorded
 // income. $1,000 cash stands; incomeFunded = null; savingsAllowance = null;
-// fundingRoom = null; cycleFundingPayday = null; expectedPay = null;
+// fundingRoom = null; cycleFundingPayday = null;
 // payday-unavailable. Configured payoff date is kept for arithmetic:
 // payday = 2026-11-30. Known cash and checkpoints survive.
 func TestSituationNoIncomeConfigured(t *testing.T) {
@@ -381,11 +362,8 @@ func TestSituationNoIncomeConfigured(t *testing.T) {
 	if s.CycleFundingPayday != nil {
 		t.Fatalf("cycleFundingPayday %v", *s.CycleFundingPayday)
 	}
-	if s.ExpectedPay != nil {
-		t.Fatalf("expectedPay %v", *s.ExpectedPay)
-	}
-	if s.Payday == nil || *s.Payday != "2026-11-30" {
-		t.Fatalf("payday %v", s.Payday)
+	if s.IncomeFunded != nil || s.FundingRoom != nil {
+		t.Fatalf("income without a schedule produced a budget %+v", s)
 	}
 	if !hasReason(s, ReasonPaydayUnavailable) {
 		t.Fatalf("missing payday-unavailable %+v", s.Reasons)
@@ -435,7 +413,6 @@ func TestSituationClosingDay31InFebruary(t *testing.T) {
 		t.Fatalf("non-leap Feb 28 close missing %+v", nonLeap.Statements)
 	}
 	assertMoney(t, nonLeapClosed.Amount, 0)
-	assertMoney(t, nonLeap.StatementReserve, 0)
 
 	leap := newScenario(t).at("2028-03-01T12:00:00Z").cash("main", 1000).card("visa", 31, 0).
 		observedAt("visa", "2028-02-20T12:00:00Z").observedAt("main", "2028-02-28T12:00:00Z").build()
@@ -444,7 +421,6 @@ func TestSituationClosingDay31InFebruary(t *testing.T) {
 		t.Fatalf("leap Feb 29 close missing %+v", leap.Statements)
 	}
 	assertMoney(t, leapClosed.Amount, 0)
-	assertMoney(t, leap.StatementReserve, 0)
 }
 
 // TestSituationCheckingAccountFallbackDocumentsCurrentBehavior: production
@@ -474,7 +450,7 @@ func TestSituationCheckingAccountFallbackDocumentsCurrentBehavior(t *testing.T) 
 //
 // Active cycle (Oct 20–Nov 19):
 //
-//	immediate cash check (prePaydayRoom) = $392 - $91.08 due before payday =
+//	immediate cash before payday = $392 - $91.08 due before payday =
 //	  $300.92.
 //	incomeFunded = $7,449.65 paycheck - $91.08 rent... (rent dated 2026-11-21
 //	  in the NEXT cycle, so NOT deducted here) - $2,890.56 card payoff =
@@ -515,9 +491,6 @@ func TestSituationNovember17Example(t *testing.T) {
 		build()
 
 	assertMoney(t, s.CheckingAvailable, 392)
-	assertMoney(t, s.PrePaydayBills, 91.08)
-	assertMoney(t, s.PrePaydayRoom, 300.92)
-	assertMoney(t, s.StatementReserve, 2890.56)
 	assertMoney(t, s.IncomeFunded, 4559.09)
 	assertMoney(t, s.SavingsAllowance, 4059.09)
 	assertMoney(t, s.FundingRoom, 4951.09)

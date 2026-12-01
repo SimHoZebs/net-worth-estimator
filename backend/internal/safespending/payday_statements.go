@@ -138,7 +138,7 @@ func buildStatements(st *cutState, payoff string) *float64 {
 	return money(total)
 }
 
-func followingStatementReserves(st *cutState, payoffs []string, nextFundingDate string) ([]statementPayoff, *float64, *float64) {
+func followingStatementReserves(st *cutState, payoffs []string, nextFundingDate string, firstReserve *float64) ([]statementPayoff, *float64, *float64) {
 	totals := make([]float64, len(payoffs))
 	followingKnown, carryKnown := true, true
 	carried, outsideHorizon := 0.0, 0.0
@@ -182,7 +182,7 @@ func followingStatementReserves(st *cutState, payoffs []string, nextFundingDate 
 	for i, date := range payoffs {
 		reserves[i].date = date
 		if i == 0 {
-			reserves[i].amount = st.s.StatementReserve
+			reserves[i].amount = firstReserve
 		} else if followingKnown {
 			reserves[i].amount = money(totals[i])
 		}

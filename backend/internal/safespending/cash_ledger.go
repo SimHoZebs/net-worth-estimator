@@ -2,20 +2,13 @@ package safespending
 
 // cashView identifies one consumer of the shared dated cash ledger. A movement
 // may belong to several views at different dates, so entries keep their own
-// date and a view mask. The timeline views compose from narrow to wide: an
-// entry present in a narrow stage is also present in every wider stage.
+// date and a view mask.
 type cashView uint8
 
 const (
-	// viewCapacity is the future cash timeline before statement reserves are
-	// deducted. It prices the card-payoff capacity checkpoint.
-	viewCapacity cashView = 1 << iota
-	// viewTimeline adds statement reserves to viewCapacity for the prepayday,
-	// postpayday, end-of-horizon and shortfall checkpoints.
-	viewTimeline
-	// viewFunding adds current-cycle card debt reserved into the next funding
-	// bucket to viewTimeline for the funding checkpoint.
-	viewFunding
+	// viewTimeline is the future cash timeline with statement reserves
+	// deducted, pricing the end-of-horizon and shortfall checkpoints.
+	viewTimeline cashView = 1 << iota
 	// viewCycle is the active cycle's paycheck funding ledger.
 	viewCycle
 	// viewPrior is the earlier-income ledger that offsets that cycle's cushion.

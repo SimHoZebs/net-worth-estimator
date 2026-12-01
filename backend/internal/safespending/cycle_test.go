@@ -21,17 +21,12 @@ func TestNov20ActiveCycleKeepsNov30PaymentProgress(t *testing.T) {
 		t.Fatalf("active cycle dates = %s → %s, want prior Oct 20–Nov 19 and active Nov 20–Dec 19",
 			active.CycleStart, active.CycleEnd)
 	}
-	if active.Payday == nil || *active.Payday != "2026-11-30" {
-		t.Fatalf("actual next income = %v, want 2026-11-30", active.Payday)
-	}
 	if active.CycleFundingPayday == nil || *active.CycleFundingPayday != "2026-12-30" {
 		t.Fatalf("cycle funding payday = %v, want 2026-12-30", active.CycleFundingPayday)
 	}
 	if active.PayoffDate != "2026-11-30" || active.PaymentPeriodStart != prior.PaymentPeriodStart {
 		t.Fatalf("payment window moved: payoff %q start %q", active.PayoffDate, active.PaymentPeriodStart)
 	}
-	assertMoney(t, active.StatementReserve, *prior.StatementReserve)
-	assertMoney(t, active.PrePaydayBills, *prior.PrePaydayBills)
 	assertMoney(t, active.PaidByPayday, *prior.PaidByPayday)
 	assertMoney(t, active.UnpaidByPayday, *prior.UnpaidByPayday)
 	if len(active.Bills) != len(prior.Bills) {
@@ -54,9 +49,6 @@ func TestCycleWithoutIncomeLeavesFundingPaydayAndAmountsUnknown(t *testing.T) {
 	if s.IncomeFunded != nil || s.SavingsAllowance != nil || s.FundingRoom != nil {
 		t.Fatalf("missing income synthesized a cycle amount: %v %v %v",
 			s.IncomeFunded, s.SavingsAllowance, s.FundingRoom)
-	}
-	if s.PrePaydayRoom == nil {
-		t.Fatal("missing income erased the independently known cash checkpoint")
 	}
 }
 
@@ -99,10 +91,6 @@ func TestMissingPayoffKeepsCashTotalsAndProvenZero(t *testing.T) {
 	if s.IncomeFunded != nil || s.SavingsAllowance != nil {
 		t.Fatalf("incomplete dues exposed a cycle amount: %v %v", s.IncomeFunded, s.SavingsAllowance)
 	}
-	if s.PrePaydayBills == nil {
-		t.Fatal("missing payoff erased the recurring total")
-	}
-	assertMoney(t, s.PrePaydayRoom, 0)
 }
 
 func TestLinkedSettlementReducesCycleBudgetOnce(t *testing.T) {
@@ -196,30 +184,6 @@ func TestPostedEarlierPaycheckRaisesCashWithoutRaisingCycleCushion(t *testing.T)
 	if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-12-30" {
 		t.Fatalf("posted earlier paycheck moved cycle funding payday: %v", after.CycleFundingPayday)
 	}
-	if after.Payday == nil || *after.Payday != "2026-12-30" {
-		t.Fatalf("actual next payday = %v, want 2026-12-30", after.Payday)
-	}
-}
-
-func TestEarlierPostedPaycheckKeepsDatedForecastBoundary(t *testing.T) {
-	model, settings := paydayFixture()
-	model.Checkpoints = append(model.Checkpoints,
-		types.Checkpoint{AccountID: "card-a", Balance: 0, ObservedAt: domain.DayCloseUnix("2026-11-19")},
-		types.Checkpoint{AccountID: "card-b", Balance: 0, ObservedAt: domain.DayCloseUnix("2026-11-19")},
-	)
-	cut := stamp("2026-11-27T12:00:00Z")
-	before := BuildAtCut(model, settings, cut)
-
-	receipt := payment("november-salary", 400, "2026-11-27T09:00:00Z")
-	receipt.SourceAccountID = nil
-	receipt.Destinations = []string{"checking"}
-	receipt.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
-	model.Transactions = append(model.Transactions, receipt)
-	after := BuildAtCut(model, settings, cut)
-
-	assertMoney(t, after.StatementReserve, *before.StatementReserve)
-	assertMoney(t, after.PrePaydayRoom, *before.PrePaydayRoom+400)
-	assertMoney(t, after.PostIncomeRoom, *before.PostIncomeRoom)
 }
 
 func TestEarlyPostedCycleFundingPaycheckKeepsFundingDateAndUsesActualAmount(t *testing.T) {
@@ -242,9 +206,6 @@ func TestEarlyPostedCycleFundingPaycheckKeepsFundingDateAndUsesActualAmount(t *t
 			assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+actual)
 			if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-11-30" {
 				t.Fatalf("early settlement moved cycle funding payday: %v", after.CycleFundingPayday)
-			}
-			if after.Payday == nil || *after.Payday != "2026-12-30" {
-				t.Fatalf("actual next payday = %v, want 2026-12-30", after.Payday)
 			}
 			assertMoney(t, after.IncomeFunded, math.Round((*before.IncomeFunded+actual-7449.65)*100)/100)
 			assertMoney(t, after.FundingRoom, math.Round((*before.FundingRoom+actual-7449.65)*100)/100)
@@ -365,9 +326,6 @@ func TestUnknownPostedCycleFundingAmountKeepsCashAndDateButWithholdsBudget(t *te
 	assertMoney(t, s.CheckingAvailable, 7841.65)
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycle funding payday = %v, want 2026-11-30", s.CycleFundingPayday)
-	}
-	if s.Payday == nil || *s.Payday != "2026-12-30" {
-		t.Fatalf("actual next payday = %v, want 2026-12-30", s.Payday)
 	}
 	if s.IncomeFunded != nil || s.FundingRoom != nil || !slices.Contains(s.Reasons, ReasonIncomeUnavailable) {
 		t.Fatalf("unknown posted amount produced a cycle budget: %+v", s)
