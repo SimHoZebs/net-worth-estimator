@@ -15,6 +15,7 @@ const headline = {
 	incomeFunded: 595.52,
 	savingsAllowance: 95.52,
 	fundingRoom: 896.44,
+	cashCushion: 300.92,
 	cycleFundingPayday: "2026-11-27",
 	payoffDate: "2026-11-30",
 	paymentPeriodStart: "2026-10-31",
@@ -230,6 +231,7 @@ test("missing and negative amounts leave independently known evidence visible", 
 }) => {
 	await overrideSummary(page, {
 		fundingRoom: null,
+		cashCushion: null,
 		checkingAvailable: null,
 		reasons: ["posted-amount-unavailable"],
 		incomeFunded: -110,

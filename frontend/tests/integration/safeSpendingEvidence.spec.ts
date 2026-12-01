@@ -1018,6 +1018,7 @@ test("no cash balance leaves recorded transactions visible", async ({
 					...body,
 					checkingAvailable: null,
 					fundingRoom: null,
+					cashCushion: null,
 					nextCycleDiscretionary: null,
 					nextCycleIncome: null,
 					nextCycleCarryover: null,
@@ -1158,7 +1159,7 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 		expect(summary.incomeFunded).toBeNull();
 		expect(summary.checkingAvailable).not.toBeNull();
 		expect(summary.unpaidByPayday).not.toBeNull();
-		expect(summary.reasons).toContain("statement-estimate-unavailable");
+		expect(summary.reasons).toContain("statement-balance-unavailable");
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");
