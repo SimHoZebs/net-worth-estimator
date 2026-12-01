@@ -127,7 +127,7 @@ func TestPendingChargesThatMissedCloseFundTheActiveCycle(t *testing.T) {
 		model.Schedules[0].StartDate = "2026-12-02"
 		model.Schedules[0].Amount = fixed(10)
 		model.Schedules[0].EndDate = ptr("2026-12-02")
-		settings.TransactionIDs = append(settings.TransactionIDs, model.Schedules[0].ID)
+		settings.BillScheduleIDs = append(settings.BillScheduleIDs, model.Schedules[0].ID)
 		if withPending {
 			model.Transactions = append(model.Transactions,
 				pricedPendingCharge("hold-1", 24.82, "2026-11-17T12:00:00Z"),
@@ -153,7 +153,7 @@ func TestPendingChargesThatMissedCloseFundTheActiveCycle(t *testing.T) {
 
 func TestPayoffDateDifferentFromSelectedPayday(t *testing.T) {
 	model, settings := novemberForecastFixture()
-	settings.PaydayDay = 18
+	settings.CardPayoffDay = 18
 	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-12-30" {
 		t.Fatalf("cycle funding payday = %v, want 2026-12-30", s.CycleFundingPayday)
@@ -165,7 +165,7 @@ func TestPayoffDateDifferentFromSelectedPayday(t *testing.T) {
 
 func TestPostedEarlierPaycheckRaisesCashWithoutRaisingCycleCushion(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{}
+	settings.CardAccountIDs = []string{}
 	cut := stamp("2026-11-27T12:00:00Z")
 	before := BuildAtCut(model, settings, cut)
 	if before.CycleFundingPayday == nil || *before.CycleFundingPayday != "2026-12-30" {
@@ -216,7 +216,7 @@ func TestEarlyPostedCycleFundingPaycheckKeepsFundingDateAndUsesActualAmount(t *t
 
 func TestEarlyPostedFollowingPaycheckDoesNotRaiseCarryover(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{}
+	settings.CardAccountIDs = []string{}
 	cut := stamp("2026-12-15T12:00:00Z")
 	before := BuildAtCut(model, settings, cut)
 
@@ -245,7 +245,7 @@ func TestUnrelatedPostedCashIsNotCycleIncome(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			model, settings := paydayFixture()
-			settings.AccountIDs = []string{}
+			settings.CardAccountIDs = []string{}
 			cut := stamp("2026-11-27T12:00:00Z")
 			before := BuildAtCut(model, settings, cut)
 
@@ -263,7 +263,7 @@ func TestUnrelatedPostedCashIsNotCycleIncome(t *testing.T) {
 
 func TestOlderPaycheckOccurrenceRemainsCashCarryover(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{}
+	settings.CardAccountIDs = []string{}
 	model.Schedules[1].StartDate = "2026-10-30"
 	cut := stamp("2026-11-27T12:00:00Z")
 	before := BuildAtCut(model, settings, cut)
@@ -283,7 +283,7 @@ func TestPostedEarlierPaycheckOffsetsPriorCommitmentsWithoutSurplus(t *testing.T
 	for _, priorBill := range []float64{300, 500} {
 		t.Run(fmt.Sprintf("prior bill %.2f", priorBill), func(t *testing.T) {
 			model, settings := paydayFixture()
-			settings.AccountIDs = []string{}
+			settings.CardAccountIDs = []string{}
 			settings.CycleStartDay = 10
 			early := model.Schedules[1]
 			early.ID, early.StartDate, early.EndDate = "early-salary", "2026-11-15", ptr("2026-11-15")
@@ -292,7 +292,7 @@ func TestPostedEarlierPaycheckOffsetsPriorCommitmentsWithoutSurplus(t *testing.T
 			settings.IncomeScheduleIDs = append(settings.IncomeScheduleIDs, early.ID)
 			prior := bill("prior-commitment", "2026-11-05", priorBill)
 			model.Schedules = append(model.Schedules, prior)
-			settings.TransactionIDs = append(settings.TransactionIDs, prior.ID)
+			settings.BillScheduleIDs = append(settings.BillScheduleIDs, prior.ID)
 			cut := stamp("2026-11-16T12:00:00Z")
 			before := BuildAtCut(model, settings, cut)
 
@@ -334,7 +334,7 @@ func TestUnknownPostedCycleFundingAmountKeepsCashAndDateButWithholdsBudget(t *te
 
 func TestPostedCycleIncomeOutsideSelectedCashLeavesCushionUnknown(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{}
+	settings.CardAccountIDs = []string{}
 	model.Accounts = append(model.Accounts, types.Account{ID: "savings", Kind: types.AccountKindCash, Enabled: true})
 	receipt := payment("november-salary", 400, "2026-11-27T09:00:00Z")
 	receipt.SourceAccountID = nil

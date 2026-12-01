@@ -440,10 +440,10 @@ func TestSituationClosingDay31InFebruary(t *testing.T) {
 // falls back to an account literally named "checking" when no stored spending
 // selection survives. This scenario pins that current behavior; new scenarios
 // otherwise use non-"checking" ids. Account "checking", $1,000, no
-// SpendingAccountIDs → selected baseline account "checking", checking = $1,000.
+// CashAccountIDs → selected baseline account "checking", checking = $1,000.
 func TestSituationCheckingAccountFallbackDocumentsCurrentBehavior(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("checking", 1000).paycheck("salary", 4000, 30, "checking").
-		settings(func(s *types.SafeSpendingSettings) { s.SpendingAccountIDs = nil }).build()
+		settings(func(s *types.SafeSpendingSettings) { s.CashAccountIDs = nil }).build()
 	assertMoney(t, s.CheckingAvailable, 1000)
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 5000)

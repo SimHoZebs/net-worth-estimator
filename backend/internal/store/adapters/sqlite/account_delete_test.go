@@ -30,6 +30,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 		outgoingID = "01900000-0000-7000-8000-0000000000d2"
 		keepID     = "01900000-0000-7000-8000-0000000000d3"
 		ruleID     = "01900000-0000-7000-8000-0000000000d4"
+		keepRuleID = "01900000-0000-7000-8000-0000000000d7"
 		purchaseID = "01900000-0000-7000-8000-0000000000d5"
 		evalID     = "01900000-0000-7000-8000-0000000000d6"
 	)
@@ -45,6 +46,13 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 	if _, err := s.CreateSchedule(types.Schedule{
 		ID: ruleID, Name: "Dependent schedule", SourceAccountID: supersedeStringPtr("delete-me"), Destinations: []string{"unrelated"},
 		Amount: deletionAmount("10"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: "2026-02-01", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateSchedule(types.Schedule{
+		ID: keepRuleID, Name: "Unrelated schedule", SourceAccountID: supersedeStringPtr("source"), Destinations: []string{"unrelated"},
+		Amount: deletionAmount("5"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
 		StartDate: "2026-02-01", Enabled: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -65,9 +73,9 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{
-		CycleStartDay: 3, PaydayDay: 27, SavingsTarget: 225,
-		AccountIDs: []string{"delete-me", "unrelated"}, SpendingAccountIDs: []string{"delete-me"},
-		TransactionIDs: []string{incomingID, keepID}, IncomeScheduleIDs: []string{ruleID},
+		CycleStartDay: 3, CardPayoffDay: 27, SavingsTarget: 225,
+		CardAccountIDs: []string{"delete-me", "unrelated"}, CashAccountIDs: []string{"delete-me"},
+		BillScheduleIDs: []string{ruleID, keepRuleID}, IncomeScheduleIDs: []string{ruleID},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +107,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 	if len(model.Transactions) != 1 || model.Transactions[0].ID != keepID {
 		t.Fatalf("transactions after cascade = %+v", model.Transactions)
 	}
-	if len(model.Schedules) != 0 || len(model.PlannedPurchases) != 0 || len(model.PaymentTerms) != 0 {
+	if len(model.Schedules) != 1 || model.Schedules[0].ID != keepRuleID || len(model.PlannedPurchases) != 0 || len(model.PaymentTerms) != 0 {
 		t.Fatalf("dependent rows survived: schedules=%+v purchases=%+v terms=%+v", model.Schedules, model.PlannedPurchases, model.PaymentTerms)
 	}
 	if len(model.Evaluations.AccountBalance) != 0 {
@@ -109,9 +117,9 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 	if err != nil || settings == nil {
 		t.Fatalf("settings = %+v, %v", settings, err)
 	}
-	if len(settings.AccountIDs) != 1 || settings.AccountIDs[0] != "unrelated" ||
-		len(settings.SpendingAccountIDs) != 0 || len(settings.TransactionIDs) != 1 || settings.TransactionIDs[0] != keepID ||
-		len(settings.IncomeScheduleIDs) != 0 || settings.CycleStartDay != 3 || settings.PaydayDay != 27 || settings.SavingsTarget != 225 {
+	if len(settings.CardAccountIDs) != 1 || settings.CardAccountIDs[0] != "unrelated" ||
+		len(settings.CashAccountIDs) != 0 || len(settings.BillScheduleIDs) != 1 || settings.BillScheduleIDs[0] != keepRuleID ||
+		len(settings.IncomeScheduleIDs) != 0 || settings.CycleStartDay != 3 || settings.CardPayoffDay != 27 || settings.SavingsTarget != 225 {
 		t.Fatalf("settings after cascade = %+v", settings)
 	}
 	var allocations, events int
@@ -136,7 +144,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 func TestDeleteAccountPreservesNilSafeSpendingSelection(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "manual")
-	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{AccountIDs: nil, SavingsTarget: 42}); err != nil {
+	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardAccountIDs: nil, BillScheduleIDs: nil, SavingsTarget: 42}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteAccount("manual"); err != nil {
@@ -146,8 +154,99 @@ func TestDeleteAccountPreservesNilSafeSpendingSelection(t *testing.T) {
 	if err != nil || settings == nil {
 		t.Fatalf("settings = %+v, %v", settings, err)
 	}
-	if settings.AccountIDs != nil || settings.SavingsTarget != 42 {
+	if settings.CardAccountIDs != nil || settings.BillScheduleIDs != nil || settings.SavingsTarget != 42 {
 		t.Fatalf("nil selection or unrelated setting changed: %+v", settings)
+	}
+}
+
+func TestDeleteAccountBillScheduleIDsNilVersusEmptyShape(t *testing.T) {
+	s := openSQLiteStore(t)
+	for _, id := range []string{"delete-me", "source", "unrelated"} {
+		seedAccount(t, s, id)
+	}
+	if _, err := s.CreateSchedule(types.Schedule{
+		ID: "bill-rule", Name: "Bill", SourceAccountID: supersedeStringPtr("delete-me"), Destinations: []string{"unrelated"},
+		Amount: deletionAmount("10"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: "2026-02-01", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateSchedule(types.Schedule{
+		ID: "keep-bill-rule", Name: "Keep bill", SourceAccountID: supersedeStringPtr("source"), Destinations: []string{"unrelated"},
+		Amount: deletionAmount("5"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: "2026-02-01", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Nil stays nil when unrelated account deleted; empty stays empty; all-removed becomes empty (not nil).
+	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{BillScheduleIDs: nil}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteAccount("unrelated"); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := s.GetSafeSpendingSettings()
+	if err != nil || settings == nil {
+		t.Fatalf("settings = %+v, %v", settings, err)
+	}
+	if settings.BillScheduleIDs != nil {
+		t.Fatalf("nil bill list became non-nil: %+v", settings)
+	}
+	s2 := openSQLiteStore(t)
+	for _, id := range []string{"delete-me", "source", "unrelated"} {
+		seedAccount(t, s2, id)
+	}
+	if _, err := s2.CreateSchedule(types.Schedule{
+		ID: "bill-rule", Name: "Bill", SourceAccountID: supersedeStringPtr("delete-me"), Destinations: []string{"unrelated"},
+		Amount: deletionAmount("10"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: "2026-02-01", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s2.SetSafeSpendingSettings(types.SafeSpendingSettings{BillScheduleIDs: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s2.DeleteAccount("delete-me"); err != nil {
+		t.Fatal(err)
+	}
+	settings2, err := s2.GetSafeSpendingSettings()
+	if err != nil || settings2 == nil {
+		t.Fatalf("settings2 = %+v, %v", settings2, err)
+	}
+	if settings2.BillScheduleIDs == nil || len(settings2.BillScheduleIDs) != 0 {
+		t.Fatalf("empty bill list shape changed: %+v", settings2)
+	}
+	// All selected bills deleted leaves empty (not nil), which displays like nil (all bills).
+	s3 := openSQLiteStore(t)
+	for _, id := range []string{"delete-me", "source", "unrelated"} {
+		seedAccount(t, s3, id)
+	}
+	if _, err := s3.CreateSchedule(types.Schedule{
+		ID: "bill-rule", Name: "Bill", SourceAccountID: supersedeStringPtr("delete-me"), Destinations: []string{"unrelated"},
+		Amount: deletionAmount("10"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: "2026-02-01", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s3.CreateSchedule(types.Schedule{
+		ID: "keep-bill-rule", Name: "Keep", SourceAccountID: supersedeStringPtr("source"), Destinations: []string{"unrelated"},
+		Amount: deletionAmount("5"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: "2026-02-01", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s3.SetSafeSpendingSettings(types.SafeSpendingSettings{BillScheduleIDs: []string{"bill-rule"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s3.DeleteAccount("delete-me"); err != nil {
+		t.Fatal(err)
+	}
+	settings3, err := s3.GetSafeSpendingSettings()
+	if err != nil || settings3 == nil {
+		t.Fatalf("settings3 = %+v, %v", settings3, err)
+	}
+	if settings3.BillScheduleIDs == nil || len(settings3.BillScheduleIDs) != 0 {
+		t.Fatalf("all-deleted bill list should be empty non-nil: %+v", settings3)
 	}
 }
 

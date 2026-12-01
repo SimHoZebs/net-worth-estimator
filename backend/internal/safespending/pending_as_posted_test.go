@@ -39,7 +39,7 @@ func TestProductionPendingBeforeCheckpointPublishesAvailableSnapshot(t *testing.
 	original := []types.Transaction{pendingCredit, pendingDebit, pendingDebitSecond}
 	m.Transactions = append([]types.Transaction{}, original...)
 
-	s := BuildAtCut(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}, stamp("2026-11-28T16:00:00Z"))
+	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, stamp("2026-11-28T16:00:00Z"))
 
 	// Current cash publishes regardless of payday evidence; no gap or
 	// exactness reason applies to it.
@@ -84,7 +84,7 @@ func TestSettleOnceCheckpointCoverageUsesStableOccurredTime(t *testing.T) {
 			Transactions: []types.Transaction{tx},
 		}
 	}
-	settings := &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}
+	settings := &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}
 
 	// Crossing checkpoint: occurred before, posted after. Snapshot is preserved.
 	posted := BuildAtCut(newModel(false), settings, cut)
@@ -112,7 +112,7 @@ func TestPendingAndPostedAfterCheckpointReplayOnce(t *testing.T) {
 	credit := types.Transaction{ID: "c", Name: "c", Source: "banksync", Destinations: []string{"checking"}, Amount: fixed(100), TransactionTime: occurred, PostedTime: occurred, Enabled: true}
 	m.Transactions = []types.Transaction{debit, credit}
 
-	s := BuildAtCut(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}, occurred+3600)
+	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, occurred+3600)
 	assertMoney(t, s.CheckingAvailable, 4765.88-50+100)
 	if !m.Transactions[0].Pending {
 		t.Fatalf("stored pending status mutated: %+v", m.Transactions[0])
@@ -137,7 +137,7 @@ func TestPendingSupersededByPostedWinnerCountsOnce(t *testing.T) {
 	posted := types.Transaction{ID: "q", Name: "q", Source: "banksync", Destinations: []string{"checking"}, Amount: fixed(100), TransactionTime: occurred, PostedTime: occurred + 60, Enabled: true, Claim: &claim}
 	m.Transactions = []types.Transaction{pending, posted}
 
-	s := BuildAtCut(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}, occurred+3600)
+	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, occurred+3600)
 	// The posted winner replays +100 once; the pending duplicate is dropped.
 	assertMoney(t, s.CheckingAvailable, 4765.88+100)
 	if len(m.Transactions) != 2 || !m.Transactions[0].Pending {
@@ -150,7 +150,7 @@ func TestPendingSupersededByPostedWinnerCountsOnce(t *testing.T) {
 func TestUnknownPendingAmountOrRoutingLeavesCashUnknown(t *testing.T) {
 	checkpointAt := stamp("2026-11-28T15:49:00Z")
 	occurred := stamp("2026-11-28T16:00:00Z")
-	settings := &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}
+	settings := &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}
 
 	unknownAmount := types.Transaction{
 		ID: "u", Name: "u", Source: "banksync", SourceAccountID: ptr("checking"),
@@ -200,7 +200,7 @@ func TestPendingClaimAfterPostedOnlyCheckpointDebitsOnce(t *testing.T) {
 		TransactionTime: occurred, Pending: true, Claim: &claim,
 	}
 	m.Transactions = []types.Transaction{hold}
-	settings := &types.SafeSpendingSettings{SpendingAccountIDs: []string{account}, TransactionIDs: []string{"x"}}
+	settings := &types.SafeSpendingSettings{CashAccountIDs: []string{account}, BillScheduleIDs: []string{"x"}}
 
 	s := BuildAtCut(m, settings, cut)
 

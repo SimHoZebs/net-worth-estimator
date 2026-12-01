@@ -47,7 +47,7 @@ func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpending
 	}
 	selected := []string{}
 	seen := map[string]bool{}
-	for _, id := range settings.SpendingAccountIDs {
+	for _, id := range settings.CashAccountIDs {
 		if known[id] && !seen[id] {
 			selected = append(selected, id)
 			seen[id] = true
@@ -56,6 +56,11 @@ func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpending
 	if len(selected) > 0 {
 		return selected
 	}
+	// The literal "checking" fallback preserves production behavior for
+	// workspaces without a stored cash selection: the original default cash
+	// account was literally named "checking", so an account with that ID wins
+	// over any other enabled cash account. New scenarios avoid the ID so the
+	// fallback stays explicit and test-only.
 	fallback := ""
 	for _, a := range visible {
 		if a.ID == "checking" {

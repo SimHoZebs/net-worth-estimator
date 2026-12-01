@@ -61,13 +61,13 @@ func TestSafeSpendingSettingsHTTP(t *testing.T) {
 	const base = `{"accountIds":["card"],"spendingAccountIds":null,"incomeScheduleIds":[],"transactionIds":["rent"]`
 	defaulted := doRowRequest(t, handler, http.MethodPut, path, base+`}`)
 	if settings := readSettings(defaulted.Code, defaulted.Body.Bytes()); settings == nil ||
-		settings.CycleStartDay != 20 || settings.PaydayDay != 30 || settings.SavingsTarget != 0 {
+		settings.CycleStartDay != 20 || settings.CardPayoffDay != 30 || settings.SavingsTarget != 0 {
 		t.Fatalf("defaulted settings = %+v", settings)
 	}
 	const valid = base + `,"cycleStartDay":1,"paydayDay":31,"savingsTarget":123.45}`
 	saved := doRowRequest(t, handler, http.MethodPut, path, valid)
 	if settings := readSettings(saved.Code, saved.Body.Bytes()); settings == nil ||
-		settings.CycleStartDay != 1 || settings.PaydayDay != 31 || settings.SavingsTarget != 123.45 {
+		settings.CycleStartDay != 1 || settings.CardPayoffDay != 31 || settings.SavingsTarget != 123.45 {
 		t.Fatalf("saved settings = %+v", settings)
 	}
 	for _, invalid := range []struct {

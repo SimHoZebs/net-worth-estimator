@@ -461,10 +461,10 @@ func (s *scenario) prepared() (*types.FinancialModel, *types.SafeSpendingSetting
 		})
 	}
 	settings := s.base
-	settings.SpendingAccountIDs = append([]string{}, s.cashIDs...)
+	settings.CashAccountIDs = append([]string{}, s.cashIDs...)
 	settings.IncomeScheduleIDs = append([]string{}, s.incomeIDs...)
-	settings.TransactionIDs = append([]string{}, s.billIDs...)
-	settings.AccountIDs = append([]string{}, s.cardIDs...)
+	settings.BillScheduleIDs = append([]string{}, s.billIDs...)
+	settings.CardAccountIDs = append([]string{}, s.cardIDs...)
 	for _, mutate := range s.settingsFns {
 		mutate(&settings)
 	}

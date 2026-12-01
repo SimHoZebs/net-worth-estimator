@@ -8,9 +8,9 @@ import (
 
 func supersedeSafeSpending(tx *userTx, manualID, syncedID string, deletedTransactions, deletedRules map[string]bool) error {
 	return rewriteSafeSpendingSettings(tx, func(settings *types.SafeSpendingSettings) {
-		settings.AccountIDs = replaceIDs(settings.AccountIDs, manualID, syncedID)
-		settings.SpendingAccountIDs = replaceIDs(settings.SpendingAccountIDs, manualID, syncedID)
-		settings.TransactionIDs = removeIDs(settings.TransactionIDs, deletedTransactions)
+		settings.CardAccountIDs = replaceIDs(settings.CardAccountIDs, manualID, syncedID)
+		settings.CashAccountIDs = replaceIDs(settings.CashAccountIDs, manualID, syncedID)
+		settings.BillScheduleIDs = removeIDs(settings.BillScheduleIDs, deletedRules)
 		settings.IncomeScheduleIDs = removeIDs(settings.IncomeScheduleIDs, deletedRules)
 	})
 }

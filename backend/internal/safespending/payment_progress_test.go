@@ -17,7 +17,7 @@ func TestUnlinkedBillBeforePaymentPeriodStaysOutsideForecast(t *testing.T) {
 	older := bill("older", "2026-10-20", 90)
 	older.EndDate = ptr(older.StartDate)
 	model.Schedules = append(model.Schedules, older)
-	settings.TransactionIDs = append(settings.TransactionIDs, older.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, older.ID)
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	dates := []string{}
@@ -56,7 +56,7 @@ func TestInWindowSettlementBarsOnlyItsOwnEarlierOccurrence(t *testing.T) {
 	unlinked := bill("unlinked-earlier", "2026-10-25", 70)
 	unlinked.EndDate = ptr(unlinked.StartDate)
 	model.Schedules = append(model.Schedules, settled, unlinked)
-	settings.TransactionIDs = append(settings.TransactionIDs, settled.ID, unlinked.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, settled.ID, unlinked.ID)
 
 	actual := payment("earlier-actual", 90, "2026-11-10T12:00:00Z")
 	actual.Claim = &types.TransactionClaim{ScheduleID: settled.ID, OccurrenceDate: settled.StartDate}
@@ -79,7 +79,7 @@ func TestOverdueBillInPaymentPeriodRemainsReserved(t *testing.T) {
 	overdue := bill("overdue", "2026-11-10", 120)
 	overdue.EndDate = ptr(overdue.StartDate)
 	model.Schedules = append(model.Schedules, overdue)
-	settings.TransactionIDs = append(settings.TransactionIDs, overdue.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, overdue.ID)
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	dates := []string{}
@@ -116,7 +116,7 @@ func TestScheduledSingleCardRepaymentExcludedFromBarAndDetail(t *testing.T) {
 	minimum := bill("card-minimum", "2026-11-30", 150)
 	minimum.Destinations = []string{"card-a"}
 	model.Schedules = append(model.Schedules, minimum)
-	settings.TransactionIDs = append(settings.TransactionIDs, minimum.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, minimum.ID)
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, s.UnpaidByPayday, 250)
@@ -132,7 +132,7 @@ func TestScheduledSplitCardTransferStaysInBarAndDetail(t *testing.T) {
 	split := bill("split-card-payment", "2026-11-30", 150)
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Schedules = append(model.Schedules, split)
-	settings.TransactionIDs = append(settings.TransactionIDs, split.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, split.ID)
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, s.UnpaidByPayday, 400)

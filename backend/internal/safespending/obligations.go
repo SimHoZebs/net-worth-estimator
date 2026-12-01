@@ -131,7 +131,7 @@ func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel,
 	for claim := range barred {
 		occurrenceStart = min(occurrenceStart, claim.OccurrenceDate)
 	}
-	schedules := effectiveBills(model.Schedules, selected, settings.TransactionIDs)
+	schedules := effectiveBills(model.Schedules, selected, settings.BillScheduleIDs)
 	for date, occurrences := range domain.ResolveOccurrences(schedules, nil, occurrenceStart, end, true).ByDate {
 		for _, o := range occurrences {
 			claim := types.TransactionClaim{ScheduleID: o.Rule.ID, OccurrenceDate: date}

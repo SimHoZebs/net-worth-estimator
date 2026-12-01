@@ -8,7 +8,7 @@ import (
 
 func TestForecastIncludesThirdPayoffInsideFundingHorizon(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.PaydayDay = 18
+	settings.CardPayoffDay = 18
 	model.Checkpoints[1].Balance, model.Checkpoints[2].Balance = 0, 0
 	model.Schedules[1].Amount = fixed(2000)
 	cardBill := bill("december-card-charge", "2026-12-19", 5000)
@@ -36,7 +36,7 @@ func TestCurrentFundedCardAutopayDoesNotDuplicateCarriedDebt(t *testing.T) {
 	autopay := bill("current-funded-autopay", "2026-12-10", 100)
 	autopay.Destinations, autopay.EndDate = []string{"card-a"}, ptr(autopay.StartDate)
 	model.Schedules = append(model.Schedules, autopay)
-	settings.TransactionIDs = append(settings.TransactionIDs, autopay.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, autopay.ID)
 	after := BuildAtCut(model, settings, cut)
 	// A current-funded autopay changes the following cycle's income but does
 	// not release the active cycle's carryover or the immediate cash check.
@@ -56,10 +56,10 @@ func TestEquivalentAutopayAndStatementDebitUseSameFundingBucket(t *testing.T) {
 	assertMoney(t, before.NextCycleCarryover, 4600)
 	assertMoney(t, before.NextCycleIncome, 4750)
 
-	auto := bill("payday-autopay", "2026-11-30", 150)
+	auto := bill("payoff-autopay", "2026-11-30", 150)
 	auto.Destinations, auto.EndDate = []string{"card-a"}, ptr(auto.StartDate)
 	model.Schedules = append(model.Schedules, auto)
-	settings.TransactionIDs = append(settings.TransactionIDs, auto.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, auto.ID)
 	after := BuildAtCut(model, settings, stamp(paydayCut))
 	// The autopay settles the payoff once; the active carryover is unchanged.
 	assertMoney(t, after.NextCycleCarryover, 4750)
@@ -99,7 +99,7 @@ func testNextFundedAutopayAtFirstPayoff(t *testing.T, firstDue, earlierPayment, 
 		autopay := bill("current-funded-autopay", "2026-11-21", earlierPayment)
 		autopay.Destinations, autopay.EndDate = []string{"card-a"}, ptr(autopay.StartDate)
 		model.Schedules = append(model.Schedules, autopay)
-		settings.TransactionIDs = append(settings.TransactionIDs, autopay.ID)
+		settings.BillScheduleIDs = append(settings.BillScheduleIDs, autopay.ID)
 	}
 	before := BuildAtCut(model, settings, cut)
 	assertMoney(t, before.NextCycleCarryover, beforeCarry)
@@ -111,7 +111,7 @@ func testNextFundedAutopayAtFirstPayoff(t *testing.T, firstDue, earlierPayment, 
 	autopay := bill("next-funded-autopay", "2026-11-30", 100+firstDue-earlierPayment)
 	autopay.Destinations, autopay.EndDate = []string{"card-a"}, ptr(autopay.StartDate)
 	model.Schedules = append(model.Schedules, autopay)
-	settings.TransactionIDs = append(settings.TransactionIDs, autopay.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, autopay.ID)
 	after := BuildAtCut(model, settings, cut)
 	assertMoney(t, after.NextCycleCarryover, afterCarry)
 	if after.NextCycleDiscretionary != nil {

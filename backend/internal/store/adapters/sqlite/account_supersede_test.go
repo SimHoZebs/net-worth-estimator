@@ -59,6 +59,28 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed rule: %v", err)
 	}
+	if _, err := scoped.CreateSchedule(types.Schedule{
+		ID: "01900000-0000-7000-8000-0000000000b6", Name: "Self bill", SourceAccountID: supersedeStringPtr("manual"),
+		Destinations: []string{"manual"},
+		Amount: types.TransactionAmountResolution{
+			Resolver: "expression", Config: map[string]any{"expression": "10"},
+			Inputs: map[string]types.AmountInputBinding{},
+		},
+		Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}, StartDate: "2026-01-01", Enabled: true,
+	}); err != nil {
+		t.Fatalf("seed deletable bill rule: %v", err)
+	}
+	if _, err := scoped.CreateSchedule(types.Schedule{
+		ID: "01900000-0000-7000-8000-0000000000b7", Name: "Unrelated bill", SourceAccountID: supersedeStringPtr("savings"),
+		Destinations: []string{"checking"},
+		Amount: types.TransactionAmountResolution{
+			Resolver: "expression", Config: map[string]any{"expression": "20"},
+			Inputs: map[string]types.AmountInputBinding{},
+		},
+		Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}, StartDate: "2026-01-01", Enabled: true,
+	}); err != nil {
+		t.Fatalf("seed unrelated bill rule: %v", err)
+	}
 	if _, err := scoped.CreateTransaction(types.Transaction{
 		ID: "01900000-0000-7000-8000-0000000000b5", Name: "Savings sweep",
 		SourceAccountID: supersedeStringPtr("savings"),
@@ -85,13 +107,13 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 		t.Fatalf("seed evaluation: %v", err)
 	}
 	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{
-		CycleStartDay:      3,
-		PaydayDay:          27,
-		SavingsTarget:      224.50,
-		AccountIDs:         []string{"manual"},
-		SpendingAccountIDs: []string{"manual"},
-		IncomeScheduleIDs:  []string{"01900000-0000-7000-8000-0000000000b4"},
-		TransactionIDs:     []string{sharingTransactionA},
+		CycleStartDay:     3,
+		CardPayoffDay:     27,
+		SavingsTarget:     224.50,
+		CardAccountIDs:    []string{"manual"},
+		CashAccountIDs:    []string{"manual"},
+		IncomeScheduleIDs: []string{"01900000-0000-7000-8000-0000000000b4"},
+		BillScheduleIDs:   []string{"01900000-0000-7000-8000-0000000000b6", "01900000-0000-7000-8000-0000000000b7", sharingTransactionA},
 	}); err != nil {
 		t.Fatalf("seed safe spending: %v", err)
 	}
@@ -155,11 +177,24 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 	if len(model.Checkpoints) != 1 || model.Checkpoints[0].AccountID != "synced" || model.Checkpoints[0].Source != store.SourceBankSync {
 		t.Fatalf("synced bank checkpoint changed: %+v", model.Checkpoints)
 	}
-	if len(model.Schedules) != 1 || model.Schedules[0].SourceAccountID == nil ||
-		*model.Schedules[0].SourceAccountID != "synced" || !containsID(model.Schedules[0].Destinations, "savings") {
+	if len(model.Schedules) != 2 {
+		t.Fatalf("schedules after supersede = %+v, want [rent b7]", model.Schedules)
+	}
+	byID := map[string]types.Schedule{}
+	for _, rule := range model.Schedules {
+		byID[rule.ID] = rule
+	}
+	trent, ok := byID["01900000-0000-7000-8000-0000000000b4"]
+	if !ok || trent.SourceAccountID == nil || *trent.SourceAccountID != "synced" || !containsID(trent.Destinations, "savings") {
 		t.Fatalf("rule route did not move: %+v", model.Schedules)
 	}
-	if got := model.Schedules[0].Amount.Inputs["manual"].Arguments["id"]; got != "synced" {
+	if _, ok := byID["01900000-0000-7000-8000-0000000000b7"]; !ok {
+		t.Fatalf("unrelated bill rule disappeared: %+v", model.Schedules)
+	}
+	if _, ok := byID["01900000-0000-7000-8000-0000000000b6"]; ok {
+		t.Fatalf("self-transfer bill rule survived: %+v", model.Schedules)
+	}
+	if got := trent.Amount.Inputs["manual"].Arguments["id"]; got != "synced" {
 		t.Fatalf("rule amount reference = %v, want synced", got)
 	}
 	var sweep *types.Transaction
@@ -189,12 +224,13 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 	if err != nil || settings == nil {
 		t.Fatalf("safe spending settings = %+v, err %v", settings, err)
 	}
-	if len(settings.AccountIDs) != 1 || settings.AccountIDs[0] != "synced" ||
-		len(settings.SpendingAccountIDs) != 1 || settings.SpendingAccountIDs[0] != "synced" ||
-		len(settings.TransactionIDs) != 0 || len(settings.IncomeScheduleIDs) != 1 || settings.IncomeScheduleIDs[0] != "01900000-0000-7000-8000-0000000000b4" {
+	if len(settings.CardAccountIDs) != 1 || settings.CardAccountIDs[0] != "synced" ||
+		len(settings.CashAccountIDs) != 1 || settings.CashAccountIDs[0] != "synced" ||
+		len(settings.BillScheduleIDs) != 2 || settings.BillScheduleIDs[0] != "01900000-0000-7000-8000-0000000000b7" || settings.BillScheduleIDs[1] != sharingTransactionA ||
+		len(settings.IncomeScheduleIDs) != 1 || settings.IncomeScheduleIDs[0] != "01900000-0000-7000-8000-0000000000b4" {
 		t.Fatalf("safe spending settings did not move: %+v", settings)
 	}
-	if settings.CycleStartDay != 3 || settings.PaydayDay != 27 || settings.SavingsTarget != 224.50 {
+	if settings.CycleStartDay != 3 || settings.CardPayoffDay != 27 || settings.SavingsTarget != 224.50 {
 		t.Fatalf("safe spending user settings changed: %+v", settings)
 	}
 	policy, err := d.GetSharingPolicy(alice, group)
@@ -210,6 +246,63 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 	links, err := scoped.ListAccountLinks()
 	if err != nil || len(links) != 1 || links[0].BridgeAccountID != "bridge-1" || links[0].ModelAccountID != "synced" {
 		t.Fatalf("bridge link changed: %+v, err %v", links, err)
+	}
+}
+
+func TestSupersedeAccountBillScheduleIDsNilVersusEmptyShape(t *testing.T) {
+	d := openSharingTestDB(t)
+	_, scoped := policyMember(t, d, "alice", "manual", "synced", "savings")
+	for _, id := range []string{"checking", "synced", "savings"} {
+		if _, err := scoped.UpdateAccount(types.Account{ID: id, Name: id, Kind: types.AccountKindCash, Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := scoped.UpdateAccount(types.Account{ID: "manual", Name: "Manual", Kind: types.AccountKindCash, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scoped.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "synced", Origin: store.LinkOriginAuto}); err != nil {
+		t.Fatal(err)
+	}
+	// Nil stays nil through a supersede that deletes no bill rules.
+	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{BillScheduleIDs: nil}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scoped.SupersedeAccount("manual", "synced", "bridge-1"); err != nil {
+		t.Fatalf("supersede with nil bill list: %v", err)
+	}
+	settings, err := scoped.GetSafeSpendingSettings()
+	if err != nil || settings == nil {
+		t.Fatalf("settings = %+v, %v", settings, err)
+	}
+	if settings.BillScheduleIDs != nil {
+		t.Fatalf("nil bill list became non-nil: %+v", settings)
+	}
+	// Empty stays empty (not nil) through the same supersede.
+	d2 := openSharingTestDB(t)
+	_, scoped2 := policyMember(t, d2, "alice", "manual", "synced", "savings")
+	for _, id := range []string{"checking", "synced", "savings"} {
+		if _, err := scoped2.UpdateAccount(types.Account{ID: id, Name: id, Kind: types.AccountKindCash, Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := scoped2.UpdateAccount(types.Account{ID: "manual", Name: "Manual", Kind: types.AccountKindCash, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scoped2.SaveAccountLink(store.AccountLink{BridgeAccountID: "bridge-1", ModelAccountID: "synced", Origin: store.LinkOriginAuto}); err != nil {
+		t.Fatal(err)
+	}
+	if err := scoped2.SetSafeSpendingSettings(types.SafeSpendingSettings{BillScheduleIDs: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scoped2.SupersedeAccount("manual", "synced", "bridge-1"); err != nil {
+		t.Fatalf("supersede with empty bill list: %v", err)
+	}
+	settings2, err := scoped2.GetSafeSpendingSettings()
+	if err != nil || settings2 == nil {
+		t.Fatalf("settings2 = %+v, %v", settings2, err)
+	}
+	if settings2.BillScheduleIDs == nil || len(settings2.BillScheduleIDs) != 0 {
+		t.Fatalf("empty bill list shape changed: %+v", settings2)
 	}
 }
 

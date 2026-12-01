@@ -22,7 +22,7 @@ func TestExactObservationCut(t *testing.T) {
 	transfer := payment("internal", 100, "2026-11-15T11:00:00Z")
 	transfer.Destinations = []string{"savings"}
 	m.Transactions = []types.Transaction{before, equal, after, income, transfer}
-	s := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking", "savings"}}), domain.DayCloseUnix("2026-11-15"))
+	s := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking", "savings"}}), domain.DayCloseUnix("2026-11-15"))
 	// 1608.05 + 200 observed, minus 13 after the checkpoint, plus 50 external
 	// income; the transfer moves 100 between selected accounts.
 	assertMoney(t, s.CheckingAvailable, 1845.05)
@@ -256,7 +256,7 @@ func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *test
 				}
 			}
 			// An unrelated conditional bill still has precise checking evidence.
-			s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{TransactionIDs: []string{"independent"}}), domain.DayCloseUnix("2026-11-15"))
+			s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{"independent"}}), domain.DayCloseUnix("2026-11-15"))
 			assertMoney(t, s.CheckingAvailable, 1244.43)
 			assertMoney(t, s.UnpaidByPayday, 30)
 			if statusOf(s) != "available" {
@@ -366,7 +366,7 @@ func TestCashCheckpointFollowsEffectiveDisplayBasis(t *testing.T) {
 					m.Accounts[i].DisplayBasis = types.DisplayBasisPosted
 				}
 			}
-			settings := &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking", "savings"}}
+			settings := &types.SafeSpendingSettings{CashAccountIDs: []string{"checking", "savings"}}
 			s := BuildAtCut(m, withPayday(m, settings), domain.DayCloseUnix("2026-11-15"))
 			wantCash := 1244.43 + 480.0
 			if posted == "checking" {
@@ -413,7 +413,7 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 			assertMoney(t, s.Bills[0].Amount, 100)
 
 			// The same debt appears once in the dated cash timing check.
-			atCut := BuildAtCut(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}, stamp("2026-11-15T12:00:00Z"))
+			atCut := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, stamp("2026-11-15T12:00:00Z"))
 			assertMoney(t, atCut.CheckingAvailable, 1568.05)
 		})
 	}
@@ -449,7 +449,7 @@ func TestEffectiveAccountsPreservesConfigureScope(t *testing.T) {
 		types.Account{ID: "debt", Kind: "debt", Enabled: true},
 	)
 	for _, stored := range [][]string{nil, {}, {"deleted"}} {
-		settings := &types.SafeSpendingSettings{SpendingAccountIDs: stored}
+		settings := &types.SafeSpendingSettings{CashAccountIDs: stored}
 		selected := effectiveAccounts(m, settings, nil)
 		if !slices.Equal(selected, []string{"checking"}) {
 			t.Fatalf("stored %v selected %v", stored, selected)
@@ -463,7 +463,7 @@ func TestEffectiveAccountsPreservesConfigureScope(t *testing.T) {
 		{[]string{"debt"}, []string{"checking"}},
 		{[]string{"savings", "savings"}, []string{"savings"}},
 	} {
-		settings := &types.SafeSpendingSettings{SpendingAccountIDs: tc.stored}
+		settings := &types.SafeSpendingSettings{CashAccountIDs: tc.stored}
 		selected := effectiveAccounts(m, settings, nil)
 		if !slices.Equal(selected, tc.want) {
 			t.Fatalf("stored %v selected %v want %v", tc.stored, selected, tc.want)

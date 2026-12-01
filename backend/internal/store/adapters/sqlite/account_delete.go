@@ -572,9 +572,9 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 		return err
 	}
 	if err := rewriteSafeSpendingSettings(tx, func(settings *types.SafeSpendingSettings) {
-		settings.AccountIDs = removeIDs(settings.AccountIDs, plan.accounts)
-		settings.SpendingAccountIDs = removeIDs(settings.SpendingAccountIDs, plan.accounts)
-		settings.TransactionIDs = removeIDs(settings.TransactionIDs, plan.transactions)
+		settings.CardAccountIDs = removeIDs(settings.CardAccountIDs, plan.accounts)
+		settings.CashAccountIDs = removeIDs(settings.CashAccountIDs, plan.accounts)
+		settings.BillScheduleIDs = removeIDs(settings.BillScheduleIDs, plan.rules)
 		settings.IncomeScheduleIDs = removeIDs(settings.IncomeScheduleIDs, plan.rules)
 	}); err != nil {
 		return err

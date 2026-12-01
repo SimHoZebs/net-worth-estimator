@@ -74,8 +74,8 @@ func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *tes
 	// pending credit, including when that credit is timestamped yesterday.
 	cycleStartDay := now.AddDate(0, 0, -15).Day()
 	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{
-		CycleStartDay: cycleStartDay, PaydayDay: 1, SpendingAccountIDs: []string{"checking"},
-		IncomeScheduleIDs: []string{"funding"}, TransactionIDs: []string{"commitments"}, AccountIDs: []string{},
+		CycleStartDay: cycleStartDay, CardPayoffDay: 1, CashAccountIDs: []string{"checking"},
+		IncomeScheduleIDs: []string{"funding"}, BillScheduleIDs: []string{"commitments"}, CardAccountIDs: []string{},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 			}
 			// Tomorrow's income must land by the payoff so it offsets today's
 			// bill in payoff capacity at month boundaries and month starts.
-			if err := st.SetSafeSpendingSettings(types.SafeSpendingSettings{CycleStartDay: 1, PaydayDay: midnight.AddDate(0, 0, 1).Day(), SavingsTarget: float64(25 + i), IncomeScheduleIDs: []string{"income"}, SpendingAccountIDs: []string{account}, TransactionIDs: []string{"same-bill"}}); err != nil {
+			if err := st.SetSafeSpendingSettings(types.SafeSpendingSettings{CycleStartDay: 1, CardPayoffDay: midnight.AddDate(0, 0, 1).Day(), SavingsTarget: float64(25 + i), IncomeScheduleIDs: []string{"income"}, CashAccountIDs: []string{account}, BillScheduleIDs: []string{"same-bill"}}); err != nil {
 				t.Fatal(err)
 			}
 		})

@@ -23,12 +23,12 @@ func TestSafeSpendingSettingsPersistAndClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	defaults, err := database.GetSafeSpendingSettings()
-	if err != nil || defaults == nil || defaults.CycleStartDay != 20 || defaults.PaydayDay != 30 || defaults.SavingsTarget != 0 {
+	if err != nil || defaults == nil || defaults.CycleStartDay != 20 || defaults.CardPayoffDay != 30 || defaults.SavingsTarget != 0 {
 		t.Fatalf("defaults = %+v, %v", defaults, err)
 	}
 	settings := types.SafeSpendingSettings{
-		CycleStartDay: 18, PaydayDay: 31, SavingsTarget: 345.67,
-		AccountIDs: []string{"card"}, IncomeScheduleIDs: []string{},
+		CycleStartDay: 18, CardPayoffDay: 31, SavingsTarget: 345.67,
+		CardAccountIDs: []string{"card"}, IncomeScheduleIDs: []string{},
 	}
 	if err := database.SetSafeSpendingSettings(settings); err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestSafeSpendingSettingsPersistAndClear(t *testing.T) {
 	}
 	defer database.Close()
 	for _, invalid := range []types.SafeSpendingSettings{
-		{CycleStartDay: -1}, {CycleStartDay: 32}, {PaydayDay: -1}, {PaydayDay: 32},
+		{CycleStartDay: -1}, {CycleStartDay: 32}, {CardPayoffDay: -1}, {CardPayoffDay: 32},
 		{SavingsTarget: -1}, {SavingsTarget: math.NaN()}, {SavingsTarget: math.Inf(1)},
 	} {
 		if err := database.SetSafeSpendingSettings(invalid); err == nil {

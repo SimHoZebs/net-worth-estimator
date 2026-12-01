@@ -77,7 +77,7 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 
 	t.Run("statements use posted winner", func(t *testing.T) {
 		model, settings := paydayFixture()
-		settings.AccountIDs = []string{"card-a"}
+		settings.CardAccountIDs = []string{"card-a"}
 		scheduled := bill("scheduled-card-charge", "2026-11-16", 50)
 		scheduled.SourceAccountID = ptr("card-a")
 		claim := types.TransactionClaim{ScheduleID: scheduled.ID, OccurrenceDate: "2026-11-16"}

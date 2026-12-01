@@ -81,8 +81,8 @@ func (s *sqliteStore) SetSafeSpendingSettings(settings types.SafeSpendingSetting
 	if settings.CycleStartDay == 0 {
 		settings.CycleStartDay = types.DefaultSafeSpendingCycleStartDay
 	}
-	if settings.PaydayDay == 0 {
-		settings.PaydayDay = types.DefaultSafeSpendingPaydayDay
+	if settings.CardPayoffDay == 0 {
+		settings.CardPayoffDay = types.DefaultSafeSpendingPaydayDay
 	}
 	if err := validateSafeSpendingSettings(settings); err != nil {
 		return err
@@ -95,7 +95,7 @@ func validateSafeSpendingSettings(settings types.SafeSpendingSettings) error {
 	if settings.CycleStartDay < 1 || settings.CycleStartDay > 31 {
 		return errors.New("cycle start day must be between 1 and 31")
 	}
-	if settings.PaydayDay < 1 || settings.PaydayDay > 31 {
+	if settings.CardPayoffDay < 1 || settings.CardPayoffDay > 31 {
 		return errors.New("payday day must be between 1 and 31")
 	}
 	if settings.SavingsTarget < 0 || math.IsNaN(settings.SavingsTarget) || math.IsInf(settings.SavingsTarget, 0) {

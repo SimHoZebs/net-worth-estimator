@@ -20,8 +20,8 @@ func embeddedIncomeFixture() (*types.FinancialModel, *types.SafeSpendingSettings
 		},
 	}
 	settings := &types.SafeSpendingSettings{
-		SpendingAccountIDs: []string{"checking"}, IncomeScheduleIDs: []string{"funding"},
-		TransactionIDs: []string{"commitments"}, AccountIDs: []string{},
+		CashAccountIDs: []string{"checking"}, IncomeScheduleIDs: []string{"funding"},
+		BillScheduleIDs: []string{"commitments"}, CardAccountIDs: []string{},
 	}
 	tx := types.Transaction{
 		ID: "pending-income", Name: "Unrelated bank descriptor", Source: "banksync", Destinations: []string{"checking"},
@@ -244,7 +244,7 @@ func TestEmbeddedIncomeIgnoresAnotherAccountsBalanceGap(t *testing.T) {
 		AccountID: "savings", Balance: 0, AvailableBalance: ptr(7423.63), ObservedAt: stamp("2026-11-28T15:49:00Z"),
 	})
 	model.Checkpoints[0].Balance, model.Checkpoints[0].AvailableBalance = 0, ptr(100.0)
-	settings.SpendingAccountIDs = append(settings.SpendingAccountIDs, "savings")
+	settings.CashAccountIDs = append(settings.CashAccountIDs, "savings")
 	cut := stamp("2026-11-28T16:00:00Z")
 	// Baseline income without the second account for comparison.
 	baseModel, baseSettings, baseTx := embeddedIncomeFixture()
@@ -267,7 +267,7 @@ func TestEmbeddedIncomePreservesEarlierCycleDeficits(t *testing.T) {
 			prior := bill("prior-commitment", "2026-11-19", priorBill)
 			prior.EndDate = ptr("2026-11-19")
 			model.Schedules = append(model.Schedules, prior)
-			settings.TransactionIDs = append(settings.TransactionIDs, prior.ID)
+			settings.BillScheduleIDs = append(settings.BillScheduleIDs, prior.ID)
 			cut := stamp("2026-11-28T16:00:00Z")
 			before := BuildAtCut(model, settings, cut)
 			summary := BuildAtCutWithTransactionCategories(model, settings, cut, embeddedIncomeCategories(tx))

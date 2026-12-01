@@ -92,7 +92,7 @@ func rejectSelectedCashEvidenceRemoval(st modelStore, candidate *types.Financial
 	if err != nil {
 		return fmt.Errorf("%w: %v", errCashEvidenceUnavailable, err)
 	}
-	if settings == nil || len(settings.SpendingAccountIDs) == 0 {
+	if settings == nil || len(settings.CashAccountIDs) == 0 {
 		return nil
 	}
 	observed := map[string]bool{}
@@ -102,7 +102,7 @@ func rejectSelectedCashEvidenceRemoval(st modelStore, candidate *types.Financial
 			observed[checkpoint.AccountID] = true
 		}
 	}
-	for _, id := range settings.SpendingAccountIDs {
+	for _, id := range settings.CashAccountIDs {
 		if !observed[id] {
 			return fmt.Errorf("import would remove the recorded balance for selected spending account %s", id)
 		}

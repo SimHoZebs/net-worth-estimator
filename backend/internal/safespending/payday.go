@@ -30,7 +30,7 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 	st.s.NextCycleEnd = previousIsoDay(cardstatements.NextClosingAfter(cycleDay, st.s.CycleReset))
 	st.s.DaysUntilReset = int(domain.MustParseIsoDate(st.s.CycleReset).Sub(domain.MustParseIsoDate(today)).Hours() / 24)
 
-	payoffDay := calendarDay(settings.PaydayDay, types.DefaultSafeSpendingPaydayDay)
+	payoffDay := calendarDay(settings.CardPayoffDay, types.DefaultSafeSpendingPaydayDay)
 	payoff := cardstatements.NextClosingAfter(payoffDay, previousIsoDay(today))
 	nextPayoff := cardstatements.NextClosingAfter(payoffDay, payoff)
 	st.s.PayoffDate = payoff

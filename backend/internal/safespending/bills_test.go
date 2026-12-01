@@ -78,11 +78,11 @@ func TestSelectionVoidsAndProjectedRows(t *testing.T) {
 	m.Transactions = []types.Transaction{void, projected}
 	s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
 	assertMoney(t, s.UnpaidByPayday, 20)
-	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{TransactionIDs: []string{"chosen"}}), domain.DayCloseUnix("2026-11-15"))
+	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{"chosen"}}), domain.DayCloseUnix("2026-11-15"))
 	assertMoney(t, s.UnpaidByPayday, 20)
-	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{TransactionIDs: []string{}}), domain.DayCloseUnix("2026-11-15"))
+	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{}}), domain.DayCloseUnix("2026-11-15"))
 	assertMoney(t, s.UnpaidByPayday, 20)
-	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{}}), domain.DayCloseUnix("2026-11-15"))
+	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{CashAccountIDs: []string{}}), domain.DayCloseUnix("2026-11-15"))
 	if s.CheckingAvailable == nil {
 		t.Fatalf("empty selection %+v", s)
 	}
@@ -300,7 +300,7 @@ func TestStaleBillSelectionFallsBackToEligibleRent(t *testing.T) {
 	gym := bill("gym", "2026-11-16", 25)
 	gym.Enabled = false
 	m.Schedules = []types.Schedule{gym, bill("rent", "2026-11-16", 500)}
-	s := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{TransactionIDs: []string{"gym"}}), domain.DayCloseUnix("2026-11-15"))
+	s := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{"gym"}}), domain.DayCloseUnix("2026-11-15"))
 	if len(s.Bills) != 1 || s.Bills[0].Name != "rent" {
 		t.Fatalf("effective selection %+v", s.Bills)
 	}
@@ -396,5 +396,23 @@ func TestEarlierOutgoingHoldNeedsBankAvailableToKnowCash(t *testing.T) {
 			assertMoney(t, s.CheckingAvailable, 1244.43)
 			assertMoney(t, s.UnpaidByPayday, 1461.01)
 		})
+	}
+}
+
+func TestStaleBillSelectionDisplaysLikeNoSelection(t *testing.T) {
+	m := baseModel()
+	m.Schedules = []types.Schedule{bill("rent", "2026-11-20", 250)}
+	cut := domain.DayCloseUnix("2026-11-15")
+	nilSummary := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: nil}), cut)
+	emptySummary := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{}}), cut)
+	staleSummary := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{"deleted-rule"}}), cut)
+	if len(nilSummary.Bills) != 1 || len(emptySummary.Bills) != 1 || len(staleSummary.Bills) != 1 {
+		t.Fatalf("stale selection hid bills: nil=%+v empty=%+v stale=%+v", nilSummary.Bills, emptySummary.Bills, staleSummary.Bills)
+	}
+	if nilSummary.Bills[0].ID != staleSummary.Bills[0].ID || emptySummary.Bills[0].ID != staleSummary.Bills[0].ID {
+		t.Fatalf("stale selection displays differently: nil=%+v empty=%+v stale=%+v", nilSummary.Bills, emptySummary.Bills, staleSummary.Bills)
+	}
+	if (nilSummary.UnpaidByPayday == nil) != (staleSummary.UnpaidByPayday == nil) || (nilSummary.UnpaidByPayday != nil && staleSummary.UnpaidByPayday != nil && *nilSummary.UnpaidByPayday != *staleSummary.UnpaidByPayday) {
+		t.Fatalf("stale unpaid differs: nil=%v stale=%v", nilSummary.UnpaidByPayday, staleSummary.UnpaidByPayday)
 	}
 }

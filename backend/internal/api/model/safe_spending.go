@@ -40,7 +40,7 @@ func (b *safeSpendingBody) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("cycleStartDay, paydayDay, and savingsTarget cannot be null")
 	}
 	b.CycleStartDay = decoded.CycleStartDay.Value
-	b.PaydayDay = decoded.PaydayDay.Value
+	b.CardPayoffDay = decoded.PaydayDay.Value
 	b.SavingsTarget = decoded.SavingsTarget.Value
 	return nil
 }
@@ -60,7 +60,7 @@ func (s *handler) setSafeSpendingSettings(_ context.Context, input *safeSpending
 	// A null or empty selection keeps the existing automatic cash-account
 	// fallback. An explicit selection must name cash accounts that actually
 	// have balance evidence; otherwise the summary cannot show a cash figure.
-	if len(settings.SpendingAccountIDs) > 0 {
+	if len(settings.CashAccountIDs) > 0 {
 		model, err := s.store.LoadModel()
 		if err != nil {
 			return nil, huma.Error500InternalServerError("Cannot load the financial model")
@@ -75,7 +75,7 @@ func (s *handler) setSafeSpendingSettings(_ context.Context, input *safeSpending
 				observed[checkpoint.AccountID] = true
 			}
 		}
-		for _, id := range settings.SpendingAccountIDs {
+		for _, id := range settings.CashAccountIDs {
 			if !observed[id] {
 				return nil, huma.Error422UnprocessableEntity(fmt.Sprintf("Spending account %s has no recorded balance, so Safe Spending cannot show cash. Select an account with a balance check.", id))
 			}

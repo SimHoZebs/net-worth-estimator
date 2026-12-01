@@ -18,12 +18,12 @@ func Cards(model *types.FinancialModel, settings *types.SafeSpendingSettings) []
 			cards = append(cards, account)
 		}
 	}
-	if settings.AccountIDs == nil {
+	if settings.CardAccountIDs == nil {
 		return cards
 	}
 	chosen := []types.Account{}
 	for _, account := range cards {
-		for _, id := range settings.AccountIDs {
+		for _, id := range settings.CardAccountIDs {
 			if account.ID == id {
 				chosen = append(chosen, account)
 				break

@@ -28,10 +28,10 @@ func paydayFixture() (*types.FinancialModel, *types.SafeSpendingSettings) {
 	}
 	model.Schedules[0].EndDate = ptr("2026-11-20")
 	settings := &types.SafeSpendingSettings{
-		AccountIDs:         []string{"card-a", "card-b"},
-		SpendingAccountIDs: []string{"checking"},
-		IncomeScheduleIDs:  []string{"salary"},
-		TransactionIDs:     []string{"rent"},
+		CardAccountIDs:    []string{"card-a", "card-b"},
+		CashAccountIDs:    []string{"checking"},
+		IncomeScheduleIDs: []string{"salary"},
+		BillScheduleIDs:   []string{"rent"},
 	}
 	return model, settings
 }
@@ -65,15 +65,15 @@ func TestPaydayAllowanceIsSmallerOfTwoCashChecks(t *testing.T) {
 
 func TestPaydayObligationsDueOnPaydayAreSeparate(t *testing.T) {
 	model, settings := paydayFixture()
-	model.Schedules = append(model.Schedules, bill("payday-bill", "2026-11-30", 100))
-	settings.TransactionIDs = []string{"rent", "payday-bill"}
+	model.Schedules = append(model.Schedules, bill("payoff-bill", "2026-11-30", 100))
+	settings.BillScheduleIDs = []string{"rent", "payoff-bill"}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	if len(summary.Bills) != 2 {
 		t.Fatalf("obligation due on payday dropped %+v", summary.Bills)
 	}
 	var onPayday bool
 	for _, bill := range summary.Bills {
-		if bill.ScheduleID != nil && *bill.ScheduleID == "payday-bill" && bill.Date == "2026-11-30" {
+		if bill.ScheduleID != nil && *bill.ScheduleID == "payoff-bill" && bill.Date == "2026-11-30" {
 			onPayday = true
 		}
 	}
@@ -87,7 +87,7 @@ func TestPlannedCardPaymentReducesPayoffOnce(t *testing.T) {
 	minimum := bill("card-minimum", "2026-11-30", 150)
 	minimum.Destinations = []string{"card-a"}
 	model.Schedules = append(model.Schedules, minimum)
-	settings.TransactionIDs = []string{"rent", "card-minimum"}
+	settings.BillScheduleIDs = []string{"rent", "card-minimum"}
 	_ = BuildAtCut(model, settings, stamp(paydayCut))
 	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
 		if statement.AccountID == "card-a" && statement.Kind == "closed" {
@@ -101,7 +101,7 @@ func TestScheduledSplitCardPaymentCannotSettleBothCards(t *testing.T) {
 	split := bill("split-card-payment", "2026-11-21", 150)
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Schedules = append(model.Schedules, split)
-	settings.TransactionIDs = append(settings.TransactionIDs, split.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, split.ID)
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	// The payoff reserve stays unknown: a split routing has no per-card
 	// share, so neither card's payoff can be priced.
@@ -131,7 +131,7 @@ func TestClosingDayThirtyOneClampsInShorterMonth(t *testing.T) {
 	if !slices.Equal(dates, []string{"2026-10-31", "2026-11-30"}) {
 		t.Fatalf("clamped closing dates %v", dates)
 	}
-	settings.PaydayDay = 1
+	settings.CardPayoffDay = 1
 	_ = BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-30"), 0)
 }
@@ -271,8 +271,8 @@ func TestRefundBeforeChargeInUnorderedRowsGivesSameNet(t *testing.T) {
 
 func TestExcessPlannedPaymentCarriesToNewerStatement(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{"card-a"}
-	settings.TransactionIDs = []string{"rent", "card-payment"}
+	settings.CardAccountIDs = []string{"card-a"}
+	settings.BillScheduleIDs = []string{"rent", "card-payment"}
 	for i := range model.Checkpoints {
 		if model.Checkpoints[i].AccountID == "card-a" {
 			model.Checkpoints[i].Balance = -100
@@ -347,7 +347,7 @@ func TestEveryStatementCloseBeforeConfiguredPayoffIsCounted(t *testing.T) {
 func TestSelectedDebtAccountNeedsNoPaymentTerms(t *testing.T) {
 	model, settings := paydayFixture()
 	model.PaymentTerms = nil
-	settings.AccountIDs = []string{"card-a"}
+	settings.CardAccountIDs = []string{"card-a"}
 	cut := stamp(paydayCut)
 	_ = BuildAtCut(model, settings, cut)
 	// The history read prices every enabled credit card even with an
@@ -375,7 +375,7 @@ func TestSelectedDebtAccountNeedsNoPaymentTerms(t *testing.T) {
 
 func TestNullCardSelectionUsesDeclaredCreditCards(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = nil
+	settings.CardAccountIDs = nil
 	model.Accounts = append(model.Accounts,
 		types.Account{ID: "prime_card", Name: "Prime", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
 		types.Account{ID: "loan-other", Kind: types.AccountKindDebt, Enabled: true},
@@ -406,7 +406,7 @@ func TestCardSelectionDistinguishesNullFromEmpty(t *testing.T) {
 	// The derived history read prices every enabled credit card regardless
 	// of the selection; only the payoff reserve follows the picker.
 	for _, stored := range [][]string{nil, {}, {"missing"}} {
-		settings.AccountIDs = stored
+		settings.CardAccountIDs = stored
 		_ = BuildAtCut(model, settings, cut)
 		if len(deriveStatements(model, settings, cut)) != 4 {
 			t.Fatalf("history read followed the card selection %+v", deriveStatements(model, settings, cut))
@@ -414,12 +414,12 @@ func TestCardSelectionDistinguishesNullFromEmpty(t *testing.T) {
 	}
 	// The reserve selection still distinguishes null (all cards) from an
 	// explicit empty or stale selection (no cards).
-	settings.AccountIDs = nil
+	settings.CardAccountIDs = nil
 	if len(cardstatements.Cards(model, settings)) != 2 {
 		t.Fatalf("null selection did not select all cards %+v", cardstatements.Cards(model, settings))
 	}
 	for _, stored := range [][]string{{}, {"missing"}} {
-		settings.AccountIDs = stored
+		settings.CardAccountIDs = stored
 		if len(cardstatements.Cards(model, settings)) != 0 {
 			t.Fatalf("selection %v selected cards %+v", stored, cardstatements.Cards(model, settings))
 		}
@@ -440,7 +440,7 @@ func TestExplicitSelectionRequiresDeclaredCreditCard(t *testing.T) {
 		AccountID: "synced_card", Balance: -75,
 		ObservedAt: domain.DayCloseUnix("2026-10-19"),
 	})
-	settings.AccountIDs = []string{"synced_card", "cash_account"}
+	settings.CardAccountIDs = []string{"synced_card", "cash_account"}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	// The reserve follows the declared-card picker: the neutral cash label
 	// is never tracked as a card.
@@ -474,7 +474,7 @@ func TestCardToCardTransferFollowsBalanceApplication(t *testing.T) {
 		Amount: fixed(100), TransactionTime: transferAt, PostedTime: transferAt,
 		Enabled: true, Source: "user",
 	})
-	settings.AccountIDs = []string{"cash-card-x", "cash-card-y"}
+	settings.CardAccountIDs = []string{"cash-card-x", "cash-card-y"}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	// cashDelta takes 100 from the source balance and adds 100 to the
 	// destination. With debt = max(0, -balance) the source owes 200 and the
@@ -618,7 +618,7 @@ func TestSplitIntercardTransferLeavesPayoffUnavailable(t *testing.T) {
 	model, settings := paydayFixture()
 	model.Accounts = append(model.Accounts, types.Account{ID: "card-c", Name: "Card C", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-c", Balance: -75, ObservedAt: domain.DayCloseUnix("2026-10-19")})
-	settings.AccountIDs = []string{"card-a", "card-b", "card-c"}
+	settings.CardAccountIDs = []string{"card-a", "card-b", "card-c"}
 	transferAt := stamp("2026-11-10T10:00:00Z")
 	model.Transactions = []types.Transaction{{
 		ID: "split-transfer", Name: "split transfer", SourceAccountID: ptr("card-a"),
@@ -892,7 +892,7 @@ func TestPastDueBillInCurrentIncomeCycleIsCountedOnce(t *testing.T) {
 		boundary,
 		bill("past-due", "2026-11-10", 120), // earlier in the current cycle
 	)
-	settings.TransactionIDs = []string{"rent", "boundary", "past-due"}
+	settings.BillScheduleIDs = []string{"rent", "boundary", "past-due"}
 
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 
@@ -931,7 +931,7 @@ func TestAnnualPaydayKeepsPastDueCurrentCycleBill(t *testing.T) {
 	pastDue := bill("past-due", "2026-11-10", 120)
 	pastDue.EndDate = ptr("2026-11-10")
 	model.Schedules = append(model.Schedules, old, pastDue)
-	settings.TransactionIDs = []string{"rent", "old-arrears", "past-due"}
+	settings.BillScheduleIDs = []string{"rent", "old-arrears", "past-due"}
 
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 

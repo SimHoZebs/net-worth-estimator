@@ -40,7 +40,7 @@ func TestClosedStatementUsesLatestObservationInstantAndPostedActivity(t *testing
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			model, settings := paydayFixture()
-			settings.AccountIDs = []string{"card-a"}
+			settings.CardAccountIDs = []string{"card-a"}
 			model.Checkpoints = model.Checkpoints[:1]
 			model.Checkpoints = append(model.Checkpoints, tc.checkpoints...)
 			charge := payment("after-check-charge", 25, "2026-10-19T21:00:00Z")
@@ -100,7 +100,7 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			model, settings := paydayFixture()
-			settings.AccountIDs = []string{"card-a"}
+			settings.CardAccountIDs = []string{"card-a"}
 			model.Checkpoints = model.Checkpoints[:1]
 			model.Checkpoints = append(model.Checkpoints, tc.checkpoints...)
 			model.Transactions = append([]types.Transaction(nil), tc.activity...)
@@ -134,7 +134,7 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 
 func TestClosedStatementReplayUsesCanonicalExactTimeChronology(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{"card-a"}
+	settings.CardAccountIDs = []string{"card-a"}
 	model.Checkpoints = append(model.Checkpoints[:1], types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: stamp("2026-10-19T18:00:00Z")})
 	first := payment("first", 10, "2026-10-19T19:00:00Z")
 	first.SourceAccountID, first.Destinations, first.ExecutionOrder = ptr("card-a"), nil, 1
@@ -158,7 +158,7 @@ func TestClosedStatementReplayUsesCanonicalExactTimeChronology(t *testing.T) {
 
 func TestConfirmedTransferSuggestionsUseCorrectedClosedBalance(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{"card-a"}
+	settings.CardAccountIDs = []string{"card-a"}
 	model.Checkpoints = append(model.Checkpoints[:1],
 		types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: stamp("2026-10-19T08:00:00Z")},
 		types.Checkpoint{AccountID: "card-a", Balance: -200, ObservedAt: stamp("2026-10-19T20:00:00Z")},
@@ -190,7 +190,7 @@ func TestConfirmedTransferSuggestionsUseCorrectedClosedBalance(t *testing.T) {
 
 func TestClosedStatementCutoffExcludesLaterCheckpointAndActivity(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{"card-a"}
+	settings.CardAccountIDs = []string{"card-a"}
 	model.Checkpoints = append(model.Checkpoints[:1],
 		types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: stamp("2026-10-18T12:00:00Z")},
 		types.Checkpoint{AccountID: "card-a", Balance: -999, ObservedAt: stamp("2026-10-20T01:00:00Z")},

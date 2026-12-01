@@ -73,7 +73,7 @@ func novemberForecastFixture() (*types.FinancialModel, *types.SafeSpendingSettin
 	housing := bill("housing", "2026-12-01", 3963.57)
 	laterPeriod := bill("later-period", "2027-01-30", 999)
 	model.Schedules = append(model.Schedules, housing, laterPeriod)
-	settings.TransactionIDs = append(settings.TransactionIDs, housing.ID, laterPeriod.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, housing.ID, laterPeriod.ID)
 	return model, settings
 }
 
@@ -97,7 +97,7 @@ func TestCurrentCycleCardPurchaseAfterItsCloseConsumesCarryoverOnce(t *testing.T
 
 func TestConfiguredPayoffDoesNotMoveScheduledIncome(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.PaydayDay = 18
+	settings.CardPayoffDay = 18
 	model.Checkpoints[0].Balance = 500
 	model.Checkpoints[0].AvailableBalance = nil
 	s := BuildAtCut(model, settings, stamp(paydayCut))
@@ -135,7 +135,7 @@ func TestUnpricedFutureBillLeavesExactSafeToSpendUnknown(t *testing.T) {
 	unknown := bill("unpriced-next-period-bill", "2026-12-15", 100)
 	unknown.Amount.Resolver = "unavailable"
 	model.Schedules = append(model.Schedules, unknown)
-	settings.TransactionIDs = append(settings.TransactionIDs, unknown.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, unknown.ID)
 
 	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
 	if s.ForecastCashRoom != nil {
@@ -160,7 +160,7 @@ func TestFallbackAndGlobalCycleClampIndependently(t *testing.T) {
 
 func TestStatementClosingOnPayoffAndLatePostingBelongToFollowingPayoff(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.PaydayDay = 19
+	settings.CardPayoffDay = 19
 	for i := range model.Schedules {
 		model.Schedules[i].StartDate = "2026-11-19"
 	}
@@ -188,7 +188,7 @@ func TestPaidAndUnpaidByPayoffKeepOccurrenceAndActualDates(t *testing.T) {
 	lateBill := bill("arrears", "2026-10-20", 80)
 	lateBill.EndDate = ptr(lateBill.StartDate)
 	model.Schedules = append(model.Schedules, lateBill)
-	settings.TransactionIDs = append(settings.TransactionIDs, lateBill.ID)
+	settings.BillScheduleIDs = append(settings.BillScheduleIDs, lateBill.ID)
 
 	// The older observation must not roll the unlinked earlier occurrence into
 	// the forecast. Being unlinked says nothing about whether it was paid.

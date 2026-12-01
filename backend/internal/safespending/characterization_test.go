@@ -276,10 +276,10 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		hold.Claim = &types.TransactionClaim{ScheduleID: "claim-schedule", OccurrenceDate: "2026-11-30"}
 		m.Transactions = append(m.Transactions, hold)
 		add("regression-pending-claim-beyond-horizon", m, &types.SafeSpendingSettings{
-			AccountIDs:         []string{"card-a", "card-b"},
-			SpendingAccountIDs: []string{"checking"},
-			IncomeScheduleIDs:  []string{"salary"},
-			TransactionIDs:     []string{"rent"},
+			CardAccountIDs:    []string{"card-a", "card-b"},
+			CashAccountIDs:    []string{"checking"},
+			IncomeScheduleIDs: []string{"salary"},
+			BillScheduleIDs:   []string{"rent"},
 		}, nil)
 	}
 	{
@@ -294,10 +294,10 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 			Enabled: true, Source: "user",
 		}}
 		add("regression-subset-selection-intercard", m, &types.SafeSpendingSettings{
-			AccountIDs:         []string{"card-a"},
-			SpendingAccountIDs: []string{"checking"},
-			IncomeScheduleIDs:  []string{"salary"},
-			TransactionIDs:     []string{"rent"},
+			CardAccountIDs:    []string{"card-a"},
+			CashAccountIDs:    []string{"checking"},
+			IncomeScheduleIDs: []string{"salary"},
+			BillScheduleIDs:   []string{"rent"},
 		}, nil)
 	}
 	{
@@ -314,7 +314,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		autopay.Destinations = []string{"card-a"}
 		m.Schedules = append(m.Schedules, autopay)
 		add("regression-scheduled-card-autopay", m, &types.SafeSpendingSettings{
-			TransactionIDs: []string{"card-payment"},
+			BillScheduleIDs: []string{"card-payment"},
 		}, nil)
 	}
 
@@ -329,7 +329,7 @@ func makeFixture(name string, model *types.FinancialModel, settings *types.SafeS
 		categories = map[string]types.TransactionCategory{}
 	}
 	cycleDay := calendarDay(settings.CycleStartDay, types.DefaultSafeSpendingCycleStartDay)
-	payoffDay := calendarDay(settings.PaydayDay, types.DefaultSafeSpendingPaydayDay)
+	payoffDay := calendarDay(settings.CardPayoffDay, types.DefaultSafeSpendingPaydayDay)
 	closingDay := cardstatements.DefaultClosingDay
 	for _, a := range model.Accounts {
 		if a.Enabled && a.Kind == types.AccountKindCreditCard {
