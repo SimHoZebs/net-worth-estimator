@@ -72,11 +72,11 @@ import {
 	SheetClose,
 	SheetContent,
 	SheetDescription,
-	SheetFooter,
 	SheetHeader,
 	SheetTitle,
 } from "@/components/ui/sheet.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { EditorActionBar } from "../editors/EditorActionBar.tsx";
 
 import { Field, FieldError, FieldLabel } from "@/components/ui/field.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -1318,61 +1318,53 @@ export function TransactionDetail({
 						</div>
 					)}
 				</SheetBody>
-				<SheetFooter className="flex-row flex-wrap items-center justify-between gap-3 border-t border-border">
-					<div className="flex flex-wrap items-center gap-4">
-						{once && (
-							<Button
-								type="button"
-								variant="link"
-								onClick={() => setSharingOpen(true)}
-								aria-label={`Sharing status: ${sharingLabel}. Open sharing settings`}
-								aria-haspopup="dialog"
-							>
-								{sharedCount > 0 ? (
-									<UsersRound size={14} aria-hidden="true" />
-								) : (
-									<LockKeyhole size={14} aria-hidden="true" />
-								)}
-								<span>{sharingLabel}</span>
-							</Button>
-						)}
-						{savedTransaction.kind === "schedule" && (
-							<Button
-								type="button"
-								variant="link"
-								onClick={scrollToSchedule}
-								aria-label="Recurring schedule. Go to schedule"
-							>
-								<Repeat size={14} aria-hidden="true" />
-								<span>Recurring schedule</span>
-							</Button>
-						)}
-						{once && (
-							<TransactionInsightsTrigger
-								count={insightSuggestions.length}
-								onClick={() => setInsightsOpen(true)}
-							/>
-						)}
-					</div>
-					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							type="button"
-							variant="secondary"
-							onClick={() => {
-								if (edit.requestClose()) onClose();
-							}}
-						>
-							Cancel
-						</Button>
-						<Button
-							type="submit"
-							form={edit.formId}
-							disabled={edit.saveBlocked || !edit.dirty}
-						>
-							{edit.saving ? "Saving…" : "Save changes"}
-						</Button>
-					</div>
-				</SheetFooter>
+				<EditorActionBar
+					onCancel={() => {
+						if (edit.requestClose()) onClose();
+					}}
+					saveLabel="Save changes"
+					saving={edit.saving}
+					saveDisabled={edit.saveBlocked || !edit.dirty}
+					form={edit.formId}
+					className="mt-auto"
+					leading={
+						<div className="flex flex-wrap items-center gap-4">
+							{once && (
+								<Button
+									type="button"
+									variant="link"
+									onClick={() => setSharingOpen(true)}
+									aria-label={`Sharing status: ${sharingLabel}. Open sharing settings`}
+									aria-haspopup="dialog"
+								>
+									{sharedCount > 0 ? (
+										<UsersRound size={14} aria-hidden="true" />
+									) : (
+										<LockKeyhole size={14} aria-hidden="true" />
+									)}
+									<span>{sharingLabel}</span>
+								</Button>
+							)}
+							{savedTransaction.kind === "schedule" && (
+								<Button
+									type="button"
+									variant="link"
+									onClick={scrollToSchedule}
+									aria-label="Recurring schedule. Go to schedule"
+								>
+									<Repeat size={14} aria-hidden="true" />
+									<span>Recurring schedule</span>
+								</Button>
+							)}
+							{once && (
+								<TransactionInsightsTrigger
+									count={insightSuggestions.length}
+									onClick={() => setInsightsOpen(true)}
+								/>
+							)}
+						</div>
+					}
+				/>
 			</SheetContent>
 			<DiscardConfirm
 				open={edit.confirmCancel}

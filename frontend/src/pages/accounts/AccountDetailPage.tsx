@@ -51,6 +51,7 @@ import { useWorkspaceOverlayActions } from "../../workspace/useWorkspaceOverlayA
 import { useBreadcrumbSlot } from "../../workspace/breadcrumbSlot.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { DiscardConfirm } from "../../components/editors/EditorDialog.tsx";
+import { EditorActionBar } from "../../components/editors/EditorActionBar.tsx";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 
@@ -244,7 +245,10 @@ function AccountDetailContent({
 			className={cn(
 				"grid min-w-0 gap-6 [&>*]:min-w-0",
 				actionsVisible &&
-					"max-sm:pb-[max(var(--account-action-bar-height,4rem),calc(4rem_+_env(safe-area-inset-bottom)))]",
+					// Single-row bar: 1px border + 12px top + 44px actions + the
+					// safe-area-aware bottom padding. The measured variable
+					// covers wrapped rows; the fallback covers first paint.
+					"max-sm:pb-[max(var(--account-action-bar-height,69px),calc(57px_+_max(12px,env(safe-area-inset-bottom))))]",
 			)}
 		>
 			{breadcrumbSlot ? createPortal(breadcrumb, breadcrumbSlot) : null}
@@ -426,29 +430,18 @@ function AccountDetailContent({
 					/>
 				</TabsContent>
 				{actionsVisible && (
-					<div
+					<EditorActionBar
 						ref={actionBarRef}
 						data-account-action-bar
-						className="ml-auto flex flex-wrap shrink-0 items-center justify-end gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:w-full max-sm:bottom-0 max-sm:z-(--z-local) max-sm:min-h-[calc(4rem_+_env(safe-area-inset-bottom))] max-sm:border-t max-sm:border-border max-sm:bg-card max-sm:pl-[max(1.25rem,env(safe-area-inset-left))] max-sm:pr-[max(1.25rem,env(safe-area-inset-right))] max-sm:pt-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:col-start-2 sm:row-start-1 sm:self-center"
-					>
-						<Button
-							type="button"
-							variant="secondary"
-							className="max-sm:min-h-11"
-							onClick={requestClose}
-						>
-							Cancel
-						</Button>
-						<Button
-							ref={saveButtonRef}
-							type="submit"
-							form={edit.formId}
-							className="max-sm:min-h-11"
-							disabled={edit.saveBlocked || !edit.dirty}
-						>
-							{edit.saving ? "Saving…" : "Save changes"}
-						</Button>
-					</div>
+						surface="page"
+						onCancel={requestClose}
+						saveLabel="Save changes"
+						saving={edit.saving}
+						saveDisabled={edit.saveBlocked || !edit.dirty}
+						form={edit.formId}
+						saveButtonRef={saveButtonRef}
+						className="ml-auto shrink-0 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-(--z-local) max-sm:w-full sm:col-start-2 sm:row-start-1 sm:self-center sm:border-0 sm:bg-transparent sm:p-0"
+					/>
 				)}
 			</Tabs>
 			{edit.error && (

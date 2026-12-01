@@ -30,9 +30,7 @@ function renderEditor(
 	);
 	if (!content) throw new Error("dialog content did not render");
 	const body = content.querySelector<HTMLElement>('[data-slot="dialog-body"]');
-	const footer = content.querySelector<HTMLElement>(
-		'[data-slot="dialog-footer"]',
-	);
+	const footer = content.querySelector<HTMLElement>("[data-editor-action-bar]");
 	if (!body || !footer) throw new Error("dialog body/footer did not render");
 	return { content, body, footer, onSubmit, onClose };
 }

@@ -48,12 +48,12 @@ async function assertFooterLayout(
 	expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(style.transform);
 
 	const body = dialog.locator('[data-slot="dialog-body"]');
-	const footer = dialog.locator('[data-slot="dialog-footer"]');
+	const footer = dialog.locator("[data-editor-action-bar]");
 	await expect(body).toHaveCount(1);
 	await expect(footer).toHaveCount(1);
 	const structure = await dialog.evaluate((el) => {
 		const body = el.querySelector('[data-slot="dialog-body"]');
-		const footer = el.querySelector('[data-slot="dialog-footer"]');
+		const footer = el.querySelector("[data-editor-action-bar]");
 		return {
 			footerInBody: Boolean(body?.contains(footer ?? null)),
 			footerParent:

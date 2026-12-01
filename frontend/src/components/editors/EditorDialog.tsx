@@ -9,17 +9,16 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import { FieldError } from "@/components/ui/field.tsx";
 import {
 	Dialog,
 	DialogBody,
 	DialogContent,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog.tsx";
 import { useBeforeUnload } from "../../state/useBeforeUnload.ts";
+import { EditorActionBar } from "./EditorActionBar.tsx";
 
 /**
  * Shared close contract for editor dialogs. Dirty tracking, the busy guard,
@@ -149,18 +148,14 @@ export function EditorDialog({
 						{children}
 						{error ? <FieldError>{error}</FieldError> : null}
 					</DialogBody>
-					<DialogFooter className="max-sm:mx-0 max-sm:mb-0 max-sm:rounded-none max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => guard.requestClose(onClose)}
-						>
-							Cancel
-						</Button>
-						<Button type="submit" disabled={busy || submitDisabled}>
-							{busy ? pendingLabel : submitLabel}
-						</Button>
-					</DialogFooter>
+					<EditorActionBar
+						onCancel={() => guard.requestClose(onClose)}
+						saveLabel={submitLabel}
+						pendingLabel={pendingLabel}
+						saving={busy}
+						saveDisabled={submitDisabled}
+						className="-mx-4 -mb-4 rounded-b-xl max-sm:mx-0 max-sm:mb-0 max-sm:rounded-none"
+					/>
 				</form>
 				<DiscardConfirm
 					open={guard.confirming}

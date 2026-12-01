@@ -55,23 +55,23 @@ async function assertMobileGeometry(
 		};
 	});
 	expect(styles.position).toBe("fixed");
-	expect(styles.paddingBottom).toBe(`${Math.max(8, safeArea.bottom)}px`);
-	expect(styles.paddingLeft).toBe(`${Math.max(20, safeArea.left)}px`);
-	expect(styles.paddingRight).toBe(`${Math.max(20, safeArea.right)}px`);
-	expect(box!.height).toBeCloseTo(64 + safeArea.bottom, 0);
+	expect(styles.paddingBottom).toBe(`${Math.max(12, safeArea.bottom)}px`);
+	expect(styles.paddingLeft).toBe(`${Math.max(16, safeArea.left)}px`);
+	expect(styles.paddingRight).toBe(`${Math.max(16, safeArea.right)}px`);
+	expect(box!.height).toBeCloseTo(57 + Math.max(12, safeArea.bottom), 0);
 	const saveBox = await bar
 		.getByRole("button", { name: "Save changes" })
 		.boundingBox();
 	expect(saveBox).not.toBeNull();
 	expect(saveBox!.x + saveBox!.width).toBeCloseTo(
-		viewport.width - Math.max(20, safeArea.right),
+		viewport.width - Math.max(16, safeArea.right),
 		0,
 	);
 
 	const sectionPadding = await page
 		.getByRole("region", { name: "Account details" })
 		.evaluate((element) => getComputedStyle(element).paddingBottom);
-	expect(sectionPadding).toBe(`${64 + safeArea.bottom}px`);
+	expect(sectionPadding).toBe(`${57 + Math.max(12, safeArea.bottom)}px`);
 	const insideTab = await bar.evaluate((element) =>
 		Boolean(element.closest('[role="tabpanel"]')),
 	);

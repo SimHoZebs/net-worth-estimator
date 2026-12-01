@@ -15,12 +15,10 @@ import {
 } from "@/components/ui/select.tsx";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field.tsx";
 import { Input } from "@/components/ui/input.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import {
 	Dialog,
 	DialogBody,
 	DialogContent,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog.tsx";
@@ -29,6 +27,7 @@ import {
 	syncedKindError,
 } from "../../state/accountKind.ts";
 import { DiscardConfirm, useDiscardGuard } from "./EditorDialog.tsx";
+import { EditorActionBar } from "./EditorActionBar.tsx";
 import { EditorCheckbox } from "./editorFields.tsx";
 import { LoanEditor } from "./LoanEditor.tsx";
 import { OrdinaryAccountEditor } from "./OrdinaryAccountEditor.tsx";
@@ -257,22 +256,14 @@ export function AccountEditor(props: {
 						/>
 					)}
 				</DialogBody>
-				<DialogFooter className="max-sm:mx-0 max-sm:mb-0 max-sm:rounded-none max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-					<Button
-						type="button"
-						variant="outline"
-						onClick={() => guard.requestClose(onClose)}
-					>
-						Cancel
-					</Button>
-					<Button type="submit" form={formId} disabled={saveDisabled}>
-						{detailState.saving
-							? "Saving…"
-							: item
-								? "Save account"
-								: "Add account"}
-					</Button>
-				</DialogFooter>
+				<EditorActionBar
+					onCancel={() => guard.requestClose(onClose)}
+					saveLabel={item ? "Save account" : "Add account"}
+					saving={detailState.saving}
+					saveDisabled={saveDisabled}
+					form={formId}
+					className="-mx-4 -mb-4 rounded-b-xl max-sm:mx-0 max-sm:mb-0 max-sm:rounded-none"
+				/>
 				<DiscardConfirm
 					open={guard.confirming}
 					onContinue={guard.dismissConfirm}
