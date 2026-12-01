@@ -40,7 +40,6 @@ export function BudgetMetric({
 	describeShortfall,
 	showPlus,
 	missingText,
-	segment,
 	stacked,
 	primary,
 }: {
@@ -50,7 +49,6 @@ export function BudgetMetric({
 	describeShortfall?: (amount: string) => string;
 	showPlus?: boolean;
 	missingText?: string;
-	segment?: "first" | "second";
 	stacked?: boolean;
 	primary?: boolean;
 }) {
@@ -64,15 +62,6 @@ export function BudgetMetric({
 			)}
 		>
 			<dt className={primary ? "font-medium" : "text-muted-foreground"}>
-				{segment && (
-					<span
-						aria-hidden="true"
-						className={cn(
-							"me-1.5 inline-block size-2 rounded-full",
-							segment === "first" ? "bg-chart-series-1" : "bg-chart-series-2",
-						)}
-					/>
-				)}
 				{label}
 			</dt>
 			<dd

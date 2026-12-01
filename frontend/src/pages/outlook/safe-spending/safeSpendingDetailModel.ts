@@ -1,20 +1,18 @@
 import { dateLabel } from "../../../domain/format.ts";
 
 export const SAFE_SPENDING_DETAIL_TABS = [
-	{ id: "transactions", label: "Transactions", view: "transactions" },
-	{ id: "configure", label: "Configure", view: "configure" },
+	{ id: "transactions", label: "Transactions" },
+	{ id: "configure", label: "Configure" },
 ] as const;
 
 export type SafeSpendingDetailTab =
 	(typeof SAFE_SPENDING_DETAIL_TABS)[number]["id"];
-export type SafeSpendingTransactionsTab = "transactions";
 
+/** The transactions tab is the only non-configure tab. */
 export function isSafeSpendingTransactionsTab(
 	tab: SafeSpendingDetailTab,
-): tab is SafeSpendingTransactionsTab {
-	return SAFE_SPENDING_DETAIL_TABS.some(
-		(item) => item.id === tab && item.view === "transactions",
-	);
+): tab is "transactions" {
+	return tab === "transactions";
 }
 
 /** The server owns both inclusive ends of the active spending cycle. */

@@ -38,7 +38,6 @@ import { SafeSpendingBudget } from "./SafeSpendingBudget.tsx";
 import { SafeSpendingDetail } from "./SafeSpendingDetail.tsx";
 import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
 
-
 function SafeSpendingCardHeader({ action }: { action?: React.ReactNode }) {
 	return (
 		<CardHeader>
@@ -78,7 +77,8 @@ export function SafeSpendingPreview({
 		DEFAULT_TRANSACTION_ORDER,
 	);
 	const accountList = useMemo(() => accounts ?? [], [accounts]);
-	const noCashAccount = summary.data?.reasons?.includes("cash-accounts-missing") ?? false;
+	const noCashAccount =
+		summary.data?.reasons?.includes("cash-accounts-missing") ?? false;
 	const schedules = useMemo(() => savedSchedules ?? [], [savedSchedules]);
 	const activity = useSafeSpendingActivity({
 		accounts,
@@ -141,8 +141,8 @@ export function SafeSpendingPreview({
 								</EmptyMedia>
 								<EmptyTitle>Configure a cash account</EmptyTitle>
 								<EmptyDescription>
-									Safe spending needs a cash account with a recorded
-									balance before it can show a spending allowance.
+									Safe spending needs a cash account with a recorded balance
+									before it can show a spending allowance.
 								</EmptyDescription>
 							</EmptyHeader>
 							<Button variant="link" onClick={() => onDetail("configure")}>
@@ -176,9 +176,7 @@ export function SafeSpendingPreview({
 					summary={summary.data}
 					activity={activity}
 					accounts={accountList}
-					schedules={schedules}
 					transactions={transactions}
-					transferLinks={transferLinks}
 					transactionOrder={transactionOrder}
 					onTransactionOrderChange={setTransactionOrder}
 				/>

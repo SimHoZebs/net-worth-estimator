@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TransferLink } from "@/api/generated/model/transferLink.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
+import { transaction } from "@/mocks/safeSpendingTestBuilders.ts";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
 import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
 
@@ -16,31 +17,6 @@ const card: Account = {
 };
 const otherCard: Account = { ...card, id: "other-card", name: "Other card" };
 const accounts = [checking, savings, card, otherCard];
-
-function transaction(
-	id: string,
-	overrides: Partial<Transaction> = {},
-): Transaction {
-	return {
-		...financialModelFixture.transactions[0]!,
-		id,
-		name: id,
-		kind: "transaction",
-		amount: 10,
-		amountKnown: true,
-		fromId: card.id,
-		toId: null,
-		destinations: [],
-		startDate: "2026-11-10",
-		endDate: null,
-		enabled: true,
-		readOnly: false,
-		void: false,
-		pending: false,
-		transactionTime: null,
-		...overrides,
-	};
-}
 
 function link(legA: string, legB: string): TransferLink {
 	return {

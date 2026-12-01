@@ -29,7 +29,6 @@ export function SafeSpendingDetailShell({
 	onClose,
 	headerActions,
 	headerStatus,
-	showCloseButton = true,
 	children,
 }: {
 	tab: SafeSpendingDetailTab;
@@ -39,7 +38,6 @@ export function SafeSpendingDetailShell({
 	onClose: () => void;
 	headerActions?: React.ReactNode;
 	headerStatus?: React.ReactNode;
-	showCloseButton?: boolean;
 	children: React.ReactNode;
 }) {
 	const title = labels.title;
@@ -51,11 +49,7 @@ export function SafeSpendingDetailShell({
 				if (!open) onClose();
 			}}
 		>
-			<SheetContent
-				side="right"
-				aria-label={title}
-				showCloseButton={showCloseButton}
-			>
+			<SheetContent side="right" aria-label={title} showCloseButton={false}>
 				<SheetHeader className={cn(headerActions && "relative pr-20")}>
 					{caption && (
 						<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">

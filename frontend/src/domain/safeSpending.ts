@@ -1,8 +1,5 @@
 import type { Account } from "./model.ts";
 
-// Server ownership: every amount summed here originates server-side.
-// Only the windows stay client-side; do not add new windowed sums here.
-
 export function checkingAccountId(accounts: Account[]): string | null {
 	const visible = accounts.filter((account) => !account.archived);
 	const byId = visible.find((account) => account.id === "checking");

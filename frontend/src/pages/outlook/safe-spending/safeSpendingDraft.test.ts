@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SafeSpendingSettings } from "@/api/contracts.ts";
+import { defaultSafeSpendingSettings } from "@/mocks/safeSpendingTestBuilders.ts";
 import {
 	applySafeSpendingNumericInputs,
 	changedIds,
@@ -9,15 +9,7 @@ import {
 	sameSafeSpendingSettings,
 } from "./safeSpendingDraft.ts";
 
-const settings: SafeSpendingSettings = {
-	cycleStartDay: 20,
-	paydayDay: 30,
-	savingsTarget: 0,
-	accountIds: null,
-	spendingAccountIds: null,
-	incomeScheduleIds: [],
-	transactionIds: null,
-};
+const settings = defaultSafeSpendingSettings;
 
 describe("safe spending draft comparisons", () => {
 	it("compares numeric strings numerically and keeps empty required values dirty", () => {

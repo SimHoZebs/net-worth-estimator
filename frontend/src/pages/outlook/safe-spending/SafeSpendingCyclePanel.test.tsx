@@ -5,6 +5,7 @@ import type { TransferLink } from "@/api/generated/model/transferLink.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import type { TransactionOrder } from "@/domain/transactionSort.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
+import { transaction } from "@/mocks/safeSpendingTestBuilders.ts";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
 import { SafeSpendingCyclePanel } from "./SafeSpendingCyclePanel.tsx";
 import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
@@ -67,31 +68,6 @@ const summary = summaryFixture({
 	cycleEnd: "2026-11-19",
 	cashAsOf: "2026-11-30",
 });
-
-function transaction(
-	id: string,
-	overrides: Partial<Transaction> = {},
-): Transaction {
-	return {
-		...financialModelFixture.transactions[0]!,
-		id,
-		name: id,
-		kind: "transaction",
-		amount: 10,
-		amountKnown: true,
-		fromId: card.id,
-		toId: null,
-		destinations: [],
-		startDate: "2026-11-10",
-		endDate: null,
-		enabled: true,
-		readOnly: false,
-		void: false,
-		pending: false,
-		transactionTime: null,
-		...overrides,
-	};
-}
 
 function Panel({
 	rows,

@@ -5,7 +5,8 @@ import type { Account } from "@/domain/model.ts";
 import type { SafeSpendingSettingsUpdate } from "@/state/useSafeSpendingSettings.ts";
 import {
 	resolveSafeSpendingSelections,
-	useSafeSpendingSelections,
+	safeSpendingSelectionToggles,
+	type useSafeSpendingSelections,
 } from "./useSafeSpendingSelections.ts";
 import {
 	applySafeSpendingNumericInputs,
@@ -18,8 +19,6 @@ import {
 	type SafeSpendingNumericKey,
 } from "./safeSpendingDraft.ts";
 
-const ignoreSettingsUpdate = () => {};
-
 type DraftState = {
 	baseline: SafeSpendingSettings;
 	draft: SafeSpendingSettings;
@@ -29,6 +28,28 @@ type DraftState = {
 };
 
 const emptyInputOverrides: Partial<Record<SafeSpendingNumericKey, string>> = {};
+
+type SafeSpendingSelections = ReturnType<typeof resolveSafeSpendingSelections>;
+type SafeSpendingSelection = ReturnType<typeof useSafeSpendingSelections>;
+
+/** One dirty breakdown: numeric field flags plus per-selection changed ids. */
+type DirtyBreakdown = {
+	numeric: Record<SafeSpendingNumericKey, boolean>;
+	trackedIds: Set<string>;
+	spendingIds: Set<string>;
+	incomeIds: Set<string>;
+	billIds: Set<string>;
+	dirty: boolean;
+};
+
+const emptyDirty: DirtyBreakdown = {
+	numeric: { cycleStartDay: false, paydayDay: false, savingsTarget: false },
+	trackedIds: new Set(),
+	spendingIds: new Set(),
+	incomeIds: new Set(),
+	billIds: new Set(),
+	dirty: false,
+};
 
 function numericInputsOf(
 	draft: SafeSpendingSettings,
@@ -47,28 +68,41 @@ function numericInputsAreComplete(inputs: SafeSpendingNumericInputs): boolean {
 	});
 }
 
-function selectionsDiffer(
+function dirtyBreakdown(
 	baseline: SafeSpendingSettings,
+	baselineSelections: SafeSpendingSelections,
 	draft: SafeSpendingSettings,
-	accounts: Account[],
-	schedules: Schedule[],
-	displayToday: string,
-): boolean {
-	const input = { accounts, schedules, displayToday };
-	const saved = resolveSafeSpendingSelections({ ...input, settings: baseline });
-	const staged = resolveSafeSpendingSelections({ ...input, settings: draft });
-	return (
-		!sameIds(saved.trackedIds, staged.trackedIds) ||
-		!sameIds(saved.spendingIds, staged.spendingIds) ||
-		!sameIds(baseline.incomeScheduleIds, draft.incomeScheduleIds) ||
-		!sameIds(saved.trackedBillIds, staged.trackedBillIds)
+	draftSelections: SafeSpendingSelections,
+	numericInputs: SafeSpendingNumericInputs,
+): DirtyBreakdown {
+	const numeric = dirtySafeSpendingNumericFields(baseline, numericInputs);
+	const trackedIds = changedIds(
+		baselineSelections.trackedIds,
+		draftSelections.trackedIds,
 	);
+	const spendingIds = changedIds(
+		baselineSelections.spendingIds,
+		draftSelections.spendingIds,
+	);
+	const incomeIds = changedIds(
+		baseline.incomeScheduleIds,
+		draft.incomeScheduleIds,
+	);
+	const billIds = changedIds(
+		baselineSelections.trackedBillIds,
+		draftSelections.trackedBillIds,
+	);
+	const dirty =
+		Object.values(numeric).some(Boolean) ||
+		!sameIds(baselineSelections.trackedIds, draftSelections.trackedIds) ||
+		!sameIds(baselineSelections.spendingIds, draftSelections.spendingIds) ||
+		!sameIds(baseline.incomeScheduleIds, draft.incomeScheduleIds) ||
+		!sameIds(baselineSelections.trackedBillIds, draftSelections.trackedBillIds);
+	return { numeric, trackedIds, spendingIds, incomeIds, billIds, dirty };
 }
 
-/**
- * Owns one open detail view's configuration draft. The persisted settings hook
- * remains the saved/optimistic source for the preview and transaction evidence.
- */
+/** Owns one open detail view's configuration draft; the persisted settings
+ * hook remains the saved/optimistic source for preview and transactions. */
 export function useSafeSpendingDraft({
 	settings,
 	settingsMutating,
@@ -101,41 +135,42 @@ export function useSafeSpendingDraft({
 		settingsRevisionRef.current = settingsRevision;
 	}, [settingsRevision]);
 
-	const stateNumericInputs = useMemo(
-		() => numericInputsOf(state.draft, state.inputOverrides),
-		[state.draft, state.inputOverrides],
+	const selectionInput = useMemo(
+		() => ({ accounts, schedules, displayToday }),
+		[accounts, schedules, displayToday],
 	);
-	const stateNumericDirty = useMemo(
-		() => dirtySafeSpendingNumericFields(state.baseline, stateNumericInputs),
-		[state.baseline, stateNumericInputs],
-	);
-	const stagedSettings = useMemo(
-		() =>
-			numericInputsAreComplete(stateNumericInputs)
-				? applySafeSpendingNumericInputs(state.draft, stateNumericInputs)
-				: undefined,
-		[state.draft, stateNumericInputs],
-	);
-	const stateSelectionsDirty = useMemo(
-		() =>
-			selectionsDiffer(
-				state.baseline,
-				state.draft,
-				accounts,
-				schedules,
-				displayToday,
-			),
-		[state.baseline, state.draft, accounts, schedules, displayToday],
-	);
-	const stateDirty =
-		Object.values(stateNumericDirty).some(Boolean) || stateSelectionsDirty;
+
+	// Resolve selections once per render; reuse raw results for effective outputs.
+	const raw = useMemo(() => {
+		const rawBaselineSelections = resolveSafeSpendingSelections({
+			...selectionInput,
+			settings: state.baseline,
+		});
+		const rawDraftSelections = resolveSafeSpendingSelections({
+			...selectionInput,
+			settings: state.draft,
+		});
+		const rawNumericInputs = numericInputsOf(state.draft, state.inputOverrides);
+		const rawDirty = dirtyBreakdown(
+			state.baseline,
+			rawBaselineSelections,
+			state.draft,
+			rawDraftSelections,
+			rawNumericInputs,
+		);
+		const stagedSettings = numericInputsAreComplete(rawNumericInputs)
+			? applySafeSpendingNumericInputs(state.draft, rawNumericInputs)
+			: undefined;
+		return { rawDraftSelections, rawDirty, stagedSettings };
+	}, [selectionInput, state.baseline, state.draft, state.inputOverrides]);
+
 	const savedSettingsChanged = !sameSafeSpendingSettings(
 		state.adoptedSettings,
 		settings,
 	);
 	const savedMatchesDraft =
-		stagedSettings !== undefined &&
-		sameSafeSpendingSettings(settings, stagedSettings);
+		raw.stagedSettings !== undefined &&
+		sameSafeSpendingSettings(settings, raw.stagedSettings);
 	const recoveringFailedSave =
 		saveFailed &&
 		state.failedSettingsRevision !== null &&
@@ -145,16 +180,10 @@ export function useSafeSpendingDraft({
 		!settingsMutating &&
 		!recoveringFailedSave &&
 		savedSettingsChanged &&
-		(!stateDirty || savedMatchesDraft);
-	const baseline = adopting ? settings : state.baseline;
-	const draft = adopting ? settings : state.draft;
-	const inputOverrides = adopting ? emptyInputOverrides : state.inputOverrides;
+		(!raw.rawDirty.dirty || savedMatchesDraft);
 
-	useEffect(() => {
-		if (!adopting) return;
-		// Commit the adopted server snapshot so a later external update cannot
-		// expose stale draft state that only looked clean for one render.
-		// oxlint-disable-next-line react/set-state-in-effect
+	// React render-time adjustment: commit adoption; re-render terminates it.
+	if (adopting) {
 		setState({
 			baseline: structuredClone(settings),
 			draft: structuredClone(settings),
@@ -162,9 +191,12 @@ export function useSafeSpendingDraft({
 			adoptedSettings: settings,
 			failedSettingsRevision: null,
 		});
-		// oxlint-disable-next-line react/set-state-in-effect
 		setSaveFailed(false);
-	}, [adopting, settings]);
+	}
+
+	const baseline = adopting ? settings : state.baseline;
+	const draft = adopting ? settings : state.draft;
+	const inputOverrides = adopting ? emptyInputOverrides : state.inputOverrides;
 
 	const updateDraftSettings = useCallback(
 		(next: Partial<SafeSpendingSettings>) => {
@@ -183,52 +215,42 @@ export function useSafeSpendingDraft({
 		[adopting, settings],
 	);
 
-	const baselineSelections = useSafeSpendingSelections({
+	const output = useMemo(() => {
+		// Not adopting => effective baseline/draft equal raw state; reuse.
+		const draftSelections = adopting
+			? resolveSafeSpendingSelections({ ...selectionInput, settings: draft })
+			: raw.rawDraftSelections;
+		const numericInputs = numericInputsOf(draft, inputOverrides);
+		const effectiveDirty = adopting ? emptyDirty : raw.rawDirty;
+		const selections: SafeSpendingSelection = {
+			...draftSelections,
+			...safeSpendingSelectionToggles(
+				draftSelections,
+				draft,
+				updateDraftSettings,
+				accounts,
+			),
+		};
+		return {
+			selections,
+			numericInputs,
+			dirtyNumericFields: effectiveDirty.numeric,
+			dirtyTrackedIds: effectiveDirty.trackedIds,
+			dirtySpendingIds: effectiveDirty.spendingIds,
+			dirtyIncomeIds: effectiveDirty.incomeIds,
+			dirtyBillIds: effectiveDirty.billIds,
+			dirty: effectiveDirty.dirty,
+		};
+	}, [
+		adopting,
+		draft,
+		inputOverrides,
+		selectionInput,
+		raw.rawDraftSelections,
+		raw.rawDirty,
+		updateDraftSettings,
 		accounts,
-		schedules,
-		settings: baseline,
-		displayToday,
-		updateSettings: ignoreSettingsUpdate,
-	});
-	const selections = useSafeSpendingSelections({
-		accounts,
-		schedules,
-		settings: draft,
-		displayToday,
-		updateSettings: updateDraftSettings,
-	});
-
-	const numericInputs = useMemo(
-		() => numericInputsOf(draft, inputOverrides),
-		[draft, inputOverrides],
-	);
-	const dirtyNumericFields = useMemo(
-		() => dirtySafeSpendingNumericFields(baseline, numericInputs),
-		[baseline, numericInputs],
-	);
-	const dirtyTrackedIds = useMemo(
-		() => changedIds(baselineSelections.trackedIds, selections.trackedIds),
-		[baselineSelections.trackedIds, selections.trackedIds],
-	);
-	const dirtySpendingIds = useMemo(
-		() => changedIds(baselineSelections.spendingIds, selections.spendingIds),
-		[baselineSelections.spendingIds, selections.spendingIds],
-	);
-	const dirtyIncomeIds = useMemo(
-		() => changedIds(baseline.incomeScheduleIds, draft.incomeScheduleIds),
-		[baseline.incomeScheduleIds, draft.incomeScheduleIds],
-	);
-	const dirtyBillIds = useMemo(
-		() =>
-			changedIds(baselineSelections.trackedBillIds, selections.trackedBillIds),
-		[baselineSelections.trackedBillIds, selections.trackedBillIds],
-	);
-	const dirty =
-		Object.values(dirtyNumericFields).some(Boolean) ||
-		!sameIds(baselineSelections.trackedIds, selections.trackedIds) ||
-		!sameIds(baselineSelections.spendingIds, selections.spendingIds) ||
-		!sameIds(baseline.incomeScheduleIds, draft.incomeScheduleIds) ||
-		!sameIds(baselineSelections.trackedBillIds, selections.trackedBillIds);
+	]);
 
 	const setNumericValue = useCallback(
 		(key: SafeSpendingNumericKey, value: string) => {
@@ -246,6 +268,9 @@ export function useSafeSpendingDraft({
 		},
 		[adopting, settings],
 	);
+
+	const dirty = output.dirty;
+	const numericInputs = output.numericInputs;
 
 	const save = useCallback(async () => {
 		if (!dirty || savingRef.current) return;
@@ -284,13 +309,13 @@ export function useSafeSpendingDraft({
 	return {
 		baseline,
 		draft,
-		selections,
+		selections: output.selections,
 		numericInputs,
-		dirtyNumericFields,
-		dirtyTrackedIds,
-		dirtySpendingIds,
-		dirtyIncomeIds,
-		dirtyBillIds,
+		dirtyNumericFields: output.dirtyNumericFields,
+		dirtyTrackedIds: output.dirtyTrackedIds,
+		dirtySpendingIds: output.dirtySpendingIds,
+		dirtyIncomeIds: output.dirtyIncomeIds,
+		dirtyBillIds: output.dirtyBillIds,
 		dirty,
 		saving,
 		saveFailed: adopting ? false : saveFailed,

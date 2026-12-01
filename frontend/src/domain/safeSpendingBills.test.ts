@@ -1,29 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
+import { schedule } from "@/mocks/safeSpendingTestBuilders.ts";
 import { billCandidates, effectiveBillIds } from "./safeSpendingBills.ts";
-
-const schedule = (id: string, sourceAccountId: string | null, enabled = true) =>
-	({
-		id,
-		name: id,
-		enabled,
-		sourceAccountId,
-		destinations: [],
-		amount: {
-			resolver: "expression",
-			config: { expression: "120" },
-			inputs: {},
-		},
-		recurrence: { unit: "month", interval: 1, monthlyMode: "byDate" },
-		startDate: "2026-01-01",
-		endDate: null,
-		annualCap: null,
-		priority: 1,
-	}) as Schedule;
 
 describe("billCandidates", () => {
 	it("keeps calculated bills selectable without inventing their amount", () => {
-		const recipe = schedule("percent", "checking");
+		const recipe = schedule({
+			id: "percent",
+			name: "percent",
+			sourceAccountId: "checking",
+			enabled: true,
+			destinations: [],
+			priority: 1,
+			amount: {
+				resolver: "expression",
+				config: { expression: "120" },
+				inputs: {},
+			},
+		});
 		recipe.amount = {
 			resolver: "expression",
 			config: { expression: "balance * 0.1" },
@@ -38,10 +31,58 @@ describe("billCandidates", () => {
 		expect(
 			billCandidates(
 				[
-					schedule("rent", "checking"),
-					schedule("savings-plan", "savings"),
-					schedule("closed", "checking", false),
-					schedule("external", null),
+					schedule({
+						id: "rent",
+						name: "rent",
+						sourceAccountId: "checking",
+						enabled: true,
+						destinations: [],
+						priority: 1,
+						amount: {
+							resolver: "expression",
+							config: { expression: "120" },
+							inputs: {},
+						},
+					}),
+					schedule({
+						id: "savings-plan",
+						name: "savings-plan",
+						sourceAccountId: "savings",
+						enabled: true,
+						destinations: [],
+						priority: 1,
+						amount: {
+							resolver: "expression",
+							config: { expression: "120" },
+							inputs: {},
+						},
+					}),
+					schedule({
+						id: "closed",
+						name: "closed",
+						sourceAccountId: "checking",
+						enabled: false,
+						destinations: [],
+						priority: 1,
+						amount: {
+							resolver: "expression",
+							config: { expression: "120" },
+							inputs: {},
+						},
+					}),
+					schedule({
+						id: "external",
+						name: "external",
+						sourceAccountId: null,
+						enabled: true,
+						destinations: [],
+						priority: 1,
+						amount: {
+							resolver: "expression",
+							config: { expression: "120" },
+							inputs: {},
+						},
+					}),
 				],
 				["checking"],
 			),
@@ -50,7 +91,34 @@ describe("billCandidates", () => {
 
 	it("resolves the effective bill selection with null-means-all", () => {
 		const candidates = billCandidates(
-			[schedule("rent", "checking"), schedule("gym", "checking")],
+			[
+				schedule({
+					id: "rent",
+					name: "rent",
+					sourceAccountId: "checking",
+					enabled: true,
+					destinations: [],
+					priority: 1,
+					amount: {
+						resolver: "expression",
+						config: { expression: "120" },
+						inputs: {},
+					},
+				}),
+				schedule({
+					id: "gym",
+					name: "gym",
+					sourceAccountId: "checking",
+					enabled: true,
+					destinations: [],
+					priority: 1,
+					amount: {
+						resolver: "expression",
+						config: { expression: "120" },
+						inputs: {},
+					},
+				}),
+			],
 			["checking"],
 		);
 		expect(effectiveBillIds(null, candidates)).toEqual(["rent", "gym"]);

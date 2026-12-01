@@ -12,7 +12,7 @@ import {
 } from "./useSafeSpendingSettings.ts";
 
 /**
- * One coherent read of the server-owned before-payday summary. The endpoint
+ * One coherent read of the server-owned safe-spending summary. The endpoint
  * owns the date, obligations and calculation, so the key carries only the
  * model revisions and the effective settings that can change its answer.
  */

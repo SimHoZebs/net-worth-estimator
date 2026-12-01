@@ -15,10 +15,11 @@ export function resolveEffectiveIds(
 	return selected.length ? selected : fallbackIds;
 }
 
-/** One toggle rule for cards, cash accounts, bills and income. When the
- * toggle lands on the automatic selection (or nothing), collapse back to the
- * stored `null` that means all/auto. A strict-subset fallback keeps explicit
- * lists that extend it. */
+/** Shared toggle rule for null-means-all selections (cash accounts and
+ * bills). When the toggle lands on the automatic selection (or nothing),
+ * collapse back to the stored `null` that means all/auto. A strict-subset
+ * fallback keeps explicit lists that extend it. Not for cards (`null`=all,
+ * `[]`=none) or income (explicit list, no automatic `null`). */
 export function toggleEffectiveId(
 	stored: string[] | null,
 	knownIds: readonly string[],

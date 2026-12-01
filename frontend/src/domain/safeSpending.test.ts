@@ -1,26 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Account } from "./model.ts";
+import { account } from "@/mocks/safeSpendingTestBuilders.ts";
 import { safeSpendingCards, selectedCardIds } from "./safeSpending.ts";
-
-function account(overrides: Partial<Account> = {}): Account {
-	return {
-		id: "account",
-		name: "Account",
-		kind: "cash",
-		enabled: true,
-		archived: false,
-		balance: 0,
-		minBalance: 0,
-		maxBalance: null,
-		color: null,
-		observedOn: "2026-01-31",
-		balanceCheck: true,
-		source: "Manual entry",
-		readOnly: false,
-		displayBasis: "available",
-		...overrides,
-	};
-}
 
 describe("card account choices", () => {
 	it("selects cards by declared kind, not by name or id", () => {

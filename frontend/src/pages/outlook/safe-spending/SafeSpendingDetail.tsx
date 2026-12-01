@@ -1,9 +1,9 @@
 import { LoaderCircle, Save, X } from "lucide-react";
 import { useId, useMemo } from "react";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
 import { useUserReadOnly } from "@/state/useUserScope.ts";
-import type { useTransferLinks } from "@/state/analyses.ts";
+import { useTransferLinks } from "@/state/analyses.ts";
+import { useSavedSchedules } from "@/state/savedState.ts";
 import type { SafeSpendingSettingsState } from "@/state/useSafeSpendingSettings.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import { scheduleToDisplay } from "@/domain/transactionRows.ts";
@@ -39,9 +39,7 @@ export function SafeSpendingDetail({
 	summary,
 	activity,
 	accounts,
-	schedules,
 	transactions,
-	transferLinks,
 	transactionOrder,
 	onTransactionOrderChange,
 }: {
@@ -52,17 +50,15 @@ export function SafeSpendingDetail({
 	summary: SafeSpendingSummary | undefined;
 	activity: SafeSpendingActivity | undefined;
 	accounts: Account[];
-	schedules: Schedule[];
 	transactions: Transaction[] | null;
-	transferLinks: Pick<
-		ReturnType<typeof useTransferLinks>,
-		"isError" | "isFetching" | "refetch"
-	>;
 	transactionOrder: TransactionOrder;
 	onTransactionOrderChange: (order: TransactionOrder) => void;
 }) {
 	const formId = useId();
 	const readOnly = useUserReadOnly();
+	const transferLinks = useTransferLinks();
+	const savedSchedules = useSavedSchedules();
+	const schedules = useMemo(() => savedSchedules ?? [], [savedSchedules]);
 	const displayRules = useMemo(
 		() => schedules.map(scheduleToDisplay),
 		[schedules],
@@ -99,7 +95,6 @@ export function SafeSpendingDetail({
 				counts={{ transactions: activity?.count }}
 				caption={caption}
 				onClose={() => guard.requestClose(onClose)}
-				showCloseButton={false}
 				headerStatus={
 					draft.saving ? (
 						<span role="status" aria-live="polite">

@@ -8,8 +8,8 @@ import {
 describe("safe spending detail model", () => {
 	it("keeps Transactions first and Configure second without a ledger alias", () => {
 		expect(SAFE_SPENDING_DETAIL_TABS).toEqual([
-			{ id: "transactions", label: "Transactions", view: "transactions" },
-			{ id: "configure", label: "Configure", view: "configure" },
+			{ id: "transactions", label: "Transactions" },
+			{ id: "configure", label: "Configure" },
 		]);
 		expect(isSafeSpendingTransactionsTab("transactions")).toBe(true);
 		expect(isSafeSpendingTransactionsTab("configure")).toBe(false);

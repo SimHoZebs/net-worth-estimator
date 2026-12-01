@@ -1,28 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
+import { schedule } from "@/mocks/safeSpendingTestBuilders.ts";
 import { incomeSourceCandidates } from "./safeSpendingIncome.ts";
-
-function schedule(overrides: Partial<Schedule> = {}): Schedule {
-	return {
-		id: "income",
-		name: "Income",
-		amount: {
-			resolver: "expression",
-			config: { expression: "1000" },
-			inputs: {},
-		},
-		annualCap: null,
-		destinations: ["checking"],
-		enabled: true,
-		endDate: null,
-		priority: 0,
-		recurrence: { unit: "month", interval: 1, monthlyMode: "byDate" },
-		sourceAccountId: null,
-		startDate: "2026-01-01",
-		...overrides,
-	};
-}
 
 describe("safe spending income candidates", () => {
 	it("keeps a raw schedule selectable when any destination is a cash account", () => {

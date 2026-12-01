@@ -1,7 +1,7 @@
 import { render, renderHook, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SafeSpendingSettings } from "@/api/contracts.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
+import { defaultSafeSpendingSettings } from "@/mocks/safeSpendingTestBuilders.ts";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
 import { SafeSpendingPreview } from "./SafeSpendingPreview.tsx";
 import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
@@ -33,15 +33,7 @@ vi.mock("./SafeSpendingBudget.tsx", () => ({
 	SafeSpendingBudget: () => null,
 }));
 
-const settings: SafeSpendingSettings = {
-	cycleStartDay: 20,
-	paydayDay: 30,
-	savingsTarget: 0,
-	accountIds: null,
-	spendingAccountIds: null,
-	incomeScheduleIds: [],
-	transactionIds: null,
-};
+const settings = defaultSafeSpendingSettings;
 const accounts = financialModelFixture.accounts;
 const transactions = financialModelFixture.transactions;
 const summary = summaryFixture({
