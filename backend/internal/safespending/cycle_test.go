@@ -390,3 +390,29 @@ func TestPostedCycleIncomeOutsideSelectedCashLeavesCushionUnknown(t *testing.T) 
 		t.Fatalf("non-selected receipt produced a selected-cash cushion: %+v", s)
 	}
 }
+
+func TestCashCushionCannotReduceIncomeFundedBudget(t *testing.T) {
+	const (
+		checkingAvailable = 1797.13
+		received          = 7423.63
+		incomeFunded      = 2919.43
+	)
+	st := &cutState{
+		s:        &types.SafeSpendingSummary{CheckingAvailable: money(checkingAvailable), Reasons: []string{}},
+		settings: &types.SafeSpendingSettings{},
+		reconciliation: incomeReconciliation{
+			additional: []*incomeReceipt{{transactionID: "embedded-income", amount: received}},
+		},
+	}
+	ledger := cashLedger{}
+	ledger.add("2026-12-30", viewCycle, money(incomeFunded), true)
+	scope := cycleBudgetScope{start: "2026-11-20", end: "2026-12-19", payoff: "2026-11-30", payday: "2026-12-30", known: true}
+	following := cycleBudgetScope{start: "2026-12-20", end: "2027-01-19", payoff: "2026-12-30", payday: "2027-01-30", known: true}
+
+	computeCycleBudget(st, &ledger, nil, scope, following)
+
+	// The receipts exceed observed cash, so there is no extra cash to add.
+	assertMoney(t, st.s.IncomeFunded, incomeFunded)
+	assertMoney(t, st.s.FundingRoom, incomeFunded)
+	assertMoney(t, st.s.NextCycleCarryover, incomeFunded)
+}

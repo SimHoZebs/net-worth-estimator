@@ -43,9 +43,8 @@ func fundingDate(incomes []paydayForecast, incomeScheduleKnown bool, payoff stri
 // income already in cash, and pending income counted once like posted are
 // removed before earlier deficits are applied, so they can offset commitments
 // without their surplus raising the cushion. The following cycle's funding
-// receipt is also removed because that budget adds it back. No
-// posted-versus-available gap is inspected. An unknown income, bill, or
-// payoff leaves the dependent total unknown.
+// receipt is also removed because that budget adds it back. An unknown
+// income, bill, or payoff leaves the dependent total unknown.
 func computeCycleBudget(st *cutState, ledger *cashLedger, cycleIncomes []paydayForecast, scope, following cycleBudgetScope) {
 	cycle := ledger.flow(viewCycle)
 	prior := ledger.flow(viewPrior)
@@ -70,7 +69,8 @@ func computeCycleBudget(st *cutState, ledger *cashLedger, cycleIncomes []paydayF
 	// FundingRoom starts with observed cash after removing receipts already
 	// represented in this cycle's income ledger or available checkpoint. Earlier
 	// income can offset an earlier deficit, but a positive earlier flow cannot
-	// lift the cushion.
+	// lift the cushion. Only positive adjusted cash adds to the budget.
+	// Cash shortages remain visible in the dated cash forecast.
 	// When an earlier flow is unknown its deficit is not invented: the cushion
 	// stays at adjusted observed cash, leaving FundingRoom an upper bound rather
 	// than a verified shortfall. Missing cash leaves the cushion unknown without
@@ -83,7 +83,7 @@ func computeCycleBudget(st *cutState, ledger *cashLedger, cycleIncomes []paydayF
 		if net := prior.net(); net != nil && *net < 0 {
 			cushion += *net
 		}
-		st.s.FundingRoom = money(cushion + *st.s.IncomeFunded)
+		st.s.FundingRoom = money(max(0, cushion) + *st.s.IncomeFunded)
 		st.s.NextCycleCarryover = st.s.FundingRoom
 	}
 }

@@ -281,11 +281,24 @@ func TestEmbeddedIncomePreservesEarlierCycleDeficits(t *testing.T) {
 			summary := BuildAtCutWithTransactionCategories(model, settings, cut, embeddedIncomeCategories(tx))
 			priorDeficit := min(0.0, 7458.34-priorBill)
 
-			assertMoney(t, before.FundingRoom, *money(9381.85 + priorDeficit))
+			// A known earlier-cycle deficit reduces adjusted cash, but the cash
+			// cushion contribution floors at zero: FundingRoom is never below
+			// IncomeFunded, with or without a pending embedded income.
+			assertMoney(t, before.CheckingAvailable, 7768.96)
+			assertMoney(t, before.IncomeFunded, 1612.89)
+			assertMoney(t, before.FundingRoom, *money(max(0.0, 7768.96+priorDeficit) + 1612.89))
 			assertMoney(t, summary.CheckingAvailable, 7768.96)
 			assertMoney(t, summary.IncomeFunded, 1612.89)
-			assertMoney(t, summary.FundingRoom, *money(1958.22 + priorDeficit))
-			assertMoney(t, summary.NextCycleCarryover, *money(1958.22 + priorDeficit))
+			assertMoney(t, summary.FundingRoom, *money(max(0.0, 345.33+priorDeficit) + 1612.89))
+			assertMoney(t, summary.NextCycleCarryover, *money(max(0.0, 345.33+priorDeficit) + 1612.89))
+			// The known shortfall itself is retained in the independent dated
+			// cash timing forecast.
+			if priorBill > 7458.34 {
+				assertMoney(t, summary.SafeToSpend, 0)
+				if summary.ForecastCashRoom == nil || *summary.ForecastCashRoom >= 0 {
+					t.Fatalf("known earlier-cycle shortfall erased from cash timing forecast: %v", summary.ForecastCashRoom)
+				}
+			}
 		})
 	}
 }

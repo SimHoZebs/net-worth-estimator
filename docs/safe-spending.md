@@ -141,7 +141,10 @@ amounts describe that cycle:
   assigned to that cycle and the recurring cash bills dated inside the active
   cycle. It can be negative.
 - **With cash cushion** adds existing cash after deficits left by earlier
-  commitments. A posted paycheck linked to a selected income schedule still
+  commitments. The cash cushion contribution is floored at zero after those
+  adjustments, so with cash cushion is never less than without cash cushion;
+  real shortages still appear in the separate dated cash timing check. A
+  posted paycheck linked to a selected income schedule still
   appears in checking. Deposits linked to earlier paychecks in the active
   cycle or to either displayed funding payday do not increase the cushion.
   An active-cycle bank credit with current sidecar category `INCOME` and one
