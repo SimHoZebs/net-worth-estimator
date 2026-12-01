@@ -11,10 +11,8 @@ import (
 
 // scenario is a test-only fluent builder that reads like a user situation and
 // runs production BuildAtCutWithTransactionCategories unchanged. New scenarios
-// use non-"checking" account ids by default; production's fallback to an
-// account literally named "checking" is pinned by an explicit scenario, never
-// relied on accidentally. Amounts reuse fixed/ptr; times reuse stamp;
-// assertions reuse assertMoney.
+// use non-"checking" account ids by default. Amounts reuse fixed/ptr; times
+// reuse stamp; assertions reuse assertMoney.
 //
 //	newScenario(t).
 //		at("2026-11-17T12:00:00Z").

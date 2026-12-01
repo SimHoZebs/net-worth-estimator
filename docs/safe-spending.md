@@ -96,8 +96,8 @@ defaulting to 20, paydayDay for the card payoff day defaulting to 30, and
 savingsTarget for the monthly savings goal in dollars defaulting to 0.
 accountIds names the tracked cards, where null tracks every declared credit
 card and an empty list tracks none. spendingAccountIds names the cash
-accounts, falling back to the account literally named checking and then the
-first enabled cash account when no stored id survives. incomeScheduleIds
+accounts, falling back to the first enabled cash account and then the first
+cash account when no stored id survives. incomeScheduleIds
 names the paycheck schedules that fund the cycles and transactionIds names
 the bill schedules. Existing saved settings need the offline body in
 deploy/migrate.sh before the updated API reads them. That body fills the

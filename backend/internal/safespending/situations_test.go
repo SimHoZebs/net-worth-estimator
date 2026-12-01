@@ -8,9 +8,8 @@ import (
 
 // Situation scenarios: named, user-readable situations built with the scenario
 // builder, asserting UI-read amounts. Every expected number is derived in a
-// comment; assertions pin CURRENT production behavior. New scenarios use a
-// non-"checking" cash account id ("main"); the one checking-fallback scenario
-// is explicit.
+// comment; assertions pin CURRENT production behavior. New scenarios use
+// non-"checking" cash account ids.
 //
 // Shared derivation context (unless a scenario says otherwise):
 //   - evidence cut 2026-11-17T12:00:00Z (UTC); cashAsOf 2026-11-17.
@@ -470,13 +469,12 @@ func TestSituationClosingDay31InFebruary(t *testing.T) {
 	assertMoney(t, leapClosed.Balance, 0)
 }
 
-// TestSituationCheckingAccountFallbackDocumentsCurrentBehavior: production
-// falls back to an account literally named "checking" when no stored spending
-// selection survives. This scenario pins that current behavior; new scenarios
-// otherwise use non-"checking" ids. Account "checking", $1,000, no
-// CashAccountIDs → selected baseline account "checking", checking = $1,000.
-func TestSituationCheckingAccountFallbackDocumentsCurrentBehavior(t *testing.T) {
-	s := newScenario(t).at(situationCut).cash("checking", 1000).paycheck("salary", 4000, 30, "checking").
+// TestSituationCashFallbackSelectsFirstEnabledCash: no stored spending
+// selection falls back to the first enabled cash account. Account "main",
+// $1,000, no CashAccountIDs → selected baseline account "main",
+// checkingAvailable = $1,000.
+func TestSituationCashFallbackSelectsFirstEnabledCash(t *testing.T) {
+	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").
 		settings(func(s *types.SafeSpendingSettings) { s.CashAccountIDs = nil }).build()
 	assertMoney(t, s.CheckingAvailable, 1000)
 	assertMoney(t, s.IncomeFunded, 4000)

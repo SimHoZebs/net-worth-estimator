@@ -28,9 +28,9 @@ func effectiveBills(rules []types.Schedule, cash map[string]bool, stored []strin
 	return all
 }
 
-// effectiveAccounts preserves Configure's non-debt candidates and detected
-// checking fallback. Null, empty, and wholly stale selections do not broaden
-// the scope to savings or bank cards that happen to have kind cash.
+// effectiveAccounts preserves Configure's non-debt candidates. Null, empty,
+// and wholly stale selections fall back to the first enabled cash account,
+// then the first cash account.
 func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpendingSettings, latest map[string]types.Checkpoint) []string {
 	terms := domain.PaymentTermsByAccount(model)
 	visible := []types.Account{}
@@ -56,24 +56,11 @@ func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpending
 	if len(selected) > 0 {
 		return selected
 	}
-	// The literal "checking" fallback preserves production behavior for
-	// workspaces without a stored cash selection: the original default cash
-	// account was literally named "checking", so an account with that ID wins
-	// over any other enabled cash account. New scenarios avoid the ID so the
-	// fallback stays explicit and test-only.
 	fallback := ""
 	for _, a := range visible {
-		if a.ID == "checking" {
+		if a.Kind == types.AccountKindCash && a.Enabled {
 			fallback = a.ID
 			break
-		}
-	}
-	if fallback == "" {
-		for _, a := range visible {
-			if a.Kind == types.AccountKindCash && a.Enabled {
-				fallback = a.ID
-				break
-			}
 		}
 	}
 	if fallback == "" {

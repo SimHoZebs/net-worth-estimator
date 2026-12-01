@@ -3,7 +3,7 @@ import type { Schedule } from "@/api/generated/model/schedule.ts";
 import type { Account } from "@/domain/model.ts";
 import { visibleAccounts } from "@/domain/model.ts";
 import {
-	checkingAccountId,
+	fallbackCashAccountId,
 	safeSpendingCards,
 	selectedCardIds,
 } from "@/domain/safeSpending.ts";
@@ -43,7 +43,7 @@ export function resolveSafeSpendingSelections({
 		(account) => !isLiability(account),
 	);
 	const knownSpendingIds = spendableAccounts.map((account) => account.id);
-	const fallbackId = checkingAccountId(accounts);
+	const fallbackId = fallbackCashAccountId(accounts);
 	const fallback =
 		fallbackId && knownSpendingIds.includes(fallbackId) ? [fallbackId] : [];
 	const spendingIds = resolveEffectiveIds(
@@ -103,7 +103,7 @@ export function safeSpendingSelectionToggles(
 	};
 	const toggleSpendingAccount = (accountId: string) => {
 		const knownIds = spendableAccounts.map((account) => account.id);
-		const fallbackId = checkingAccountId(accounts);
+		const fallbackId = fallbackCashAccountId(accounts);
 		const fallback =
 			fallbackId && knownIds.includes(fallbackId) ? [fallbackId] : [];
 		updateSettings({

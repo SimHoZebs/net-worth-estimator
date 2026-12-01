@@ -191,8 +191,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 	}
 	add("baseModel-scheduled", scheduled, &types.SafeSpendingSettings{IncomeScheduleIDs: []string{"salary"}}, nil)
 
-	// New scenarios built with the scenario builder. New account ids are not
-	// "checking"; nothing relies on production's checking fallback.
+	// New scenarios built with the scenario builder use non-"checking" ids.
 	addScenario := func(name string, s *scenario) {
 		model, settings, categories, _ := s.prepared()
 		add(name, model, settings, categories)

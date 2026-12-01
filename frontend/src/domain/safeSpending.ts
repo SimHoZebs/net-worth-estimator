@@ -1,12 +1,7 @@
 import type { Account } from "./model.ts";
 
-export function checkingAccountId(accounts: Account[]): string | null {
+export function fallbackCashAccountId(accounts: Account[]): string | null {
 	const visible = accounts.filter((account) => !account.archived);
-	// Mirror the backend's literal "checking" fallback: the original default
-	// cash account ID was literally "checking", so it wins over other cash
-	// accounts when no stored selection survives.
-	const byId = visible.find((account) => account.id === "checking");
-	if (byId) return byId.id;
 	const cash = visible.find(
 		(account) => account.kind === "cash" && account.enabled,
 	);

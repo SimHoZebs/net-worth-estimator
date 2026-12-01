@@ -475,15 +475,22 @@ func TestEffectiveAccountsPreservesConfigureScope(t *testing.T) {
 	}
 }
 
-func TestCheckingFallbackLiteralThenEnabledThenAnyCash(t *testing.T) {
+func TestFallbackFirstEnabledThenFirstCash(t *testing.T) {
+	// A literal "checking" id no longer wins over an earlier enabled cash
+	// account; the first enabled cash account is the fallback.
 	m := baseModel()
-	m.Accounts = []types.Account{{ID: "disabled", Kind: "cash"}, {ID: "enabled", Kind: "cash", Enabled: true}, {ID: "checking", Kind: "cash"}}
-	for _, want := range []string{"checking", "enabled", "disabled"} {
-		selected := effectiveAccounts(m, &types.SafeSpendingSettings{}, nil)
-		if !slices.Equal(selected, []string{want}) {
-			t.Fatalf("selected %v want %s", selected, want)
-		}
-		m.Accounts = m.Accounts[:len(m.Accounts)-1]
+	m.Accounts = []types.Account{
+		{ID: "early", Kind: "cash", Enabled: true},
+		{ID: "checking", Kind: "cash", Enabled: true},
+		{ID: "disabled", Kind: "cash"},
+	}
+	if selected := effectiveAccounts(m, &types.SafeSpendingSettings{}, nil); !slices.Equal(selected, []string{"early"}) {
+		t.Fatalf("selected %v want [early]", selected)
+	}
+	// With no enabled cash account, the fallback is the first cash account.
+	m.Accounts = []types.Account{{ID: "disabled", Kind: "cash"}, {ID: "checking", Kind: "cash"}}
+	if selected := effectiveAccounts(m, &types.SafeSpendingSettings{}, nil); !slices.Equal(selected, []string{"disabled"}) {
+		t.Fatalf("selected %v want [disabled]", selected)
 	}
 	m.Accounts = nil
 	selected := effectiveAccounts(m, &types.SafeSpendingSettings{}, nil)
