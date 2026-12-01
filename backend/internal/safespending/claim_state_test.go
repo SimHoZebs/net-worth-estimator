@@ -89,7 +89,7 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 		model.Schedules = append(model.Schedules, scheduled)
 		model.Transactions = []types.Transaction{pending, posted}
 
-		summary := BuildAtCut(model, settings, stamp(paydayCut))
-		assertMoney(t, statementAmount(t, summary, "card-a", "estimated", "2026-11-19"), 50)
+		_ = BuildAtCut(model, settings, stamp(paydayCut))
+		assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
 	})
 }

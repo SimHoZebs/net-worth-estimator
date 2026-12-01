@@ -475,6 +475,13 @@ func (s *scenario) prepared() (*types.FinancialModel, *types.SafeSpendingSetting
 	return &model, &settings, categories, s.cut
 }
 
+// derivedStatements reuses the scenario inputs to price card statements from
+// the same evidence cut, without going through the summary wire fields.
+func (s *scenario) derivedStatements() []types.DerivedStatement {
+	model, settings, _, cut := s.prepared()
+	return deriveStatements(model, settings, cut)
+}
+
 // build runs production BuildAtCutWithTransactionCategories over the scenario.
 func (s *scenario) build() types.SafeSpendingSummary {
 	s.t.Helper()

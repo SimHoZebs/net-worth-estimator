@@ -51,10 +51,10 @@ func TestClosedStatementUsesLatestObservationInstantAndPostedActivity(t *testing
 			model.Transactions = []types.Transaction{settlement, charge, pending}
 
 			cut := stamp("2026-11-15T12:00:00Z")
-			derived := derivedStatementAt(t, DeriveStatements(model, settings, cut), "card-a", "2026-10-19")
-			summary := BuildAtCut(model, settings, cut)
+			derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
+			_ = BuildAtCut(model, settings, cut)
 			assertMoney(t, derived.Balance, 215)
-			assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 215)
+			assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 215)
 		})
 	}
 }
@@ -114,9 +114,9 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 			}
 
 			cut := stamp("2026-11-15T12:00:00Z")
-			derived := derivedStatementAt(t, DeriveStatements(model, settings, cut), "card-a", "2026-10-19")
-			summary := BuildAtCut(model, settings, cut)
-			safe := statementAmount(t, summary, "card-a", "closed", "2026-10-19")
+			derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
+			_ = BuildAtCut(model, settings, cut)
+			safe := statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19")
 			if tc.unknown {
 				if derived.Kind != "unknown" || derived.Balance != nil || safe != nil {
 					t.Fatalf("missing in-cycle check invented a balance: derived=%+v safe=%v", derived, safe)
@@ -150,10 +150,10 @@ func TestClosedStatementReplayUsesCanonicalExactTimeChronology(t *testing.T) {
 	model.Transactions = []types.Transaction{second, first}
 
 	cut := stamp("2026-11-15T12:00:00Z")
-	derived := derivedStatementAt(t, DeriveStatements(model, settings, cut), "card-a", "2026-10-19")
-	summary := BuildAtCut(model, settings, cut)
+	derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
+	_ = BuildAtCut(model, settings, cut)
 	assertMoney(t, derived.Balance, 130)
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 130)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 130)
 }
 
 func TestConfirmedTransferSuggestionsUseCorrectedClosedBalance(t *testing.T) {
@@ -169,7 +169,7 @@ func TestConfirmedTransferSuggestionsUseCorrectedClosedBalance(t *testing.T) {
 	inflow.SourceAccountID, inflow.Destinations = nil, []string{"card-a"}
 	model.Transactions = []types.Transaction{outflow, inflow}
 
-	statement := derivedStatementAt(t, DeriveStatements(model, settings, stamp("2026-11-15T12:00:00Z")), "card-a", "2026-10-19")
+	statement := derivedStatementAt(t, deriveStatements(model, settings, stamp("2026-11-15T12:00:00Z")), "card-a", "2026-10-19")
 	assertMoney(t, statement.Balance, 200)
 	reads := []types.StatementAllocationRead{{Statement: statement, Remaining: *statement.Balance}}
 	matches, canonicalID := domain.StatementPaymentSuggestions(model, []types.TransferLink{{LegA: outflow.ID, LegB: inflow.ID}}, outflow.ID, reads, nil)
@@ -202,8 +202,8 @@ func TestClosedStatementCutoffExcludesLaterCheckpointAndActivity(t *testing.T) {
 	model.Transactions = []types.Transaction{afterClose, beforeClose}
 
 	cut := stamp("2026-10-20T12:00:00Z")
-	derived := derivedStatementAt(t, DeriveStatements(model, settings, cut), "card-a", "2026-10-19")
-	summary := BuildAtCut(model, settings, cut)
+	derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
+	_ = BuildAtCut(model, settings, cut)
 	assertMoney(t, derived.Balance, 150)
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 150)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 150)
 }

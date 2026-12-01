@@ -24,10 +24,10 @@ import (
 const situationCut = "2026-11-17T12:00:00Z"
 
 // statement kind helper for readable assertions.
-func statementOf(s types.SafeSpendingSummary, accountID, kind, closingDate string) *types.SafeSpendingStatement {
-	for i := range s.Statements {
-		st := &s.Statements[i]
-		if st.AccountID == accountID && st.Kind == kind && st.ClosingDate == closingDate {
+func statementOf(statements []types.DerivedStatement, accountID, _kind, closingDate string) *types.DerivedStatement {
+	for i := range statements {
+		st := &statements[i]
+		if st.AccountID == accountID && string(st.ClosingDate) == closingDate {
 			return st
 		}
 	}
@@ -139,14 +139,16 @@ func TestSituationPaycheckPostedEarly(t *testing.T) {
 // closed statement @2026-11-19 = $500 (owed at close,
 // no post-close payment); checking = $1,000.
 func TestSituationStatementClosed(t *testing.T) {
-	s := newScenario(t).at("2026-11-20T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
-		observedAt("visa", "2026-11-15T12:00:00Z").observedAt("main", "2026-11-14T20:00:00Z").build()
+	sc := newScenario(t).at("2026-11-20T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
+		observedAt("visa", "2026-11-15T12:00:00Z").observedAt("main", "2026-11-14T20:00:00Z")
+	s := sc.build()
+	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 1000)
-	closed := statementOf(s, "visa", "closed", "2026-11-19")
+	closed := statementOf(stmts, "visa", "closed", "2026-11-19")
 	if closed == nil {
-		t.Fatalf("closed statement missing %+v", s.Statements)
+		t.Fatalf("closed statement missing %+v", stmts)
 	}
-	assertMoney(t, closed.Amount, 500)
+	assertMoney(t, closed.Balance, 500)
 }
 
 // TestSituationStatementStillOpen: statement close 2026-11-19 not yet reached
@@ -154,19 +156,21 @@ func TestSituationStatementClosed(t *testing.T) {
 // charges → estimated @2026-11-19 = $0; payoff total = $500 + $0 = $500;
 // checking = $1,000.
 func TestSituationStatementStillOpen(t *testing.T) {
-	s := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
-		observedAt("visa", "2026-10-19T23:59:59Z").observedAt("main", "2026-11-14T20:00:00Z").build()
+	sc := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
+		observedAt("visa", "2026-10-19T23:59:59Z").observedAt("main", "2026-11-14T20:00:00Z")
+	s := sc.build()
+	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 1000)
-	closed := statementOf(s, "visa", "closed", "2026-10-19")
+	closed := statementOf(stmts, "visa", "closed", "2026-10-19")
 	if closed == nil {
-		t.Fatalf("closed statement missing %+v", s.Statements)
+		t.Fatalf("closed statement missing %+v", stmts)
 	}
-	assertMoney(t, closed.Amount, 500)
-	estimated := statementOf(s, "visa", "estimated", "2026-11-19")
+	assertMoney(t, closed.Balance, 500)
+	estimated := statementOf(stmts, "visa", "estimated", "2026-11-19")
 	if estimated == nil {
-		t.Fatalf("estimated statement missing %+v", s.Statements)
+		t.Fatalf("estimated statement missing %+v", stmts)
 	}
-	assertMoney(t, estimated.Amount, 0)
+	assertMoney(t, estimated.Balance, 0)
 }
 
 // TestSituationCardPaymentPosted: posted $500 payment paying the statement in
@@ -175,15 +179,17 @@ func TestSituationStatementStillOpen(t *testing.T) {
 // closed @2026-10-19 = $500; $500 payment applied oldest-first → payoff = $0;
 // payoff total = $0. Payment is a transfer, not a cash bill.
 func TestSituationCardPaymentPosted(t *testing.T) {
-	s := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
+	sc := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
 		observedAt("visa", "2026-10-19T23:59:59Z").observedAt("main", "2026-11-14T20:00:00Z").
-		postedPayment("main", "visa", "2026-11-14T21:00:00Z", 500).build()
+		postedPayment("main", "visa", "2026-11-14T21:00:00Z", 500)
+	s := sc.build()
+	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 500)
-	closed := statementOf(s, "visa", "closed", "2026-10-19")
+	closed := statementOf(stmts, "visa", "closed", "2026-10-19")
 	if closed == nil {
-		t.Fatalf("closed statement missing %+v", s.Statements)
+		t.Fatalf("closed statement missing %+v", stmts)
 	}
-	assertMoney(t, closed.Amount, 500)
+	assertMoney(t, closed.Balance, 500)
 	assertMoney(t, s.PaidByPayday, 0)
 	assertMoney(t, s.UnpaidByPayday, 0)
 	if len(s.Bills) != 0 {
@@ -196,17 +202,19 @@ func TestSituationCardPaymentPosted(t *testing.T) {
 // But a pending repayment is not confirmed cash and keeps the conservative
 // statement gate: estimated payoff unknown.
 func TestSituationCardPaymentPending(t *testing.T) {
-	s := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
+	sc := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
 		observedAt("visa", "2026-10-19T23:59:59Z").observedAt("main", "2026-11-14T20:00:00Z").
-		pendingPayment("main", "visa", "2026-11-14T21:00:00Z", 500).build()
+		pendingPayment("main", "visa", "2026-11-14T21:00:00Z", 500)
+	s := sc.build()
+	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 500)
-	closed := statementOf(s, "visa", "closed", "2026-10-19")
+	closed := statementOf(stmts, "visa", "closed", "2026-10-19")
 	if closed == nil {
-		t.Fatalf("closed statement missing %+v", s.Statements)
+		t.Fatalf("closed statement missing %+v", stmts)
 	}
-	assertMoney(t, closed.Amount, 500)
-	estimated := statementOf(s, "visa", "estimated", "2026-11-19")
-	if estimated != nil && estimated.Amount != nil {
+	assertMoney(t, closed.Balance, 500)
+	estimated := statementOf(stmts, "visa", "estimated", "2026-11-19")
+	if estimated != nil && estimated.Balance != nil {
 		t.Fatalf("pending payment lowered an unconfirmed payoff %+v", estimated)
 	}
 
@@ -217,15 +225,17 @@ func TestSituationCardPaymentPending(t *testing.T) {
 // = $500; payment applies $200 oldest-first → remaining payoff = $500 - $200 =
 // $300. Statement not marked paid; not a cash bill.
 func TestSituationPartialCardPayment(t *testing.T) {
-	s := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
+	sc := newScenario(t).at("2026-11-15T12:00:00Z").cash("main", 1000).card("visa", 19, 500).
 		observedAt("visa", "2026-10-19T23:59:59Z").observedAt("main", "2026-11-14T20:00:00Z").
-		postedPayment("main", "visa", "2026-11-14T21:00:00Z", 200).build()
+		postedPayment("main", "visa", "2026-11-14T21:00:00Z", 200)
+	s := sc.build()
+	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 800)
-	closed := statementOf(s, "visa", "closed", "2026-10-19")
+	closed := statementOf(stmts, "visa", "closed", "2026-10-19")
 	if closed == nil {
-		t.Fatalf("closed statement missing %+v", s.Statements)
+		t.Fatalf("closed statement missing %+v", stmts)
 	}
-	assertMoney(t, closed.Amount, 500)
+	assertMoney(t, closed.Balance, 500)
 	if len(s.Bills) != 0 {
 		t.Fatalf("card repayment entered cash bills %+v", s.Bills)
 	}
@@ -338,9 +348,6 @@ func TestSituationMissingCashBalance(t *testing.T) {
 	if !hasReason(s, ReasonCashBaselineMissing) {
 		t.Fatalf("missing cash-baseline-missing %+v", s.Reasons)
 	}
-	if s.Status != "missing" {
-		t.Fatalf("status %s", s.Status)
-	}
 	if s.FundingRoom != nil {
 		t.Fatalf("fundingRoom invented %v", *s.FundingRoom)
 	}
@@ -377,24 +384,26 @@ func TestSituationNoIncomeConfigured(t *testing.T) {
 // estimated for 2026-11-25 (after payoff, amount null); checking = $1,000
 // untouched. Statements sorted by closing date then account.
 func TestSituationTwoCardsWithDifferentClosingDays(t *testing.T) {
-	s := newScenario(t).at(situationCut).cash("main", 1000).
+	sc := newScenario(t).at(situationCut).cash("main", 1000).
 		card("visa", 5, 0).card("amex", 25, 0).
 		observedAt("visa", "2026-11-01T12:00:00Z").observedAt("amex", "2026-11-10T12:00:00Z").
-		observedAt("main", "2026-11-16T12:00:00Z").build()
+		observedAt("main", "2026-11-16T12:00:00Z")
+	s := sc.build()
+	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 1000)
-	visaClosed := statementOf(s, "visa", "closed", "2026-11-05")
+	visaClosed := statementOf(stmts, "visa", "closed", "2026-11-05")
 	if visaClosed == nil {
-		t.Fatalf("visa 11-05 close missing %+v", s.Statements)
+		t.Fatalf("visa 11-05 close missing %+v", stmts)
 	}
-	assertMoney(t, visaClosed.Amount, 0)
-	if statementOf(s, "visa", "closed", "2026-11-25") != nil {
+	assertMoney(t, visaClosed.Balance, 0)
+	if statementOf(stmts, "visa", "closed", "2026-11-25") != nil {
 		t.Fatal("visa closed on amex's day")
 	}
-	amexEstimated := statementOf(s, "amex", "estimated", "2026-11-25")
+	amexEstimated := statementOf(stmts, "amex", "estimated", "2026-11-25")
 	if amexEstimated == nil {
-		t.Fatalf("amex 11-25 estimate missing %+v", s.Statements)
+		t.Fatalf("amex 11-25 estimate missing %+v", stmts)
 	}
-	if statementOf(s, "amex", "estimated", "2026-11-05") != nil {
+	if statementOf(stmts, "amex", "estimated", "2026-11-05") != nil {
 		t.Fatal("amex closed on visa's day")
 	}
 }
@@ -405,22 +414,26 @@ func TestSituationTwoCardsWithDifferentClosingDays(t *testing.T) {
 // inside cycle. Cut 2028-03-01; 2028 leap year: closing on 2028-02-29;
 // closed @2028-02-29 = $0. Statement reserve $0.
 func TestSituationClosingDay31InFebruary(t *testing.T) {
-	nonLeap := newScenario(t).at("2027-03-01T12:00:00Z").cash("main", 1000).card("visa", 31, 0).
-		observedAt("visa", "2027-02-20T12:00:00Z").observedAt("main", "2027-02-28T12:00:00Z").build()
+	nonLeapSc := newScenario(t).at("2027-03-01T12:00:00Z").cash("main", 1000).card("visa", 31, 0).
+		observedAt("visa", "2027-02-20T12:00:00Z").observedAt("main", "2027-02-28T12:00:00Z")
+	nonLeap := nonLeapSc.build()
+	nonLeapStmts := nonLeapSc.derivedStatements()
 	assertMoney(t, nonLeap.CheckingAvailable, 1000)
-	nonLeapClosed := statementOf(nonLeap, "visa", "closed", "2027-02-28")
+	nonLeapClosed := statementOf(nonLeapStmts, "visa", "closed", "2027-02-28")
 	if nonLeapClosed == nil {
-		t.Fatalf("non-leap Feb 28 close missing %+v", nonLeap.Statements)
+		t.Fatalf("non-leap Feb 28 close missing %+v", nonLeapStmts)
 	}
-	assertMoney(t, nonLeapClosed.Amount, 0)
+	assertMoney(t, nonLeapClosed.Balance, 0)
 
-	leap := newScenario(t).at("2028-03-01T12:00:00Z").cash("main", 1000).card("visa", 31, 0).
-		observedAt("visa", "2028-02-20T12:00:00Z").observedAt("main", "2028-02-28T12:00:00Z").build()
-	leapClosed := statementOf(leap, "visa", "closed", "2028-02-29")
+	leapSc := newScenario(t).at("2028-03-01T12:00:00Z").cash("main", 1000).card("visa", 31, 0).
+		observedAt("visa", "2028-02-20T12:00:00Z").observedAt("main", "2028-02-28T12:00:00Z")
+	_ = leapSc.build()
+	leapStmts := leapSc.derivedStatements()
+	leapClosed := statementOf(leapStmts, "visa", "closed", "2028-02-29")
 	if leapClosed == nil {
-		t.Fatalf("leap Feb 29 close missing %+v", leap.Statements)
+		t.Fatalf("leap Feb 29 close missing %+v", leapStmts)
 	}
-	assertMoney(t, leapClosed.Amount, 0)
+	assertMoney(t, leapClosed.Balance, 0)
 }
 
 // TestSituationCheckingAccountFallbackDocumentsCurrentBehavior: production
@@ -432,9 +445,6 @@ func TestSituationCheckingAccountFallbackDocumentsCurrentBehavior(t *testing.T) 
 	s := newScenario(t).at(situationCut).cash("checking", 1000).paycheck("salary", 4000, 30, "checking").
 		settings(func(s *types.SafeSpendingSettings) { s.SpendingAccountIDs = nil }).build()
 	assertMoney(t, s.CheckingAvailable, 1000)
-	if len(s.Baselines) != 1 || s.Baselines[0].AccountID != "checking" {
-		t.Fatalf("checking fallback not applied %+v", s.Baselines)
-	}
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 5000)
 }

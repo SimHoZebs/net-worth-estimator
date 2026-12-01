@@ -2,19 +2,15 @@
 package safespending
 
 import (
-	"math"
 	"slices"
 	"sort"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/evidence"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-func money(value float64) *float64 {
-	value = math.Round(value*100) / 100
-	return &value
-}
 
 func reason(reasons *[]string, value string) {
 	if !slices.Contains(*reasons, value) {
@@ -22,37 +18,11 @@ func reason(reasons *[]string, value string) {
 	}
 }
 
-func fact(t types.Transaction) bool {
-	// Pending is bank evidence even when simulation intentionally disables it.
-	return (t.Enabled || t.Pending) && !t.Void && t.Source != "projected"
-}
-
-func posted(t types.Transaction, cut int64) bool {
-	return fact(t) && !t.Pending && t.PostedTime > 0 && t.PostedTime <= cut && domain.TransactionInstant(&t) <= cut
-}
-
-// recordedByCut reports whether a movement is evidence at the cut. Pending
-// authorizations and posted settlements are equivalent here: a stored pending
-// row counts once it has occurred, a bank row counts once it is also posted
-// (posted time at or before the cut), void rows, projected rows, and facts
-// dated after the cut never do. The stored Pending flag itself is unchanged.
-// Unscheduled spending needs no claim, so it shares this predicate with, but
-// does not require, the claim-based helper.
-func recordedByCut(t types.Transaction, cut int64) bool {
-	return posted(t, cut) || (fact(t) && t.Pending && occurredInstant(&t) <= cut)
-}
-
-// occurredInstant is the stable occurred time of a movement. Unlike
-// domain.TransactionInstant it does not shift a posted bank row to its posted
-// time, so checkpoint coverage cannot move one movement across a checkpoint
-// between its occurred and posted timestamps. Canonical chronology
-// (domain.TransactionInstant, domain.CompareTransactionChronology) stays
-// untouched for ordering and replay.
-func occurredInstant(t *types.Transaction) int64 {
-	if t.TransactionTime > 0 {
-		return t.TransactionTime
-	}
-	return t.PostedTime
+// money rounds one currency amount to cents. The rounding lives in
+// evidence.Money so card statements and the summary cannot drift; this alias
+// keeps the package's call sites (and the payoff reserve) on the same helper.
+func money(value float64) *float64 {
+	return evidence.Money(value)
 }
 
 // cutState carries the evidence assembled during one BuildAtCut pass. The
@@ -70,7 +40,7 @@ type cutState struct {
 	claims         claimStateResult
 	categories     map[string]types.TransactionCategory
 	reconciliation incomeReconciliation
-	balanceViews   map[int64]recordedBalanceView
+	balanceViews   map[int64]cardstatements.RecordedBalance
 	cycleStart     string
 	cut            int64
 	knownAvailable bool
@@ -84,36 +54,13 @@ type cutState struct {
 	invalidated map[string]bool
 }
 
-// recordedBalanceView is the read-only slice of one evidence cut needed to
-// price a statement close. Statement derivation asks for the same close cut
-// more than once (a closed row is priced and then re-read as a reserve), so the
-// slice is cached per instant inside one build instead of replaying the same
-// posted history for every request.
-type recordedBalanceView struct {
-	latest   map[string]types.Checkpoint
-	balances map[string]float64
-}
-
-func (st *cutState) recordedBalanceAt(cut int64) recordedBalanceView {
-	if st.balanceViews == nil {
-		st.balanceViews = map[int64]recordedBalanceView{}
-	}
-	if view, ok := st.balanceViews[cut]; ok {
-		return view
-	}
-	evidence := cashEvidence(st.model, st.settings, cut)
-	view := recordedBalanceView{latest: evidence.latest, balances: evidence.balances}
-	st.balanceViews[cut] = view
-	return view
-}
-
 func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) *cutState {
 	return cashEvidenceWithCategories(model, settings, cut, nil)
 }
 
 func cashEvidenceWithCategories(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64, categories map[string]types.TransactionCategory) *cutState {
 	day := domain.FormatIsoDate(time.Unix(cut, 0))
-	s := types.SafeSpendingSummary{CashAsOf: day, Status: "available", Reasons: []string{}, Baselines: []types.SafeSpendingBaseline{}, Bills: []types.SafeSpendingBill{}, Statements: []types.SafeSpendingStatement{}}
+	s := types.SafeSpendingSummary{CashAsOf: day, Reasons: []string{}, Bills: []types.SafeSpendingBill{}}
 	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, categories: categories, cut: cut}
 	st.cycleStart = st.incomeCycleStart()
 	st.claims = claimState(model, cut)
@@ -168,7 +115,7 @@ func (st *cutState) applyConfirmedFacts() {
 	st.invalidated = map[string]bool{}
 	invalidate := func(tx types.Transaction, cause string) {
 		for _, account := range st.model.Accounts {
-			if !touches(tx, account.ID) {
+			if !evidence.Touches(tx, account.ID) {
 				continue
 			}
 			cp, observed := st.latest[account.ID]
@@ -182,7 +129,7 @@ func (st *cutState) applyConfirmedFacts() {
 		}
 	}
 	for _, tx := range st.transactions {
-		if !recordedByCut(tx, st.cut) {
+		if !evidence.RecordedByCut(tx, st.cut) {
 			continue
 		}
 		if st.superseded(tx) {
@@ -207,7 +154,7 @@ func (st *cutState) applyConfirmedFacts() {
 			if !ok {
 				continue
 			}
-			delta := cashDelta(tx, id, amount)
+			delta := evidence.CashDelta(tx, id, amount)
 			if delta == 0 {
 				continue
 			}
@@ -227,7 +174,7 @@ func (st *cutState) applyConfirmedFacts() {
 // settles. Posted snapshots cover only movements already posted at the cut.
 func coveredByCheckpoint(tx types.Transaction, cp types.Checkpoint, basis types.DisplayBasis) bool {
 	if basis == types.DisplayBasisAvailable {
-		return occurredInstant(&tx) <= cp.ObservedAt
+		return evidence.OccurredInstant(&tx) <= cp.ObservedAt
 	}
 	return !tx.Pending && domain.TransactionInstant(&tx) <= cp.ObservedAt
 }
@@ -242,55 +189,40 @@ func (st *cutState) superseded(tx types.Transaction) bool {
 	return winner != nil && winner.ID != tx.ID
 }
 
-// deriveBaselines starts from each selected account's recorded balance.
+// deriveBaselines starts from each selected account's recorded balance and
+// accumulates the published cash figure. A selected account without a balance
+// observation keeps cash unknown and reports the missing baseline.
 func (st *cutState) deriveBaselines() {
 	available := 0.0
+	st.knownAvailable = len(st.selected) > 0
+	if !st.knownAvailable {
+		reason(&st.s.Reasons, ReasonCashAccountsMissing)
+	}
 	for _, a := range st.model.Accounts {
 		if !st.selected[a.ID] {
 			continue
 		}
-		b := types.SafeSpendingBaseline{AccountID: a.ID, AccountName: a.Name, Basis: "missing", Status: "missing", Reasons: []string{}}
 		cp, ok := st.latest[a.ID]
 		if !ok {
-			reason(&b.Reasons, ReasonCashBaselineMissing)
-		} else {
-			b.ObservedAt = &cp.ObservedAt
-			b.PostedBalance = &cp.Balance
-			b.AvailableBalance = cp.AvailableBalance
-			basis := effectiveCashBasis(a, cp)
-			b.Basis = string(basis)
-			b.Status = "available"
-			// The bank snapshot is preserved exactly: an effective available
-			// figure is the starting cash, otherwise the observed posted
-			// total is. Confirmed movements after the checkpoint add on
-			// top; nothing is reconstructed from the posted-versus-
-			// available gap. Pending and posted movements contribute
-			// equally, once per movement.
-			snapshot := cp.Balance
-			if basis == types.DisplayBasisAvailable {
-				snapshot = *cp.AvailableBalance
-			}
-			accountCash := snapshot + st.replayed[a.ID]
-			available += accountCash
-		}
-		for _, r := range b.Reasons {
-			reason(&st.s.Reasons, r)
-		}
-		st.s.Baselines = append(st.s.Baselines, b)
-	}
-	if len(st.selected) == 0 {
-		reason(&st.s.Reasons, ReasonCashAccountsMissing)
-	}
-	st.knownAvailable = len(st.selected) > 0
-	for _, b := range st.s.Baselines {
-		if b.Basis == "missing" {
 			st.knownAvailable = false
+			reason(&st.s.Reasons, ReasonCashBaselineMissing)
+			continue
 		}
+		// The bank snapshot is preserved exactly: an effective available
+		// figure is the starting cash, otherwise the observed posted
+		// total is. Confirmed movements after the checkpoint add on
+		// top; nothing is reconstructed from the posted-versus-
+		// available gap. Pending and posted movements contribute
+		// equally, once per movement.
+		snapshot := cp.Balance
+		if effectiveCashBasis(a, cp) == types.DisplayBasisAvailable {
+			snapshot = *cp.AvailableBalance
+		}
+		available += snapshot + st.replayed[a.ID]
 	}
 	// No exactness gate: a clean snapshot plus replayed movements publishes
 	// cash, while genuinely unknown amount or routing evidence leaves it
-	// unknown rather than inventing a delta. Status follows reasons, so an
-	// unknown movement is uncertain rather than a missing baseline.
+	// unknown rather than inventing a delta.
 	publish := st.knownAvailable
 	for id, bad := range st.invalidated {
 		if bad && st.selected[id] {
@@ -298,35 +230,10 @@ func (st *cutState) deriveBaselines() {
 		}
 	}
 	if publish {
-		st.s.CheckingAvailable = money(available)
+		st.s.CheckingAvailable = evidence.Money(available)
 	}
 }
 
-func (st *cutState) gateStatus() {
-	if len(st.s.Reasons) > 0 {
-		st.s.Status = "uncertain"
-	}
-	if !st.knownAvailable {
-		st.s.Status = "missing"
-	}
+func (st *cutState) sortReasons() {
 	sort.Strings(st.s.Reasons)
-}
-
-func touches(tx types.Transaction, id string) bool {
-	return (tx.SourceAccountID != nil && *tx.SourceAccountID == id) || slices.Contains(tx.Destinations, id)
-}
-
-// cashDelta is used only for a single destination. Multi-destination recorded
-// rows have no stored allocation evidence and are reported as uncertain above.
-func cashDelta(tx types.Transaction, id string, amount float64) float64 {
-	delta := 0.0
-	if tx.SourceAccountID != nil && *tx.SourceAccountID == id {
-		delta -= amount
-	}
-	for _, dest := range tx.Destinations {
-		if dest == id {
-			delta += amount
-		}
-	}
-	return delta
 }

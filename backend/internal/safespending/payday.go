@@ -1,17 +1,12 @@
 package safespending
 
 import (
-	"fmt"
 	"sort"
-	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-// defaultClosingDay is the statement closing day used when a card has no
-// authored closing day. The card editor persists 1..31; 19 is its default.
-const defaultClosingDay = 19
 
 // BuildAtCut forecasts from one factual cut, with independent reset, income
 // and card payoff dates.
@@ -31,15 +26,15 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 	st := cashEvidenceWithCategories(model, settings, factualCut, categories)
 	today := st.s.CashAsOf
 	cycleDay := calendarDay(settings.CycleStartDay, types.DefaultSafeSpendingCycleStartDay)
-	st.s.CycleReset = nextClosingAfter(cycleDay, today)
-	st.s.NextCycleEnd = previousIsoDay(nextClosingAfter(cycleDay, st.s.CycleReset))
+	st.s.CycleReset = cardstatements.NextClosingAfter(cycleDay, today)
+	st.s.NextCycleEnd = previousIsoDay(cardstatements.NextClosingAfter(cycleDay, st.s.CycleReset))
 	st.s.DaysUntilReset = int(domain.MustParseIsoDate(st.s.CycleReset).Sub(domain.MustParseIsoDate(today)).Hours() / 24)
 
 	payoffDay := calendarDay(settings.PaydayDay, types.DefaultSafeSpendingPaydayDay)
-	payoff := nextClosingAfter(payoffDay, previousIsoDay(today))
-	nextPayoff := nextClosingAfter(payoffDay, payoff)
+	payoff := cardstatements.NextClosingAfter(payoffDay, previousIsoDay(today))
+	nextPayoff := cardstatements.NextClosingAfter(payoffDay, payoff)
 	st.s.PayoffDate = payoff
-	st.s.PaymentPeriodStart = nextIsoDay(lastClosingBefore(payoffDay, payoff))
+	st.s.PaymentPeriodStart = nextIsoDay(cardstatements.LastClosingBefore(payoffDay, payoff))
 	incomes, _ := forecastPaydays(st, today, payoff)
 	cycleIncomes, cycleIncomeScheduleKnown := forecastCyclePaydays(st, st.cycleStart, payoff)
 	// Funding boundaries and the forecast horizon keep scheduled occurrences
@@ -75,7 +70,7 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 	firstReserve := buildStatements(st, payoff)
 
 	payoffs := []string{payoff}
-	for date := nextPayoff; date <= horizon; date = nextClosingAfter(payoffDay, date) {
+	for date := nextPayoff; date <= horizon; date = cardstatements.NextClosingAfter(payoffDay, date) {
 		payoffs = append(payoffs, date)
 	}
 	// The following cycle needs its own card liability. Extend only the
@@ -88,7 +83,7 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 	computePaymentProgress(st)
 	// Later bills are timeline inputs, not the upcoming payment ledger.
 	st.s.Bills = st.s.Bills[:sortedBillsThrough(st.s.Bills, payoff)]
-	st.gateStatus()
+	st.sortReasons()
 	return *st.s
 }
 
@@ -105,40 +100,4 @@ func nextIsoDay(date string) string {
 
 func previousIsoDay(date string) string {
 	return domain.FormatIsoDate(domain.MustParseIsoDate(date).AddDate(0, 0, -1))
-}
-
-// closingOnOrBefore returns the occurrence of day in the month containing
-// anchor, clamped to the last day of shorter months.
-func closingOnOrBefore(day int, anchor time.Time) string {
-	last := time.Date(anchor.Year(), anchor.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
-	if day > last {
-		day = last
-	}
-	return fmt.Sprintf("%04d-%02d-%02d", anchor.Year(), int(anchor.Month()), day)
-}
-
-func previousMonth(anchor time.Time) time.Time {
-	return time.Date(anchor.Year(), anchor.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 0)
-}
-
-func nextMonth(anchor time.Time) time.Time {
-	return time.Date(anchor.Year(), anchor.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, 0)
-}
-
-func lastClosingBefore(day int, date string) string {
-	anchor := domain.MustParseIsoDate(date)
-	candidate := closingOnOrBefore(day, anchor)
-	if candidate >= date {
-		candidate = closingOnOrBefore(day, previousMonth(anchor))
-	}
-	return candidate
-}
-
-func nextClosingAfter(day int, date string) string {
-	anchor := domain.MustParseIsoDate(date)
-	candidate := closingOnOrBefore(day, anchor)
-	if candidate <= date {
-		candidate = closingOnOrBefore(day, nextMonth(anchor))
-	}
-	return candidate
 }

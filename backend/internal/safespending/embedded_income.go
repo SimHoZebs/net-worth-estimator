@@ -3,9 +3,15 @@ package safespending
 import (
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/evidence"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
+
+func utcDay(instant int64) string {
+	return domain.FormatIsoDate(time.Unix(instant, 0))
+}
 
 type incomeReceipt struct {
 	transactionID string
@@ -41,7 +47,7 @@ func (r incomeReconciliation) received(accounted []*incomeReceipt) float64 {
 
 func (st *cutState) incomeCycleStart() string {
 	cycleDay := calendarDay(st.settings.CycleStartDay, types.DefaultSafeSpendingCycleStartDay)
-	return lastClosingBefore(cycleDay, nextIsoDay(st.s.CashAsOf))
+	return cardstatements.LastClosingBefore(cycleDay, nextIsoDay(st.s.CashAsOf))
 }
 
 func (st *cutState) selectedCashRoute(tx types.Transaction) bool {
@@ -93,7 +99,7 @@ func EmbeddedIncomeCategoryIDs(model *types.FinancialModel, settings *types.Safe
 	}
 	cycleStart := st.incomeCycleStart()
 	for _, tx := range model.Transactions {
-		if !st.incomeRoute(tx, cycleStart) || !recordedByCut(tx, cut) {
+		if !st.incomeRoute(tx, cycleStart) || !evidence.RecordedByCut(tx, cut) {
 			continue
 		}
 		ids = append(ids, tx.ID)
@@ -110,7 +116,7 @@ func (st *cutState) reconcileIncome() incomeReconciliation {
 		byTransaction: map[string]*incomeReceipt{},
 	}
 	for _, tx := range st.transactions {
-		if !st.selectedCashRoute(tx) || !recordedByCut(tx, st.cut) {
+		if !st.selectedCashRoute(tx) || !evidence.RecordedByCut(tx, st.cut) {
 			continue
 		}
 		if st.superseded(tx) {

@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/evidence"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -22,7 +23,7 @@ func claimState(model *types.FinancialModel, cut int64) claimStateResult {
 	byClaim := map[types.TransactionClaim]*types.Transaction{}
 	for i := range model.Transactions {
 		tx := &model.Transactions[i]
-		if tx.Claim == nil || !recordedByCut(*tx, cut) {
+		if tx.Claim == nil || !evidence.RecordedByCut(*tx, cut) {
 			continue
 		}
 		prior := byClaim[*tx.Claim]
@@ -33,7 +34,7 @@ func claimState(model *types.FinancialModel, cut int64) claimStateResult {
 	settled := map[types.TransactionClaim]bool{}
 	pending := map[types.TransactionClaim]bool{}
 	for claim, tx := range byClaim {
-		if posted(*tx, cut) {
+		if evidence.Posted(*tx, cut) {
 			settled[claim] = true
 		} else if tx.Pending {
 			pending[claim] = true

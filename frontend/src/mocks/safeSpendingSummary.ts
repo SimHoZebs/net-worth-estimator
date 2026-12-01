@@ -6,9 +6,7 @@ export function summaryFixture(
 	return {
 		revision: "synthetic",
 		cashAsOf: "2026-11-17",
-		status: "available",
 		reasons: [],
-		baselines: [],
 		checkingAvailable: null,
 		bills: [],
 		cycleFundingPayday: "2026-11-27",
@@ -28,7 +26,6 @@ export function summaryFixture(
 		paymentPeriodStart: "2026-10-31",
 		paidByPayday: null,
 		unpaidByPayday: null,
-		statements: [],
 		...overrides,
 	};
 }

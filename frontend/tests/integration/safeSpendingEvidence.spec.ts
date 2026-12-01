@@ -518,8 +518,6 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		const response = await api.get(`${FIXTURE_API}/v1/safe-spending-summary`);
 		expect(response.ok(), await response.text()).toBe(true);
 		const summary = await response.json();
-		expect(summary.status).toBe("available");
-		expect(summary.statements.length).toBeGreaterThan(0);
 		expect(summary.reasons ?? []).toEqual([]);
 		expect(summary.checkingAvailable).toBe(1244.43);
 		expect(summary.unpaidByPayday).toBe(0);
@@ -527,12 +525,18 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		expect(summary.fundingRoom).not.toBeNull();
 		expect(summary.incomeFunded).not.toBeNull();
 		expect(summary.forecastCashRoom).not.toBeNull();
-		const closed = summary.statements.find(
-			(statement: { kind: string }) => statement.kind === "closed",
+		const stmtResponse = await api.get(
+			`${FIXTURE_API}/v1/card-statements?accountId=evidence-synced-card`,
 		);
-		expect(closed?.amount).toBe(125);
-		for (const statement of summary.statements) {
-			expect(statement.accountId).toBe("evidence-synced-card");
+		expect(stmtResponse.ok(), await stmtResponse.text()).toBe(true);
+		const { statements } = await stmtResponse.json();
+		expect(statements.length).toBeGreaterThan(0);
+		const closed = statements
+			.map((row: { statement: { kind: string } }) => row.statement)
+			.find((statement: { kind: string }) => statement.kind === "closed");
+		expect(closed?.balance).toBe(125);
+		for (const row of statements) {
+			expect(row.statement.accountId).toBe("evidence-synced-card");
 		}
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
@@ -711,8 +715,10 @@ test("the dated allowance and recorded transactions come from the server", async
 		expect(summary).not.toHaveProperty("expectedPay");
 		expect(summary).not.toHaveProperty("safeToSpend");
 		expect(summary).not.toHaveProperty("statementReserve");
+		expect(summary).not.toHaveProperty("statements");
+		expect(summary).not.toHaveProperty("status");
+		expect(summary).not.toHaveProperty("baselines");
 		expect(Array.isArray(summary.bills)).toBe(true);
-		expect(Array.isArray(summary.statements)).toBe(true);
 		expect(summary.fundingRoom).not.toBeNull();
 		expect(summary.incomeFunded).not.toBeNull();
 		expect(summary.unpaidByPayday).not.toBeNull();
@@ -1010,7 +1016,6 @@ test("no cash balance leaves recorded transactions visible", async ({
 				response,
 				json: {
 					...body,
-					status: "missing",
 					checkingAvailable: null,
 					fundingRoom: null,
 					nextCycleDiscretionary: null,

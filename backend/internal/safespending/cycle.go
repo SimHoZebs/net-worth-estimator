@@ -1,5 +1,7 @@
 package safespending
 
+import "github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
+
 // cycleBudgetScope names the paycheck that funds one spending cycle. The
 // cycle runs from its reset day through the day before the next reset; its
 // card spending closes in that window and is paid at the following configured
@@ -16,12 +18,12 @@ type cycleBudgetScope struct {
 // kept for arithmetic but the scope is not reported as known.
 func cycleScopes(cycleDay, payoffDay int, start, reset string, incomes []paydayForecast, incomeScheduleKnown bool) (cycleBudgetScope, cycleBudgetScope) {
 	end := previousIsoDay(reset)
-	current := cycleBudgetScope{start: start, end: end, payoff: nextClosingAfter(payoffDay, end)}
+	current := cycleBudgetScope{start: start, end: end, payoff: cardstatements.NextClosingAfter(payoffDay, end)}
 	current.payday, current.known = fundingDate(incomes, incomeScheduleKnown, current.payoff)
 
 	followingStart := reset
-	followingEnd := previousIsoDay(nextClosingAfter(cycleDay, followingStart))
-	following := cycleBudgetScope{start: followingStart, end: followingEnd, payoff: nextClosingAfter(payoffDay, followingEnd)}
+	followingEnd := previousIsoDay(cardstatements.NextClosingAfter(cycleDay, followingStart))
+	following := cycleBudgetScope{start: followingStart, end: followingEnd, payoff: cardstatements.NextClosingAfter(payoffDay, followingEnd)}
 	following.payday, following.known = fundingDate(incomes, incomeScheduleKnown, following.payoff)
 	return current, following
 }

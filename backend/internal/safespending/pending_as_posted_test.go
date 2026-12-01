@@ -49,11 +49,6 @@ func TestProductionPendingBeforeCheckpointPublishesAvailableSnapshot(t *testing.
 			t.Fatalf("cash evidence reason %v", s.Reasons)
 		}
 	}
-	if len(s.Baselines) != 1 || s.Baselines[0].Basis != "available" || s.Baselines[0].Status != "available" {
-		t.Fatalf("baseline %+v", s.Baselines)
-	}
-	assertMoney(t, s.Baselines[0].PostedBalance, 345.33)
-	assertMoney(t, s.Baselines[0].AvailableBalance, 4765.88)
 	// No gap inference: the posted-versus-available difference is not consumed.
 	if len(m.Transactions) != 3 || !m.Transactions[0].Pending || !m.Transactions[1].Pending || !m.Transactions[2].Pending {
 		t.Fatalf("stored pending status mutated: %+v", m.Transactions)
@@ -169,9 +164,6 @@ func TestUnknownPendingAmountOrRoutingLeavesCashUnknown(t *testing.T) {
 	s := BuildAtCut(m, settings, occurred+3600)
 	if s.CheckingAvailable != nil || !slices.Contains(s.Reasons, ReasonPostedAmountUnavailable) {
 		t.Fatalf("unknown pending amount invented a delta: %+v", s)
-	}
-	if s.Baselines[0].Status != "available" || len(s.Baselines[0].Reasons) != 0 {
-		t.Fatalf("baseline evidence rewritten: %+v", s.Baselines)
 	}
 
 	unknownRouting := types.Transaction{

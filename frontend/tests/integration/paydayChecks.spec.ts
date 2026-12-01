@@ -35,15 +35,6 @@ const headline = {
 			amount: 175,
 		},
 	],
-	statements: [
-		{
-			accountId: "card",
-			name: "Synthetic card",
-			closingDate: "2026-11-19",
-			kind: "estimated",
-			amount: 2890.56,
-		},
-	],
 };
 
 async function overrideSummary(

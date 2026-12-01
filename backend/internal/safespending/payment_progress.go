@@ -1,6 +1,9 @@
 package safespending
 
-import "github.com/simhozebs/net-worth-estimator/backend/internal/types"
+import (
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
+)
 
 // computePaymentProgress totals the non-card bills in the payment window and
 // compacts the displayed detail in the same pass. A scheduled repayment owned
@@ -12,7 +15,7 @@ func computePaymentProgress(st *cutState) {
 	s := st.s
 	paid, unpaid := 0.0, 0.0
 	paidKnown, unpaidKnown := true, true
-	tracked := trackedCards(effectiveCards(st.model, st.settings))
+	tracked := cardstatements.TrackedCards(cardstatements.Cards(st.model, st.settings))
 	cardRepayment := make(map[string]bool, len(st.model.Schedules))
 	for i := range st.model.Schedules {
 		rule := &st.model.Schedules[i]

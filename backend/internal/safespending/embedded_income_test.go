@@ -180,11 +180,6 @@ func TestEmbeddedIncomeSettlementAppliesAndDeductsOnce(t *testing.T) {
 				assertMoney(t, summary.IncomeFunded, 1612.89)
 				assertMoney(t, summary.FundingRoom, 1958.22)
 				assertMoney(t, summary.NextCycleCarryover, 1958.22)
-				if len(summary.Baselines) != 1 {
-					t.Fatalf("baselines = %+v", summary.Baselines)
-				}
-				assertMoney(t, summary.Baselines[0].PostedBalance, 345.33)
-				assertMoney(t, summary.Baselines[0].AvailableBalance, 7768.96)
 			})
 		}
 	}
@@ -200,11 +195,6 @@ func TestStaleCheckpointSettlementKeepsReplayAndCorrectsAvailableOnce(t *testing
 
 	assertMoney(t, ptr(state.balances["checking"]), 7768.96)
 	assertMoney(t, state.s.CheckingAvailable, 7768.96)
-	if len(state.s.Baselines) != 1 {
-		t.Fatalf("baselines = %+v", state.s.Baselines)
-	}
-	assertMoney(t, state.s.Baselines[0].PostedBalance, 345.33)
-	assertMoney(t, state.s.Baselines[0].AvailableBalance, 7768.96)
 }
 
 func TestEmbeddedIncomeSettlementWinnerSupersedesPendingDuplicate(t *testing.T) {
@@ -243,8 +233,6 @@ func TestEmbeddedIncomeDoesNotUsePostedVersusAvailableGap(t *testing.T) {
 	assertMoney(t, summary.CheckingAvailable, 7768.95)
 	assertMoney(t, summary.IncomeFunded, 1612.89)
 	assertMoney(t, summary.FundingRoom, 1958.21)
-	assertMoney(t, summary.Baselines[0].PostedBalance, 345.33)
-	assertMoney(t, summary.Baselines[0].AvailableBalance, 7768.95)
 }
 
 func TestEmbeddedIncomeIgnoresAnotherAccountsBalanceGap(t *testing.T) {

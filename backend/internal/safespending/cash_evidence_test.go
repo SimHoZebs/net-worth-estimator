@@ -37,7 +37,7 @@ func TestCashAtStartNeverUsesFutureBaselineAndDoesNotReconstructEarlierBills(t *
 	earlier.EndDate = ptr(types.IsoDate("2026-09-29"))
 	m.Schedules = []types.Schedule{earlier}
 	s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-10-19"))
-	if s.Status != "missing" || s.CheckingAvailable != nil || len(s.Bills) != 0 || s.Baselines[0].ObservedAt != nil {
+	if statusOf(s) != "missing" || s.CheckingAvailable != nil || len(s.Bills) != 0 {
 		t.Fatalf("historical %+v", s)
 	}
 	m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "checking", Balance: 800, AvailableBalance: ptr(800.0), ObservedAt: stamp("2026-10-18T20:00:00Z")})
@@ -54,7 +54,7 @@ func TestMissingAvailableBalanceFallsBackToPostedBalance(t *testing.T) {
 	m := baseModel()
 	m.Checkpoints[0].AvailableBalance = nil
 	s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-	if s.Status != "available" || s.Baselines[0].Basis != "posted" {
+	if statusOf(s) != "available" {
 		t.Fatalf("summary %+v", s)
 	}
 	if slices.Contains(s.Reasons, "available-balance-missing") {
@@ -80,12 +80,12 @@ func TestMissingAvailableBalanceFallsBackToPostedBalance(t *testing.T) {
 	dynamic.Amount = types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "balance * .1"}, Inputs: map[string]types.AmountInputBinding{"balance": {Source: "provider", Provider: "account-balance", Arguments: map[string]any{"id": "checking"}}}}
 	unresolved.Transactions = []types.Transaction{dynamic}
 	s = BuildAtCut(unresolved, withPayday(unresolved, nil), domain.DayCloseUnix("2026-11-15"))
-	if s.Status != "uncertain" || s.CheckingAvailable != nil {
+	if statusOf(s) != "uncertain" || s.CheckingAvailable != nil {
 		t.Fatalf("unresolved %+v", s)
 	}
 	m.Checkpoints = nil
 	s = BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-	if s.Status != "missing" || s.CheckingAvailable != nil {
+	if statusOf(s) != "missing" || s.CheckingAvailable != nil {
 		t.Fatalf("missing %+v", s)
 	}
 }
@@ -100,7 +100,7 @@ func TestPendingAfterBaselineCountsOnceLikeSettledHold(t *testing.T) {
 		// Pending and posted movements are equivalent once per movement: a
 		// movement occurring after the checkpoint replays onto cash. No
 		// exactness gate or coverage inference applies.
-		if s.Status != "available" {
+		if statusOf(s) != "available" {
 			t.Fatalf("pending %v %+v", pending, s)
 		}
 		// 1244.43 available minus the 100 movement after the checkpoint.
@@ -115,7 +115,7 @@ func TestOldMultiDestinationFactDoesNotPoisonObservedCash(t *testing.T) {
 	tx.Destinations = []string{"one", "two"}
 	m.Transactions = []types.Transaction{tx}
 	s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-	if s.Status != "available" || slices.Contains(s.Reasons, ReasonPostedRoutingUnknown) {
+	if statusOf(s) != "available" || slices.Contains(s.Reasons, ReasonPostedRoutingUnknown) {
 		t.Fatalf("old routing %+v", s)
 	}
 	assertMoney(t, s.CheckingAvailable, 1244.43)
@@ -220,9 +220,6 @@ func TestExplicitFactualCutExcludesPreauthoredFutureTodayObservationsAndMovement
 	// 13:00 and the movement at 14:00 are after this cut.
 	assertMoney(t, s.CheckingAvailable, 220)
 	assertMoney(t, s.UnpaidByPayday, 0)
-	if len(s.Baselines) != 1 || *s.Baselines[0].ObservedAt != stamp("2026-11-15T09:00:00Z") {
-		t.Fatalf("future authored fact leaked %+v", s)
-	}
 }
 
 func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *testing.T) {
@@ -247,7 +244,7 @@ func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *test
 			m.Transactions = []types.Transaction{unknown, laterKnown}
 			s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
 			assertMoney(t, s.CheckingAvailable, 1244.43)
-			if s.Status != "uncertain" || s.UnpaidByPayday != nil || !slices.Contains(s.Reasons, ReasonObligationAmountUnavailable) || len(s.Bills) != 2 {
+			if statusOf(s) != "uncertain" || s.UnpaidByPayday != nil || !slices.Contains(s.Reasons, ReasonObligationAmountUnavailable) || len(s.Bills) != 2 {
 				t.Fatalf("stale provider evidence presented as known %+v", s)
 			}
 			for _, row := range s.Bills {
@@ -262,7 +259,7 @@ func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *test
 			s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{TransactionIDs: []string{"independent"}}), domain.DayCloseUnix("2026-11-15"))
 			assertMoney(t, s.CheckingAvailable, 1244.43)
 			assertMoney(t, s.UnpaidByPayday, 30)
-			if s.Status != "available" {
+			if statusOf(s) != "available" {
 				t.Fatalf("unrelated bill globally poisoned %+v", s)
 			}
 			// A later observation covers both prior movements and restores the
@@ -271,7 +268,7 @@ func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *test
 			s = BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
 			assertMoney(t, s.CheckingAvailable, 1244.43)
 			assertMoney(t, s.UnpaidByPayday, 80)
-			if s.Status != "available" {
+			if statusOf(s) != "available" {
 				t.Fatalf("later observation did not restore dependency %+v", s)
 			}
 		})
@@ -302,7 +299,7 @@ func TestUnknownNewerClaimInvalidatesLatestAmountEvenWhenBalanceObservationCover
 			}
 			s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
 			assertMoney(t, s.CheckingAvailable, 1244.43)
-			if s.Status != "uncertain" || s.UnpaidByPayday != nil || len(s.Bills) != 1 || s.Bills[0].Amount != nil || !slices.Contains(s.Reasons, ReasonObligationAmountUnavailable) {
+			if statusOf(s) != "uncertain" || s.UnpaidByPayday != nil || len(s.Bills) != 1 || s.Bills[0].Amount != nil || !slices.Contains(s.Reasons, ReasonObligationAmountUnavailable) {
 				t.Fatalf("stale October amount survived unknown November claim %+v", s)
 			}
 			// A later independently known claim restores latest amount evidence;
@@ -314,7 +311,7 @@ func TestUnknownNewerClaimInvalidatesLatestAmountEvenWhenBalanceObservationCover
 			s = BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
 			assertMoney(t, s.CheckingAvailable, 1244.43)
 			assertMoney(t, s.UnpaidByPayday, 150)
-			if s.Status != "available" {
+			if statusOf(s) != "available" {
 				t.Fatalf("known later claim failed to restore latest amount %+v", s)
 			}
 		})
@@ -326,18 +323,9 @@ func TestCashCheckpointFollowsEffectiveDisplayBasis(t *testing.T) {
 		m := baseModel()
 		m.Accounts[0].DisplayBasis = types.DisplayBasisPosted
 		s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-		if s.Status != "available" || len(s.Reasons) != 0 {
-			t.Fatalf("posted preference status %q reasons %v", s.Status, s.Reasons)
+		if statusOf(s) != "available" || len(s.Reasons) != 0 {
+			t.Fatalf("posted preference status %q reasons %v", statusOf(s), s.Reasons)
 		}
-		if len(s.Baselines) != 1 {
-			t.Fatalf("baselines %+v", s.Baselines)
-		}
-		b := s.Baselines[0]
-		if b.Basis != "posted" || b.Status != "available" {
-			t.Fatalf("posted preference basis %+v", b)
-		}
-		assertMoney(t, b.PostedBalance, 1608.05)
-		assertMoney(t, b.AvailableBalance, 1244.43)
 		assertMoney(t, s.CheckingAvailable, 1608.05)
 		assertMoney(t, s.UnpaidByPayday, 0)
 
@@ -350,8 +338,6 @@ func TestCashCheckpointFollowsEffectiveDisplayBasis(t *testing.T) {
 		m.Transactions = []types.Transaction{income}
 		s = BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
 		assertMoney(t, s.CheckingAvailable, 1708.05)
-		assertMoney(t, s.Baselines[0].PostedBalance, 1608.05)
-		assertMoney(t, s.Baselines[0].AvailableBalance, 1244.43)
 	})
 
 	t.Run("available preference and configured default", func(t *testing.T) {
@@ -359,10 +345,6 @@ func TestCashCheckpointFollowsEffectiveDisplayBasis(t *testing.T) {
 			m := baseModel()
 			m.Accounts[0].DisplayBasis = basis
 			s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-			if s.Baselines[0].Basis != "available" {
-				t.Fatalf("basis %q produced %+v", basis, s.Baselines)
-			}
-			assertMoney(t, s.Baselines[0].AvailableBalance, 1244.43)
 			assertMoney(t, s.CheckingAvailable, 1244.43)
 		}
 	})
@@ -371,9 +353,6 @@ func TestCashCheckpointFollowsEffectiveDisplayBasis(t *testing.T) {
 		m := baseModel()
 		m.Checkpoints[0].AvailableBalance = nil
 		s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-		if s.Baselines[0].Basis != "posted" || s.Baselines[0].AvailableBalance != nil {
-			t.Fatalf("posted fallback basis %+v", s.Baselines)
-		}
 		assertMoney(t, s.CheckingAvailable, 1608.05)
 	})
 
@@ -389,16 +368,6 @@ func TestCashCheckpointFollowsEffectiveDisplayBasis(t *testing.T) {
 			}
 			settings := &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking", "savings"}}
 			s := BuildAtCut(m, withPayday(m, settings), domain.DayCloseUnix("2026-11-15"))
-			if len(s.Baselines) != 2 {
-				t.Fatalf("baselines %+v", s.Baselines)
-			}
-			want := map[string]string{"checking": "available", "savings": "available"}
-			want[posted] = "posted"
-			for _, b := range s.Baselines {
-				if b.Basis != want[b.AccountID] {
-					t.Fatalf("%s basis = %q want %q", b.AccountID, b.Basis, want[b.AccountID])
-				}
-			}
 			wantCash := 1244.43 + 480.0
 			if posted == "checking" {
 				wantCash = 1608.05 + 480.0
@@ -429,8 +398,8 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 			m.Transactions = []types.Transaction{hold}
 
 			s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-			if s.Status != "available" || len(s.Reasons) != 0 {
-				t.Fatalf("priced hold status %q reasons %v", s.Status, s.Reasons)
+			if statusOf(s) != "available" || len(s.Reasons) != 0 {
+				t.Fatalf("priced hold status %q reasons %v", statusOf(s), s.Reasons)
 			}
 			// 1608.05 posted snapshot minus the 40 pending hold applied once.
 			assertMoney(t, s.CheckingAvailable, 1568.05)
@@ -438,17 +407,6 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 			// covered hold leaves 60 uncovered in the dated cash timeline.
 			assertMoney(t, s.UnpaidByPayday, 100)
 			assertMoney(t, s.Bills[0].UncoveredHold, 60)
-			if len(s.Baselines) != 1 || s.Baselines[0].Basis != "posted" || s.Baselines[0].Status != "available" {
-				t.Fatalf("posted hold baseline %+v", s.Baselines)
-			}
-			if s.Baselines[0].AvailableBalance == nil {
-				if tc.available != nil {
-					t.Fatal("reported available evidence was dropped")
-				}
-			} else {
-				assertMoney(t, s.Baselines[0].AvailableBalance, *tc.available)
-			}
-			assertMoney(t, s.Baselines[0].PostedBalance, 1608.05)
 			if len(s.Bills) != 1 || s.Bills[0].Status != "pending" {
 				t.Fatalf("hold bill %+v", s.Bills)
 			}
@@ -471,20 +429,14 @@ func TestCashBasisHistoricalCutUsesOnlyEarlierEvidence(t *testing.T) {
 	cut := stamp("2026-11-15T12:00:00Z")
 	s := BuildAtCut(m, withPayday(m, nil), cut)
 	assertMoney(t, s.CheckingAvailable, 1608.05)
-	if len(s.Baselines) != 1 || *s.Baselines[0].ObservedAt != stamp("2026-11-14T20:00:00Z") || s.Baselines[0].Basis != "posted" {
-		t.Fatalf("later checkpoint used at historical cut %+v", s.Baselines)
-	}
 }
 
 func TestCashBasisWithoutBaselineAtHistoricalCutStaysUnknown(t *testing.T) {
 	m := baseModel()
 	m.Accounts[0].DisplayBasis = types.DisplayBasisPosted
 	s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-13"))
-	if s.Status != "missing" || s.CheckingAvailable != nil {
+	if statusOf(s) != "missing" || s.CheckingAvailable != nil {
 		t.Fatalf("missing historical baseline %+v", s)
-	}
-	if len(s.Baselines) != 1 || s.Baselines[0].Basis != "missing" || s.Baselines[0].Status != "missing" || s.Baselines[0].AvailableBalance != nil {
-		t.Fatalf("missing historical evidence %+v", s)
 	}
 }
 
@@ -536,7 +488,7 @@ func TestCheckingFallbackLiteralThenEnabledThenAnyCash(t *testing.T) {
 	m.Accounts = nil
 	selected := effectiveAccounts(m, &types.SafeSpendingSettings{}, nil)
 	s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-	if len(selected) != 0 || s.CheckingAvailable != nil || s.Status != "missing" {
+	if len(selected) != 0 || s.CheckingAvailable != nil || statusOf(s) != "missing" {
 		t.Fatalf("no cash %+v", s)
 	}
 }

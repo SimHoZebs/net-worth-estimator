@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -29,7 +30,8 @@ func (s *handler) derivedStatements(accountID string) ([]types.DerivedStatement,
 	if err != nil {
 		return nil, err
 	}
-	statements := safespending.DeriveStatements(model, settings, time.Now().Unix())
+	cut := time.Now().Unix()
+	statements := cardstatements.DeriveStatements(model, settings, safespending.StatementEvidence(model, settings, cut))
 	if accountID == "" {
 		return statements, nil
 	}
@@ -58,7 +60,8 @@ func (s *handler) statementContext(id string) (*types.FinancialModel, types.Deri
 	if err != nil {
 		return nil, types.DerivedStatement{}, modelstate.WriteError(err)
 	}
-	for _, statement := range safespending.DeriveStatements(model, settings, time.Now().Unix()) {
+	cut := time.Now().Unix()
+	for _, statement := range cardstatements.DeriveStatements(model, settings, safespending.StatementEvidence(model, settings, cut)) {
 		if statement.AccountID == accountID && statement.ClosingDate == closingDate {
 			return model, statement, nil
 		}

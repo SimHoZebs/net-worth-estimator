@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/evidence"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -57,18 +57,6 @@ func (a *amounts) resolve(o domain.DatedTransactionOccurrence, date string) (flo
 	return domain.ComputeRequestedAmount(o, date, a.latest, a.dates, a.years, a.balances, a.terms, nil)
 }
 
-func transactionDay(tx types.Transaction) string {
-	return utcDay(domain.TransactionInstant(&tx))
-}
-
-func postingDay(tx types.Transaction) string {
-	return utcDay(max(domain.TransactionInstant(&tx), tx.PostedTime))
-}
-
-func utcDay(instant int64) string {
-	return domain.FormatIsoDate(time.Unix(instant, 0))
-}
-
 // Recorded facts cannot borrow a later balance observation to recalculate an
 // earlier amount. Static inputs and prior known recorded amounts are evidence;
 // account-dependent providers remain available only for conditional bills.
@@ -85,7 +73,7 @@ func (a *amounts) resolveFact(tx types.Transaction) (float64, error) {
 			return 0, fmt.Errorf("recorded amount dependency is unknown")
 		}
 	}
-	return a.resolve(domain.DatedTransactionOccurrence{Transaction: &tx}, transactionDay(tx))
+	return a.resolve(domain.DatedTransactionOccurrence{Transaction: &tx}, evidence.TransactionDay(tx))
 }
 
 // A newer unknown fact supersedes earlier amount evidence even when a balance
@@ -113,7 +101,7 @@ func (a *amounts) recordID(id, date string, value float64) {
 }
 
 func (a *amounts) record(tx types.Transaction, value float64) {
-	date := transactionDay(tx)
+	date := evidence.TransactionDay(tx)
 	a.recordID(tx.ID, date, value)
 	if tx.Claim != nil {
 		a.recordID(tx.Claim.ScheduleID, date, value)
@@ -134,7 +122,7 @@ func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel,
 		if tx.Pending {
 			continue
 		}
-		day := postingDay(*tx)
+		day := evidence.PostingDay(*tx)
 		if day >= s.PaymentPeriodStart && day <= s.PayoffDate && claim.OccurrenceDate < s.PaymentPeriodStart {
 			barred[claim] = true
 		}
@@ -186,7 +174,7 @@ func billEvidence(o domain.DatedTransactionOccurrence, date string, claim *types
 		row.TransactionID = &claim.ID
 		if !claim.Pending {
 			row.Status = "paid"
-			actual := postingDay(*claim)
+			actual := evidence.PostingDay(*claim)
 			row.ActualDate = &actual
 			if amount, ok := ctx.latest[claim.ID]; ok {
 				row.Amount = money(amount)

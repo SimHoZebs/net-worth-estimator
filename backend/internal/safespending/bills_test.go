@@ -15,16 +15,13 @@ func TestProductionArithmeticUsesCashObservationAndRequestedBills(t *testing.T) 
 	m.Schedules = []types.Schedule{bill("sofi", "2026-11-15", 711.12), bill("utilities", "2026-11-15", 98.92), bill("car", "2026-11-16", 400), bill("insurance", "2026-11-16", 159.89), bill("sallie", "2026-11-19", 91.08)}
 	m.Schedules = append(m.Schedules, types.Schedule{ID: "salary", Name: "salary", Destinations: []string{"checking"}, Amount: fixed(7458.34), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}, StartDate: "2026-11-30", Enabled: true})
 	s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-	if s.Status != "available" || len(s.Bills) != 5 || len(s.Baselines) != 1 {
+	if statusOf(s) != "available" || len(s.Bills) != 5 {
 		t.Fatalf("summary %+v", s)
 	}
 	assertMoney(t, s.CheckingAvailable, 1244.43)
 	// 711.12 + 98.92 + 400 + 159.89 + 91.08 across the five due bills.
 	assertMoney(t, s.UnpaidByPayday, 1461.01)
 	assertMoney(t, s.PaidByPayday, 0)
-	if *s.Baselines[0].ObservedAt != stamp("2026-11-14T20:00:00Z") {
-		t.Fatal("global latest checkpoint selected")
-	}
 }
 
 func TestExactClaimReplacesOccurrenceForPostedAndRealPending(t *testing.T) {
@@ -59,7 +56,7 @@ func TestExactClaimReplacesOccurrenceForPostedAndRealPending(t *testing.T) {
 				assertMoney(t, s.PaidByPayday, 600)
 			}
 			assertMoney(t, s.CheckingAvailable, 1244.43)
-			if s.Status != "available" {
+			if statusOf(s) != "available" {
 				t.Fatalf("real pending hold changed the gate %+v", s)
 			}
 		})
@@ -128,7 +125,7 @@ func TestDisabledPendingRemainsEvidenceAndClaimsWithoutMutatingSnapshot(t *testi
 				// dated after the checkpoint replays onto the bank snapshot;
 				// one at or before it is already covered. No exactness gate.
 				afterObservation := at > "2026-11-14T20:00:00Z"
-				if len(s.Bills) != 1 || s.Status != "available" {
+				if len(s.Bills) != 1 || statusOf(s) != "available" {
 					t.Fatalf("summary %+v", s)
 				}
 				checking := 1244.43
@@ -252,7 +249,7 @@ func TestBillWindowOmitsEarlierSchedulesAndSameDayObservationStaysExpected(t *te
 					m.Checkpoints[0].ObservedAt = stamp("2026-11-15T08:00:00Z")
 					s = BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
 					assertMoney(t, s.CheckingAvailable, 1244.43)
-					if s.Status != "available" || len(s.Reasons) != 0 || s.Bills[0].Status != "unpaid" {
+					if statusOf(s) != "available" || len(s.Reasons) != 0 || s.Bills[0].Status != "unpaid" {
 						t.Fatalf("same-day observation changed an expected bill %+v", s)
 					}
 					assertMoney(t, s.UnpaidByPayday, 100)
@@ -348,22 +345,21 @@ func TestPendingOutsideBillWindowRespectsObservationCut(t *testing.T) {
 		}
 		m.Transactions = []types.Transaction{tx}
 		s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-		if len(s.Bills) != 0 || len(s.Baselines) != 1 {
+		if len(s.Bills) != 0 {
 			t.Fatalf("outside hold became bill %+v", s)
 		}
 		assertMoney(t, s.UnpaidByPayday, 0)
-		assertMoney(t, s.Baselines[0].AvailableBalance, 1244.43)
 		if claimedOutside {
 			// The pending movement occurred after the checkpoint, so it
 			// replays once like a posted one; its claim on an earlier
 			// occurrence keeps it out of the bill window.
-			if s.Status != "available" || len(s.Baselines[0].Reasons) != 0 {
+			if statusOf(s) != "available" {
 				t.Fatalf("post-observation pending not treated as posted %+v", s)
 			}
 			// 1244.43 minus the 363.62 hold that occurred after the checkpoint.
 			assertMoney(t, s.CheckingAvailable, 880.81)
 		} else {
-			if s.Status != "available" || len(s.Baselines[0].Reasons) != 0 {
+			if statusOf(s) != "available" {
 				t.Fatalf("old pending row invalidated bank observation %+v", s)
 			}
 			assertMoney(t, s.CheckingAvailable, 1244.43)
@@ -383,7 +379,7 @@ func TestEarlierOutgoingHoldNeedsBankAvailableToKnowCash(t *testing.T) {
 			m.Transactions = []types.Transaction{hold}
 			m.Schedules = []types.Schedule{bill("due-one", "2026-11-15", 711.12), bill("due-two", "2026-11-15", 98.92), bill("future", "2026-11-16", 650.97)}
 			s := BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-			if s.Status != "available" || len(s.Reasons) != 0 || len(s.Bills) != 3 {
+			if statusOf(s) != "available" || len(s.Reasons) != 0 || len(s.Bills) != 3 {
 				t.Fatalf("observed cash invalidated or old hold deducted twice %+v", s)
 			}
 			assertMoney(t, s.CheckingAvailable, 1244.43)
@@ -394,13 +390,9 @@ func TestEarlierOutgoingHoldNeedsBankAvailableToKnowCash(t *testing.T) {
 			// separate pending movement once.
 			m.Checkpoints[0].AvailableBalance = nil
 			s = BuildAtCut(m, withPayday(m, nil), domain.DayCloseUnix("2026-11-15"))
-			if s.Status != "available" || len(s.Reasons) != 0 || len(s.Bills) != 3 {
+			if statusOf(s) != "available" || len(s.Reasons) != 0 || len(s.Bills) != 3 {
 				t.Fatalf("posted-only checkpoint invalidated the numeric cash basis %+v", s)
 			}
-			if len(s.Baselines) != 1 || s.Baselines[0].Basis != "posted" || s.Baselines[0].Status != "available" || s.Baselines[0].AvailableBalance != nil || len(s.Baselines[0].Reasons) != 0 {
-				t.Fatalf("posted evidence %+v", s.Baselines)
-			}
-			assertMoney(t, s.Baselines[0].PostedBalance, 1608.05)
 			assertMoney(t, s.CheckingAvailable, 1244.43)
 			assertMoney(t, s.UnpaidByPayday, 1461.01)
 		})

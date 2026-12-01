@@ -5020,52 +5020,6 @@
 				"required": ["revoked"],
 				"type": "object"
 			},
-			"SafeSpendingBaseline": {
-				"additionalProperties": false,
-				"properties": {
-					"accountId": {
-						"type": "string"
-					},
-					"accountName": {
-						"type": "string"
-					},
-					"availableBalance": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"basis": {
-						"type": "string"
-					},
-					"observedAt": {
-						"format": "int64",
-						"type": ["integer", "null"]
-					},
-					"postedBalance": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"reasons": {
-						"items": {
-							"type": "string"
-						},
-						"type": ["array", "null"]
-					},
-					"status": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"accountId",
-					"accountName",
-					"observedAt",
-					"postedBalance",
-					"availableBalance",
-					"basis",
-					"status",
-					"reasons"
-				],
-				"type": "object"
-			},
 			"SafeSpendingBill": {
 				"additionalProperties": false,
 				"properties": {
@@ -5250,30 +5204,6 @@
 				],
 				"type": "object"
 			},
-			"SafeSpendingStatement": {
-				"additionalProperties": false,
-				"properties": {
-					"accountId": {
-						"type": "string"
-					},
-					"amount": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"closingDate": {
-						"type": "string"
-					},
-					"kind": {
-						"enum": ["closed", "estimated"],
-						"type": "string"
-					},
-					"name": {
-						"type": "string"
-					}
-				},
-				"required": ["accountId", "name", "closingDate", "kind", "amount"],
-				"type": "object"
-			},
 			"SafeSpendingSummary": {
 				"additionalProperties": false,
 				"properties": {
@@ -5285,12 +5215,6 @@
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
-					},
-					"baselines": {
-						"items": {
-							"$ref": "#/components/schemas/SafeSpendingBaseline"
-						},
-						"type": ["array", "null"]
 					},
 					"bills": {
 						"items": {
@@ -5377,15 +5301,6 @@
 						"format": "double",
 						"type": ["number", "null"]
 					},
-					"statements": {
-						"items": {
-							"$ref": "#/components/schemas/SafeSpendingStatement"
-						},
-						"type": ["array", "null"]
-					},
-					"status": {
-						"type": "string"
-					},
 					"unpaidByPayday": {
 						"description": "Non-card cash bills still unpaid through the payoff date; does not depend on statement estimate availability",
 						"format": "double",
@@ -5395,9 +5310,7 @@
 				"required": [
 					"revision",
 					"cashAsOf",
-					"status",
 					"reasons",
-					"baselines",
 					"checkingAvailable",
 					"bills",
 					"cycleFundingPayday",
@@ -5416,8 +5329,7 @@
 					"nextCycleDiscretionary",
 					"paymentPeriodStart",
 					"paidByPayday",
-					"unpaidByPayday",
-					"statements"
+					"unpaidByPayday"
 				],
 				"type": "object"
 			},

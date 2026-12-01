@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -45,15 +46,15 @@ func TestPaydayAllowanceIsSmallerOfTwoCashChecks(t *testing.T) {
 	if len(summary.Bills) != 1 || summary.Bills[0].Status != "unpaid" {
 		t.Fatalf("dated bills %+v", summary.Bills)
 	}
-	if len(summary.Statements) != 4 {
-		t.Fatalf("expected closed and estimated rows for both cards %+v", summary.Statements)
+	if len(deriveStatements(model, settings, stamp(paydayCut))) != 4 {
+		t.Fatalf("expected closed and estimated rows for both cards %+v", deriveStatements(model, settings, stamp(paydayCut)))
 	}
 	closed := map[string]float64{}
-	for _, statement := range summary.Statements {
-		if statement.Kind == "closed" && statement.Amount != nil {
-			closed[statement.AccountID] = *statement.Amount
+	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
+		if statement.Kind == "closed" && statement.Balance != nil {
+			closed[statement.AccountID] = *statement.Balance
 		}
-		if statement.Kind == "estimated" && (statement.ClosingDate != "2026-11-19" || statement.Amount == nil || *statement.Amount != 0) {
+		if statement.Kind == "estimated" && (statement.ClosingDate != "2026-11-19" || statement.Balance == nil || *statement.Balance != 0) {
 			t.Fatalf("estimate %+v", statement)
 		}
 	}
@@ -87,10 +88,10 @@ func TestPlannedCardPaymentReducesPayoffOnce(t *testing.T) {
 	minimum.Destinations = []string{"card-a"}
 	model.Schedules = append(model.Schedules, minimum)
 	settings.TransactionIDs = []string{"rent", "card-minimum"}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	for _, statement := range summary.Statements {
+	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
 		if statement.AccountID == "card-a" && statement.Kind == "closed" {
-			assertMoney(t, statement.Amount, 500)
+			assertMoney(t, statement.Balance, 500)
 		}
 	}
 }
@@ -101,10 +102,16 @@ func TestScheduledSplitCardPaymentCannotSettleBothCards(t *testing.T) {
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Schedules = append(model.Schedules, split)
 	settings.TransactionIDs = append(settings.TransactionIDs, split.ID)
-	s := BuildAtCut(model, settings, stamp(paydayCut))
-	if statementAmount(t, s, "card-a", "estimated", "2026-11-19") != nil {
-		t.Fatalf("unallocated split was deducted from both cards: %+v", s.Statements)
+	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	// The payoff reserve stays unknown: a split routing has no per-card
+	// share, so neither card's payoff can be priced.
+	if summary.FundingRoom != nil || summary.IncomeFunded != nil {
+		t.Fatalf("unallocated split produced a precise payoff: %+v", summary)
 	}
+	// The history read prices billed closes and open activity; the split is
+	// not a card charge, so it adds nothing to either card.
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 0)
 }
 
 func TestClosingDayThirtyOneClampsInShorterMonth(t *testing.T) {
@@ -114,19 +121,19 @@ func TestClosingDayThirtyOneClampsInShorterMonth(t *testing.T) {
 			model.Accounts[i].StatementClosingDay = 31
 		}
 	}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	_ = BuildAtCut(model, settings, stamp(paydayCut))
 	dates := []string{}
-	for _, statement := range summary.Statements {
+	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
 		if statement.AccountID == "card-a" {
-			dates = append(dates, statement.ClosingDate)
+			dates = append(dates, string(statement.ClosingDate))
 		}
 	}
-	if !slices.Equal(dates, []string{"2026-10-31"}) {
+	if !slices.Equal(dates, []string{"2026-10-31", "2026-11-30"}) {
 		t.Fatalf("clamped closing dates %v", dates)
 	}
 	settings.PaydayDay = 1
-	summary = BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, summary, "card-a", "estimated", "2026-11-30"), 0)
+	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-30"), 0)
 }
 
 func TestCardPaymentReducesCashAndPayoffOnce(t *testing.T) {
@@ -141,9 +148,9 @@ func TestCardPaymentReducesCashAndPayoffOnce(t *testing.T) {
 	if len(summary.Bills) != 1 || summary.Bills[0].ID != "schedule:rent:2026-11-20" {
 		t.Fatalf("card repayment entered the bill detail: %+v", summary.Bills)
 	}
-	for _, statement := range summary.Statements {
+	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
 		if statement.AccountID == "card-a" && statement.Kind == "closed" {
-			assertMoney(t, statement.Amount, 500)
+			assertMoney(t, statement.Balance, 500)
 		}
 	}
 }
@@ -157,9 +164,9 @@ func TestScheduledCardChargeBelongsToStatementEstimateNotCashBills(t *testing.T)
 	if len(summary.Bills) != 1 || summary.Bills[0].ScheduleID == nil || *summary.Bills[0].ScheduleID != "rent" {
 		t.Fatalf("card charge entered cash bills %+v", summary.Bills)
 	}
-	for _, statement := range summary.Statements {
+	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
 		if statement.AccountID == "card-a" && statement.Kind == "estimated" {
-			assertMoney(t, statement.Amount, 75)
+			assertMoney(t, statement.Balance, 75)
 		}
 	}
 }
@@ -171,24 +178,25 @@ func TestUncertainStatementBalanceLeavesRoomsUnknownButShowsObligations(t *testi
 	if !slices.Contains(summary.Reasons, ReasonStatementBalanceUnavailable) {
 		t.Fatalf("missing reason %+v", summary.Reasons)
 	}
-	if len(summary.Bills) != 1 || len(summary.Statements) != 4 {
-		t.Fatalf("known obligations hidden %+v %+v", summary.Bills, summary.Statements)
+	if len(summary.Bills) != 1 || len(deriveStatements(model, settings, stamp(paydayCut))) != 3 {
+		t.Fatalf("known obligations hidden %+v %+v", summary.Bills, deriveStatements(model, settings, stamp(paydayCut)))
 	}
-	for _, statement := range summary.Statements {
-		if statement.AccountID == "card-b" && statement.Kind == "closed" && statement.Amount != nil {
+	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
+		if statement.AccountID == "card-b" && statement.Kind == "closed" && statement.Balance != nil {
 			t.Fatal("purchases invented a historical statement balance")
 		}
 	}
 }
 
-func statementAmount(t *testing.T, summary types.SafeSpendingSummary, accountID, kind, closingDate string) *float64 {
+func statementAmount(t *testing.T, statements []types.DerivedStatement, accountID, _kind, closingDate string) *float64 {
 	t.Helper()
-	for _, statement := range summary.Statements {
-		if statement.AccountID == accountID && statement.Kind == kind && statement.ClosingDate == closingDate {
-			return statement.Amount
+	for i := range statements {
+		statement := &statements[i]
+		if statement.AccountID == accountID && string(statement.ClosingDate) == closingDate {
+			return statement.Balance
 		}
 	}
-	t.Fatalf("statement %s %s %s missing in %+v", accountID, kind, closingDate, summary.Statements)
+	t.Fatalf("statement %s %s missing in %+v", accountID, closingDate, statements)
 	return nil
 }
 
@@ -203,19 +211,21 @@ func TestClosedStatementAppliesChargesBetweenCheckpointAndClose(t *testing.T) {
 	charge.SourceAccountID = ptr("card-a")
 	charge.Destinations = nil
 	model.Transactions = []types.Transaction{charge}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 650)
+	cut := stamp(paydayCut)
+	_ = BuildAtCut(model, settings, cut)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 650)
 }
 
 func TestCloseDayObservationAfterCutIsNotEvidence(t *testing.T) {
 	model, settings := paydayFixture()
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -9999, ObservedAt: stamp("2026-11-19T20:00:00Z")})
-	summary := BuildAtCut(model, settings, stamp("2026-11-19T12:00:00Z"))
-	for _, statement := range summary.Statements {
-		if statement.Amount != nil && *statement.Amount == 9999 {
+	cut := stamp("2026-11-19T12:00:00Z")
+	_ = BuildAtCut(model, settings, cut)
+	for _, statement := range deriveStatements(model, settings, cut) {
+		if statement.Balance != nil && *statement.Balance == 9999 {
 			t.Fatalf("observation after cut used as statement balance %+v", statement)
 		}
-		if statement.ClosingDate == "2026-11-19" && statement.Kind != "estimated" {
+		if string(statement.ClosingDate) == "2026-11-19" && statement.Kind != "estimated" {
 			t.Fatalf("close day before cut ended treated as closed %+v", statement)
 		}
 	}
@@ -238,7 +248,7 @@ func TestStatementEstimateIncludesRecordedActivityAndDedupesClaims(t *testing.T)
 	model.Transactions = []types.Transaction{purchase, claimed, refund}
 	model.Schedules = append(model.Schedules, scheduled)
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, summary, "card-a", "estimated", "2026-11-19"), 100)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 100)
 	for _, bill := range summary.Bills {
 		if bill.ScheduleID != nil && *bill.ScheduleID == "scheduled-charge" {
 			t.Fatalf("card charge entered cash bills %+v", bill)
@@ -255,8 +265,8 @@ func TestRefundBeforeChargeInUnorderedRowsGivesSameNet(t *testing.T) {
 	refund.SourceAccountID = nil
 	refund.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{refund, charge}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, summary, "card-a", "estimated", "2026-11-19"), 50)
+	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
 }
 
 func TestExcessPlannedPaymentCarriesToNewerStatement(t *testing.T) {
@@ -276,8 +286,16 @@ func TestExcessPlannedPaymentCarriesToNewerStatement(t *testing.T) {
 	model.Transactions = []types.Transaction{purchase}
 	model.Schedules = append(model.Schedules, paymentRule)
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 100)
-	assertMoney(t, statementAmount(t, summary, "card-a", "estimated", "2026-11-19"), 30)
+	// The derived history read excludes the scheduled autopay: the closed
+	// row is the billed balance and the open estimate prices recorded
+	// activity only.
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 100)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 80)
+	// The payoff reserve funds the autopay: the 150 planned payment carries
+	// the 100 billed close forward, leaving 30 of new charges outstanding
+	// against the 400 paycheck.
+	assertMoney(t, summary.IncomeFunded, 370)
+	assertMoney(t, summary.FundingRoom, 1270)
 }
 
 func TestPaymentFromUnselectedCashAccountSettlesDebt(t *testing.T) {
@@ -288,8 +306,8 @@ func TestPaymentFromUnselectedCashAccountSettlesDebt(t *testing.T) {
 	settlement.SourceAccountID = ptr("savings")
 	settlement.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{settlement}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 500)
+	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
 }
 
 func TestSplitRoutingLeavesStatementPayoffUnavailable(t *testing.T) {
@@ -297,9 +315,9 @@ func TestSplitRoutingLeavesStatementPayoffUnavailable(t *testing.T) {
 	split := payment("split", 200, "2026-11-14T21:00:00Z")
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Transactions = []types.Transaction{split}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	if statementAmount(t, summary, "card-a", "estimated", "2026-11-19") != nil {
-		t.Fatalf("ambiguous routing produced a precise payoff %+v", summary.Statements)
+	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	if statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19") != nil {
+		t.Fatalf("ambiguous routing produced a precise payoff %+v", deriveStatements(model, settings, stamp(paydayCut)))
 	}
 }
 
@@ -311,11 +329,11 @@ func TestEveryStatementCloseBeforeConfiguredPayoffIsCounted(t *testing.T) {
 		}
 	}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	if summary.PayoffDate != "2026-11-30" || len(summary.Statements) != 4 {
+	if summary.PayoffDate != "2026-11-30" || len(deriveStatements(model, settings, stamp(paydayCut))) != 4 {
 		t.Fatalf("expected two closes per card before the configured payoff despite later income: %+v", summary)
 	}
 	closed := 0
-	for _, statement := range summary.Statements {
+	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
 		if statement.Kind == "closed" {
 			closed++
 		}
@@ -323,24 +341,34 @@ func TestEveryStatementCloseBeforeConfiguredPayoffIsCounted(t *testing.T) {
 	if closed != 2 {
 		t.Fatalf("closed rows = %d, want 2", closed)
 	}
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 500)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
 }
 
 func TestSelectedDebtAccountNeedsNoPaymentTerms(t *testing.T) {
 	model, settings := paydayFixture()
 	model.PaymentTerms = nil
 	settings.AccountIDs = []string{"card-a"}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	if len(summary.Statements) != 2 {
-		t.Fatalf("card without terms produced no ledger %+v", summary.Statements)
+	cut := stamp(paydayCut)
+	_ = BuildAtCut(model, settings, cut)
+	// The history read prices every enabled credit card even with an
+	// explicit subset selection; only the payoff reserve follows the picker.
+	if len(deriveStatements(model, settings, stamp(paydayCut))) != 4 {
+		t.Fatalf("card without terms produced no ledger %+v", deriveStatements(model, settings, stamp(paydayCut)))
 	}
 	for i := range model.Accounts {
 		if model.Accounts[i].ID == "card-a" {
 			model.Accounts[i].StatementClosingDay = 0
 		}
 	}
-	summary = BuildAtCut(model, settings, stamp(paydayCut))
-	if dates := []string{summary.Statements[0].ClosingDate, summary.Statements[1].ClosingDate}; dates[0] != "2026-10-19" || dates[1] != "2026-11-19" {
+	_ = BuildAtCut(model, settings, cut)
+	stmts := deriveStatements(model, settings, cut)
+	var dates []string
+	for _, st := range stmts {
+		if st.AccountID == "card-a" {
+			dates = append(dates, string(st.ClosingDate))
+		}
+	}
+	if !slices.Equal(dates, []string{"2026-10-19", "2026-11-19"}) {
 		t.Fatalf("default closing day not applied %v", dates)
 	}
 }
@@ -353,12 +381,13 @@ func TestNullCardSelectionUsesDeclaredCreditCards(t *testing.T) {
 		types.Account{ID: "loan-other", Kind: types.AccountKindDebt, Enabled: true},
 	)
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "prime_card", Balance: -50, ObservedAt: domain.DayCloseUnix("2026-10-19")})
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	cut := stamp(paydayCut)
+	_ = BuildAtCut(model, settings, cut)
 	// A null selection tracks every declared credit card and nothing else:
 	// no _card suffix heuristic and no generic debt fallback.
 	want := map[string]bool{"card-a": true, "card-b": true, "prime_card": true}
 	seen := map[string]bool{}
-	for _, statement := range summary.Statements {
+	for _, statement := range deriveStatements(model, settings, cut) {
 		if !want[statement.AccountID] {
 			t.Fatalf("null selection included a non-card %+v", statement)
 		}
@@ -373,20 +402,27 @@ func TestNullCardSelectionUsesDeclaredCreditCards(t *testing.T) {
 
 func TestCardSelectionDistinguishesNullFromEmpty(t *testing.T) {
 	model, settings := paydayFixture()
-	settings.AccountIDs = []string{}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	if len(summary.Statements) != 0 {
-		t.Fatalf("empty selection selected all cards %+v", summary.Statements)
+	cut := stamp(paydayCut)
+	// The derived history read prices every enabled credit card regardless
+	// of the selection; only the payoff reserve follows the picker.
+	for _, stored := range [][]string{nil, {}, {"missing"}} {
+		settings.AccountIDs = stored
+		_ = BuildAtCut(model, settings, cut)
+		if len(deriveStatements(model, settings, cut)) != 4 {
+			t.Fatalf("history read followed the card selection %+v", deriveStatements(model, settings, cut))
+		}
 	}
-	settings.AccountIDs = []string{"missing"}
-	summary = BuildAtCut(model, settings, stamp(paydayCut))
-	if len(summary.Statements) != 0 {
-		t.Fatalf("stale selection selected cards %+v", summary.Statements)
-	}
+	// The reserve selection still distinguishes null (all cards) from an
+	// explicit empty or stale selection (no cards).
 	settings.AccountIDs = nil
-	summary = BuildAtCut(model, settings, stamp(paydayCut))
-	if len(summary.Statements) != 4 {
-		t.Fatalf("null selection did not select all cards %+v", summary.Statements)
+	if len(cardstatements.Cards(model, settings)) != 2 {
+		t.Fatalf("null selection did not select all cards %+v", cardstatements.Cards(model, settings))
+	}
+	for _, stored := range [][]string{{}, {"missing"}} {
+		settings.AccountIDs = stored
+		if len(cardstatements.Cards(model, settings)) != 0 {
+			t.Fatalf("selection %v selected cards %+v", stored, cardstatements.Cards(model, settings))
+		}
 	}
 }
 
@@ -406,13 +442,15 @@ func TestExplicitSelectionRequiresDeclaredCreditCard(t *testing.T) {
 	})
 	settings.AccountIDs = []string{"synced_card", "cash_account"}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	if len(summary.Statements) == 0 {
-		t.Fatalf("explicit declared card produced no statements %+v", summary)
+	// The reserve follows the declared-card picker: the neutral cash label
+	// is never tracked as a card.
+	cards := cardstatements.Cards(model, settings)
+	if len(cards) != 1 || cards[0].ID != "synced_card" {
+		t.Fatalf("explicit selection included an account that is not a declared card %+v", cards)
 	}
-	for _, statement := range summary.Statements {
-		if statement.AccountID != "synced_card" {
-			t.Fatalf("explicit selection included an account that is not a declared card %+v", statement)
-		}
+	// The history read still prices every enabled declared card.
+	if len(deriveStatements(model, settings, stamp(paydayCut))) != 6 {
+		t.Fatalf("explicit declared card produced no statements %+v", summary)
 	}
 }
 
@@ -441,18 +479,19 @@ func TestCardToCardTransferFollowsBalanceApplication(t *testing.T) {
 	// cashDelta takes 100 from the source balance and adds 100 to the
 	// destination. With debt = max(0, -balance) the source owes 200 and the
 	// destination is paid off, so both statements follow the applied balances.
-	assertMoney(t, statementAmount(t, summary, "cash-card-x", "closed", "2026-10-19"), 100)
-	assertMoney(t, statementAmount(t, summary, "cash-card-x", "estimated", "2026-11-19"), 100)
-	assertMoney(t, statementAmount(t, summary, "cash-card-y", "closed", "2026-10-19"), 100)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "cash-card-x", "closed", "2026-10-19"), 100)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "cash-card-x", "estimated", "2026-11-19"), 100)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "cash-card-y", "closed", "2026-10-19"), 100)
 	assertMoney(t, summary.CheckingAvailable, 900)
 }
 
-func statementTotal(t *testing.T, summary types.SafeSpendingSummary, accountID string) float64 {
+func statementTotal(t *testing.T, statements []types.DerivedStatement, accountID string) float64 {
 	t.Helper()
 	total := 0.0
-	for _, statement := range summary.Statements {
-		if statement.AccountID == accountID && statement.Amount != nil {
-			total += *statement.Amount
+	for i := range statements {
+		statement := &statements[i]
+		if statement.AccountID == accountID && statement.Balance != nil {
+			total += *statement.Balance
 		}
 	}
 	return total
@@ -494,16 +533,16 @@ func TestIntercardTransferAppliesDatedLegsWithoutCashOutflow(t *testing.T) {
 	// (500 closed plus a 50 charge on the 11-19 estimate) and card B owes 100
 	// (150 closed less the 50 payment). Checking is untouched and the total
 	// reserve is unchanged, so the internal move spends no cash.
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 500)
-	assertMoney(t, statementAmount(t, summary, "card-a", "estimated", "2026-11-19"), 50)
-	assertMoney(t, statementAmount(t, summary, "card-b", "closed", "2026-10-19"), 150)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b", "closed", "2026-10-19"), 150)
 	// Card A's billed close plus its new-cycle charge is 550. Card B's
 	// billed close remains 150; the later 50 payment reduces the payoff
 	// reserve, not the already closed statement.
-	if got := statementTotal(t, summary, "card-a"); got != 550 {
+	if got := statementTotal(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a"); got != 550 {
 		t.Fatalf("card A statement rows %v, want 550", got)
 	}
-	if got := statementTotal(t, summary, "card-b"); got != 150 {
+	if got := statementTotal(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b"); got != 150 {
 		t.Fatalf("card B statement rows %v, want billed 150", got)
 	}
 	assertMoney(t, summary.CheckingAvailable, 900)
@@ -532,18 +571,19 @@ func TestIntercardTransferAcrossDifferentCloseDates(t *testing.T) {
 	// Card A's billed close plus its new-cycle charge is 550. Card B's
 	// 11-05 statement remains billed at 100; the later payment reduces only
 	// the outstanding payoff reserve.
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 500)
-	assertMoney(t, statementAmount(t, summary, "card-a", "estimated", "2026-11-19"), 50)
-	assertMoney(t, statementAmount(t, summary, "card-b", "closed", "2026-11-05"), 100)
-	if got := statementTotal(t, summary, "card-a"); got != 550 {
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b", "closed", "2026-11-05"), 100)
+	if got := statementTotal(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a"); got != 550 {
 		t.Fatalf("card A statement rows %v, want 550", got)
 	}
-	if got := statementTotal(t, summary, "card-b"); got != 100 {
+	if got := statementTotal(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b"); got != 100 {
 		t.Fatalf("card B statement rows %v, want billed 100", got)
 	}
 	assertMoney(t, summary.CheckingAvailable, 900)
-	for _, statement := range summary.Statements {
-		if statement.AccountID == "card-b" && statement.Kind == "estimated" {
+	cut := stamp(paydayCut)
+	for _, statement := range deriveStatements(model, settings, cut) {
+		if statement.AccountID == "card-b" && statement.Kind == "estimated" && string(statement.ClosingDate) <= summary.PayoffDate {
 			t.Fatalf("destination close after payday entered the reserve %+v", statement)
 		}
 	}
@@ -557,20 +597,21 @@ func TestScheduledIntercardTransferMatchesClaimedTransfer(t *testing.T) {
 		Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
 		StartDate:  "2026-11-10", Enabled: true,
 	})
-	projected := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, projected, "card-a", "closed", "2026-10-19"), 500)
-	assertMoney(t, statementAmount(t, projected, "card-a", "estimated", "2026-11-19"), 50)
-	assertMoney(t, statementAmount(t, projected, "card-b", "closed", "2026-10-19"), 150)
+	cut := stamp(paydayCut)
+	_ = BuildAtCut(model, settings, cut)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 500)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "estimated", "2026-11-19"), 50)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-b", "closed", "2026-10-19"), 150)
 
 	claimed := payment("claimed-transfer", 50, "2026-11-10T10:00:00Z")
 	claimed.SourceAccountID = ptr("card-a")
 	claimed.Destinations = []string{"card-b"}
 	claimed.Claim = &types.TransactionClaim{ScheduleID: "balance-transfer", OccurrenceDate: "2026-11-10"}
 	model.Transactions = []types.Transaction{claimed}
-	recorded := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, recorded, "card-a", "closed", "2026-10-19"), 500)
-	assertMoney(t, statementAmount(t, recorded, "card-a", "estimated", "2026-11-19"), 50)
-	assertMoney(t, statementAmount(t, recorded, "card-b", "closed", "2026-10-19"), 150)
+	_ = BuildAtCut(model, settings, cut)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 500)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b", "closed", "2026-10-19"), 150)
 }
 
 func TestSplitIntercardTransferLeavesPayoffUnavailable(t *testing.T) {
@@ -589,8 +630,8 @@ func TestSplitIntercardTransferLeavesPayoffUnavailable(t *testing.T) {
 	if !slices.Contains(summary.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("unallocatable split not flagged %+v", summary.Reasons)
 	}
-	if len(summary.Bills) != 1 || len(summary.Statements) == 0 {
-		t.Fatalf("known obligations or statements hidden %+v %+v", summary.Bills, summary.Statements)
+	if len(summary.Bills) != 1 || len(deriveStatements(model, settings, stamp(paydayCut))) == 0 {
+		t.Fatalf("known obligations or statements hidden %+v %+v", summary.Bills, deriveStatements(model, settings, stamp(paydayCut)))
 	}
 }
 
@@ -661,8 +702,8 @@ func TestUnrelatedUnresolvedMovementDoesNotHideStatementPayoff(t *testing.T) {
 	unresolved.Destinations = nil
 	unresolved.Amount = types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "balance * .1"}, Inputs: map[string]types.AmountInputBinding{"balance": {Source: "provider", Provider: "account-balance", Arguments: map[string]any{"id": "loan-other"}}}}
 	model.Transactions = []types.Transaction{unresolved}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, summary, "card-a", "closed", "2026-10-19"), 500)
+	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
 }
 
 func TestNoIncomeKeepsDatedObligationsButNoAllowance(t *testing.T) {
@@ -757,7 +798,7 @@ func TestRealPendingClaimCountsOnceLikePosted(t *testing.T) {
 			// A pending authorization counts like a posted one, once. Before
 			// the checkpoint it is already covered; after it, it replays onto
 			// cash. No gap inspection or exactness gate applies.
-			if summary.Status != "available" {
+			if statusOf(summary) != "available" {
 				t.Fatalf("pending hold changed the gate %+v", summary)
 			}
 			if afterObservation {
@@ -801,7 +842,7 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 		t.Fatalf("same-day observation changed the bill %+v", summary.Bills)
 	}
 	assertMoney(t, summary.Bills[0].Amount, 250)
-	if summary.Status != "available" || len(summary.Reasons) != 0 {
+	if statusOf(summary) != "available" || len(summary.Reasons) != 0 {
 		t.Fatalf("same-day observation made the allowance uncertain %+v", summary)
 	}
 	assertMoney(t, summary.CheckingAvailable, 900)

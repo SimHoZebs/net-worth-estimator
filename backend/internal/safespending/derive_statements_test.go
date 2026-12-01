@@ -3,9 +3,14 @@ package safespending
 import (
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
+
+func deriveStatements(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) []types.DerivedStatement {
+	return cardstatements.DeriveStatements(model, settings, StatementEvidence(model, settings, cut))
+}
 
 func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 	card := types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 31}
@@ -18,7 +23,7 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 		PaymentTerms: []types.PaymentTerms{{AccountID: card.ID, MinimumFixed: 25, DueDay: 20}},
 	}
 	cut := domain.DayCloseUnix("2026-11-20")
-	statements := DeriveStatements(model, nil, cut)
+	statements := deriveStatements(model, nil, cut)
 
 	byClose := map[string]types.DerivedStatement{}
 	for _, statement := range statements {
@@ -61,7 +66,7 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 	}
 	model.Accounts = append(model.Accounts, types.Account{ID: "checking", Kind: types.AccountKindCash, Enabled: true})
 	model.Transactions = []types.Transaction{payment}
-	again := DeriveStatements(model, nil, cut)
+	again := deriveStatements(model, nil, cut)
 	for _, statement := range again {
 		if statement.ClosingDate == "2026-09-30" && (statement.Balance == nil || *statement.Balance != 100.30) {
 			t.Fatalf("billed amount changed after a later payment: %+v", statement)
@@ -72,7 +77,7 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 func TestDeriveStatementsMarksUnknownAndNullDueDate(t *testing.T) {
 	card := types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}
 	model := &types.FinancialModel{Accounts: []types.Account{card}}
-	statements := DeriveStatements(model, nil, domain.DayCloseUnix("2026-11-20"))
+	statements := deriveStatements(model, nil, domain.DayCloseUnix("2026-11-20"))
 	if len(statements) == 0 {
 		t.Fatal("expected at least one enumerated close")
 	}
@@ -91,7 +96,7 @@ func TestDeriveStatementsSkipsNonCardAccounts(t *testing.T) {
 		{ID: "cash", Kind: types.AccountKindCash, Enabled: true},
 		{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
 	}}
-	statements := DeriveStatements(model, nil, domain.DayCloseUnix("2026-11-20"))
+	statements := deriveStatements(model, nil, domain.DayCloseUnix("2026-11-20"))
 	for _, statement := range statements {
 		if statement.AccountID != "card" {
 			t.Fatalf("derived statement for non-card account: %+v", statement)

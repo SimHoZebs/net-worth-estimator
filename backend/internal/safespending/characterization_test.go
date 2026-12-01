@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -239,6 +240,84 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		card("visa", 19, 500).
 		pendingPayment("main", "visa", "2026-11-16", 100))
 
+	// Regression fixtures for the Phase 4 statement-package move. Each
+	// isolates one derivation behavior so an old-vs-new golden comparison
+	// pinpoints it: (a) a pending card charge with an unpriced hold and a
+	// Claim to an enabled schedule, both inside the open statement and
+	// beyond the ledger horizon; (b) an explicit card selection covering a
+	// strict subset of enabled cards with an intercard movement touching the
+	// unselected card; (c) a scheduled card-autopay bill (cash to card) due
+	// inside the open-estimate horizon.
+	{
+		// (a1) Unpriced hold + exact claim, dated inside the open statement.
+		// The claimed schedule occurrence prices the estimate.
+		m := baseModel()
+		m.Accounts = append(m.Accounts, types.Account{ID: "card-a", Name: "Card A", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
+		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: domain.DayCloseUnix("2026-10-19")})
+		sched := bill("charge-schedule", "2026-11-12", 50)
+		sched.SourceAccountID = ptr("card-a")
+		m.Schedules = []types.Schedule{sched}
+		hold := unpriced(pricedPendingCharge("pending-claimed-charge", 35, "2026-11-14T12:00:00Z"))
+		hold.Claim = &types.TransactionClaim{ScheduleID: "charge-schedule", OccurrenceDate: "2026-11-12"}
+		m.Transactions = []types.Transaction{hold}
+		add("regression-pending-claim-in-range", m, nil, nil)
+	}
+	{
+		// (a2) Same shape dated beyond the ledger horizon (card closes on
+		// the 30th, cut on the close day, hold posted that noon): the priced
+		// authorization reserves once as outside-horizon carry.
+		m, _ := paydayFixture()
+		m.Accounts[1].StatementClosingDay = 30
+		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: domain.DayCloseUnix("2026-11-19")})
+		sched := bill("claim-schedule", "2026-11-30", 35)
+		sched.SourceAccountID = ptr("card-a")
+		m.Schedules = append(m.Schedules, sched)
+		hold := unpriced(pricedPendingCharge("pending-claim-beyond", 35, "2026-11-30T12:00:00Z"))
+		hold.Claim = &types.TransactionClaim{ScheduleID: "claim-schedule", OccurrenceDate: "2026-11-30"}
+		m.Transactions = append(m.Transactions, hold)
+		add("regression-pending-claim-beyond-horizon", m, &types.SafeSpendingSettings{
+			AccountIDs:         []string{"card-a", "card-b"},
+			SpendingAccountIDs: []string{"checking"},
+			IncomeScheduleIDs:  []string{"salary"},
+			TransactionIDs:     []string{"rent"},
+		}, nil)
+	}
+	{
+		// (b) Explicit selection of a strict subset of enabled cards with an
+		// intercard movement touching the unselected card.
+		m, _ := paydayFixture()
+		transferAt := stamp("2026-11-10T10:00:00Z")
+		m.Transactions = []types.Transaction{{
+			ID: "transfer", Name: "transfer", SourceAccountID: ptr("card-a"),
+			Destinations: []string{"card-b"}, Amount: fixed(50),
+			TransactionTime: transferAt, PostedTime: transferAt,
+			Enabled: true, Source: "user",
+		}}
+		add("regression-subset-selection-intercard", m, &types.SafeSpendingSettings{
+			AccountIDs:         []string{"card-a"},
+			SpendingAccountIDs: []string{"checking"},
+			IncomeScheduleIDs:  []string{"salary"},
+			TransactionIDs:     []string{"rent"},
+		}, nil)
+	}
+	{
+		// (c) Scheduled card-autopay bill (cash to card) due inside the
+		// open-estimate horizon.
+		m := baseModel()
+		m.Accounts = append(m.Accounts, types.Account{ID: "card-a", Name: "Card A", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
+		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: domain.DayCloseUnix("2026-10-19")})
+		purchase := payment("new-charge", 80, "2026-11-10T10:00:00Z")
+		purchase.SourceAccountID = ptr("card-a")
+		purchase.Destinations = nil
+		m.Transactions = []types.Transaction{purchase}
+		autopay := bill("card-payment", "2026-11-30", 150)
+		autopay.Destinations = []string{"card-a"}
+		m.Schedules = append(m.Schedules, autopay)
+		add("regression-scheduled-card-autopay", m, &types.SafeSpendingSettings{
+			TransactionIDs: []string{"card-payment"},
+		}, nil)
+	}
+
 	return fixtures
 }
 
@@ -251,10 +330,10 @@ func makeFixture(name string, model *types.FinancialModel, settings *types.SafeS
 	}
 	cycleDay := calendarDay(settings.CycleStartDay, types.DefaultSafeSpendingCycleStartDay)
 	payoffDay := calendarDay(settings.PaydayDay, types.DefaultSafeSpendingPaydayDay)
-	closingDay := defaultClosingDay
+	closingDay := cardstatements.DefaultClosingDay
 	for _, a := range model.Accounts {
 		if a.Enabled && a.Kind == types.AccountKindCreditCard {
-			closingDay = accountClosingDay(a)
+			closingDay = cardstatements.ClosingDay(a)
 			break
 		}
 	}
@@ -295,7 +374,7 @@ func buildFixtureGolden(fixture characterizationFixture) fixtureGolden {
 	cuts := []cutGolden{}
 	for _, cut := range cutGrid(fixture.cycleDay, fixture.closingDay, fixture.payoffDay) {
 		summary := BuildAtCutWithTransactionCategories(fixture.model, fixture.settings, cut.cut, fixture.categories)
-		statements := DeriveStatements(fixture.model, fixture.settings, cut.cut)
+		statements := deriveStatements(fixture.model, fixture.settings, cut.cut)
 		if statements == nil {
 			statements = []types.DerivedStatement{}
 		}

@@ -10,13 +10,14 @@ import (
 
 func TestNovemberCashFundingAndNextCycleAreSeparate(t *testing.T) {
 	model, settings := novemberForecastFixture()
-	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
+	cut := domain.DayCloseUnix("2026-11-17")
+	s := BuildAtCut(model, settings, cut)
 	if s.CycleReset != "2026-11-20" || s.NextCycleEnd != "2026-12-19" || s.DaysUntilReset != 3 ||
 		s.CycleStart != "2026-10-20" || s.CycleEnd != "2026-11-19" {
 		t.Fatalf("unexpected global cycle %s → %s, active %s → %s (%d days)", s.CycleReset, s.NextCycleEnd, s.CycleStart, s.CycleEnd, s.DaysUntilReset)
 	}
-	assertMoney(t, statementAmount(t, s, "card-a", "closed", "2026-11-17"), 275.55)
-	assertMoney(t, statementAmount(t, s, "card-b", "estimated", "2026-11-19"), 2615.01)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-11-17"), 275.55)
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-b", "estimated", "2026-11-19"), 2615.01)
 	assertMoney(t, s.NextCycleIncome, 3395)
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycle funding payday = %v, want 2026-11-30", s.CycleFundingPayday)
@@ -169,11 +170,15 @@ func TestStatementClosingOnPayoffAndLatePostingBelongToFollowingPayoff(t *testin
 	charge.TransactionTime = stamp("2026-10-18T12:00:00Z")
 	model.Transactions = []types.Transaction{charge}
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	cut := stamp(paydayCut)
+	s := BuildAtCut(model, settings, cut)
 	assertMoney(t, s.NextCycleCarryover, 1000)
 	assertMoney(t, s.NextCycleIncome, 150)
-	if slices.ContainsFunc(s.Statements, func(row types.SafeSpendingStatement) bool { return row.ClosingDate == s.PayoffDate }) {
-		t.Fatalf("same-day close appeared in upcoming payoff: %+v", s.Statements)
+	stmts := deriveStatements(model, settings, cut)
+	if slices.ContainsFunc(stmts, func(row types.DerivedStatement) bool {
+		return row.Kind == "closed" && string(row.ClosingDate) == s.PayoffDate
+	}) {
+		t.Fatalf("same-day close appeared in upcoming payoff: %+v", stmts)
 	}
 }
 

@@ -49,8 +49,14 @@ func (f cashFlow) checkpoint(opening *float64, through string) (balance, low *fl
 }
 
 func (f cashFlow) net() *float64 {
+	dates := make([]string, 0, len(f))
+	for date := range f {
+		dates = append(dates, date)
+	}
+	sort.Strings(dates)
 	net := 0.0
-	for _, day := range f {
+	for _, date := range dates {
+		day := f[date]
 		if day.incomeUnknown || day.debtUnknown {
 			return nil
 		}

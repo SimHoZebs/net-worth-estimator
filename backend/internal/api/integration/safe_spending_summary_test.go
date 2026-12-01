@@ -172,16 +172,14 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 		wantCash := 1000.0 + float64(i)*100
-		wantBasis := "available"
 		if i == 1 {
 			wantCash += 50 // Bob chose posted while Alice kept available.
-			wantBasis = "posted"
 		}
-		if got.CashAsOf != day || got.Revision != revision || len(got.Baselines) != 1 || got.Baselines[0].AccountName != subject || len(got.Bills) != 1 || got.Bills[0].Name != subject+" bill" || got.Bills[0].Status != "unpaid" {
+		if got.CashAsOf != day || got.Revision != revision || len(got.Bills) != 1 || got.Bills[0].Name != subject+" bill" || got.Bills[0].Status != "unpaid" {
 			t.Fatalf("%s summary %+v", subject, got)
 		}
 		// The pre-payday bill is 20, so cash reflects the account display basis.
-		if got.CheckingAvailable == nil || *got.CheckingAvailable != wantCash || got.Baselines[0].Basis != wantBasis {
+		if got.CheckingAvailable == nil || *got.CheckingAvailable != wantCash {
 			t.Fatalf("%s summary did not follow account display basis: %+v", subject, got)
 		}
 		if got.IncomeFunded == nil || got.SavingsAllowance == nil ||
