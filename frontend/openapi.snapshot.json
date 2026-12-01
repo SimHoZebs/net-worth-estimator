@@ -5226,6 +5226,10 @@
 						"description": "UTC calendar date of the cash evidence cut",
 						"type": "string"
 					},
+					"cashCushion": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
 					"checkingAvailable": {
 						"format": "double",
 						"type": ["number", "null"]
@@ -5322,6 +5326,7 @@
 					"nextCycleEnd",
 					"incomeFunded",
 					"savingsAllowance",
+					"cashCushion",
 					"forecastCashRoom",
 					"fundingRoom",
 					"nextCycleIncome",

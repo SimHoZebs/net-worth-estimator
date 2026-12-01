@@ -16,6 +16,7 @@ type SafeSpendingSummary struct {
 	NextCycleEnd           string             `json:"nextCycleEnd"`
 	IncomeFunded           *float64           `json:"incomeFunded"`
 	SavingsAllowance       *float64           `json:"savingsAllowance"`
+	CashCushion            *float64           `json:"cashCushion"`
 	ForecastCashRoom       *float64           `json:"forecastCashRoom" doc:"Lowest projected cash balance; signed"`
 	FundingRoom            *float64           `json:"fundingRoom"`
 	NextCycleIncome        *float64           `json:"nextCycleIncome"`

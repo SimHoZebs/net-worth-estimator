@@ -142,7 +142,10 @@ amounts describe that cycle:
 - **With cash cushion** adds existing cash after deficits left by earlier
   commitments. The cash cushion contribution is floored at zero after those
   adjustments, so with cash cushion is never less than without cash cushion;
-  real shortages still appear in the separate dated cash timing check. A
+  real shortages still appear in the separate dated cash timing check. The
+  summary reports that floored contribution as `cashCushion`, null exactly
+  when the combined room is unknown, and the funding bar reads it directly
+  instead of recomputing the difference. A
   posted paycheck linked to a selected income schedule still
   appears in checking. Deposits linked to earlier paychecks in the active
   cycle or to either displayed funding payday do not increase the cushion.

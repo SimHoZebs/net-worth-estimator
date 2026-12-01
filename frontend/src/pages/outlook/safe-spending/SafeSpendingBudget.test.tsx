@@ -16,6 +16,7 @@ const render = (savingsTarget = 500, overrides = {}) =>
 				fundingRoom: 896.44,
 				incomeFunded: 595.52,
 				savingsAllowance: 95.52,
+				cashCushion: 300.92,
 				...overrides,
 			})}
 			savingsTarget={savingsTarget}
@@ -74,6 +75,7 @@ describe("safe spending cycle budget", () => {
 	it("shows an unavailable cushion while known siblings stay visible", () => {
 		const html = render(500, {
 			fundingRoom: null,
+			cashCushion: null,
 			incomeFunded: 595.52,
 			savingsAllowance: 95.52,
 			checkingAvailable: null,
@@ -100,6 +102,7 @@ describe("safe spending cycle budget", () => {
 	it("renders a proven zero as $0.00 and never as a status", () => {
 		const html = render(500, {
 			fundingRoom: 0,
+			cashCushion: 0,
 			incomeFunded: 0,
 			savingsAllowance: 0,
 		});
@@ -117,6 +120,7 @@ describe("safe spending cycle budget", () => {
 	it("labels negative cycle amounts with direction and a positive magnitude", () => {
 		const html = render(500, {
 			fundingRoom: -110,
+			cashCushion: 0,
 			incomeFunded: -110,
 			savingsAllowance: -610,
 			nextCycleDiscretionary: -80,
@@ -223,6 +227,7 @@ describe("safe spending cycle budget", () => {
 
 		const noCushion = render(500, {
 			fundingRoom: 595.52,
+			cashCushion: 0,
 			incomeFunded: 595.52,
 			savingsAllowance: 95.52,
 		});
@@ -232,12 +237,23 @@ describe("safe spending cycle budget", () => {
 	});
 
 	for (const [name, overrides] of [
-		["missing funding room", { fundingRoom: null, checkingAvailable: null }],
+		[
+			"missing funding room",
+			{ fundingRoom: null, cashCushion: null, checkingAvailable: null },
+		],
 		[
 			"shortfall",
-			{ fundingRoom: -110, incomeFunded: -110, savingsAllowance: -610 },
+			{
+				fundingRoom: -110,
+				cashCushion: 0,
+				incomeFunded: -110,
+				savingsAllowance: -610,
+			},
 		],
-		["negative cash cushion", { fundingRoom: 500, incomeFunded: 595.52 }],
+		[
+			"negative cash cushion",
+			{ fundingRoom: 500, cashCushion: 0, incomeFunded: 595.52 },
+		],
 		["inconsistent totals", { savingsAllowance: 100 }],
 	] as const) {
 		it(`falls back to the signed amount rows for ${name}`, () => {

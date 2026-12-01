@@ -28,8 +28,10 @@ const toCents = (value: number | null | undefined): number | null =>
 		: null;
 
 /**
- * fundingRoom = savingsAllowance + savingsTarget + (fundingRoom − incomeFunded)
- * and incomeFunded = savingsAllowance + savingsTarget. A graph is only honest
+ * fundingRoom = savingsAllowance + savingsTarget + cashCushion
+ * and incomeFunded = savingsAllowance + savingsTarget. The cushion is
+ * server-owned: the backend floors it at zero before adding income, so the
+ * graph reads it instead of subtracting. A graph is only honest
  * when every part is known, nonnegative and additive, so anything else falls
  * back to the signed amount rows.
  */
@@ -38,22 +40,31 @@ export function buildCycleBudgetGraph({
 	incomeFunded,
 	savingsAllowance,
 	savingsTarget,
+	cashCushion,
 }: {
 	fundingRoom: number | null | undefined;
 	incomeFunded: number | null | undefined;
 	savingsAllowance: number | null | undefined;
 	savingsTarget: number | null | undefined;
+	cashCushion: number | null | undefined;
 }): CycleBudgetGraph | null {
 	const room = toCents(fundingRoom);
 	const income = toCents(incomeFunded);
 	const allowance = toCents(savingsAllowance);
 	const target = toCents(savingsTarget);
-	if (room == null || income == null || allowance == null || target == null) {
+	const cushion = toCents(cashCushion);
+	if (
+		room == null ||
+		income == null ||
+		allowance == null ||
+		target == null ||
+		cushion == null
+	) {
 		return null;
 	}
-	if (room <= 0 || income < 0 || allowance < 0 || target < 0) return null;
-	const cushion = room - income;
-	if (cushion < 0 || allowance + target !== income) return null;
+	if (room <= 0 || income < 0 || allowance < 0 || target < 0 || cushion < 0)
+		return null;
+	if (room !== income + cushion || allowance + target !== income) return null;
 
 	const segments: CycleBudgetSegment[] = [];
 	if (allowance > 0) {

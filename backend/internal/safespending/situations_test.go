@@ -43,6 +43,22 @@ func hasReason(s types.SafeSpendingSummary, reason string) bool {
 	return false
 }
 
+// assertCashCushion pins the server-owned cushion: null exactly when
+// fundingRoom is null, otherwise fundingRoom − incomeFunded.
+func assertCashCushion(t *testing.T, s types.SafeSpendingSummary) {
+	t.Helper()
+	if s.FundingRoom == nil {
+		if s.CashCushion != nil {
+			t.Fatalf("cashCushion = %.2f with null fundingRoom, want null", *s.CashCushion)
+		}
+		return
+	}
+	if s.IncomeFunded == nil {
+		t.Fatalf("fundingRoom = %.2f with null incomeFunded", *s.FundingRoom)
+	}
+	assertMoney(t, s.CashCushion, *money(*s.FundingRoom - *s.IncomeFunded))
+}
+
 // TestSituationMidCycleBaseline: a plain mid-cycle situation. $1,000 in cash;
 // one $4,000 paycheck scheduled on the 30th into cash; no bills; no cards.
 //
@@ -59,6 +75,7 @@ func TestSituationMidCycleBaseline(t *testing.T) {
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.SavingsAllowance, 4000)
 	assertMoney(t, s.FundingRoom, 5000)
+	assertCashCushion(t, s)
 	assertMoney(t, s.NextCycleIncome, 4000)
 	assertMoney(t, s.NextCycleCarryover, 5000)
 	assertMoney(t, s.NextCycleDiscretionary, 9000)
@@ -81,6 +98,7 @@ func TestSituationPaycheckScheduled(t *testing.T) {
 	assertMoney(t, s.CheckingAvailable, 1000)
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 5000)
+	assertCashCushion(t, s)
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycleFundingPayday %v", s.CycleFundingPayday)
 	}
@@ -103,6 +121,7 @@ func TestSituationPaycheckPending(t *testing.T) {
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.SavingsAllowance, 4000)
 	assertMoney(t, s.FundingRoom, 5000)
+	assertCashCushion(t, s)
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycleFundingPayday %v", s.CycleFundingPayday)
 	}
@@ -123,6 +142,7 @@ func TestSituationPaycheckPostedEarly(t *testing.T) {
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.SavingsAllowance, 4000)
 	assertMoney(t, s.FundingRoom, 5000)
+	assertCashCushion(t, s)
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycleFundingPayday %v", s.CycleFundingPayday)
 	}
@@ -144,6 +164,7 @@ func TestSituationStatementClosed(t *testing.T) {
 	s := sc.build()
 	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 1000)
+	assertCashCushion(t, s)
 	closed := statementOf(stmts, "visa", "closed", "2026-11-19")
 	if closed == nil {
 		t.Fatalf("closed statement missing %+v", stmts)
@@ -161,6 +182,7 @@ func TestSituationStatementStillOpen(t *testing.T) {
 	s := sc.build()
 	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 1000)
+	assertCashCushion(t, s)
 	closed := statementOf(stmts, "visa", "closed", "2026-10-19")
 	if closed == nil {
 		t.Fatalf("closed statement missing %+v", stmts)
@@ -185,6 +207,7 @@ func TestSituationCardPaymentPosted(t *testing.T) {
 	s := sc.build()
 	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 500)
+	assertCashCushion(t, s)
 	closed := statementOf(stmts, "visa", "closed", "2026-10-19")
 	if closed == nil {
 		t.Fatalf("closed statement missing %+v", stmts)
@@ -208,6 +231,7 @@ func TestSituationCardPaymentPending(t *testing.T) {
 	s := sc.build()
 	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 500)
+	assertCashCushion(t, s)
 	closed := statementOf(stmts, "visa", "closed", "2026-10-19")
 	if closed == nil {
 		t.Fatalf("closed statement missing %+v", stmts)
@@ -231,6 +255,7 @@ func TestSituationPartialCardPayment(t *testing.T) {
 	s := sc.build()
 	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 800)
+	assertCashCushion(t, s)
 	closed := statementOf(stmts, "visa", "closed", "2026-10-19")
 	if closed == nil {
 		t.Fatalf("closed statement missing %+v", stmts)
@@ -263,6 +288,7 @@ func TestSituationBillPaid(t *testing.T) {
 	assertMoney(t, s.UnpaidByPayday, 0)
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 4750)
+	assertCashCushion(t, s)
 }
 
 // TestSituationBillPending: rent 2026-11-20 $250 + pending $250 payment
@@ -284,6 +310,7 @@ func TestSituationBillPending(t *testing.T) {
 	assertMoney(t, s.UnpaidByPayday, 250)
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 4750)
+	assertCashCushion(t, s)
 }
 
 // TestSituationBillOverdueInPaymentPeriod: rent dated 2026-11-05 (already due
@@ -307,6 +334,7 @@ func TestSituationBillOverdueInPaymentPeriod(t *testing.T) {
 	assertMoney(t, s.IncomeFunded, 3750)
 	assertMoney(t, s.SavingsAllowance, 3750)
 	assertMoney(t, s.FundingRoom, 4750)
+	assertCashCushion(t, s)
 }
 
 // TestSituationBillUnknownAmount: rent 2026-11-20 with unresolvable amount.
@@ -334,6 +362,7 @@ func TestSituationBillUnknownAmount(t *testing.T) {
 	}
 	assertMoney(t, s.CheckingAvailable, 1000)
 	assertMoney(t, s.IncomeFunded, 4000)
+	assertCashCushion(t, s)
 }
 
 // TestSituationMissingCashBalance: selected cash account with no checkpoint.
@@ -353,6 +382,7 @@ func TestSituationMissingCashBalance(t *testing.T) {
 	}
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.SavingsAllowance, 4000)
+	assertCashCushion(t, s)
 }
 
 // TestSituationNoIncomeConfigured: no income schedule selected and no recorded
@@ -363,6 +393,7 @@ func TestSituationMissingCashBalance(t *testing.T) {
 func TestSituationNoIncomeConfigured(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).build()
 	assertMoney(t, s.CheckingAvailable, 1000)
+	assertCashCushion(t, s)
 	if s.IncomeFunded != nil || s.SavingsAllowance != nil || s.FundingRoom != nil {
 		t.Fatalf("income invented without a schedule %+v", s)
 	}
@@ -391,6 +422,7 @@ func TestSituationTwoCardsWithDifferentClosingDays(t *testing.T) {
 	s := sc.build()
 	stmts := sc.derivedStatements()
 	assertMoney(t, s.CheckingAvailable, 1000)
+	assertCashCushion(t, s)
 	visaClosed := statementOf(stmts, "visa", "closed", "2026-11-05")
 	if visaClosed == nil {
 		t.Fatalf("visa 11-05 close missing %+v", stmts)
@@ -419,6 +451,7 @@ func TestSituationClosingDay31InFebruary(t *testing.T) {
 	nonLeap := nonLeapSc.build()
 	nonLeapStmts := nonLeapSc.derivedStatements()
 	assertMoney(t, nonLeap.CheckingAvailable, 1000)
+	assertCashCushion(t, nonLeap)
 	nonLeapClosed := statementOf(nonLeapStmts, "visa", "closed", "2027-02-28")
 	if nonLeapClosed == nil {
 		t.Fatalf("non-leap Feb 28 close missing %+v", nonLeapStmts)
@@ -427,7 +460,8 @@ func TestSituationClosingDay31InFebruary(t *testing.T) {
 
 	leapSc := newScenario(t).at("2028-03-01T12:00:00Z").cash("main", 1000).card("visa", 31, 0).
 		observedAt("visa", "2028-02-20T12:00:00Z").observedAt("main", "2028-02-28T12:00:00Z")
-	_ = leapSc.build()
+	leap := leapSc.build()
+	assertCashCushion(t, leap)
 	leapStmts := leapSc.derivedStatements()
 	leapClosed := statementOf(leapStmts, "visa", "closed", "2028-02-29")
 	if leapClosed == nil {
@@ -447,6 +481,7 @@ func TestSituationCheckingAccountFallbackDocumentsCurrentBehavior(t *testing.T) 
 	assertMoney(t, s.CheckingAvailable, 1000)
 	assertMoney(t, s.IncomeFunded, 4000)
 	assertMoney(t, s.FundingRoom, 5000)
+	assertCashCushion(t, s)
 }
 
 // TestSituationNovember17Example re-expresses docs/safe-spending.md
@@ -504,6 +539,8 @@ func TestSituationNovember17Example(t *testing.T) {
 	assertMoney(t, s.IncomeFunded, 4559.09)
 	assertMoney(t, s.SavingsAllowance, 4059.09)
 	assertMoney(t, s.FundingRoom, 4951.09)
+	assertMoney(t, s.CashCushion, 392)
+	assertCashCushion(t, s)
 	assertMoney(t, s.NextCycleCarryover, 4951.09)
 	assertMoney(t, s.NextCycleIncome, 3395)
 	assertMoney(t, s.NextCycleDiscretionary, 8346.09)

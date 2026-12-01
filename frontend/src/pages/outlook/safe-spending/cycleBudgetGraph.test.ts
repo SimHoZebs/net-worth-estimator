@@ -7,6 +7,7 @@ const production = {
 	incomeFunded: 595.52,
 	savingsAllowance: 95.52,
 	savingsTarget: 500,
+	cashCushion: 300.92,
 };
 
 describe("cycle budget graph model", () => {
@@ -37,6 +38,7 @@ describe("cycle budget graph model", () => {
 			savingsAllowance: 595.52,
 			savingsTarget: 0,
 			fundingRoom: 895.52,
+			cashCushion: 300,
 		});
 		expect(graph!.segments.map((segment) => segment.label)).toEqual([
 			labels.afterSavingsGoal,
@@ -46,6 +48,7 @@ describe("cycle budget graph model", () => {
 		const withoutCushion = buildCycleBudgetGraph({
 			...production,
 			fundingRoom: 595.52,
+			cashCushion: 0,
 		});
 		expect(withoutCushion!.segments.map((segment) => segment.label)).toEqual([
 			labels.afterSavingsGoal,
@@ -55,17 +58,43 @@ describe("cycle budget graph model", () => {
 
 	it("withholds the graph for missing, shortfall, negative or inconsistent amounts", () => {
 		expect(
-			buildCycleBudgetGraph({ ...production, fundingRoom: null }),
+			buildCycleBudgetGraph({
+				...production,
+				fundingRoom: null,
+				cashCushion: null,
+			}),
 		).toBeNull();
 		expect(
 			buildCycleBudgetGraph({ ...production, savingsAllowance: -610 }),
 		).toBeNull();
 		expect(
-			buildCycleBudgetGraph({ ...production, fundingRoom: 500 }),
+			buildCycleBudgetGraph({
+				...production,
+				fundingRoom: 500,
+				cashCushion: 0,
+			}),
 		).toBeNull();
 		expect(
 			buildCycleBudgetGraph({ ...production, savingsAllowance: 100 }),
 		).toBeNull();
-		expect(buildCycleBudgetGraph({ ...production, fundingRoom: 0 })).toBeNull();
+		expect(
+			buildCycleBudgetGraph({
+				...production,
+				fundingRoom: 0,
+				cashCushion: 0,
+			}),
+		).toBeNull();
+	});
+
+	it("reads the server-owned cushion instead of subtracting", () => {
+		expect(buildCycleBudgetGraph({ ...production, cashCushion: 0 })).toBeNull();
+		expect(
+			buildCycleBudgetGraph({ ...production, cashCushion: null }),
+		).toBeNull();
+		const graph = buildCycleBudgetGraph(production);
+		expect(graph!.segments.at(-1)).toMatchObject({
+			label: labels.cashCushion,
+			amount: 300.92,
+		});
 	});
 });

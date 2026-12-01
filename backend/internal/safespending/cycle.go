@@ -85,7 +85,9 @@ func computeCycleBudget(st *cutState, ledger *cashLedger, cycleIncomes []paydayF
 		if net := prior.net(); net != nil && *net < 0 {
 			cushion += *net
 		}
-		st.s.FundingRoom = money(max(0, cushion) + *st.s.IncomeFunded)
+		floored := max(0, cushion)
+		st.s.FundingRoom = money(floored + *st.s.IncomeFunded)
+		st.s.CashCushion = money(*st.s.FundingRoom - *st.s.IncomeFunded)
 		st.s.NextCycleCarryover = st.s.FundingRoom
 	}
 }

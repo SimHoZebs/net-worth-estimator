@@ -51,6 +51,7 @@ export function SafeSpendingBudget({
 		incomeFunded: summary.incomeFunded,
 		savingsAllowance: summary.savingsAllowance,
 		savingsTarget,
+		cashCushion: summary.cashCushion,
 	});
 	return (
 		<div className="grid min-w-0 gap-4">

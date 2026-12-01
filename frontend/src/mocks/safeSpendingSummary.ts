@@ -26,6 +26,7 @@ export function summaryFixture(
 		paymentPeriodStart: "2026-10-31",
 		paidByPayday: null,
 		unpaidByPayday: null,
+		cashCushion: null,
 		...overrides,
 	};
 }
