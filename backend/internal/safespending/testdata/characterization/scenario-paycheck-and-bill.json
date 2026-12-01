@@ -1,0 +1,456 @@
+{
+  "fixture": "scenario-paycheck-and-bill",
+  "cuts": [
+    {
+      "name": "day-before-reset",
+      "date": "2026-11-19",
+      "cut": 1795132799,
+      "summary": {
+        "cashAsOf": "2026-11-19",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 1,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 7449.65,
+        "savingsAllowance": 7449.65,
+        "fundingRoom": 7841.65,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7841.65,
+        "nextCycleDiscretionary": 15200.22,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "reset-day",
+      "date": "2026-11-20",
+      "cut": 1795219199,
+      "summary": {
+        "cashAsOf": "2026-11-20",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 30,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 7358.57,
+        "savingsAllowance": 7358.57,
+        "fundingRoom": 7750.57,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7750.57,
+        "nextCycleDiscretionary": 15109.14,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "mid-cycle",
+      "date": "2026-11-28",
+      "cut": 1795910399,
+      "summary": {
+        "cashAsOf": "2026-11-28",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 22,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 7358.57,
+        "savingsAllowance": 7358.57,
+        "fundingRoom": 7750.57,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7750.57,
+        "nextCycleDiscretionary": 15109.14,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "day-before-card-close",
+      "date": "2026-11-18",
+      "cut": 1795046399,
+      "summary": {
+        "cashAsOf": "2026-11-18",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 2,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 7449.65,
+        "savingsAllowance": 7449.65,
+        "fundingRoom": 7841.65,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7841.65,
+        "nextCycleDiscretionary": 15200.22,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "close-day",
+      "date": "2026-11-19",
+      "cut": 1795132799,
+      "summary": {
+        "cashAsOf": "2026-11-19",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 1,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 7449.65,
+        "savingsAllowance": 7449.65,
+        "fundingRoom": 7841.65,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7841.65,
+        "nextCycleDiscretionary": 15200.22,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "day-after-close",
+      "date": "2026-11-20",
+      "cut": 1795219199,
+      "summary": {
+        "cashAsOf": "2026-11-20",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 30,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 7358.57,
+        "savingsAllowance": 7358.57,
+        "fundingRoom": 7750.57,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7750.57,
+        "nextCycleDiscretionary": 15109.14,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "payoff-day",
+      "date": "2026-11-30",
+      "cut": 1796083199,
+      "summary": {
+        "cashAsOf": "2026-11-30",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 7358.57,
+        "savingsAllowance": 7358.57,
+        "fundingRoom": 7750.57,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7750.57,
+        "nextCycleDiscretionary": 15109.14,
+        "forecastCashRoom": 392,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "day-after-payoff",
+      "date": "2026-12-01",
+      "cut": 1796169599,
+      "summary": {
+        "cashAsOf": "2026-12-01",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 19,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-12-30",
+        "paymentPeriodStart": "2026-12-01",
+        "incomeFunded": 7449.65,
+        "savingsAllowance": 7449.65,
+        "fundingRoom": 7841.65,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7841.65,
+        "nextCycleDiscretionary": 15200.22,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-12-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2026-12-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "month-end-jan-31",
+      "date": "2027-01-31",
+      "cut": 1801439999,
+      "summary": {
+        "cashAsOf": "2027-01-31",
+        "cycleStart": "2027-01-20",
+        "cycleEnd": "2027-02-19",
+        "cycleReset": "2027-02-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-03-19",
+        "cycleFundingPayday": "2027-02-28",
+        "payoffDate": "2027-02-28",
+        "paymentPeriodStart": "2027-01-31",
+        "incomeFunded": 7449.65,
+        "savingsAllowance": 7449.65,
+        "fundingRoom": 7841.65,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7841.65,
+        "nextCycleDiscretionary": 15200.22,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2027-02-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2027-02-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "month-end-feb-28",
+      "date": "2027-02-28",
+      "cut": 1803859199,
+      "summary": {
+        "cashAsOf": "2027-02-28",
+        "cycleStart": "2027-02-20",
+        "cycleEnd": "2027-03-19",
+        "cycleReset": "2027-03-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-04-19",
+        "cycleFundingPayday": "2027-03-30",
+        "payoffDate": "2027-02-28",
+        "paymentPeriodStart": "2027-01-31",
+        "incomeFunded": 7358.57,
+        "savingsAllowance": 7358.57,
+        "fundingRoom": 7750.57,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7750.57,
+        "nextCycleDiscretionary": 15109.14,
+        "forecastCashRoom": 392,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2027-02-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2027-02-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    },
+    {
+      "name": "month-end-feb-29",
+      "date": "2028-02-29",
+      "cut": 1835481599,
+      "summary": {
+        "cashAsOf": "2028-02-29",
+        "cycleStart": "2028-02-20",
+        "cycleEnd": "2028-03-19",
+        "cycleReset": "2028-03-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2028-04-19",
+        "cycleFundingPayday": "2028-03-30",
+        "payoffDate": "2028-02-29",
+        "paymentPeriodStart": "2028-01-31",
+        "incomeFunded": 7358.57,
+        "savingsAllowance": 7358.57,
+        "fundingRoom": 7750.57,
+        "nextCycleIncome": 7358.57,
+        "nextCycleCarryover": 7750.57,
+        "nextCycleDiscretionary": 15109.14,
+        "forecastCashRoom": 392,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2028-02-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "main",
+            "name": "rent",
+            "date": "2028-02-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": []
+    }
+  ]
+}

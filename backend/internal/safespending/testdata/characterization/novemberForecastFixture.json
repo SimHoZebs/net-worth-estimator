@@ -1,0 +1,1337 @@
+{
+  "fixture": "novemberForecastFixture",
+  "cuts": [
+    {
+      "name": "day-before-reset",
+      "date": "2026-11-19",
+      "cut": 1795132799,
+      "summary": {
+        "cashAsOf": "2026-11-19",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 1,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "checking",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "reset-day",
+      "date": "2026-11-20",
+      "cut": 1795219199,
+      "summary": {
+        "cashAsOf": "2026-11-20",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 30,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "checking",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "mid-cycle",
+      "date": "2026-11-28",
+      "cut": 1795910399,
+      "summary": {
+        "cashAsOf": "2026-11-28",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 22,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "checking",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "day-before-card-close",
+      "date": "2026-11-16",
+      "cut": 1794873599,
+      "summary": {
+        "cashAsOf": "2026-11-16",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 4,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "checking",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "close-day",
+      "date": "2026-11-17",
+      "cut": 1794959999,
+      "summary": {
+        "cashAsOf": "2026-11-17",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 3,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 4559.09,
+        "savingsAllowance": 4059.09,
+        "fundingRoom": 4951.09,
+        "nextCycleIncome": 3395,
+        "nextCycleCarryover": 4951.09,
+        "nextCycleDiscretionary": 8346.09,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "checking",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": 2615.01,
+          "kind": "estimated",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "day-after-close",
+      "date": "2026-11-18",
+      "cut": 1795046399,
+      "summary": {
+        "cashAsOf": "2026-11-18",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 2,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": 4559.09,
+        "savingsAllowance": 4059.09,
+        "fundingRoom": 4951.09,
+        "nextCycleIncome": 3395,
+        "nextCycleCarryover": 4951.09,
+        "nextCycleDiscretionary": 8346.09,
+        "forecastCashRoom": 300.92,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "checking",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": 2615.01,
+          "kind": "estimated",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "payoff-day",
+      "date": "2026-11-30",
+      "cut": 1796083199,
+      "summary": {
+        "cashAsOf": "2026-11-30",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 91.08,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:rent:2026-11-21",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "rent",
+            "accountId": "checking",
+            "name": "rent",
+            "date": "2026-11-21",
+            "amount": 91.08,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "day-after-payoff",
+      "date": "2026-12-01",
+      "cut": 1796169599,
+      "summary": {
+        "cashAsOf": "2026-12-01",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 19,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-12-30",
+        "paymentPeriodStart": "2026-12-01",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": -3571.57,
+        "paidByPayday": 0,
+        "unpaidByPayday": 3963.57,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:housing:2026-12-01",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "housing",
+            "accountId": "checking",
+            "name": "housing",
+            "date": "2026-12-01",
+            "amount": 3963.57,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "month-end-jan-31",
+      "date": "2027-01-31",
+      "cut": 1801439999,
+      "summary": {
+        "cashAsOf": "2027-01-31",
+        "cycleStart": "2027-01-20",
+        "cycleEnd": "2027-02-19",
+        "cycleReset": "2027-02-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-03-19",
+        "cycleFundingPayday": "2027-02-28",
+        "payoffDate": "2027-02-28",
+        "paymentPeriodStart": "2027-01-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": -3571.57,
+        "paidByPayday": 0,
+        "unpaidByPayday": 4962.57,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:housing:2027-02-01",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "housing",
+            "accountId": "checking",
+            "name": "housing",
+            "date": "2027-02-01",
+            "amount": 3963.57,
+            "status": "unpaid"
+          },
+          {
+            "id": "schedule:later-period:2027-02-28",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "later-period",
+            "accountId": "checking",
+            "name": "later-period",
+            "date": "2027-02-28",
+            "amount": 999,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-01-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-01-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-02-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-02-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "month-end-feb-28",
+      "date": "2027-02-28",
+      "cut": 1803859199,
+      "summary": {
+        "cashAsOf": "2027-02-28",
+        "cycleStart": "2027-02-20",
+        "cycleEnd": "2027-03-19",
+        "cycleReset": "2027-03-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-04-19",
+        "cycleFundingPayday": "2027-03-30",
+        "payoffDate": "2027-02-28",
+        "paymentPeriodStart": "2027-01-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 4962.57,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:housing:2027-02-01",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "housing",
+            "accountId": "checking",
+            "name": "housing",
+            "date": "2027-02-01",
+            "amount": 3963.57,
+            "status": "unpaid"
+          },
+          {
+            "id": "schedule:later-period:2027-02-28",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "later-period",
+            "accountId": "checking",
+            "name": "later-period",
+            "date": "2027-02-28",
+            "amount": 999,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-01-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-01-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-02-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-02-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-03-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-03-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-03-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-03-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "month-end-feb-29",
+      "date": "2028-02-29",
+      "cut": 1835481599,
+      "summary": {
+        "cashAsOf": "2028-02-29",
+        "cycleStart": "2028-02-20",
+        "cycleEnd": "2028-03-19",
+        "cycleReset": "2028-03-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2028-04-19",
+        "cycleFundingPayday": "2028-03-30",
+        "payoffDate": "2028-02-29",
+        "paymentPeriodStart": "2028-01-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 4962.57,
+        "checkingAvailable": 392,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": [
+          {
+            "id": "schedule:housing:2028-02-01",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "housing",
+            "accountId": "checking",
+            "name": "housing",
+            "date": "2028-02-01",
+            "amount": 3963.57,
+            "status": "unpaid"
+          },
+          {
+            "id": "schedule:later-period:2028-02-29",
+            "transactionId": null,
+            "actualDate": null,
+            "scheduleId": "later-period",
+            "accountId": "checking",
+            "name": "later-period",
+            "date": "2028-02-29",
+            "amount": 999,
+            "status": "unpaid"
+          }
+        ]
+      },
+      "statements": [
+        {
+          "id": "2026-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-10-19",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-11-17",
+          "dueDate": null,
+          "balance": 275.55,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2026-12-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2026-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-01-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-01-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-02-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-02-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-03-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-03-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-03-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-03-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-04-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-04-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-04-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-04-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-05-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-05-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-05-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-05-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-06-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-06-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-06-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-06-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-07-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-07-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-07-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-07-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-08-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-08-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-08-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-08-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-09-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-09-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-09-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-09-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-10-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-10-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-10-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-10-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-11-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-11-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-11-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-11-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-12-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2027-12-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-12-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2027-12-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-01-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2028-01-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-01-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2028-01-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-02-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2028-02-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-02-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2028-02-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-03-17~card-a",
+          "accountId": "card-a",
+          "closingDate": "2028-03-17",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-03-19~card-b",
+          "accountId": "card-b",
+          "closingDate": "2028-03-19",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    }
+  ]
+}

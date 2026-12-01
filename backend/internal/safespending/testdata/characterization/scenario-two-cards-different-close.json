@@ -1,0 +1,981 @@
+{
+  "fixture": "scenario-two-cards-different-close",
+  "cuts": [
+    {
+      "name": "day-before-reset",
+      "date": "2026-11-19",
+      "cut": 1795132799,
+      "summary": {
+        "cashAsOf": "2026-11-19",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 1,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": 2000,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "reset-day",
+      "date": "2026-11-20",
+      "cut": 1795219199,
+      "summary": {
+        "cashAsOf": "2026-11-20",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 30,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": 2000,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "mid-cycle",
+      "date": "2026-11-28",
+      "cut": 1795910399,
+      "summary": {
+        "cashAsOf": "2026-11-28",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 22,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": 2000,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": 200,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-12-25",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "day-before-card-close",
+      "date": "2026-11-04",
+      "cut": 1793836799,
+      "summary": {
+        "cashAsOf": "2026-11-04",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 16,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": null,
+        "reasons": [
+          "cash-baseline-missing",
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-11-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "close-day",
+      "date": "2026-11-05",
+      "cut": 1793923199,
+      "summary": {
+        "cashAsOf": "2026-11-05",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 15,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": null,
+        "reasons": [
+          "cash-baseline-missing",
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-11-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "day-after-close",
+      "date": "2026-11-06",
+      "cut": 1794009599,
+      "summary": {
+        "cashAsOf": "2026-11-06",
+        "cycleStart": "2026-10-20",
+        "cycleEnd": "2026-11-19",
+        "cycleReset": "2026-11-20",
+        "daysUntilReset": 14,
+        "nextCycleEnd": "2026-12-19",
+        "cycleFundingPayday": "2026-11-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": null,
+        "reasons": [
+          "cash-baseline-missing",
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "payoff-day",
+      "date": "2026-11-30",
+      "cut": 1796083199,
+      "summary": {
+        "cashAsOf": "2026-11-30",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-11-30",
+        "paymentPeriodStart": "2026-10-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": 2000,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": 200,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-12-25",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "day-after-payoff",
+      "date": "2026-12-01",
+      "cut": 1796169599,
+      "summary": {
+        "cashAsOf": "2026-12-01",
+        "cycleStart": "2026-11-20",
+        "cycleEnd": "2026-12-19",
+        "cycleReset": "2026-12-20",
+        "daysUntilReset": 19,
+        "nextCycleEnd": "2027-01-19",
+        "cycleFundingPayday": "2026-12-30",
+        "payoffDate": "2026-12-30",
+        "paymentPeriodStart": "2026-12-01",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": 2000,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": 200,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-12-25",
+          "dueDate": null,
+          "balance": 0,
+          "kind": "estimated",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "month-end-jan-31",
+      "date": "2027-01-31",
+      "cut": 1801439999,
+      "summary": {
+        "cashAsOf": "2027-01-31",
+        "cycleStart": "2027-01-20",
+        "cycleEnd": "2027-02-19",
+        "cycleReset": "2027-02-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-03-19",
+        "cycleFundingPayday": "2027-02-28",
+        "payoffDate": "2027-02-28",
+        "paymentPeriodStart": "2027-01-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": 2000,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": 200,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": 100,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-12-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-01-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-01-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-02-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-02-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "month-end-feb-28",
+      "date": "2027-02-28",
+      "cut": 1803859199,
+      "summary": {
+        "cashAsOf": "2027-02-28",
+        "cycleStart": "2027-02-20",
+        "cycleEnd": "2027-03-19",
+        "cycleReset": "2027-03-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2027-04-19",
+        "cycleFundingPayday": "2027-03-30",
+        "payoffDate": "2027-02-28",
+        "paymentPeriodStart": "2027-01-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": 2000,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": 200,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": 100,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-12-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-01-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-01-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-02-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-02-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-03-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-03-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-03-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-03-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "name": "month-end-feb-29",
+      "date": "2028-02-29",
+      "cut": 1835481599,
+      "summary": {
+        "cashAsOf": "2028-02-29",
+        "cycleStart": "2028-02-20",
+        "cycleEnd": "2028-03-19",
+        "cycleReset": "2028-03-20",
+        "daysUntilReset": 20,
+        "nextCycleEnd": "2028-04-19",
+        "cycleFundingPayday": "2028-03-30",
+        "payoffDate": "2028-02-29",
+        "paymentPeriodStart": "2028-01-31",
+        "incomeFunded": null,
+        "savingsAllowance": null,
+        "fundingRoom": null,
+        "nextCycleIncome": null,
+        "nextCycleCarryover": null,
+        "nextCycleDiscretionary": null,
+        "forecastCashRoom": null,
+        "paidByPayday": 0,
+        "unpaidByPayday": 0,
+        "checkingAvailable": 2000,
+        "reasons": [
+          "statement-balance-unavailable"
+        ],
+        "bills": []
+      },
+      "statements": [
+        {
+          "id": "2026-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-11-25",
+          "dueDate": null,
+          "balance": 200,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2026-12-05",
+          "dueDate": null,
+          "balance": 100,
+          "kind": "closed",
+          "currency": "USD"
+        },
+        {
+          "id": "2026-12-25~amex",
+          "accountId": "amex",
+          "closingDate": "2026-12-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-01-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-01-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-01-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-02-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-02-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-02-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-03-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-03-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-03-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-03-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-04-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-04-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-04-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-04-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-05-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-05-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-05-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-05-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-06-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-06-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-06-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-06-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-07-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-07-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-07-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-07-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-08-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-08-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-08-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-08-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-09-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-09-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-09-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-09-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-10-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-10-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-10-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-10-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-11-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-11-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-11-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-11-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-12-05~visa",
+          "accountId": "visa",
+          "closingDate": "2027-12-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2027-12-25~amex",
+          "accountId": "amex",
+          "closingDate": "2027-12-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-01-05~visa",
+          "accountId": "visa",
+          "closingDate": "2028-01-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-01-25~amex",
+          "accountId": "amex",
+          "closingDate": "2028-01-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-02-05~visa",
+          "accountId": "visa",
+          "closingDate": "2028-02-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-02-25~amex",
+          "accountId": "amex",
+          "closingDate": "2028-02-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-03-05~visa",
+          "accountId": "visa",
+          "closingDate": "2028-03-05",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        },
+        {
+          "id": "2028-03-25~amex",
+          "accountId": "amex",
+          "closingDate": "2028-03-25",
+          "dueDate": null,
+          "balance": null,
+          "kind": "unknown",
+          "currency": "USD"
+        }
+      ]
+    }
+  ]
+}
