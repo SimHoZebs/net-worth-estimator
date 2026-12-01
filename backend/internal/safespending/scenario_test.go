@@ -3,6 +3,7 @@ package safespending
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -361,6 +362,68 @@ func claim(scheduleID, occurrenceDate string) *types.TransactionClaim {
 func (s *scenario) settings(mutate func(*types.SafeSpendingSettings)) *scenario {
 	s.settingsFns = append(s.settingsFns, mutate)
 	return s
+}
+
+// stamp parses an RFC 3339 instant. Only test fixtures use it.
+func stamp(day string) int64 { v, _ := time.Parse(time.RFC3339, day); return v.Unix() }
+
+func ptr[T any](v T) *T { return &v }
+
+func fixed(v float64) types.TransactionAmountResolution {
+	return types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": fmt.Sprint(v)}, Inputs: map[string]types.AmountInputBinding{}}
+}
+
+// baseModel is one checking account observed on 2026-11-14 with a posted
+// balance of 1608.05 and a bank-available balance of 1244.43.
+func baseModel() *types.FinancialModel {
+	return &types.FinancialModel{Accounts: []types.Account{{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}}, Checkpoints: []types.Checkpoint{{AccountID: "checking", Balance: 1608.05, AvailableBalance: ptr(1244.43), ObservedAt: stamp("2026-11-14T20:00:00Z")}}}
+}
+
+func bill(id, day string, amount float64) types.Schedule {
+	return types.Schedule{ID: id, Name: id, SourceAccountID: ptr("checking"), Amount: fixed(amount), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}, StartDate: day, Enabled: true}
+}
+
+func payment(id string, amount float64, at string) types.Transaction {
+	return types.Transaction{ID: id, Name: id, SourceAccountID: ptr("checking"), Amount: fixed(amount), PostedTime: stamp(at), TransactionTime: stamp(at), Enabled: true, Source: "banksync"}
+}
+
+func assertMoney(t *testing.T, v *float64, want float64) {
+	t.Helper()
+	if v == nil {
+		t.Fatalf("money = nil, want %.2f", want)
+	}
+	if *v != want {
+		t.Fatalf("money = %.2f, want %.2f", *v, want)
+	}
+}
+
+// withPayday selects a monthly paycheck into checking so BuildAtCut has a
+// known payday even in fixtures about cash or bills. Tests that model their
+// own income selection keep it.
+func withPayday(m *types.FinancialModel, settings *types.SafeSpendingSettings) *types.SafeSpendingSettings {
+	if settings == nil {
+		settings = &types.SafeSpendingSettings{}
+	}
+	if len(settings.IncomeScheduleIDs) > 0 {
+		return settings
+	}
+	const id = "test-payday"
+	settings.IncomeScheduleIDs = []string{id}
+	for _, rule := range m.Schedules {
+		if rule.ID == id {
+			return settings
+		}
+	}
+	m.Schedules = append(m.Schedules, types.Schedule{
+		ID:           id,
+		Name:         id,
+		Destinations: []string{"checking"},
+		Amount:       fixed(5000),
+		Recurrence:   types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate:    "2026-01-30",
+		Enabled:      true,
+	})
+	return settings
 }
 
 func (s *scenario) firstCash() string {

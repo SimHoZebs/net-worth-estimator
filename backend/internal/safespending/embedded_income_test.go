@@ -258,11 +258,17 @@ func TestEmbeddedIncomeIgnoresAnotherAccountsBalanceGap(t *testing.T) {
 	model.Checkpoints[0].Balance, model.Checkpoints[0].AvailableBalance = 0, ptr(100.0)
 	settings.SpendingAccountIDs = append(settings.SpendingAccountIDs, "savings")
 	cut := stamp("2026-11-28T16:00:00Z")
-	noSavings := BuildAtCutWithTransactionCategories(model, settings, cut, embeddedIncomeCategories(tx))
-	_ = noSavings
-	// Income counted once on checking; savings' own gap does not change it.
-	if noSavings.FundingRoom == nil {
-		t.Fatalf("cushion unknown: %+v", noSavings)
+	// Baseline income without the second account for comparison.
+	baseModel, baseSettings, baseTx := embeddedIncomeFixture()
+	baseSummary := BuildAtCutWithTransactionCategories(baseModel, baseSettings, cut, embeddedIncomeCategories(baseTx))
+	summary := BuildAtCutWithTransactionCategories(model, settings, cut, embeddedIncomeCategories(tx))
+	// Income counted once on checking; savings' own gap adds no phantom income,
+	// so incomeFunded is identical with and without the second account.
+	assertMoney(t, summary.IncomeFunded, *baseSummary.IncomeFunded)
+	// FundingRoom = incomeFunded + max(0, cashCushion); savings' gap only
+	// contributes savings' own cash, never income, and never lowers the cushion.
+	if summary.FundingRoom == nil {
+		t.Fatalf("savings gap made cushion unknown: %+v", summary.FundingRoom)
 	}
 }
 

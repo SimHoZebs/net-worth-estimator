@@ -1,6 +1,7 @@
 package safespending
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -166,7 +167,7 @@ func TestUnknownPendingAmountOrRoutingLeavesCashUnknown(t *testing.T) {
 		Transactions: []types.Transaction{unknownAmount},
 	}
 	s := BuildAtCut(m, settings, occurred+3600)
-	if s.CheckingAvailable != nil || !containsReason(s.Reasons, ReasonPostedAmountUnavailable) {
+	if s.CheckingAvailable != nil || !slices.Contains(s.Reasons, ReasonPostedAmountUnavailable) {
 		t.Fatalf("unknown pending amount invented a delta: %+v", s)
 	}
 	if s.Baselines[0].Status != "available" || len(s.Baselines[0].Reasons) != 0 {
@@ -179,18 +180,9 @@ func TestUnknownPendingAmountOrRoutingLeavesCashUnknown(t *testing.T) {
 	}
 	m.Transactions = []types.Transaction{unknownRouting}
 	s = BuildAtCut(m, settings, occurred+3600)
-	if s.CheckingAvailable != nil || !containsReason(s.Reasons, ReasonPostedRoutingUnknown) {
+	if s.CheckingAvailable != nil || !slices.Contains(s.Reasons, ReasonPostedRoutingUnknown) {
 		t.Fatalf("unknown pending routing invented a delta: %+v", s)
 	}
-}
-
-func containsReason(reasons []string, want string) bool {
-	for _, r := range reasons {
-		if r == want {
-			return true
-		}
-	}
-	return false
 }
 
 // A pending claim after a posted-only checkpoint with a 100 hold against a
@@ -229,17 +221,10 @@ func TestPendingClaimAfterPostedOnlyCheckpointDebitsOnce(t *testing.T) {
 	if len(s.Bills) != 1 || s.Bills[0].Status != "pending" {
 		t.Fatalf("bill %+v", s.Bills)
 	}
-	if got := safeMoneyValue(s.Bills[0].UncoveredHold); got != 0 {
-		t.Fatalf("uncovered hold %v", got)
+	if s.Bills[0].UncoveredHold != nil && *s.Bills[0].UncoveredHold != 0 {
+		t.Fatalf("uncovered hold %v", *s.Bills[0].UncoveredHold)
 	}
 	if !m.Transactions[0].Pending {
 		t.Fatalf("stored pending status mutated: %+v", m.Transactions[0])
 	}
-}
-
-func safeMoneyValue(v *float64) float64 {
-	if v == nil {
-		return 0
-	}
-	return *v
 }

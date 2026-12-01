@@ -55,8 +55,8 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 	// A payment posting after the September close must not reduce the billed
 	// amount recorded at that close: the observation is authoritative.
 	payment := types.Transaction{
-		ID: "pay", SourceAccountID: stringPtr("checking"), Destinations: []string{card.ID},
-		Amount: amount("60.20"), PostedTime: domain.DayCloseUnix("2026-10-05"),
+		ID: "pay", SourceAccountID: ptr("checking"), Destinations: []string{card.ID},
+		Amount: fixed(60.20), PostedTime: domain.DayCloseUnix("2026-10-05"),
 		TransactionTime: domain.DayCloseUnix("2026-10-05"), Enabled: true,
 	}
 	model.Accounts = append(model.Accounts, types.Account{ID: "checking", Kind: types.AccountKindCash, Enabled: true})
@@ -96,15 +96,5 @@ func TestDeriveStatementsSkipsNonCardAccounts(t *testing.T) {
 		if statement.AccountID != "card" {
 			t.Fatalf("derived statement for non-card account: %+v", statement)
 		}
-	}
-}
-
-func stringPtr(value string) *string { return &value }
-
-func amount(value string) types.TransactionAmountResolution {
-	return types.TransactionAmountResolution{
-		Resolver: "expression",
-		Config:   map[string]any{"expression": value},
-		Inputs:   map[string]types.AmountInputBinding{},
 	}
 }

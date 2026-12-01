@@ -11,7 +11,7 @@ import (
 func TestClaimStateIndexPostedBeatsPendingRegardlessOfOrder(t *testing.T) {
 	for _, postedFirst := range []bool{false, true} {
 		t.Run(map[bool]string{false: "pending first", true: "posted first"}[postedFirst], func(t *testing.T) {
-			model, _ := paydayFixture()
+			model, settings := paydayFixture()
 			claim := types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 			pending := payment("pending-rent", 250, "2026-11-14T18:00:00Z")
 			pending.Pending, pending.PostedTime, pending.Enabled = true, 0, false
@@ -24,13 +24,9 @@ func TestClaimStateIndexPostedBeatsPendingRegardlessOfOrder(t *testing.T) {
 				model.Transactions = []types.Transaction{pending, posted}
 			}
 
-			state := claimState(model, stamp(paydayCut))
-			winner := state.byClaim[claim]
-			if winner == nil || winner.ID != posted.ID {
-				t.Fatalf("winning claim = %+v, want posted transaction", winner)
-			}
-			if !state.settled[claim] || state.pending[claim] {
-				t.Fatalf("claim sets disagree with winner: %+v", state)
+			summary := BuildAtCut(model, settings, stamp(paydayCut))
+			if len(summary.Bills) != 1 || summary.Bills[0].Status != "paid" || summary.Bills[0].TransactionID == nil || *summary.Bills[0].TransactionID != posted.ID {
+				t.Fatalf("winning claim = %+v, want posted transaction", summary.Bills)
 			}
 		})
 	}
