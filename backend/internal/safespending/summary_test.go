@@ -130,19 +130,21 @@ func TestExactClaimReplacesOccurrenceForPostedAndRealPending(t *testing.T) {
 	}
 }
 
-func TestPendingAfterBaselineAndSettledHoldAreUncertain(t *testing.T) {
+func TestPendingAfterBaselineCountsOnceLikeSettledHold(t *testing.T) {
 	for _, pending := range []bool{true, false} {
 		m := baseModel()
 		tx := payment("same-id", 100, "2026-11-15T09:00:00Z")
 		tx.Pending = pending
 		m.Transactions = []types.Transaction{tx}
 		s := Build(m, nil, "2026-11-15", testEnd)
-		if s.Status != "uncertain" || s.CashAfterBills != nil {
+		// Pending and posted movements are equivalent once per movement: a
+		// movement occurring after the checkpoint replays onto cash. No
+		// exactness gate or coverage inference applies.
+		if s.Status != "available" {
 			t.Fatalf("pending %v %+v", pending, s)
 		}
-		if s.CheckingAvailable != nil {
-			t.Fatalf("uncertain cash presented as exact: %+v", s)
-		}
+		assertMoney(t, s.CheckingAvailable, 1144.43)
+		assertMoney(t, s.CashAfterBills, 1144.43)
 	}
 }
 

@@ -2,7 +2,6 @@ import { expect, request, test, type APIRequestContext } from "./base.ts";
 import { FIXTURE_API } from "./fixture.ts";
 
 const AS_OF = "2026-11-15";
-const PAYDAY = "2026-11-30";
 const OBSERVED_AT = Date.parse("2026-11-14T18:00:00Z") / 1000;
 
 function isSummary(response: { url(): string }) {
@@ -38,7 +37,7 @@ const latestClosedObservation = (now: Date) => {
 
 // Synthetic reproduction: a newer investment observation must not advance the
 // checking cut, today's bills must survive, and Nov 30 income is not cash now.
-async function seedEvidence(api: APIRequestContext) {
+async function seedEvidence(api: APIRequestContext, billADate = "2026-11-20") {
 	const reset = await api.post(`${FIXTURE_API}/__fixture/reset`, {
 		data: { bankTransactions: [] },
 	});
@@ -84,7 +83,10 @@ async function seedEvidence(api: APIRequestContext) {
 	const schedules = [
 		schedule("evidence-today-a", "Synthetic due today A", 711.12, 15),
 		schedule("evidence-today-b", "Synthetic due today B", 98.92, 15),
-		schedule("evidence-future-a", "Synthetic later bill A", 400, 20),
+		{
+			...schedule("evidence-future-a", "Synthetic later bill A", 400, 20),
+			startDate: billADate,
+		},
 		schedule("evidence-future-b", "Synthetic later bill B", 159.89, 23),
 		schedule("evidence-future-c", "Synthetic later bill C", 91.08, 27),
 		{
@@ -670,6 +672,17 @@ test("the dated allowance and recorded transactions come from the server", async
 		expect(response.ok(), await response.text()).toBe(true);
 		expect(response.headers()["cache-control"]).toContain("no-store");
 		const summary = await response.json();
+		const today = new Date(`${summary.cashAsOf}T12:00:00Z`);
+		const year = today.getUTCFullYear();
+		const month = today.getUTCMonth();
+		const payoffIn = (monthIndex: number) => {
+			const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+			return new Date(Date.UTC(year, monthIndex, Math.min(30, lastDay), 12));
+		};
+		const payoffMonth = payoffIn(month) < today ? month + 1 : month;
+		const payday = payoffIn(payoffMonth).toISOString().slice(0, 10);
+		const periodStart = payoffIn(payoffMonth - 1);
+		periodStart.setUTCDate(periodStart.getUTCDate() + 1);
 		const cycleLabel = (value: string) =>
 			new Intl.DateTimeFormat("en-US", {
 				month: "short",
@@ -678,9 +691,9 @@ test("the dated allowance and recorded transactions come from the server", async
 				timeZone: "UTC",
 			}).format(new Date(`${value}T12:00:00Z`));
 		expect(summary).toMatchObject({
-			payday: PAYDAY,
-			paymentPeriodStart: "2026-10-31",
-			payoffDate: "2026-11-30",
+			payday,
+			paymentPeriodStart: periodStart.toISOString().slice(0, 10),
+			payoffDate: payday,
 			expectedPay: 400,
 			checkingAvailable: 1244.43,
 		});
@@ -699,7 +712,7 @@ test("the dated allowance and recorded transactions come from the server", async
 		await page.goto("/outlook");
 		const served = await (await browserSummary).json();
 		expect(served).toMatchObject({
-			payday: PAYDAY,
+			payday,
 			cycleStart: summary.cycleStart,
 			cycleEnd: summary.cycleEnd,
 		});
@@ -908,7 +921,7 @@ test("changing included bills refreshes the allowance without changing recorded 
 }) => {
 	const api = await request.newContext();
 	try {
-		await seedEvidence(api);
+		await seedEvidence(api, new Date().toISOString().slice(0, 10));
 		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
 		const initialResponse = page.waitForResponse(isSummary);
 		await page.goto("/outlook");
@@ -986,7 +999,7 @@ test("no cash balance leaves recorded transactions visible", async ({
 				response,
 				json: {
 					...body,
-					status: "uncertain",
+					status: "missing",
 					checkingAvailable: null,
 					safeToSpend: null,
 					fundingRoom: null,
@@ -996,7 +1009,7 @@ test("no cash balance leaves recorded transactions visible", async ({
 					nextCycleDiscretionary: null,
 					nextCycleIncome: null,
 					nextCycleCarryover: null,
-					reasons: ["pending-obligation-coverage-unknown"],
+					reasons: ["cash-baseline-missing"],
 				},
 			});
 		});
@@ -1012,9 +1025,7 @@ test("no cash balance leaves recorded transactions visible", async ({
 			card.getByRole("img", { name: /^Next cycle funding: / }),
 		).toHaveCount(0);
 		await expect(card.getByText("Allowance uncertain")).toHaveCount(0);
-		await expect(
-			card.getByText("pending-obligation-coverage-unknown"),
-		).toHaveCount(0);
+		await expect(card.getByText("cash-baseline-missing")).toHaveCount(0);
 		await card
 			.getByRole("button", {
 				name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,

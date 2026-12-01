@@ -92,7 +92,11 @@ func forecastIncome(st *cutState, windowStart, today, payoff string, includeSett
 		known, remaining := true, false
 		for _, row := range rows {
 			claim := types.TransactionClaim{ScheduleID: row.Rule.ID, OccurrenceDate: date}
-			if st.claims.settled[claim] {
+			// A pending claim counts like a posted one for calculation: the
+			// shared reconciled receipt funds this occurrence once instead of
+			// a scheduled estimate; display and stored pending status are
+			// unchanged.
+			if st.claims.settled[claim] || st.claims.pending[claim] {
 				if !includeSettled {
 					continue
 				}
@@ -112,7 +116,7 @@ func forecastIncome(st *cutState, windowStart, today, payoff string, includeSett
 			}
 			remaining = true
 			amount, err := st.ctx.resolve(row, date)
-			if st.claims.pending[claim] || err != nil || amount < 0 || !allDestinationsSelected(row.Rule.Destinations, st.selected) {
+			if err != nil || amount < 0 || !allDestinationsSelected(row.Rule.Destinations, st.selected) {
 				known = false
 			} else {
 				total += amount

@@ -2,7 +2,6 @@ package safespending
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"sort"
 	"time"
@@ -13,7 +12,7 @@ import (
 
 type amounts struct {
 	balances map[string]float64
-	basis    map[string]types.DisplayBasis
+	observed map[string]types.Checkpoint
 	latest   map[string]float64
 	dates    map[string]string
 	years    map[string]map[string]float64
@@ -21,16 +20,10 @@ type amounts struct {
 	refs     *domain.AmountReferenceContext
 }
 
-// holdEmbedded reports whether the effective cash basis already subtracted
-// outgoing holds for this account. Only a reported available figure does;
-// the posted figure leaves the hold for the dated bill debit.
-func (a *amounts) holdEmbedded(accountID string) bool {
-	return a.basis[accountID] == types.DisplayBasisAvailable
-}
-
-func newAmounts(model *types.FinancialModel, balances map[string]float64) *amounts {
+func newAmounts(model *types.FinancialModel, balances map[string]float64, observed map[string]types.Checkpoint) *amounts {
 	return &amounts{
 		balances: balances,
+		observed: observed,
 		latest:   map[string]float64{},
 		dates:    map[string]string{},
 		years:    map[string]map[string]float64{},
@@ -204,12 +197,16 @@ func billEvidence(o domain.DatedTransactionOccurrence, date string, claim *types
 		expected, err := ctx.resolve(o, date)
 		if err == nil && expected >= 0 {
 			row.Amount = money(expected)
-			// Posted cash has not deducted the hold, so reserve the known full
-			// bill. Available cash already embeds the held part.
-			if !ctx.holdEmbedded(*rule.SourceAccountID) {
+			// The pending movement is already in starting cash (replayed
+			// after the checkpoint or covered by the snapshot), so reserve
+			// only the remaining portion; reserve the full bill when the
+			// movement is outside starting cash. One movement, one debit.
+			if _, observed := ctx.observed[*rule.SourceAccountID]; observed {
+				if held, known := ctx.latest[claim.ID]; known && held >= 0 {
+					row.UncoveredHold = money(max(0, expected-held))
+				}
+			} else {
 				row.UncoveredHold = row.Amount
-			} else if hold := ctx.holdAmount(*claim); hold != nil {
-				row.UncoveredHold = money(max(0, expected-*hold))
 			}
 		}
 		return row, ""
@@ -250,43 +247,6 @@ func pendingBillRouteMatches(rule *types.Schedule, hold *types.Transaction) bool
 		*hold.SourceAccountID == *rule.SourceAccountID &&
 		len(hold.Destinations) <= 1 &&
 		slices.Equal(rule.Destinations, hold.Destinations)
-}
-
-// flagPossibleHoldOverlap warns about a plausible hold without converting it
-// into a claim or dropping the scheduled payment from the forecast.
-func flagPossibleHoldOverlap(st *cutState) {
-	rules := map[string]*types.Schedule{}
-	for i := range st.model.Schedules {
-		rule := &st.model.Schedules[i]
-		rules[rule.ID] = rule
-	}
-	for _, tx := range st.transactions {
-		if !tx.Pending || tx.Claim != nil || tx.SourceAccountID == nil ||
-			!st.selected[*tx.SourceAccountID] || !recordedByCut(tx, st.cut) {
-			continue
-		}
-		cp := st.latest[*tx.SourceAccountID]
-		if cp.AvailableBalance == nil || domain.TransactionInstant(&tx) > cp.ObservedAt {
-			continue
-		}
-		amount := st.ctx.holdAmount(tx)
-		if amount == nil || *amount <= 0 || *amount > cp.Balance-*cp.AvailableBalance+.005 {
-			continue
-		}
-		heldOn := domain.MustParseIsoDate(transactionDay(tx))
-		for _, bill := range st.s.Bills {
-			if bill.Date > st.s.PayoffDate || bill.Status != "unpaid" || bill.AccountID != *tx.SourceAccountID ||
-				bill.ScheduleID == nil || bill.Amount == nil || *bill.Amount != *amount {
-				continue
-			}
-			rule := rules[*bill.ScheduleID]
-			if rule != nil && pendingBillRouteMatches(rule, &tx) &&
-				math.Abs(domain.MustParseIsoDate(bill.Date).Sub(heldOn).Hours()/24) <= float64(domain.AutoClaimWindowDays(rule.Recurrence)) {
-				reason(&st.s.Reasons, ReasonPossiblePendingPaymentOverlap)
-				return
-			}
-		}
-	}
 }
 
 func (a *amounts) holdAmount(tx types.Transaction) *float64 {

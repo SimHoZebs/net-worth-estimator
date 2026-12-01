@@ -12,15 +12,10 @@ import { buildCycleBudgetGraph } from "./cycleBudgetGraph.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 import { SafeSpendingPayday } from "./SafeSpendingPayday.tsx";
 
-// A null cash figure has many causes. Name the actual one instead of blaming
-// the balance for every uncertain summary.
 function cashEvidenceText(summary: SafeSpendingSummary): string {
-	const reasons = summary.reasons ?? [];
-	if (reasons.includes("cash-accounts-missing")) return "No cash account selected";
-	// A null checking figure means the summary could not publish cash evidence
-	// at this cut. Placeholder uncertainty about bills or payday does not
-	// create a cash balance, so keep the established label for that state.
-	return "Cash balance missing";
+	if (summary.reasons?.includes("cash-baseline-missing"))
+		return "Cash balance missing";
+	return "Cash cushion unavailable";
 }
 
 export function SafeSpendingBudget({

@@ -1,7 +1,6 @@
 package safespending
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -100,19 +99,14 @@ func TestCashCheckpointFollowsEffectiveDisplayBasis(t *testing.T) {
 	})
 }
 
-// A priced outgoing hold on the posted basis is reconciled through the bill
-// ledger, not by nulling the numeric cash basis or by deducting the held part
-// twice. Available evidence, when present, remains on the baseline untouched.
+// Posted cash applies the pending amount once; the bill reserves the remainder.
 func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		available *float64
-		wantAvail float64
-		unpriced  bool
 	}{
-		{name: "posted only", available: nil, wantAvail: 1608.05},
-		{name: "both figures with posted preference", available: ptr(1244.43), wantAvail: 1608.05},
-		{name: "posted only with a priced bill and unpriced hold", wantAvail: 1608.05, unpriced: true},
+		{name: "posted only"},
+		{name: "both figures with posted preference", available: ptr(1244.43)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := baseModel()
@@ -121,9 +115,6 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 			m.Schedules = []types.Schedule{bill("utility", "2026-11-15", 100)}
 			hold := payment("utility-hold", 40, "2026-11-14T12:00:00Z")
 			hold.Pending = true
-			if tc.unpriced {
-				hold.Amount.Resolver = "unavailable"
-			}
 			hold.Claim = &types.TransactionClaim{ScheduleID: "utility", OccurrenceDate: "2026-11-15"}
 			m.Transactions = []types.Transaction{hold}
 
@@ -131,8 +122,8 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 			if s.Status != "available" || len(s.Reasons) != 0 {
 				t.Fatalf("priced hold status %q reasons %v", s.Status, s.Reasons)
 			}
-			assertMoney(t, s.CheckingAvailable, tc.wantAvail)
-			assertMoney(t, s.CashAfterBills, tc.wantAvail-100)
+			assertMoney(t, s.CheckingAvailable, 1568.05)
+			assertMoney(t, s.CashAfterBills, 1508.05)
 			if len(s.Baselines) != 1 || s.Baselines[0].Basis != "posted" || s.Baselines[0].Status != "available" {
 				t.Fatalf("posted hold baseline %+v", s.Baselines)
 			}
@@ -148,18 +139,13 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 				t.Fatalf("hold bill %+v", s.Bills)
 			}
 			assertMoney(t, s.Bills[0].Amount, 100)
-			// The held 40 is reserved once by the full dated bill debit, not
-			// once in an embedded available total and again as a remainder.
-			assertMoney(t, s.Bills[0].UncoveredHold, 100)
-			if slices.Contains(s.Reasons, ReasonPossiblePendingPaymentOverlap) {
-				t.Fatalf("linked hold flagged as an unlinked overlap %v", s.Reasons)
-			}
-			assertMoney(t, s.OutstandingBillsTotal, 100)
+			assertMoney(t, s.Bills[0].UncoveredHold, 60)
+			assertMoney(t, s.OutstandingBillsTotal, 60)
 
 			// The same debt appears once in the dated cash timing check.
 			atCut := BuildAtCut(m, &types.SafeSpendingSettings{SpendingAccountIDs: []string{"checking"}}, stamp("2026-11-15T12:00:00Z"))
-			assertMoney(t, atCut.PrePaydayBills, 100)
-			assertMoney(t, atCut.CheckingAvailable, tc.wantAvail)
+			assertMoney(t, atCut.PrePaydayBills, 60)
+			assertMoney(t, atCut.CheckingAvailable, 1568.05)
 		})
 	}
 }

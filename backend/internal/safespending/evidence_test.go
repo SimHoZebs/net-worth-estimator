@@ -22,29 +22,25 @@ func TestDisabledPendingRemainsEvidenceAndClaimsWithoutMutatingSnapshot(t *testi
 				}
 				m.Transactions = []types.Transaction{tx}
 				s := Build(m, nil, "2026-11-15", testEnd)
-				// The bank has enough aggregate holds to cover a pre-observation
-				// authorization. A later hold cannot borrow that coverage.
-				uncertain := at > "2026-11-14T20:00:00Z"
-				if len(s.Bills) != 1 || (s.Status == "uncertain") != uncertain {
+				// Pending counts like posted, once per movement. A movement
+				// dated after the checkpoint replays onto the bank snapshot;
+				// one at or before it is already covered. No exactness gate.
+				afterObservation := at > "2026-11-14T20:00:00Z"
+				if len(s.Bills) != 1 || s.Status != "available" {
 					t.Fatalf("summary %+v", s)
 				}
-				if uncertain {
-					if s.CheckingAvailable != nil || s.CashAfterBills != nil {
-						t.Fatal("post-observation pending coverage presented as exact cash")
-					}
-				} else {
-					assertMoney(t, s.CheckingAvailable, 1244.43)
-					if claimed {
-						assertMoney(t, s.CashAfterBills, 1144.43)
-					} else {
-						assertMoney(t, s.CashAfterBills, 544.43)
-					}
+				checking := 1244.43
+				if afterObservation {
+					checking -= 600
 				}
+				checking = *money(checking)
+				assertMoney(t, s.CheckingAvailable, checking)
+				outstanding := 700.0
 				if claimed {
-					assertMoney(t, s.OutstandingBillsTotal, 100)
-				} else {
-					assertMoney(t, s.OutstandingBillsTotal, 700)
+					outstanding = 100
 				}
+				assertMoney(t, s.OutstandingBillsTotal, outstanding)
+				assertMoney(t, s.CashAfterBills, *money(checking - outstanding))
 				if m.Transactions[0].Enabled {
 					t.Fatal("mutated simulation eligibility")
 				}
@@ -73,7 +69,8 @@ func TestOldMultiDestinationFactDoesNotPoisonObservedCash(t *testing.T) {
 		t.Fatalf("old routing %+v", s)
 	}
 	assertMoney(t, s.CashAfterBills, 1244.43)
-	// Settled bank chronology follows the posted instant, not occurred time.
+	// A posted-only snapshot cannot cover a settlement after the snapshot.
+	m.Checkpoints[0].AvailableBalance = nil
 	m.Transactions[0].PostedTime = stamp("2026-11-14T21:00:00Z")
 	s = Build(m, nil, "2026-11-15", testEnd)
 	if s.CashAfterBills != nil || !slices.Contains(s.Reasons, ReasonPostedRoutingUnknown) {
@@ -323,8 +320,10 @@ func TestPendingClaimCannotBorrowLaterRecordedAmount(t *testing.T) {
 	if s.OutstandingBillsTotal != nil {
 		t.Fatal("unpriced authorization produced a precise cash reservation")
 	}
-	if s.CheckingAvailable != nil || s.CashAfterBills != nil || !slices.Contains(s.Reasons, ReasonPendingHoldCoverageUnknown) {
-		t.Fatalf("unknown hold amount treated as covered: %+v", s)
+	// The unpriced authorization cannot invent a cash delta or a precise
+	// reservation; its claimed bill price still comes from the schedule.
+	if s.Bills[0].UncoveredHold != nil {
+		t.Fatal("unpriced authorization produced a precise cash reservation")
 	}
 }
 
@@ -350,9 +349,14 @@ func TestPendingOutsideBillWindowRespectsObservationCut(t *testing.T) {
 		assertMoney(t, s.OutstandingBillsTotal, 0)
 		assertMoney(t, s.Baselines[0].AvailableBalance, 1244.43)
 		if claimedOutside {
-			if s.Status != "uncertain" || s.CheckingAvailable != nil || s.CashAfterBills != nil || !slices.Contains(s.Baselines[0].Reasons, ReasonPendingAfterBaselineCoverageUnknown) {
-				t.Fatalf("post-observation coverage uncertainty silently dropped %+v", s)
+			// The pending movement occurred after the checkpoint, so it
+			// replays once like a posted one; its claim on an earlier
+			// occurrence keeps it out of the bill window.
+			if s.Status != "available" || len(s.Baselines[0].Reasons) != 0 {
+				t.Fatalf("post-observation pending not treated as posted %+v", s)
 			}
+			assertMoney(t, s.CheckingAvailable, 880.81)
+			assertMoney(t, s.CashAfterBills, 880.81)
 		} else {
 			if s.Status != "available" || len(s.Baselines[0].Reasons) != 0 {
 				t.Fatalf("old pending row invalidated bank observation %+v", s)
@@ -382,10 +386,8 @@ func TestEarlierOutgoingHoldNeedsBankAvailableToKnowCash(t *testing.T) {
 			assertMoney(t, s.OutstandingBillsTotal, 1461.01)
 			assertMoney(t, s.CashAfterBills, -216.58)
 
-			// A posted-only checkpoint has no available figure to embed the
-			// hold, so the applied posted total stays the numeric cash basis.
-			// The pending hold is not a posted movement and is not deducted
-			// twice; the dated bills carry the timing check once.
+			// A posted-only checkpoint starts from posted cash and applies the
+			// separate pending movement once.
 			m.Checkpoints[0].AvailableBalance = nil
 			s = Build(m, nil, "2026-11-15", testEnd)
 			if s.Status != "available" || len(s.Reasons) != 0 || len(s.Bills) != 3 {
@@ -395,9 +397,9 @@ func TestEarlierOutgoingHoldNeedsBankAvailableToKnowCash(t *testing.T) {
 				t.Fatalf("posted evidence %+v", s.Baselines)
 			}
 			assertMoney(t, s.Baselines[0].PostedBalance, 1608.05)
-			assertMoney(t, s.CheckingAvailable, 1608.05)
+			assertMoney(t, s.CheckingAvailable, 1244.43)
 			assertMoney(t, s.OutstandingBillsTotal, 1461.01)
-			assertMoney(t, s.CashAfterBills, 147.04)
+			assertMoney(t, s.CashAfterBills, -216.58)
 		})
 	}
 }

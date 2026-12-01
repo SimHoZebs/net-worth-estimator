@@ -71,7 +71,7 @@ describe("safe spending cycle budget", () => {
 		expect(withCheckpoint).not.toContain('data-testid="safe-to-spend"');
 	});
 
-	it("shows the missing cash label while known siblings stay visible", () => {
+	it("shows an unavailable cushion while known siblings stay visible", () => {
 		const html = render(500, {
 			fundingRoom: null,
 			incomeFunded: 595.52,
@@ -80,7 +80,7 @@ describe("safe spending cycle budget", () => {
 			reasons: ["posted-amount-unavailable"],
 		});
 		expect(html).toContain(
-			'data-testid="with-cash-cushion">Cash balance missing',
+			'data-testid="with-cash-cushion">Cash cushion unavailable',
 		);
 		expect(html).toContain('data-testid="income-funded">+$595.52');
 		expect(html).toContain('data-testid="savings-allowance">+$95.52');

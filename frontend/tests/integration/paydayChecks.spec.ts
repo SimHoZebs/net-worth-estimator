@@ -243,7 +243,7 @@ test("missing and negative amounts leave independently known evidence visible", 
 	await overrideSummary(page, {
 		fundingRoom: null,
 		checkingAvailable: null,
-		reasons: ["possible-pending-payment-overlap"],
+		reasons: ["posted-amount-unavailable"],
 		incomeFunded: -110,
 		savingsAllowance: -610,
 		unpaidByPayday: null,
@@ -254,11 +254,8 @@ test("missing and negative amounts leave independently known evidence visible", 
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });
 	await expect(card.getByTestId("with-cash-cushion")).toHaveText(
-		"Cash balance missing",
+		"Cash cushion unavailable",
 	);
-	await expect(
-		card.getByText("Possible pending payment overlap"),
-	).toBeVisible();
 	await expect(card.getByTestId("income-funded")).toHaveText("Over by $110.00");
 	await expect(card.getByTestId("savings-allowance")).toHaveText(
 		"Short by $610.00",

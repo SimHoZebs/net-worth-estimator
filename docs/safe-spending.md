@@ -26,12 +26,19 @@ for a user without a saved document.
 
 ## One obligation, one payment
 
-A schedule occurrence is paid only when a posted transaction claims that exact
-occurrence by the evidence cut. A claimed payment uses the actual posted amount
-and does not deduct a second payment from cash. A pending authorization is not
-proof of payment. A confirmed balance hold offsets only the part of the bill
-it covers, and a pending claim on a different payment route does not clear the
-bill from the forecast.
+A schedule occurrence is paid only when a transaction claims that exact
+occurrence by the evidence cut. A claimed payment uses the actual recorded
+amount and does not deduct a second payment from cash. Pending authorizations
+count like posted settlements once per movement relative to the checkpoint for
+the cash calculation, and a pending claim on a different payment route does not
+clear the bill from the forecast. Stored pending status and financial data are
+never rewritten. A pending-claimed occurrence is still surfaced as `pending`
+rather than `paid`. A pending movement counts once for the cash calculation,
+and the pending-claimed occurrence reserves only the remaining portion of the
+bill: when the pending movement is inside starting cash the uncovered remaining
+amount is `max(0, bill - hold)`, and the full bill is forecast only when the
+movement is not inside starting cash. The pending movement and the reservation
+together debit the bill exactly once.
 
 The payment bar covers the current payment period, from the day after the previous
 configured payoff through the displayed payoff date. An overdue occurrence due in
@@ -44,9 +51,6 @@ own earlier occurrence in the ledger as paid so the payment bar does not show a
 payment it already knows about as outstanding. It does not settle a different
 occurrence.
 
-An unlinked hold that matches an outstanding bill's route, amount, and date
-window is flagged as a possible overlap. It does not change the forecast or
-payment status without reconciliation.
 
 The payment bar and bill details cover non-card cash bills through the displayed
 payoff date. Card payoffs and repayments owned by a single tracked card are
@@ -107,26 +111,24 @@ decisions.
 
 ## Cash evidence
 
-Cash observations and confirmed movements are bounded by the evidence cut.
-Do not subtract a posted payment again when the starting observation has
-already captured it. Where a hold or a balance cannot establish what has been
-covered, leave the dependent value unknown and show the independently known
-amounts.
+Safe Spending starts from the selected account’s recorded balance and counts
+pending movements like posted movements. An available balance already covers
+movements that occurred by the checkpoint. A posted balance covers settlements
+through the checkpoint, so pending authorizations are applied separately.
+A settlement becomes visible at its posted time. When a pending row and its
+posted winner share an occurrence claim, the posted winner takes precedence.
+An unknown amount or route leaves the calculation unavailable only when the
+movement needs to be applied to the balance.
 
 The evidence cut is now. The summary uses the current plan and settings and
 does not accept a recorded-history application parameter.
 
 Deleting a manual account removes it from the selected card and spending-account lists in the same transaction as the account cascade. Deleted transactions and schedules are removed from the transaction and income-schedule lists too. Unrelated settings and the distinction between “all cards” (`null`) and “no cards” (`[]`) are preserved.
 
-Each selected cash account uses its effective display basis at that
-checkpoint. An explicit posted preference takes the applied posted figure. The
-configured or default available preference takes the bank-reported available
-figure when the checkpoint carries one; with no available field, posted is the
-only real figure and is the basis. The figure not chosen stays on the baseline
-row as observed evidence so the two can be reconciled. Outgoing holds are
-embedded in the starting cash only through a reported available figure. On the
-posted basis a reliable outgoing hold is counted once by the dated bill debit,
-and the numeric cash total is neither nulled nor debited again.
+Each selected cash account uses its effective display basis. The default is
+the bank-reported available balance when present; the posted preference and
+checkpoints without an available balance use the posted balance. The baseline
+retains both reported balances for display.
 
 ## Spending room and next cycle
 
@@ -143,16 +145,17 @@ amounts describe that cycle:
   appears in checking. Deposits linked to earlier paychecks in the active
   cycle or to either displayed funding payday do not increase the cushion.
   An active-cycle bank credit with current sidecar category `INCOME` and one
-  selected destination is excluded once. A posted receipt uses its resolved
-  amount whether or not it has a claim. A pending receipt qualifies only when
-  its account uses the available basis, the checkpoint follows its occurred
-  instant, and its unique positive available-minus-posted gap matches the
-  credit to the cent. Exact scheduled receipts are not deducted twice. The
-  checking total stays unchanged, later settlement does not apply an embedded
-  credit again, and historical out-of-cycle rows, refunds, transfers, ambiguous,
-  or non-exact pending matches do not qualify. This cushion evidence does not
-  infer which scheduled occurrence an unclaimed credit replaces in the dated
-  cash timeline.
+  selected destination is excluded once. A receipt uses its resolved amount
+  whether or not it has a claim, and a pending receipt counts like a posted
+  one once per movement. No posted-versus-available gap is matched. A pending
+  claimed payday counts like a posted payday for calculation using the shared
+  reconciled receipt once, avoiding double counting in funding; display and
+  stored pending status are unchanged. Exact
+  scheduled receipts are not deducted twice. The checking total stays
+  unchanged, later settlement does not apply an embedded credit again, and
+  historical out-of-cycle rows, refunds, transfers, and ambiguous rows do not
+  qualify. This cushion evidence does not infer which scheduled occurrence an
+  unclaimed credit replaces in the dated cash timeline.
 - **After savings goal** deducts the savings target from the paycheck-funded
   amount, not from existing cash. The projected extra cash saved is a change
   to the cash cushion, not to net worth.

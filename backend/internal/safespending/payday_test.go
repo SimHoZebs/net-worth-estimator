@@ -670,7 +670,7 @@ func TestSameDayPayCountsUnlessPostedClaimSettlesIt(t *testing.T) {
 	}
 }
 
-func TestPendingIncomeClaimLeavesExpectedPayUnknown(t *testing.T) {
+func TestPendingIncomeClaimCountsOnceLikePosted(t *testing.T) {
 	model, settings := paydayFixture()
 	paycheck := payment("pending-paycheck", 400, "2026-11-15T09:00:00Z")
 	paycheck.Pending = true
@@ -679,8 +679,14 @@ func TestPendingIncomeClaimLeavesExpectedPayUnknown(t *testing.T) {
 	paycheck.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
 	model.Transactions = []types.Transaction{paycheck}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	if summary.Payday == nil || *summary.Payday != "2026-11-30" || summary.ExpectedPay != nil || summary.SafeToSpend != nil {
-		t.Fatalf("pending pay became precise %+v", summary)
+	// Pending claimed payday counts like posted for calculation using the
+	// shared reconciled receipt once; stored pending status is unchanged.
+	if summary.Payday == nil || summary.ExpectedPay == nil || *summary.ExpectedPay != 400 {
+		t.Fatalf("pending pay not counted once %+v", summary)
+	}
+	assertMoney(t, summary.ExpectedPay, 400)
+	if len(model.Transactions) != 1 || !model.Transactions[0].Pending {
+		t.Fatalf("stored pending status mutated: %+v", model.Transactions)
 	}
 }
 
@@ -769,9 +775,9 @@ func TestBillSettlementRequiresExactClaimByEvidenceCut(t *testing.T) {
 	}
 }
 
-// A real pending authorization claims its exact occurrence without a second
-// cash deduction or a confirmed payment. Cash rules gate hold coverage.
-func TestRealPendingClaimIsUnconfirmedAndCashRulesOwnTheHold(t *testing.T) {
+// A real pending authorization claims its exact occurrence and counts once
+// like a posted movement, without a separate confirmed payment.
+func TestRealPendingClaimCountsOnceLikePosted(t *testing.T) {
 	for _, afterObservation := range []bool{false, true} {
 		t.Run(map[bool]string{false: "before-observation", true: "after-observation"}[afterObservation], func(t *testing.T) {
 			model, settings := paydayFixture()
@@ -792,22 +798,23 @@ func TestRealPendingClaimIsUnconfirmedAndCashRulesOwnTheHold(t *testing.T) {
 			assertMoney(t, summary.PaidByPayday, 0)
 			assertMoney(t, summary.PrePaydayBills, 0)
 			assertMoney(t, summary.PaydayBills, 0)
-			if afterObservation {
-				if summary.Status != "uncertain" || summary.CheckingAvailable != nil || summary.SafeToSpend != nil {
-					t.Fatalf("uncovered hold wrongly presented as exact %+v", summary)
-				}
-			} else {
-				if summary.Status != "available" {
-					t.Fatalf("covered hold changed the gate %+v", summary)
-				}
-				assertMoney(t, summary.CheckingAvailable, 900)
-				assertMoney(t, summary.PrePaydayRoom, 900)
+			// A pending authorization counts like a posted one, once. Before
+			// the checkpoint it is already covered; after it, it replays onto
+			// cash. No gap inspection or exactness gate applies.
+			if summary.Status != "available" {
+				t.Fatalf("pending hold changed the gate %+v", summary)
 			}
+			if afterObservation {
+				assertMoney(t, summary.CheckingAvailable, 650)
+			} else {
+				assertMoney(t, summary.CheckingAvailable, 900)
+			}
+			assertMoney(t, summary.PrePaydayBills, 0)
 		})
 	}
 }
 
-func TestPendingBillWithZeroOrInsufficientObservedHoldGapLeavesCashUnknown(t *testing.T) {
+func TestPendingBillCashCoverageWithoutGapInference(t *testing.T) {
 	for _, balance := range []float64{900, 1149} {
 		model, settings := paydayFixture()
 		model.Checkpoints[0].Balance = balance
@@ -817,8 +824,10 @@ func TestPendingBillWithZeroOrInsufficientObservedHoldGapLeavesCashUnknown(t *te
 		model.Transactions = []types.Transaction{hold}
 
 		s := BuildAtCut(model, settings, stamp(paydayCut))
-		if s.CheckingAvailable != nil || s.SafeToSpend != nil || !slices.Contains(s.Reasons, ReasonPendingHoldCoverageUnknown) {
-			t.Fatalf("treated a hold without sufficient gap as free cash: %+v", s)
+		// No posted-versus-available gap is inspected; a covered pending
+		// movement neither replays nor needs proof from the balance gap.
+		if s.CheckingAvailable == nil {
+			t.Fatalf("pending movement treated as unknown cash: %+v", s)
 		}
 		assertMoney(t, s.PaidByPayday, 0)
 		assertMoney(t, s.UnpaidByPayday, 250)

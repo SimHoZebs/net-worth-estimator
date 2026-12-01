@@ -40,11 +40,12 @@ func fundingDate(incomes []paydayForecast, incomeScheduleKnown bool, payoff stri
 
 // computeCycleBudget derives the paycheck-funded amounts from the cycle and
 // prior views of the shared cash ledger. Settled cycle paychecks, active-cycle
-// posted income, and uniquely verified pending income already embedded in
-// available cash are removed before earlier deficits are applied, so they can
-// offset commitments without their surplus raising the cushion. The following
-// cycle's funding receipt is also removed because that budget adds it back.
-// An unknown income, bill, or payoff leaves the dependent total unknown.
+// income already in cash, and pending income counted once like posted are
+// removed before earlier deficits are applied, so they can offset commitments
+// without their surplus raising the cushion. The following cycle's funding
+// receipt is also removed because that budget adds it back. No
+// posted-versus-available gap is inspected. An unknown income, bill, or
+// payoff leaves the dependent total unknown.
 func computeCycleBudget(st *cutState, ledger *cashLedger, cycleIncomes []paydayForecast, scope, following cycleBudgetScope) {
 	cycle := ledger.flow(viewCycle)
 	prior := ledger.flow(viewPrior)
@@ -56,9 +57,9 @@ func computeCycleBudget(st *cutState, ledger *cashLedger, cycleIncomes []paydayF
 			receiptsKnown = receiptsKnown && !income.receiptUnknown
 		}
 	}
-	// Active-cycle posted income is already in cash even without a claim, and
-	// a pending credit can be embedded in available cash. Exact scheduled
-	// receipts above remain the single deduction for the same transaction.
+	// Active-cycle income is already in cash even without a claim, pending
+	// counts once like posted. Exact scheduled receipts above remain the
+	// single deduction for the same transaction.
 	received := st.reconciliation.received(accountedReceipts)
 	receiptsKnown = receiptsKnown && !st.reconciliation.unknown
 	// IncomeFunded and the after-goal amount do not depend on cash evidence.

@@ -12,18 +12,13 @@ type incomeReceipt struct {
 	amount        float64
 }
 
-type checkpointIncome struct {
-	amount  float64
-	matches int
-}
-
-// incomeReconciliation owns the canonical receipts from posted replay and
-// available-checkpoint matching. Baselines consume settlements, paydays look
-// up exact claims in byTransaction, and the cycle consumes received.
+// incomeReconciliation owns the canonical receipts from recorded replay.
+// Paydays look up exact claims in byTransaction, and the cycle consumes
+// received. No balance-gap inference is used; a pending receipt counts like a
+// posted one and settles once per movement.
 type incomeReconciliation struct {
 	additional    []*incomeReceipt
 	byTransaction map[string]*incomeReceipt
-	settlements   map[string]checkpointIncome
 	unknown       bool
 }
 
@@ -75,30 +70,7 @@ func (st *cutState) categorizedIncome(tx types.Transaction) bool {
 	return ok && category.Category == types.CategoryIncome
 }
 
-func (st *cutState) account(accountID string) (types.Account, bool) {
-	for _, account := range st.model.Accounts {
-		if account.ID == accountID {
-			return account, true
-		}
-	}
-	return types.Account{}, false
-}
-
-func (st *cutState) availableCheckpoint(tx types.Transaction) (types.Checkpoint, bool) {
-	if tx.TransactionTime <= 0 || len(tx.Destinations) != 1 {
-		return types.Checkpoint{}, false
-	}
-	accountID := tx.Destinations[0]
-	account, ok := st.account(accountID)
-	cp, observed := st.latest[accountID]
-	return cp, ok && observed && cp.AvailableBalance != nil &&
-		effectiveCashBasis(account, cp) == types.DisplayBasisAvailable &&
-		tx.TransactionTime <= cp.ObservedAt
-}
-
-// EmbeddedIncomeCategoryIDs returns only active-cycle posted income candidates
-// and pending credits that the latest per-account available checkpoint could
-// already contain. Settled inflows outside the active cycle never enter.
+// EmbeddedIncomeCategoryIDs returns active-cycle recorded income candidates.
 func EmbeddedIncomeCategoryIDs(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) []string {
 	ids := []string{}
 	if model == nil {
@@ -124,40 +96,27 @@ func EmbeddedIncomeCategoryIDs(model *types.FinancialModel, settings *types.Safe
 		if !st.incomeRoute(tx, cycleStart) || !recordedByCut(tx, cut) {
 			continue
 		}
-		if cp, observed := st.availableCheckpoint(tx); !tx.Pending || observed && *cp.AvailableBalance > cp.Balance {
-			ids = append(ids, tx.ID)
-		}
+		ids = append(ids, tx.ID)
 	}
 	return ids
 }
 
-// reconcileIncome reuses posted amount replay for actual receipts and exact
-// claims for scheduled paydays. Unclaimed rows never match a payday.
+// reconcileIncome reuses recorded amount replay for actual receipts and exact
+// claims for scheduled paydays. Unclaimed rows never match a payday. Pending
+// authorizations count like posted settlements, once per movement; nothing is
+// inferred from the posted-versus-available gap.
 func (st *cutState) reconcileIncome() incomeReconciliation {
 	r := incomeReconciliation{
 		byTransaction: map[string]*incomeReceipt{},
-		settlements:   map[string]checkpointIncome{},
 	}
-	pending := map[string][]*incomeReceipt{}
 	for _, tx := range st.transactions {
 		if !st.selectedCashRoute(tx) || !recordedByCut(tx, st.cut) {
 			continue
 		}
-		categorized := st.incomeRoute(tx, st.cycleStart) && st.categorizedIncome(tx)
-		accountID := tx.Destinations[0]
-		if tx.Pending {
-			if !categorized {
-				continue
-			}
-			cp, observed := st.availableCheckpoint(tx)
-			if !observed || *cp.AvailableBalance <= cp.Balance {
-				continue
-			}
-			if amount := st.ctx.holdAmount(tx); amount != nil {
-				pending[accountID] = append(pending[accountID], &incomeReceipt{transactionID: tx.ID, amount: *amount})
-			}
+		if st.superseded(tx) {
 			continue
 		}
+		categorized := st.incomeRoute(tx, st.cycleStart) && st.categorizedIncome(tx)
 		amount, known := st.ctx.latest[tx.ID]
 		if categorized && !known {
 			r.unknown = true
@@ -168,27 +127,8 @@ func (st *cutState) reconcileIncome() incomeReconciliation {
 		}
 		receipt := &incomeReceipt{transactionID: tx.ID, amount: amount}
 		r.byTransaction[tx.ID] = receipt
-		if !categorized {
-			continue
-		}
-		r.additional = append(r.additional, receipt)
-		cp, observed := st.availableCheckpoint(tx)
-		if observed && amount > 0 && domain.TransactionInstant(&tx) > cp.ObservedAt &&
-			*money(*cp.AvailableBalance - cp.Balance) == *money(amount) {
-			match := r.settlements[accountID]
-			r.settlements[accountID] = checkpointIncome{amount: amount, matches: match.matches + 1}
-		}
-	}
-	// A unique pending credit must explain the entire gap; posted evidence
-	// takes precedence when it also accounts for that gap.
-	for _, account := range st.model.Accounts {
-		matches := pending[account.ID]
-		if len(matches) != 1 || r.settlements[account.ID].matches != 0 {
-			continue
-		}
-		cp := st.latest[account.ID]
-		if *money(*cp.AvailableBalance - cp.Balance) == *money(matches[0].amount) {
-			r.additional = append(r.additional, matches[0])
+		if categorized {
+			r.additional = append(r.additional, receipt)
 		}
 	}
 	return r

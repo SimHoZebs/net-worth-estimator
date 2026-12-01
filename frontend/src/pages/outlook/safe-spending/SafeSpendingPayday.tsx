@@ -111,11 +111,6 @@ export function SafeSpendingPayday({
 					/>
 				</dl>
 			)}
-			{summary.reasons?.includes("possible-pending-payment-overlap") && (
-				<p className="m-0 text-xs text-muted-foreground">
-					Possible pending payment overlap
-				</p>
-			)}
 			<details className="text-sm">
 				<summary className="cursor-pointer py-1.5 font-medium">
 					Payment details

@@ -73,7 +73,6 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 		}
 	}
 	buildObligations(st.s, model, settings, st.selected, st.ctx, st.claims, st.s.PaymentPeriodStart, horizon)
-	flagPossibleHoldOverlap(st)
 	st.s.PrePaydayBills, st.s.PaydayBills = splitObligations(st.s, payoff)
 	st.s.StatementReserve = buildStatements(st, payoff)
 

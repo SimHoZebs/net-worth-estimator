@@ -1,7 +1,6 @@
 package safespending
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -28,7 +27,7 @@ func TestPendingClaimWithDifferentRouteDoesNotEraseCashBill(t *testing.T) {
 	}
 }
 
-func TestUnclaimedCoveredHoldOnlyWarnsAboutPossibleOverlap(t *testing.T) {
+func TestUnclaimedCoveredHoldDoesNotClearBill(t *testing.T) {
 	model, settings := paydayFixture()
 	model.Checkpoints[0].Balance = 1150
 	model.Checkpoints[0].AvailableBalance = ptr(900.0)
@@ -37,11 +36,11 @@ func TestUnclaimedCoveredHoldOnlyWarnsAboutPossibleOverlap(t *testing.T) {
 	model.Transactions = append(model.Transactions, hold)
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))
+	// The pending movement is already covered by the checkpoint; no gap
+	// inference links it to the scheduled bill, so the bill stays reserved.
+	assertMoney(t, s.CheckingAvailable, 900)
 	assertMoney(t, s.PrePaydayBills, 250)
 	assertMoney(t, s.PaidByPayday, 0)
-	if !slices.Contains(s.Reasons, ReasonPossiblePendingPaymentOverlap) {
-		t.Fatalf("unclaimed hold overlap not flagged: %v", s.Reasons)
-	}
 }
 
 func TestPartiallyCoveredPendingBillReservesRemainingEstimate(t *testing.T) {
