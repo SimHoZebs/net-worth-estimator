@@ -110,7 +110,7 @@ The mock proves workflow contracts, not OCR accuracy or provider reliability.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /v1/financial-model` | Canonical model, issues, revision: see [technical overview](../TECHNICAL_OVERVIEW.md#canonical-model). This document adds `receiptLinks`. |
+| `GET /v1/financial-model` | Canonical model, issues, revision, and receipt links: see [technical overview](../TECHNICAL_OVERVIEW.md#canonical-model). |
 | `GET /v1/transactions/{id}/receipts` | Metadata and extraction availability. |
 | `POST /v1/receipts` | Multipart `transactionId` string and `image` file. No automatic extraction. |
 | `GET /v1/receipts/{id}` | Extraction, drafts, confirmed values, provenance, diagnostics, revision. |
@@ -214,17 +214,10 @@ browser tests. The normal backend and frontend completion gates still apply.
 ## Email receipt discovery (Gmail)
 
 Image attachments above stay manual. Gmail receipt discovery (INT-03)
-scans the connected mailbox for purchase and refund receipts through the
-Gmail token and history cursor; see the [technical contract](../TECHNICAL_OVERVIEW.md#gmail-receipt-discovery).
-Extracted rows live in `email_receipts`, keyed by Gmail message ID for
-repeat-scan dedupe, with `gmail-receipt-email/v1` provenance, confidence,
-and a user correction overlay that never rewrites the original
-extraction. Low-confidence rows surface as needs-review in the Gmail
-panel's extracted-receipts section with confirm and correct actions.
-Message bodies are never persisted; parser errors are isolated per
-message and never touch balances. Matching extracted evidence to
-transactions is INT-04 and consumes the stored-row contract documented
-in the technical overview.
+scans the connected mailbox for purchase and refund receipts; the full
+contract lives in the [technical overview](../TECHNICAL_OVERVIEW.md#gmail-receipt-discovery).
+Low-confidence rows surface as needs-review in the Gmail panel's
+extracted-receipts section with confirm and correct actions.
 
 ```bash
 backend/scripts/verify.sh ./internal/gmail
