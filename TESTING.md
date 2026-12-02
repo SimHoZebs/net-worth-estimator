@@ -307,16 +307,14 @@ jq -n --arg start "$START_DATE" '{
   range: { startDate: "2000-01-01", endDate: "2100-01-01" }
 }' > /tmp/deterministic-request.json
 
-curl -fsS -D /tmp/deterministic-headers \
+curl -fsS \
   -H 'Content-Type: application/json' \
   --data-binary @/tmp/deterministic-request.json \
   "$BASE_URL/v1/projections/deterministic" \
   | jq '{hasResult: (.result != null), issueCount: (.issues | length // 0), error}'
-
-grep -i '^Projection-Source:' /tmp/deterministic-headers
 ```
 
-A deterministic request always reports `Projection-Source: computed`.
+A deterministic request always reports a `result` for a valid model.
 
 Seeded stochastic request:
 
@@ -324,17 +322,16 @@ Seeded stochastic request:
 jq '. + {config: {runCount: 20, seed: 42}}' \
   /tmp/deterministic-request.json > /tmp/stochastic-request.json
 
-curl -fsS -N -D /tmp/stochastic-headers \
+curl -fsS -N \
   -H 'Content-Type: application/json' \
   --data-binary @/tmp/stochastic-request.json \
   "$BASE_URL/v1/projections/stochastic" \
   | tee /tmp/stochastic-events.sse
 
-grep -i '^Projection-Source:' /tmp/stochastic-headers
 grep '^event:' /tmp/stochastic-events.sse
 ```
 
-A small seeded run terminates with one `result` event and may include `progress` and `partial` events. A request that owns its seeded run reports `computed`; attachment to an existing shared run reports `shared`. Sending `"seed": null` exercises the request-bound path; disconnecting that stream cancels its work and stores no result.
+A small seeded run terminates with one `result` event and may include `progress` and `partial` events. Sending `"seed": null` exercises the request-bound path; disconnecting that stream cancels its work and stores no result.
 
 ### Session and read-only matrix
 

@@ -174,7 +174,7 @@ Resolution rules:
 - `settings.asOfInstant` is an optional exact cut (Unix seconds) refining the start date: history is applied through the instant, the start day's afternoon events simulate, and morning occurrences already applied are suppressed by identity so nothing executes twice. It must fall on the start date; omitted means the calendar-day end cut at the end of the start day.
 - `POST /v1/position` and `GET /v1/accounts/balances` accept the same cut as an `asOfDate` date or RFC 3339 instant (`asOf` query); all three agree at an identical cut because they share one chronological application.
 
-A successful response has `result` and `Projection-Source: computed`. Canonical requests assemble from stored rows when the state is clean and the settings plus evaluation tables match the built state; otherwise the request builds once and assembles, or computes directly for non-canonical inputs. The header does not guarantee successful completion; preparation and execution errors also report `computed`.
+A successful response has `result`. Canonical requests assemble from stored rows when the state is clean and the settings plus evaluation tables match the built state; otherwise the request builds once and assembles, or computes directly for non-canonical inputs.
 
 A `domain.SimulationPreparationError`, including model validation failure, returns HTTP 200 with `issues`. An unexpected execution error returns HTTP 500 with `error`.
 
@@ -193,7 +193,7 @@ A `domain.SimulationPreparationError`, including model validation failure, retur
 
 `runCount` is normalized to `[1, 10000]`. A null seed requests fresh unseeded draws.
 
-The operation belongs to Huma's compute group. Huma decodes its JSON input and returns problem-JSON errors before the stream starts: an empty body returns 400, malformed JSON returns 422, and an unavailable model returns 500. Domain preparation failures remain SSE `error` events. `huma.StreamResponse` sets source headers before it commits the stream; the higher-level SSE helper commits too early for this endpoint's source selection. The operation preserves its existing unrestricted body size and domain-owned model validation.
+The operation belongs to Huma's compute group. Huma decodes its JSON input and returns problem-JSON errors before the stream starts: an empty body returns 400, malformed JSON returns 422, and an unavailable model returns 500. Domain preparation failures remain SSE `error` events. The operation preserves its existing unrestricted body size and domain-owned model validation.
 
 The response is `text/event-stream` with `Cache-Control: no-store`. It writes `retry: 3000` and heartbeat comments every 15 seconds.
 
@@ -204,16 +204,7 @@ The response is `text/event-stream` with `Cache-Control: no-store`. It writes `r
 | `result`   | `{ "result": StochasticProjectionResult }`                                  |
 | `error`    | `{ "error": string }`                                                       |
 
-A `partial` result is a cumulative snapshot. A slow attached stream may skip intermediate snapshots because the next one supersedes them.
-
-`Projection-Source` identifies where the result originates:
-
-| Value      | Meaning                                                                     |
-| ---------- | --------------------------------------------------------------------------- |
-| `computed` | this request owns a new seeded run or an unseeded request-bound run         |
-| `shared`   | this request attaches to an identical seeded run in the shared-run registry |
-
-`computed` and `shared` streams may end with an `error` event. These values describe execution origin, not successful completion. `Projection-Source` replaces the former `Cache-Status` header for both projection endpoints.
+A `partial` result is a cumulative snapshot. A slow attached stream may skip intermediate snapshots because the next one supersedes them. A stream may end with an `error` event when the run fails; a successful run ends with one `result` event.
 
 Canonical seeded requests assemble from stored statistics when the state is clean and the run count, frozen seed, and evaluation tables match. A miss builds once per user: trials run with the frozen seed, statistics and outputs persist, then the stream serves one `result` event. A stream disconnect detaches only that stream. Completed seeded builds leave the in-process registry; later identical requests assemble from stored rows. Slices, statistics, and evaluation outputs are durable across restarts in the SQLite file.
 

@@ -112,9 +112,6 @@ func TestStochasticSSEAttachJoinsInFlightRun(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	second := apitest.PostStochastic(t, handler, body)
-	if got := second.Header().Get("Projection-Source"); got != projectionSourceShared {
-		t.Fatalf("second Projection-Source = %q, want shared", got)
-	}
 	secondEvents := apitest.SSEEvents(t, second.Body.String())
 	if len(secondEvents["partial"]) == 0 {
 		t.Fatalf("attached stream received no partial snapshot, body %s", second.Body.String())
@@ -123,9 +120,6 @@ func TestStochasticSSEAttachJoinsInFlightRun(t *testing.T) {
 		t.Fatalf("attached stream has %d result events", len(secondEvents["result"]))
 	}
 	first := <-firstDone
-	if got := first.Header().Get("Projection-Source"); got != projectionSourceComputed {
-		t.Fatalf("owner Projection-Source = %q, want computed", got)
-	}
 	firstEvents := apitest.SSEEvents(t, first.Body.String())
 	if len(firstEvents["result"]) != 1 {
 		t.Fatalf("owner stream has %d result events", len(firstEvents["result"]))
@@ -141,9 +135,6 @@ func TestStochasticSSEUnseededBypassesRegistry(t *testing.T) {
 	response := apitest.PostStochastic(t, projectionTestHandler(t), apitest.StochasticBody(t, 2, nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
-	}
-	if got := response.Header().Get("Projection-Source"); got != projectionSourceComputed {
-		t.Fatalf("Projection-Source = %q, want computed", got)
 	}
 	if len(apitest.SSEEvents(t, response.Body.String())["result"]) != 1 {
 		t.Fatalf("unseeded response has no result event, body %s", response.Body.String())
@@ -190,9 +181,6 @@ func TestStochasticSSENonWritableStreamNeverRegistersRun(t *testing.T) {
 	if response.status != http.StatusInternalServerError || response.body.String() != "streaming unsupported\n" {
 		t.Fatalf("non-writable stream = %d %q", response.status, response.body.String())
 	}
-	if got := response.Header().Get("Projection-Source"); got != "" {
-		t.Fatalf("failed stream committed Projection-Source %q", got)
-	}
 	sharedStochasticRegistry.Lock()
 	inflight := len(sharedStochasticRegistry.byKey)
 	sharedStochasticRegistry.Unlock()
@@ -201,9 +189,6 @@ func TestStochasticSSENonWritableStreamNeverRegistersRun(t *testing.T) {
 	}
 
 	writable := apitest.PostStochastic(t, handler, body)
-	if got := writable.Header().Get("Projection-Source"); got != projectionSourceComputed {
-		t.Fatalf("later Projection-Source = %q, want computed", got)
-	}
 	if len(apitest.SSEEvents(t, writable.Body.String())["result"]) != 1 {
 		t.Fatalf("later stream has no result: %s", writable.Body.String())
 	}

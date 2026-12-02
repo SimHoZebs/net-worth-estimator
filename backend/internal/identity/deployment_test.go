@@ -174,7 +174,7 @@ func TestDeploymentProxyLoginWritesStreamsAndRestart(t *testing.T) {
 				t.Fatalf("same-origin write=%d %s", response.StatusCode, body)
 			}
 			const projection = `{"settings":{"fallbackProjectionStartDate":"2026-10-27","horizonYears":1},"config":{"runCount":1,"seed":42}}`
-			checkStream := func(source string) {
+			checkStream := func() {
 				t.Helper()
 				// Retry once on unexpected EOF from the proxy teardown race
 				// closing the backend connection mid-copy; the seeded recompute is idempotent.
@@ -190,14 +190,14 @@ func TestDeploymentProxyLoginWritesStreamsAndRestart(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" || response.Header.Get("Projection-Source") != source || !strings.Contains(body, "event: result") || strings.Contains(body, "event: error") {
-					t.Fatalf("stream=%d source=%s %s", response.StatusCode, response.Header.Get("Projection-Source"), body)
+				if response.StatusCode != 200 || response.Header.Get("Content-Type") != "text/event-stream" || !strings.Contains(body, "event: result") || strings.Contains(body, "event: error") {
+					t.Fatalf("stream=%d %s", response.StatusCode, body)
 				}
 				if response.Header.Get("Cache-Control") != "no-store" {
 					t.Fatal("private stream can be cached")
 				}
 			}
-			checkStream("computed")
+			checkStream()
 			backend.Close()
 			if err := database.Close(); err != nil {
 				t.Fatal(err)
@@ -214,7 +214,7 @@ func TestDeploymentProxyLoginWritesStreamsAndRestart(t *testing.T) {
 				t.Fatalf("model did not survive restart: %d %s", response.StatusCode, body)
 			}
 			// No stored results exist: the same request recomputes after restart.
-			checkStream("computed")
+			checkStream()
 			response, body = request("POST", prefix+"logout", "{}", publicURL)
 			if response.StatusCode != http.StatusOK {
 				t.Fatalf("logout=%d %s", response.StatusCode, body)

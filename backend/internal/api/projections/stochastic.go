@@ -78,9 +78,8 @@ func startSSEHeartbeat(w io.Writer, flusher http.Flusher, writeMu *sync.Mutex, d
 	}()
 }
 
-// stochasticStream commits source headers only after the stream is writable and
-// request preparation has selected the run owner.
-func stochasticStream(heartbeat bool, prepareSource func() string, serve func(context.Context, sseEventWriter)) *huma.StreamResponse {
+// stochasticStream commits stream headers only after the stream is writable.
+func stochasticStream(heartbeat bool, serve func(context.Context, sseEventWriter)) *huma.StreamResponse {
 	return &huma.StreamResponse{Body: func(ctx huma.Context) {
 		writer := ctx.BodyWriter()
 		flusher, ok := writer.(http.Flusher)
@@ -90,10 +89,8 @@ func stochasticStream(heartbeat bool, prepareSource func() string, serve func(co
 			_, _ = io.WriteString(writer, "streaming unsupported\n")
 			return
 		}
-		source := prepareSource()
 		ctx.SetHeader("Content-Type", "text/event-stream")
 		ctx.SetHeader("Cache-Control", "no-store")
-		ctx.SetHeader("Projection-Source", source)
 		ctx.SetStatus(http.StatusOK)
 		flusher.Flush()
 		if _, err := fmt.Fprintf(writer, "retry: %d\n\n", sseRetryMs); err == nil {
@@ -153,7 +150,7 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 	// Unseeded results are fresh random draws: they cancel on disconnect
 	// and are never shared or stored.
 	if body.Config.Seed == nil {
-		return stochasticStream(true, func() string { return projectionSourceComputed }, func(ctx context.Context, writeEvent sseEventWriter) {
+		return stochasticStream(true, func(ctx context.Context, writeEvent sseEventWriter) {
 			s.serveStochasticInline(ctx, writeEvent, model, body.Settings, body.Overrides, body.Config)
 		}), nil
 	}
@@ -161,7 +158,7 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 		if result, served, err := s.readStochastic(model, &body.Settings, body.Config); err != nil {
 			return nil, huma.Error500InternalServerError(err.Error())
 		} else if served {
-			return stochasticStream(false, func() string { return projectionSourceComputed }, func(_ context.Context, writeEvent sseEventWriter) {
+			return stochasticStream(false, func(_ context.Context, writeEvent sseEventWriter) {
 				if err := writeEvent("done", "result", map[string]any{"result": result}); err != nil {
 					log.Printf("stochastic sse: stored result write failed: %v", err)
 				}
@@ -177,16 +174,8 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 			"seed":     body.Config.Seed,
 		},
 	})
-	var run *sharedStochasticRun
-	var owner bool
-
-	return stochasticStream(true, func() string {
-		run, owner = getOrStartSharedRun(resultKey)
-		if owner {
-			return projectionSourceComputed
-		}
-		return projectionSourceShared
-	}, func(ctx context.Context, writeEvent sseEventWriter) {
+	return stochasticStream(true, func(ctx context.Context, writeEvent sseEventWriter) {
+		run, owner := getOrStartSharedRun(resultKey)
 		if owner {
 			// The computation is detached from the request context: this
 			// stream dropping must never cancel the shared run.

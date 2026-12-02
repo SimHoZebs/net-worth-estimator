@@ -27,7 +27,7 @@ func TestStochasticSSEHumaErrorsPrecedeStreamHeaders(t *testing.T) {
 		if response.Code != test.want {
 			t.Fatalf("body %q: status=%d, want %d, response=%s", test.body, response.Code, test.want, response.Body.String())
 		}
-		if response.Header().Get("Content-Type") != "application/problem+json" || response.Header().Get("Projection-Source") != "" {
+		if response.Header().Get("Content-Type") != "application/problem+json" {
 			t.Fatalf("error has stream headers: %v", response.Header())
 		}
 		if !json.Valid(response.Body.Bytes()) {
@@ -65,7 +65,7 @@ func TestStochasticSSEReadOnlyHTTPComputes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if response.StatusCode != http.StatusOK || response.Header.Get("Projection-Source") != projectionSourceComputed || response.Header.Get("Content-Type") != "text/event-stream" || response.Header.Get("Cache-Control") != "no-store" {
+		if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "text/event-stream" || response.Header.Get("Cache-Control") != "no-store" {
 			response.Body.Close()
 			t.Fatalf("status=%d headers=%v", response.StatusCode, response.Header)
 		}
@@ -90,18 +90,12 @@ func TestStochasticSSESeededRecomputesIdentically(t *testing.T) {
 	if first.Code != http.StatusOK {
 		t.Fatalf("first status = %d, body %s", first.Code, first.Body.String())
 	}
-	if got := first.Header().Get("Projection-Source"); got != projectionSourceComputed {
-		t.Fatalf("first Projection-Source = %q, want computed", got)
-	}
 	events := sseEvents(t, first.Body.String())
 	if len(events["result"]) != 1 {
 		t.Fatalf("first response has %d result events, body %s", len(events["result"]), first.Body.String())
 	}
 
 	second := postStochastic(t, handler, body)
-	if got := second.Header().Get("Projection-Source"); got != projectionSourceComputed {
-		t.Fatalf("second Projection-Source = %q, want computed", got)
-	}
 	if sseEvents(t, second.Body.String())["result"][0] != events["result"][0] {
 		t.Fatalf("recomputed result differs from first result")
 	}

@@ -135,8 +135,8 @@ func TestSharedDatabaseAPIProjectionResultsRemainUserScoped(t *testing.T) {
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
-			if response.Code != http.StatusOK || response.Header().Get("Projection-Source") != projectionSourceComputed {
-				t.Fatalf("account %s wanted computed: %d %s", subject, response.Code, response.Body.String())
+			if response.Code != http.StatusOK {
+				t.Fatalf("account %s wanted result: %d %s", subject, response.Code, response.Body.String())
 			}
 			var payload struct {
 				Result *types.ProjectionResult `json:"result"`

@@ -77,10 +77,6 @@ func stochasticTestBody(t *testing.T, runCount int, seed *int64) []byte {
 	return raw
 }
 
-const (
-	projectionSourceComputed = "computed"
-)
-
 // Wire fixtures keep whole-router tests independent of private handler types.
 type projectionRange struct {
 	StartDate string `json:"startDate,omitempty"`

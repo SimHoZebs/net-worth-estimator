@@ -12,14 +12,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Projection-Source identifies the result's origin. computed marks a result
-// derived from the canonical model, whether computed on this request or
-// assembled from a stored build; only shared marks attachment to an
-// in-flight stochastic run.
-const projectionSourceComputed = "computed"
-
-const projectionSourceShared = "shared"
-
 // resolveModel returns the request model or the stored one.
 func (s *handler) resolveModel(requested *types.FinancialModel) (*types.FinancialModel, error) {
 	if requested != nil {
@@ -45,8 +37,7 @@ type projectionRequestBody struct {
 }
 
 type deterministicOutput struct {
-	Status int    `json:"-"`
-	Source string `header:"Projection-Source"`
+	Status int `json:"-"`
 	Body   struct {
 		Result *types.ProjectionResult      `json:"result,omitempty"`
 		Issues []types.ModelValidationIssue `json:"issues,omitempty"`
@@ -73,13 +64,13 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 			if result, served, err := s.readDeterministic(model, &input.Body.Settings); err != nil {
 				return nil, huma.Error500InternalServerError(err.Error())
 			} else if served {
-				output := &deterministicOutput{Status: http.StatusOK, Source: projectionSourceComputed}
+				output := &deterministicOutput{Status: http.StatusOK}
 				output.Body.Result = clipProjectionRange(result, input.Body.Range)
 				return output, nil
 			}
 			if err := s.buildDeterministic(model, &input.Body.Settings); err == nil {
 				if result, served, err := s.readDeterministic(model, &input.Body.Settings); err == nil && served {
-					output := &deterministicOutput{Status: http.StatusOK, Source: projectionSourceComputed}
+					output := &deterministicOutput{Status: http.StatusOK}
 					output.Body.Result = clipProjectionRange(result, input.Body.Range)
 					return output, nil
 				}
@@ -95,7 +86,7 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 
 	result, err := domain.ProjectFinancialModel(model, &input.Body.Settings, input.Body.Overrides, nil)
 	// huma writes Status verbatim; leaving it zero panics the writer.
-	output := &deterministicOutput{Status: http.StatusOK, Source: projectionSourceComputed}
+	output := &deterministicOutput{Status: http.StatusOK}
 	if err != nil {
 		output.Body.Error = err.Error()
 		if preparationError, ok := err.(*domain.SimulationPreparationError); ok {

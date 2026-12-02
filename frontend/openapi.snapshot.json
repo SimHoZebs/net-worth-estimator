@@ -10532,14 +10532,7 @@
 								}
 							}
 						},
-						"description": "OK",
-						"headers": {
-							"Projection-Source": {
-								"schema": {
-									"type": "string"
-								}
-							}
-						}
+						"description": "OK"
 					},
 					"default": {
 						"content": {

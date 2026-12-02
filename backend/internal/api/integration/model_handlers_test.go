@@ -439,8 +439,8 @@ func TestDeterministicResponseIncludesTransactionEvents(t *testing.T) {
 	recomputedRequest := httptest.NewRequest(http.MethodPost, "/v1/projections/deterministic", bytes.NewReader(body))
 	recomputedRequest.Header.Set("Content-Type", "application/json")
 	handler.ServeHTTP(recomputedResponse, recomputedRequest)
-	if recomputedResponse.Code != http.StatusOK || recomputedResponse.Header().Get("Projection-Source") != projectionSourceComputed {
-		t.Fatalf("recomputed projection status = %d, source = %q, body %s", recomputedResponse.Code, recomputedResponse.Header().Get("Projection-Source"), recomputedResponse.Body.String())
+	if recomputedResponse.Code != http.StatusOK {
+		t.Fatalf("recomputed projection status = %d, body %s", recomputedResponse.Code, recomputedResponse.Body.String())
 	}
 	var recomputedPayload struct {
 		Result *types.ProjectionResult `json:"result"`
@@ -521,8 +521,8 @@ func TestDeterministicTransactionEvidenceIncludesBindingConstraints(t *testing.T
 	recomputedRequest := httptest.NewRequest(http.MethodPost, "/v1/projections/deterministic", bytes.NewReader(body))
 	recomputedRequest.Header.Set("Content-Type", "application/json")
 	handler.ServeHTTP(recomputedResponse, recomputedRequest)
-	if recomputedResponse.Code != http.StatusOK || recomputedResponse.Header().Get("Projection-Source") != projectionSourceComputed {
-		t.Fatalf("recomputed projection status = %d, source = %q, body %s", recomputedResponse.Code, recomputedResponse.Header().Get("Projection-Source"), recomputedResponse.Body.String())
+	if recomputedResponse.Code != http.StatusOK {
+		t.Fatalf("recomputed projection status = %d, body %s", recomputedResponse.Code, recomputedResponse.Body.String())
 	}
 	var recomputedPayload struct {
 		Result *types.ProjectionResult `json:"result"`

@@ -20,7 +20,7 @@ func TestReceiptEvidenceDoesNotChangeProjectionResults(t *testing.T) {
 	seed := int64(42)
 	stochastic, _ := json.Marshal(map[string]any{"settings": settings, "config": types.StochasticConfig{RunCount: 3, Seed: &seed}})
 	first := rangeRequest(t, h, deterministic)
-	if first.Code != 200 || first.Header().Get("Projection-Source") != projectionSourceComputed {
+	if first.Code != 200 {
 		t.Fatalf("base=%d %s", first.Code, first.Body.String())
 	}
 	rangeFirst := postStochastic(t, h, stochastic)
@@ -35,12 +35,12 @@ func TestReceiptEvidenceDoesNotChangeProjectionResults(t *testing.T) {
 		t.Fatal(got.Body.String())
 	}
 	second := rangeRequest(t, h, deterministic)
-	if second.Header().Get("Projection-Source") != projectionSourceComputed || second.Body.String() != first.Body.String() {
-		t.Fatal("receipt changed deterministic result or identity")
+	if second.Body.String() != first.Body.String() {
+		t.Fatal("receipt changed deterministic result")
 	}
 	rangeSecond := postStochastic(t, h, stochastic)
 	secondEvents := sseEvents(t, rangeSecond.Body.String())
-	if rangeSecond.Header().Get("Projection-Source") != projectionSourceComputed || len(secondEvents["result"]) != 1 || secondEvents["result"][0] != firstEvents["result"][0] {
-		t.Fatal("receipt changed seeded stochastic result or identity")
+	if len(secondEvents["result"]) != 1 || secondEvents["result"][0] != firstEvents["result"][0] {
+		t.Fatal("receipt changed seeded stochastic result")
 	}
 }

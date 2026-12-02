@@ -154,21 +154,12 @@ func TestDeterministicResponseRangesShareCompleteResult(t *testing.T) {
 	database := openAPIStore(t)
 	handler := New(database, Config{})
 	first := rangeRequest(t, handler, rangeBody(t, &projectionRange{EndDate: string(mid)}))
-	if got := first.Header().Get("Projection-Source"); got != projectionSourceComputed {
-		t.Fatalf("first Projection-Source = %q, want computed", got)
-	}
 	firstResult := decodeRangeResult(t, first)
 	repeated := rangeRequest(t, handler, rangeBody(t, &projectionRange{EndDate: string(mid)}))
-	if got := repeated.Header().Get("Projection-Source"); got != projectionSourceComputed {
-		t.Fatalf("repeated range Projection-Source = %q, want computed", got)
-	}
 	if !reflect.DeepEqual(firstResult, decodeRangeResult(t, repeated)) {
 		t.Fatal("response filtering differs between computations")
 	}
 	second := rangeRequest(t, handler, rangeBody(t, fullSpanRange()))
-	if got := second.Header().Get("Projection-Source"); got != projectionSourceComputed {
-		t.Fatalf("full-span Projection-Source = %q, want computed", got)
-	}
 	if !reflect.DeepEqual(full, decodeRangeResult(t, second)) {
 		t.Fatal("date filtering changed the complete result")
 	}

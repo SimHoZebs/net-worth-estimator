@@ -35,7 +35,7 @@ func TestProjectionCacheBuildServeAndInvalidate(t *testing.T) {
 	settings := projectionCacheTestSettings()
 	detBody, _ := json.Marshal(projectionRequestBody{Settings: settings, Range: fullSpanRange()})
 	first := rangeRequest(t, handler, detBody)
-	if first.Code != 200 || first.Header().Get("Projection-Source") != projectionSourceComputed {
+	if first.Code != 200 {
 		t.Fatalf("first build = %d %s", first.Code, first.Body.String())
 	}
 	state, err := database.GetProjectionState()
