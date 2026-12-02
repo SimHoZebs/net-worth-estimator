@@ -82,21 +82,11 @@ precision/recall/F1 plus strict exact-set accuracy), `signal_support`
 trajectory, per-event train/eval latency, peak RSS).
 
 Train and seed exports use the
-[canonical seed procedure](../ml/eval/README.md#regenerate-the-canonical-seed).
-It keeps the export and verification probe in a private task scratch directory,
-then requires a separate deliberate copy to the versioned seed.
-
-The canonical recipe trains every source's interleaved payment baseline
-order in sequence (mitul payments excluded: single occurrences carry no
-recurrence signal), then every source's interleaved category order
-(HF, then MoneyData, then mitul). Export fails loudly unless every payment
-classifier kind and every mapped category kind clears its coverage minimum;
-a probe set verifies that a fresh load of the seed evaluates identically to
-the in-memory trained state. The canonical seed is versioned at
-`ml/seed.sqlite3`; its provenance is recorded in `docs/eval-datasets.md`, and
-the regeneration and copy procedure lives in
-[the evaluation harness README](../ml/eval/README.md#regenerate-the-canonical-seed).
-Real-vs-synthesized accounting lives in `ml/eval/README.md`.
+[canonical seed procedure](../ml/eval/README.md#regenerate-the-canonical-seed)
+for recipe order, coverage minimum, probe verification, and the deliberate
+copy to the versioned seed. Provenance counts live in
+`docs/eval-datasets.md`; real-vs-synthesized accounting lives in
+`ml/eval/README.md`.
 
 ## Ownership boundaries
 

@@ -134,9 +134,8 @@ Recurring means repeated payments and deposits with an approximately regular
 cadence. Merchant identity, cadence evidence, and forecast schedules remain distinct.
 
 - Weekly, biweekly, monthly, quarterly, and annual patterns are detected from
-  settled bank evidence grouped by source, account, currency, direction, and a
-  descriptive stream shared with purpose assessments. Three occurrences establish weekly through quarterly
-  patterns; two establish an annual pattern.
+  settled bank evidence grouped per the [shared stream identity](payment-patterns.md#boundaries),
+  with occurrence minimums per the [shared recurrence assessment](payment-patterns.md#boundaries).
 - Each occurrence carries its own finding. Its evidence lists every occurrence
   in the pattern plus the estimated cadence and typical source amount, so the
   user can inspect the full basis without trusting a single row.
@@ -166,15 +165,13 @@ The Go observation extractor is deterministic and owns evidence. A provider-neut
 judgment boundary can refine strength using a model, rules, or an asynchronous
 human queue. The feature never selects an algorithm or interprets a probability.
 
-- Inflows are assessed from settled bank evidence grouped by source, account, currency,
-  normalized description, payee, merchant metadata, and income evidence.
+- Inflows are assessed from settled bank evidence grouped per the
+  [shared stream identity](payment-patterns.md#boundaries), with repetition
+  minimums per the [shared recurrence assessment](payment-patterns.md#boundaries).
   The short merchant label is for display, not the payment-stream identity.
   Payroll descriptors and source income categories separate distinct streams
   before amount filtering, so small payments from an employer cannot suppress
-  its payroll. Variable bank reference suffixes and opaque reference tokens
-  are excluded from grouping but retained in immutable source evidence.
-  When repetition is established, three occurrences establish weekly through
-  quarterly patterns; two establish an annual pattern. Annualized estimate
+  its payroll. Annualized estimate
   is the median source amount times periods per year (52, 26, 12, 4, 1).
 - A payroll descriptor (payroll, salary, paycheck, direct deposit, direct
   deposit abbreviation, ACH credit) supports income even for one observation.
@@ -210,23 +207,16 @@ Income and rent now share the [payment-stream classification pipeline](payment-p
 `judgment.Provider.Open` owns implementation-specific preparation and returns
 a session with an opaque revision and an evaluator. `PaymentPatterns` sees only domain
 evidence and `ready`, `pending`, or `unavailable` judgments. Learning is optional:
-response-only and human-queue adapters do not implement a training API.
+response-only and human-queue adapters do not implement a training API. Request
+shape, batching, judgment schema, revision freshness, and feedback delivery
+follow the [provider contract](judgment-providers.md).
 
-- Saved `judgmentInput` contains source-currency pattern statistics and at most
-  three recent source observations. Feature scaling and categorical encoding
-  belong inside a provider, never the detector, API, store, or UI.
-- Pattern identity includes owner, source, account, currency, merchant, and
-  cadence. Request identity hashes the exact domain evidence separately, so a
-  late answer for different evidence cannot be attached to a current request.
-- A ready judgment provides an explicit decision (`supported`, `unsupported`,
-  or `uncertain`), domain strength (`strong` or `moderate`) and an
-  optional explanation. The common boundary rejects malformed, duplicate,
-  missing, or mismatched responses before applying any judgment in a batch.
+- Feature scaling and categorical encoding belong inside a provider, never
+  the detector, API, store, or UI.
 - A pending judgment publishes deterministic findings with `judgment-pending`.
   Unavailability publishes deterministic findings with `judgment-unavailable`.
   Both follow the [lifecycle retry rule](#lifecycle); neither blocks the worker
-  or invents a user's answer. A provider revision change refreshes unchanged bank
-  evidence.
+  or invents a user's answer.
 - Explicit confirm/reject feedback remains an immutable, owner-scoped audit
   event with the original request and run. Providers may consume it or ignore
   it. Hide and restore are never labels. API reviews never wait on a provider.

@@ -79,9 +79,9 @@ plus the 48,003-row mitul sample (55,425 stream-level events: 4,156
 payment-pattern plus 51,269 single-transaction category — 24,925 HF, 1,223
 MoneyData, 25,121 mitul), interleaved per source with payment orders first
 (mitul excluded: single occurrences carry no recurrence signal) then
-category orders HF, MoneyData, mitul. Coverage gate enforced at export: every
-payment classifier kind and every mapped category kind ≥ 50 examples
-(payment actual: income 2,924, rent 208, utility 551, auto-insurance 473;
+category orders HF, MoneyData, mitul. Coverage gate enforced at export per
+the [canonical seed procedure](../ml/eval/README.md#regenerate-the-canonical-seed);
+actuals per kind follow (payment actual: income 2,924, rent 208, utility 551, auto-insurance 473;
 category actual: INCOME 1,519, TRANSFER_IN 1,502, TRANSFER_OUT 3,603,
 LOAN_PAYMENTS 2,562, BANK_FEES 763, ENTERTAINMENT 1,579, FOOD_AND_DRINK
 3,692, GENERAL_MERCHANDISE 4,283, MEDICAL 3,658, PERSONAL_CARE 5,558,
