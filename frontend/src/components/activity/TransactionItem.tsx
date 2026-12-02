@@ -122,7 +122,7 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 	// area. Below the sm breakpoint the date text is hidden, the date cell
 	// collapses, and the same button covers the row directly.
 	const RAISE_INTERACTIVE =
-		"[&_a]:relative [&_a]:z-10 [&_button:not([data-row-open])]:relative [&_button:not([data-row-open])]:z-10 [&_input]:relative [&_input]:z-10 [&_label]:relative [&_label]:z-10 [&_[role=button]:not([data-row-open])]:relative [&_[role=button]:not([data-row-open])]:z-10 [&_[role=checkbox]]:relative [&_[role=checkbox]]:z-10 [&_[tabindex]:not([data-row-open])]:relative [&_[tabindex]:not([data-row-open])]:z-10";
+		"[&_a]:relative [&_a]:z-10 [&_button:not([data-row-open])]:relative [&_button:not([data-row-open])]:z-10 [&_input]:relative [&_input]:z-10 [&_select]:relative [&_select]:z-10 [&_textarea]:relative [&_textarea]:z-10 [&_summary]:relative [&_summary]:z-10 [&_label]:relative [&_label]:z-10 [&_[role=button]:not([data-row-open])]:relative [&_[role=button]:not([data-row-open])]:z-10 [&_[role=checkbox]]:relative [&_[role=checkbox]]:z-10 [&_[role=combobox]]:relative [&_[role=combobox]]:z-10 [&_[role=link]]:relative [&_[role=link]]:z-10 [&_[role=listbox]]:relative [&_[role=listbox]]:z-10 [&_[role=menu]]:relative [&_[role=menu]]:z-10 [&_[role=menubar]]:relative [&_[role=menubar]]:z-10 [&_[role=menuitem]]:relative [&_[role=menuitem]]:z-10 [&_[role=menuitemcheckbox]]:relative [&_[role=menuitemcheckbox]]:z-10 [&_[role=menuitemradio]]:relative [&_[role=menuitemradio]]:z-10 [&_[role=option]]:relative [&_[role=option]]:z-10 [&_[role=radio]]:relative [&_[role=radio]]:z-10 [&_[role=searchbox]]:relative [&_[role=searchbox]]:z-10 [&_[role=slider]]:relative [&_[role=slider]]:z-10 [&_[role=spinbutton]]:relative [&_[role=spinbutton]]:z-10 [&_[role=switch]]:relative [&_[role=switch]]:z-10 [&_[role=tab]]:relative [&_[role=tab]]:z-10 [&_[role=textbox]]:relative [&_[role=textbox]]:z-10 [&_[role=treeitem]]:relative [&_[role=treeitem]]:z-10 [&_[tabindex]:not([data-row-open])]:relative [&_[tabindex]:not([data-row-open])]:z-10";
 	return (
 		<TableRow
 			className={cn(
@@ -136,11 +136,11 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 			<TableCell
 				className={cn(
 					transactionCellStyles({ column: "date" }),
-					props.readOnly ? "max-sm:hidden" : "max-sm:w-0 max-sm:p-0",
+					"max-sm:w-0 max-sm:p-0",
 				)}
 			>
 				{props.readOnly ? (
-					date
+					<span className="max-sm:hidden">{date}</span>
 				) : (
 					<Button
 						type="button"
@@ -148,6 +148,7 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 						data-row-open
 						className="h-auto w-full justify-start rounded-[inherit] p-0 text-xs font-normal text-muted-foreground has-disabled:opacity-60 active:translate-none! after:absolute after:inset-0 after:z-1 max-sm:absolute max-sm:inset-0"
 						aria-label={props.actionLabel}
+						title={title}
 						onClick={props.onSelect}
 						disabled={props.selectDisabled}
 					>

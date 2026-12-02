@@ -607,6 +607,15 @@ test("clicking name, date, or amount text opens the transaction; keyboard activa
 	await open.focus();
 	await page.keyboard.press("Enter");
 	await expect(sheet()).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(sheet()).not.toBeVisible();
+
+	// On mobile the same button covers the row directly, so text clicks
+	// still open the transaction with the date column collapsed.
+	await page.setViewportSize({ width: 390, height: 844 });
+	row = await firstTransactionRow(page);
+	await clickText(page, row.locator("th strong"));
+	await expect(sheet()).toBeVisible();
 });
 
 test("an interactive element inside a cell keeps its own click", async ({
@@ -630,6 +639,34 @@ test("an interactive element inside a cell keeps its own click", async ({
 	await expect(
 		page.evaluate(
 			() => (window as Window & { innerClicks?: number }).innerClicks,
+		),
+	).resolves.toBe(1);
+	await expect(sheet()).not.toBeVisible();
+});
+
+test("an injected link inside a cell keeps its own click", async ({ page }) => {
+	const sheet = () => page.locator('[data-slot="sheet-content"]').first();
+	const row = await firstTransactionRow(page);
+	await row
+		.locator("td")
+		.last()
+		.evaluate((cell) => {
+			const inner = document.createElement("a");
+			inner.href = "#injected-link";
+			inner.textContent = "Inner link";
+			inner.dataset.testid = "injected-link";
+			inner.addEventListener("click", (event) => {
+				event.preventDefault();
+				const state = window as Window & { innerLinkClicks?: number };
+				state.innerLinkClicks = (state.innerLinkClicks ?? 0) + 1;
+			});
+			cell.querySelector("span")?.append(inner);
+		});
+
+	await page.getByTestId("injected-link").click();
+	await expect(
+		page.evaluate(
+			() => (window as Window & { innerLinkClicks?: number }).innerLinkClicks,
 		),
 	).resolves.toBe(1);
 	await expect(sheet()).not.toBeVisible();

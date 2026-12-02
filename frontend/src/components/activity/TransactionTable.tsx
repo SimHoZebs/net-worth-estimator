@@ -61,10 +61,13 @@ export function TransactionTable({
 							scope="col"
 							className={cn(
 								transactionCellStyles({ column: "date" }),
-								"pl-3 max-sm:hidden",
+								// The body keeps this column as a zero-width host for
+								// the row open action, so the header keeps the cell
+								// too or its labels shift onto the wrong columns.
+								"pl-3 max-sm:w-0 max-sm:p-0",
 							)}
 						>
-							Date
+							<span className="max-sm:sr-only">Date</span>
 						</TableHead>
 						<TableHead
 							scope="col"
