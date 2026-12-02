@@ -25,6 +25,7 @@ import {
 	stubProjectionFetch,
 	sseEvent,
 } from "../mocks/remoteProjection.ts";
+import { independenceConfig } from "../mocks/financialIndependence.ts";
 import {
 	clearResourceQueryCache,
 	serverQueryClient,
@@ -111,6 +112,52 @@ describe("remote projection stream", () => {
 			range: { endDate: horizonDate({ start: todayIso(), years: 2 }) },
 		});
 		expect(stochasticBody()).not.toHaveProperty("range");
+		rendered.unmount();
+		vi.unstubAllGlobals();
+	});
+
+	it("sends only the selected financial-independence evaluations in the range request", async () => {
+		const base = modelFixture();
+		setServerModelFixture(undefined, {
+			model: {
+				...base,
+				evaluations: {
+					...base.evaluations,
+					financialIndependence: [independenceConfig()],
+				},
+			},
+			revision: "projection-rows",
+		});
+		const { deterministicBody, stochasticBody } = stubProjectionFetch({
+			stream: sseEvent("result", { result: stochasticResultFixture() }),
+		});
+		const rendered = renderHook(() =>
+			useRemoteProjection({
+				years: 2,
+				ranges: true,
+				rangeEvaluationIds: ["financial-independence"],
+			}),
+		);
+		await rendered.settle();
+		expect(stochasticBody()).toMatchObject({
+			settings: {
+				evaluations: {
+					financialIndependence: [{ instanceId: "financial-independence" }],
+					netWorthThreshold: [],
+					accountBalance: [],
+					transactionFulfillment: [],
+				},
+			},
+		});
+		// The deterministic request keeps every evaluation.
+		expect(deterministicBody()).toMatchObject({
+			settings: {
+				evaluations: {
+					financialIndependence: [{ instanceId: "financial-independence" }],
+					netWorthThreshold: [{ instanceId: "target" }],
+				},
+			},
+		});
 		rendered.unmount();
 		vi.unstubAllGlobals();
 	});

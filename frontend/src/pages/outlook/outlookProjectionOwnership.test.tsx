@@ -2,6 +2,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { AnchorHTMLAttributes, PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
+import {
+	independenceConfig,
+	independenceItem,
+} from "@/mocks/financialIndependence.ts";
 import { evaluationFixture, projectionFixture } from "@/mocks/projection.ts";
 import type { Account, Evaluation, Transaction } from "@/domain/model.ts";
 import type { Projection, FinancialIndependenceRanges } from "@/domain/result.ts";
@@ -34,7 +38,16 @@ const state = vi.hoisted(() => ({
 	transactions: null as Transaction[] | null,
 	transactionAccountCalls: [] as (Account[] | null)[],
 	activityInputs: [] as unknown[],
-	evaluations: null as Evaluation[] | null,
+	evalSummary: null as {
+		evaluations: {
+			financialIndependence: ReturnType<typeof independenceConfig>[];
+			netWorthThreshold: never[];
+			accountBalance: never[];
+			transactionFulfillment: never[];
+			cycleFulfillment: never[];
+			plannedPurchases: never[];
+		};
+	} | null,
 	pins: null as string[] | null,
 	remote: null as RemoteResult | null,
 	calls: [] as UseRemoteProjectionOptions[],
@@ -89,7 +102,6 @@ vi.mock("@/state/savedState.ts", () => ({
 		return state.transactions;
 	},
 	useSavedSchedules: () => [],
-	useSavedEvaluations: () => state.evaluations,
 }));
 
 vi.mock("@/state/pinnedEvaluations.ts", () => ({
@@ -106,6 +118,7 @@ vi.mock("@/state/pinnedEvaluations.ts", () => ({
 vi.mock("@/state/workspaceResources.ts", () => ({
 	useCheckpoints: () => ({ data: undefined }),
 	useServerStatus: () => ({ data: { readOnly: state.readOnly } }),
+	useEvaluationSummary: () => ({ data: state.evalSummary }),
 }));
 
 vi.mock("@/state/useUserScope.ts", () => ({
@@ -167,6 +180,7 @@ function remoteResult(overrides: Partial<RemoteResult> = {}): RemoteResult {
 	return {
 		base: projectionFixture({
 			evaluations: [evaluationFixture({ evaluation: pinned })],
+			otherEvaluations: [independenceItem()],
 		}),
 		range: null,
 		status: "success",
@@ -187,8 +201,17 @@ beforeEach(() => {
 	state.transactions = transactions;
 	state.transactionAccountCalls = [];
 	state.activityInputs = [];
-	state.evaluations = evaluations;
-	state.pins = [pinned.id];
+	state.evalSummary = {
+		evaluations: {
+			financialIndependence: [independenceConfig()],
+			netWorthThreshold: [],
+			accountBalance: [],
+			transactionFulfillment: [],
+			cycleFulfillment: [],
+			plannedPurchases: [],
+		},
+	};
+	state.pins = ["financial-independence", pinned.id];
 	state.remote = remoteResult();
 	state.calls = [];
 	state.pinToggles = [];
@@ -221,7 +244,12 @@ describe("Outlook projection ownership", () => {
 		expect(screen.getByRole("region", { name: "Safe spending" })).toBeTruthy();
 		expect(screen.getByText("1 transaction this cycle")).toBeTruthy();
 		expect(state.calls).toEqual([
-			{ enabled: true, years: DEFAULT_PROJECTION_YEARS, ranges: true },
+			{
+				enabled: true,
+				years: DEFAULT_PROJECTION_YEARS,
+				ranges: true,
+				rangeEvaluationIds: ["financial-independence"],
+			},
 		]);
 		expect(
 			screen.getByRole("region", {
@@ -307,7 +335,7 @@ describe("Outlook projection ownership", () => {
 		).toBeTruthy();
 	});
 
-	it("disables ranges when the last matching pin is removed", () => {
+	it("disables the range when the last financial-independence pin is removed", () => {
 		const view = render(<Outlook />);
 		expect(state.calls.at(0)?.ranges).toBe(true);
 
@@ -319,10 +347,27 @@ describe("Outlook projection ownership", () => {
 			enabled: true,
 			years: DEFAULT_PROJECTION_YEARS,
 			ranges: false,
+			rangeEvaluationIds: [],
 		});
 		expect(
 			screen.queryByRole("heading", { name: "Pinned evaluations" }),
 		).toBeNull();
+	});
+
+	it("keeps the range off for pins without a financial-independence evaluation", () => {
+		state.pins = [pinned.id];
+		render(<Outlook />);
+
+		expect(state.calls).toEqual([
+			{
+				enabled: true,
+				years: DEFAULT_PROJECTION_YEARS,
+				ranges: false,
+				rangeEvaluationIds: [],
+			},
+		]);
+		expect(screen.getByText(pinned.name)).toBeTruthy();
+		expect(screen.queryByText("Financial independence")).toBeNull();
 	});
 
 	it("keeps pin controls on the shared result", () => {

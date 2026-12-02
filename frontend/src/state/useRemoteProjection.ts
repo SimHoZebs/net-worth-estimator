@@ -81,6 +81,10 @@ export interface UseRemoteProjectionOptions {
 	// Requested timeline slice. Undefined keeps the full span the hook has
 	// always fetched: everything through the horizon end.
 	dateRange?: ProjectionDateRange;
+	// Financial-independence instance ids the range request is calculated
+	// for. Undefined keeps the full saved evaluation set in the range
+	// request. The deterministic request always carries every evaluation.
+	rangeEvaluationIds?: readonly string[];
 	// When false the hook issues no requests.
 	enabled?: boolean;
 }
@@ -618,6 +622,7 @@ export function useRemoteProjection({
 	ranges: rangesOverride,
 	evaluations: evaluationsOverride,
 	dateRange: dateRangeOverride,
+	rangeEvaluationIds,
 	enabled = true,
 }: UseRemoteProjectionOptions = {}) {
 	const scope = useUserScope();
@@ -645,6 +650,31 @@ export function useRemoteProjection({
 	const evalKey = useMemo(
 		() => projectionEvaluationKey(evaluationScope ?? undefined),
 		[evaluationScope],
+	);
+	// The range request carries only the financial-independence evaluations
+	// it is calculated for. The deterministic request keeps every evaluation.
+	const rangeSource = useMemo(() => {
+		if (!activeSource || rangeEvaluationIds === undefined) return activeSource;
+		const allowed = new Set(rangeEvaluationIds);
+		const evaluations = { ...activeSource.evaluations };
+		// Clear every non-financial-independence table; derive the keys.
+		for (const table of Object.keys(evaluations) as Array<
+			keyof typeof evaluations
+		>) {
+			if (table === "financialIndependence") continue;
+			evaluations[table] = [] as never;
+		}
+		evaluations.financialIndependence = (
+			evaluations.financialIndependence ?? []
+		).filter((item) => allowed.has(item.instanceId));
+		return { ...activeSource, evaluations };
+	}, [activeSource, rangeEvaluationIds]);
+	const rangeEvalKey = useMemo(
+		() =>
+			rangeEvaluationIds === undefined
+				? evalKey
+				: projectionEvaluationKey(rangeSource?.evaluations),
+		[rangeEvaluationIds, evalKey, rangeSource],
 	);
 	const years = yearsOverride ?? DEFAULT_PROJECTION_YEARS;
 	const ranges = rangesOverride ?? DEFAULT_PROJECTION_RANGES;
@@ -769,14 +799,19 @@ export function useRemoteProjection({
 	const loading = sourcePending || deterministic.isFetching;
 	const runCount = randomRunCount();
 	const seed = 42;
-	const rangeEnabled = enabled && ranges && activeSource !== null;
+	// When pinned range evaluation ids are provided, an empty set starts no range.
+	const rangeEnabled =
+		enabled &&
+		ranges &&
+		activeSource !== null &&
+		(rangeEvaluationIds === undefined || rangeEvaluationIds.length > 0);
 	const rangeQueryKey = rangeEnabled
-		? stochasticQueryKey(baseKey, years, runCount, seed, 0, evalKey)
+		? stochasticQueryKey(baseKey, years, runCount, seed, 0, rangeEvalKey)
 		: ["stochastic-projection-disabled"];
 	const rangeRequest: StochasticProjectionRequest | null =
-		rangeEnabled && activeSource
+		rangeEnabled && activeSource && rangeSource
 			? {
-					...projectionRequest(activeSource, years),
+					...projectionRequest(rangeSource, years),
 					config: { runCount, seed },
 				}
 			: null;

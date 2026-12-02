@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Wallet } from "lucide-react";
+import { useMemo } from "react";
 import { ProjectionChart } from "../components/ProjectionChart.tsx";
 import { buttonVariants } from "@/components/ui/button.tsx";
 import { RetryAlert } from "@/components/ui/retry-alert.tsx";
@@ -12,10 +13,8 @@ import {
 } from "@/components/ui/empty.tsx";
 import type { Account } from "../domain/model.ts";
 import { usePinnedEvaluations } from "../state/pinnedEvaluations.ts";
-import {
-	useSavedAccountsQuery,
-	useSavedEvaluations,
-} from "../state/savedState.ts";
+import { useSavedAccountsQuery } from "../state/savedState.ts";
+import { useEvaluationSummary } from "@/state/workspaceResources.ts";
 import { useUserReadOnly } from "../state/useUserScope.ts";
 import { useWorkspaceOverlayActions } from "../workspace/useWorkspaceOverlayActions.ts";
 import { useWorkspaceOverlays } from "../workspace/useWorkspaceOverlays.ts";
@@ -64,18 +63,25 @@ function OutlookProjectionSections({
 	accounts: Account[] | null;
 	onEvidence: () => void;
 }) {
-	const evaluations = useSavedEvaluations();
+	const evaluations = useEvaluationSummary().data?.evaluations;
 	const pins = usePinnedEvaluations();
-	// A range is only useful to a pinned evaluation card. Require
-	// a saved evaluation that is actually pinned so removing the last such
-	// pin disables the range request without another projection chain.
-	const rangeEnabled =
-		evaluations?.some((evaluation) =>
-			(pins.ids ?? []).includes(evaluation.id),
-		) ?? false;
+	// A range is only useful to a pinned financial-independence card: the
+	// only range reader. Other pinned evaluations never start the range, and
+	// the range request carries only the pinned financial-independence
+	// evaluations it is calculated for.
+	const rangeEvaluationIds = useMemo(
+		() =>
+			evaluations?.financialIndependence
+				.filter(
+					(item) => item.enabled && (pins.ids ?? []).includes(item.instanceId),
+				)
+				.map((item) => item.instanceId) ?? [],
+		[evaluations, pins.ids],
+	);
 	const projection = useOutlookProjection({
 		enabled: (accounts?.length ?? 0) > 0,
-		rangeEnabled,
+		rangeEnabled: rangeEvaluationIds.length > 0,
+		rangeEvaluationIds,
 	});
 	return (
 		<>
