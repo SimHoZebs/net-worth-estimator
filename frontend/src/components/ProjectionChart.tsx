@@ -122,12 +122,7 @@ export function ProjectionChart({
 			return status === "error" ? (
 				<RetryAlert
 					className="mb-4"
-					message={
-						<>
-							Could not calculate forecast. {baseError}
-						</>
-					}
-					retryLabel="Retry forecast"
+					message={<>Could not calculate recent net worth. {baseError}</>}
 					onRetry={retryProjection}
 				/>
 			) : null;
@@ -173,18 +168,13 @@ export function ProjectionChart({
 			{status === "error" && (
 				<RetryAlert
 					className="mb-4"
-					message={
-						<>
-							Could not calculate forecast. {baseError}
-						</>
-					}
-					retryLabel="Retry forecast"
+					message={<>Could not calculate recent net worth. {baseError}</>}
 					onRetry={retryProjection}
 				/>
 			)}
 			{pending && (
 				<p className="sr-only" role="status">
-					Loading the projection.
+					Loading recent net worth.
 				</p>
 			)}
 			{loading && projection && <ProjectionUpdating />}

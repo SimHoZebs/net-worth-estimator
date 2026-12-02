@@ -33,7 +33,7 @@ export function useOutlookProjection({
 		years: DEFAULT_PROJECTION_YEARS,
 		ranges,
 	});
-	// Previous-input placeholders are not forecasts for the active model.
+	// Previous-input placeholders are not the active model's results.
 	const base =
 		projection.base instanceof Error || projection.isPlaceholderData
 			? null

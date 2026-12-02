@@ -358,8 +358,8 @@ describe("Outlook projection ownership", () => {
 		});
 		view.rerender(<Outlook />);
 
-		expect(screen.getByText(/Could not calculate forecast/)).toBeTruthy();
-		screen.getByRole("button", { name: "Retry forecast" }).click();
+		expect(screen.getByText(/Could not calculate recent net worth/)).toBeTruthy();
+		screen.getByRole("button", { name: "Retry" }).click();
 		expect(state.retries).toBe(1);
 	});
 });

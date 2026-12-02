@@ -1,7 +1,7 @@
 import { expect, test } from "./base.ts";
 
 // Production returned 422 for the owner's balances while other rows loaded.
-// A failed prerequisite must not leave Outlook's forecast disabled forever.
+// A failed prerequisite must not leave Outlook's net-worth chart disabled forever.
 test("Outlook reports failed balances and retries instead of loading forever", async ({
 	page,
 }) => {

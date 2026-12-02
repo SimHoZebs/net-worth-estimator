@@ -120,7 +120,7 @@ function OutlookContent() {
 			/>
 		) : null;
 	// A failed prerequisite is not pending. Keep cached content on refresh
-	// failures, but do not leave disabled forecasts skeletonizing on first load.
+	// failures, but do not leave the disabled net-worth chart skeletonizing on first load.
 	if (balancesError && !balances.data) return balancesError;
 	if (accounts && accounts.length === 0) {
 		const readOnly = writeBlocked;
