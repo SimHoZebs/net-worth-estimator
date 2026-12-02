@@ -10,9 +10,13 @@ import (
 )
 
 var (
-	_ store.Store        = (*sqliteStore)(nil)
-	_ store.FixtureStore = (*sqliteStore)(nil)
-	_ store.Database     = (*Database)(nil)
+	_ store.Store           = (*sqliteStore)(nil)
+	_ store.ModelStore      = (*sqliteStore)(nil)
+	_ store.SyncStore       = (*sqliteStore)(nil)
+	_ store.ProjectionStore = (*sqliteStore)(nil)
+	_ store.GmailStore      = (*sqliteStore)(nil)
+	_ store.FixtureStore    = (*sqliteStore)(nil)
+	_ store.Database        = (*Database)(nil)
 )
 
 // sqliteStore is the embedded-SQLite Store implementation. Pure-Go driver
