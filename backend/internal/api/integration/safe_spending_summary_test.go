@@ -90,16 +90,15 @@ func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *tes
 	}
 	if got.CheckingAvailable == nil || *got.CheckingAvailable != available ||
 		got.IncomeFunded == nil || *got.IncomeFunded != 1612.89 ||
-		got.FundingRoom == nil || *got.FundingRoom != 1958.22 ||
-		got.NextCycleCarryover == nil || *got.NextCycleCarryover != 1958.22 {
+		got.FundingRoom == nil || *got.FundingRoom != 1958.22 {
 		value := func(v *float64) any {
 			if v == nil {
 				return nil
 			}
 			return *v
 		}
-		t.Fatalf("embedded income summary: checking=%v incomeFunded=%v fundingRoom=%v carryover=%v full=%+v",
-			value(got.CheckingAvailable), value(got.IncomeFunded), value(got.FundingRoom), value(got.NextCycleCarryover), got)
+		t.Fatalf("embedded income summary: checking=%v incomeFunded=%v fundingRoom=%v full=%+v",
+			value(got.CheckingAvailable), value(got.IncomeFunded), value(got.FundingRoom), got)
 	}
 }
 

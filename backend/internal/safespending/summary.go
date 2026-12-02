@@ -52,6 +52,10 @@ type cutState struct {
 	// movement touching them has unknown amount or routing. No delta is invented
 	// for those accounts.
 	invalidated map[string]bool
+	// uncovered holds the pending bills' uncovered remainders by bill ID.
+	// It is the internal cash-ledger debit for a priced pending claim and
+	// never enters the served bill rows.
+	uncovered map[string]*float64
 }
 
 func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) *cutState {
@@ -61,7 +65,7 @@ func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSetti
 func cashEvidenceWithCategories(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64, categories map[string]types.TransactionCategory) *cutState {
 	day := domain.FormatIsoDate(time.Unix(cut, 0))
 	s := types.SafeSpendingSummary{CashAsOf: day, Reasons: []string{}, Bills: []types.SafeSpendingBill{}}
-	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, categories: categories, cut: cut}
+	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, categories: categories, cut: cut, uncovered: map[string]*float64{}}
 	st.cycleStart = st.incomeCycleStart()
 	st.claims = claimState(model, cut)
 	st.applyConfirmedFacts()

@@ -29,7 +29,7 @@ func TestCurrentFundedCardAutopayDoesNotDuplicateCarriedDebt(t *testing.T) {
 	model.Transactions = append(model.Transactions, charge)
 	cut := mustDayClose(t, "2026-11-18")
 	before := BuildAtCut(model, settings, cut)
-	assertMoney(t, before.NextCycleCarryover, 4284.65)
+	assertMoney(t, before.FundingRoom, 4284.65)
 
 	autopay := bill("current-funded-autopay", "2026-12-10", 100)
 	autopay.Destinations, autopay.EndDate = []string{"card-a"}, ptr(autopay.StartDate)
@@ -37,8 +37,8 @@ func TestCurrentFundedCardAutopayDoesNotDuplicateCarriedDebt(t *testing.T) {
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, autopay.ID)
 	after := BuildAtCut(model, settings, cut)
 	// A current-funded autopay changes the following cycle's income but does
-	// not release the active cycle's carryover or the immediate cash check.
-	assertMoney(t, after.NextCycleCarryover, 4384.65)
+	// not release the active cycle's carried-forward budget or the immediate cash check.
+	assertMoney(t, after.FundingRoom, 4384.65)
 	assertMoney(t, after.NextCycleIncome, *before.NextCycleIncome-100)
 }
 
@@ -51,7 +51,7 @@ func TestEquivalentAutopayAndStatementDebitUseSameFundingBucket(t *testing.T) {
 	model.Schedules = append(model.Schedules, earlyPay)
 	settings.IncomeScheduleIDs = append(settings.IncomeScheduleIDs, earlyPay.ID)
 	before := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, before.NextCycleCarryover, 4600)
+	assertMoney(t, before.FundingRoom, 4600)
 	assertMoney(t, before.NextCycleIncome, 4750)
 
 	auto := bill("payoff-autopay", "2026-11-30", 150)
@@ -59,8 +59,8 @@ func TestEquivalentAutopayAndStatementDebitUseSameFundingBucket(t *testing.T) {
 	model.Schedules = append(model.Schedules, auto)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, auto.ID)
 	after := BuildAtCut(model, settings, stamp(paydayCut))
-	// The autopay settles the payoff once; the active carryover is unchanged.
-	assertMoney(t, after.NextCycleCarryover, 4750)
+	// The autopay settles the payoff once; the active carried-forward budget is unchanged.
+	assertMoney(t, after.FundingRoom, 4750)
 	assertMoney(t, after.NextCycleIncome, 4600)
 }
 
@@ -100,7 +100,7 @@ func testNextFundedAutopayAtFirstPayoff(t *testing.T, firstDue, earlierPayment, 
 		settings.BillScheduleIDs = append(settings.BillScheduleIDs, autopay.ID)
 	}
 	before := BuildAtCut(model, settings, cut)
-	assertMoney(t, before.NextCycleCarryover, beforeCarry)
+	assertMoney(t, before.FundingRoom, beforeCarry)
 	// The carried slice is unknown here, so no next-cycle total is verified.
 	if before.NextCycleDiscretionary != nil {
 		t.Fatalf("uncertain carry produced a next-cycle total: %v", *before.NextCycleDiscretionary)
@@ -111,7 +111,7 @@ func testNextFundedAutopayAtFirstPayoff(t *testing.T, firstDue, earlierPayment, 
 	model.Schedules = append(model.Schedules, autopay)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, autopay.ID)
 	after := BuildAtCut(model, settings, cut)
-	assertMoney(t, after.NextCycleCarryover, afterCarry)
+	assertMoney(t, after.FundingRoom, afterCarry)
 	if after.NextCycleDiscretionary != nil {
 		t.Fatalf("uncertain carry produced a next-cycle total: %v", *after.NextCycleDiscretionary)
 	}

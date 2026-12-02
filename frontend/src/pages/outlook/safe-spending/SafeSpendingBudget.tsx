@@ -31,10 +31,13 @@ export function SafeSpendingBudget({
 		nextCycleEnd,
 		nextCycleDiscretionary,
 		nextCycleIncome,
-		nextCycleCarryover,
 		forecastCashRoom,
 		cycleFundingPayday,
 	} = summary;
+	// Cash carried forward is the budget with cash cushion carried into the
+	// next cycle, so the next-cycle section reads the same funding room the
+	// cycle budget shows as With cash cushion.
+	const nextCycleCarryover = summary.fundingRoom;
 	const reset = budgetDate(cycleReset);
 	const nextEnd = budgetDate(nextCycleEnd);
 	const fundingPaycheck = budgetDate(cycleFundingPayday);

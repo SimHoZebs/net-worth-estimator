@@ -200,7 +200,14 @@ func TestPendingClaimAfterPostedOnlyCheckpointDebitsOnce(t *testing.T) {
 		TransactionTime: occurred, Pending: true, Claim: &claim,
 	}
 	m.Transactions = []types.Transaction{hold}
-	settings := &types.SafeSpendingSettings{CashAccountIDs: []string{account}, BillScheduleIDs: []string{"x"}}
+	// A known paycheck makes the dated guard observable; it does not change
+	// the replay or the hold remainder.
+	m.Schedules = append(m.Schedules, types.Schedule{
+		ID: "salary", Name: "salary", Destinations: []string{account}, Amount: fixed(5000),
+		Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate:  "2026-11-30", Enabled: true,
+	})
+	settings := &types.SafeSpendingSettings{CashAccountIDs: []string{account}, BillScheduleIDs: []string{"x"}, IncomeScheduleIDs: []string{"salary"}}
 
 	s := BuildAtCut(m, settings, cut)
 
@@ -213,9 +220,11 @@ func TestPendingClaimAfterPostedOnlyCheckpointDebitsOnce(t *testing.T) {
 	if len(s.Bills) != 1 || s.Bills[0].Status != "pending" {
 		t.Fatalf("bill %+v", s.Bills)
 	}
-	if s.Bills[0].UncoveredHold != nil && *s.Bills[0].UncoveredHold != 0 {
-		t.Fatalf("uncovered hold %v", *s.Bills[0].UncoveredHold)
-	}
+	assertMoney(t, s.Bills[0].Amount, 100)
+	// The fully covered remainder reserves nothing more, so the dated guard
+	// stays at the 900 starting cash. A full-100 reservation would drop it
+	// to 800.
+	assertMoney(t, s.ForecastCashRoom, 900)
 	if !m.Transactions[0].Pending {
 		t.Fatalf("stored pending status mutated: %+v", m.Transactions[0])
 	}

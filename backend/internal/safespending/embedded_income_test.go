@@ -54,7 +54,6 @@ func TestPendingEmbeddedIncomeReducesCycleCushionWithoutChangingCheckingOrBudget
 	assertMoney(t, after.CheckingAvailable, 7768.96)
 	assertMoney(t, after.IncomeFunded, 1612.89)
 	assertMoney(t, after.FundingRoom, 1958.22)
-	assertMoney(t, after.NextCycleCarryover, 1958.22)
 	if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-12-30" {
 		t.Fatalf("income dates changed: funding=%v", after.CycleFundingPayday)
 	}
@@ -91,7 +90,6 @@ func TestPendingClaimedEmbeddedIncomeRemainsCycleReceipt(t *testing.T) {
 	assertMoney(t, summary.CheckingAvailable, 7768.96)
 	assertMoney(t, summary.IncomeFunded, 1612.89)
 	assertMoney(t, summary.FundingRoom, 1958.22)
-	assertMoney(t, summary.NextCycleCarryover, 1958.22)
 }
 
 func TestPostedUnclaimedIncomeKeepsCushionAfterFreshCheckpoint(t *testing.T) {
@@ -111,7 +109,6 @@ func TestPostedUnclaimedIncomeKeepsCushionAfterFreshCheckpoint(t *testing.T) {
 	assertMoney(t, summary.CheckingAvailable, 7768.96)
 	assertMoney(t, summary.IncomeFunded, 1612.89)
 	assertMoney(t, summary.FundingRoom, 1958.22)
-	assertMoney(t, summary.NextCycleCarryover, 1958.22)
 }
 
 func TestEmbeddedIncomeRequiresSelectedRouteAndIncomeCategory(t *testing.T) {
@@ -179,7 +176,6 @@ func TestEmbeddedIncomeSettlementAppliesAndDeductsOnce(t *testing.T) {
 				assertMoney(t, summary.CheckingAvailable, 7768.96)
 				assertMoney(t, summary.IncomeFunded, 1612.89)
 				assertMoney(t, summary.FundingRoom, 1958.22)
-				assertMoney(t, summary.NextCycleCarryover, 1958.22)
 			})
 		}
 	}
@@ -218,7 +214,6 @@ func TestEmbeddedIncomeSettlementWinnerSupersedesPendingDuplicate(t *testing.T) 
 			assertMoney(t, summary.CheckingAvailable, 7768.96)
 			assertMoney(t, summary.IncomeFunded, 1612.89)
 			assertMoney(t, summary.FundingRoom, 1958.22)
-			assertMoney(t, summary.NextCycleCarryover, 1958.22)
 		})
 	}
 }
@@ -282,7 +277,6 @@ func TestEmbeddedIncomePreservesEarlierCycleDeficits(t *testing.T) {
 			assertMoney(t, summary.CheckingAvailable, 7768.96)
 			assertMoney(t, summary.IncomeFunded, 1612.89)
 			assertMoney(t, summary.FundingRoom, *money(max(0.0, 345.33+priorDeficit) + 1612.89))
-			assertMoney(t, summary.NextCycleCarryover, *money(max(0.0, 345.33+priorDeficit) + 1612.89))
 			// The known shortfall itself is retained in the independent dated
 			// cash timing forecast.
 			if priorBill > 7458.34 {

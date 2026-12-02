@@ -46,8 +46,9 @@ func TestExactClaimReplacesOccurrenceForPostedAndRealPending(t *testing.T) {
 				// The bill stays unpaid until its exact movement settles; the
 				// covered hold is already inside the observed balance, so only
 				// its uncovered remainder is still reserved against cash.
-				// 700 scheduled minus the 600 held before the checkpoint.
-				assertMoney(t, s.Bills[0].UncoveredHold, 100)
+				// 700 scheduled minus the 600 held before the checkpoint, so
+				// the dated guard falls from 1244.43 to 1144.43.
+				assertMoney(t, s.ForecastCashRoom, 1144.43)
 				assertMoney(t, s.UnpaidByPayday, 700)
 			} else {
 				assertMoney(t, s.Bills[0].Amount, 600)
@@ -137,11 +138,20 @@ func TestDisabledPendingRemainsEvidenceAndClaimsWithoutMutatingSnapshot(t *testi
 				// leaves the bill unsettled but reserves only its uncovered
 				// remainder because the covered hold already sits in cash.
 				assertMoney(t, s.UnpaidByPayday, 700)
-				if claimed {
-					assertMoney(t, s.Bills[0].UncoveredHold, 100)
-				} else if s.Bills[0].UncoveredHold != nil {
-					t.Fatalf("unclaimed bill reserved a hold %+v", s.Bills)
+				// The dated guard reserves the full bill without a claimed
+				// hold and only the 100 remainder with one: 1244.43 cash
+				// falls to 544.43 or 1144.43, and replayed 644.43 cash falls
+				// to -55.57 or 544.43.
+				wantForecast := 544.43
+				switch {
+				case claimed && !afterObservation:
+					wantForecast = 1144.43
+				case claimed && afterObservation:
+					wantForecast = 544.43
+				case !claimed && afterObservation:
+					wantForecast = -55.57
 				}
+				assertMoney(t, s.ForecastCashRoom, wantForecast)
 				if m.Transactions[0].Enabled {
 					t.Fatal("mutated simulation eligibility")
 				}
@@ -323,8 +333,10 @@ func TestPendingClaimCannotBorrowLaterRecordedAmount(t *testing.T) {
 	}
 	assertMoney(t, s.Bills[0].Amount, 50)
 	assertMoney(t, s.UnpaidByPayday, 50)
-	if s.Bills[0].UncoveredHold != nil {
-		t.Fatal("unpriced authorization produced a precise cash reservation")
+	// An unpriced hold reserves nothing precise: the dated guard stays
+	// without a proven figure instead of inventing one.
+	if s.ForecastCashRoom != nil {
+		t.Fatalf("unpriced authorization produced a precise cash guard %v", *s.ForecastCashRoom)
 	}
 }
 

@@ -1021,7 +1021,6 @@ test("no cash balance leaves recorded transactions visible", async ({
 					cashCushion: null,
 					nextCycleDiscretionary: null,
 					nextCycleIncome: null,
-					nextCycleCarryover: null,
 					reasons: ["cash-baseline-missing"],
 				},
 			});
@@ -1200,7 +1199,7 @@ test("an unknown next-cycle component stays unknown without hiding the known com
 					...body,
 					nextCycleEnd: "2026-12-29",
 					nextCycleIncome: 350,
-					nextCycleCarryover: null,
+					fundingRoom: null,
 					nextCycleDiscretionary: null,
 				},
 			});
@@ -1239,7 +1238,7 @@ test("known next-cycle spending shows its funding composition", async ({
 					cycleReset: "2026-11-20",
 					nextCycleEnd: "2026-12-19",
 					nextCycleIncome: 200,
-					nextCycleCarryover: 150,
+					fundingRoom: 150,
 					nextCycleDiscretionary: 350,
 				},
 			});

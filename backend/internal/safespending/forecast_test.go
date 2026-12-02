@@ -24,7 +24,6 @@ func TestNovemberCashFundingAndNextCycleAreSeparate(t *testing.T) {
 	assertMoney(t, s.IncomeFunded, 4559.09)
 	assertMoney(t, s.SavingsAllowance, 4059.09)
 	assertMoney(t, s.FundingRoom, 4951.09)
-	assertMoney(t, s.NextCycleCarryover, 4951.09)
 	assertMoney(t, s.NextCycleDiscretionary, 8346.09)
 }
 
@@ -40,7 +39,7 @@ func TestSavingsTargetOnlyChangesTheAfterGoalAmount(t *testing.T) {
 	}{
 		{"with cash cushion", func(s *types.SafeSpendingSummary) *float64 { return s.FundingRoom }},
 		{"without cash cushion", func(s *types.SafeSpendingSummary) *float64 { return s.IncomeFunded }},
-		{"next cycle carryover", func(s *types.SafeSpendingSummary) *float64 { return s.NextCycleCarryover }},
+		{"cash carried forward", func(s *types.SafeSpendingSummary) *float64 { return s.FundingRoom }},
 		{"next cycle budget", func(s *types.SafeSpendingSummary) *float64 { return s.NextCycleDiscretionary }},
 	} {
 		was, is := field.get(&before), field.get(&after)
@@ -82,7 +81,7 @@ func TestCurrentCycleCardPurchaseAfterItsCloseConsumesCarryoverOnce(t *testing.T
 	charge.SourceAccountID = ptr("card-a")
 	model.Transactions = append(model.Transactions, charge)
 	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-18"))
-	assertMoney(t, s.NextCycleCarryover, 4851.09)
+	assertMoney(t, s.FundingRoom, 4851.09)
 	assertMoney(t, s.NextCycleIncome, 3395)
 	assertMoney(t, s.NextCycleDiscretionary, 8246.09)
 
@@ -90,7 +89,7 @@ func TestCurrentCycleCardPurchaseAfterItsCloseConsumesCarryoverOnce(t *testing.T
 	// today's cash spending, even though the bill is paid next month.
 	model.Schedules[1].Amount = fixed(6883.21)
 	s = BuildAtCut(model, settings, mustDayClose(t, "2026-11-18"))
-	assertMoney(t, s.NextCycleCarryover, 4284.65)
+	assertMoney(t, s.FundingRoom, 4284.65)
 	assertMoney(t, s.IncomeFunded, 3892.65)
 }
 
@@ -124,7 +123,7 @@ func TestLaterCashShortfallLimitsTodayEvenWhenNextIncomeIsPositive(t *testing.T)
 	// funding bucket short; the later paycheck cannot fix that checkpoint.
 	// The cycle budget follows the active cycle's funding paycheck; the later
 	// paycheck cannot erase the established shortfall in the cash timeline.
-	assertMoney(t, s.NextCycleCarryover, 1450)
+	assertMoney(t, s.FundingRoom, 1450)
 	assertMoney(t, s.NextCycleIncome, 3250)
 	assertMoney(t, s.ForecastCashRoom, -300)
 }
@@ -171,7 +170,7 @@ func TestStatementClosingOnPayoffAndLatePostingBelongToFollowingPayoff(t *testin
 
 	cut := stamp(paydayCut)
 	s := BuildAtCut(model, settings, cut)
-	assertMoney(t, s.NextCycleCarryover, 1000)
+	assertMoney(t, s.FundingRoom, 1000)
 	assertMoney(t, s.NextCycleIncome, 150)
 	stmts := deriveStatements(model, settings, cut)
 	if slices.ContainsFunc(stmts, func(row types.DerivedStatement) bool {

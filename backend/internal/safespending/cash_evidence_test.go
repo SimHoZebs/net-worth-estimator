@@ -403,9 +403,10 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 			// 1608.05 posted snapshot minus the 40 pending hold applied once.
 			assertMoney(t, s.CheckingAvailable, 1568.05)
 			// The bill is still unsettled, so the full amount is unpaid; the
-			// covered hold leaves 60 uncovered in the dated cash timeline.
+			// covered hold leaves 60 uncovered in the dated cash timeline,
+			// so the guard falls from 1568.05 to 1508.05.
 			assertMoney(t, s.UnpaidByPayday, 100)
-			assertMoney(t, s.Bills[0].UncoveredHold, 60)
+			assertMoney(t, s.ForecastCashRoom, 1508.05)
 			if len(s.Bills) != 1 || s.Bills[0].Status != "pending" {
 				t.Fatalf("hold bill %+v", s.Bills)
 			}

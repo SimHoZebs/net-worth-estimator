@@ -24,7 +24,6 @@ const headline = {
 	nextCycleEnd: "2026-12-19",
 	nextCycleDiscretionary: 4382.52,
 	nextCycleIncome: 3486.08,
-	nextCycleCarryover: 896.44,
 	forecastCashRoom: -20,
 	bills: [
 		{
@@ -239,7 +238,6 @@ test("missing and negative amounts leave independently known evidence visible", 
 		unpaidByPayday: null,
 		nextCycleDiscretionary: -80,
 		nextCycleIncome: -180,
-		nextCycleCarryover: 100,
 	});
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });

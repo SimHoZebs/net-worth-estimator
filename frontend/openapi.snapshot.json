@@ -5342,10 +5342,6 @@
 						"format": "double",
 						"type": ["number", "null"]
 					},
-					"nextCycleCarryover": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
 					"nextCycleDiscretionary": {
 						"format": "double",
 						"type": ["number", "null"]
@@ -5406,7 +5402,6 @@
 					"forecastCashRoom",
 					"fundingRoom",
 					"nextCycleIncome",
-					"nextCycleCarryover",
 					"nextCycleDiscretionary",
 					"paymentPeriodStart",
 					"paidByPayday",

@@ -66,7 +66,7 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 			}
 		}
 	}
-	buildObligations(st.s, model, settings, st.selected, st.ctx, st.claims, st.s.PaymentPeriodStart, horizon)
+	buildObligations(st, model, settings, st.s.PaymentPeriodStart, horizon)
 	firstReserve := buildStatements(st, payoff)
 
 	payoffs := []string{payoff}

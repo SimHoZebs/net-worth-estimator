@@ -20,7 +20,6 @@ type SafeSpendingSummary struct {
 	ForecastCashRoom       *float64           `json:"forecastCashRoom" doc:"Lowest projected cash balance; signed"`
 	FundingRoom            *float64           `json:"fundingRoom"`
 	NextCycleIncome        *float64           `json:"nextCycleIncome"`
-	NextCycleCarryover     *float64           `json:"nextCycleCarryover"`
 	NextCycleDiscretionary *float64           `json:"nextCycleDiscretionary"`
 	PaymentPeriodStart     string             `json:"paymentPeriodStart"`
 	PaidByPayday           *float64           `json:"paidByPayday" doc:"Non-card cash bills paid through the payoff date"`
@@ -37,5 +36,4 @@ type SafeSpendingBill struct {
 	Date          string   `json:"date"`
 	Amount        *float64 `json:"amount"`
 	Status        string   `json:"status" enum:"paid,unpaid,pending,unknown"`
-	UncoveredHold *float64 `json:"-"`
 }

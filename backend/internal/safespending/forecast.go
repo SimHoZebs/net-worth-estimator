@@ -79,7 +79,7 @@ func buildCashLedger(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 	// part of the estimate not already covered by its hold. The timeline takes
 	// every bill from today; each cycle view takes its own disjoint window.
 	for _, bill := range s.Bills {
-		amount, outstanding := billCashDebit(bill)
+		amount, outstanding := st.billCashDebit(bill)
 		if !outstanding {
 			continue
 		}
@@ -182,8 +182,11 @@ func computeForecast(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 	// cash timeline correctly omits.
 	computeCycleBudget(st, &ledger, cycleIncomes, cycle, following)
 	computeFollowingBudget(st, &ledger)
-	if s.NextCycleIncome != nil && s.NextCycleCarryover != nil {
-		s.NextCycleDiscretionary = money(*s.NextCycleIncome + *s.NextCycleCarryover)
+	// Next-cycle spending adds the following cycle's own income to the budget
+	// with cash cushion carried forward: the same funding room the active
+	// cycle shows as With cash cushion.
+	if s.NextCycleIncome != nil && s.FundingRoom != nil {
+		s.NextCycleDiscretionary = money(*s.NextCycleIncome + *s.FundingRoom)
 	}
 }
 

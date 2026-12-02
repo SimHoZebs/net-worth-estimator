@@ -21,7 +21,6 @@ export function summaryFixture(
 		fundingRoom: null,
 		forecastCashRoom: null,
 		nextCycleIncome: null,
-		nextCycleCarryover: null,
 		nextCycleDiscretionary: null,
 		paymentPeriodStart: "2026-10-31",
 		paidByPayday: null,

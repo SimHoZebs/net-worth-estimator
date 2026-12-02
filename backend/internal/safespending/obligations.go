@@ -110,7 +110,11 @@ func (a *amounts) record(tx types.Transaction, value float64) {
 
 // Expand selected schedules first so claims enrich the same occurrence identity
 // even when a payment posts outside the period or for a different amount.
-func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool, ctx *amounts, claims claimStateResult, start, end string) {
+func buildObligations(st *cutState, model *types.FinancialModel, settings *types.SafeSpendingSettings, start, end string) {
+	s := st.s
+	selected := st.selected
+	ctx := st.ctx
+	claims := st.claims
 	// A posted settlement that happens inside the current payment window bars
 	// its exact occurrence even when that occurrence came due in an earlier
 	// period. Keeping the row prevents a payment the bar already knows about
@@ -145,9 +149,12 @@ func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel,
 			if date < start && !barred[claim] {
 				continue
 			}
-			row, cause := billEvidence(o, date, claims.byClaim[claim], selected, ctx)
+			row, hold, cause := billEvidence(o, date, claims.byClaim[claim], selected, ctx)
 			if cause != "" {
 				reason(&s.Reasons, cause)
+			}
+			if row.Status == "pending" {
+				st.uncovered[row.ID] = hold
 			}
 			s.Bills = append(s.Bills, *row)
 		}
@@ -165,7 +172,12 @@ func sortBills(bills []types.SafeSpendingBill) {
 	})
 }
 
-func billEvidence(o domain.DatedTransactionOccurrence, date string, claim *types.Transaction, selected map[string]bool, ctx *amounts) (*types.SafeSpendingBill, string) {
+// billEvidence prices one scheduled occurrence. The returned hold is the
+// pending bill's uncovered remainder reserved against cash; it stays an
+// internal ledger debit and never enters the wire bill. It is non-nil only
+// for a priced pending claim: a pending bill without a priced hold debits
+// unknown.
+func billEvidence(o domain.DatedTransactionOccurrence, date string, claim *types.Transaction, selected map[string]bool, ctx *amounts) (*types.SafeSpendingBill, *float64, string) {
 	rule := o.Rule
 	internal := 0
 	for _, id := range rule.Destinations {
@@ -186,7 +198,7 @@ func billEvidence(o domain.DatedTransactionOccurrence, date string, claim *types
 			if amount, ok := ctx.latest[claim.ID]; ok {
 				row.Amount = money(amount)
 			}
-			return row, ""
+			return row, nil, ""
 		}
 		row.Status = "pending"
 		expected, err := ctx.resolve(o, date)
@@ -198,40 +210,40 @@ func billEvidence(o domain.DatedTransactionOccurrence, date string, claim *types
 			// movement is outside starting cash. One movement, one debit.
 			if _, observed := ctx.observed[*rule.SourceAccountID]; observed {
 				if held, known := ctx.latest[claim.ID]; known && held >= 0 {
-					row.UncoveredHold = money(max(0, expected-held))
+					return row, money(max(0, expected-held)), ""
 				}
 			} else {
-				row.UncoveredHold = row.Amount
+				return row, row.Amount, ""
 			}
 		}
-		return row, ""
+		return row, nil, ""
 	}
 	if internal > 0 {
 		row.Status = "unknown"
-		return row, ReasonObligationRoutingUnknown
+		return row, nil, ReasonObligationRoutingUnknown
 	}
 	amount, err := ctx.resolve(o, date)
 	if err != nil {
 		row.Status = "unknown"
-		return row, ReasonObligationAmountUnavailable
+		return row, nil, ReasonObligationAmountUnavailable
 	}
 	if amount < 0 {
 		row.Status = "unknown"
-		return row, ReasonNegativeObligationAmount
+		return row, nil, ReasonNegativeObligationAmount
 	}
 	row.Amount = money(amount)
 	// Without an exact happening claim the occurrence stays expected, priced and
 	// deducted once. A balance observation on its date is not settlement
 	// evidence in either direction, so it never turns the bill unknown.
-	return row, ""
+	return row, nil, ""
 }
 
-func billCashDebit(bill types.SafeSpendingBill) (*float64, bool) {
+func (st *cutState) billCashDebit(bill types.SafeSpendingBill) (*float64, bool) {
 	switch bill.Status {
 	case "paid":
 		return nil, false
 	case "pending":
-		return bill.UncoveredHold, true
+		return st.uncovered[bill.ID], true
 	default:
 		return bill.Amount, true
 	}

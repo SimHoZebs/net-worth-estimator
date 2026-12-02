@@ -66,7 +66,8 @@ func assertCashCushion(t *testing.T, s types.SafeSpendingSummary) {
 // payoff = $4,000. savingsAllowance = $4,000 - $0 goal = $4,000.
 // fundingRoom (With cash cushion) = $4,000 + max(0, $1,000 - $0 received) =
 // $5,000. nextCycleIncome = $4,000 (next 12-30 paycheck, no next-cycle bills);
-// nextCycleCarryover = $5,000; nextCycleDiscretionary = $4,000 + $5,000 = $9,000.
+// Cash carried forward = fundingRoom = $5,000; nextCycleDiscretionary =
+// $4,000 + $5,000 = $9,000.
 // paidByPayday = $0; unpaidByPayday = $0; cycleFundingPayday 2026-11-30.
 func TestSituationMidCycleBaseline(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").build()
@@ -76,7 +77,6 @@ func TestSituationMidCycleBaseline(t *testing.T) {
 	assertMoney(t, s.FundingRoom, 5000)
 	assertCashCushion(t, s)
 	assertMoney(t, s.NextCycleIncome, 4000)
-	assertMoney(t, s.NextCycleCarryover, 5000)
 	assertMoney(t, s.NextCycleDiscretionary, 9000)
 	assertMoney(t, s.PaidByPayday, 0)
 	assertMoney(t, s.UnpaidByPayday, 0)
@@ -504,7 +504,8 @@ func TestSituationCashFallbackSelectsFirstEnabledCash(t *testing.T) {
 //	  estimated@11-19 ($2,615.01 charge) $2,615.01 = $2,890.56.
 //	fundingRoom = $4,559.09 + max(0, $392 - $0 received) = $4,951.09.
 //	  "Adding observed cash gives $4,951.09 of combined room."
-//	nextCycleCarryover = $4,951.09.
+//	Cash carried forward = fundingRoom = $4,951.09, carried into the next
+//	  cycle when nothing is spent this cycle.
 //
 // Next cycle (Nov 20–Dec 19) funded by 2026-12-30 paycheck:
 //
@@ -513,7 +514,7 @@ func TestSituationCashFallbackSelectsFirstEnabledCash(t *testing.T) {
 //	  $3,963.57 bills dated in that cycle adds $3,395.00." Production puts
 //	  next-cycle card payoff in viewFollowing; with no new charges it is $0
 //	  carried... asserted value pinned to current behavior.
-//	nextCycleDiscretionary = nextCycleIncome + nextCycleCarryover =
+//	nextCycleDiscretionary = nextCycleIncome + fundingRoom =
 //	  $3,395.00 + $4,951.09 = $8,346.09.
 func TestSituationNovember17Example(t *testing.T) {
 	const main = "main"
@@ -539,7 +540,6 @@ func TestSituationNovember17Example(t *testing.T) {
 	assertMoney(t, s.FundingRoom, 4951.09)
 	assertMoney(t, s.CashCushion, 392)
 	assertCashCushion(t, s)
-	assertMoney(t, s.NextCycleCarryover, 4951.09)
 	assertMoney(t, s.NextCycleIncome, 3395)
 	assertMoney(t, s.NextCycleDiscretionary, 8346.09)
 	if s.CycleStart != "2026-10-20" || s.CycleEnd != "2026-11-19" {

@@ -126,7 +126,6 @@ describe("safe spending cycle budget", () => {
 			savingsAllowance: -610,
 			nextCycleDiscretionary: -80,
 			nextCycleIncome: -180,
-			nextCycleCarryover: 100,
 			forecastCashRoom: -50,
 		});
 		expect(html).toContain('data-testid="with-cash-cushion">Over by $110.00');
@@ -137,7 +136,7 @@ describe("safe spending cycle budget", () => {
 			'data-testid="discretionary-next-cycle">Over by $80.00',
 		);
 		expect(html).toContain('data-testid="next-cycle-income">Over by $180.00');
-		expect(html).toContain('data-testid="next-cycle-carryover">$100.00');
+		expect(html).toContain('data-testid="next-cycle-carryover">Over by $110.00');
 		expect(html).toContain("Short by $50.00 before a scheduled payment");
 		expect(html).not.toContain("−$");
 	});
@@ -197,7 +196,7 @@ describe("safe spending cycle budget", () => {
 	it("renders next-cycle funding as a bar with exact-value legend and text alternative", () => {
 		const html = render(500, {
 			nextCycleIncome: 3486.08,
-			nextCycleCarryover: 896.44,
+			fundingRoom: 896.44,
 			nextCycleDiscretionary: 4382.52,
 		});
 		expect(html).toContain('data-testid="discretionary-next-cycle">$4,382.52');

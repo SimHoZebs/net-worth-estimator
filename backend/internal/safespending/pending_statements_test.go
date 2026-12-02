@@ -65,12 +65,10 @@ func TestLatePricedPendingChargeReservesCarryoverWithoutMovingNextIncome(t *test
 	s, _ := buildBeyondHorizon(t, &hold)
 
 	assertMoney(t, statementAmount(t, baseStmts, "card-a", "closed", "2026-10-30"), 500)
-	// Carryover is the cycle budget with the cash cushion; the cash timing
+	// Cash carried forward is the budget with cash cushion; the cash timing
 	// check is separate from the cycle budget.
 	assertMoney(t, base.FundingRoom, 1050)
-	assertMoney(t, base.NextCycleCarryover, 1050)
 	assertMoney(t, s.FundingRoom, 1050)
-	assertMoney(t, s.NextCycleCarryover, 1050)
 	assertMoney(t, base.NextCycleIncome, 400)
 	assertMoney(t, s.NextCycleIncome, 365)
 	if slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
@@ -83,7 +81,7 @@ func TestUnknownPendingBeyondHorizonRetainsShortfallGate(t *testing.T) {
 	s, stmts := buildBeyondHorizon(t, &hold)
 
 	assertMoney(t, statementAmount(t, stmts, "card-a", "closed", "2026-10-30"), 500)
-	if s.FundingRoom != nil || s.NextCycleCarryover != nil ||
+	if s.FundingRoom != nil ||
 		!slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("unpriced beyond-horizon charge lost its shortfall gate: %+v", s)
 	}
