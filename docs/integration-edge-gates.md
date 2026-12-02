@@ -72,7 +72,7 @@ Loading per harness:
   suite seeds `INTEGRATION_PACK` automatically when set. Harness-specific
   seeds are read through the pack accessors (`BankFeeds`, `LedgerExpected`,
   `SyncState`, `SharingScript`, `InviteScript`).
-- Browser harness (current 19 observed regression specs):
+- Browser harness ([integration suite](../TESTING.md#integration-suite) specs):
   `INTEGRATION_PACK=<pack>` in the environment. The
   fixtureapi harness applies the pack's model and settings seeds on its own isolated ports and throwaway database; the
   Playwright config forwards the variable explicitly. Empty keeps the default

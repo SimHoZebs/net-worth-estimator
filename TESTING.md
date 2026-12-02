@@ -76,7 +76,7 @@ Refresh the checked-in OpenAPI snapshot without a running server or financial da
 bun --filter ./frontend openapi:refresh
 ```
 
-The browser suite currently holds 19 observed-regression specs under
+The browser suite holds the [integration-suite specs](#integration-suite) under
 `frontend/tests/integration/`. They cover the selection-label regression from
 the Base UI migration, workspace header and sidebar layout, account detail tabs
 and footer, tracked-card save, account deletion, navigation swipe, notification
@@ -145,7 +145,7 @@ CGO_ENABLED=0 go -C backend test ./internal/integrationledger/ -count=3
 ```
 
 The browser leg of the completeness journey runs only when an observed
-regression has a spec. Current coverage lives in the 19 integration specs above;
+regression has a spec. Current coverage lives in the [integration suite](#integration-suite) specs above;
 the Go repetition stays separate release work.
 
 ## Shared database isolation

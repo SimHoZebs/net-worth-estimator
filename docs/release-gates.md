@@ -34,7 +34,7 @@ payment-pattern upgrade. The workflow owns that inventory. Unit checks
 need no pre-existing stack, Docker daemon, or external credentials;
 package tests may create disposable local listeners.
 
-The frontend browser tier runs the current 19 observed-regression specs.
+The frontend browser tier runs the [integration suite](../TESTING.md#integration-suite) specs.
 Build `frontend/dist` before `TEST_PRODUCTION=1` because the preview server does
 not build it. Extension browser tests still own
 isolated servers and temporary databases. They never attach to the dev stack.
