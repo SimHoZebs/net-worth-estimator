@@ -26,11 +26,7 @@ import type {
 	EvaluationPin,
 	OtherEvaluationCardProps,
 } from "@/components/evaluationCard.ts";
-import {
-	useSavedAccounts,
-	useSavedStartDate,
-	useSavedTransactions,
-} from "@/state/savedState.ts";
+import { useSavedTransactions } from "@/state/savedState.ts";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -61,32 +57,23 @@ export function FundingGapsCard({
 	pin?: EvaluationPin | null;
 	children?: ReactNode;
 }) {
-	const accounts = useSavedAccounts();
 	const transactions = useSavedTransactions();
-	const startDate = useSavedStartDate();
+	// Funding evidence comes from the projection response; only the saved
+	// transactions gate rendering.
 	const gaps = useMemo(
 		() =>
-			!accounts || !transactions || !startDate
+			!transactions
 				? []
 				: orderedFundingGaps(
 						item.enabled
 							? deriveFundingGaps({
-									accounts,
 									transactions,
-									startDate,
 									projection,
 									transactionIds: item.transactionIds,
 								})
 							: [],
 					),
-		[
-			item.enabled,
-			item.transactionIds,
-			accounts,
-			transactions,
-			startDate,
-			projection,
-		],
+		[item.enabled, item.transactionIds, transactions, projection],
 	);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	// The inspector follows its gap: a selected id with no current gap
@@ -146,11 +133,7 @@ export function FundingGapsCard({
 						</h2>
 					</CardTitle>
 					<CardAction className="flex items-center gap-1">
-						{first && (
-							<Badge variant="warning">
-								{gaps.length} projected
-							</Badge>
-						)}
+						{first && <Badge variant="warning">{gaps.length} projected</Badge>}
 						{pin?.onPinChange && (
 							<Button
 								variant="ghost"

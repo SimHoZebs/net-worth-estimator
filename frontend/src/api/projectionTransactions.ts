@@ -132,6 +132,7 @@ export function projectionTransactions(
 				constraint: types.length ? transactionConstraintLabel(types[0]!) : null,
 				...(types.length ? { constraintTypes: types } : {}),
 				...(event.fulfillment ? { fulfillment: event.fulfillment } : {}),
+				...(event.fundingGap ? { fundingGap: event.fundingGap } : {}),
 			};
 		});
 }

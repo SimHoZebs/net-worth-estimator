@@ -44,6 +44,16 @@ function event(overrides: Partial<TransactionEvent> = {}): TransactionEvent {
 		bindingConstraints: [{ type: "source-floor", accountId: "checking" }],
 		availableAmount: 100,
 		fulfillment: { unfulfilledAmount: 100 },
+		fundingGap: {
+			fundingAccountId: "checking",
+			fundingAccountName: "Everyday checking",
+			openingBalance: 200,
+			requiredAmount: 200,
+			availableAmount: 100,
+			unfulfilledAmount: 100,
+			windowStartDate: "2026-02-01",
+			entries: [],
+		},
 		...overrides,
 	};
 }
@@ -60,11 +70,13 @@ describe("projection transaction evidence", () => {
 			available: 100,
 			constraintTypes: ["source-floor"],
 			fulfillment: { unfulfilledAmount: 100 },
+			fundingGap: expect.objectContaining({
+				fundingAccountId: "checking",
+				unfulfilledAmount: 100,
+			}),
 		});
 		const gaps = deriveFundingGaps({
-			accounts: financialModelFixture.accounts,
 			transactions: financialModelFixture.transactions,
-			startDate: financialModelFixture.startDate,
 			projection: projectionFixture({ transactions }),
 		});
 		expect(gaps).toHaveLength(1);
@@ -86,9 +98,7 @@ describe("projection transaction evidence", () => {
 		expect(transactions[0]?.constraintTypes).toEqual(["destination-ceiling"]);
 		expect(
 			deriveFundingGaps({
-				accounts: financialModelFixture.accounts,
 				transactions: financialModelFixture.transactions,
-				startDate: financialModelFixture.startDate,
 				projection: projectionFixture({ transactions }),
 			}),
 		).toEqual([]);

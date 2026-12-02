@@ -2534,6 +2534,82 @@
 				},
 				"type": "object"
 			},
+			"FundingGapEvidence": {
+				"additionalProperties": false,
+				"properties": {
+					"availableAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"entries": {
+						"items": {
+							"$ref": "#/components/schemas/FundingGapLedgerEntry"
+						},
+						"type": ["array", "null"]
+					},
+					"fundingAccountId": {
+						"type": "string"
+					},
+					"fundingAccountName": {
+						"type": "string"
+					},
+					"openingBalance": {
+						"format": "double",
+						"type": "number"
+					},
+					"requiredAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"unfulfilledAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"windowStartDate": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"fundingAccountId",
+					"fundingAccountName",
+					"openingBalance",
+					"requiredAmount",
+					"availableAmount",
+					"unfulfilledAmount",
+					"windowStartDate",
+					"entries"
+				],
+				"type": "object"
+			},
+			"FundingGapLedgerEntry": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"format": "double",
+						"type": "number"
+					},
+					"counterpartAccountName": {
+						"type": "string"
+					},
+					"date": {
+						"type": "string"
+					},
+					"flow": {
+						"type": "string"
+					},
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"required": ["id", "transactionId", "date", "name", "amount", "flow"],
+				"type": "object"
+			},
 			"GmailAuthURLOutputBody": {
 				"additionalProperties": false,
 				"properties": {
@@ -6939,6 +7015,9 @@
 					},
 					"fulfillment": {
 						"$ref": "#/components/schemas/TransactionFulfillment"
+					},
+					"fundingGap": {
+						"$ref": "#/components/schemas/FundingGapEvidence"
 					},
 					"origin": {
 						"$ref": "#/components/schemas/TransactionOrigin"

@@ -1,5 +1,7 @@
-import type { TransactionFulfillment } from "../api/contracts.ts";
 import type {
+	FundingGapEvidence,
+	TransactionFulfillment,
+} from "../api/contracts.ts";import type {
 	FinancialIndependenceAnalysis,
 	FinancialIndependenceRange,
 } from "./financialIndependence.ts";
@@ -33,6 +35,8 @@ export interface TransactionResult {
 	accountDeltas: TransactionAccountDelta[];
 	constraintTypes?: string[];
 	fulfillment?: TransactionFulfillment;
+	/** Server-owned funding-gap evidence for a reportable unfulfilled event. */
+	fundingGap?: FundingGapEvidence | null;
 }
 export interface EvaluationResult {
 	evaluation: Evaluation;

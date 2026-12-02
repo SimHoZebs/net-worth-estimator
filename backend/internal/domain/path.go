@@ -284,6 +284,7 @@ func AdaptSimulationRun(prepared *types.PreparedProjection, run *types.Simulatio
 func AdaptSimulationRunWithLinks(prepared *types.PreparedProjection, run *types.SimulationRun, links []TransferLinkPair) (*types.ProjectionPath, *types.ProjectionResult) {
 	path := BuildProjectionPathWithLinks(prepared, run, links)
 	events := publicTransactionEvents(path)
+	AttachFundingGapEvidence(path, events, run.InitialState.Balances)
 	result := RenderProjectionResult(path.Rows, events, path.EffectiveModel, run.InitialState.Balances, run.Request.StartDate)
 	return path, result
 }

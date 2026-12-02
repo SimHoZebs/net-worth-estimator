@@ -51,6 +51,8 @@ import type {
 	EvaluationTables as GeneratedEvaluationTables,
 	FinancialModel as GeneratedFinancialModel,
 	FinancialModelResponse as GeneratedFinancialModelResponse,
+	FundingGapEvidence as GeneratedFundingGapEvidence,
+	FundingGapLedgerEntry as GeneratedFundingGapLedgerEntry,
 	Item1 as GeneratedTransactionAccountDelta,
 	ModelValidationIssue as GeneratedModelValidationIssue,
 	PaymentTerms as GeneratedPaymentTerms,
@@ -297,10 +299,20 @@ export type TransactionFulfillment = GeneratedTransactionFulfillment;
 
 export type TransactionEvent = Omit<
 	GeneratedTransactionEvent,
-	"accountDeltas" | "bindingConstraints"
+	"accountDeltas" | "bindingConstraints" | "fundingGap"
 > & {
 	accountDeltas: TransactionAccountDelta[] | null;
 	bindingConstraints?: JsonValue[];
+	fundingGap?: FundingGapEvidence | null;
+};
+
+export type FundingGapLedgerEntry = GeneratedFundingGapLedgerEntry;
+
+export type FundingGapEvidence = Omit<
+	GeneratedFundingGapEvidence,
+	"entries"
+> & {
+	entries: FundingGapLedgerEntry[];
 };
 
 export type ProjectionTimeline = Omit<GeneratedProjectionTimeline, "rows"> & {
@@ -817,6 +829,17 @@ export function normalizeEvaluationResultTables(
 	};
 }
 
+function normalizeFundingGapEvidence(
+	event: GeneratedTransactionEvent,
+): FundingGapEvidence | undefined {
+	const evidence = event.fundingGap;
+	if (evidence === undefined || evidence === null) return undefined;
+	return {
+		...evidence,
+		entries: (evidence.entries ?? []).map((entry) => ({ ...entry })),
+	};
+}
+
 function normalizeTransactionEvent(
 	event: GeneratedTransactionEvent,
 ): TransactionEvent {
@@ -833,6 +856,7 @@ function normalizeTransactionEvent(
 			) ?? undefined,
 		availableAmount: event.availableAmount,
 		fulfillment: event.fulfillment,
+		fundingGap: normalizeFundingGapEvidence(event),
 	};
 }
 
