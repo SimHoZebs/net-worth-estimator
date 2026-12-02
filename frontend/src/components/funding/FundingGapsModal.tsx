@@ -13,10 +13,8 @@ import {
 } from "@/components/ui/item.tsx";
 import {
 	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
 } from "@/components/ui/dialog.tsx";
+import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { dateLabel, money } from "../../domain/format.ts";
 import {
@@ -51,13 +49,10 @@ export function FundingGapsModal({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
-				<DialogHeader>
-					<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-						{`Gap ${index + 1} of ${sorted.length} · ${dateLabel(gap.date, true)}`}
-					</p>
-					<DialogTitle>{fundingLabels.detail}</DialogTitle>
-				</DialogHeader>
+			<WideDialogContent
+				eyebrow={`Gap ${index + 1} of ${sorted.length} · ${dateLabel(gap.date, true)}`}
+				title={fundingLabels.detail}
+			>
 				<ToggleGroup
 					aria-label="Choose projected funding gap"
 					value={[gap.id]}
@@ -203,7 +198,7 @@ export function FundingGapsModal({
 					Projected schedule · Local {gap.fundingAccount.name} cash flow only —
 					transfers are not income or expenses.
 				</p>
-			</DialogContent>
+			</WideDialogContent>
 		</Dialog>
 	);
 }

@@ -1,13 +1,8 @@
 import { FileJson } from "lucide-react";
 import type { ReactNode } from "react";
 import type { FinancialModel } from "../../api/index.ts";
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog.tsx";
+import { Dialog, DialogFooter } from "@/components/ui/dialog.tsx";
+import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
 
 export function ModelImportPreview({
 	model,
@@ -29,13 +24,7 @@ export function ModelImportPreview({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
-				<DialogHeader>
-					<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-						{eyebrow}
-					</p>
-					<DialogTitle>Review server model import</DialogTitle>
-				</DialogHeader>
+			<WideDialogContent eyebrow={eyebrow} title="Review server model import">
 				<div className="py-5 text-center">
 					<FileJson size={30} className="mb-3 text-primary" />
 					<h3 className="text-xl">
@@ -57,7 +46,7 @@ export function ModelImportPreview({
 				</div>
 				{children}
 				<DialogFooter>{footer}</DialogFooter>
-			</DialogContent>
+			</WideDialogContent>
 		</Dialog>
 	);
 }

@@ -25,12 +25,8 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select.tsx";
-import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog.tsx";
+import { Dialog } from "@/components/ui/dialog.tsx";
+import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
 import { cn } from "@/lib/utils.ts";
 import { ReceiptItems } from "./ReceiptItems.tsx";
 import { ReceiptPreview } from "./ReceiptPreview.tsx";
@@ -93,10 +89,7 @@ export function ReceiptReviewDialog({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
-				<DialogHeader>
-					<DialogTitle>Receipt details</DialogTitle>
-				</DialogHeader>
+			<WideDialogContent title="Receipt details">
 				{query.error ? (
 					<Alert variant="destructive">
 						<AlertDescription className="min-w-0 break-words">
@@ -115,7 +108,7 @@ export function ReceiptReviewDialog({
 						Loading private receipt…
 					</p>
 				)}
-			</DialogContent>
+			</WideDialogContent>
 		</Dialog>
 	);
 }
@@ -225,10 +218,7 @@ function ReceiptEditor({
 				if (!open) guard.requestClose(onClose);
 			}}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
-				<DialogHeader>
-					<DialogTitle>Receipt details</DialogTitle>
-				</DialogHeader>
+			<WideDialogContent title="Receipt details">
 				{receipt.problem && (
 					<Alert
 						variant="default"
@@ -525,7 +515,7 @@ function ReceiptEditor({
 					onDiscard={onClose}
 					busy={busy}
 				/>
-			</DialogContent>
+			</WideDialogContent>
 		</Dialog>
 	);
 }

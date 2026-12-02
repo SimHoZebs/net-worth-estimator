@@ -10,6 +10,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog.tsx";
+import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
 
 export function WorkspaceInvalidLink({ onClose }: { onClose: () => void }) {
 	return (
@@ -67,15 +68,10 @@ export function WorkspaceEvidence({
 				if (!open) overlays.closeEvidence();
 			}}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
-				<DialogHeader>
-					{target.kind === "position" && (
-						<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-							Current position
-						</p>
-					)}
-					<DialogTitle>{title}</DialogTitle>
-				</DialogHeader>
+			<WideDialogContent
+				eyebrow={target.kind === "position" ? "Current position" : undefined}
+				title={title}
+			>
 				<Suspense
 					fallback={
 						<div aria-busy="true">
@@ -91,7 +87,7 @@ export function WorkspaceEvidence({
 						<EvidenceDialog target={target} />
 					)}
 				</Suspense>
-			</DialogContent>
+			</WideDialogContent>
 		</Dialog>
 	);
 }
