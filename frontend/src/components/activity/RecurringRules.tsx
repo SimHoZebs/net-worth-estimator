@@ -329,12 +329,7 @@ export function RecurringRules({
 					</ItemDescription>
 					{!transaction.enabled && (
 						<span className="m-0 flex flex-wrap gap-1">
-							<Badge
-								variant="secondary"
-								className="bg-warning-bg text-warning-text"
-							>
-								Excluded from account
-							</Badge>
+							<Badge variant="warning">Excluded from account</Badge>
 						</span>
 					)}
 				</ItemContent>

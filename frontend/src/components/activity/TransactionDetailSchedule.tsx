@@ -360,7 +360,7 @@ export function ScheduleCapsule({
 				</CardTitle>
 				{savedTransaction.enabled === false && (
 					<CardAction>
-						<Badge variant="secondary">Excluded</Badge>
+						<Badge variant="warning">Excluded from account</Badge>
 					</CardAction>
 				)}
 			</CardHeader>

@@ -119,12 +119,7 @@ export function TransactionsPanel({
 											<Badge variant="secondary">Did not post</Badge>
 										) : (
 											excluded && (
-												<Badge
-													variant="default"
-													className="bg-warning-bg text-warning-text"
-												>
-													Excluded
-												</Badge>
+												<Badge variant="warning">Excluded from account</Badge>
 											)
 										)}
 									</>
