@@ -308,6 +308,20 @@ export function accountTransactions({
 }
 
 /**
+ * Exclusion badge for one activity row. TERMS reserves "Excluded from
+ * account" for an owner-disabled settled row only: pending and void bank
+ * rows are lifecycle states with their own labels, so they never show an
+ * exclusion badge. Anything else shows none.
+ */
+export function detailExcludedBadge(
+	row: Pick<AccountTransaction, "excluded" | "pending" | "void">,
+): "excluded-from-account" | null {
+	return row.excluded && !row.pending && !row.void
+		? "excluded-from-account"
+		: null;
+}
+
+/**
  * Single rule-to-transaction adapter for rule detail views.
  * TransactionsPanel and RecurringRules list rules, not occurrences, but the
  * detail modal is the shared occurrence view (TransactionDetail). This

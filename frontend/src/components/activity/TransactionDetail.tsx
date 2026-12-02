@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
+	detailExcludedBadge,
 	scheduleTransaction,
 	type AccountTransaction,
 } from "../../domain/accountActivity.ts";
@@ -626,7 +627,9 @@ export function TransactionDetail({
 	const voidCandidates =
 		settleCandidates.data?.candidates ?? EMPTY_SETTLE_CANDIDATES;
 	const showShortfall = transaction.shortfall > 0.01;
-	const showExcluded = transaction.excluded && !transaction.pending;
+	// TERMS reserves "Excluded from account" for an owner-disabled settled
+	// row; pending and void rows are lifecycle states, never exclusions.
+	const showExcluded = detailExcludedBadge(transaction) !== null;
 	// Display the posted date even when it matches the occurred date.
 	const hasPostedDate = edit.draft.postedDate !== "";
 	const fromAccount = accountFor(accounts, edit.draft.fromId || null);
@@ -648,8 +651,7 @@ export function TransactionDetail({
 		transaction.pending ||
 		showExcluded ||
 		showShortfall ||
-		savedTransaction.amountKnown === false ||
-		(!savedTransaction.enabled && !transaction.pending && !showExcluded);
+		savedTransaction.amountKnown === false;
 	// Transfer details already state the route with labeled account rows.
 	// Other flows still name the single account in its own labeled row because
 	// nothing else does.
@@ -1089,12 +1091,6 @@ export function TransactionDetail({
 													{shortfallLabel ?? "Shortfall"}
 												</Badge>
 											)}
-											{!savedTransaction.enabled &&
-												!transaction.pending &&
-												!transaction.void &&
-												!showExcluded && (
-													<Badge variant="secondary">Excluded</Badge>
-												)}
 											{savedTransaction.amountKnown === false && (
 												<Badge variant="secondary">Calculated</Badge>
 											)}

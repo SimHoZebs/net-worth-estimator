@@ -8,6 +8,7 @@ import {
 import {
 	accountTransactions,
 	defaultActivityFilters,
+	detailExcludedBadge,
 	filterTransactions,
 } from "./accountActivity.ts";
 
@@ -645,5 +646,25 @@ describe("bank evidence statuses", () => {
 				(row) => row.transactionId === "01900000-0000-7000-8000-000000000012",
 			)?.excluded,
 		).toBe(true);
+	});
+});
+
+describe("detail exclusion badge", () => {
+	it("reserves Excluded from account for an owner-disabled settled row", () => {
+		expect(
+			detailExcludedBadge({ excluded: true, pending: false, void: false }),
+		).toBe("excluded-from-account");
+	});
+
+	it("shows no exclusion badge for pending or void lifecycle states", () => {
+		expect(
+			detailExcludedBadge({ excluded: true, pending: true, void: false }),
+		).toBeNull();
+		expect(
+			detailExcludedBadge({ excluded: true, pending: false, void: true }),
+		).toBeNull();
+		expect(
+			detailExcludedBadge({ excluded: false, pending: false, void: false }),
+		).toBeNull();
 	});
 });
