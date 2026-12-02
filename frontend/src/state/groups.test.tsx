@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { acceptOwnerResource } from "../mocks/resource.ts";
 import { ok } from "../mocks/fetch.ts";
+import { stubTestServer } from "../mocks/waypointServer.ts";
 import {
 	deferred,
 	recordedRequests,
@@ -50,12 +51,12 @@ afterEach(() => {
 });
 
 it("loads the group list on mount with the verified user assertion", async () => {
-	const fetcher = vi.fn(async () => ok({ groups: [group("g1")] }));
-	vi.stubGlobal("fetch", fetcher);
+	const server = stubTestServer();
+	server.setGroups([group("g1")]);
 	const hook = renderHook(() => useGroups(), { wrapper });
 	await waitFor(() => expect(hook.result.current.status).toBe("success"));
 	expect(hook.result.current.data).toEqual([group("g1")]);
-	const requests = recordedRequests(fetcher);
+	const requests = recordedRequests(server.fetcher);
 	expect(requests).toHaveLength(1);
 	expect(requests[0]).toMatchObject({
 		url: "/v1/groups",
@@ -154,10 +155,9 @@ it("never shows late invites for a previously selected group", async () => {
 });
 
 it("shows no detail after deselection", async () => {
-	const fetcher = vi.fn(async () =>
-		ok({ group: group("a"), members: [member("alice")] }),
-	);
-	vi.stubGlobal("fetch", fetcher);
+	const server = stubTestServer();
+	server.setGroups([group("a", "owner", "Group A")]);
+	server.setGroupMembers("a", [member("alice")]);
 	const hook = renderHook(
 		({ id }: { id: string | null }) => useGroupDetail(id),
 		{ wrapper, initialProps: { id: "a" as string | null } },
@@ -167,82 +167,64 @@ it("shows no detail after deselection", async () => {
 	hook.rerender({ id: null });
 	expect(hook.result.current.data).toBeUndefined();
 	expect(
-		recordedRequests(fetcher).some((request) => request.url.includes("none")),
+		recordedRequests(server.fetcher).some((request) =>
+			request.url.includes("none"),
+		),
 	).toBe(false);
 });
 
 it("role-gates invites: members never fetch them", async () => {
-	const fetcher = vi.fn(async () => ok({ invites: [] }));
-	vi.stubGlobal("fetch", fetcher);
+	const server = stubTestServer();
 	const hook = renderHook(
 		({ role }: { role: GroupRole }) => useGroupInvites("g", role),
 		{ wrapper, initialProps: { role: "member" as GroupRole } },
 	);
 	await act(async () => {});
 	expect(hook.result.current.fetchStatus).toBe("idle");
-	expect(recordedRequests(fetcher)).toHaveLength(0);
+	expect(recordedRequests(server.fetcher)).toHaveLength(0);
 	hook.rerender({ role: "admin" });
 	await waitFor(() => expect(hook.result.current.status).toBe("success"));
 	expect(
-		recordedRequests(fetcher).filter(
+		recordedRequests(server.fetcher).filter(
 			(request) => request.url === "/v1/groups/g/invites",
 		),
 	).toHaveLength(1);
 });
 
 it("createGroup invalidates the group list", async () => {
-	let created = false;
-	const fetcher = vi.fn(async (url: unknown, init?: RequestInit) => {
-		if (String(url) === "/v1/groups" && init?.method === "POST") {
-			created = true;
-			return ok({ group: group("g2", "owner", "Second") });
-		}
-		return ok({ groups: created ? [group("g1"), group("g2")] : [group("g1")] });
-	});
-	vi.stubGlobal("fetch", fetcher);
+	const server = stubTestServer();
+	server.setGroups([group("g1")]);
 	const list = renderHook(() => useGroups(), { wrapper });
 	await waitFor(() => expect(list.result.current.status).toBe("success"));
 	expect(list.result.current.data).toEqual([group("g1")]);
 	const create = renderHook(() => useCreateGroup(), { wrapper });
+	let created!: UserGroup;
 	await act(async () => {
-		await create.result.current.mutateAsync("Second");
+		created = await create.result.current.mutateAsync("Second");
 	});
+	expect(created.name).toBe("Second");
 	await waitFor(() =>
-		expect(list.result.current.data).toEqual([group("g1"), group("g2")]),
+		expect(list.result.current.data).toEqual([group("g1"), created]),
 	);
 	expect(
-		recordedRequests(fetcher).filter(
+		recordedRequests(server.fetcher).filter(
 			(request) => request.url === "/v1/groups" && request.method === "GET",
 		),
 	).toHaveLength(2);
 });
 
 it("revokeInvite invalidates only that group's invites", async () => {
-	let revoked = false;
-	const fetcher = vi.fn(async (url: unknown, init?: RequestInit) => {
-		if (
-			String(url) === "/v1/groups/g/invites/i1" &&
-			init?.method === "DELETE"
-		) {
-			revoked = true;
-			return ok(undefined, 204);
-		}
-		return ok({
-			invites: revoked
-				? []
-				: [
-						{
-							id: "i1",
-							groupId: "g",
-							expiresAt: 2,
-							maxUses: 5,
-							usedCount: 0,
-							createdAt: 1,
-						},
-					],
-		});
-	});
-	vi.stubGlobal("fetch", fetcher);
+	const server = stubTestServer();
+	server.setGroupInvites("g", [
+		{
+			id: "i1",
+			groupId: "g",
+			expiresAt: 2,
+			maxUses: 5,
+			usedCount: 0,
+			createdAt: 1,
+		},
+	]);
 	const invites = renderHook(() => useGroupInvites("g", "owner"), {
 		wrapper,
 	});

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { acceptTestResource } from "../mocks/resource.ts";
-import { ok } from "../mocks/fetch.ts";
+import { recordedRequests } from "../mocks/testScope.tsx";
+import { stubTestServer } from "../mocks/waypointServer.ts";
 import {
 	excludeSharedTransaction,
 	getSharingPolicy,
@@ -28,29 +29,26 @@ function policy() {
 }
 
 it("resolves an absent preference to null instead of an error", async () => {
-	const fetcher = vi.fn(
-		async () =>
-			new Response("missing", {
-				status: 404,
-				headers: { "Content-Type": "application/problem+json" },
-			}),
-	);
-	vi.stubGlobal("fetch", fetcher);
+	const server = stubTestServer();
 	await expect(getSharingPolicy("g1")).resolves.toBeNull();
-	expect(fetcher).toHaveBeenCalledOnce();
+	expect(server.fetcher).toHaveBeenCalledOnce();
 });
 
 it("saves the preference with the member's own values", async () => {
-	const fetcher = vi.fn(async () => ok({ policy: policy() }));
-	vi.stubGlobal("fetch", fetcher);
+	const server = stubTestServer();
+	server.setSharingPolicy(policy());
+	// The save bumps the stored version, as the backend does.
 	await expect(
 		setSharingPolicy("g1", {
 			enabled: true,
 			accountIds: ["checking"],
 			startDate: "2026-01-01",
 		}),
-	).resolves.toEqual(policy());
-	const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+	).resolves.toEqual({ ...policy(), enabled: true, version: 2 });
+	const [url, init] = server.fetcher.mock.calls[0] as unknown as [
+		string,
+		RequestInit,
+	];
 	expect(url).toBe("/v1/shared/policies/g1");
 	expect(init.method).toBe("PUT");
 	expect(JSON.parse(String(init.body))).toEqual({
@@ -61,8 +59,8 @@ it("saves the preference with the member's own values", async () => {
 });
 
 it("sends an explicitly chosen end date in saves and previews", async () => {
-	const fetcher = vi.fn(async () => ok({ policy: policy() }));
-	vi.stubGlobal("fetch", fetcher);
+	const server = stubTestServer();
+	server.setSharingPolicy(policy());
 	await setSharingPolicy("g1", {
 		enabled: true,
 		accountIds: ["checking"],
@@ -72,21 +70,21 @@ it("sends an explicitly chosen end date in saves and previews", async () => {
 	expect(
 		JSON.parse(
 			String(
-				(fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body,
+				(server.fetcher.mock.calls[0] as unknown as [string, RequestInit])[1]
+					.body,
 			),
 		),
 	).toMatchObject({
 		endDate: "2026-01-31",
 	});
 
-	const preview = {
-		...policy(),
+	const preview = await previewSharingPolicy("g1", {
+		accountIds: ["checking"],
+		startDate: "2026-01-01",
 		endDate: "2026-01-31",
-		eligibleTransactions: 4,
-		memberCount: 3,
-	};
-	fetcher.mockResolvedValueOnce(ok({ preview }));
-	await previewSharingPolicy("g1", {
+	});
+	expect(preview).toMatchObject({
+		groupId: "g1",
 		accountIds: ["checking"],
 		startDate: "2026-01-01",
 		endDate: "2026-01-31",
@@ -94,7 +92,8 @@ it("sends an explicitly chosen end date in saves and previews", async () => {
 	expect(
 		JSON.parse(
 			String(
-				(fetcher.mock.calls[1] as unknown as [string, RequestInit])[1].body,
+				(server.fetcher.mock.calls[1] as unknown as [string, RequestInit])[1]
+					.body,
 			),
 		),
 	).toEqual({
@@ -105,29 +104,33 @@ it("sends an explicitly chosen end date in saves and previews", async () => {
 });
 
 it("previews unsaved values without persisting", async () => {
-	const preview = {
-		...policy(),
-		eligibleTransactions: 4,
-		memberCount: 3,
-	};
-	const fetcher = vi.fn(async () => ok({ preview }));
-	vi.stubGlobal("fetch", fetcher);
-	await expect(
-		previewSharingPolicy("g1", {
-			accountIds: ["checking"],
-			startDate: "2026-01-01",
-		}),
-	).resolves.toEqual(preview);
-	const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+	const server = stubTestServer();
+	server.setSharingPolicy(policy());
+	const preview = await previewSharingPolicy("g1", {
+		accountIds: ["checking"],
+		startDate: "2026-01-01",
+	});
+	expect(preview).toMatchObject({
+		groupId: "g1",
+		accountIds: ["checking"],
+		startDate: "2026-01-01",
+	});
+	const [url, init] = server.fetcher.mock.calls[0] as unknown as [
+		string,
+		RequestInit,
+	];
 	expect(url).toBe("/v1/shared/policies/g1/preview");
 	expect(init.method).toBe("POST");
 	expect(JSON.parse(String(init.body))).toEqual({
 		accountIds: ["checking"],
 		startDate: "2026-01-01",
 	});
+	// The preview never writes: the stored preference is untouched.
+	await expect(getSharingPolicy("g1")).resolves.toEqual(policy());
 });
 
 it("lists grants and shares, revokes, excludes, and removes", async () => {
+	const server = stubTestServer();
 	const grant = {
 		ownerUserId: "user:abc",
 		transactionId: "p1",
@@ -136,31 +139,27 @@ it("lists grants and shares, revokes, excludes, and removes", async () => {
 		intent: "shared",
 		createdAt: 1,
 	};
-	const calls: Array<{ url: string; method?: string; body?: unknown }> = [];
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (url: unknown, init?: RequestInit) => {
-			calls.push({
-				url: String(url),
-				method: init?.method,
-				body: init?.body ? JSON.parse(String(init.body)) : undefined,
-			});
-			if (String(url) === "/v1/shared/grants" && !init?.method)
-				return ok({ grants: [grant] });
-			if (String(url) === "/v1/shared/grants") return ok({ grant });
-			return ok({ exclusion: grant });
-		}),
-	);
+	server.setSharingGrants([grant]);
 	await expect(listSharingGrants()).resolves.toEqual([grant]);
-	await expect(grantSharedTransaction("p1", "group", "g1")).resolves.toEqual(
-		grant,
-	);
+	await expect(
+		grantSharedTransaction("p1", "group", "g1"),
+	).resolves.toMatchObject({
+		transactionId: "p1",
+		audienceType: "group",
+		audienceId: "g1",
+		intent: "shared",
+	});
 	await revokeSharedTransaction("p1", "group", "g1");
-	await expect(excludeSharedTransaction("p1", "group", "g1")).resolves.toEqual(
-		grant,
-	);
+	await expect(
+		excludeSharedTransaction("p1", "group", "g1"),
+	).resolves.toMatchObject({
+		transactionId: "p1",
+		audienceType: "group",
+		audienceId: "g1",
+		intent: "excluded",
+	});
 	await removeSharedExclusion("p1", "group", "g1");
-	expect(calls.map((call) => call.method ?? "GET")).toEqual([
+	expect(recordedRequests(server.fetcher).map((call) => call.method)).toEqual([
 		"GET",
 		"POST",
 		"DELETE",
@@ -171,8 +170,11 @@ it("lists grants and shares, revokes, excludes, and removes", async () => {
 	// alongside its preserved fields.
 	const uuidPattern =
 		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-	const bodies = calls.slice(1).map((call) => {
-		const body = call.body as Record<string, unknown>;
+	const bodies = server.fetcher.mock.calls.slice(1).map((call) => {
+		const body = JSON.parse(String((call[1] as RequestInit)?.body)) as Record<
+			string,
+			unknown
+		>;
 		expect(body.requestId).toMatch(uuidPattern);
 		const { requestId: _dropped, ...rest } = body;
 		return rest;
@@ -186,32 +188,30 @@ it("lists grants and shares, revokes, excludes, and removes", async () => {
 });
 
 it("reuses one key for one share action and mints fresh keys per action", async () => {
-	const grant = {
-		ownerUserId: "user:abc",
-		transactionId: "p1",
-		audienceType: "group",
-		audienceId: "g1",
-		intent: "shared",
-		createdAt: 1,
-	};
-	const keys: unknown[] = [];
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (_url: unknown, init?: RequestInit) => {
-			keys.push(
-				(JSON.parse(String(init?.body)) as Record<string, unknown>).requestId,
+	const server = stubTestServer();
+	const requestIds = () =>
+		server.fetcher.mock.calls
+			.filter(([, init]) => (init as RequestInit)?.method === "POST")
+			.map(
+				([, init]) =>
+					(
+						JSON.parse(String((init as RequestInit)?.body)) as Record<
+							string,
+							unknown
+						>
+					).requestId,
 			);
-			return ok({ grant });
-		}),
-	);
 	const key = "11111111-2222-4333-8444-555555555555";
 	await grantSharedTransaction("p1", "group", "g1", key);
 	await grantSharedTransaction("p1", "group", "g1", key);
-	expect(keys).toEqual([key, key]);
+	expect(requestIds()).toEqual([key, key]);
+	// A repeated key replays the recorded outcome instead of writing again.
+	await expect(listSharingGrants()).resolves.toHaveLength(1);
 	await grantSharedTransaction("p1", "group", "g1");
-	expect(keys).toHaveLength(3);
-	expect(keys[2]).toMatch(
+	const ids = requestIds();
+	expect(ids).toHaveLength(3);
+	expect(ids[2]).toMatch(
 		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
 	);
-	expect(keys[2]).not.toBe(key);
+	expect(ids[2]).not.toBe(key);
 });

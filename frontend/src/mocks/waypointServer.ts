@@ -6,6 +6,7 @@ import type {
 } from "../api/index.ts";
 import type { AccountBalanceRow } from "../api/generated/model/accountBalanceRow.ts";
 import { isoDate, todayIso } from "../domain/format.ts";
+import { getUserScope } from "../auth/resourceScope.ts";
 import { ok } from "./fetch.ts";
 import { transactionResponse } from "./transactionResponse.ts";
 
@@ -199,6 +200,37 @@ export function stubTestServer(
 		promise: Promise<unknown>;
 		resolve: (value: unknown) => void;
 	}> = [];
+	// Groups, invites, inbox, sharing, and the shared feed: the collaboration
+	// surface the page clients exercise. State starts empty; tests seed it
+	// with the setters below, mirroring setBalanceRows/setStatus.
+	let groupRows: Array<Record<string, unknown>> = [];
+	const groupMembers = new Map<string, Array<Record<string, unknown>>>();
+	const groupInviteRows = new Map<string, Array<Record<string, unknown>>>();
+	const sharingPolicies = new Map<string, Record<string, unknown>>();
+	let sharingGrantRows: Array<Record<string, unknown>> = [];
+	const shareOutcomes = new Map<string, unknown>();
+	let inboxRows: Array<Record<string, unknown>> = [];
+	const sharedFeedPages = new Map<string, Record<string, unknown>>();
+	// Invite codes leave the server once, on create; lists never carry them.
+	const inviteCodes = new Map<string, string>();
+	const scopeOwner = () =>
+		(getUserScope().resource?.id ?? "").replace(/^users\//, "user:");
+	const notFound = (detail: string) =>
+		new Response(JSON.stringify({ status: 404, detail }), {
+			status: 404,
+			headers: { "content-type": "application/problem+json" },
+		});
+	const generatedId = (prefix: string) =>
+		`${prefix}-${(globalThis.crypto.getRandomValues(new Uint32Array(1))[0]! / 4294967296).toString(36).slice(2, 10)}`;
+	const storedInvite = (code: string) => {
+		const inviteId = inviteCodes.get(code);
+		if (!inviteId) return null;
+		for (const [groupId, invites] of groupInviteRows) {
+			const invite = invites.find((row) => row.id === inviteId);
+			if (invite) return { groupId, invite };
+		}
+		return null;
+	};
 	const viaPut = (
 		row: unknown,
 	):
@@ -982,6 +1014,320 @@ export function stubTestServer(
 				) as unknown as typeof current.paymentTerms;
 			}, undefined);
 		}
+		if (route === "/v1/groups" && method === "GET")
+			return ok({ groups: structuredClone(groupRows) });
+		if (route === "/v1/groups" && method === "POST") {
+			const next = {
+				id: generatedId("group"),
+				name: (body as { name?: string }).name ?? "Group",
+				role: "owner",
+				memberCount: 1,
+				createdAt: 1,
+			};
+			groupRows = [...groupRows, next];
+			groupMembers.set(next.id, []);
+			groupInviteRows.set(next.id, []);
+			return ok({ group: structuredClone(next) });
+		}
+		match = (route ?? "").match(/^\/v1\/groups\/([^/]+)$/);
+		if (match) {
+			const id = decodeURIComponent(match[1]!);
+			if (method === "GET") {
+				const group = groupRows.find((row) => row.id === id);
+				if (!group) return notFound("Group not found.");
+				return ok({
+					group: structuredClone(group),
+					members: structuredClone(groupMembers.get(id) ?? []),
+				});
+			}
+			if (method === "PATCH") {
+				groupRows = groupRows.map((row) =>
+					row.id === id ? { ...row, ...(body as object) } : row,
+				);
+				const group = groupRows.find((row) => row.id === id);
+				if (!group) return notFound("Group not found.");
+				return ok({ group: structuredClone(group) });
+			}
+			if (method === "DELETE") {
+				if (!groupRows.some((row) => row.id === id))
+					return notFound("Group not found.");
+				groupRows = groupRows.filter((row) => row.id !== id);
+				groupMembers.delete(id);
+				groupInviteRows.delete(id);
+				sharingPolicies.delete(id);
+				return ok({ deleted: id });
+			}
+		}
+		const leaveMatch = (route ?? "").match(/^\/v1\/groups\/([^/]+)\/leave$/);
+		if (leaveMatch && method === "POST") {
+			const id = decodeURIComponent(leaveMatch[1]!);
+			if (!groupRows.some((row) => row.id === id))
+				return notFound("Group not found.");
+			groupRows = groupRows.filter((row) => row.id !== id);
+			return ok({ left: id });
+		}
+		const invitesMatch = (route ?? "").match(
+			/^\/v1\/groups\/([^/]+)\/invites$/,
+		);
+		if (invitesMatch) {
+			const groupId = decodeURIComponent(invitesMatch[1]!);
+			if (method === "GET")
+				return ok({
+					invites: structuredClone(groupInviteRows.get(groupId) ?? []),
+				});
+			if (method === "POST") {
+				const payload = body as { maxUses?: number; ttlDays?: number };
+				const id = generatedId("invite");
+				const code = generatedId("code");
+				const invite = {
+					id,
+					groupId,
+					expiresAt: 2,
+					maxUses: payload.maxUses ?? 5,
+					usedCount: 0,
+					createdAt: 1,
+				};
+				groupInviteRows.set(groupId, [
+					...(groupInviteRows.get(groupId) ?? []),
+					invite,
+				]);
+				inviteCodes.set(code, id);
+				return ok({ invite: structuredClone(invite), code });
+			}
+		}
+		const revokeMatch = (route ?? "").match(
+			/^\/v1\/groups\/([^/]+)\/invites\/([^/]+)$/,
+		);
+		if (revokeMatch && method === "DELETE") {
+			const groupId = decodeURIComponent(revokeMatch[1]!);
+			const inviteId = decodeURIComponent(revokeMatch[2]!);
+			groupInviteRows.set(
+				groupId,
+				(groupInviteRows.get(groupId) ?? []).filter(
+					(row) => row.id !== inviteId,
+				),
+			);
+			return ok({ revoked: inviteId });
+		}
+		if (route === "/v1/invites/accept" && method === "POST") {
+			const found = storedInvite((body as { code?: string }).code ?? "");
+			if (!found) return notFound("Invite not found.");
+			const group = groupRows.find((row) => row.id === found.groupId);
+			if (!group) return notFound("Group not found.");
+			return ok({ group: structuredClone(group) });
+		}
+		const membersMatch = (route ?? "").match(
+			/^\/v1\/groups\/([^/]+)\/members$/,
+		);
+		if (membersMatch && method === "GET") {
+			const groupId = decodeURIComponent(membersMatch[1]!);
+			return ok({ members: structuredClone(groupMembers.get(groupId) ?? []) });
+		}
+		const memberMatch = (route ?? "").match(
+			/^\/v1\/groups\/([^/]+)\/members\/([^/]+)$/,
+		);
+		if (memberMatch) {
+			const groupId = decodeURIComponent(memberMatch[1]!);
+			const accountId = decodeURIComponent(memberMatch[2]!);
+			const rows = groupMembers.get(groupId) ?? [];
+			if (method === "PATCH") {
+				const next = {
+					accountId,
+					role: (body as { role?: string }).role ?? "member",
+					displayName: accountId,
+					joinedAt: 1,
+				};
+				const at = rows.findIndex((row) => row.accountId === accountId);
+				groupMembers.set(
+					groupId,
+					at >= 0
+						? rows.map((row) => (row.accountId === accountId ? next : row))
+						: [...rows, next],
+				);
+				return ok({ updated: accountId });
+			}
+			if (method === "DELETE") {
+				groupMembers.set(
+					groupId,
+					rows.filter((row) => row.accountId !== accountId),
+				);
+				return ok({ removed: accountId });
+			}
+		}
+		if (route === "/v1/inbox" && method === "GET") {
+			const status = query.get("status") ?? "pending";
+			const showDismissed = query.get("showDismissed") === "1";
+			const visible = inboxRows.filter((item) => {
+				if (!showDismissed && item.dismissed) return false;
+				return status === "all" || item.status === status;
+			});
+			const unreadCount = visible.filter((item) => item.unread).length;
+			if (query.get("countOnly") === "1") return ok({ unreadCount });
+			return ok({ items: structuredClone(visible), unreadCount });
+		}
+		const shareMatch = (route ?? "").match(
+			/^\/v1\/inbox\/shares\/(accept|decline|dismiss|read)$/,
+		);
+		if (shareMatch && method === "POST") {
+			const action = shareMatch[1]!;
+			const payload = body as {
+				owner?: string;
+				transactionId?: string;
+				dismissed?: boolean;
+				read?: boolean;
+			};
+			const item = inboxRows.find(
+				(row) =>
+					row.transactionId === payload.transactionId &&
+					(row.ownerUserId === payload.owner ||
+						`users/${String(row.ownerUserId).replace(/^user:/, "")}` ===
+							payload.owner),
+			) as Record<string, unknown> | undefined;
+			if (!item) return notFound("Share not found.");
+			if (action === "accept")
+				Object.assign(item, {
+					status: "accepted",
+					copyTransactionId: `copy-${payload.transactionId}`,
+				});
+			if (action === "decline") Object.assign(item, { status: "declined" });
+			if (action === "dismiss")
+				Object.assign(item, { dismissed: payload.dismissed ?? true });
+			if (action === "read")
+				Object.assign(item, { unread: !(payload.read ?? true) });
+			return ok({ item: structuredClone(item) });
+		}
+		const policyMatch = (route ?? "").match(
+			/^\/v1\/shared\/policies\/([^/]+)$/,
+		);
+		if (policyMatch) {
+			const groupId = decodeURIComponent(policyMatch[1]!);
+			if (method === "GET") {
+				const policy = sharingPolicies.get(groupId);
+				if (!policy) return notFound("Sharing policy not found.");
+				return ok({ policy: structuredClone(policy) });
+			}
+			if (method === "PUT") {
+				const stored = sharingPolicies.get(groupId);
+				const next = {
+					ownerUserId: scopeOwner(),
+					groupId,
+					updatedAt: 1,
+					...stored,
+					...(body as object),
+					version: ((stored?.version as number | undefined) ?? 0) + 1,
+				};
+				sharingPolicies.set(groupId, next);
+				return ok({ policy: structuredClone(next) });
+			}
+		}
+		const previewMatch = (route ?? "").match(
+			/^\/v1\/shared\/policies\/([^/]+)\/preview$/,
+		);
+		if (previewMatch && method === "POST") {
+			const groupId = decodeURIComponent(previewMatch[1]!);
+			const stored = sharingPolicies.get(groupId) ?? {};
+			const input = body as Record<string, unknown>;
+			return ok({
+				preview: {
+					ownerUserId:
+						(stored.ownerUserId as string | undefined) ?? scopeOwner(),
+					groupId,
+					enabled: (stored.enabled as boolean | undefined) ?? false,
+					accountIds: input.accountIds ?? stored.accountIds ?? [],
+					startDate: input.startDate ?? stored.startDate ?? "",
+					...(input.endDate !== undefined ? { endDate: input.endDate } : {}),
+					version: (stored.version as number | undefined) ?? 1,
+					eligibleTransactions: 0,
+					memberCount: 0,
+				},
+			});
+		}
+		// The audit port returns the recorded outcome when a caller repeats an
+		// idempotency key, so the fake keys these outcomes the same way.
+		const idempotent = (key: string, produce: () => unknown) => {
+			const recorded = shareOutcomes.get(key);
+			if (recorded !== undefined) return ok(structuredClone(recorded));
+			const outcome = produce() as Record<string, unknown>;
+			shareOutcomes.set(key, structuredClone(outcome));
+			return ok(structuredClone(outcome));
+		};
+		if (route === "/v1/shared/grants" && method === "GET")
+			return ok({ grants: structuredClone(sharingGrantRows) });
+		if (route === "/v1/shared/grants" && method === "POST") {
+			const payload = body as Record<string, unknown>;
+			return idempotent(`grants:${String(payload.requestId)}`, () => {
+				const grant = {
+					ownerUserId: scopeOwner(),
+					transactionId: payload.transactionId,
+					audienceType: payload.audienceType,
+					audienceId: payload.audienceId,
+					intent: "shared",
+					createdAt: 1,
+				};
+				sharingGrantRows = [...sharingGrantRows, grant];
+				return { grant };
+			});
+		}
+		if (route === "/v1/shared/grants" && method === "DELETE") {
+			const payload = body as Record<string, unknown>;
+			sharingGrantRows = sharingGrantRows.filter(
+				(row) =>
+					!(
+						row.transactionId === payload.transactionId &&
+						row.audienceType === payload.audienceType &&
+						row.audienceId === payload.audienceId
+					),
+			);
+			return ok({ revoked: payload.transactionId });
+		}
+		if (route === "/v1/shared/exclusions" && method === "POST") {
+			const payload = body as Record<string, unknown>;
+			return idempotent(`exclusions:${String(payload.requestId)}`, () => {
+				const grant = {
+					ownerUserId: scopeOwner(),
+					transactionId: payload.transactionId,
+					audienceType: payload.audienceType,
+					audienceId: payload.audienceId,
+					intent: "excluded",
+					createdAt: 1,
+				};
+				return { exclusion: grant };
+			});
+		}
+		if (route === "/v1/shared/exclusions" && method === "DELETE") {
+			const payload = body as Record<string, unknown>;
+			return ok({ removed: payload.transactionId });
+		}
+		const feedMatch = (route ?? "").match(
+			/^\/v1\/shared\/groups\/([^/]+)\/feed$/,
+		);
+		if (feedMatch && method === "GET") {
+			const groupId = decodeURIComponent(feedMatch[1]!);
+			return ok(
+				structuredClone(
+					sharedFeedPages.get(groupId) ?? {
+						groupId,
+						items: [],
+						totals: {
+							count: 0,
+							totalAmount: 0,
+							varyingCount: 0,
+							pendingCount: 0,
+						},
+						page: { nextCursor: "", hasMore: false },
+					},
+				),
+			);
+		}
+		if (route === "/v1/shared/copies" && method === "POST") {
+			const payload = body as Record<string, unknown>;
+			return idempotent(`copies:${String(payload.requestId)}`, () => ({
+				transaction: {
+					id: payload.transactionId,
+					name: `Shared ${payload.transactionId}`,
+				},
+			}));
+		}
 		throw new Error(`Unexpected test API call: ${method} ${path}`);
 	});
 	vi.stubGlobal("fetch", fetcher);
@@ -1019,6 +1365,44 @@ export function stubTestServer(
 			const fixture = structuredClone(rows);
 			balanceCuts.set(cut, fixture);
 			balanceCuts.set(asOf, fixture);
+		},
+		setGroups: (groups: Array<object>) => {
+			groupRows = structuredClone(groups) as Array<Record<string, unknown>>;
+		},
+		setGroupMembers: (groupId: string, members: Array<object>) => {
+			groupMembers.set(
+				groupId,
+				structuredClone(members) as Array<Record<string, unknown>>,
+			);
+		},
+		setGroupInvites: (groupId: string, invites: Array<object>) => {
+			groupInviteRows.set(
+				groupId,
+				structuredClone(invites) as Array<Record<string, unknown>>,
+			);
+		},
+		setSharingPolicy: (policy: object | null) => {
+			if (policy === null) sharingPolicies.clear();
+			else
+				sharingPolicies.set(
+					(policy as Record<string, unknown>).groupId as string,
+					structuredClone(policy) as Record<string, unknown>,
+				);
+		},
+		setSharingGrants: (grants: Array<object>) => {
+			sharingGrantRows = structuredClone(grants) as Array<
+				Record<string, unknown>
+			>;
+			shareOutcomes.clear();
+		},
+		setInboxItems: (items: Array<object>) => {
+			inboxRows = structuredClone(items) as Array<Record<string, unknown>>;
+		},
+		setSharedFeed: (groupId: string, page: object) => {
+			sharedFeedPages.set(
+				groupId,
+				structuredClone(page) as Record<string, unknown>,
+			);
 		},
 		setSettleCandidates: (transactionId: string, candidates: unknown[]) => {
 			settleCandidates.set(transactionId, candidates);

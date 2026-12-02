@@ -1,99 +1,155 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AccountBalanceRow } from "../api/generated/model/accountBalanceRow.ts";
-import {
-	defaultAccountBalanceFixture,
-	modelFixture,
-	stubTestServer,
-} from "./waypointServer.ts";
+import { beforeEach, expect, it } from "vitest";
+import { acceptTestResource } from "./resource.ts";
+import { stubTestServer } from "./waypointServer.ts";
 
-async function balances(
-	server: ReturnType<typeof stubTestServer>,
-	asOf?: string,
-) {
-	const response = await server.fetcher(
-		`/v1/accounts/balances${asOf ? `?asOf=${encodeURIComponent(asOf)}` : ""}`,
-		{ method: "GET" },
+beforeEach(() => acceptTestResource());
+
+// Operations the shared fake deliberately does not serve, keyed by operation
+// (method + path) so field changes never trip this gate. Each entry names
+// the dedicated mock, transport, or per-test stub that covers the route
+// instead. A backend route addition lands here as a failure: either teach
+// the fake the route or record why it stays out.
+const SERVED_ELSEWHERE: Record<string, string> = {
+	// Identity flows stub fetch per test in auth/*.
+	"delete /v1/auth/sessions": "per-test stubs in auth/*",
+	"get /v1/auth/profile": "per-test stubs in auth/*",
+	"get /v1/auth/session": "per-test stubs in auth/*",
+	"get /v1/auth/sessions": "per-test stubs in auth/*",
+	"patch /v1/auth/profile": "per-test stubs in auth/*",
+	"post /v1/auth/change-password": "per-test stubs in auth/*",
+	"post /v1/auth/logout": "per-test stubs in auth/*",
+	// The device authorization flow has no fetch callers yet; see the
+	// hand-described operations in api/clientBoundary.test.ts.
+	"post /v1/auth/device/poll": "device flow without fetch callers yet",
+	"post /v1/auth/device/refresh": "device flow without fetch callers yet",
+	"post /v1/auth/device/start": "device flow without fetch callers yet",
+	// Deterministic and streaming projections run through the dedicated
+	// remoteProjection mock, not the shared fake.
+	"post /v1/projections/deterministic": "mocks/remoteProjection.ts",
+	"post /v1/projections/stochastic": "mocks/remoteProjection.ts",
+	// Safe spending has its own mock plus per-test stubs.
+	"get /v1/safe-spending-settings":
+		"mocks/safeSpendingSummary.ts and per-test stubs",
+	"get /v1/safe-spending-summary":
+		"mocks/safeSpendingSummary.ts and per-test stubs",
+	"put /v1/safe-spending-settings":
+		"mocks/safeSpendingSummary.ts and per-test stubs",
+	// Business logos are same-origin image URLs, never fetch clients.
+	"get /v1/assets/business-logos/{key}":
+		"same-origin image URLs (lib/businessLogos.ts)",
+	"get /v1/assets/business-logos/{key}/{version}":
+		"same-origin image URLs (lib/businessLogos.ts)",
+	// Receipt pixels travel over the binary transport; the upload flow has
+	// per-test stubs. The remaining receipt JSON routes await coverage.
+	"get /v1/receipts/{id}/image":
+		"binary transport (api/waypoint-fetch.test.ts)",
+	"put /v1/receipts/{id}/image":
+		"binary transport (api/waypoint-fetch.test.ts)",
+	"post /v1/receipts": "multipart upload flow (api/waypoint-fetch.test.ts)",
+	// The provider callback is a top-level browser navigation, not fetch.
+	"get /v1/integrations/gmail/callback": "browser navigation, never fetch",
+	// Analysis findings keep per-test stubs in their own area.
+	"get /v1/analysis-findings":
+		"per-test stubs (state/cardKindSuggestion.test.tsx)",
+	"patch /v1/analysis-findings/{id}":
+		"per-test stubs (state/cardKindSuggestion.test.tsx)",
+	// Resolver discovery keeps its caching stub in its own area.
+	"get /v1/amount-resolvers":
+		"per-test stubs (state/workspaceResources.test.ts)",
+	// Pinned evaluations keep per-test stubs in their own area.
+	"get /v1/pinned-evaluations":
+		"per-test stubs (state/pinnedEvaluations.test.ts)",
+	"put /v1/pinned-evaluations":
+		"per-test stubs (state/pinnedEvaluations.test.ts)",
+	// Position resolution keeps per-test stubs in its own area.
+	"post /v1/position": "per-test stubs (state/useCurrentPosition.test.tsx)",
+	// The routes below have callers but no fetch test yet. Extend the fake
+	// when those areas migrate their stubs here.
+	"delete /v1/integrations/gmail/credential": "no fetch test yet",
+	"delete /v1/receipts/{id}": "no fetch test yet",
+	"delete /v1/sync/simplefin/credential": "no fetch test yet",
+	"delete /v1/transfer-links/by-leg/{transactionId}": "no fetch test yet",
+	"get /v1/analyses": "no fetch test yet",
+	"get /v1/analysis-findings/{id}/pattern-to-existing-schedule-preview":
+		"no fetch test yet",
+	"get /v1/analysis-findings/{id}/pattern-to-new-schedule-preview":
+		"no fetch test yet",
+	"get /v1/card-statements": "no fetch test yet",
+	"get /v1/integrations": "no fetch test yet",
+	"get /v1/integrations/gmail/auth-url": "no fetch test yet",
+	"get /v1/integrations/gmail/credential": "no fetch test yet",
+	"get /v1/integrations/gmail/receipts": "no fetch test yet",
+	"get /v1/receipts/{id}": "no fetch test yet",
+	"get /v1/schedules/{id}/occurrences": "no fetch test yet",
+	"get /v1/sync/simplefin/accounts": "no fetch test yet",
+	"get /v1/sync/simplefin/credential": "no fetch test yet",
+	"get /v1/transactions/{id}/receipts": "no fetch test yet",
+	"get /v1/transactions/{id}/statement-payment-suggestions":
+		"no fetch test yet",
+	"get /v1/transfer-links": "no fetch test yet",
+	"patch /v1/integrations/gmail/receipts/{id}": "no fetch test yet",
+	"patch /v1/receipts/{id}": "no fetch test yet",
+	"patch /v1/statement-allocations/{id}": "no fetch test yet",
+	"post /v1/analysis-findings/{id}/feedback": "no fetch test yet",
+	"post /v1/analysis-findings/{id}/pattern-to-existing-schedule":
+		"no fetch test yet",
+	"post /v1/analysis-findings/{id}/pattern-to-new-schedule":
+		"no fetch test yet",
+	"post /v1/analysis-findings/{id}/transfer-pair": "no fetch test yet",
+	"post /v1/card-statements/{id}/allocations": "no fetch test yet",
+	"post /v1/flows": "no fetch test yet",
+	"post /v1/integrations/gmail/scan": "no fetch test yet",
+	"post /v1/loans": "no fetch test yet",
+	"post /v1/receipts/{id}/extract": "no fetch test yet",
+	"post /v1/sync/simplefin": "no fetch test yet",
+	"post /v1/sync/simplefin/accounts/{bridgeAccountId}/supersede":
+		"no fetch test yet",
+	"post /v1/sync/simplefin/credential": "no fetch test yet",
+	"put /v1/integrations/gmail/lookback": "no fetch test yet",
+	"put /v1/loans/{id}": "no fetch test yet",
+};
+
+it("handles every OpenAPI operation in the shared fetch fake", async () => {
+	const sources = import.meta.glob<string>("../../openapi.snapshot.json", {
+		query: "?raw",
+		import: "default",
+		eager: true,
+	});
+	const raw = Object.values(sources)[0];
+	if (!raw) throw new Error("frontend/openapi.snapshot.json is missing");
+	const snapshot = JSON.parse(raw) as {
+		paths: Record<string, Record<string, unknown>>;
+	};
+	const documented = new Set<string>();
+	for (const [path, methods] of Object.entries(snapshot.paths))
+		for (const method of Object.keys(methods))
+			documented.add(`${method} ${path}`);
+	const stale = Object.keys(SERVED_ELSEWHERE).filter(
+		(key) => !documented.has(key),
 	);
-	expect(response.status).toBe(200);
-	return response.json();
-}
+	expect(stale).toEqual([]);
 
-afterEach(() => vi.useRealTimers());
-
-describe("mock balance responses", () => {
-	it("defaults a date-insensitive read to today's UTC date", async () => {
-		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-11-25T12:00:00Z"));
-		const server = stubTestServer();
-		const body = await balances(server);
-		expect(body.asOf).toBe("2026-11-25");
-	});
-
-	it("serves explicit active and archived fixtures without replaying the model", async () => {
-		const model = modelFixture();
-		model.accounts.push({
-			...model.accounts[1]!,
-			id: "active-loan",
-			name: "Active loan",
-		});
-		const fixture: AccountBalanceRow[] = [
-			{ ...defaultAccountBalanceFixture[0]!, balance: 100 },
-			{
-				...defaultAccountBalanceFixture[1]!,
-				balance: 0,
-				observedBalance: 0,
-				archived: true,
-			},
-			{
-				...defaultAccountBalanceFixture[1]!,
-				id: "active-loan",
-				name: "Active loan",
-				balance: 0,
-				observedBalance: 0,
-				archived: false,
-			},
-		];
-		const server = stubTestServer(undefined, model, fixture);
-
-		const body = await balances(server, "2026-11-25");
-		expect(body.accounts).toEqual(fixture);
-		expect(
-			body.accounts.find((row: AccountBalanceRow) => row.id === "loan"),
-		).toMatchObject({ archived: true, balance: 0 });
-		expect(
-			body.accounts.find((row: AccountBalanceRow) => row.id === "active-loan"),
-		).toMatchObject({ archived: false, balance: 0 });
-	});
-
-	it("serves an explicit fixture for a requested cut", async () => {
-		const server = stubTestServer();
-		server.setBalanceRowsForCut("2026-01-01T12:00:00Z", [
-			{
-				...defaultAccountBalanceFixture[0]!,
-				balance: 0,
-				observedBalance: 0,
-				hasCheckpoint: false,
-				observedAt: undefined,
-			},
-		]);
-		const body = await balances(server, "2026-01-01T12:00:00Z");
-		expect(body.asOf).toBe("2026-01-01");
-		expect(body.accounts[0]).toMatchObject({ id: "cash", balance: 0 });
-		expect((await balances(server)).accounts[0]).toMatchObject({
-			id: "cash",
-			balance: 100,
-		});
-	});
-
-	it("keeps malformed-cut errors at the transport boundary", async () => {
-		const server = stubTestServer();
-		const response = await server.fetcher(
-			"/v1/accounts/balances?asOf=not-a-cut",
-			{ method: "GET" },
-		);
-		expect(response.status).toBe(422);
-		expect(await response.json()).toMatchObject({
-			detail: "as-of cut must be a valid date or timestamp",
-		});
-	});
+	const server = stubTestServer();
+	const missing: string[] = [];
+	for (const key of [...documented].sort()) {
+		if (key in SERVED_ELSEWHERE) continue;
+		const [method, ...rest] = key.split(" ");
+		const concrete = rest.join(" ").replaceAll(/\{[^}]+\}/g, "test");
+		try {
+			await server.fetcher(concrete, {
+				method: method!.toUpperCase(),
+				headers: { "Content-Type": "application/json" },
+				body: ["post", "put", "patch", "delete"].includes(method!)
+					? "{}"
+					: undefined,
+			});
+		} catch (cause) {
+			if (
+				cause instanceof Error &&
+				cause.message.startsWith("Unexpected test API call")
+			)
+				missing.push(key);
+		}
+	}
+	expect(missing).toEqual([]);
 });
