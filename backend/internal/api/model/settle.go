@@ -25,9 +25,11 @@ type settleCandidatesOutput struct {
 	} `json:"body"`
 }
 
-// listSettleCandidates answers "which posted charges could this vanished hold
+// listSettleCandidates answers "which posted charges could this hold
 // have become". The matcher runs on the server so the browser never keeps a
-// second copy of the settlement policy.
+// second copy of the settlement policy. Vanished holds and pending holds in
+// profiles that never auto-convert receive ranked candidates; pending holds
+// that convert on their own receive an empty list.
 func (s *handler) listSettleCandidates(_ context.Context, input *struct {
 	ID string `path:"id"`
 }) (*settleCandidatesOutput, error) {
@@ -45,8 +47,9 @@ func (s *handler) listSettleCandidates(_ context.Context, input *struct {
 	if hold == nil {
 		return nil, huma.Error404NotFound("transaction not found")
 	}
-	if !hold.Transaction.Void || hold.Transaction.Pending {
-		return nil, huma.Error400BadRequest("transaction is not a vanished hold")
+	pendingHold := hold.Transaction.Pending && !hold.Transaction.Void
+	if !simplefin.SettleHoldEligible(hold.Transaction) && !pendingHold {
+		return nil, huma.Error400BadRequest("transaction is not a vanished or pending hold")
 	}
 	model, err := s.store.LoadModel()
 	if err != nil {

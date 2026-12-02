@@ -620,12 +620,15 @@ export function TransactionDetail({
 		currentTransactionId: savedTransaction.id,
 		selectedDate: edit.draft.claimOccurrenceDate || null,
 	});
+	// Vanished holds resolve by hand, as do pending holds in profiles that
+	// never auto-convert. The server answers an empty list for pending holds
+	// that convert on their own, so the picker stays hidden for those.
 	const settleCandidates = useSettleCandidates(
 		savedTransaction.id,
-		transaction.void && !savedTransaction.pending,
+		transaction.void || savedTransaction.pending === true,
 		modelRevision,
 	);
-	const voidCandidates =
+	const settleCandidateRows =
 		settleCandidates.data?.candidates ?? EMPTY_SETTLE_CANDIDATES;
 	const showShortfall = transaction.shortfall > 0.01;
 	// TERMS reserves "Excluded from account" for an owner-disabled settled
@@ -716,12 +719,12 @@ export function TransactionDetail({
 		if (ok) onClose();
 		else setEndScheduleError("The schedule could not be ended.");
 	};
-	// A void hold's suggestion merges it into the posted charge. The posted
+	// A hold's suggestion merges it into the posted charge. The posted
 	// charge keeps its amount and date; an occurrence recorded on the hold
 	// moves to it when the charge records none.
 	const mergeVoidHold = async (candidateId: string): Promise<boolean> => {
 		if (deleting || readOnly) return false;
-		const candidate = voidCandidates.find(
+		const candidate = settleCandidateRows.find(
 			(row) => row.transactionId === candidateId,
 		);
 		if (!candidate) return false;
@@ -788,7 +791,7 @@ export function TransactionDetail({
 						findings: findingsQuery.data?.findings ?? [],
 						transactionId: savedTransaction.id,
 						voidRow: savedTransaction,
-						candidates: voidCandidates,
+						candidates: settleCandidateRows,
 						statementMatches: statementSuggestion ? [statementSuggestion] : [],
 					})
 				: [],
@@ -796,7 +799,7 @@ export function TransactionDetail({
 			once,
 			findingsQuery.data?.findings,
 			savedTransaction,
-			voidCandidates,
+			settleCandidateRows,
 			statementSuggestion,
 		],
 	);
@@ -1396,7 +1399,11 @@ export function TransactionDetail({
 								names={insightNames}
 								readOnly={insightReadOnly}
 								onDone={() => setInsightsOpen(false)}
-								onMergeVoid={savedTransaction.void ? mergeVoidHold : undefined}
+								onMergeVoid={
+									savedTransaction.void || savedTransaction.pending
+										? mergeVoidHold
+										: undefined
+								}
 								onApplyStatement={statementReview.apply}
 								onChooseStatement={statementReview.choose}
 								onDismissStatement={statementReview.dismiss}

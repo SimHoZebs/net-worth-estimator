@@ -125,3 +125,91 @@ func TestSettleCandidatesEndpoint(t *testing.T) {
 		t.Fatalf("missing status = %d, want 404", missing.Code)
 	}
 }
+
+func TestSettleCandidatesPendingManualHold(t *testing.T) {
+	database := openAPIStore(t)
+	handler := New(database, Config{})
+
+	seeded, err := database.CreateAccount(types.Account{Name: "Card", Kind: "debt", Enabled: true})
+	if err != nil {
+		t.Fatalf("seed account: %v", err)
+	}
+	accountID := seeded.ID
+
+	seed := func(name, amount string, txTime, posted int64, keys ...store.BankKey) string {
+		t.Helper()
+		transaction := types.Transaction{
+			Name:            name,
+			Source:          store.SourceBankSync,
+			SourceAccountID: ptr(accountID),
+			Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": amount}, Inputs: map[string]types.AmountInputBinding{}},
+			PostedTime:      posted,
+			TransactionTime: txTime,
+			Enabled:         posted != 0,
+			Pending:         posted == 0,
+		}
+		if _, err := database.ApplySync(nil, []store.BankDirective{{
+			Upsert: &store.BankUpsert{Transaction: transaction, Keys: keys},
+		}}); err != nil {
+			t.Fatalf("seed %s: %v", name, err)
+		}
+		model, err := database.LoadModel()
+		if err != nil {
+			t.Fatalf("load model: %v", err)
+		}
+		for _, row := range model.Transactions {
+			if row.Name == name {
+				return row.ID
+			}
+		}
+		t.Fatalf("%s missing in %+v", name, model.Transactions)
+		return ""
+	}
+
+	holdTime := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC).Unix()
+	postedTime := time.Date(2026, 11, 1, 14, 36, 0, 0, time.UTC).Unix()
+	// MARRIOTT maps to the lodging profile: one-to-many capture, so it never
+	// auto-converts and the owner resolves the pending hold by hand.
+	manualHoldID := seed("MARRIOTT HOTEL", "120.00", holdTime, 0, store.BankKey{Provider: store.ProviderSimpleFIN, AccountID: "bridge-card", TransactionID: "marriott-auth"})
+	seed("MARRIOTT HOTEL", "135.00", postedTime, postedTime, store.BankKey{Provider: store.ProviderSimpleFIN, AccountID: "bridge-card", TransactionID: "marriott-post"})
+	// LYFT maps to the tipped profile, which auto-converts on its own.
+	autoHoldID := seed("LYFT *TEMP AUTH HOLD", "74.94", holdTime, 0, store.BankKey{Provider: store.ProviderSimpleFIN, AccountID: "bridge-card", TransactionID: "lyft-auth"})
+	seed("LYFT *STANDARD 10-30", "81.22", postedTime, postedTime, store.BankKey{Provider: store.ProviderSimpleFIN, AccountID: "bridge-card", TransactionID: "lyft-post"})
+
+	response := doRowRequest(t, handler, http.MethodGet, "/v1/transactions/"+manualHoldID+"/settle-candidates", "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("manual pending status = %d, body %s", response.Code, response.Body.String())
+	}
+	var payload struct {
+		TransactionID string `json:"transactionId"`
+		Candidates    []struct {
+			TransactionID string `json:"transactionId"`
+			Name          string `json:"name"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode candidates: %v", err)
+	}
+	if payload.TransactionID != manualHoldID || len(payload.Candidates) != 1 {
+		t.Fatalf("candidates = %+v, want one for %s", payload, manualHoldID)
+	}
+	if payload.Candidates[0].Name != "MARRIOTT HOTEL" {
+		t.Fatalf("candidate = %+v, want the posted Marriott charge", payload.Candidates[0])
+	}
+
+	auto := doRowRequest(t, handler, http.MethodGet, "/v1/transactions/"+autoHoldID+"/settle-candidates", "")
+	if auto.Code != http.StatusOK {
+		t.Fatalf("auto pending status = %d, body %s", auto.Code, auto.Body.String())
+	}
+	var autoPayload struct {
+		Candidates []struct {
+			TransactionID string `json:"transactionId"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal(auto.Body.Bytes(), &autoPayload); err != nil {
+		t.Fatalf("decode auto candidates: %v", err)
+	}
+	if len(autoPayload.Candidates) != 0 {
+		t.Fatalf("auto candidates = %+v, want none", autoPayload.Candidates)
+	}
+}

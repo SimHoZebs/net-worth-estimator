@@ -31,9 +31,14 @@ the uniqueness guard or the owner picks the right one. The pair must be unique.
 | Zero-amount authorization, direction mismatch, or uncovered account | Never joins; no conversion |
 
 The transaction detail asks the backend for candidates. The browser keeps no
-matching rule. The closest candidate is preselected, and the picker keeps
-`No link — just remove` available. Removing the hold record leaves the posted
-charge unchanged.
+matching rule. Vanished holds receive candidates, and so do live pending
+holds in profiles that never auto-convert, using the same merchant-profile
+matcher. Pending holds in auto-converting profiles receive an empty list:
+they convert on their own and need no picker. The closest candidate is
+preselected. Merging moves a lone hold claim to the posted charge when the
+charge records none; when both sides claim different occurrences the merge
+stays disabled until the owner releases one claim. Removing the hold record
+leaves the posted charge unchanged.
 
 ### Pending claims on holds
 

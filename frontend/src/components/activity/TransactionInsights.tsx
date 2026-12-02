@@ -92,11 +92,11 @@ export function voidMergeConflict(
 ): boolean {
 	return Boolean(
 		voidRow.claimScheduleId &&
-			voidRow.claimOccurrenceDate &&
-			candidate?.claimScheduleId &&
-			candidate?.claimOccurrenceDate &&
-			(candidate.claimScheduleId !== voidRow.claimScheduleId ||
-				candidate.claimOccurrenceDate !== voidRow.claimOccurrenceDate),
+		voidRow.claimOccurrenceDate &&
+		candidate?.claimScheduleId &&
+		candidate?.claimOccurrenceDate &&
+		(candidate.claimScheduleId !== voidRow.claimScheduleId ||
+			candidate.claimOccurrenceDate !== voidRow.claimOccurrenceDate),
 	);
 }
 
@@ -137,7 +137,7 @@ export function buildInsightSuggestions({
 }: {
 	findings: AnalysisFinding[];
 	transactionId: string;
-	/** Settling a void hold is an action too, not just a badge. */
+	/** Settling a hold is an action too, not just a badge. */
 	voidRow?: Transaction;
 	/** Server-ranked posted charges for this hold. */
 	candidates?: SettleCandidateRow[];
@@ -148,7 +148,13 @@ export function buildInsightSuggestions({
 	for (const match of statementMatches) {
 		suggestions.push({ kind: "statement", match, priority: 0 });
 	}
-	if (voidRow?.id === transactionId && voidRow.void && candidates?.length) {
+	// Settling a hold is an action too, not just a badge: vanished holds and
+	// pending holds in profiles that never auto-convert resolve by hand.
+	if (
+		voidRow?.id === transactionId &&
+		(voidRow.void || voidRow.pending) &&
+		candidates?.length
+	) {
 		suggestions.push({
 			kind: "void",
 			voidRow,
@@ -211,7 +217,7 @@ function suggestionEvidence(suggestion: InsightSuggestion): string {
 	if (suggestion.kind === "statement") return suggestion.match.evidence ?? "";
 	if (suggestion.kind === "void") {
 		const first = suggestion.candidates[0];
-		if (!first) return "A posted charge matches this vanished hold.";
+		if (!first) return "A posted charge matches this hold.";
 		if (suggestion.candidates.length === 1)
 			return `${first.name} for ${money(first.amount)} on ${dateLabel(first.date, true)} matches this hold.`;
 		return `${suggestion.candidates.length} posted charges match this hold. Pick the one it posted as.`;
@@ -440,6 +446,7 @@ export function TransactionInsightsPanel({
 	const busy = review.isPending || dismiss.isPending || voidSaving;
 	const isBnpl = shown.kind === "bnpl";
 	const isVoid = shown.kind === "void";
+	const holdPending = shown.kind === "void" && shown.voidRow.pending === true;
 	const Icon = isVoid ? Link2 : isBnpl ? Wallet : Repeat;
 	const doneCount = handled.filter((key) =>
 		suggestions.some((item) => suggestionKey(item) === key),
@@ -450,7 +457,7 @@ export function TransactionInsightsPanel({
 	const total = Math.max(doneCount + open.length, 1);
 	const shownPosition = Math.min(position, total);
 	const kicker = isVoid
-		? `Vanished hold · ${shownPosition} of ${total}`
+		? `${holdPending ? "Pending hold" : "Vanished hold"} · ${shownPosition} of ${total}`
 		: isBnpl
 			? `Payment plan · ${shownPosition} of ${total}`
 			: `Repeating payment · ${shownPosition} of ${total}`;
@@ -661,8 +668,10 @@ export function TransactionInsightsPanel({
 							</p>
 						)}
 					<p className="m-0 text-xs leading-relaxed text-muted-foreground">
-						The posted charge keeps its amount and date. This clears the
-						vanished hold record.
+						The posted charge keeps its amount and date.{" "}
+						{shown.voidRow.pending
+							? "This removes the hold record."
+							: "This clears the vanished hold record."}
 					</p>
 				</div>
 			) : phase === "question" && isBnpl ? (

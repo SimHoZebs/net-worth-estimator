@@ -180,6 +180,35 @@ func TestSettleCandidateUsesPostedInstantButDisplaysOccurredDate(t *testing.T) {
 	}
 }
 
+func TestSettleCandidatesServesManualPendingHolds(t *testing.T) {
+	// MARRIOTT maps to the lodging profile: one-to-many capture, so it never
+	// auto-converts and the owner resolves pending holds by hand. LYFT maps
+	// to the tipped profile, which auto-converts on its own.
+	manualHold := reconcileBankRow("hold", "MARRIOTT HOTEL", "prime_card", "120.00", true, false, pendingKey("prime_card", "auth"))
+	manualPosted := reconcileBankRow("posted", "MARRIOTT HOTEL", "prime_card", "135.00", false, false, pendingKey("prime_card", "post"))
+	autoHold := reconcileBankRow("auto-hold", "LYFT *TEMP AUTH HOLD", "prime_card", "74.94", true, false, pendingKey("prime_card", "auto-auth"))
+	autoPosted := reconcileBankRow("auto-posted", "LYFT *STANDARD 10-30", "prime_card", "81.22", false, false, pendingKey("prime_card", "auto-post"))
+
+	t.Run("pending hold in a manual profile", func(t *testing.T) {
+		candidates := SettleCandidates(manualHold, []store.BankRow{manualHold, manualPosted, autoPosted})
+		if len(candidates) != 1 || candidates[0].Transaction.ID != "posted" {
+			t.Fatalf("candidates = %+v, want the posted Marriott charge", candidates)
+		}
+	})
+
+	t.Run("pending hold in an auto-converting profile", func(t *testing.T) {
+		if candidates := SettleCandidates(autoHold, []store.BankRow{autoHold, autoPosted}); len(candidates) != 0 {
+			t.Fatalf("candidates = %+v, want none", candidates)
+		}
+	})
+
+	t.Run("settled row is not a hold", func(t *testing.T) {
+		if candidates := SettleCandidates(manualPosted, []store.BankRow{manualHold, manualPosted}); len(candidates) != 0 {
+			t.Fatalf("candidates = %+v, want none", candidates)
+		}
+	})
+}
+
 func TestFloorProfileAcceptsAuthAsFloor(t *testing.T) {
 	// A tiny fuel authorization posts at a much larger amount and still
 	// settles the hold in place. A posted amount below the auth's tolerance
