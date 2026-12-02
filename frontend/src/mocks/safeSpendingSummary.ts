@@ -2,7 +2,7 @@ import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSumm
 
 // Generated from backend/internal/safespending/testdata/characterization/novemberForecastFixture.json cut "close-day" (2026-11-17) by
 // frontend/scripts/generate-safe-spending-fixture.mjs. Do not hand-edit the
-// defaults: safeSpendingSummary.test.ts pins them to the golden cut.
+// defaults: scripts/safe-spending-fixture.test.mjs pins them to the golden cut.
 export function summaryFixture(
 	overrides: Partial<SafeSpendingSummary> = {},
 ): SafeSpendingSummary {

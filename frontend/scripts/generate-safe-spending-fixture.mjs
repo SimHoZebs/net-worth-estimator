@@ -3,7 +3,7 @@
 // November characterization golden so fixture values trace to production
 // output instead of hand-picked numbers. Re-run after intentional golden
 // changes: `node frontend/scripts/generate-safe-spending-fixture.mjs` from
-// the repository root. The trace test next to the mock fails on drift.
+// the repository root. scripts/safe-spending-fixture.test.mjs fails on drift.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,7 +47,7 @@ export function renderSafeSpendingSummaryMock(cut) {
 
 // Generated from ${GOLDEN_PATH} cut "${cut.name}" (${cut.date}) by
 // frontend/scripts/generate-safe-spending-fixture.mjs. Do not hand-edit the
-// defaults: safeSpendingSummary.test.ts pins them to the golden cut.
+// defaults: scripts/safe-spending-fixture.test.mjs pins them to the golden cut.
 export function summaryFixture(
 	overrides: Partial<SafeSpendingSummary> = {},
 ): SafeSpendingSummary {
