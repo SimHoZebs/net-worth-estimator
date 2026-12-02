@@ -1,4 +1,5 @@
 import type {
+	ExclusionOutput as GeneratedExclusionOutput,
 	PolicyInput as GeneratedPolicyInput,
 	SharingGrant as GeneratedSharingGrant,
 	SharingPolicy as GeneratedSharingPolicy,
@@ -36,6 +37,10 @@ interface PreviewResponse {
 
 interface GrantsResponse {
 	data: { grants: SharingGrant[] };
+}
+
+interface ExclusionResponse {
+	data: GeneratedExclusionOutput;
 }
 
 interface GrantResponse {
@@ -172,17 +177,20 @@ export async function excludeSharedTransaction(
 	audienceId: string,
 	requestId: string = mintShareRequestId(),
 ): Promise<SharingGrant> {
-	const response = await waypointFetch<GrantResponse>("/v1/shared/exclusions", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({
-			transactionId,
-			audienceType,
-			audienceId,
-			requestId,
-		}),
-	});
-	return response.data.grant;
+	const response = await waypointFetch<ExclusionResponse>(
+		"/v1/shared/exclusions",
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				transactionId,
+				audienceType,
+				audienceId,
+				requestId,
+			}),
+		},
+	);
+	return response.data.exclusion;
 }
 
 export async function removeSharedExclusion(

@@ -156,7 +156,9 @@ it("lists grants and shares, revokes, excludes, and removes", async () => {
 		grant,
 	);
 	await revokeSharedTransaction("p1", "group", "g1");
-	await excludeSharedTransaction("p1", "group", "g1");
+	await expect(excludeSharedTransaction("p1", "group", "g1")).resolves.toEqual(
+		grant,
+	);
 	await removeSharedExclusion("p1", "group", "g1");
 	expect(calls.map((call) => call.method ?? "GET")).toEqual([
 		"GET",
