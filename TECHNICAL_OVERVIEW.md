@@ -332,20 +332,11 @@ lives in `transaction_sync_keys`, separate from local transaction IDs (see
 
 ### Result durability
 
-The canonical projection state, assembled deterministic payload, projected
-events, Monte Carlo statistics, and evaluation outputs persist in
-`projection_states`, `projection_results`, `projection_events`,
-`monte_carlo_statistics`, and `evaluation_outputs` (see
-`backend/internal/types/projection_unified.go` and
-`backend/internal/store/adapters/sqlite/schema.go`). Any authoritative write
-sets a coarse dirty flag and bumps the revision; the next canonical request
-recomputes the full window and publishes the result atomically. There are no
-yearly slices or suffix rebuilds. Canonical edits are durable only when the
-SQLite file is durable. A container or service without persistent storage for
-its database loses canonical edits on replacement. The `Projection-Source`
-header stays `computed` or `shared`; it does not carry a stored marker. See
-[unified projection](docs/unified-projection.md) for revision validity and
-canonical bypass rules.
+The canonical projection state, assembled payload, projected events,
+statistics, and evaluation outputs persist per user in the projection
+tables. See [unified projection](docs/unified-projection.md) for the
+persistence contract: canonical identity, read and refresh rules, dirty
+rules, and what-if isolation.
 
 ### Social operations
 
@@ -384,19 +375,10 @@ ordering at the store boundary.
 
 ## 4. Result Identity
 
-The assembled deterministic result and projected events persist keyed by
-state and revision. Statistics are keyed by state, account, and date;
-evaluation outputs are keyed by state, kind, and instance and carry the built
-revision as metadata. Stored results are served when
-the stored state is clean, the published revision matches, and the request's
-run count, frozen seed, and evaluation tables match the built state. Every
-cache-miss canonical build computes the full window and publishes the result
-atomically; non-canonical inputs bypass stored rows and compute directly.
-There are no yearly slices, suffix rebuilds, or prefix adoption. Repeat
-identical inputs produce identical outputs because the kernels are
-deterministic for a fixed seed. The `Projection-Source` header stays
-`computed` or `shared` and does not carry a stored marker. See
-[unified projection](docs/unified-projection.md).
+Stored results are served only from a clean state whose published revision
+matches; anything else recomputes the full window or computes directly. See
+[unified projection](docs/unified-projection.md) for canonical identity, read
+and refresh rules, dirty rules, and what-if isolation.
 
 Consequences:
 
