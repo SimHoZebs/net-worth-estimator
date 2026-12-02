@@ -14,10 +14,7 @@ import {
 	CardContent,
 	CardHeader,
 } from "@/components/ui/card.tsx";
-import {
-	Alert as ShadcnAlert,
-	AlertDescription as ShadcnAlertDescription,
-} from "@/components/ui/alert.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { NetWorthSummary } from "./chart/NetWorthSummary.tsx";
 import { ProjectionUpdating } from "./ProjectionUpdating.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -123,14 +120,16 @@ export function ProjectionChart({
 		// Only data slots skeletonize, and only while data is absent.
 		if (!pending && accounts !== null)
 			return status === "error" ? (
-				<ShadcnAlert variant="destructive" className="mb-4">
-					<ShadcnAlertDescription>
-						<span>Could not calculate forecast. {baseError}</span>{" "}
-						<Button variant="link" onClick={retryProjection}>
-							Retry forecast
-						</Button>
-					</ShadcnAlertDescription>
-				</ShadcnAlert>
+				<RetryAlert
+					className="mb-4"
+					message={
+						<>
+							Could not calculate forecast. {baseError}
+						</>
+					}
+					retryLabel="Retry forecast"
+					onRetry={retryProjection}
+				/>
 			) : null;
 		return (
 			<Card
@@ -172,14 +171,16 @@ export function ProjectionChart({
 	return (
 		<>
 			{status === "error" && (
-				<ShadcnAlert variant="destructive" className="mb-4">
-					<ShadcnAlertDescription>
-						<span>Could not calculate forecast. {baseError}</span>{" "}
-						<Button variant="link" onClick={retryProjection}>
-							Retry forecast
-						</Button>
-					</ShadcnAlertDescription>
-				</ShadcnAlert>
+				<RetryAlert
+					className="mb-4"
+					message={
+						<>
+							Could not calculate forecast. {baseError}
+						</>
+					}
+					retryLabel="Retry forecast"
+					onRetry={retryProjection}
+				/>
 			)}
 			{pending && (
 				<p className="sr-only" role="status">
