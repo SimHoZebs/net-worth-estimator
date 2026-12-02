@@ -135,10 +135,12 @@ type ProjectionStore interface {
 	ReadDeterministicProjection(stateID string, revision int64) (*ProjectionPayload, []ProjectionEvent, bool, error)
 	// ListMonteCarloStatistics returns statistics stored for one state.
 	ListMonteCarloStatistics(stateID string) ([]types.MonteCarloStatistic, error)
-	// SaveStochasticProjection replaces statistics, evaluation outputs, and the
-	// completion fingerprint in one revision-guarded transaction. It reports
-	// false when the model revision, dirty marker, or frozen range settings no
-	// longer match, leaving the previously published range untouched.
+	// SaveStochasticProjection replaces one published range in one
+	// revision-guarded transaction. The stored trial count, seed, and
+	// evaluation fingerprint record the last published build: a request with
+	// different parameters rebuilds and replaces them. It reports false when
+	// a concurrent write moved the revision or dirtied the state, leaving the
+	// previously published range untouched.
 	SaveStochasticProjection(write StochasticProjectionWrite) (bool, error)
 	// ReadStochasticProjection reads state, statistics, evaluation outputs, and
 	// projected dates from one snapshot. It serves only a clean, published

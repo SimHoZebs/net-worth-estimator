@@ -16,19 +16,17 @@ type DeterministicProjectionWrite struct {
 }
 
 // StochasticProjectionWrite replaces one published range atomically. The
-// revision and dirty guard rejects stale builds. AllowSettingsSync permits the
-// first range to replace an unset default count; PreviousTrialCount fences that
-// synchronization against a concurrent first publication.
+// revision and dirty guard rejects stale builds. The stored trial count,
+// seed, and evaluation fingerprint record the last published build; a
+// request with different parameters rebuilds and replaces them.
 type StochasticProjectionWrite struct {
-	StateID            string
-	Revision           int64
-	TrialCount         int
-	Seed               *int64
-	EvaluationsJSON    string
-	PreviousTrialCount int
-	AllowSettingsSync  bool
-	Statistics         []types.MonteCarloStatistic
-	Outputs            []types.EvaluationOutput
+	StateID         string
+	Revision        int64
+	TrialCount      int
+	Seed            *int64
+	EvaluationsJSON string
+	Statistics      []types.MonteCarloStatistic
+	Outputs         []types.EvaluationOutput
 }
 
 // StochasticProjectionRead is a consistent snapshot of one published range.

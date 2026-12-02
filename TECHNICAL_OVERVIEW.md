@@ -206,7 +206,7 @@ The response is `text/event-stream` with `Cache-Control: no-store`. It writes `r
 
 A `partial` result is a cumulative snapshot. A slow attached stream may skip intermediate snapshots because the next one supersedes them. A stream may end with an `error` event when the run fails; a successful run ends with one `result` event.
 
-Canonical seeded requests assemble from stored statistics when the state is clean and the run count, frozen seed, and evaluation tables match. A miss builds once per user: trials run with the frozen seed, statistics and outputs persist, then the stream serves one `result` event. A stream disconnect detaches only that stream. Completed seeded builds leave the in-process registry; later identical requests assemble from stored rows. Slices, statistics, and evaluation outputs are durable across restarts in the SQLite file.
+Canonical seeded requests assemble from stored statistics when the state is clean and the run count, seed, and evaluation tables match the last build. A miss builds with the request's own parameters and replaces the stored range, then the stream serves one `result` event. A stream disconnect detaches only that stream. Completed seeded builds leave the in-process registry; later identical requests assemble from stored rows. Slices, statistics, and evaluation outputs are durable across restarts in the SQLite file.
 
 An unseeded run never uses stored rows. Its context follows the request, so disconnect cancels computation.
 

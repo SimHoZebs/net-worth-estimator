@@ -2,8 +2,6 @@ package projections
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -20,18 +18,6 @@ import (
 // recomputes it and publishes the assembled result atomically.
 
 const unifiedEngineVersion = "v2"
-
-// States created before the 400-scenario default persisted 1000 even when no
-// range had ever been requested. A seed or evaluation fingerprint marks a
-// deliberately frozen range and always wins over default synchronization.
-const legacyDefaultProjectionTrialCount = 1000
-
-func canSyncStochasticSettings(state types.ProjectionState) bool {
-	if state.StochasticSeed != nil || state.StochEvaluationsJSON != "" {
-		return false
-	}
-	return state.TrialCount <= 0 || state.TrialCount == types.DefaultProjectionTrialCount || state.TrialCount == legacyDefaultProjectionTrialCount
-}
 
 // canonicalEvalJSON serializes evaluation tables in struct field order.
 func canonicalEvalJSON(tables *types.EvaluationTables) (string, error) {
@@ -434,30 +420,10 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 			return nil, err
 		}
 	}
-	previousTrialCount := state.TrialCount
-	allowSettingsSync := canSyncStochasticSettings(state)
-	if allowSettingsSync {
-		state.TrialCount = config.RunCount
-	} else if config.RunCount != state.TrialCount {
-		return nil, fmt.Errorf("run count %d does not match canonical %d", config.RunCount, state.TrialCount)
-	}
-	seed := state.StochasticSeed
-	if seed != nil && config.Seed != nil && *config.Seed != *seed {
-		return nil, fmt.Errorf("seed %d does not match canonical %d", *config.Seed, *seed)
-	}
-	if seed == nil {
-		frozen := config.Seed
-		if frozen == nil {
-			var value uint64
-			if err := binary.Read(rand.Reader, binary.LittleEndian, &value); err != nil {
-				return nil, err
-			}
-			drawn := int64(value >> 1)
-			frozen = &drawn
-		}
-		seed = frozen
-	}
-	effective := types.StochasticConfig{RunCount: state.TrialCount, Seed: seed}
+	// Seed and run count are request-local: the stored range records the
+	// parameters of its last build, and a request with different
+	// parameters rebuilds and replaces it instead of failing.
+	effective := domain.NormalizeStochasticConfig(config)
 	result, samples, err := domain.StochasticNetWorthSamples(context.Background(), model, settings, types.ModelOverrides{}, effective, nil)
 	if err != nil {
 		return nil, err
@@ -477,8 +443,7 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	}
 	published, err := s.store.SaveStochasticProjection(store.StochasticProjectionWrite{
 		StateID: state.ID, Revision: state.Revision,
-		TrialCount: state.TrialCount, Seed: seed, EvaluationsJSON: evalJSON,
-		PreviousTrialCount: previousTrialCount, AllowSettingsSync: allowSettingsSync,
+		TrialCount: effective.RunCount, Seed: effective.Seed, EvaluationsJSON: evalJSON,
 		Statistics: statistics, Outputs: outputs,
 	})
 	if err != nil {

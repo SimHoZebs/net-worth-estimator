@@ -18,9 +18,12 @@ type projectionQueryer interface {
 	QueryRow(query string, args ...any) *sql.Row
 }
 
-// SaveStochasticProjection publishes one complete range. The state guard runs
-// before artifact replacement and every later statement shares the transaction,
-// so a failure restores both the prior completion marker and prior artifacts.
+// SaveStochasticProjection publishes one complete range. The state guard
+// runs before artifact replacement and every later statement shares the
+// transaction, so a failure restores both the prior completion marker and
+// prior artifacts. The stored trial count, seed, and evaluation fingerprint
+// record the last published build and are always replaced; only the
+// revision and dirty marker can reject a stale build.
 func (s *sqliteStore) SaveStochasticProjection(write store.StochasticProjectionWrite) (bool, error) {
 	if write.StateID == "" {
 		write.StateID = defaultProjectionStateID
@@ -31,19 +34,10 @@ func (s *sqliteStore) SaveStochasticProjection(write store.StochasticProjectionW
 	}
 	defer tx.Rollback()
 
-	allowSync := 0
-	if write.AllowSettingsSync {
-		allowSync = 1
-	}
 	result, err := tx.Exec(`UPDATE projection_states
 		SET trial_count = ?, stochastic_seed = ?, stoch_evaluations_json = ?, published_revision = revision, dirty = 0
-		WHERE id = ? AND revision = ? AND dirty = 0 AND (
-			(? = 1 AND trial_count = ? AND stochastic_seed IS NULL AND stoch_evaluations_json = '')
-			OR (trial_count = ? AND stochastic_seed IS NULL AND stoch_evaluations_json = '')
-			OR (trial_count = ? AND stochastic_seed IS ?)
-		) AND user_id = :user_id`,
-		write.TrialCount, nullable(write.Seed), write.EvaluationsJSON, write.StateID, write.Revision,
-		allowSync, write.PreviousTrialCount, write.TrialCount, write.TrialCount, nullable(write.Seed))
+		WHERE id = ? AND revision = ? AND dirty = 0 AND user_id = :user_id`,
+		write.TrialCount, nullable(write.Seed), write.EvaluationsJSON, write.StateID, write.Revision)
 	if err != nil {
 		return false, fmt.Errorf("guard stochastic projection: %w", err)
 	}

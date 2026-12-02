@@ -28,7 +28,7 @@ func stochasticProjectionTestWrite(stateID string, revision int64, value float64
 	seed := int64(42)
 	return store.StochasticProjectionWrite{
 		StateID: stateID, Revision: revision, TrialCount: 400, Seed: &seed,
-		EvaluationsJSON: fingerprint, PreviousTrialCount: 1000, AllowSettingsSync: true,
+		EvaluationsJSON: fingerprint,
 		Statistics: []types.MonteCarloStatistic{
 			{StateID: stateID, AsOfAt: "2026-06-01T00:00:00Z", P10: value - 2, P25: value - 1, P50: value, P75: value + 1, P90: value + 2},
 			{StateID: stateID, AsOfAt: "2027-06-01T00:00:00Z", P10: value - 2, P25: value - 1, P50: value, P75: value + 1, P90: value + 2},
@@ -73,7 +73,6 @@ func TestSaveStochasticProjectionRollsBackPartialWrite(t *testing.T) {
 	defer s.db.DB.Exec(`DROP TRIGGER IF EXISTS fail_second_statistic`)
 
 	replacement := stochasticProjectionTestWrite("default", 1, 200, `{"range":"replacement"}`)
-	replacement.AllowSettingsSync = false
 	if published, err := s.SaveStochasticProjection(replacement); err == nil || published {
 		t.Fatalf("partial replacement: published=%v err=%v", published, err)
 	}
@@ -96,10 +95,27 @@ func TestSaveStochasticProjectionRollsBackPartialWrite(t *testing.T) {
 	if published, err := s.SaveStochasticProjection(stale); err != nil || published {
 		t.Fatalf("stale revision: published=%v err=%v", published, err)
 	}
+	// The forced failure trigger has served its rollback check; drop it
+	// before verifying that new parameters replace the stored range.
+	if _, err := s.db.DB.Exec(`DROP TRIGGER IF EXISTS fail_second_statistic`); err != nil {
+		t.Fatal(err)
+	}
 	otherCount := replacement
 	otherCount.TrialCount = 3
-	if published, err := s.SaveStochasticProjection(otherCount); err != nil || published {
-		t.Fatalf("frozen count changed: published=%v err=%v", published, err)
+	if published, err := s.SaveStochasticProjection(otherCount); err != nil || !published {
+		t.Fatalf("replacement count rejected: published=%v err=%v", published, err)
+	}
+	otherSeed := int64(7)
+	otherCount.Seed = &otherSeed
+	if published, err := s.SaveStochasticProjection(otherCount); err != nil || !published {
+		t.Fatalf("replacement seed rejected: published=%v err=%v", published, err)
+	}
+	stored, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.TrialCount != 3 || stored.StochasticSeed == nil || *stored.StochasticSeed != 7 || stored.StochEvaluationsJSON != `{"range":"replacement"}` {
+		t.Fatalf("stored range does not record the last build: %+v", stored)
 	}
 }
 
@@ -158,7 +174,6 @@ func TestReadStochasticProjectionConcurrentPublicationIsConsistent(t *testing.T)
 			value = 200
 		}
 		write := stochasticProjectionTestWrite("default", 1, value, original.EvaluationsJSON)
-		write.AllowSettingsSync = false
 		if published, err := s.SaveStochasticProjection(write); err != nil || !published {
 			close(done)
 			t.Fatalf("publish iteration %d: published=%v err=%v", iteration, published, err)

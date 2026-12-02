@@ -347,7 +347,7 @@ func TestSavedProjectionEligibility(t *testing.T) {
 	}
 }
 
-func TestStochasticSSESavedRangeEligibilityAndCountSynchronization(t *testing.T) {
+func TestStochasticSavedRangeRebuildsOnDifferentSettings(t *testing.T) {
 	resetSharedRunsForTest()
 	t.Cleanup(resetSharedRunsForTest)
 	for _, test := range []struct {
@@ -355,10 +355,11 @@ func TestStochasticSSESavedRangeEligibilityAndCountSynchronization(t *testing.T)
 		initialCount int
 		runCount     int
 		otherCount   int
+		otherSeed    int64
 	}{
-		{name: "fresh default", runCount: 400, otherCount: 3},
-		{name: "legacy unset default", initialCount: 1000, runCount: 400, otherCount: 3},
-		{name: "deliberate frozen count", initialCount: 3, runCount: 3, otherCount: 400},
+		{name: "fresh default", runCount: 400, otherCount: 3, otherSeed: 43},
+		{name: "legacy stored count", initialCount: 1000, runCount: 400, otherCount: 3, otherSeed: 43},
+		{name: "deliberate count", initialCount: 3, runCount: 3, otherCount: 400, otherSeed: 43},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			base := apitest.OpenStore(t)
@@ -366,11 +367,11 @@ func TestStochasticSSESavedRangeEligibilityAndCountSynchronization(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			state, err := base.GetProjectionState()
-			if err != nil {
-				t.Fatal(err)
-			}
 			if test.initialCount != 0 {
+				state, err := base.GetProjectionState()
+				if err != nil {
+					t.Fatal(err)
+				}
 				state.TrialCount = test.initialCount
 				if _, err := base.SaveProjectionState(state); err != nil {
 					t.Fatal(err)
@@ -413,19 +414,45 @@ func TestStochasticSSESavedRangeEligibilityAndCountSynchronization(t *testing.T)
 				t.Fatalf("overrides used saved range: reads %d->%d writes %d->%d", reads, recording.reads, writes, recording.writes)
 			}
 
+			// A different run count rebuilds and replaces the stored
+			// range instead of failing.
 			other := savedRangeBody(t, nil, types.EmptyModelOverrides(), test.otherCount, 42)
 			if got := stochasticResult(t, apitest.PostStochastic(t, handler, other)); got.Config.RunCount != test.otherCount {
 				t.Fatalf("different-count run count = %d, want %d", got.Config.RunCount, test.otherCount)
 			}
-			if recording.writes != writes {
-				t.Fatalf("different count rewrote frozen range: writes %d->%d", writes, recording.writes)
+			if recording.writes != writes+1 {
+				t.Fatalf("different count did not rebuild: writes %d->%d, want one more", writes, recording.writes)
+			}
+			reads, writes = recording.reads, recording.writes
+			repeated := stochasticResult(t, apitest.PostStochastic(t, handler, other))
+			if recording.reads != reads+1 || recording.hits != 1+1 || recording.writes != writes {
+				t.Fatalf("rebuilt range not served: reads %d->%d hits writes %d->%d", reads, recording.reads, writes, recording.writes)
+			}
+			if len(repeated.Bands) == 0 {
+				t.Fatal("rebuilt range has no bands")
+			}
+			state, err := base.GetProjectionState()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if state.TrialCount != test.otherCount {
+				t.Fatalf("stored range kept trial count %d, want the last build at %d", state.TrialCount, test.otherCount)
+			}
+
+			// A different seed rebuilds instead of failing as well.
+			seeded := savedRangeBody(t, nil, types.EmptyModelOverrides(), test.otherCount, test.otherSeed)
+			if got := stochasticResult(t, apitest.PostStochastic(t, handler, seeded)); got.Config.Seed == nil || *got.Config.Seed != test.otherSeed {
+				t.Fatalf("different-seed config = %+v, want seed %d", got.Config, test.otherSeed)
+			}
+			if recording.writes != writes+1 {
+				t.Fatalf("different seed did not rebuild: writes %d->%d, want one more", writes, recording.writes)
 			}
 			state, err = base.GetProjectionState()
 			if err != nil {
 				t.Fatal(err)
 			}
-			if state.TrialCount != test.runCount || state.StochasticSeed == nil || *state.StochasticSeed != 42 {
-				t.Fatalf("frozen range settings changed: %+v", state)
+			if state.StochasticSeed == nil || *state.StochasticSeed != test.otherSeed {
+				t.Fatalf("stored range kept seed %+v, want the last build at %d", state.StochasticSeed, test.otherSeed)
 			}
 		})
 	}

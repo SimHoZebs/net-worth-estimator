@@ -57,7 +57,7 @@ The authoritative schema is `backend/internal/store/adapters/sqlite/schema.go`. 
 
 | Table | Role |
 | --- | --- |
-| `projection_states` | One state per user: revision, published revision, coarse dirty flag, frozen window, engine version, trial count, seed, and evaluation fingerprints. |
+| `projection_states` | One state per user: revision, published revision, coarse dirty flag, frozen window, engine version, last-built trial count and seed, and evaluation fingerprints. |
 | `projection_results` | One assembled deterministic payload per state and revision. |
 | `projection_events` | Projected transaction events per state, revision, date, and sequence. Generated events do not enter the canonical transactions table. |
 | `monte_carlo_statistics` | Per-date P10–P90 bands keyed by state, account (empty for portfolio), and date. |
@@ -104,9 +104,10 @@ re-encode domain results.
 
 `ProjectionReader` serves deterministic reads from the assembled stored
 payload plus live history. It serves seeded canonical stochastic reads
-from stored statistics plus live history. Non-canonical requests —
-request model, overrides, as-of cut, different settings, run count, or
-seed — compute directly. Position and balances replay live actual-only
+from stored statistics plus live history when the run count and seed
+match the last build; a seeded request with a different run count or seed
+rebuilds and replaces the stored range. Non-canonical requests — request
+model, overrides, as-of cut, or different settings — compute directly. Position and balances replay live actual-only
 history and never touch projection state. Route shapes stay unchanged.
 
 ## Appendix (2026-11-29): retired design notes
