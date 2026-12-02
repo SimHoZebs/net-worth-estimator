@@ -16,6 +16,7 @@
 		"integration/*.ts",
 		"../scripts/*.ts",
 		"../playwright.config.ts",
+		"../playwright.demo.config.ts",
 		"../vite.config.ts"
 	]
 }
