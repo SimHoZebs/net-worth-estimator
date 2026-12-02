@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/amountrecipes"
 	blobsqlite "github.com/simhozebs/net-worth-estimator/backend/internal/blobstore/adapters/sqlite"
@@ -566,109 +567,134 @@ func schemaStatements() []string {
 	return append(append(append(statements, sharingSchemaStatements()...), inboxSchemaStatements()...), sharingRequestsSchemaStatements()...)
 }
 
+// allSetupStatements returns every DDL statement SetupDatabase executes for
+// a fresh database, in order. Schema validation derives its required lists
+// from these statements, so adding or dropping a table, index, or trigger
+// is a single-place edit here.
+func allSetupStatements() []string {
+	statements := schemaStatements()
+	statements = append(statements, analysisSchemaStatements()...)
+	statements = append(statements, analysisFeedbackSchemaStatements...)
+	statements = append(statements, receiptBlobSchemaObjects...)
+	return statements
+}
+
+// schemaRequirements holds the derived validation lists: every table with
+// its DDL-ordered columns, every explicit index with its table, and every
+// trigger with its table.
+type schemaRequirements struct {
+	columns  map[string]string
+	indexes  map[string]string
+	triggers map[string]string
+}
+
+// mustDeriveSchemaRequirements builds a fresh in-memory database from the
+// setup DDL and reads sqlite_master plus pragma_table_info so the required
+// lists cannot drift from the DDL. It panics on failure because the DDL is
+// static: a failure is a programmer error caught at build or test time.
+func mustDeriveSchemaRequirements() schemaRequirements {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		panic(fmt.Sprintf("derive schema requirements: %v", err))
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, statement := range allSetupStatements() {
+		if _, err := db.Exec(statement); err != nil {
+			panic(fmt.Sprintf("derive schema requirements: %v", err))
+		}
+	}
+	columns := map[string]string{}
+	tableRows, err := db.Query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+	if err != nil {
+		panic(fmt.Sprintf("derive schema requirements: %v", err))
+	}
+	var tables []string
+	for tableRows.Next() {
+		var name string
+		if err := tableRows.Scan(&name); err != nil {
+			tableRows.Close()
+			panic(fmt.Sprintf("derive schema requirements: %v", err))
+		}
+		tables = append(tables, name)
+	}
+	if err := tableRows.Err(); err != nil {
+		tableRows.Close()
+		panic(fmt.Sprintf("derive schema requirements: %v", err))
+	}
+	tableRows.Close()
+	for _, table := range tables {
+		quoted := `"` + strings.ReplaceAll(table, `"`, `""`) + `"`
+		columnRows, err := db.Query(`SELECT name FROM pragma_table_info(` + quoted + `) ORDER BY cid`)
+		if err != nil {
+			panic(fmt.Sprintf("derive schema requirements: %v", err))
+		}
+		var names []string
+		for columnRows.Next() {
+			var name string
+			if err := columnRows.Scan(&name); err != nil {
+				columnRows.Close()
+				panic(fmt.Sprintf("derive schema requirements: %v", err))
+			}
+			names = append(names, name)
+		}
+		if err := columnRows.Err(); err != nil {
+			columnRows.Close()
+			panic(fmt.Sprintf("derive schema requirements: %v", err))
+		}
+		columnRows.Close()
+		columns[table] = strings.Join(names, ", ")
+	}
+	indexes := map[string]string{}
+	indexRows, err := db.Query(`SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_autoindex%'`)
+	if err != nil {
+		panic(fmt.Sprintf("derive schema requirements: %v", err))
+	}
+	for indexRows.Next() {
+		var name, table string
+		if err := indexRows.Scan(&name, &table); err != nil {
+			indexRows.Close()
+			panic(fmt.Sprintf("derive schema requirements: %v", err))
+		}
+		indexes[name] = table
+	}
+	if err := indexRows.Err(); err != nil {
+		indexRows.Close()
+		panic(fmt.Sprintf("derive schema requirements: %v", err))
+	}
+	indexRows.Close()
+	triggers := map[string]string{}
+	triggerRows, err := db.Query(`SELECT name, tbl_name FROM sqlite_master WHERE type = 'trigger'`)
+	if err != nil {
+		panic(fmt.Sprintf("derive schema requirements: %v", err))
+	}
+	for triggerRows.Next() {
+		var name, table string
+		if err := triggerRows.Scan(&name, &table); err != nil {
+			triggerRows.Close()
+			panic(fmt.Sprintf("derive schema requirements: %v", err))
+		}
+		triggers[name] = table
+	}
+	if err := triggerRows.Err(); err != nil {
+		triggerRows.Close()
+		panic(fmt.Sprintf("derive schema requirements: %v", err))
+	}
+	triggerRows.Close()
+	return schemaRequirements{columns: columns, indexes: indexes, triggers: triggers}
+}
+
+var derivedSchemaRequirements = mustDeriveSchemaRequirements()
+
 // requiredSchemaColumns covers every application table, including identity.
-// Validation prepares read-only queries; it never executes DDL or repairs shape.
-var requiredSchemaColumns = map[string]string{
-	"transaction_source_facts":         "user_id, transaction_id, facts_json",
-	"analysis_inputs":                  "user_id, revision",
-	"analysis_runs":                    "user_id, id, type, version, input_revision, state, started_at, completed_at, lease_until, problem",
-	"analysis_findings":                "user_id, id, analysis_type, transaction_id, kind, detection_json, run_id, first_detected_at, last_checked_at, status, dismissed, review_json, feedback_revision",
-	"analysis_feedback":                "user_id, id, request_id, finding_id, run_id, created_at, payload_json",
-	"analysis_promotions":              "user_id, pattern_key, rule_id, created_at, merchant_key",
-	"analysis_transfer_links":          "user_id, leg_a, leg_b, finding_id, actor, created_at",
-	"analysis_transfer_link_members":   "user_id, transaction_id, leg_a, leg_b",
-	"analysis_fact_dirty":              "user_id, transaction_id, revision, kind",
-	"analysis_payment_streams":         "user_id, stream_id, stats_json, member_ids_json, consumed_revision, identity_version",
-	"receipts":                         receiptColumns,
-	"blob_objects":                     "key, state, expires_at",
-	"blob_data":                        "key, data",
-	"sessions":                         "token, data, expiry",
-	"identity_grants":                  "id, issuer, subject, sid, expiry, data",
-	"identity_logout_marks":            "issuer, kind, identifier, seen_at, expiry",
-	"identity_logout_tokens":           "issuer, jti, expiry",
-	"users":                            "id, issuer, subject",
-	"user_groups":                      "id, name, created_by_user_id, created_at",
-	"group_members":                    "group_id, user_id, role, joined_at, display_name",
-	"group_invites":                    "id, group_id, code_hash, created_by_user_id, expires_at, max_uses, used_count, revoked_at, created_at",
-	"sharing_grants":                   "owner_user_id, transaction_id, audience_type, audience_id, intent, created_at",
-	"sharing_copies":                   "recipient_user_id, copy_transaction_id, source_owner_id, source_transaction_id, link_id, source_revision, grant_audience_type, grant_audience_id, grant_reason, copied_at, refreshed_at",
-	"inbox_share_state":                "recipient_user_id, owner_user_id, transaction_id, status, unread, dismissed, received_at, decided_at, copy_transaction_id",
-	"sharing_policies":                 "owner_user_id, group_id, enabled, account_ids_json, start_date, end_date, version, updated_at",
-	"sharing_visibility":               "owner_user_id, transaction_id, group_id, policy_version, updated_at",
-	"sharing_audit":                    "id, owner_user_id, actor_user_id, kind, transaction_id, audience_type, audience_id, group_id, detail_json, created_at",
-	"sharing_requests":                 "actor_user_id, request_id, action, owner_user_id, transaction_id, audience_type, audience_id, link_id, outcome_json, created_at",
-	"accounts":                         "user_id, id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled",
-	"account_displays":                 "user_id, account_id, display_json",
-	"checkpoints":                      "user_id, id, position, model_account_id, balance, source, provider, observed_at",
-	"checkpoint_available_balances":    "user_id, model_account_id, observed_at, available_balance",
-	"statement_allocations":            "user_id, id, position, statement_id, transaction_id, amount, state, evidence, actor, created_at, updated_at",
-	"statement_allocation_events":      "user_id, id, allocation_id, action, actor, created_at",
-	"transactions":                     "user_id, id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void",
-	"transaction_provisional_postings": "user_id, transaction_id",
-	"transaction_sim":                  "user_id, transaction_id, position, enabled, execution_order",
-	"transaction_claims":               "user_id, transaction_id, fulfills_rule_id, fulfills_occurrence_date",
-	"transaction_sync_keys":            "user_id, provider, bridge_account_id, bank_transaction_id, transaction_id",
-	"suppressed_sync_keys":             "user_id, provider, bridge_account_id, bank_transaction_id, suppressed_at",
-	"transaction_categories":           "user_id, transaction_id, category, source, producer, updated_at",
-	"category_scan_progress":           "user_id, posted_time, transaction_id, updated_at",
-	"category_evaluations":             "user_id, transaction_id, evidence_hash, classifier_version, outcome, attempts, next_attempt_at, problem_code, evaluated_at",
-	"category_feedback":                "user_id, seq, transaction_id, action, category, name, direction, facts_json, created_at",
-	"schema_migrations":                "name",
-	"planned_purchases":                "user_id, id, position, name, funding_account_id, cost, earliest_date, priority, enabled",
-	"recurrence_rules":                 "user_id, id, position, name, source_account_id, destinations, amount_resolution_json, recurrence_unit, recurrence_interval, recurrence_weekdays, recurrence_month_mode, start_date, end_date, annual_cap, priority, enabled",
-	"evaluations":                      "user_id, type, instance_id, position, name, enabled, config_json",
-	"model_metadata":                   "user_id, id, source_path, document_present",
-	"payment_terms":                    "user_id, model_account_id, position, minimum_fixed, minimum_percent, due_day",
-	"entity_ids":                       "user_id, id, kind",
-	"account_links":                    "user_id, bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at",
-	"pinned_evaluations":               "user_id, instance_id, position",
-	"safe_spending_settings":           "user_id, id, settings_json",
-	"sync_state":                       "user_id, id, last_sync_at",
-	"sync_credentials":                 "user_id, id, access_url, bridge_host, updated_at, cards_json",
-	"gmail_credentials":                "user_id, id, refresh_token, access_token, access_expiry, email_address, scopes, connected_at, pending_state, pending_at, lookback_days, last_history_id, last_scan_at",
-	"email_receipts":                   "user_id, id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at",
-	"amount_presets":                   "user_id, id, position, name, label, summary, when_use, amount_json, enabled",
-	"provider_connections":             "user_id, id, provider_key, status, sync_cursor, last_synced_at",
-	"projection_states":                "user_id, id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json",
-	"projection_results":               "user_id, projection_state_id, revision, payload",
-	"projection_events":                "user_id, projection_state_id, revision, date, sequence, event_json",
-	"monte_carlo_statistics":           "user_id, projection_state_id, account_id, as_of_at, p10, p25, p50, p75, p90",
-	"evaluation_outputs":               "user_id, projection_state_id, kind, instance_id, position, name, status, diagnostics_json, built_revision, deterministic_json, probabilistic_json",
-}
+// It is derived from the setup DDL at init time, so a schema edit cannot
+// leave validation behind. Validation prepares read-only queries; it never
+// executes DDL or repairs shape.
+var requiredSchemaColumns = derivedSchemaRequirements.columns
 
-var requiredSchemaIndexes = map[string]string{
-	"identity_grant_subject":        "identity_grants",
-	"transactions_category_scan":    "transactions",
-	"category_evaluations_retry":    "category_evaluations",
-	"category_feedback_user_txn":    "category_feedback",
-	"group_members_account":         "group_members",
-	"sharing_grants_grantee":        "sharing_grants",
-	"sharing_copies_source":         "sharing_copies",
-	"sharing_policies_group":        "sharing_policies",
-	"sharing_audit_owner":           "sharing_audit",
-	"inbox_share_state_recipient":   "inbox_share_state",
-	"analysis_runs_latest":          "analysis_runs",
-	"analysis_findings_transaction": "analysis_findings",
-	"analysis_feedback_finding":     "analysis_feedback",
-	"blob_cleanup":                  "blob_objects",
-	"receipt_blob_key":              "receipts",
-}
+var requiredSchemaIndexes = derivedSchemaRequirements.indexes
 
-var requiredSchemaTriggers = map[string]string{
-	"analysis_facts_insert":                   "transaction_source_facts",
-	"analysis_facts_update":                   "transaction_source_facts",
-	"analysis_facts_delete":                   "transaction_source_facts",
-	"analysis_transaction_lifecycle":          "transactions",
-	"analysis_transaction_sim_lifecycle":      "transaction_sim",
-	"category_evaluations_facts_insert":       "transaction_source_facts",
-	"category_evaluations_facts_update":       "transaction_source_facts",
-	"category_evaluations_facts_delete":       "transaction_source_facts",
-	"category_evaluations_transaction_update": "transactions",
-	"receipt_blob_insert":                     "receipts",
-	"receipt_blob_update":                     "receipts",
-	"receipt_blob_delete":                     "receipts",
-	"receipt_blob_replace":                    "receipts",
-}
+var requiredSchemaTriggers = derivedSchemaRequirements.triggers
 
 func validateSchemaObjects(db queryer) error {
 	for table, columns := range requiredSchemaColumns {

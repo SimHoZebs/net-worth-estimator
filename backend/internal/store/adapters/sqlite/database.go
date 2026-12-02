@@ -93,24 +93,9 @@ func (d *Database) setupSchema() error {
 		}
 		return tx.Commit()
 	}
-	for _, statement := range schemaStatements() {
+	for _, statement := range allSetupStatements() {
 		if _, err := tx.Exec(statement); err != nil {
 			return fmt.Errorf("ensure shared schema: %w", err)
-		}
-	}
-	for _, statement := range analysisSchemaStatements() {
-		if _, err := tx.Exec(statement); err != nil {
-			return fmt.Errorf("setup analysis: %w", err)
-		}
-	}
-	for _, statement := range analysisFeedbackSchemaStatements {
-		if _, err := tx.Exec(statement); err != nil {
-			return fmt.Errorf("setup analysis feedback: %w", err)
-		}
-	}
-	for _, statement := range receiptBlobSchemaObjects {
-		if _, err := tx.Exec(statement); err != nil {
-			return err
 		}
 	}
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('receipt-blobs-v1')`); err != nil {
