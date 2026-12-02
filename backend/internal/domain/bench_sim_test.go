@@ -60,3 +60,15 @@ func BenchmarkSim(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkPrepare isolates history preparation: one chronological replay
+// per preparation produces recorded balances and modeled ledgers together.
+func BenchmarkPrepare(b *testing.B) {
+	model, settings, overrides := loadBenchFixture(b)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := PrepareSimulationRequest(model, settings, overrides, nil); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
