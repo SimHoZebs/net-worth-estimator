@@ -780,8 +780,7 @@ func TestAutoClaimedHoldReceivesSameInstantFinalPostingEndToEnd(t *testing.T) {
 	}
 }
 
-func TestOwnerEditedPostedDateEqualToOccurredIsNotOverwritten(t *testing.T) {
-	const occurred = int64(1773129600)
+func TestBankCorrectionAfterOwnerEditAppliesBankFields(t *testing.T) {	const occurred = int64(1773129600)
 	database := openRunnerStore(t)
 	seedFlowChecking(t, database)
 	feed := settledFlowFeedWithoutTransactedAt("post1", occurred)
@@ -826,12 +825,32 @@ func TestOwnerEditedPostedDateEqualToOccurredIsNotOverwritten(t *testing.T) {
 	}
 	directives := Reconcile(translation.Pending, translation.Settled, bank, map[string]bool{"checking": true})
 	upserts, converts, voids := directivesByAction(directives)
-	if upserts != 0 || converts != 0 || len(voids) != 0 {
-		t.Fatalf("owner-edited posted date was overwritten: %+v", directives)
+	if upserts != 1 || converts != 0 || len(voids) != 0 {
+		t.Fatalf("bank correction was discarded: %+v", directives)
+	}
+	summary, err := database.ApplySync(nil, directives)
+	if err != nil {
+		t.Fatalf("apply correction: %v", err)
+	}
+	if summary.PendingUpdated != 1 {
+		t.Fatalf("correction summary = %+v, want one update", summary)
 	}
 	after, err := database.LoadBankTransactions()
-	if err != nil || len(after) != 1 || after[0].Transaction.PostedTime != occurred || after[0].Transaction.Name != edited.Name {
-		t.Fatalf("owner-edited row changed: %+v, err %v", after, err)
+	if err != nil || len(after) != 1 {
+		t.Fatalf("bank rows = %+v, err %v", after, err)
+	}
+	row := after[0].Transaction
+	if row.Name != "Owner edited grocer" {
+		t.Fatalf("bank correction overwrote owner name: %+v", row)
+	}
+	if expression, _ := row.Amount.Config["expression"].(string); expression != "110.00" {
+		t.Fatalf("bank correction did not land: amount %q", expression)
+	}
+	if row.PostedTime != occurred+3600 {
+		t.Fatalf("bank correction posted = %d, want %d", row.PostedTime, occurred+3600)
+	}
+	if row.Claim == nil || row.Claim.ScheduleID != "groceries" {
+		t.Fatalf("bank correction dropped claim: %+v", row.Claim)
 	}
 }
 
@@ -879,5 +898,144 @@ func TestPendingSeedConvertsToSettledEndToEnd(t *testing.T) {
 	}
 	if got := position.Accounts[0].Balance; got != 900 {
 		t.Fatalf("12:00 position after settlement = %v, want 900 exactly once", got)
+	}
+}
+
+func TestBankUnchangedRedeliveryIsNoop(t *testing.T) {
+	const occurred = int64(1773129600)
+	database := openRunnerStore(t)
+	seedFlowChecking(t, database)
+	feed := settledFlowFeedWithoutTransactedAt("post1", occurred)
+	first, model := applyProviderFeed(t, database, feed, time.Unix(1773140400, 0).UTC())
+	if first.SettledInserted != 1 || len(model.Transactions) != 1 {
+		t.Fatalf("settled seed = %+v, rows = %+v", first, model.Transactions)
+	}
+	if _, err := database.CreateSchedule(types.Schedule{
+		ID: "groceries", Name: "Groceries", Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: "2026-03-10", Enabled: true,
+		Amount: types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "100.00"}, Inputs: map[string]types.AmountInputBinding{}},
+	}); err != nil {
+		t.Fatalf("rule = %v", err)
+	}
+	claimed, err := database.SetTransactionClaims([]types.TransactionClaimUpdate{{
+		TransactionID: model.Transactions[0].ID,
+		Claim:         types.TransactionClaim{ScheduleID: "groceries", OccurrenceDate: "2026-03-10"},
+	}})
+	if err != nil || len(claimed) != 1 {
+		t.Fatalf("claim = %+v, err %v", claimed, err)
+	}
+	edited := claimed[0]
+	edited.Name = "Owner edited grocer"
+	edited, err = database.UpdateTransaction(edited)
+	if err != nil {
+		t.Fatalf("owner edit = %v", err)
+	}
+	bank, err := database.LoadBankTransactions()
+	if err != nil || len(bank) != 1 {
+		t.Fatalf("bank rows = %+v, err %v", bank, err)
+	}
+	translation, err := Translate(feed, map[string]string{testAccountKey("bridge-checking"): "checking"}, time.Unix(1773144000, 0).UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	directives := Reconcile(translation.Pending, translation.Settled, bank, map[string]bool{"checking": true})
+	upserts, converts, voids := directivesByAction(directives)
+	if upserts != 0 || converts != 0 || len(voids) != 0 {
+		t.Fatalf("unchanged re-delivery emitted financial writes: %+v", directives)
+	}
+	summary, err := database.ApplySync(nil, directives)
+	if err != nil {
+		t.Fatalf("apply repeat: %v", err)
+	}
+	if summary != (store.SyncApplySummary{}) {
+		t.Fatalf("unchanged re-delivery changed summary: %+v", summary)
+	}
+	after, err := database.LoadBankTransactions()
+	if err != nil || len(after) != 1 {
+		t.Fatalf("bank rows = %+v, err %v", after, err)
+	}
+	row := after[0].Transaction
+	if row.Name != "Owner edited grocer" || row.Claim == nil {
+		t.Fatalf("unchanged re-delivery changed row: %+v", row)
+	}
+	if expression, _ := row.Amount.Config["expression"].(string); expression != "100.00" {
+		t.Fatalf("unchanged re-delivery changed amount: %q", expression)
+	}
+	if row.PostedTime != occurred {
+		t.Fatalf("unchanged re-delivery changed posted: %d", row.PostedTime)
+	}
+}
+
+func TestBankDescriptionChangeKeepsOwnerName(t *testing.T) {
+	const occurred = int64(1773129600)
+	database := openRunnerStore(t)
+	seedFlowChecking(t, database)
+	feed := settledFlowFeedWithoutTransactedAt("post1", occurred)
+	first, model := applyProviderFeed(t, database, feed, time.Unix(1773140400, 0).UTC())
+	if first.SettledInserted != 1 || len(model.Transactions) != 1 {
+		t.Fatalf("settled seed = %+v, rows = %+v", first, model.Transactions)
+	}
+	id := model.Transactions[0].ID
+	if _, err := database.CreateSchedule(types.Schedule{
+		ID: "groceries", Name: "Groceries", Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
+		StartDate: "2026-03-10", Enabled: true,
+		Amount: types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "100.00"}, Inputs: map[string]types.AmountInputBinding{}},
+	}); err != nil {
+		t.Fatalf("rule = %v", err)
+	}
+	if _, err := database.SetTransactionClaims([]types.TransactionClaimUpdate{{
+		TransactionID: id,
+		Claim:         types.TransactionClaim{ScheduleID: "groceries", OccurrenceDate: "2026-03-10"},
+	}}); err != nil {
+		t.Fatalf("claim = %v", err)
+	}
+	renamed, err := database.LoadModel()
+	if err != nil || len(renamed.Transactions) != 1 {
+		t.Fatal(err)
+	}
+	edited := renamed.Transactions[0]
+	edited.Name = "Owner edited grocer"
+	edited, err = database.UpdateTransaction(edited)
+	if err != nil {
+		t.Fatalf("owner edit = %v", err)
+	}
+	beforeFacts, err := database.LoadTransactionSourceFacts([]string{id})
+	if err != nil || len(beforeFacts) != 1 {
+		t.Fatalf("facts = %+v, err %v", beforeFacts, err)
+	}
+	bank, err := database.LoadBankTransactions()
+	if err != nil || len(bank) != 1 {
+		t.Fatalf("bank rows = %+v, err %v", bank, err)
+	}
+	renamedFeed := settledFlowFeedWithoutTransactedAt("post1", occurred)
+	renamedFeed.Accounts[0].Transactions[0].Description = "GROCERIES FINAL"
+	translation, err := Translate(renamedFeed, map[string]string{testAccountKey("bridge-checking"): "checking"}, time.Unix(1773144000, 0).UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	directives := Reconcile(translation.Pending, translation.Settled, bank, map[string]bool{"checking": true})
+	upserts, converts, voids := directivesByAction(directives)
+	if upserts != 0 || converts != 0 || len(voids) != 0 {
+		t.Fatalf("description-only change emitted financial writes: %+v", directives)
+	}
+	if _, err := database.ApplySync(nil, directives); err != nil {
+		t.Fatalf("apply description change: %v", err)
+	}
+	after, err := database.LoadBankTransactions()
+	if err != nil || len(after) != 1 {
+		t.Fatalf("bank rows = %+v, err %v", after, err)
+	}
+	if after[0].Transaction.Name != "Owner edited grocer" {
+		t.Fatalf("description change overwrote owner name: %+v", after[0].Transaction)
+	}
+	afterFacts, err := database.LoadTransactionSourceFacts([]string{id})
+	if err != nil || len(afterFacts) != 1 {
+		t.Fatalf("facts = %+v, err %v", afterFacts, err)
+	}
+	if afterFacts[id].Description != "GROCERIES FINAL" {
+		t.Fatalf("bank description facts not refreshed: %+v", afterFacts[id])
+	}
+	if beforeFacts[id].Description == afterFacts[id].Description {
+		t.Fatalf("facts unchanged: %+v", afterFacts[id])
 	}
 }

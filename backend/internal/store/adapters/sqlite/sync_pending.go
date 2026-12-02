@@ -4,8 +4,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -245,6 +247,123 @@ func recordBankKeys(tx *userTx, transactionID string, keys []BankKey) error {
 	return err
 }
 
+func bankFactsAmountCents(raw string) (int64, bool) {
+	parsed, err := domain.ParseNumericAmount(raw)
+	if err != nil {
+		return 0, false
+	}
+	return int64(math.Round(parsed.Value * 100)), true
+}
+
+// tryApplySettledBankCorrection applies a same-key settled bank correction
+// without touching owner-owned fields. It compares the incoming bank values
+// against the last bank-delivered facts in transaction_source_facts, never
+// against the possibly owner-edited row. Only changed bank-owned fields
+// (amount, posted time) update the row; the owner name, category, claim,
+// enabled, and every other owner edit stay untouched. A changed bank
+// description updates only the stored facts via the caller's Observe, never
+// the row name. It reports handled when the stored row is a settled
+// non-provisional bank row (so the caller must skip writeBankValues), and
+// changed when the row itself was updated (RowsAffected > 0).
+func tryApplySettledBankCorrection(tx *userTx, id string, upsert *BankUpsert) (handled, changed bool, err error) {
+	var pending, void int64
+	if err := tx.QueryRow(`SELECT pending, void FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&pending, &void); err != nil {
+		if err == sql.ErrNoRows {
+			return false, false, nil
+		}
+		return false, false, err
+	}
+	if pending != 0 || void != 0 {
+		return false, false, nil
+	}
+	if upsert.Transaction.Pending {
+		// Pending lifecycle updates (including claimed refreshes that stay
+		// settled) flow through writeBankValues, preserving its provisional
+		// and participation rules.
+		return false, false, nil
+	}
+	var provisional bool
+	_ = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM transaction_provisional_postings pp WHERE pp.user_id = transactions.user_id AND pp.transaction_id = transactions.id) FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&provisional)
+	if provisional {
+		// Provisional finalization still flows through writeBankValues so the
+		// real posting (including its descriptor) lands and clears the marker.
+		return false, false, nil
+	}
+	if upsert.Facts == nil {
+		return true, false, nil
+	}
+	var factsRaw string
+	if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&factsRaw); err != nil {
+		if err == sql.ErrNoRows {
+			return true, false, nil
+		}
+		return false, false, err
+	}
+	var stored types.TransactionFacts
+	if err := json.Unmarshal([]byte(factsRaw), &stored); err != nil {
+		return false, false, fmt.Errorf("decode stored bank facts %s: %w", id, err)
+	}
+	incoming := upsert.Facts
+	amountChanged := false
+	if incoming.Amount != "" && stored.Amount != "" {
+		if incomingCents, ok := bankFactsAmountCents(incoming.Amount); ok {
+			if storedCents, ok := bankFactsAmountCents(stored.Amount); ok {
+				amountChanged = incomingCents != storedCents
+			} else if incoming.Amount != stored.Amount {
+				amountChanged = true
+			}
+		} else if incoming.Amount != stored.Amount {
+			amountChanged = true
+		}
+	} else if incoming.Amount != stored.Amount {
+		amountChanged = incoming.Amount != "" || stored.Amount != ""
+	}
+	postedChanged := incoming.PostedTime != stored.PostedTime && incoming.PostedTime > 0
+	if !amountChanged && !postedChanged {
+		return true, false, nil
+	}
+	amountJSON, err := json.Marshal(upsert.Transaction.Amount)
+	if err != nil {
+		return false, false, err
+	}
+	posted := upsert.Transaction.PostedTime
+	if !postedChanged {
+		var storedPosted int64
+		if err := tx.QueryRow(`SELECT posted_time FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedPosted); err != nil {
+			return false, false, err
+		}
+		posted = storedPosted
+	} else if posted <= 0 {
+		return true, false, nil
+	}
+	amountArg := string(amountJSON)
+	if !amountChanged {
+		var storedAmount string
+		if err := tx.QueryRow(`SELECT amount_resolution_json FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedAmount); err != nil {
+			return false, false, err
+		}
+		amountArg = storedAmount
+	}
+	// Only bank-source rows take corrections; owner-authored rows never move.
+	result, err := tx.Exec(`UPDATE transactions SET amount_resolution_json = ?, posted_time = ? WHERE id = ? AND source = ? AND user_id = :user_id`,
+		amountArg, posted, id, SourceBankSync)
+	if err != nil {
+		return false, false, err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, false, err
+	}
+	if affected == 0 {
+		// Nothing applied (non-bank source or already matching values): a no-op.
+		return true, false, nil
+	}
+	if err := refreshVisibilityForTransactionTx(tx, id); err != nil {
+		return false, false, err
+	}
+	return true, true, nil
+}
+
 func writeBankValues(tx *userTx, id string, transaction types.Transaction) error {
 	// A claimed row is the owner's recorded occurrence: the feed still
 	// delivers its values (same-key settles and converts land here), but it
@@ -341,25 +460,29 @@ func mirrorAccount(transaction types.Transaction) (string, bool) {
 // transaction. Counters classify by before/after state, never by provider
 // behavior: inserts split on the carried lifecycle flag, updates count as
 // refreshes, conversions and void flips count on actual change.
-func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncApplySummary) error {
+//
+// It returns the directives actually applied (not emitted no-ops) and whether
+// a same-key settled bank correction changed a row, so projection dirtying
+// depends on applied changes rather than emitted directives.
+func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncApplySummary) (applied []BankDirective, appliedCorrection bool, err error) {
 	position, err := nextTablePosition(tx, "transactions")
 	if err != nil {
-		return err
+		return nil, false, err
 	}
 	var nextOrder int64
 	if err := tx.QueryRow(`SELECT COALESCE(MAX(execution_order), 0) FROM transaction_sim WHERE user_id = :user_id`).Scan(&nextOrder); err != nil {
-		return fmt.Errorf("read max execution order: %w", err)
+		return nil, false, fmt.Errorf("read max execution order: %w", err)
 	}
 	nextOrder++
 	byKey, err := batchResolveBankKeys(tx, directives)
 	if err != nil {
-		return err
+		return nil, false, err
 	}
 	for _, directive := range directives {
 		switch {
 		case directive.Observe != nil:
 			if err := observeBankTransaction(tx, directive.Observe); err != nil {
-				return err
+				return nil, false, err
 			}
 		case directive.Void != "":
 			// A voided authorization stops participating: translation
@@ -373,25 +496,26 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 			// serve a withdrawn transaction.
 			result, err := tx.Exec(`UPDATE transactions SET pending = 0, void = 1 WHERE id = ? AND source != ? AND pending = 1 AND user_id = :user_id`, directive.Void, SourceUser)
 			if err != nil {
-				return err
+				return nil, false, err
 			}
 			count, err := result.RowsAffected()
 			if err != nil {
-				return err
+				return nil, false, err
 			}
 			if count == 1 {
 				if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 0 WHERE transaction_id = ? AND user_id = :user_id`, directive.Void); err != nil {
-					return err
+					return nil, false, err
 				}
 				summary.PendingDeleted++
+				applied = append(applied, directive)
 			}
 		case directive.Convert != nil:
 			conversion := directive.Convert
 			if conversion.ID == "" {
-				return fmt.Errorf("bank conversion requires a transaction ID")
+				return nil, false, fmt.Errorf("bank conversion requires a transaction ID")
 			}
 			if err := checkBankTransaction(conversion.Transaction); err != nil {
-				return err
+				return nil, false, err
 			}
 			var present int
 			err := tx.QueryRow(`SELECT 1 FROM transactions WHERE id = ? AND user_id = :user_id`, conversion.ID).Scan(&present)
@@ -401,34 +525,35 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				continue
 			}
 			if err != nil {
-				return err
+				return nil, false, err
 			}
 			if err := writeBankValues(tx, conversion.ID, conversion.Transaction); err != nil {
-				return err
+				return nil, false, err
 			}
 			if _, err := tx.Exec(`DELETE FROM transaction_sync_keys WHERE transaction_id = ? AND user_id = :user_id`, conversion.ID); err != nil {
-				return err
+				return nil, false, err
 			}
 			if err := recordBankKeys(tx, conversion.ID, conversion.AddKeys); err != nil {
-				return err
+				return nil, false, err
 			}
 			if conversion.Facts != nil {
 				if err := observeBankTransaction(tx, &BankObservation{Keys: conversion.AddKeys, Facts: *conversion.Facts}); err != nil {
-					return err
+					return nil, false, err
 				}
 			}
 			summary.SettledConverted++
+			applied = append(applied, directive)
 		case directive.Upsert != nil:
 			upsert := directive.Upsert
 			if err := checkBankTransaction(upsert.Transaction); err != nil {
-				return err
+				return nil, false, err
 			}
 			if len(upsert.Keys) == 0 {
-				return fmt.Errorf("bank upsert requires at least one key")
+				return nil, false, fmt.Errorf("bank upsert requires at least one key")
 			}
 			transactionID, err := resolveBankKeysFromMap(upsert.Keys, byKey)
 			if err != nil {
-				return err
+				return nil, false, err
 			}
 			transaction := upsert.Transaction
 			if transactionID == "" {
@@ -440,20 +565,20 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				nextOrder++
 				transaction.ID, err = newRowID()
 				if err != nil {
-					return err
+					return nil, false, err
 				}
 				if err := claimRowID(tx, transaction.ID, "transaction"); err != nil {
-					return err
+					return nil, false, err
 				}
 				if err := insertTransaction(tx, position, &transaction, transaction.Source); err != nil {
-					return err
+					return nil, false, err
 				}
 				if err := recordBankKeys(tx, transaction.ID, upsert.Keys); err != nil {
-					return err
+					return nil, false, err
 				}
 				if upsert.Facts != nil {
 					if err := observeBankTransaction(tx, &BankObservation{Keys: upsert.Keys, Facts: *upsert.Facts}); err != nil {
-						return err
+						return nil, false, err
 					}
 				}
 				position++
@@ -462,21 +587,43 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				} else {
 					summary.SettledInserted++
 				}
+				applied = append(applied, directive)
 				continue
 			}
 			transaction.ID = transactionID
+			handled, changed, err := tryApplySettledBankCorrection(tx, transaction.ID, upsert)
+			if err != nil {
+				return nil, false, err
+			}
+			if handled {
+				// Record facts here too: reconcile emits a separate Observe
+				// with the same facts, but raw store callers may not, and
+				// observe is idempotent. Facts order: read before update above.
+				if upsert.Facts != nil {
+					if err := observeBankTransaction(tx, &BankObservation{Keys: upsert.Keys, Facts: *upsert.Facts}); err != nil {
+						return nil, false, err
+					}
+				}
+				if changed {
+					summary.PendingUpdated++
+					appliedCorrection = true
+					applied = append(applied, directive)
+				}
+				continue
+			}
 			if err := writeBankValues(tx, transaction.ID, transaction); err != nil {
-				return err
+				return nil, false, err
 			}
 			if upsert.Facts != nil {
 				if err := observeBankTransaction(tx, &BankObservation{Keys: upsert.Keys, Facts: *upsert.Facts}); err != nil {
-					return err
+					return nil, false, err
 				}
 			}
 			summary.PendingUpdated++
+			applied = append(applied, directive)
 		default:
-			return fmt.Errorf("bank directive sets no action")
+			return nil, false, fmt.Errorf("bank directive sets no action")
 		}
 	}
-	return nil
+	return applied, appliedCorrection, nil
 }

@@ -568,3 +568,48 @@ func TestReconcileSuggestsButDoesNotConvertLodging(t *testing.T) {
 		t.Fatalf("lodging = %+v, want void plus insert", directives)
 	}
 }
+
+// Duplicate-suppressed and uncovered-account rows are untouched by the
+// settled-correction path (finding 008 D2-N1).
+func TestSettledCorrectionLeavesDuplicateSuppressedAndUncoveredRowsUntouched(t *testing.T) {
+	// A second exact-duplicate settled row in the same account suppresses
+	// correction of the recorded row.
+	recorded := reconcileBankRow("recorded", "Corner Store", "prime_card", "42.10", false, false, store.BankKey{Provider: store.ProviderSimpleFIN, AccountID: "prime_card", TransactionID: "txn1"})
+	recorded.Transaction.PostedTime = 1785715200
+	recorded.Transaction.TransactionTime = 1785715200
+	candidate := reconcileTransaction("Corner Store", "prime_card", "99.99", false, 1785715200)
+	candidate.TransactionID = "txn1"
+	candidate.Facts = &types.TransactionFacts{Description: "Corner Store", Amount: "-99.99", Currency: "USD", PostedTime: 1785715200}
+	// Exact duplicate of an existing separate settled row -> suppressed.
+	dup := reconcileTransaction("Corner Store", "prime_card", "42.10", false, 1785715200)
+	dup.TransactionID = "txn2"
+	dup.Facts = &types.TransactionFacts{Description: "Corner Store", Amount: "-42.10", Currency: "USD", PostedTime: 1785715200}
+	existingDup := reconcileBankRow("existing-dup", "Corner Store", "prime_card", "42.10", false, false, store.BankKey{Provider: store.ProviderSimpleFIN, AccountID: "prime_card", TransactionID: "txn2"})
+	existingDup.Transaction.PostedTime = 1785715200
+	existingDup.Transaction.TransactionTime = 1785715200
+
+	bank := []store.BankRow{recorded, existingDup}
+	settled := []store.SyncTransaction{candidate, dup}
+	directives := Reconcile(nil, settled, bank, map[string]bool{"prime_card": true})
+	for _, d := range directives {
+		if d.Upsert != nil && len(d.Upsert.Keys) > 0 && d.Upsert.Keys[0].TransactionID == "txn2" {
+			t.Fatalf("duplicate-suppressed row got a correction upsert: %+v", d.Upsert)
+		}
+	}
+}
+
+func TestSettledCorrectionSkipsUncoveredAccount(t *testing.T) {
+	row := reconcileBankRow("recorded", "Corner Store", "prime_card", "42.10", false, false, store.BankKey{Provider: store.ProviderSimpleFIN, AccountID: "prime_card", TransactionID: "txn1"})
+	row.Transaction.PostedTime = 1785715200
+	row.Transaction.TransactionTime = 1785715200
+	candidate := reconcileTransaction("Corner Store", "prime_card", "99.99", false, 1785715200)
+	candidate.TransactionID = "txn1"
+	candidate.Facts = &types.TransactionFacts{Description: "Corner Store", Amount: "-99.99", Currency: "USD", PostedTime: 1785715200}
+	// Account not covered -> no correction, no observe-suppression of it.
+	directives := Reconcile(nil, []store.SyncTransaction{candidate}, []store.BankRow{row}, map[string]bool{})
+	for _, d := range directives {
+		if d.Upsert != nil {
+			t.Fatalf("uncovered account got a correction upsert: %+v", d.Upsert)
+		}
+	}
+}

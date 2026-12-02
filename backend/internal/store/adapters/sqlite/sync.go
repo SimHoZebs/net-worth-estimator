@@ -404,14 +404,16 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 		directives = kept
 	}
 
-	if err := applyBankDirectives(tx, directives, &summary); err != nil {
+	applied, appliedCorrection, err := applyBankDirectives(tx, directives, &summary)
+	if err != nil {
 		return summary, err
 	}
 
 	// The dirty mark and revision bump commit atomically with the sync
 	// writes: a reader never observes a clean stored projection that
-	// predates the just-committed sync.
-	if syncPlanDirtiesProjection(checkpoints, directives) {
+	// predates the just-committed sync. Dirtying depends on applied
+	// changes, not emitted directives: an unchanged re-delivery is a no-op.
+	if syncPlanDirtiesProjection(checkpoints, applied) || appliedCorrection {
 		if err := markProjectionDirtyTx(tx); err != nil {
 			return summary, fmt.Errorf("mark projection dirty: %w", err)
 		}

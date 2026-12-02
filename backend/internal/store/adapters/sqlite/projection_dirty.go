@@ -55,8 +55,9 @@ func markProjectionDirty(exec sqlExec) error {
 
 // syncPlanDirtiesProjection preserves the effective pre-flatten invalidation
 // predicate without computing or threading a date. Only a positive checkpoint
-// instant or a positive posted/transaction instant on an upsert or conversion
-// changes the projection; observation and void directives alone do not.
+// instant or a positive posted/transaction instant on an applied upsert or
+// conversion changes the projection; observation and void directives alone
+// do not. Callers pass applied directives, not emitted ones.
 func syncPlanDirtiesProjection(checkpoints []SyncCheckpoint, directives []BankDirective) bool {
 	for _, checkpoint := range checkpoints {
 		if checkpoint.ObservedAt > 0 {

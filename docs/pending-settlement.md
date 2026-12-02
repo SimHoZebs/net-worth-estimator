@@ -133,6 +133,15 @@ longer lodging windows, marketplace splits, and the rejection cases.
 
 ## Appendix B: settlement backfill
 
+Bank corrections to settled rows apply automatically. A same-key settled
+re-delivery is compared against the last bank-delivered facts in
+transaction_source_facts, never against the possibly owner-edited row. When the
+bank changed a bank-owned field (amount, posted time, bank description facts),
+only those fields update the row. The owner name, category, claim, enabled, and
+every other owner edit stay untouched. A changed bank description keeps the
+owner name when the owner renamed the row and only refreshes the stored facts.
+Unchanged re-deliveries stay no-ops.
+
 For databases that predate the satellite, the offline backfill first applies the
 legacy lifecycle and equality conditions, then requires persisted source facts
 with `pending` exactly boolean `true` and a present numeric `postedTime` exactly

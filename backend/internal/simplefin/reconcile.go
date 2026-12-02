@@ -165,8 +165,10 @@ func candidateKey(item store.SyncTransaction) store.BankKey {
 // hold becomes the posted charge. Only this provider's rows and keys
 // participate; other providers' bank rows are invisible to it. Covered limits
 // stale handling to resolved accounts so unlinked accounts' rows are never
-// touched. A candidate whose key already points at a settled row is already
-// imported and never reprocesses, so repeat feeds are stable no-ops. A claimed
+// touched. A same-key settled re-delivery that is not an exact duplicate flows
+// as a correction upsert; the store compares the incoming bank values against
+// the last bank-delivered facts and applies only changed bank-owned fields,
+// so unchanged repeats stay no-ops and owner-owned fields never move. A claimed
 // row with an explicit provisional-posting marker accepts one real same-key
 // posting, and only such a claimed row can convert a different-key posting.
 // Keys that point only at pending or void rows never suppress a settled
@@ -418,6 +420,46 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 				transaction = preserveOccurredTime(transaction, row.Transaction)
 			}
 		}
+		directives = append(directives, store.BankDirective{
+			Upsert: &store.BankUpsert{Transaction: transaction, Keys: []store.BankKey{candidateKey(candidate)}, Facts: candidate.Facts},
+		})
+	}
+	// Same-key settled re-deliveries that are already imported still flow as
+	// correction upserts when their bank-owned values differ from the stored
+	// row. The store compares the incoming bank values against the last
+	// bank-delivered facts and applies only changed bank-owned fields,
+	// preserving owner-owned fields. Exact duplicates and unchanged repeats
+	// stay suppressed here; only the Observe below refreshes facts.
+	for _, candidate := range settled {
+		if !recordedSettled(candidate) || !coveredAccount(candidate) {
+			continue
+		}
+		if candidate.Facts == nil || duplicateSuppressed(candidate) {
+			continue
+		}
+		id, ok := byKey[candidateKey(candidate)]
+		if !ok {
+			continue
+		}
+		row, exists := byID[id]
+		if !exists || row.Transaction.Pending || row.Transaction.Void {
+			continue
+		}
+		incomingCents, ok := transactionAmountCents(candidate.Transaction)
+		if !ok || incomingCents <= 0 {
+			continue
+		}
+		storedCents, ok := transactionAmountCents(row.Transaction)
+		if !ok || storedCents <= 0 {
+			continue
+		}
+		if incomingCents == storedCents && candidate.Transaction.PostedTime == row.Transaction.PostedTime {
+			continue
+		}
+		if candidate.Transaction.PostedTime <= 0 || row.Transaction.PostedTime <= 0 {
+			continue
+		}
+		transaction := preserveOccurredTime(candidate.Transaction, row.Transaction)
 		directives = append(directives, store.BankDirective{
 			Upsert: &store.BankUpsert{Transaction: transaction, Keys: []store.BankKey{candidateKey(candidate)}, Facts: candidate.Facts},
 		})
