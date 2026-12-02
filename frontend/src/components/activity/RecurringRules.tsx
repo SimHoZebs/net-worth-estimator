@@ -296,6 +296,9 @@ export function RecurringRules({
 		return (
 			<>
 				<span
+					// Exception: the order gutter sizes to two tabular digits. No
+					// spacing token expresses a digit advance; ch tracks it while
+					// 1–2 digit counts stay aligned.
 					className="min-w-[2ch] text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums"
 					aria-hidden={compact ? undefined : true}
 				>
@@ -341,7 +344,9 @@ export function RecurringRules({
 	return (
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-4">
-				<p className="p-0 text-xs leading-[1.8] text-muted-foreground">
+				{/* Exception: this caption keeps an airier 1.8 than relaxed (1.625)
+				at text-xs. No leading token sits between relaxed and loose. */}
+			<p className="p-0 text-xs leading-[1.8] text-muted-foreground">
 					Execution order for this account. Same-day transactions apply in this
 					order.
 				</p>
