@@ -3,10 +3,12 @@ import { useId, useMemo } from "react";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { useUserReadOnly } from "@/state/useUserScope.ts";
 import { useTransferLinks } from "@/state/analyses.ts";
-import { useSavedSchedules } from "@/state/savedState.ts";
+import {
+	useSavedSchedules,
+	useSavedScheduleTransactions,
+} from "@/state/savedState.ts";
 import type { SafeSpendingSettingsState } from "@/state/useSafeSpendingSettings.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
-import { scheduleToDisplay } from "@/domain/transactionRows.ts";
 import type { TransactionOrder } from "@/domain/transactionSort.ts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -59,12 +61,10 @@ export function SafeSpendingDetail({
 	const transferLinks = useTransferLinks();
 	const savedSchedules = useSavedSchedules();
 	const schedules = useMemo(() => savedSchedules ?? [], [savedSchedules]);
-	const displayRules = useMemo(
-		() => schedules.map(scheduleToDisplay),
-		[schedules],
-	);
+	// Rule rows read the boundary mapping; raw schedules stay for settings.
+	const displayRules = useSavedScheduleTransactions();
 	const savedRows = useMemo(
-		() => [...(transactions ?? []), ...displayRules],
+		() => [...(transactions ?? []), ...(displayRules ?? [])],
 		[transactions, displayRules],
 	);
 

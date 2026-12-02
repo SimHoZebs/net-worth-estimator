@@ -13,6 +13,7 @@ const observers = vi.hoisted(() => ({
 	settings: vi.fn(),
 	transactions: vi.fn(),
 	schedules: vi.fn(),
+	scheduleTransactions: vi.fn(),
 	transferLinks: vi.fn(),
 }));
 
@@ -25,6 +26,7 @@ vi.mock("@/state/useSafeSpendingSettings.ts", () => ({
 vi.mock("@/state/savedState.ts", () => ({
 	useSavedTransactionsForAccounts: observers.transactions,
 	useSavedSchedules: observers.schedules,
+	useSavedScheduleTransactions: observers.scheduleTransactions,
 }));
 vi.mock("@/state/analyses.ts", () => ({
 	useTransferLinks: observers.transferLinks,
@@ -60,6 +62,7 @@ beforeEach(() => {
 	});
 	observers.transactions.mockReset().mockReturnValue(transactions);
 	observers.schedules.mockReset().mockReturnValue([]);
+	observers.scheduleTransactions.mockReset().mockReturnValue([]);
 	observers.transferLinks.mockReset().mockReturnValue({
 		data: { links: [] },
 		isError: false,

@@ -14,7 +14,6 @@ import {
 	useRemoteProjection,
 } from "../../state/useRemoteProjection.ts";
 import { useSchedules } from "../../state/workspaceResources.ts";
-import { scheduleToDisplay } from "../../domain/transactionRows.ts";
 import { AccountIcon } from "../../components/AccountIcon.tsx";
 import { AccountDetails } from "../../components/activity/AccountDetails.tsx";
 import { CardStatementsList } from "../../components/activity/CardStatementsList.tsx";
@@ -28,7 +27,6 @@ import {
 	accountBalanceHeaderData,
 	componentIds,
 	isGroupedDisplay,
-	toDisplayTransaction,
 } from "../../domain/accountDisplay.ts";
 import { RecurringRules } from "../../components/activity/RecurringRules.tsx";
 import { Transactions } from "../../components/activity/Transactions.tsx";
@@ -43,6 +41,7 @@ import {
 } from "@/components/ui/tabs.tsx";
 import {
 	useSavedAccounts,
+	useSavedScheduleTransactions,
 	useSavedStartDate,
 	useSavedTransactions,
 } from "../../state/savedState.ts";
@@ -201,12 +200,18 @@ function AccountDetailContent({
 			),
 		[rules, account],
 	);
+	// Recurring rows read the boundary-mapped schedules and keep the ones
+	// touching this account; reuse the accountRules ids instead of a second
+	// account matcher.
+	const scheduleTransactions = useSavedScheduleTransactions();
+	const accountRuleIds = useMemo(
+		() => new Set(accountRules.map((rule) => rule.id)),
+		[accountRules],
+	);
 	const recurring = useMemo(
 		() =>
-			accountRules.map((rule) =>
-				toDisplayTransaction(scheduleToDisplay(rule), accounts),
-			),
-		[accountRules, accounts],
+			(scheduleTransactions ?? []).filter((row) => accountRuleIds.has(row.id)),
+		[scheduleTransactions, accountRuleIds],
 	);
 	// The activity tab maps projected occurrences back to their saved
 	// definition, and both transactions and rules own occurrences.

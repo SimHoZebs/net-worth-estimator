@@ -10,15 +10,13 @@ import { performSave } from "../../state/workspaceWrites.ts";
 import {
 	getEvaluationSummary,
 	refreshEvaluations,
-	useAccountBalances,
 } from "../../state/workspaceResources.ts";
+import { useSavedAccounts } from "../../state/savedState.ts";
 import { isRecord } from "../../domain/guards.ts";
 import { parseDisplayNumber } from "./formValues.ts";
 import { Input } from "@/components/ui/input.tsx";
 import { EditorDialog } from "./EditorDialog.tsx";
 import { EditorField, EditorSelect, MoneyField } from "./editorFields.tsx";
-import { balanceRowToDisplay } from "../../api/adapter.ts";
-import { toDisplayAccounts } from "../../domain/accountDisplay.ts";
 
 /** Display kind to backend evaluation table type. */
 function evaluationBackendType(kind: "net-worth" | "reserve"): string {
@@ -60,10 +58,8 @@ export function EvaluationEditor({
 	const kindId = useId();
 	const targetId = useId();
 	const accountIdInput = useId();
-	const balances = useAccountBalances();
-	const accounts = toDisplayAccounts(
-		(balances.data?.accounts ?? []).map(balanceRowToDisplay),
-	).filter((account) => !account.archived);
+	const savedAccounts = useSavedAccounts();
+	const accounts = (savedAccounts ?? []).filter((account) => !account.archived);
 
 	const dirty =
 		name !== (item?.name ?? "") ||

@@ -8,6 +8,7 @@ import {
 	plannedPurchaseRowToDisplay,
 } from "../api/adapter.ts";
 import {
+	scheduleToDisplay,
 	transactionStartDateOf,
 	transactionToDisplay,
 } from "../domain/transactionRows.ts";
@@ -35,6 +36,10 @@ import {
  * loaded. Accounts come from balance rows, transactions from the transaction
  * query, evaluations from the evaluation summary, and purchases and the
  * start date from the saved financial model.
+ *
+ * Each row kind maps to display shapes exactly once in this module, at the
+ * row-query boundary. Views read these hooks instead of re-wrapping rows at
+ * call sites, so saved grids render identical values from one mapping.
  *
  * Outputs are referentially stable for unchanged query data: selection and
  * form memos plus effects can depend on them without re-running every
@@ -75,6 +80,25 @@ export function useSavedTransactionsForAccounts(
 	);
 }
 
+/**
+ * Saved recurrence rules as display transactions. Each rule kind maps once
+ * here at the row-query boundary; views read this hook instead of
+ * re-wrapping savedState rows at call sites.
+ */
+export function useSavedScheduleTransactions(): Transaction[] | null {
+	const accounts = useSavedAccounts();
+	const rules = useSavedSchedules();
+	return useMemo(
+		() =>
+			rules === null || accounts === null
+				? null
+				: rules.map((rule) =>
+						toDisplayTransaction(scheduleToDisplay(rule), accounts),
+					),
+		[rules, accounts],
+	);
+}
+
 /** Saved transaction query rows as display transactions. */
 export function useSavedTransactions(): Transaction[] | null {
 	return useSavedTransactionsForAccounts(useSavedAccounts());
@@ -82,8 +106,8 @@ export function useSavedTransactions(): Transaction[] | null {
 
 /**
  * Saved recurrence rules as the canonical rule rows. They are not display
- * transactions; callers that need the shared row views map them through
- * scheduleToDisplay and read cadence directly from the rule.
+ * transactions; callers that need the shared row views read
+ * useSavedScheduleTransactions and read cadence directly from the rule.
  */
 export function useSavedSchedules(): Schedule[] | null {
 	return useSchedules().data?.schedules ?? null;

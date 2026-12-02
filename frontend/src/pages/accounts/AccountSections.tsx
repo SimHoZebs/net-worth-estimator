@@ -17,11 +17,6 @@ import {
 	sortTransactionsByDate,
 	type TransactionOrder,
 } from "../../domain/transactionSort.ts";
-import { balanceRowToDisplay } from "../../api/adapter.ts";
-import {
-	toDisplayAccounts,
-	toDisplayTransaction,
-} from "../../domain/accountDisplay.ts";
 import { visibleAccounts, visibleTransactions } from "../../domain/model.ts";
 import type { EditorTarget } from "../../domain/accountEdits.ts";
 import {
@@ -30,15 +25,16 @@ import {
 	useTransactions,
 } from "../../state/workspaceResources.ts";
 import {
-	scheduleToDisplay,
-	transactionToDisplay,
-} from "../../domain/transactionRows.ts";
-import {
 	recurrenceFromScheduleLike,
 	recurrenceSentence,
 } from "../../domain/recurrence.ts";
 import { useUserReadOnly } from "../../state/useUserScope.ts";
-import { useSavedAccounts, useSavedStartDate } from "../../state/savedState.ts";
+import {
+	useSavedAccounts,
+	useSavedScheduleTransactions,
+	useSavedStartDate,
+	useSavedTransactions,
+} from "../../state/savedState.ts";
 import { useRouter } from "@tanstack/react-router";
 import { useWorkspaceOverlayActions } from "../../workspace/useWorkspaceOverlayActions.ts";
 import { AccountsPanel } from "./AccountsPanel.tsx";
@@ -82,19 +78,16 @@ function AccountsView({
 }) {
 	const [query, setQuery] = useState("");
 	const balances = useAccountBalances();
+	const savedAccounts = useSavedAccounts();
 	const searchId = useId();
 	const searchRef = useRef<HTMLInputElement>(null);
 	useEffect(() => {
 		if (consumeAccountSearchFocus()) searchRef.current?.focus();
 	}, []);
+	// Accounts read the boundary mapping; balances stays for load status.
 	const visible = useMemo(
-		() =>
-			visibleAccounts(
-				toDisplayAccounts(
-					(balances.data?.accounts ?? []).map(balanceRowToDisplay),
-				),
-			),
-		[balances.data],
+		() => visibleAccounts(savedAccounts ?? []),
+		[savedAccounts],
 	);
 	const accounts = visible.filter((account) =>
 		account.name.toLowerCase().includes(query.toLowerCase()),
@@ -170,25 +163,14 @@ function TransactionsView({
 	// amounts show directly; formula-derived amounts stay Varies without
 	// a forecast request. Memos stay mounted while rows load, so inputs
 	// are null-safe; the saved rows gate only the list.
-	const rows = useMemo(
-		() =>
-			(transactionsQuery.data?.transactions ?? []).map((row) =>
-				toDisplayTransaction(transactionToDisplay(row), accounts ?? []),
-			),
-		[transactionsQuery.data, accounts],
-	);
+	const rows = useSavedTransactions();
 	// Rules are their own rows from their own endpoint. The table renders
-	// them through the same display shape the shared editor uses.
+	// them through the same display shape the shared editor uses, mapped
+	// once at the row-query boundary.
+	const ruleRows = useSavedScheduleTransactions();
 	const rules = useMemo(
 		() => rulesQuery.data?.schedules ?? [],
 		[rulesQuery.data],
-	);
-	const ruleRows = useMemo(
-		() =>
-			rules.map((rule) =>
-				toDisplayTransaction(scheduleToDisplay(rule), accounts ?? []),
-			),
-		[rules, accounts],
 	);
 	const ruleCadence = useMemo(
 		() =>
@@ -208,7 +190,7 @@ function TransactionsView({
 	const visible = useMemo(
 		() =>
 			visibleTransactions({
-				transactions: [...rows, ...ruleRows],
+				transactions: [...(rows ?? []), ...(ruleRows ?? [])],
 				accounts: accounts ?? [],
 			}),
 		[rows, ruleRows, accounts],

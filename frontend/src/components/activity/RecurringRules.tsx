@@ -11,10 +11,8 @@ import {
 import { Reorder, useDragControls } from "motion/react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { money } from "../../domain/format.ts";
-import { toDisplayTransaction } from "../../domain/accountDisplay.ts";
 import type { Account, Transaction } from "../../domain/model.ts";
 import type { Schedule } from "@/api/generated/model/schedule.ts";
-import { scheduleToDisplay } from "../../domain/transactionRows.ts";
 import type { EditorTarget } from "../../domain/accountEdits.ts";
 import { moveSchedule } from "@/api/generated/endpoints.ts";
 import { performSave } from "../../state/workspaceWrites.ts";
@@ -47,6 +45,7 @@ import {
 } from "@/components/ui/item.tsx";
 import { transactionIconStyles } from "./activityStyles.ts";
 import { TransactionDetail } from "./TransactionDetail.tsx";
+import { useSavedScheduleTransactions } from "../../state/savedState.ts";
 
 type Direction = "in" | "out" | "transfer";
 
@@ -149,13 +148,15 @@ export function RecurringRules({
 	const [editing, setEditing] = useState(false);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 
-	const rows = useMemo(
-		() =>
-			rules.map((rule) =>
-				toDisplayTransaction(scheduleToDisplay(rule), accounts),
-			),
-		[rules, accounts],
-	);
+	// Rule rows read the boundary-mapped schedules and keep this account's
+	// rules in endpoint order, so the list renders the identical values
+	// every other saved grid shows.
+	const scheduleTransactions = useSavedScheduleTransactions();
+	const rows = useMemo(() => {
+		if (scheduleTransactions === null) return [];
+		const ids = new Set(rules.map((rule) => rule.id));
+		return scheduleTransactions.filter((row) => ids.has(row.id));
+	}, [scheduleTransactions, rules]);
 	// Local identity only: the rule is resolved from current rows each
 	// render, so updates stay current while a removed rule renders as no
 	// selection and closes the detail.
@@ -346,7 +347,7 @@ export function RecurringRules({
 			<div className="flex flex-wrap items-center justify-between gap-4">
 				{/* Exception: this caption keeps an airier 1.8 than relaxed (1.625)
 				at text-xs. No leading token sits between relaxed and loose. */}
-			<p className="p-0 text-xs leading-[1.8] text-muted-foreground">
+				<p className="p-0 text-xs leading-[1.8] text-muted-foreground">
 					Execution order for this account. Same-day transactions apply in this
 					order.
 				</p>

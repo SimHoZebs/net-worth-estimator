@@ -21,9 +21,9 @@ import { useRemoteProjection } from "@/state/useRemoteProjection.ts";
 
 import {
 	refreshEvaluations,
-	useAccountBalances,
 	useServerStatus,
 } from "@/state/workspaceResources.ts";
+import { useSavedAccounts } from "@/state/savedState.ts";
 import { EvaluationCard } from "@/pages/evaluations/EvaluationCard.tsx";
 import { OtherEvaluationCard } from "@/pages/evaluations/OtherEvaluationCard.tsx";
 import { useWorkspaceOverlayActions } from "@/workspace/useWorkspaceOverlayActions.ts";
@@ -67,7 +67,7 @@ export function EvaluationsPage() {
 	// unknowable until the projection lands; they join the grid on arrival.
 	const others = projection?.otherEvaluations ?? [];
 	const evaluations = savedEvaluations;
-	const balances = useAccountBalances();
+	const savedAccounts = useSavedAccounts();
 	const status = useServerStatus().data;
 	const { ids: pinnedIds, toggle: togglePin } = usePinnedEvaluations();
 	// Pins name persisted server instances: every grid row is a saved row,
@@ -77,13 +77,11 @@ export function EvaluationsPage() {
 	const archivedIds = useMemo(
 		() =>
 			new Set(
-				toDisplayAccounts(
-					(balances.data?.accounts ?? []).map(balanceRowToDisplay),
-				)
+				(savedAccounts ?? [])
 					.filter((account) => account.archived)
 					.map((account) => account.id),
 			),
-		[balances.data],
+		[savedAccounts],
 	);
 	const visible = evaluations.filter(
 		(evaluation) =>
@@ -162,5 +160,3 @@ export function EvaluationsPage() {
 		</>
 	);
 }
-import { balanceRowToDisplay } from "../api/adapter.ts";
-import { toDisplayAccounts } from "../domain/accountDisplay.ts";

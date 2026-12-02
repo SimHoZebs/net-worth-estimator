@@ -11,6 +11,7 @@ import {
 	useSavedAccounts,
 	useSavedEvaluations,
 	useSavedPurchases,
+	useSavedScheduleTransactions,
 	useSavedSchedules,
 	useSavedStartDate,
 	useSavedTransactions,
@@ -84,6 +85,21 @@ describe("saved rows", () => {
 		expect(purchases.result.current).toEqual([]);
 		await waitFor(() => expect(startDate.result.current).not.toBeNull());
 		expect(startDate.result.current).toBe("2026-01-31");
+	});
+
+	it("maps saved schedules to display transactions once at the boundary", async () => {
+		stubTestServer();
+		const schedules = renderHook(() => useSavedScheduleTransactions());
+		expect(schedules.result.current).toBeNull();
+		await waitFor(() => expect(schedules.result.current).not.toBeNull());
+		expect(schedules.result.current?.map((row) => row.id)).toEqual(["salary"]);
+		expect(schedules.result.current?.[0]).toMatchObject({
+			kind: "schedule",
+			name: "Salary",
+		});
+		const first = schedules.result.current;
+		schedules.rerender();
+		expect(schedules.result.current).toBe(first);
 	});
 
 	it("derives the saved start date without requesting balances", async () => {

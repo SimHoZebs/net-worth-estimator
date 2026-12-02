@@ -1,12 +1,10 @@
 import { useMemo } from "react";
 import {
 	useSavedAccounts,
-	useSavedSchedules,
+	useSavedScheduleTransactions,
 	useSavedTransactions,
 	useSavedEvaluations,
 } from "../state/savedState.ts";
-import { scheduleToDisplay } from "../domain/transactionRows.ts";
-import { toDisplayTransaction } from "../domain/accountDisplay.ts";
 import { resolveOverlay, type OverlayRows } from "./overlay.ts";
 import { useWorkspaceOverlayActions } from "./useWorkspaceOverlayActions.ts";
 
@@ -15,22 +13,15 @@ export function useWorkspaceOverlays() {
 	const { search, ...actions } = useWorkspaceOverlayActions();
 	const accounts = useSavedAccounts();
 	const transactions = useSavedTransactions();
-	const savedRules = useSavedSchedules();
-	const ruleRows = useMemo(
-		() =>
-			(savedRules ?? []).map((rule) =>
-				toDisplayTransaction(scheduleToDisplay(rule), accounts ?? []),
-			),
-		[savedRules, accounts],
-	);
+	const ruleRows = useSavedScheduleTransactions();
 	// Deep links resolve against every saved row. Wait for both row
 	// sources so a rule link never reports unavailable before it arrives.
 	const allTransactions = useMemo(
 		() =>
-			transactions === null || savedRules === null
+			transactions === null || ruleRows === null
 				? null
 				: [...transactions, ...ruleRows],
-		[transactions, savedRules, ruleRows],
+		[transactions, ruleRows],
 	);
 	const evaluations = useSavedEvaluations();
 	const rows: OverlayRows = {

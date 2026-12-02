@@ -23,6 +23,7 @@ const {
 	savedRows: {
 		accounts: vi.fn(),
 		transactions: vi.fn(),
+		scheduleTransactions: vi.fn(),
 		startDate: vi.fn(),
 	},
 	navigateMock: vi.fn(),
@@ -70,6 +71,7 @@ vi.mock("../../state/useUserScope.ts", () => ({
 vi.mock("../../state/savedState.ts", () => ({
 	useSavedAccounts: savedRows.accounts,
 	useSavedTransactions: savedRows.transactions,
+	useSavedScheduleTransactions: savedRows.scheduleTransactions,
 	useSavedStartDate: savedRows.startDate,
 }));
 vi.mock("../../workspace/useWorkspaceOverlayActions.ts", () => ({
@@ -212,9 +214,11 @@ beforeEach(() => {
 	openEditorMock.mockReset();
 	savedRows.accounts.mockReset();
 	savedRows.transactions.mockReset();
+	savedRows.scheduleTransactions.mockReset();
 	savedRows.startDate.mockReset();
 	savedRows.accounts.mockReturnValue([baseAccount]);
 	savedRows.transactions.mockReturnValue([transaction]);
+	savedRows.scheduleTransactions.mockReturnValue([]);
 	savedRows.startDate.mockReturnValue(financialModelFixture.startDate);
 	readOnlyMock.mockReturnValue(false);
 	accountEditMock.mockImplementation((account: Account) => editStub(account));

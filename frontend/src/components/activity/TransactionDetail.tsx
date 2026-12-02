@@ -140,11 +140,11 @@ import { useAnalysisFindings } from "../../state/analyses.ts";
 import {
 	useSavedAccounts,
 	useSavedSchedules,
+	useSavedScheduleTransactions,
 	useSavedStartDate,
 	useSavedTransactions,
 } from "../../state/savedState.ts";
 import { useUserReadOnly } from "../../state/useUserScope.ts";
-import { scheduleToDisplay } from "../../domain/transactionRows.ts";
 import { useSharingGrants } from "../../state/sharing.ts";
 import { useSettleCandidates } from "../../state/settleCandidates.ts";
 import { useClaimOccurrenceOptions } from "../../state/scheduleOccurrences.ts";
@@ -633,18 +633,17 @@ export function TransactionDetail({
 	// Claim targets and related-rule lookups use only canonical saved rows.
 	// Dependent controls stay gated until both row sources have loaded.
 	const savedTransactions = useSavedTransactions();
+	const scheduleTransactions = useSavedScheduleTransactions();
 	const canonicalTransactions = savedTransactions ?? EMPTY_TRANSACTIONS;
-	const transactionsLoaded = savedTransactions !== null && savedRules !== null;
+	const transactionsLoaded =
+		savedTransactions !== null && scheduleTransactions !== null;
 	// Claim targets and void candidates span both row kinds; rules arrive
-	// from their own endpoint and are mapped to the shared display shape.
+	// mapped once at the row-query boundary.
 	const allTransactions = useMemo(() => {
-		const rows = [
-			...canonicalTransactions,
-			...(savedRules ?? []).map(scheduleToDisplay),
-		];
+		const rows = [...canonicalTransactions, ...(scheduleTransactions ?? [])];
 		const byId = new Map(rows.map((row) => [row.id, row]));
 		return [...byId.values()];
-	}, [canonicalTransactions, savedRules]);
+	}, [canonicalTransactions, scheduleTransactions]);
 	// Claim candidates come from the server occurrence list for the selected
 	// schedule, closest to the day the transaction actually happened first.
 	// The row's own saved claim always stays listed.

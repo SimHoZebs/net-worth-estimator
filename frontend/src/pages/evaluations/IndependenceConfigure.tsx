@@ -15,6 +15,7 @@ import { TogglePill } from "@/pages/outlook/safe-spending/TogglePill.tsx";
 import { updateEvaluation } from "@/api/generated/endpoints.ts";
 import { useEvaluationSummary } from "@/state/evaluationQueries.ts";
 import { performSave } from "@/state/workspaceWrites.ts";
+import { useSavedAccounts } from "@/state/savedState.ts";
 import {
 	refreshEvaluations,
 	useAccountBalances,
@@ -123,6 +124,7 @@ export function buildFiConfig(
 export function IndependenceConfigure({ instanceId }: { instanceId: string }) {
 	const summary = useEvaluationSummary();
 	const balances = useAccountBalances();
+	const savedAccounts = useSavedAccounts();
 	const catalog = useTransactionCatalog();
 	const readOnly = useServerStatus().data?.readOnly ?? false;
 	const row = useMemo(
@@ -134,15 +136,13 @@ export function IndependenceConfigure({ instanceId }: { instanceId: string }) {
 	);
 	const accounts = useMemo(
 		() =>
-			toDisplayAccounts(
-				(balances.data?.accounts ?? []).map(balanceRowToDisplay),
-			).map((account) => ({
+			(savedAccounts ?? []).map((account) => ({
 				id: account.id,
 				name: account.name,
 				kind: parseUnion(account.kind, ACCOUNT_KINDS) ?? "cash",
 				color: account.color ?? null,
 			})),
-		[balances.data],
+		[savedAccounts],
 	);
 	const incomeCandidates = useMemo(() => {
 		const seen = new Set<string>();
@@ -372,5 +372,3 @@ function IndependenceForm({
 		</div>
 	);
 }
-import { balanceRowToDisplay } from "../../api/adapter.ts";
-import { toDisplayAccounts } from "../../domain/accountDisplay.ts";
