@@ -113,7 +113,7 @@ describe("safe spending summary query", () => {
 		);
 		serverQueryClient().setQueryData(safeSpendingSettingsKey(), {
 			...defaultSafeSpendingSettings(),
-			spendingAccountIds: ["other-cash"],
+			cashAccountIds: ["other-cash"],
 		});
 		expect(current.queryKey).not.toEqual(
 			safeSpendingSummaryOptions(["revision-a"]).queryKey,

@@ -459,10 +459,10 @@ export interface ErrorSSEData {
 }
 export type SafeSpendingSettings = Omit<
 	GeneratedSafeSpendingSettings,
-	"cycleStartDay" | "paydayDay" | "savingsTarget" | "incomeScheduleIds"
+	"cycleStartDay" | "cardPayoffDay" | "savingsTarget" | "incomeScheduleIds"
 > & {
 	cycleStartDay: number;
-	paydayDay: number;
+	cardPayoffDay: number;
 	savingsTarget: number;
 	/** Explicit recurrence rule sources. Empty means no automatic income. */
 	incomeScheduleIds: string[];
@@ -658,13 +658,13 @@ export function toGeneratedSafeSpendingBody(
 	settings: SafeSpendingSettings,
 ): GeneratedSafeSpendingBody {
 	return {
-		accountIds: settings.accountIds,
+		cardAccountIds: settings.cardAccountIds,
 		cycleStartDay: settings.cycleStartDay,
 		incomeScheduleIds: settings.incomeScheduleIds,
-		paydayDay: settings.paydayDay,
+		cardPayoffDay: settings.cardPayoffDay,
 		savingsTarget: settings.savingsTarget,
-		spendingAccountIds: settings.spendingAccountIds,
-		transactionIds: settings.transactionIds,
+		cashAccountIds: settings.cashAccountIds,
+		billScheduleIds: settings.billScheduleIds,
 	};
 }
 

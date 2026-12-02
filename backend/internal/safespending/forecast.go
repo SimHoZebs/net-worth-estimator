@@ -171,7 +171,7 @@ func computeForecast(st *cutState, incomes, cycleIncomes []paydayForecast, nextI
 	ledger := buildCashLedger(st, incomes, cycleIncomes, nextIncomeDate, end, reserves, carriedDebt, outsideHorizonDebt, cycle, following)
 
 	timeline := ledger.flow(viewTimeline)
-	endBalance, fullMinimum := timeline.checkpoint(s.CheckingAvailable, end)
+	endBalance, fullMinimum := timeline.checkpoint(s.CashAvailable, end)
 	if endBalance != nil || fullMinimum != nil && *fullMinimum < 0 {
 		s.ForecastCashRoom = fullMinimum
 	}

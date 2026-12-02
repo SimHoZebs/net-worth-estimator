@@ -11,20 +11,20 @@ describe("sanitizeSafeSpendingSettings", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
 				cycleStartDay: 0,
-				paydayDay: 30.5,
+				cardPayoffDay: 30.5,
 				savingsTarget: -1,
 			}),
-		).toMatchObject({ cycleStartDay: 20, paydayDay: 30, savingsTarget: 0 });
+		).toMatchObject({ cycleStartDay: 20, cardPayoffDay: 30, savingsTarget: 0 });
 	});
 
 	it("keeps valid monthly budget settings", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
 				cycleStartDay: 1,
-				paydayDay: 31,
+				cardPayoffDay: 31,
 				savingsTarget: 500.25,
 			}),
-		).toMatchObject({ cycleStartDay: 1, paydayDay: 31, savingsTarget: 500.25 });
+		).toMatchObject({ cycleStartDay: 1, cardPayoffDay: 31, savingsTarget: 500.25 });
 	});
 
 	it("keeps an explicit empty income-schedule selection", () => {
@@ -36,27 +36,27 @@ describe("sanitizeSafeSpendingSettings", () => {
 	it("deduplicates income schedules and keeps the raw stored selections", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
-				spendingAccountIds: ["checking", "gone"],
+				cashAccountIds: ["checking", "gone"],
 				incomeScheduleIds: ["salary", "salary", "bonus"],
 			}),
 		).toMatchObject({
-			spendingAccountIds: ["checking", "gone"],
+			cashAccountIds: ["checking", "gone"],
 			incomeScheduleIds: ["salary", "bonus"],
 		});
 	});
 });
 
 describe("safe spending settings round-trip", () => {
-	it("preserves cycleStartDay, paydayDay, and savingsTarget through the generated body", () => {
+	it("preserves cycleStartDay, cardPayoffDay, and savingsTarget through the generated body", () => {
 		const settings = sanitizeSafeSpendingSettings({
 			cycleStartDay: 7,
-			paydayDay: 15,
+			cardPayoffDay: 15,
 			savingsTarget: 1234.56,
 		});
 		const body = toGeneratedSafeSpendingBody(settings);
 		expect(body).toMatchObject({
 			cycleStartDay: 7,
-			paydayDay: 15,
+			cardPayoffDay: 15,
 			savingsTarget: 1234.56,
 		});
 		expect(sanitizeSafeSpendingSettings(body)).toEqual(settings);
@@ -66,15 +66,15 @@ describe("safe spending settings round-trip", () => {
 		const settings = {
 			...defaultSafeSpendingSettings(),
 			cycleStartDay: 7,
-			paydayDay: 15,
+			cardPayoffDay: 15,
 			savingsTarget: 1234.56,
 		};
 		const body = toGeneratedSafeSpendingBody(settings);
 		const echoed = {
-			accountIds: body.accountIds,
+			cardAccountIds: body.cardAccountIds,
 			incomeScheduleIds: body.incomeScheduleIds,
-			spendingAccountIds: body.spendingAccountIds,
-			transactionIds: body.transactionIds,
+			cashAccountIds: body.cashAccountIds,
+			billScheduleIds: body.billScheduleIds,
 		};
 		expect(sanitizeSafeSpendingSettings(echoed)).toEqual(
 			defaultSafeSpendingSettings(),

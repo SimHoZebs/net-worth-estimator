@@ -5152,7 +5152,26 @@
 						"readOnly": true,
 						"type": "string"
 					},
-					"accountIds": {
+					"billScheduleIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"cardAccountIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"cardPayoffDay": {
+						"default": 30,
+						"format": "int64",
+						"maximum": 31,
+						"minimum": 1,
+						"type": "integer"
+					},
+					"cashAccountIds": {
 						"items": {
 							"type": "string"
 						},
@@ -5171,37 +5190,18 @@
 						},
 						"type": ["array", "null"]
 					},
-					"paydayDay": {
-						"default": 30,
-						"format": "int64",
-						"maximum": 31,
-						"minimum": 1,
-						"type": "integer"
-					},
 					"savingsTarget": {
 						"default": 0,
 						"format": "double",
 						"minimum": 0,
 						"type": "number"
-					},
-					"spendingAccountIds": {
-						"items": {
-							"type": "string"
-						},
-						"type": ["array", "null"]
-					},
-					"transactionIds": {
-						"items": {
-							"type": "string"
-						},
-						"type": ["array", "null"]
 					}
 				},
 				"required": [
-					"accountIds",
-					"spendingAccountIds",
+					"cardAccountIds",
+					"cashAccountIds",
 					"incomeScheduleIds",
-					"transactionIds"
+					"billScheduleIds"
 				],
 				"type": "object"
 			},
@@ -5227,7 +5227,26 @@
 			"SafeSpendingSettings": {
 				"additionalProperties": false,
 				"properties": {
-					"accountIds": {
+					"billScheduleIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"cardAccountIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"cardPayoffDay": {
+						"default": 30,
+						"format": "int64",
+						"maximum": 31,
+						"minimum": 1,
+						"type": "integer"
+					},
+					"cashAccountIds": {
 						"items": {
 							"type": "string"
 						},
@@ -5246,37 +5265,18 @@
 						},
 						"type": ["array", "null"]
 					},
-					"paydayDay": {
-						"default": 30,
-						"format": "int64",
-						"maximum": 31,
-						"minimum": 1,
-						"type": "integer"
-					},
 					"savingsTarget": {
 						"default": 0,
 						"format": "double",
 						"minimum": 0,
 						"type": "number"
-					},
-					"spendingAccountIds": {
-						"items": {
-							"type": "string"
-						},
-						"type": ["array", "null"]
-					},
-					"transactionIds": {
-						"items": {
-							"type": "string"
-						},
-						"type": ["array", "null"]
 					}
 				},
 				"required": [
-					"accountIds",
-					"spendingAccountIds",
+					"cardAccountIds",
+					"cashAccountIds",
 					"incomeScheduleIds",
-					"transactionIds"
+					"billScheduleIds"
 				],
 				"type": "object"
 			},
@@ -5302,11 +5302,11 @@
 						"description": "UTC calendar date of the cash evidence cut",
 						"type": "string"
 					},
-					"cashCushion": {
+					"cashAvailable": {
 						"format": "double",
 						"type": ["number", "null"]
 					},
-					"checkingAvailable": {
+					"cashCushion": {
 						"format": "double",
 						"type": ["number", "null"]
 					},
@@ -5387,7 +5387,7 @@
 					"revision",
 					"cashAsOf",
 					"reasons",
-					"checkingAvailable",
+					"cashAvailable",
 					"bills",
 					"cycleFundingPayday",
 					"payoffDate",

@@ -59,7 +59,7 @@ const settingsFields: { [K in SettingKey]: SettingsField<K> } = {
 		default: 20,
 		read: (value: unknown) => monthlyDay(value, 20),
 	},
-	paydayDay: {
+	cardPayoffDay: {
 		default: 30,
 		read: (value: unknown) => monthlyDay(value, 30),
 	},
@@ -70,12 +70,12 @@ const settingsFields: { [K in SettingKey]: SettingsField<K> } = {
 				? Math.max(0, value)
 				: 0,
 	},
-	accountIds: {
+	cardAccountIds: {
 		default: null as string[] | null,
 		read: (value: unknown) =>
 			Array.isArray(value) ? (stringIds(value) ?? []) : null,
 	},
-	spendingAccountIds: {
+	cashAccountIds: {
 		default: null as string[] | null,
 		read: stringIds,
 	},
@@ -83,7 +83,7 @@ const settingsFields: { [K in SettingKey]: SettingsField<K> } = {
 		default: [] as string[],
 		read: (value: unknown) => [...new Set(stringIds(value) ?? [])],
 	},
-	transactionIds: {
+	billScheduleIds: {
 		default: null as string[] | null,
 		read: stringIds,
 	},
@@ -106,12 +106,12 @@ function assignSetting<K extends SettingKey>(
 
 export const defaultSafeSpendingSettings = (): SafeSpendingSettings => ({
 	cycleStartDay: freshSetting("cycleStartDay"),
-	paydayDay: freshSetting("paydayDay"),
+	cardPayoffDay: freshSetting("cardPayoffDay"),
 	savingsTarget: freshSetting("savingsTarget"),
-	accountIds: freshSetting("accountIds"),
-	spendingAccountIds: freshSetting("spendingAccountIds"),
+	cardAccountIds: freshSetting("cardAccountIds"),
+	cashAccountIds: freshSetting("cashAccountIds"),
 	incomeScheduleIds: freshSetting("incomeScheduleIds"),
-	transactionIds: freshSetting("transactionIds"),
+	billScheduleIds: freshSetting("billScheduleIds"),
 });
 
 export function sanitizeSafeSpendingSettings(

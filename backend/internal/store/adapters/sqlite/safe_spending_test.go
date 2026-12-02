@@ -66,8 +66,8 @@ func TestSafeSpendingSettingsRequiresCurrentStoredDocument(t *testing.T) {
 	for _, raw := range []string{
 		`null`,
 		`{"reserve":100}`, // a retired reserve-only document has no runtime fallback
-		`{"cycleStartDay":20,"paydayDay":30}`,
-		`{"cycleStartDay":20,"paydayDay":30,"savingsTarget":null}`,
+		`{"cycleStartDay":20,"cardPayoffDay":30}`,
+		`{"cycleStartDay":20,"cardPayoffDay":30,"savingsTarget":null}`,
 	} {
 		if settings, err := decodeSafeSpendingSettings(raw); err == nil {
 			t.Errorf("decoded invalid document %s: %+v", raw, settings)

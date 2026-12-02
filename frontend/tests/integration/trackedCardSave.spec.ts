@@ -46,10 +46,10 @@ async function seedTrackedCard(api: APIRequestContext) {
 	expect(observed.ok(), await observed.text()).toBe(true);
 	const settings = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 		data: {
-			accountIds: [CARD_ID],
-			spendingAccountIds: [],
+			cardAccountIds: [CARD_ID],
+			cashAccountIds: [],
 			incomeScheduleIds: [],
-			transactionIds: null,
+			billScheduleIds: null,
 		},
 	});
 	expect(settings.ok(), await settings.text()).toBe(true);

@@ -5,7 +5,7 @@ type SafeSpendingSummary struct {
 	Revision               string             `json:"revision"`
 	CashAsOf               string             `json:"cashAsOf" doc:"UTC calendar date of the cash evidence cut"`
 	Reasons                []string           `json:"reasons"`
-	CheckingAvailable      *float64           `json:"checkingAvailable"`
+	CashAvailable          *float64           `json:"cashAvailable"`
 	Bills                  []SafeSpendingBill `json:"bills"`
 	CycleFundingPayday     *string            `json:"cycleFundingPayday" doc:"Paycheck funding the active spending cycle"`
 	PayoffDate             string             `json:"payoffDate"`

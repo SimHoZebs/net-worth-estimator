@@ -96,7 +96,7 @@ func validateSafeSpendingSettings(settings types.SafeSpendingSettings) error {
 		return errors.New("cycle start day must be between 1 and 31")
 	}
 	if settings.CardPayoffDay < 1 || settings.CardPayoffDay > 31 {
-		return errors.New("payday day must be between 1 and 31")
+		return errors.New("card payoff day must be between 1 and 31")
 	}
 	if settings.SavingsTarget < 0 || math.IsNaN(settings.SavingsTarget) || math.IsInf(settings.SavingsTarget, 0) {
 		return errors.New("savings target must be finite and nonnegative")

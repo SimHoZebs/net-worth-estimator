@@ -92,18 +92,18 @@ a payment and applying it to a statement stay separate decisions.
 ## Settings
 
 The saved settings document carries cycleStartDay for the spending reset
-defaulting to 20, paydayDay for the card payoff day defaulting to 30, and
+defaulting to 20, cardPayoffDay for the card payoff day defaulting to 30, and
 savingsTarget for the monthly savings goal in dollars defaulting to 0.
-accountIds names the tracked cards, where null tracks every declared credit
-card and an empty list tracks none. spendingAccountIds names the cash
+cardAccountIds names the tracked cards, where null tracks every declared credit
+card and an empty list tracks none. cashAccountIds names the cash
 accounts, falling back to the first enabled cash account and then the first
 cash account when no stored id survives. incomeScheduleIds
-names the paycheck schedules that fund the cycles and transactionIds names
+names the paycheck schedules that fund the cycles and billScheduleIds names
 the bill schedules. Existing saved settings need the offline body in
 deploy/migrate.sh before the updated API reads them. That body fills the
 missing days and goal and carries the retired reserve into the savings goal
 where the saved goal is missing or zero, while an authored nonzero goal is
-preserved. No settings are created for a user without a saved document.
+preserved, then renames the retired wire keys to the Go names. No settings are created for a user without a saved document.
 Deleting a manual account removes it from the stored card and cash lists in
 the same transaction while unrelated settings and the null versus empty card
 distinction are preserved.

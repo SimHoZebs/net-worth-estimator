@@ -33,12 +33,12 @@ export function resolveSafeSpendingSelections({
 	settings,
 	displayToday,
 }: SafeSpendingSelectionInput) {
-	const { accountIds, spendingAccountIds, transactionIds, incomeScheduleIds } =
+	const { cardAccountIds, cashAccountIds, billScheduleIds, incomeScheduleIds } =
 		settings;
 	const candidateAccounts = visibleAccounts(accounts);
 	const cards = safeSpendingCards(accounts);
 	const cardIds = cards.map(({ id }) => id);
-	const trackedIds = selectedCardIds(accountIds, cardIds);
+	const trackedIds = selectedCardIds(cardAccountIds, cardIds);
 	const spendableAccounts = candidateAccounts.filter(
 		(account) => !isLiability(account),
 	);
@@ -47,7 +47,7 @@ export function resolveSafeSpendingSelections({
 	const fallback =
 		fallbackId && knownSpendingIds.includes(fallbackId) ? [fallbackId] : [];
 	const spendingIds = resolveEffectiveIds(
-		spendingAccountIds,
+		cashAccountIds,
 		knownSpendingIds,
 		fallback,
 	);
@@ -59,7 +59,7 @@ export function resolveSafeSpendingSelections({
 		today: displayToday,
 	});
 	const billCandidates = buildBillCandidates(schedules, spendingIds);
-	const trackedBillIds = effectiveBillIds(transactionIds, billCandidates);
+	const trackedBillIds = effectiveBillIds(billScheduleIds, billCandidates);
 	return {
 		cards,
 		trackedIds,
@@ -99,7 +99,7 @@ export function safeSpendingSelectionToggles(
 		const next = trackedIds.includes(accountId)
 			? trackedIds.filter((id) => id !== accountId)
 			: [...trackedIds, accountId];
-		updateSettings({ accountIds: next });
+		updateSettings({ cardAccountIds: next });
 	};
 	const toggleSpendingAccount = (accountId: string) => {
 		const knownIds = spendableAccounts.map((account) => account.id);
@@ -107,8 +107,8 @@ export function safeSpendingSelectionToggles(
 		const fallback =
 			fallbackId && knownIds.includes(fallbackId) ? [fallbackId] : [];
 		updateSettings({
-			spendingAccountIds: toggleEffectiveId(
-				settings.spendingAccountIds,
+			cashAccountIds: toggleEffectiveId(
+				settings.cashAccountIds,
 				knownIds,
 				accountId,
 				fallback,
@@ -117,8 +117,8 @@ export function safeSpendingSelectionToggles(
 	};
 	const toggleBill = (transactionId: string) =>
 		updateSettings({
-			transactionIds: toggleEffectiveId(
-				settings.transactionIds,
+			billScheduleIds: toggleEffectiveId(
+				settings.billScheduleIds,
 				billCandidates.map((bill) => bill.id),
 				transactionId,
 			),

@@ -29,18 +29,18 @@ func (b *safeSpendingBody) UnmarshalJSON(data []byte) error {
 	var decoded struct {
 		*plain
 		CycleStartDay optional[int]     `json:"cycleStartDay"`
-		PaydayDay     optional[int]     `json:"paydayDay"`
+		CardPayoffDay optional[int]     `json:"cardPayoffDay"`
 		SavingsTarget optional[float64] `json:"savingsTarget"`
 	}
 	decoded.plain = (*plain)(b)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
-	if decoded.CycleStartDay.Null || decoded.PaydayDay.Null || decoded.SavingsTarget.Null {
-		return fmt.Errorf("cycleStartDay, paydayDay, and savingsTarget cannot be null")
+	if decoded.CycleStartDay.Null || decoded.CardPayoffDay.Null || decoded.SavingsTarget.Null {
+		return fmt.Errorf("cycleStartDay, cardPayoffDay, and savingsTarget cannot be null")
 	}
 	b.CycleStartDay = decoded.CycleStartDay.Value
-	b.CardPayoffDay = decoded.PaydayDay.Value
+	b.CardPayoffDay = decoded.CardPayoffDay.Value
 	b.SavingsTarget = decoded.SavingsTarget.Value
 	return nil
 }
@@ -57,9 +57,10 @@ func (s *handler) getSafeSpendingSettings(_ context.Context, _ *struct{}) (*safe
 
 func (s *handler) setSafeSpendingSettings(_ context.Context, input *safeSpendingInput) (*safeSpendingOutput, error) {
 	settings := types.SafeSpendingSettings(input.Body)
-	// A null or empty selection keeps the existing automatic cash-account
-	// fallback. An explicit selection must name cash accounts that actually
-	// have balance evidence; otherwise the summary cannot show a cash figure.
+	// A null selection keeps the existing automatic cash-account fallback;
+	// an explicit empty list selects no cash account. An explicit selection
+	// must name cash accounts that actually have balance evidence; otherwise
+	// the summary cannot show a cash figure.
 	if len(settings.CashAccountIDs) > 0 {
 		model, err := s.store.LoadModel()
 		if err != nil {

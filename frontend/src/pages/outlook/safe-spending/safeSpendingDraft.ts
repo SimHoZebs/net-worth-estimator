@@ -2,7 +2,13 @@ import type { SafeSpendingSettings } from "@/api/contracts.ts";
 
 export const SAFE_SPENDING_NUMERIC_FIELDS = [
 	{ key: "cycleStartDay", label: "Cycle start day", min: 1, max: 31, step: 1 },
-	{ key: "paydayDay", label: "Payday of month", min: 1, max: 31, step: 1 },
+	{
+		key: "cardPayoffDay",
+		label: "Card payoff day of month",
+		min: 1,
+		max: 31,
+		step: 1,
+	},
 	{
 		key: "savingsTarget",
 		label: "Monthly savings goal ($)",
@@ -20,7 +26,7 @@ export function safeSpendingNumericInputs(
 ): SafeSpendingNumericInputs {
 	return {
 		cycleStartDay: String(settings.cycleStartDay),
-		paydayDay: String(settings.paydayDay),
+		cardPayoffDay: String(settings.cardPayoffDay),
 		savingsTarget: String(settings.savingsTarget),
 	};
 }
@@ -35,7 +41,7 @@ export function dirtySafeSpendingNumericFields(
 ): Record<SafeSpendingNumericKey, boolean> {
 	return {
 		cycleStartDay: draftNumber(inputs.cycleStartDay) !== baseline.cycleStartDay,
-		paydayDay: draftNumber(inputs.paydayDay) !== baseline.paydayDay,
+		cardPayoffDay: draftNumber(inputs.cardPayoffDay) !== baseline.cardPayoffDay,
 		savingsTarget: draftNumber(inputs.savingsTarget) !== baseline.savingsTarget,
 	};
 }
@@ -47,7 +53,7 @@ export function applySafeSpendingNumericInputs(
 	return {
 		...settings,
 		cycleStartDay: Number(inputs.cycleStartDay),
-		paydayDay: Number(inputs.paydayDay),
+		cardPayoffDay: Number(inputs.cardPayoffDay),
 		savingsTarget: Number(inputs.savingsTarget),
 	};
 }
@@ -81,12 +87,12 @@ export function sameSafeSpendingSettings(
 ): boolean {
 	return (
 		left.cycleStartDay === right.cycleStartDay &&
-		left.paydayDay === right.paydayDay &&
+		left.cardPayoffDay === right.cardPayoffDay &&
 		left.savingsTarget === right.savingsTarget &&
-		sameAccountIds(left.accountIds, right.accountIds) &&
-		sameIdSelection(left.spendingAccountIds, right.spendingAccountIds) &&
+		sameAccountIds(left.cardAccountIds, right.cardAccountIds) &&
+		sameIdSelection(left.cashAccountIds, right.cashAccountIds) &&
 		sameIds(left.incomeScheduleIds, right.incomeScheduleIds) &&
-		sameIdSelection(left.transactionIds, right.transactionIds)
+		sameIdSelection(left.billScheduleIds, right.billScheduleIds)
 	);
 }
 

@@ -7,7 +7,7 @@ export function summaryFixture(
 		revision: "synthetic",
 		cashAsOf: "2026-11-17",
 		reasons: [],
-		checkingAvailable: null,
+		cashAvailable: null,
 		bills: [],
 		cycleFundingPayday: "2026-11-27",
 		payoffDate: "2026-11-30",

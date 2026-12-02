@@ -43,7 +43,7 @@ type DirtyBreakdown = {
 };
 
 const emptyDirty: DirtyBreakdown = {
-	numeric: { cycleStartDay: false, paydayDay: false, savingsTarget: false },
+	numeric: { cycleStartDay: false, cardPayoffDay: false, savingsTarget: false },
 	trackedIds: new Set(),
 	spendingIds: new Set(),
 	incomeIds: new Set(),

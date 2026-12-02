@@ -17,7 +17,7 @@ func TestProductionArithmeticUsesCashObservationAndRequestedBills(t *testing.T) 
 	if statusOf(s) != "available" || len(s.Bills) != 5 {
 		t.Fatalf("summary %+v", s)
 	}
-	assertMoney(t, s.CheckingAvailable, 1244.43)
+	assertMoney(t, s.CashAvailable, 1244.43)
 	// 711.12 + 98.92 + 400 + 159.89 + 91.08 across the five due bills.
 	assertMoney(t, s.UnpaidByPayday, 1461.01)
 	assertMoney(t, s.PaidByPayday, 0)
@@ -55,7 +55,7 @@ func TestExactClaimReplacesOccurrenceForPostedAndRealPending(t *testing.T) {
 				assertMoney(t, s.UnpaidByPayday, 0)
 				assertMoney(t, s.PaidByPayday, 600)
 			}
-			assertMoney(t, s.CheckingAvailable, 1244.43)
+			assertMoney(t, s.CashAvailable, 1244.43)
 			if statusOf(s) != "available" {
 				t.Fatalf("real pending hold changed the gate %+v", s)
 			}
@@ -83,7 +83,7 @@ func TestSelectionVoidsAndProjectedRows(t *testing.T) {
 	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{}}), mustDayClose(t, "2026-11-15"))
 	assertMoney(t, s.UnpaidByPayday, 20)
 	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{CashAccountIDs: []string{}}), mustDayClose(t, "2026-11-15"))
-	if s.CheckingAvailable == nil {
+	if s.CashAvailable == nil {
 		t.Fatalf("empty selection %+v", s)
 	}
 }
@@ -133,7 +133,7 @@ func TestDisabledPendingRemainsEvidenceAndClaimsWithoutMutatingSnapshot(t *testi
 					checking -= 600
 				}
 				checking = *money(checking)
-				assertMoney(t, s.CheckingAvailable, checking)
+				assertMoney(t, s.CashAvailable, checking)
 				// An unclaimed bill is fully unpaid. A claimed pending movement
 				// leaves the bill unsettled but reserves only its uncovered
 				// remainder because the covered hold already sits in cash.
@@ -183,7 +183,7 @@ func TestClaimedBankSettlementWaitsForPostedTime(t *testing.T) {
 	if len(before.Bills) != 1 || before.Bills[0].Status != "unpaid" || before.Bills[0].ActualDate != nil {
 		t.Fatalf("settlement became evidence before posted time: %+v", before.Bills)
 	}
-	assertMoney(t, before.CheckingAvailable, 1608.05)
+	assertMoney(t, before.CashAvailable, 1608.05)
 	assertMoney(t, before.UnpaidByPayday, 100)
 
 	after := BuildAtCut(m, withPayday(m, nil), settlement.PostedTime)
@@ -192,7 +192,7 @@ func TestClaimedBankSettlementWaitsForPostedTime(t *testing.T) {
 	}
 	assertMoney(t, after.Bills[0].Amount, 80)
 	// 1608.05 posted snapshot minus the 80 settlement at its posted time.
-	assertMoney(t, after.CheckingAvailable, 1528.05)
+	assertMoney(t, after.CashAvailable, 1528.05)
 	assertMoney(t, after.UnpaidByPayday, 0)
 	assertMoney(t, after.PaidByPayday, 80)
 }
@@ -209,7 +209,7 @@ func TestRequestedBillSurvivesSimulatedPartialRealizationAndExactClaimReplacesWh
 	m.Transactions = []types.Transaction{projected}
 	s := BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
 	assertMoney(t, s.UnpaidByPayday, 700)
-	assertMoney(t, s.CheckingAvailable, 100)
+	assertMoney(t, s.CashAvailable, 100)
 	// Canonical claims replace an occurrence, not a guessed unpaid remainder.
 	actual := projected
 	actual.ID = "confirmed-partial"
@@ -219,7 +219,7 @@ func TestRequestedBillSurvivesSimulatedPartialRealizationAndExactClaimReplacesWh
 	m.Transactions = append(m.Transactions, actual)
 	s = BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
 	assertMoney(t, s.UnpaidByPayday, 0)
-	assertMoney(t, s.CheckingAvailable, 100)
+	assertMoney(t, s.CashAvailable, 100)
 	assertMoney(t, s.PaidByPayday, 100)
 	if len(s.Bills) != 1 || s.Bills[0].Status != "paid" {
 		t.Fatalf("invented residual %+v", s)
@@ -240,7 +240,7 @@ func TestBillWindowOmitsEarlierSchedulesAndSameDayObservationStaysExpected(t *te
 			// its amount is not evidence; an exact claim is the only link.
 			m.Transactions = []types.Transaction{payment("unclaimed-bank-actual", 100, "2026-11-01T12:00:00Z")}
 			s := BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
-			assertMoney(t, s.CheckingAvailable, 1244.43)
+			assertMoney(t, s.CashAvailable, 1244.43)
 			if due == "2026-10-30" {
 				assertMoney(t, s.UnpaidByPayday, 0)
 				if len(s.Bills) != 0 {
@@ -257,7 +257,7 @@ func TestBillWindowOmitsEarlierSchedulesAndSameDayObservationStaysExpected(t *te
 					// once, so the subtotal and remainder stay available.
 					m.Checkpoints[0].ObservedAt = stamp("2026-11-15T08:00:00Z")
 					s = BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
-					assertMoney(t, s.CheckingAvailable, 1244.43)
+					assertMoney(t, s.CashAvailable, 1244.43)
 					if statusOf(s) != "available" || len(s.Reasons) != 0 || s.Bills[0].Status != "unpaid" {
 						t.Fatalf("same-day observation changed an expected bill %+v", s)
 					}
@@ -266,7 +266,7 @@ func TestBillWindowOmitsEarlierSchedulesAndSameDayObservationStaysExpected(t *te
 			}
 			m.Transactions[0].Claim = &types.TransactionClaim{ScheduleID: "unclaimed", OccurrenceDate: due}
 			s = BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
-			assertMoney(t, s.CheckingAvailable, 1244.43)
+			assertMoney(t, s.CashAvailable, 1244.43)
 			assertMoney(t, s.UnpaidByPayday, 0)
 			// A posted settlement inside the payment window bars even an earlier
 			// occurrence, so the row stays as paid evidence instead of resurfacing.
@@ -297,7 +297,7 @@ func TestPaymentPeriodWindowAndCashCutStayIndependent(t *testing.T) {
 	income.Destinations = []string{"checking"}
 	m.Transactions = append(m.Transactions, income)
 	s := BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
-	assertMoney(t, s.CheckingAvailable, 1244.43)
+	assertMoney(t, s.CashAvailable, 1244.43)
 	assertMoney(t, s.UnpaidByPayday, 50)
 	if s.PaymentPeriodStart != "2026-10-31" || s.PayoffDate != "2026-11-30" || len(s.Bills) != 2 || s.Bills[0].Date != s.PaymentPeriodStart || s.Bills[1].Date != s.PayoffDate {
 		t.Fatalf("window %+v", s)
@@ -368,12 +368,12 @@ func TestPendingOutsideBillWindowRespectsObservationCut(t *testing.T) {
 				t.Fatalf("post-observation pending not treated as posted %+v", s)
 			}
 			// 1244.43 minus the 363.62 hold that occurred after the checkpoint.
-			assertMoney(t, s.CheckingAvailable, 880.81)
+			assertMoney(t, s.CashAvailable, 880.81)
 		} else {
 			if statusOf(s) != "available" {
 				t.Fatalf("old pending row invalidated bank observation %+v", s)
 			}
-			assertMoney(t, s.CheckingAvailable, 1244.43)
+			assertMoney(t, s.CashAvailable, 1244.43)
 		}
 	}
 }
@@ -393,7 +393,7 @@ func TestEarlierOutgoingHoldNeedsBankAvailableToKnowCash(t *testing.T) {
 			if statusOf(s) != "available" || len(s.Reasons) != 0 || len(s.Bills) != 3 {
 				t.Fatalf("observed cash invalidated or old hold deducted twice %+v", s)
 			}
-			assertMoney(t, s.CheckingAvailable, 1244.43)
+			assertMoney(t, s.CashAvailable, 1244.43)
 			// 711.12 + 98.92 + 650.97 across the three due bills.
 			assertMoney(t, s.UnpaidByPayday, 1461.01)
 
@@ -404,7 +404,7 @@ func TestEarlierOutgoingHoldNeedsBankAvailableToKnowCash(t *testing.T) {
 			if statusOf(s) != "available" || len(s.Reasons) != 0 || len(s.Bills) != 3 {
 				t.Fatalf("posted-only checkpoint invalidated the numeric cash basis %+v", s)
 			}
-			assertMoney(t, s.CheckingAvailable, 1244.43)
+			assertMoney(t, s.CashAvailable, 1244.43)
 			assertMoney(t, s.UnpaidByPayday, 1461.01)
 		})
 	}

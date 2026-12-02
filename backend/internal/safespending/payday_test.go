@@ -41,7 +41,7 @@ func TestPaydayAllowanceIsSmallerOfTwoCashChecks(t *testing.T) {
 	if summary.CashAsOf != "2026-11-15" {
 		t.Fatalf("dated ledger %+v", summary)
 	}
-	assertMoney(t, summary.CheckingAvailable, 900)
+	assertMoney(t, summary.CashAvailable, 900)
 	if len(summary.Bills) != 1 || summary.Bills[0].Status != "unpaid" {
 		t.Fatalf("dated bills %+v", summary.Bills)
 	}
@@ -141,7 +141,7 @@ func TestCardPaymentReducesCashAndPayoffOnce(t *testing.T) {
 	settlement.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{settlement}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, summary.CheckingAvailable, 700)
+	assertMoney(t, summary.CashAvailable, 700)
 	assertMoney(t, summary.PaidByPayday, 0)
 	assertMoney(t, summary.UnpaidByPayday, 250)
 	if len(summary.Bills) != 1 || summary.Bills[0].ID != "schedule:rent:2026-11-20" {
@@ -481,7 +481,7 @@ func TestCardToCardTransferFollowsBalanceApplication(t *testing.T) {
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "cash-card-x", "closed", "2026-10-19"), 100)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "cash-card-x", "estimated", "2026-11-19"), 100)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "cash-card-y", "closed", "2026-10-19"), 100)
-	assertMoney(t, summary.CheckingAvailable, 900)
+	assertMoney(t, summary.CashAvailable, 900)
 }
 
 func statementTotal(t *testing.T, statements []types.DerivedStatement, accountID string) float64 {
@@ -544,7 +544,7 @@ func TestIntercardTransferAppliesDatedLegsWithoutCashOutflow(t *testing.T) {
 	if got := statementTotal(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b"); got != 150 {
 		t.Fatalf("card B statement rows %v, want billed 150", got)
 	}
-	assertMoney(t, summary.CheckingAvailable, 900)
+	assertMoney(t, summary.CashAvailable, 900)
 	if slices.Contains(summary.Reasons, ReasonStatementBalanceUnavailable) || slices.Contains(summary.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("precise transfer produced an estimate reason %+v", summary.Reasons)
 	}
@@ -579,7 +579,7 @@ func TestIntercardTransferAcrossDifferentCloseDates(t *testing.T) {
 	if got := statementTotal(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b"); got != 100 {
 		t.Fatalf("card B statement rows %v, want billed 100", got)
 	}
-	assertMoney(t, summary.CheckingAvailable, 900)
+	assertMoney(t, summary.CashAvailable, 900)
 	cut := stamp(paydayCut)
 	for _, statement := range deriveStatements(model, settings, cut) {
 		if statement.AccountID == "card-b" && statement.Kind == "estimated" && string(statement.ClosingDate) <= summary.PayoffDate {
@@ -768,7 +768,7 @@ func TestBillSettlementRequiresExactClaimByEvidenceCut(t *testing.T) {
 			} else if current.TransactionID != nil {
 				t.Fatalf("wrong-cycle claim settled the bill %+v", current)
 			}
-			assertMoney(t, summary.CheckingAvailable, 900)
+			assertMoney(t, summary.CashAvailable, 900)
 		})
 	}
 }
@@ -801,9 +801,9 @@ func TestRealPendingClaimCountsOnceLikePosted(t *testing.T) {
 				t.Fatalf("pending hold changed the gate %+v", summary)
 			}
 			if afterObservation {
-				assertMoney(t, summary.CheckingAvailable, 650)
+				assertMoney(t, summary.CashAvailable, 650)
 			} else {
-				assertMoney(t, summary.CheckingAvailable, 900)
+				assertMoney(t, summary.CashAvailable, 900)
 			}
 		})
 	}
@@ -821,7 +821,7 @@ func TestPendingBillCashCoverageWithoutGapInference(t *testing.T) {
 		s := BuildAtCut(model, settings, stamp(paydayCut))
 		// No posted-versus-available gap is inspected; a covered pending
 		// movement neither replays nor needs proof from the balance gap.
-		if s.CheckingAvailable == nil {
+		if s.CashAvailable == nil {
 			t.Fatalf("pending movement treated as unknown cash: %+v", s)
 		}
 		assertMoney(t, s.PaidByPayday, 0)
@@ -844,7 +844,7 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 	if statusOf(summary) != "available" || len(summary.Reasons) != 0 {
 		t.Fatalf("same-day observation made the allowance uncertain %+v", summary)
 	}
-	assertMoney(t, summary.CheckingAvailable, 900)
+	assertMoney(t, summary.CashAvailable, 900)
 
 	actual := payment("rent-actual", 250, "2026-11-15T09:00:00Z")
 	actual.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-15"}
@@ -853,7 +853,7 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 	if len(summary.Bills) != 1 || summary.Bills[0].Status != "paid" || len(summary.Reasons) != 0 {
 		t.Fatalf("claim did not settle the same-day bill %+v", summary)
 	}
-	assertMoney(t, summary.CheckingAvailable, 650)
+	assertMoney(t, summary.CashAvailable, 650)
 }
 
 // Synthetic regression: a claimed bill keeps its ledger row and amount but is
@@ -861,13 +861,13 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 func TestClaimedBillAmountIsNotDeductedTwice(t *testing.T) {
 	model, settings := paydayFixture(t)
 	base := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, base.CheckingAvailable, 900)
+	assertMoney(t, base.CashAvailable, 900)
 
 	actual := payment("rent-actual", 250, "2026-11-14T19:00:00Z")
 	actual.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 	model.Transactions = []types.Transaction{actual}
 	settled := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, settled.CheckingAvailable, 900)
+	assertMoney(t, settled.CashAvailable, 900)
 	if len(settled.Bills) != 1 || settled.Bills[0].Status != "paid" || settled.Bills[0].Amount == nil || *settled.Bills[0].Amount != 250 {
 		t.Fatalf("settled bill ledger %+v", settled.Bills)
 	}
@@ -908,7 +908,7 @@ func TestPastDueBillInCurrentIncomeCycleIsCountedOnce(t *testing.T) {
 		}
 	}
 	assertMoney(t, summary.Bills[0].Amount, 90)
-	assertMoney(t, summary.CheckingAvailable, 900)
+	assertMoney(t, summary.CashAvailable, 900)
 	// The configured Nov 30 payoff also leaves cash before Dec 1 income.
 }
 

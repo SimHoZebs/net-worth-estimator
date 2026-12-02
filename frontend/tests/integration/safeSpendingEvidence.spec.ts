@@ -151,10 +151,10 @@ async function seedEvidence(api: APIRequestContext, billADate = "2026-11-20") {
 	expect(observations.ok(), await observations.text()).toBe(true);
 	const settings = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 		data: {
-			accountIds: ["evidence-card"],
-			spendingAccountIds: ["evidence-checking"],
+			cardAccountIds: ["evidence-card"],
+			cashAccountIds: ["evidence-checking"],
 			incomeScheduleIds: ["evidence-salary"],
-			transactionIds: null,
+			billScheduleIds: null,
 		},
 	});
 	expect(settings.ok(), await settings.text()).toBe(true);
@@ -290,10 +290,10 @@ async function seedTrackedCard(api: APIRequestContext, payday: string) {
 	expect(observations.ok(), await observations.text()).toBe(true);
 	const settings = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 		data: {
-			accountIds: ["evidence-synced-card"],
-			spendingAccountIds: ["evidence-checking"],
+			cardAccountIds: ["evidence-synced-card"],
+			cashAccountIds: ["evidence-checking"],
 			incomeScheduleIds: ["evidence-salary"],
-			transactionIds: null,
+			billScheduleIds: null,
 		},
 	});
 	expect(settings.ok(), await settings.text()).toBe(true);
@@ -391,10 +391,10 @@ async function seedConfirmedBill(
 	expect(observations.ok(), await observations.text()).toBe(true);
 	const settings = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 		data: {
-			accountIds: [],
-			spendingAccountIds: ["evidence-checking"],
+			cardAccountIds: [],
+			cashAccountIds: ["evidence-checking"],
 			incomeScheduleIds: ["evidence-salary"],
-			transactionIds: [bill.id],
+			billScheduleIds: [bill.id],
 		},
 	});
 	expect(settings.ok(), await settings.text()).toBe(true);
@@ -495,11 +495,11 @@ async function seedFallbackNumeric(
 	expect(observations.ok(), await observations.text()).toBe(true);
 	const settings = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 		data: {
-			accountIds: ["evidence-unknown-card"],
-			paydayDay: Number(payday.slice(-2)),
-			spendingAccountIds: ["evidence-checking"],
+			cardAccountIds: ["evidence-unknown-card"],
+			cardPayoffDay: Number(payday.slice(-2)),
+			cashAccountIds: ["evidence-checking"],
 			incomeScheduleIds: ["evidence-salary"],
-			transactionIds: [bill.id],
+			billScheduleIds: [bill.id],
 		},
 	});
 	expect(settings.ok(), await settings.text()).toBe(true);
@@ -519,7 +519,7 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		expect(response.ok(), await response.text()).toBe(true);
 		const summary = await response.json();
 		expect(summary.reasons ?? []).toEqual([]);
-		expect(summary.checkingAvailable).toBe(1244.43);
+		expect(summary.cashAvailable).toBe(1244.43);
 		expect(summary.unpaidByPayday).toBe(0);
 		expect(summary.bills).toEqual([]);
 		expect(summary.fundingRoom).not.toBeNull();
@@ -577,19 +577,19 @@ test("a failed all-cards-deselected save stays dirty after recovery", async ({
 		const baseline = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 			data: {
 				cycleStartDay: 20,
-				paydayDay: Number(payday.slice(-2)),
+				cardPayoffDay: Number(payday.slice(-2)),
 				savingsTarget: 0,
-				accountIds: null,
-				spendingAccountIds: ["evidence-checking"],
+				cardAccountIds: null,
+				cashAccountIds: ["evidence-checking"],
 				incomeScheduleIds: ["evidence-salary"],
-				transactionIds: null,
+				billScheduleIds: null,
 			},
 		});
 		expect(baseline.ok(), await baseline.text()).toBe(true);
 		const savedBaseline = await api.get(
 			`${FIXTURE_API}/v1/safe-spending-settings`,
 		);
-		expect((await savedBaseline.json()).settings.accountIds).toBeNull();
+		expect((await savedBaseline.json()).settings.cardAccountIds).toBeNull();
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook?detail=safe-spending&tab=configure");
@@ -620,7 +620,7 @@ test("a failed all-cards-deselected save stays dirty after recovery", async ({
 			if (route.request().method() === "GET") {
 				const response = await route.fetch();
 				const body = await response.json();
-				recoveredAccountIds = body.settings?.accountIds;
+				recoveredAccountIds = body.settings?.cardAccountIds;
 				await route.fulfill({ response, json: body });
 				return;
 			}
@@ -664,7 +664,7 @@ test("a failed all-cards-deselected save stays dirty after recovery", async ({
 		await save.click();
 		const response = await retried;
 		expect(response.ok()).toBe(true);
-		expect(response.request().postDataJSON()).toMatchObject({ accountIds: [] });
+		expect(response.request().postDataJSON()).toMatchObject({ cardAccountIds: [] });
 		await expect(card.getByText("Unsaved", { exact: true })).toHaveCount(0);
 		await expect(save).toBeDisabled();
 	} finally {
@@ -703,7 +703,7 @@ test("the dated allowance and recorded transactions come from the server", async
 		expect(summary).toMatchObject({
 			paymentPeriodStart: periodStart.toISOString().slice(0, 10),
 			payoffDate,
-			checkingAvailable: 1244.43,
+			cashAvailable: 1244.43,
 		});
 		expect(typeof summary.cycleStart).toBe("string");
 		expect(typeof summary.cycleEnd).toBe("string");
@@ -983,7 +983,7 @@ test("changing included bills refreshes the allowance without changing recorded 
 		await save.click();
 		const response = await saved;
 		expect(response.ok()).toBe(true);
-		expect(response.request().postDataJSON().transactionIds).not.toContain(
+		expect(response.request().postDataJSON().billScheduleIds).not.toContain(
 			"evidence-future-a",
 		);
 		await refreshed;
@@ -1016,7 +1016,7 @@ test("no cash balance leaves recorded transactions visible", async ({
 				response,
 				json: {
 					...body,
-					checkingAvailable: null,
+					cashAvailable: null,
 					fundingRoom: null,
 					cashCushion: null,
 					nextCycleDiscretionary: null,
@@ -1115,7 +1115,7 @@ test("a linked transaction confirms its bill and keeps a numeric allowance", asy
 		expect(bill.transactionId).not.toBeNull();
 		expect(summary.fundingRoom).not.toBeNull();
 		expect(summary.incomeFunded).not.toBeNull();
-		expect(summary.checkingAvailable).not.toBeNull();
+		expect(summary.cashAvailable).not.toBeNull();
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");
@@ -1156,7 +1156,7 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 		const summary = await response.json();
 		expect(summary.fundingRoom).toBeNull();
 		expect(summary.incomeFunded).toBeNull();
-		expect(summary.checkingAvailable).not.toBeNull();
+		expect(summary.cashAvailable).not.toBeNull();
 		expect(summary.unpaidByPayday).not.toBeNull();
 		expect(summary.reasons).toContain("statement-balance-unavailable");
 

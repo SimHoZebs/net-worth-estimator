@@ -88,7 +88,7 @@ func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *tes
 	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.CheckingAvailable == nil || *got.CheckingAvailable != available ||
+	if got.CashAvailable == nil || *got.CashAvailable != available ||
 		got.IncomeFunded == nil || *got.IncomeFunded != 1612.89 ||
 		got.FundingRoom == nil || *got.FundingRoom != 1958.22 {
 		value := func(v *float64) any {
@@ -98,7 +98,7 @@ func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *tes
 			return *v
 		}
 		t.Fatalf("embedded income summary: checking=%v incomeFunded=%v fundingRoom=%v full=%+v",
-			value(got.CheckingAvailable), value(got.IncomeFunded), value(got.FundingRoom), got)
+			value(got.CashAvailable), value(got.IncomeFunded), value(got.FundingRoom), got)
 	}
 }
 
@@ -178,7 +178,7 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 			t.Fatalf("%s summary %+v", subject, got)
 		}
 		// The pre-payday bill is 20, so cash reflects the account display basis.
-		if got.CheckingAvailable == nil || *got.CheckingAvailable != wantCash {
+		if got.CashAvailable == nil || *got.CashAvailable != wantCash {
 			t.Fatalf("%s summary did not follow account display basis: %+v", subject, got)
 		}
 		if got.IncomeFunded == nil || got.SavingsAllowance == nil ||

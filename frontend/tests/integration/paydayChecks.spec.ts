@@ -58,12 +58,12 @@ async function setSavingsTarget(savingsTarget: number) {
 		const response = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 			data: {
 				cycleStartDay: 20,
-				paydayDay: 30,
+				cardPayoffDay: 30,
 				savingsTarget,
-				accountIds: null,
-				spendingAccountIds: null,
+				cardAccountIds: null,
+				cashAccountIds: null,
 				incomeScheduleIds: [],
-				transactionIds: null,
+				billScheduleIds: null,
 			},
 		});
 		expect(response.ok(), await response.text()).toBe(true);
@@ -208,7 +208,9 @@ test("an unknown cycle funding payday stays undated without hiding payment or in
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });
 	await expect(
-		card.getByText(/Nov 27 cycle funding paycheck|Nov 28 cycle funding paycheck/),
+		card.getByText(
+			/Nov 27 cycle funding paycheck|Nov 28 cycle funding paycheck/,
+		),
 	).toHaveCount(0);
 	await expect(
 		card.getByRole("img", { name: /^Payment progress: / }),
@@ -231,7 +233,7 @@ test("missing and negative amounts leave independently known evidence visible", 
 	await overrideSummary(page, {
 		fundingRoom: null,
 		cashCushion: null,
-		checkingAvailable: null,
+		cashAvailable: null,
 		reasons: ["posted-amount-unavailable"],
 		incomeFunded: -110,
 		savingsAllowance: -610,
@@ -272,7 +274,7 @@ test("monthly budget uses header Save, native validation, and one complete reque
 	await card.getByRole("button", { name: "Configure" }).click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
 	const start = drawer.getByLabel("Cycle start day");
-	const payday = drawer.getByLabel("Payday of month");
+	const payday = drawer.getByLabel("Card payoff day of month");
 	const target = drawer.getByLabel("Monthly savings goal ($)");
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
 	await expect(save).toBeDisabled();
@@ -319,7 +321,7 @@ test("monthly budget uses header Save, native validation, and one complete reque
 	expect(response.ok()).toBe(true);
 	expect(response.request().postDataJSON()).toMatchObject({
 		cycleStartDay: 21,
-		paydayDay: 29,
+		cardPayoffDay: 29,
 		savingsTarget: 500,
 	});
 	expect(putCount()).toBe(1);
@@ -394,7 +396,7 @@ test("mixed configuration changes persist across tabs and save once", async ({
 	expect(response.ok()).toBe(true);
 	const body = response.request().postDataJSON();
 	expect(body).toMatchObject({ savingsTarget: 450 });
-	expect(body.spendingAccountIds).toHaveLength(2);
+	expect(body.cashAccountIds).toHaveLength(2);
 	expect(putCount()).toBe(1);
 	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(0);
 	await expect(save).toBeDisabled();
@@ -409,12 +411,12 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		const response = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 			data: {
 				cycleStartDay: 7,
-				paydayDay: 15,
+				cardPayoffDay: 15,
 				savingsTarget: 250,
-				accountIds: null,
-				spendingAccountIds: ["checking"],
+				cardAccountIds: null,
+				cashAccountIds: ["checking"],
 				incomeScheduleIds: [],
-				transactionIds: null,
+				billScheduleIds: null,
 			},
 		});
 		expect(response.ok(), await response.text()).toBe(true);
@@ -441,7 +443,7 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		await page.goto("/outlook?detail=safe-spending&tab=configure");
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		const start = drawer.getByLabel("Cycle start day");
-		const payday = drawer.getByLabel("Payday of month");
+		const payday = drawer.getByLabel("Card payoff day of month");
 		const target = drawer.getByLabel("Monthly savings goal ($)");
 		const checking = drawer.getByRole("button", { name: /Everyday checking/ });
 		const save = drawer.getByRole("button", { name: "Save", exact: true });
@@ -472,9 +474,9 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		expect(response.ok()).toBe(true);
 		expect(response.request().postDataJSON()).toMatchObject({
 			cycleStartDay: 7,
-			paydayDay: 15,
+			cardPayoffDay: 15,
 			savingsTarget: 300,
-			spendingAccountIds: ["checking"],
+			cashAccountIds: ["checking"],
 		});
 		expect(putCount()).toBe(1);
 	} finally {

@@ -25,11 +25,11 @@ func TestSafeSpendingSettingsRejectAccountWithoutCashEvidence(t *testing.T) {
 	}).CreateAccount(model.Accounts[len(model.Accounts)-1]); err != nil {
 		t.Fatalf("seed cash account: %v", err)
 	}
-	withEvidence := `{"accountIds":[],"incomeScheduleIds":[],"transactionIds":[],"spendingAccountIds":["` + known + `"]}`
+	withEvidence := `{"cardAccountIds":[],"incomeScheduleIds":[],"billScheduleIds":[],"cashAccountIds":["` + known + `"]}`
 	if got := doRowRequest(t, handler, http.MethodPut, path, withEvidence); got.Code != 200 {
 		t.Fatalf("PUT with balance evidence = %d %s", got.Code, got.Body.String())
 	}
-	withoutEvidence := `{"accountIds":[],"incomeScheduleIds":[],"transactionIds":[],"spendingAccountIds":["` + unknown + `"]}`
+	withoutEvidence := `{"cardAccountIds":[],"incomeScheduleIds":[],"billScheduleIds":[],"cashAccountIds":["` + unknown + `"]}`
 	got := doRowRequest(t, handler, http.MethodPut, path, withoutEvidence)
 	if got.Code != 422 {
 		t.Fatalf("PUT without balance evidence = %d %s, want 422", got.Code, got.Body.String())
@@ -58,13 +58,13 @@ func TestSafeSpendingSettingsHTTP(t *testing.T) {
 	if settings := readSettings(empty.Code, empty.Body.Bytes()); settings != nil {
 		t.Fatalf("GET returned unsaved settings: %+v", settings)
 	}
-	const base = `{"accountIds":["card"],"spendingAccountIds":null,"incomeScheduleIds":[],"transactionIds":["rent"]`
+	const base = `{"cardAccountIds":["card"],"cashAccountIds":null,"incomeScheduleIds":[],"billScheduleIds":["rent"]`
 	defaulted := doRowRequest(t, handler, http.MethodPut, path, base+`}`)
 	if settings := readSettings(defaulted.Code, defaulted.Body.Bytes()); settings == nil ||
 		settings.CycleStartDay != 20 || settings.CardPayoffDay != 30 || settings.SavingsTarget != 0 {
 		t.Fatalf("defaulted settings = %+v", settings)
 	}
-	const valid = base + `,"cycleStartDay":1,"paydayDay":31,"savingsTarget":123.45}`
+	const valid = base + `,"cycleStartDay":1,"cardPayoffDay":31,"savingsTarget":123.45}`
 	saved := doRowRequest(t, handler, http.MethodPut, path, valid)
 	if settings := readSettings(saved.Code, saved.Body.Bytes()); settings == nil ||
 		settings.CycleStartDay != 1 || settings.CardPayoffDay != 31 || settings.SavingsTarget != 123.45 {
@@ -77,11 +77,11 @@ func TestSafeSpendingSettingsHTTP(t *testing.T) {
 		{`{"reserve":-1,"incomeScheduleIds":[]}`, 422}, // retired setting is not writable
 		{base + `,"cycleStartDay":0}`, 422},
 		{base + `,"cycleStartDay":32}`, 422},
-		{base + `,"paydayDay":0}`, 422},
-		{base + `,"paydayDay":32}`, 422},
-		{base + `,"paydayDay":1.5}`, 422},
+		{base + `,"cardPayoffDay":0}`, 422},
+		{base + `,"cardPayoffDay":32}`, 422},
+		{base + `,"cardPayoffDay":1.5}`, 422},
 		{base + `,"cycleStartDay":null}`, 422},
-		{base + `,"paydayDay":null}`, 422},
+		{base + `,"cardPayoffDay":null}`, 422},
 		{base + `,"savingsTarget":-0.01}`, 422},
 		{base + `,"savingsTarget":null}`, 422},
 		{base + `,"savingsTarget":1e400}`, 400},

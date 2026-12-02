@@ -61,8 +61,8 @@ func TestCycleAmountsSurviveMissingCashEvidence(t *testing.T) {
 	}
 	model.Checkpoints = checkpoints
 	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
-	if s.CheckingAvailable != nil || s.FundingRoom != nil {
-		t.Fatalf("missing cash evidence produced a cushion: %v %v", s.CheckingAvailable, s.FundingRoom)
+	if s.CashAvailable != nil || s.FundingRoom != nil {
+		t.Fatalf("missing cash evidence produced a cushion: %v %v", s.CashAvailable, s.FundingRoom)
 	}
 	if s.IncomeFunded == nil || s.SavingsAllowance == nil {
 		t.Fatalf("missing cash evidence erased paycheck-funded amounts: %v %v", s.IncomeFunded, s.SavingsAllowance)
@@ -178,7 +178,7 @@ func TestPostedEarlierPaycheckRaisesCashWithoutRaisingCycleCushion(t *testing.T)
 	model.Transactions = append(model.Transactions, receipt)
 	after := BuildAtCut(model, settings, cut)
 
-	assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+400)
+	assertMoney(t, after.CashAvailable, *before.CashAvailable+400)
 	assertMoney(t, after.FundingRoom, *before.FundingRoom)
 	if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-12-30" {
 		t.Fatalf("posted earlier paycheck moved cycle funding payday: %v", after.CycleFundingPayday)
@@ -202,7 +202,7 @@ func TestEarlyPostedCycleFundingPaycheckKeepsFundingDateAndUsesActualAmount(t *t
 			model.Transactions = append(model.Transactions, receipt)
 			after := BuildAtCut(model, settings, cut)
 
-			assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+actual)
+			assertMoney(t, after.CashAvailable, *before.CashAvailable+actual)
 			if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-11-30" {
 				t.Fatalf("early settlement moved cycle funding payday: %v", after.CycleFundingPayday)
 			}
@@ -226,7 +226,7 @@ func TestEarlyPostedFollowingPaycheckDoesNotRaiseCarryover(t *testing.T) {
 	model.Transactions = append(model.Transactions, receipt)
 	after := BuildAtCut(model, settings, cut)
 
-	assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+400)
+	assertMoney(t, after.CashAvailable, *before.CashAvailable+400)
 	assertMoney(t, after.FundingRoom, *before.FundingRoom)
 	assertMoney(t, after.NextCycleIncome, *before.NextCycleIncome)
 	assertMoney(t, after.NextCycleDiscretionary, *before.NextCycleDiscretionary)
@@ -254,7 +254,7 @@ func TestUnrelatedPostedCashIsNotCycleIncome(t *testing.T) {
 			model.Transactions = append(model.Transactions, receipt)
 			after := BuildAtCut(model, settings, cut)
 
-			assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+tc.delta)
+			assertMoney(t, after.CashAvailable, *before.CashAvailable+tc.delta)
 			assertMoney(t, after.FundingRoom, *before.FundingRoom+tc.delta)
 		})
 	}
@@ -274,7 +274,7 @@ func TestOlderPaycheckOccurrenceRemainsCashCarryover(t *testing.T) {
 	model.Transactions = append(model.Transactions, receipt)
 	after := BuildAtCut(model, settings, cut)
 
-	assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+400)
+	assertMoney(t, after.CashAvailable, *before.CashAvailable+400)
 	assertMoney(t, after.FundingRoom, *before.FundingRoom+400)
 }
 
@@ -302,8 +302,8 @@ func TestPostedEarlierPaycheckOffsetsPriorCommitmentsWithoutSurplus(t *testing.T
 			model.Transactions = append(model.Transactions, receipt)
 			after := BuildAtCut(model, settings, cut)
 
-			assertMoney(t, after.CheckingAvailable, *before.CheckingAvailable+400)
-			assertMoney(t, before.FundingRoom, *before.CheckingAvailable+*before.IncomeFunded-priorBill)
+			assertMoney(t, after.CashAvailable, *before.CashAvailable+400)
+			assertMoney(t, before.FundingRoom, *before.CashAvailable+*before.IncomeFunded-priorBill)
 			assertMoney(t, after.FundingRoom, *before.FundingRoom+min(priorBill, 400))
 		})
 	}
@@ -322,7 +322,7 @@ func TestUnknownPostedCycleFundingAmountKeepsCashAndDateButWithholdsBudget(t *te
 	model.Transactions = append(model.Transactions, receipt)
 
 	s := BuildAtCut(model, settings, stamp("2026-11-18T12:00:00Z"))
-	assertMoney(t, s.CheckingAvailable, 7841.65)
+	assertMoney(t, s.CashAvailable, 7841.65)
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-11-30" {
 		t.Fatalf("cycle funding payday = %v, want 2026-11-30", s.CycleFundingPayday)
 	}
@@ -342,7 +342,7 @@ func TestPostedCycleIncomeOutsideSelectedCashLeavesCushionUnknown(t *testing.T) 
 	model.Transactions = append(model.Transactions, receipt)
 
 	s := BuildAtCut(model, settings, stamp("2026-11-27T12:00:00Z"))
-	assertMoney(t, s.CheckingAvailable, 900)
+	assertMoney(t, s.CashAvailable, 900)
 	if s.FundingRoom != nil || !slices.Contains(s.Reasons, ReasonIncomeUnavailable) {
 		t.Fatalf("non-selected receipt produced a selected-cash cushion: %+v", s)
 	}

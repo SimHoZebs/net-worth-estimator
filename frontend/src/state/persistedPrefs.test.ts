@@ -306,10 +306,10 @@ describe("financial preference owner isolation", () => {
 	it("keeps every financial amount, date, and selected resource ID isolated across users and sample data", async () => {
 		const settingsA = {
 			savingsTarget: 12345,
-			accountIds: ["private-a-card"],
-			spendingAccountIds: ["private-a-cash"],
+			cardAccountIds: ["private-a-card"],
+			cashAccountIds: ["private-a-cash"],
 			incomeScheduleIds: ["private-a-income", "private-a-partner"],
-			transactionIds: ["private-a-bill"],
+			billScheduleIds: ["private-a-bill"],
 		};
 		useSafeSpendingSettings.getState().updateSettings(settingsA);
 		await refreshSafeSpendingSettings();
@@ -319,10 +319,10 @@ describe("financial preference owner isolation", () => {
 		);
 		const settingsB = {
 			savingsTarget: 678,
-			accountIds: ["private-b-card"],
-			spendingAccountIds: ["private-b-cash"],
+			cardAccountIds: ["private-b-card"],
+			cashAccountIds: ["private-b-cash"],
 			incomeScheduleIds: [],
-			transactionIds: ["private-b-bill"],
+			billScheduleIds: ["private-b-bill"],
 		};
 		useSafeSpendingSettings.getState().updateSettings(settingsB);
 		await refreshSafeSpendingSettings();
@@ -354,7 +354,7 @@ describe("financial preference owner isolation", () => {
 		expect(useSafeSpendingSettings.getState()).toMatchObject(
 			defaultSafeSpendingSettings(),
 		);
-		oldAction({ savingsTarget: 999, accountIds: ["stale-a-card"] });
+		oldAction({ savingsTarget: 999, cardAccountIds: ["stale-a-card"] });
 		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 555 });
 		expect(useSafeSpendingSettings.getState()).toMatchObject(
 			defaultSafeSpendingSettings(),
@@ -415,7 +415,7 @@ describe("financial preference owner isolation", () => {
 		await verifyOwner(A);
 		useSafeSpendingSettings.getState().updateSettings({
 			savingsTarget: 111,
-			transactionIds: ["private-a-bill"],
+			billScheduleIds: ["private-a-bill"],
 		});
 		await refreshSafeSpendingSettings();
 		await verifyOwner(B);
@@ -426,7 +426,7 @@ describe("financial preference owner isolation", () => {
 		await verifyOwner(A);
 		expect(useSafeSpendingSettings.getState()).toMatchObject({
 			savingsTarget: 111,
-			transactionIds: ["private-a-bill"],
+			billScheduleIds: ["private-a-bill"],
 		});
 	});
 });

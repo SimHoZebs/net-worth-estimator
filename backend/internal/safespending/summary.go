@@ -234,7 +234,7 @@ func (st *cutState) deriveBaselines() {
 		}
 	}
 	if publish {
-		st.s.CheckingAvailable = evidence.Money(available)
+		st.s.CashAvailable = evidence.Money(available)
 	}
 }
 

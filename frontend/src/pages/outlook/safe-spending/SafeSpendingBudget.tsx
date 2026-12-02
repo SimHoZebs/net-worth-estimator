@@ -112,7 +112,7 @@ export function SafeSpendingBudget({
 							value={summary.fundingRoom}
 							testId="with-cash-cushion"
 							missingText={
-								summary.checkingAvailable == null
+								summary.cashAvailable == null
 									? cashEvidenceText(summary)
 									: missingIncome
 							}
@@ -145,7 +145,9 @@ export function SafeSpendingBudget({
 				className="grid gap-2 border-t border-border pt-3"
 			>
 				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-					<h3 className="m-0 text-sm font-semibold">{labels.nextCycleSpending}</h3>
+					<h3 className="m-0 text-sm font-semibold">
+						{labels.nextCycleSpending}
+					</h3>
 					{(reset || nextEnd) && (
 						<p className="m-0 text-xs text-muted-foreground">
 							{reset && (

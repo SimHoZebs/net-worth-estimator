@@ -23,7 +23,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -54,7 +54,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -85,7 +85,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -116,7 +116,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -147,7 +147,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -178,7 +178,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -209,7 +209,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -240,7 +240,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -271,7 +271,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -302,7 +302,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -333,7 +333,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": null,
+        "cashAvailable": null,
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"

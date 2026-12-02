@@ -575,7 +575,7 @@ test("retired cycle start becomes each account's closing day", async (t) => {
   const settings = await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}' AND id = 1;`);
   assert.doesNotMatch(settings, /statementDay/);
   assert.doesNotMatch(settings, /"reserve"/);
-  assert.deepEqual(JSON.parse(settings), { cycleStartDay: 20, paydayDay: 30, savingsTarget: 100 });
+  assert.deepEqual(JSON.parse(settings), { cycleStartDay: 20, cardPayoffDay: 30, savingsTarget: 100 });
   assert.equal((await backups(directory)).length, 1);
 
   const hashAfter = await sha256File(db);
@@ -600,11 +600,56 @@ test("Safe Spending carries the reserve into a missing or zero goal and preserve
   await migrate(db);
   assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings;"), "3");
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}';`)),
-    { accountIds: ["card"], spendingAccountIds: null, cycleStartDay: 20, paydayDay: 28, savingsTarget: 100 });
-  assert.equal(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${guest}';`), authored);
+    { cardAccountIds: ["card"], cashAccountIds: null, cycleStartDay: 20, cardPayoffDay: 28, savingsTarget: 100 });
+  assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${guest}';`)),
+    { cycleStartDay: 1, cardPayoffDay: 31, savingsTarget: 105.75 });
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = 'user:c';`)),
-    { cycleStartDay: 20, paydayDay: 30, savingsTarget: 250 });
+    { cycleStartDay: 20, cardPayoffDay: 30, savingsTarget: 250 });
   assert.equal((await backups(directory)).length, 1);
+  const hashAfter = await sha256File(db);
+  assert.match((await migrate(db)).stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("Safe Spending renames retired wire keys and preserves every other row", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-safe-spending-rename-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  const guest = await secondUser(db);
+  await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:c', 'https://fixture.invalid', 'both');");
+  await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:d', 'https://fixture.invalid', 'all-null');");
+  await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:e', 'https://fixture.invalid', 'null-payday-authored-payoff');");
+  await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
+  await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
+    ('${owner}',1,'{"cycleStartDay":1,"paydayDay":28,"savingsTarget":5,"accountIds":["card"],"spendingAccountIds":["cash"],"incomeScheduleIds":["salary"],"transactionIds":["rent"],"note":"keep me"}'),
+    ('${guest}',1,'{"cycleStartDay":20,"cardPayoffDay":30,"savingsTarget":0,"cardAccountIds":null,"cashAccountIds":null,"incomeScheduleIds":[],"billScheduleIds":null}'),
+    ('user:c',1,'{"reserve":5}'),
+    ('user:d',1,'{"cycleStartDay":null,"paydayDay":null,"savingsTarget":null}'),
+    ('user:e',1,'{"cycleStartDay":20,"paydayDay":null,"savingsTarget":0,"cardPayoffDay":15}');`);
+
+  await migrate(db);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings;"), "5");
+  // Every retired key moves its saved value to the Go name; no other key changes.
+  assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}';`)),
+    { cycleStartDay: 1, cardPayoffDay: 28, savingsTarget: 5, cardAccountIds: ["card"], cashAccountIds: ["cash"], incomeScheduleIds: ["salary"], billScheduleIds: ["rent"], note: "keep me" });
+  // A document already on the new keys is byte-identical; an unconfigured
+  // user gains no document.
+  assert.equal(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${guest}';`),
+    '{"cycleStartDay":20,"cardPayoffDay":30,"savingsTarget":0,"cardAccountIds":null,"cashAccountIds":null,"incomeScheduleIds":[],"billScheduleIds":null}');
+  assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = 'user:c';`)),
+    { cycleStartDay: 20, cardPayoffDay: 30, savingsTarget: 5 });
+  // Explicit JSON null days read as absent: the payoff day normalizes to 30
+  // and nothing else changes.
+  assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = 'user:d';`)),
+    { cycleStartDay: 20, cardPayoffDay: 30, savingsTarget: 0 });
+  // A null paydayDay is dropped while an authored cardPayoffDay is kept.
+  assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = 'user:e';`)),
+    { cycleStartDay: 20, savingsTarget: 0, cardPayoffDay: 15 });
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings WHERE settings_json LIKE '%paydayDay%' OR settings_json LIKE '%\"accountIds\"%' OR settings_json LIKE '%spendingAccountIds%' OR settings_json LIKE '%transactionIds%';"), "0");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  assert.equal((await backups(directory)).length, 1);
+
   const hashAfter = await sha256File(db);
   assert.match((await migrate(db)).stdout, /verified, nothing to do/);
   assert.equal(await sha256File(db), hashAfter);
@@ -615,7 +660,6 @@ test("Safe Spending rejects invalid authored settings before backup", async (t) 
     '{"reserve":100',
     '{reserve:100}',
     'null',
-    '{"cycleStartDay":null}',
     '{"cycleStartDay":20,"paydayDay":30,"savingsTarget":1e400}',
     '{"reserve":-1}',
     '{"reserve":1e400}',
@@ -1148,7 +1192,7 @@ test("explicitly selected legacy cards are promoted without name-based guesses",
   assert.equal(await rows(db, "SELECT kind FROM accounts WHERE id='legacy_card';"), "credit_card");
   assert.equal(await rows(db, "SELECT kind FROM accounts WHERE id='named_card';"), "debt");
   assert.equal(await rows(db, "SELECT kind FROM accounts WHERE id='loan';"), "debt");
-  assert.equal(await rows(db, "SELECT json_extract(settings_json,'$.accountIds') FROM safe_spending_settings;"), '["legacy_card"]');
+  assert.equal(await rows(db, "SELECT json_extract(settings_json,'$.cardAccountIds') FROM safe_spending_settings;"), '["legacy_card"]');
 
   const hashAfter = await sha256File(db);
   const repeat = await migrate(db);

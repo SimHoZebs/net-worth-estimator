@@ -23,7 +23,7 @@
         "forecastCashRoom": 44.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -63,7 +63,7 @@
         "forecastCashRoom": 44.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -103,7 +103,7 @@
         "forecastCashRoom": 44.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -143,7 +143,7 @@
         "forecastCashRoom": 44.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -183,7 +183,7 @@
         "forecastCashRoom": 44.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -223,7 +223,7 @@
         "forecastCashRoom": 44.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -263,7 +263,7 @@
         "forecastCashRoom": 1244.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -303,7 +303,7 @@
         "forecastCashRoom": 44.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -343,7 +343,7 @@
         "forecastCashRoom": 44.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -383,7 +383,7 @@
         "forecastCashRoom": 1244.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {
@@ -423,7 +423,7 @@
         "forecastCashRoom": 1244.43,
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
-        "checkingAvailable": 1244.43,
+        "cashAvailable": 1244.43,
         "reasons": [],
         "bills": [
           {

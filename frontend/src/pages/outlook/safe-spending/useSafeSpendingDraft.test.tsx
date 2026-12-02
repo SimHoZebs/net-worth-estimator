@@ -51,7 +51,7 @@ describe("safe spending draft lifecycle", () => {
 			saved: {
 				...defaults,
 				cycleStartDay: 7,
-				paydayDay: 15,
+				cardPayoffDay: 15,
 				savingsTarget: 250,
 			},
 		});
@@ -59,7 +59,7 @@ describe("safe spending draft lifecycle", () => {
 		await waitFor(() => {
 			expect(result.current.numericInputs).toEqual({
 				cycleStartDay: "7",
-				paydayDay: "15",
+				cardPayoffDay: "15",
 				savingsTarget: "250",
 			});
 		});
@@ -68,12 +68,12 @@ describe("safe spending draft lifecycle", () => {
 		act(() => result.current.setNumericValue("savingsTarget", "300"));
 		expect(result.current.numericInputs).toEqual({
 			cycleStartDay: "7",
-			paydayDay: "15",
+			cardPayoffDay: "15",
 			savingsTarget: "300",
 		});
 		expect(result.current.dirtyNumericFields).toEqual({
 			cycleStartDay: false,
-			paydayDay: false,
+			cardPayoffDay: false,
 			savingsTarget: true,
 		});
 	});
@@ -208,12 +208,12 @@ describe("safe spending draft lifecycle", () => {
 			{ initialProps: { saved: defaults } as DraftProps },
 		);
 		act(() => result.current.selections.toggleAccount(card.id));
-		expect(result.current.draft.accountIds).toEqual([]);
+		expect(result.current.draft.cardAccountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
 		await act(async () => result.current.save());
 
 		rerender({ saved: defaults, settingsRevision: 1 });
-		expect(result.current.draft.accountIds).toEqual([]);
+		expect(result.current.draft.cardAccountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
 	});

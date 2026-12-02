@@ -20,7 +20,11 @@ describe("safe spending draft comparisons", () => {
 				cycleStartDay: "20.0",
 				savingsTarget: "0.00",
 			}),
-		).toEqual({ cycleStartDay: false, paydayDay: false, savingsTarget: false });
+		).toEqual({
+			cycleStartDay: false,
+			cardPayoffDay: false,
+			savingsTarget: false,
+		});
 		expect(
 			dirtySafeSpendingNumericFields(settings, {
 				...inputs,
@@ -33,12 +37,12 @@ describe("safe spending draft comparisons", () => {
 		expect(
 			applySafeSpendingNumericInputs(settings, {
 				cycleStartDay: "21",
-				paydayDay: "29",
+				cardPayoffDay: "29",
 				savingsTarget: "500.25",
 			}),
 		).toMatchObject({
 			cycleStartDay: 21,
-			paydayDay: 29,
+			cardPayoffDay: 29,
 			savingsTarget: 500.25,
 		});
 	});
@@ -55,18 +59,18 @@ describe("safe spending draft comparisons", () => {
 	it("compares complete settings semantically with order-insensitive nullable ids", () => {
 		const saved = {
 			...settings,
-			accountIds: ["card", "cash"],
-			spendingAccountIds: null,
+			cardAccountIds: ["card", "cash"],
+			cashAccountIds: null,
 			incomeScheduleIds: ["salary", "bonus"],
-			transactionIds: [],
+			billScheduleIds: [],
 		};
 		expect(
 			sameSafeSpendingSettings(saved, {
 				...saved,
-				accountIds: ["cash", "card"],
-				spendingAccountIds: [],
+				cardAccountIds: ["cash", "card"],
+				cashAccountIds: [],
 				incomeScheduleIds: ["bonus", "salary"],
-				transactionIds: null,
+				billScheduleIds: null,
 			}),
 		).toBe(true);
 		expect(
@@ -79,12 +83,12 @@ describe("safe spending draft comparisons", () => {
 			}),
 		).toBe(false);
 		expect(
-			sameSafeSpendingSettings(settings, { ...settings, accountIds: [] }),
+			sameSafeSpendingSettings(settings, { ...settings, cardAccountIds: [] }),
 		).toBe(false);
 		expect(
 			sameSafeSpendingSettings(
-				{ ...settings, accountIds: [] },
-				{ ...settings, accountIds: [] },
+				{ ...settings, cardAccountIds: [] },
+				{ ...settings, cardAccountIds: [] },
 			),
 		).toBe(true);
 	});

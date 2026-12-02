@@ -48,10 +48,10 @@ func TestPendingEmbeddedIncomeReducesCycleCushionWithoutChangingCheckingOrBudget
 	before := BuildAtCut(model, settings, cut)
 	after := BuildAtCutWithTransactionCategories(model, settings, cut, embeddedIncomeCategories(tx))
 
-	assertMoney(t, before.CheckingAvailable, 7768.96)
+	assertMoney(t, before.CashAvailable, 7768.96)
 	assertMoney(t, before.IncomeFunded, 1612.89)
 	assertMoney(t, before.FundingRoom, 9381.85)
-	assertMoney(t, after.CheckingAvailable, 7768.96)
+	assertMoney(t, after.CashAvailable, 7768.96)
 	assertMoney(t, after.IncomeFunded, 1612.89)
 	assertMoney(t, after.FundingRoom, 1958.22)
 	if after.CycleFundingPayday == nil || *after.CycleFundingPayday != "2026-12-30" {
@@ -87,7 +87,7 @@ func TestPendingClaimedEmbeddedIncomeRemainsCycleReceipt(t *testing.T) {
 	model.Transactions[0] = tx
 	summary := BuildAtCutWithTransactionCategories(model, settings, stamp("2026-11-28T16:00:00Z"), embeddedIncomeCategories(tx))
 
-	assertMoney(t, summary.CheckingAvailable, 7768.96)
+	assertMoney(t, summary.CashAvailable, 7768.96)
 	assertMoney(t, summary.IncomeFunded, 1612.89)
 	assertMoney(t, summary.FundingRoom, 1958.22)
 }
@@ -106,7 +106,7 @@ func TestPostedUnclaimedIncomeKeepsCushionAfterFreshCheckpoint(t *testing.T) {
 	}
 	summary := BuildAtCutWithTransactionCategories(model, settings, stamp("2026-11-30T11:00:00Z"), embeddedIncomeCategories(tx))
 
-	assertMoney(t, summary.CheckingAvailable, 7768.96)
+	assertMoney(t, summary.CashAvailable, 7768.96)
 	assertMoney(t, summary.IncomeFunded, 1612.89)
 	assertMoney(t, summary.FundingRoom, 1958.22)
 }
@@ -173,7 +173,7 @@ func TestEmbeddedIncomeSettlementAppliesAndDeductsOnce(t *testing.T) {
 				model.Transactions[0] = tx
 				summary := BuildAtCutWithTransactionCategories(model, settings, stamp("2026-11-28T17:00:00Z"), embeddedIncomeCategories(tx))
 
-				assertMoney(t, summary.CheckingAvailable, 7768.96)
+				assertMoney(t, summary.CashAvailable, 7768.96)
 				assertMoney(t, summary.IncomeFunded, 1612.89)
 				assertMoney(t, summary.FundingRoom, 1958.22)
 			})
@@ -190,7 +190,7 @@ func TestStaleCheckpointSettlementKeepsReplayAndCorrectsAvailableOnce(t *testing
 	state := cashEvidenceWithCategories(model, settings, stamp("2026-11-28T17:00:00Z"), embeddedIncomeCategories(tx))
 
 	assertMoney(t, ptr(state.balances["checking"]), 7768.96)
-	assertMoney(t, state.s.CheckingAvailable, 7768.96)
+	assertMoney(t, state.s.CashAvailable, 7768.96)
 }
 
 func TestEmbeddedIncomeSettlementWinnerSupersedesPendingDuplicate(t *testing.T) {
@@ -211,7 +211,7 @@ func TestEmbeddedIncomeSettlementWinnerSupersedesPendingDuplicate(t *testing.T) 
 			categories := embeddedIncomeCategories(settled)
 			summary := BuildAtCutWithTransactionCategories(model, settings, stamp("2026-11-28T17:00:00Z"), categories)
 
-			assertMoney(t, summary.CheckingAvailable, 7768.96)
+			assertMoney(t, summary.CashAvailable, 7768.96)
 			assertMoney(t, summary.IncomeFunded, 1612.89)
 			assertMoney(t, summary.FundingRoom, 1958.22)
 		})
@@ -225,7 +225,7 @@ func TestEmbeddedIncomeDoesNotUsePostedVersusAvailableGap(t *testing.T) {
 	model, settings, tx := embeddedIncomeFixture()
 	model.Checkpoints[0].AvailableBalance = ptr(7768.95)
 	summary := BuildAtCutWithTransactionCategories(model, settings, stamp("2026-11-28T16:00:00Z"), embeddedIncomeCategories(tx))
-	assertMoney(t, summary.CheckingAvailable, 7768.95)
+	assertMoney(t, summary.CashAvailable, 7768.95)
 	assertMoney(t, summary.IncomeFunded, 1612.89)
 	assertMoney(t, summary.FundingRoom, 1958.21)
 }
@@ -271,10 +271,10 @@ func TestEmbeddedIncomePreservesEarlierCycleDeficits(t *testing.T) {
 			// A known earlier-cycle deficit reduces adjusted cash, but the cash
 			// cushion contribution floors at zero: FundingRoom is never below
 			// IncomeFunded, with or without a pending embedded income.
-			assertMoney(t, before.CheckingAvailable, 7768.96)
+			assertMoney(t, before.CashAvailable, 7768.96)
 			assertMoney(t, before.IncomeFunded, 1612.89)
 			assertMoney(t, before.FundingRoom, *money(max(0.0, 7768.96+priorDeficit) + 1612.89))
-			assertMoney(t, summary.CheckingAvailable, 7768.96)
+			assertMoney(t, summary.CashAvailable, 7768.96)
 			assertMoney(t, summary.IncomeFunded, 1612.89)
 			assertMoney(t, summary.FundingRoom, *money(max(0.0, 345.33+priorDeficit) + 1612.89))
 			// The known shortfall itself is retained in the independent dated

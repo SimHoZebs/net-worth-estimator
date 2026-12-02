@@ -12,7 +12,7 @@ const render = (savingsTarget = 500, overrides = {}) =>
 				payoffDate: "2026-12-30",
 				cycleReset: "2026-11-20",
 				daysUntilReset: 3,
-				checkingAvailable: 300.92,
+				cashAvailable: 300.92,
 				fundingRoom: 896.44,
 				incomeFunded: 595.52,
 				savingsAllowance: 95.52,
@@ -60,7 +60,7 @@ describe("safe spending cycle budget", () => {
 	it("renders the same cycle amounts regardless of the cash checkpoint", () => {
 		const withCheckpoint = render(500);
 		const withoutCheckpoint = render(500, {
-			checkingAvailable: null,
+			cashAvailable: null,
 			cashAsOf: "2026-11-18",
 		});
 		for (const markup of [withCheckpoint, withoutCheckpoint]) {
@@ -79,7 +79,7 @@ describe("safe spending cycle budget", () => {
 			cashCushion: null,
 			incomeFunded: 595.52,
 			savingsAllowance: 95.52,
-			checkingAvailable: null,
+			cashAvailable: null,
 			reasons: ["posted-amount-unavailable"],
 		});
 		expect(html).toContain(
@@ -239,7 +239,7 @@ describe("safe spending cycle budget", () => {
 	for (const [name, overrides] of [
 		[
 			"missing funding room",
-			{ fundingRoom: null, cashCushion: null, checkingAvailable: null },
+			{ fundingRoom: null, cashCushion: null, cashAvailable: null },
 		],
 		[
 			"shortfall",

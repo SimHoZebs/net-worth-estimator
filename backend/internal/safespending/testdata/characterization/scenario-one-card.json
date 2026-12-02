@@ -23,7 +23,7 @@
         "forecastCashRoom": 1000,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [],
         "bills": []
       },
@@ -70,7 +70,7 @@
         "forecastCashRoom": 1000,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [],
         "bills": []
       },
@@ -117,7 +117,7 @@
         "forecastCashRoom": 1000,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [],
         "bills": []
       },
@@ -164,7 +164,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -204,7 +204,7 @@
         "forecastCashRoom": 1000,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [],
         "bills": []
       },
@@ -251,7 +251,7 @@
         "forecastCashRoom": 1000,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [],
         "bills": []
       },
@@ -298,7 +298,7 @@
         "forecastCashRoom": 1000,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [],
         "bills": []
       },
@@ -345,7 +345,7 @@
         "forecastCashRoom": 1000,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [],
         "bills": []
       },
@@ -392,7 +392,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -459,7 +459,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -535,7 +535,7 @@
         "forecastCashRoom": null,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
-        "checkingAvailable": 1000,
+        "cashAvailable": 1000,
         "reasons": [
           "statement-balance-unavailable"
         ],

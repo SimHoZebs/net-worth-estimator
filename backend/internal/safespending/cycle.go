@@ -80,8 +80,8 @@ func computeCycleBudget(st *cutState, ledger *cashLedger, cycleIncomes []paydayF
 	if !receiptsKnown {
 		reason(&st.s.Reasons, ReasonIncomeUnavailable)
 	}
-	if receiptsKnown && st.s.CheckingAvailable != nil && st.s.IncomeFunded != nil {
-		cushion := *st.s.CheckingAvailable - received
+	if receiptsKnown && st.s.CashAvailable != nil && st.s.IncomeFunded != nil {
+		cushion := *st.s.CashAvailable - received
 		if net := prior.net(); net != nil && *net < 0 {
 			cushion += *net
 		}

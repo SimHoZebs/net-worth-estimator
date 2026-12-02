@@ -719,9 +719,9 @@ statement_closing_state() {
 
 safe_spending_defaults_missing() {
   sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
-    WHERE json_type(settings_json, '\$.cycleStartDay') IS NULL
-       OR json_type(settings_json, '\$.paydayDay') IS NULL
-       OR json_type(settings_json, '\$.savingsTarget') IS NULL;"
+    WHERE json_type(settings_json, '\$.cycleStartDay') IS NULL OR json_type(settings_json, '\$.cycleStartDay') = 'null'
+       OR ((json_type(settings_json, '\$.paydayDay') IS NULL OR json_type(settings_json, '\$.paydayDay') = 'null') AND (json_type(settings_json, '\$.cardPayoffDay') IS NULL OR json_type(settings_json, '\$.cardPayoffDay') = 'null'))
+       OR json_type(settings_json, '\$.savingsTarget') IS NULL OR json_type(settings_json, '\$.savingsTarget') = 'null';"
 }
 
 safe_spending_reserve_present() {
@@ -732,19 +732,32 @@ safe_spending_reserve_present() {
 safe_spending_settings_ok() {
   bad=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
     WHERE json_valid(settings_json) IS NOT 1 OR json_type(settings_json) != 'object'
-      OR (json_type(settings_json, '\$.cycleStartDay') IS NOT NULL
+      OR (json_type(settings_json, '\$.cycleStartDay') IS NOT NULL AND json_type(settings_json, '\$.cycleStartDay') != 'null'
         AND (json_type(settings_json, '\$.cycleStartDay') != 'integer'
           OR json_extract(settings_json, '\$.cycleStartDay') NOT BETWEEN 1 AND 31))
-      OR (json_type(settings_json, '\$.paydayDay') IS NOT NULL
+      OR (json_type(settings_json, '\$.paydayDay') IS NOT NULL AND json_type(settings_json, '\$.paydayDay') != 'null'
         AND (json_type(settings_json, '\$.paydayDay') != 'integer'
           OR json_extract(settings_json, '\$.paydayDay') NOT BETWEEN 1 AND 31))
-      OR (json_type(settings_json, '\$.savingsTarget') IS NOT NULL
+      OR (json_type(settings_json, '\$.cardPayoffDay') IS NOT NULL AND json_type(settings_json, '\$.cardPayoffDay') != 'null'
+        AND (json_type(settings_json, '\$.cardPayoffDay') != 'integer'
+          OR json_extract(settings_json, '\$.cardPayoffDay') NOT BETWEEN 1 AND 31))
+      OR (json_type(settings_json, '\$.savingsTarget') IS NOT NULL AND json_type(settings_json, '\$.savingsTarget') != 'null'
         AND (json_type(settings_json, '\$.savingsTarget') NOT IN ('integer', 'real')
           OR json_extract(settings_json, '\$.savingsTarget') NOT BETWEEN 0 AND 1.7976931348623157e308))
-      OR (json_type(settings_json, '\$.reserve') IS NOT NULL
+      OR (json_type(settings_json, '\$.reserve') IS NOT NULL AND json_type(settings_json, '\$.reserve') != 'null'
         AND (json_type(settings_json, '\$.reserve') NOT IN ('integer', 'real')
           OR json_extract(settings_json, '\$.reserve') NOT BETWEEN 0 AND 1.7976931348623157e308));") || return 1
   test "$bad" = 0
+}
+
+# Stored documents still carrying the retired wire keys. The rename
+# conversion clears exactly these rows; a converted target reads zero.
+safe_spending_legacy_keys_present() {
+  sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
+    WHERE json_type(settings_json, '\$.paydayDay') IS NOT NULL
+       OR json_type(settings_json, '\$.accountIds') IS NOT NULL
+       OR json_type(settings_json, '\$.spendingAccountIds') IS NOT NULL
+       OR json_type(settings_json, '\$.transactionIds') IS NOT NULL;"
 }
 
 cp_cols() {
@@ -870,6 +883,7 @@ statement_closing=$(statement_closing_state "$db") || fail "Cannot inspect state
 safe_spending_settings_ok "$db" || fail "Invalid Safe Spending settings; refusing automatic repair."
 safe_spending_missing=$(safe_spending_defaults_missing "$db") || fail "Cannot inspect Safe Spending settings."
 safe_spending_reserve=$(safe_spending_reserve_present "$db") || fail "Cannot inspect retired Safe Spending reserve."
+safe_spending_legacy_keys=$(safe_spending_legacy_keys_present "$db") || fail "Cannot inspect retired Safe Spending wire keys."
 legacy_cards=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM accounts a WHERE a.kind = 'debt' AND EXISTS (SELECT 1 FROM safe_spending_settings s, json_each(s.settings_json, '$.accountIds') j WHERE s.user_id = a.user_id AND j.value = a.id);") \
   || fail "Cannot inspect legacy card selections; refusing to guess."
 transactions_split=0
@@ -990,7 +1004,7 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
 # candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ]; then
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -2061,16 +2075,18 @@ UPDATE safe_spending_settings
 SET settings_json = json_remove(
   json_set(settings_json,
     '$.cycleStartDay', COALESCE(json_extract(settings_json, '$.cycleStartDay'), 20),
-    '$.paydayDay', COALESCE(json_extract(settings_json, '$.paydayDay'), 30),
+    '$.paydayDay', CASE WHEN json_type(settings_json, '$.cardPayoffDay') = 'integer'
+      THEN json_extract(settings_json, '$.paydayDay')
+      ELSE COALESCE(json_extract(settings_json, '$.paydayDay'), 30) END,
     '$.savingsTarget', CASE
       WHEN COALESCE(json_extract(settings_json, '$.savingsTarget'), 0) != 0
         THEN json_extract(settings_json, '$.savingsTarget')
       ELSE COALESCE(json_extract(settings_json, '$.reserve'), 0)
     END),
   '$.reserve')
-WHERE json_type(settings_json, '$.cycleStartDay') IS NULL
-   OR json_type(settings_json, '$.paydayDay') IS NULL
-   OR json_type(settings_json, '$.savingsTarget') IS NULL
+WHERE json_type(settings_json, '$.cycleStartDay') IS NULL OR json_type(settings_json, '$.cycleStartDay') = 'null'
+   OR json_type(settings_json, '$.paydayDay') IS NULL OR json_type(settings_json, '$.paydayDay') = 'null'
+   OR json_type(settings_json, '$.savingsTarget') IS NULL OR json_type(settings_json, '$.savingsTarget') = 'null'
    OR json_type(settings_json, '$.reserve') IS NOT NULL;
 COMMIT;
 SQL
@@ -2092,7 +2108,7 @@ verify_safe_spending_goal() {
                 THEN json_extract(o.settings_json, '\$.savingsTarget')
                 ELSE COALESCE(json_extract(o.settings_json, '\$.reserve'), 0) END
             AND json_extract(n.settings_json, '\$.cycleStartDay') IS COALESCE(json_extract(o.settings_json, '\$.cycleStartDay'), 20)
-            AND json_extract(n.settings_json, '\$.paydayDay') IS COALESCE(json_extract(o.settings_json, '\$.paydayDay'), 30)
+            AND json_extract(n.settings_json, '\$.paydayDay') IS CASE WHEN json_type(o.settings_json, '\$.cardPayoffDay') = 'integer' THEN json_extract(o.settings_json, '\$.paydayDay') ELSE COALESCE(json_extract(o.settings_json, '\$.paydayDay'), 30) END
             AND json_remove(n.settings_json, '\$.cycleStartDay', '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet')
               IS json_remove(o.settings_json, '\$.cycleStartDay', '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet')
         )
@@ -2103,6 +2119,70 @@ safe_spending_settings_ok "$candidate" &&
   test "$(safe_spending_reserve_present "$candidate")" = 0 &&
   verify_safe_spending_goal \
   || fail "Candidate Safe Spending settings verification failed. Original unchanged; backup retained at $backup."
+
+# Rename the retired settings wire keys to the Go field names, after the goal
+# conversion has filled the missing days. Each guarded update moves one key's
+# value and drops the retired key, so retries leave converted documents alone
+# and a crash between updates resumes cleanly. No row is created for an
+# unsaved user, and keys already on the new names are never rewritten.
+if [ "$(safe_spending_legacy_keys_present "$candidate")" != 0 ]; then
+  if ! sqlite3 "$candidate" > "$backup/safe-spending-rename.log" 2>&1 <<'SQL'
+.bail on
+BEGIN IMMEDIATE;
+UPDATE safe_spending_settings
+SET settings_json = json_remove(json_set(settings_json, '$.cardPayoffDay', json_extract(settings_json, '$.paydayDay')), '$.paydayDay')
+WHERE json_type(settings_json, '$.paydayDay') = 'integer';
+UPDATE safe_spending_settings
+SET settings_json = json_remove(settings_json, '$.paydayDay')
+WHERE json_type(settings_json, '$.paydayDay') = 'null';
+UPDATE safe_spending_settings
+SET settings_json = json_remove(json_set(settings_json, '$.cardAccountIds', json_extract(settings_json, '$.accountIds')), '$.accountIds')
+WHERE json_type(settings_json, '$.accountIds') IS NOT NULL;
+UPDATE safe_spending_settings
+SET settings_json = json_remove(json_set(settings_json, '$.cashAccountIds', json_extract(settings_json, '$.spendingAccountIds')), '$.spendingAccountIds')
+WHERE json_type(settings_json, '$.spendingAccountIds') IS NOT NULL;
+UPDATE safe_spending_settings
+SET settings_json = json_remove(json_set(settings_json, '$.billScheduleIds', json_extract(settings_json, '$.transactionIds')), '$.transactionIds')
+WHERE json_type(settings_json, '$.transactionIds') IS NOT NULL;
+COMMIT;
+SQL
+  then
+    fail "Candidate Safe Spending wire-key rename failed. Original unchanged; backup retained at $backup."
+  fi
+fi
+verify_safe_spending_rename() {
+  # The goal conversion ran first, so the expected payoff day is the saved
+  # value with the goal fill applied, and the day, goal, and reserve keys are
+  # owned by verify_safe_spending_goal. Only a non-null paydayDay sets
+  # cardPayoffDay; a null paydayDay is dropped while an authored cardPayoffDay
+  # is kept. This check proves every settings row survived the rename with its
+  # selections carried over and no other row or key changed.
+  sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+    SELECT (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
+      OR EXISTS(SELECT 1 FROM main.safe_spending_settings
+        WHERE json_type(settings_json, '\$.paydayDay') IS NOT NULL
+           OR json_type(settings_json, '\$.accountIds') IS NOT NULL
+           OR json_type(settings_json, '\$.spendingAccountIds') IS NOT NULL
+           OR json_type(settings_json, '\$.transactionIds') IS NOT NULL)
+      OR EXISTS(
+        SELECT 1 FROM before.safe_spending_settings o
+        WHERE NOT EXISTS (SELECT 1 FROM main.safe_spending_settings n
+          WHERE n.user_id = o.user_id AND n.id = o.id
+            AND ((json_type(o.settings_json, '\$.paydayDay') = 'integer'
+              AND json_extract(n.settings_json, '\$.cardPayoffDay') IS json_extract(o.settings_json, '\$.paydayDay'))
+              OR (COALESCE(json_type(o.settings_json, '\$.paydayDay'), 'absent') != 'integer'
+                AND json_extract(n.settings_json, '\$.cardPayoffDay') IS json_extract(o.settings_json, '\$.cardPayoffDay')))
+            AND json_extract(n.settings_json, '\$.cardAccountIds') IS json_extract(o.settings_json, '\$.accountIds')
+            AND json_extract(n.settings_json, '\$.cashAccountIds') IS json_extract(o.settings_json, '\$.spendingAccountIds')
+            AND json_extract(n.settings_json, '\$.billScheduleIds') IS json_extract(o.settings_json, '\$.transactionIds')
+            AND json_remove(n.settings_json, '\$.cardPayoffDay', '\$.cardAccountIds', '\$.cashAccountIds', '\$.billScheduleIds', '\$.cycleStartDay', '\$.savingsTarget')
+              IS json_remove(o.settings_json, '\$.paydayDay', '\$.accountIds', '\$.spendingAccountIds', '\$.transactionIds', '\$.cycleStartDay', '\$.savingsTarget', '\$.reserve'))
+      );" || return 1
+}
+safe_spending_settings_ok "$candidate" &&
+  test "$(safe_spending_legacy_keys_present "$candidate")" = 0 &&
+  verify_safe_spending_rename \
+  || fail "Candidate Safe Spending wire-key verification failed. Original unchanged; backup retained at $backup."
 
 # Schedule frequencies convert to recurrences, so the generic byte-identical
 # check cannot apply to that table on a legacy source. Every preexisting rule
@@ -2587,13 +2667,13 @@ check_integrity "$candidate" || fail "Candidate integrity check failed after pur
 # Promote explicitly selected legacy cards to the first-class credit_card
 # kind. This runs after every row-preservation check so those checks still
 # compare the original rows, and before publication. Only an account named in
-# a saved accountIds selection and still labelled debt changes; this never
+# a saved cardAccountIds selection and still labelled debt changes; this never
 # guesses from account names or from the generic debt fallback.
 legacy_card_count=$(sqlite3 -readonly "$candidate" "
   SELECT COUNT(*) FROM accounts a
   WHERE a.kind = 'debt'
     AND EXISTS (
-      SELECT 1 FROM safe_spending_settings s, json_each(s.settings_json, '$.accountIds') j
+      SELECT 1 FROM safe_spending_settings s, json_each(s.settings_json, '$.cardAccountIds') j
       WHERE s.user_id = a.user_id AND j.value = a.id
     );") || fail "Cannot inspect legacy card selections; refusing to guess."
 if ! sqlite3 "$candidate" <<'SQL' > "$backup/card-kind.log" 2>&1
@@ -2601,7 +2681,7 @@ UPDATE accounts
 SET kind = 'credit_card'
 WHERE kind = 'debt'
   AND EXISTS (
-    SELECT 1 FROM safe_spending_settings s, json_each(s.settings_json, '$.accountIds') j
+    SELECT 1 FROM safe_spending_settings s, json_each(s.settings_json, '$.cardAccountIds') j
     WHERE s.user_id = accounts.user_id AND j.value = accounts.id
   );
 SQL
@@ -2613,7 +2693,7 @@ remaining_legacy_cards=$(sqlite3 -readonly "$candidate" "
   SELECT COUNT(*) FROM accounts a
   WHERE a.kind = 'debt'
     AND EXISTS (
-      SELECT 1 FROM safe_spending_settings s, json_each(s.settings_json, '$.accountIds') j
+      SELECT 1 FROM safe_spending_settings s, json_each(s.settings_json, '$.cardAccountIds') j
       WHERE s.user_id = a.user_id AND j.value = a.id
     );") || fail "Cannot verify credit card kind promotion; refusing to publish."
 if [ "$remaining_legacy_cards" != 0 ]; then
@@ -2626,7 +2706,7 @@ ambiguous_cards=$(sqlite3 -readonly "$candidate" "
   WHERE a.kind = 'debt' AND a.id LIKE '%_card'
     AND EXISTS (
       SELECT 1 FROM safe_spending_settings s
-      WHERE s.user_id = a.user_id AND json_extract(s.settings_json, '$.accountIds') IS NULL
+      WHERE s.user_id = a.user_id AND json_extract(s.settings_json, '$.cardAccountIds') IS NULL
     );") || fail "Cannot check ambiguous legacy cards; refusing to publish."
 if [ "$ambiguous_cards" != 0 ]; then
   printf 'migrate: warning: %s debt account(s) look like cards but were never explicitly selected; review them before the next release.\n' "$ambiguous_cards"

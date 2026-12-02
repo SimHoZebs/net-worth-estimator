@@ -46,7 +46,7 @@ type uiSummarySnapshot struct {
 	ForecastCashRoom       *float64                 `json:"forecastCashRoom"`
 	PaidByPayday           *float64                 `json:"paidByPayday"`
 	UnpaidByPayday         *float64                 `json:"unpaidByPayday"`
-	CheckingAvailable      *float64                 `json:"checkingAvailable"`
+	CashAvailable          *float64                 `json:"cashAvailable"`
 	Reasons                []string                 `json:"reasons"`
 	Bills                  []types.SafeSpendingBill `json:"bills"`
 }
@@ -73,7 +73,7 @@ func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
 		ForecastCashRoom:       s.ForecastCashRoom,
 		PaidByPayday:           s.PaidByPayday,
 		UnpaidByPayday:         s.UnpaidByPayday,
-		CheckingAvailable:      s.CheckingAvailable,
+		CashAvailable:          s.CashAvailable,
 		Reasons:                reasons,
 		Bills:                  bills,
 	}
