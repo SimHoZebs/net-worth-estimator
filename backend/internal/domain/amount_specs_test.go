@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
+)
 
 // The backend carries only wiring: names, field keys, kinds, and required
 // flags. Human words live in the frontend.
@@ -69,4 +73,48 @@ func TestListAmountSpecsAreMinimalWiring(t *testing.T) {
 		}
 	}
 
+}
+
+func TestAmountSpecsDeriveFromRegistry(t *testing.T) {
+	RegisterAmountResolver("test-spec-resolver", "Test spec resolver.", resolverDefinition{
+		configFields: []AmountFieldSpec{{Key: "custom", Kind: "money", Required: true}},
+		requiredInputs: func(config map[string]types.JsonValue) ([]string, error) {
+			return []string{}, nil
+		},
+		resolve: func(config map[string]types.JsonValue, inputs map[string]float64) (float64, error) {
+			return 0, nil
+		},
+	})
+	RegisterAmountProvider("test-spec-provider", "Test spec provider.", providerDefinition{
+		argFields: []AmountFieldSpec{{Key: "custom", Kind: "account", Required: true}},
+		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
+			return 0, nil
+		},
+	})
+	byResolver := map[string]AmountResolverInfo{}
+	for _, r := range ListAmountResolverSpecs() {
+		byResolver[r.Name] = r
+	}
+	spec, ok := byResolver["test-spec-resolver"]
+	if !ok {
+		t.Fatalf("missing resolver spec test-spec-resolver")
+	}
+	fields := fieldKeys(spec.ConfigFields)
+	field, ok := fields["custom"]
+	if !ok || !field.Required || field.Kind != "money" {
+		t.Fatalf("plugin resolver wiring = %+v, want required custom field", spec.ConfigFields)
+	}
+	byProvider := map[string]AmountProviderInfo{}
+	for _, p := range ListAmountProviderSpecs() {
+		byProvider[p.Name] = p
+	}
+	provider, ok := byProvider["test-spec-provider"]
+	if !ok {
+		t.Fatalf("missing provider spec test-spec-provider")
+	}
+	argFields := fieldKeys(provider.ArgFields)
+	arg, ok := argFields["custom"]
+	if !ok || !arg.Required || arg.Kind != "account" {
+		t.Fatalf("plugin provider wiring = %+v, want required custom field", provider.ArgFields)
+	}
 }

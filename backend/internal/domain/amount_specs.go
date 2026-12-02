@@ -26,36 +26,22 @@ type AmountFieldSpec struct {
 // ResolverSpecs returns wiring for every registered resolver.
 func ListAmountResolverSpecs() []AmountResolverInfo {
 	base := ListAmountResolvers()
-	specs := map[string]AmountResolverInfo{
-		"expression": {
-			Name:        "expression",
-			Description: "Arithmetic expression over named inputs (identifiers, rate, abs, + - * /).",
-			ConfigFields: []AmountFieldSpec{
-				{Key: "expression", Kind: "expression", Required: true},
-			},
-		},
-		"progressive-bracket": {
-			Name:        "progressive-bracket",
-			Description: "Progressive tax liability on (gross - pretax - deduction).",
-			ConfigFields: []AmountFieldSpec{
-				{Key: "deduction", Kind: "money", Required: false},
-				{Key: "brackets", Kind: "brackets", Required: true},
-			},
-		},
-	}
 	out := make([]AmountResolverInfo, 0, len(base))
 	for _, info := range base {
-		if spec, ok := specs[info.Name]; ok {
-			// Preserve registry description when spec does not override.
-			if spec.Description == "" {
-				spec.Description = info.Description
-			}
-			out = append(out, spec)
+		def, ok := amountResolvers[info.Name]
+		if !ok {
+			out = append(out, info)
 			continue
 		}
-		// Plugin resolvers: surface name and description; the frontend
-		// renders a generic entry for unknown names.
-		out = append(out, info)
+		spec := AmountResolverInfo{Name: def.name, Description: def.description}
+		if spec.Name == "" {
+			spec.Name = info.Name
+		}
+		if spec.Description == "" {
+			spec.Description = info.Description
+		}
+		spec.ConfigFields = append([]AmountFieldSpec(nil), def.configFields...)
+		out = append(out, spec)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
@@ -64,66 +50,22 @@ func ListAmountResolverSpecs() []AmountResolverInfo {
 // ProviderSpecs returns wiring for every amount provider.
 func ListAmountProviderSpecs() []AmountProviderInfo {
 	base := ListAmountProviders()
-	specs := map[string]AmountProviderInfo{
-		"model-value": {
-			Name: "model-value",
-			ArgFields: []AmountFieldSpec{
-				{Key: "id", Kind: "transaction-or-account", Required: true},
-			},
-		},
-		"account-balance": {
-			Name: "account-balance",
-			ArgFields: []AmountFieldSpec{
-				{Key: "id", Kind: "account", Required: true},
-			},
-		},
-		"occurrence-rate": {
-			Name:     "occurrence-rate",
-			Volatile: true,
-			ArgFields: []AmountFieldSpec{
-				{Key: "annualRate", Kind: "rate", Required: true},
-				{Key: "volatility", Kind: "volatility", Required: false},
-			},
-		},
-		"growth-factor": {
-			Name: "growth-factor",
-			ArgFields: []AmountFieldSpec{
-				{Key: "annualGrowthRate", Kind: "rate", Required: true},
-			},
-		},
-		"terms-minimum": {
-			Name: "terms-minimum",
-			ArgFields: []AmountFieldSpec{
-				{Key: "id", Kind: "account", Required: true},
-			},
-		},
-		"late-fee": {
-			Name: "late-fee",
-			ArgFields: []AmountFieldSpec{
-				{Key: "payment", Kind: "transaction", Required: true},
-				{Key: "account", Kind: "account", Required: true},
-				{Key: "fee", Kind: "money", Required: true},
-			},
-		},
-		"balance-fee": {
-			Name: "balance-fee",
-			ArgFields: []AmountFieldSpec{
-				{Key: "account", Kind: "account", Required: true},
-				{Key: "threshold", Kind: "money", Required: true},
-				{Key: "fee", Kind: "money", Required: true},
-			},
-		},
-	}
 	out := make([]AmountProviderInfo, 0, len(base))
 	for _, info := range base {
-		if spec, ok := specs[info.Name]; ok {
-			if spec.Description == "" {
-				spec.Description = info.Description
-			}
-			out = append(out, spec)
+		def, ok := amountProviders[info.Name]
+		if !ok {
+			out = append(out, info)
 			continue
 		}
-		out = append(out, info)
+		spec := AmountProviderInfo{Name: def.name, Description: def.description, Volatile: def.volatile}
+		if spec.Name == "" {
+			spec.Name = info.Name
+		}
+		if spec.Description == "" {
+			spec.Description = info.Description
+		}
+		spec.ArgFields = append([]AmountFieldSpec(nil), def.argFields...)
+		out = append(out, spec)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out

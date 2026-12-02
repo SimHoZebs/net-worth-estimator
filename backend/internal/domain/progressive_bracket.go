@@ -24,6 +24,10 @@ func init() {
 		"progressive-bracket",
 		"Progressive tax liability on (gross - pretax - deduction).",
 		resolverDefinition{
+			configFields: []AmountFieldSpec{
+				{Key: "deduction", Kind: "money", Required: false},
+				{Key: "brackets", Kind: "brackets", Required: true},
+			},
 			requiredInputs: func(config map[string]types.JsonValue) ([]string, error) {
 				if err := validateBracketTable(config); err != nil {
 					return nil, err

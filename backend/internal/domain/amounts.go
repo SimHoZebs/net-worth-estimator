@@ -58,6 +58,10 @@ type providerDefinition struct {
 	// volatileParams reports sampling parameters when the provider carries rate behavior.
 	// Nil means never volatile.
 	volatileParams func(args map[string]types.JsonValue) (annualRate, volatility float64, volatile bool)
+	// argFields is the discovery wiring for this provider's arguments.
+	// Volatile marks the rate carrier surfaced by the discovery endpoint.
+	argFields []AmountFieldSpec
+	volatile  bool
 }
 
 func argString(args map[string]types.JsonValue, key string) (string, bool) {
@@ -160,6 +164,9 @@ type AmountProviderInfo struct {
 // Design: terms declare what is owed; an enabled transaction moves it.
 var amountProviders = map[string]providerDefinition{
 	"model-value": {
+		argFields: []AmountFieldSpec{
+			{Key: "id", Kind: "transaction-or-account", Required: true},
+		},
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			id, err := validateIDArgument(args)
 			if err != nil {
@@ -197,6 +204,9 @@ var amountProviders = map[string]providerDefinition{
 		},
 	},
 	"account-balance": {
+		argFields: []AmountFieldSpec{
+			{Key: "id", Kind: "account", Required: true},
+		},
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			id, err := validateIDArgument(args)
 			if err != nil {
@@ -222,6 +232,11 @@ var amountProviders = map[string]providerDefinition{
 		},
 	},
 	"occurrence-rate": {
+		volatile: true,
+		argFields: []AmountFieldSpec{
+			{Key: "annualRate", Kind: "rate", Required: true},
+			{Key: "volatility", Kind: "volatility", Required: false},
+		},
 		// occurrence-rate carries rate behavior; sampled rate arrives pre-sampled from the coordinator.
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			annualRate, volatility, err := validateRateArgs(args)
@@ -252,6 +267,9 @@ var amountProviders = map[string]providerDefinition{
 	},
 	// growth-factor resolves the compounding factor from rule start to occurrence date.
 	"growth-factor": {
+		argFields: []AmountFieldSpec{
+			{Key: "annualGrowthRate", Kind: "rate", Required: true},
+		},
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			annualGrowthRate, err := argFloat(args, "annualGrowthRate", true, 0)
 			if err != nil {
@@ -273,6 +291,9 @@ var amountProviders = map[string]providerDefinition{
 	},
 	// terms-minimum resolves a payment-terms minimum: fixed or percent share, whichever is larger.
 	"terms-minimum": {
+		argFields: []AmountFieldSpec{
+			{Key: "id", Kind: "account", Required: true},
+		},
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			id, err := validateIDArgument(args)
 			if err != nil {
@@ -303,6 +324,11 @@ var amountProviders = map[string]providerDefinition{
 	},
 	// late-fee charges a flat fee when the payment fell short in the same calendar month.
 	"late-fee": {
+		argFields: []AmountFieldSpec{
+			{Key: "payment", Kind: "transaction", Required: true},
+			{Key: "account", Kind: "account", Required: true},
+			{Key: "fee", Kind: "money", Required: true},
+		},
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			paymentID, ok := args["payment"].(string)
 			if !ok || strings.TrimSpace(paymentID) == "" {
@@ -366,6 +392,11 @@ var amountProviders = map[string]providerDefinition{
 	},
 	// balance-fee charges a flat fee when the live balance sits below a threshold.
 	"balance-fee": {
+		argFields: []AmountFieldSpec{
+			{Key: "account", Kind: "account", Required: true},
+			{Key: "threshold", Kind: "money", Required: true},
+			{Key: "fee", Kind: "money", Required: true},
+		},
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			accountID, ok := args["account"].(string)
 			if !ok || strings.TrimSpace(accountID) == "" {
@@ -488,12 +519,17 @@ type resolverDefinition struct {
 	description    string
 	requiredInputs func(config map[string]types.JsonValue) ([]string, error)
 	resolve        func(config map[string]types.JsonValue, inputs map[string]float64) (float64, error)
+	// configFields is the discovery wiring for this resolver's config keys.
+	configFields []AmountFieldSpec
 }
 
 var amountResolvers = map[string]resolverDefinition{
 	"expression": {
 		name:        "expression",
 		description: "Arithmetic expression over named inputs (identifiers, rate, abs, + - * /).",
+		configFields: []AmountFieldSpec{
+			{Key: "expression", Kind: "expression", Required: true},
+		},
 		requiredInputs: func(config map[string]types.JsonValue) ([]string, error) {
 			expression, _ := config["expression"].(string)
 			reqs, err := ArithmeticRequirements(expression)
