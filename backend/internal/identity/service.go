@@ -12,7 +12,6 @@ import (
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/coreos/go-oidc/v3/oidc"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	authcontract "github.com/simhozebs/net-worth-estimator/backend/internal/identity/contracts"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/obs"
@@ -59,7 +58,7 @@ func New(ctx context.Context, c Config) (*Service, error) {
 		c.RecheckInterval = 30 * time.Second
 	}
 	csrf := http.NewCrossOriginProtection()
-	publicOrigin, err := canonicalBrowserOrigin(c.PublicURL, c.AllowPrivateHTTP)
+	publicOrigin, err := canonicalBrowserOriginAllowingPrivateHTTP(c.PublicURL, c.AllowPrivateHTTP)
 	if err != nil {
 		return nil, fmt.Errorf("configure public origin: %w", err)
 	}
@@ -314,16 +313,8 @@ func (s *Service) Wrap(next http.Handler) http.Handler {
 		}
 		if endpoint, ok := s.browserEndpoint(r); ok {
 			// A sibling app origin cannot submit this origin's cookies.
-			// Compare through the shared canonicalizer so trailing-slash,
-			// case, and default-port variants match identically.
 			if origin := r.Header.Get("Origin"); origin != "" && !isSafeMethod(r.Method) {
-				allowed := origin == endpoint.app
-				if !allowed {
-					if canonical, err := api.CanonicalOrigin(origin); err == nil && canonical == endpoint.app {
-						allowed = true
-					}
-				}
-				if !allowed {
+				if !originMatchesEndpoint(origin, endpoint.app) {
 					failure(w, http.StatusForbidden, "The request origin does not match this application address.")
 					return
 				}

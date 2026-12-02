@@ -4,10 +4,12 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 )
 
 func TestParseAllowedOriginsNormalizesAndDeduplicates(t *testing.T) {
-	got, err := parseAllowedOrigins(" https://APP.example.com:0443/, http://localhost:080, https://app.example.com ")
+	got, err := api.ParseAllowedOrigins(" https://APP.example.com:0443/, http://localhost:080, https://app.example.com ")
 	if err != nil {
 		t.Fatalf("parse allowed origins: %v", err)
 	}
@@ -68,8 +70,8 @@ func TestParseAllowedOriginsRejectsInvalidValues(t *testing.T) {
 		"https://app.example.com,,https://other.example.com",
 	} {
 		t.Run(value, func(t *testing.T) {
-			if _, err := parseAllowedOrigins(value); err == nil {
-				t.Fatalf("parseAllowedOrigins(%q) returned no error", value)
+			if _, err := api.ParseAllowedOrigins(value); err == nil {
+				t.Fatalf("ParseAllowedOrigins(%q) returned no error", value)
 			}
 		})
 	}

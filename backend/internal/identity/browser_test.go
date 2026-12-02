@@ -167,3 +167,28 @@ func TestProxyOriginsRejectMalformedOrigins(t *testing.T) {
 		}
 	}
 }
+
+func TestOriginMatchesEndpointCanonicalizesBothSides(t *testing.T) {
+	endpoint := "https://app.test"
+	for _, origin := range []string{
+		"https://app.test",
+		"https://APP.test",
+		"https://app.test:443",
+		"https://app.test/",
+	} {
+		if !originMatchesEndpoint(origin, endpoint) {
+			t.Fatalf("originMatchesEndpoint(%q, %q) = false, want true", origin, endpoint)
+		}
+	}
+	for _, origin := range []string{
+		"https://other.test",
+		"https://app.test:8443",
+		"null",
+		"not-an-origin",
+		"",
+	} {
+		if originMatchesEndpoint(origin, endpoint) {
+			t.Fatalf("originMatchesEndpoint(%q, %q) = true, want false", origin, endpoint)
+		}
+	}
+}

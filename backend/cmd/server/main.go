@@ -36,12 +36,6 @@ func bootFatalf(message string, err error) {
 	os.Exit(1)
 }
 
-// parseAllowedOrigins delegates to the api package so origin validation
-// lives with CORS enforcement.
-func parseAllowedOrigins(value string) ([]string, error) {
-	return api.ParseAllowedOrigins(value)
-}
-
 // parseReadOnly reports whether the server must reject canonical model
 // writes. Unset or unrecognized values mean writable (dev default).
 func parseReadOnly(value string) bool {
@@ -64,7 +58,7 @@ func main() {
 	if dbPath == "" {
 		bootFatalf("configure persistent storage: NET_WORTH_ESTIMATOR_DB is required", errors.New("NET_WORTH_ESTIMATOR_DB is not set"))
 	}
-	allowedOrigins, err := parseAllowedOrigins(os.Getenv("NET_WORTH_ESTIMATOR_ALLOWED_ORIGINS"))
+	allowedOrigins, err := api.ParseAllowedOrigins(os.Getenv("NET_WORTH_ESTIMATOR_ALLOWED_ORIGINS"))
 	if err != nil {
 		bootFatalf("configure allowed origins", err)
 	}

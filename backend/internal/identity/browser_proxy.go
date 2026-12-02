@@ -68,9 +68,10 @@ func (s *Service) browserProviderHandlers() map[string]http.Handler {
 			},
 		}
 		csrf := http.NewCrossOriginProtection()
-		// endpoint.provider is already canonical via canonicalBrowserOrigin,
-		// which delegates to api.CanonicalOrigin. Re-canonicalize here so the
-		// CSRF guard shares the single checker.
+		// endpoint.provider is already canonical via
+		// canonicalBrowserOriginAllowingPrivateHTTP, which delegates to
+		// api.CanonicalOrigin. Re-canonicalize here so the CSRF guard
+		// shares the single checker.
 		canonicalProvider, err := api.CanonicalOrigin(endpoint.provider)
 		if err != nil {
 			canonicalProvider = endpoint.provider
@@ -78,13 +79,7 @@ func (s *Service) browserProviderHandlers() map[string]http.Handler {
 		_ = csrf.AddTrustedOrigin(canonicalProvider)
 		handlers[strings.ToLower(provider.Host)] = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if origin := r.Header.Get("Origin"); origin != "" && !isSafeMethod(r.Method) {
-				allowed := origin == endpoint.provider
-				if !allowed {
-					if canonical, err := api.CanonicalOrigin(origin); err == nil && canonical == endpoint.provider {
-						allowed = true
-					}
-				}
-				if !allowed {
+				if !originMatchesEndpoint(origin, endpoint.provider) {
 					failure(w, http.StatusForbidden, "The request origin does not match this account address.")
 					return
 				}

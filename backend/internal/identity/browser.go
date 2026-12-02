@@ -20,7 +20,7 @@ type browserEndpoint struct {
 }
 
 func browserEndpoints(c Config) (map[string]browserEndpoint, error) {
-	primary, err := canonicalBrowserOrigin(c.PublicURL, c.AllowPrivateHTTP)
+	primary, err := canonicalBrowserOriginAllowingPrivateHTTP(c.PublicURL, c.AllowPrivateHTTP)
 	if err != nil {
 		return nil, fmt.Errorf("primary browser app URL: %w", err)
 	}
@@ -30,11 +30,11 @@ func browserEndpoints(c Config) (map[string]browserEndpoint, error) {
 	}
 	pairs := map[string]string{primary: issuer.Scheme + "://" + issuer.Host}
 	for app, provider := range c.BrowserOrigins {
-		app, err = canonicalBrowserOrigin(app, c.AllowPrivateHTTP)
+		app, err = canonicalBrowserOriginAllowingPrivateHTTP(app, c.AllowPrivateHTTP)
 		if err != nil {
 			return nil, fmt.Errorf("browser app URL: %w", err)
 		}
-		provider, err = canonicalBrowserOrigin(provider, c.AllowPrivateHTTP)
+		provider, err = canonicalBrowserOriginAllowingPrivateHTTP(provider, c.AllowPrivateHTTP)
 		if err != nil {
 			return nil, fmt.Errorf("browser provider URL: %w", err)
 		}
@@ -69,7 +69,12 @@ func browserEndpoints(c Config) (map[string]browserEndpoint, error) {
 	return endpoints, nil
 }
 
-func canonicalBrowserOrigin(raw string, allowPrivateHTTP bool) (string, error) {
+// canonicalBrowserOriginAllowingPrivateHTTP canonicalizes through the shared
+// api.CanonicalOrigin checker, then applies the private-LAN HTTP carve-out:
+// plain HTTP is restricted to loopback unless AllowPrivateHTTP opts into
+// trusted-LAN use. The longer name keeps the carve-out visible at call sites
+// so it is never mistaken for the plain shared checker.
+func canonicalBrowserOriginAllowingPrivateHTTP(raw string, allowPrivateHTTP bool) (string, error) {
 	canonical, err := api.CanonicalOrigin(raw)
 	if err != nil {
 		return "", err
@@ -85,6 +90,32 @@ func (s *Service) browserEndpoint(r *http.Request) (browserEndpoint, bool) {
 	// Nginx preserves Host. Forwarded headers never select a redirect target.
 	endpoint, ok := s.browsers[strings.ToLower(r.Host)]
 	return endpoint, ok
+}
+
+// originMatchesEndpoint reports whether an Origin header value addresses the
+// given endpoint origin. Both sides pass through the shared
+// api.CanonicalOrigin checker so case, trailing-slash, and default-port
+// variants match identically. The direct compare stays as a fast path; the
+// canonical compare is the authority. This per-host check stays alongside
+// Go's CrossOriginProtection: that guard trusts the public origin globally,
+// so without this check a sibling app origin could submit this origin's
+// cookies.
+func originMatchesEndpoint(origin, endpointApp string) bool {
+	if origin == endpointApp {
+		return true
+	}
+	canonicalOrigin, err := api.CanonicalOrigin(origin)
+	if err != nil {
+		return false
+	}
+	if canonicalOrigin == endpointApp {
+		return true
+	}
+	canonicalEndpoint, err := api.CanonicalOrigin(endpointApp)
+	if err != nil {
+		return false
+	}
+	return canonicalOrigin == canonicalEndpoint
 }
 
 // ProxyOrigins returns the canonical application and provider-alias origins
