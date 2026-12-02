@@ -3,10 +3,13 @@ package projections
 import (
 	"encoding/json"
 	"math"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/apitest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -214,5 +217,136 @@ func TestDeterministicWriteAssemblesRowsEventsAndOutputs(t *testing.T) {
 	}
 	if len(write.Outputs) != 1 || write.Outputs[0].InstanceID != "threshold" || write.Outputs[0].BuiltRevision != 4 {
 		t.Fatalf("outputs wrong: %+v", write.Outputs)
+	}
+}
+
+func thresholdSettings() types.EvaluationTables {
+	tables := types.EmptyEvaluationTables()
+	tables.NetWorthThreshold = []types.ThresholdEvaluation{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
+	return tables
+}
+
+func TestDeterministicFlightKeySeparatesUserWindowAndEvaluations(t *testing.T) {
+	settings := func(years int, tables types.EvaluationTables) *types.ProjectionRuntimeSettings {
+		return &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: years, Evaluations: tables}
+	}
+	base, err := (&handler{resourceID: "user-a"}).deterministicFlightKey(settings(1, types.EmptyEvaluationTables()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := (&handler{resourceID: "user-a"}).deterministicFlightKey(settings(1, types.EmptyEvaluationTables()))
+	if err != nil || same != base {
+		t.Fatalf("identical requests must share a flight: %q vs %q (%v)", base, same, err)
+	}
+	for name, other := range map[string]*types.ProjectionRuntimeSettings{
+		"evaluations": settings(1, thresholdSettings()),
+		"window":      settings(2, types.EmptyEvaluationTables()),
+	} {
+		key, err := (&handler{resourceID: "user-a"}).deterministicFlightKey(other)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if key == base {
+			t.Fatalf("%s shares the flight key %q", name, key)
+		}
+	}
+	if key, err := (&handler{resourceID: "user-b"}).deterministicFlightKey(settings(1, types.EmptyEvaluationTables())); err != nil || key == base {
+		t.Fatalf("another user shares the flight key %q (%v)", key, err)
+	}
+}
+
+// slowDeterministicStore widens the build flight window so concurrent
+// builds genuinely overlap instead of serializing by accident.
+type slowDeterministicStore struct {
+	handlerStore
+	mu     sync.Mutex
+	writes int
+}
+
+func (s *slowDeterministicStore) SaveDeterministicProjection(write store.DeterministicProjectionWrite) (bool, error) {
+	time.Sleep(500 * time.Millisecond)
+	s.mu.Lock()
+	s.writes++
+	s.mu.Unlock()
+	return s.handlerStore.SaveDeterministicProjection(write)
+}
+
+func (s *slowDeterministicStore) writeCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.writes
+}
+
+func runConcurrentBuilds(t *testing.T, h *handler, model *types.FinancialModel, first, second *types.ProjectionRuntimeSettings) []error {
+	t.Helper()
+	ready := make(chan struct{}, 2)
+	start := make(chan struct{})
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i, settings := range []*types.ProjectionRuntimeSettings{first, second} {
+		wg.Add(1)
+		go func(i int, settings *types.ProjectionRuntimeSettings) {
+			defer wg.Done()
+			ready <- struct{}{}
+			<-start
+			errs[i] = h.buildDeterministic(model, settings)
+		}(i, settings)
+	}
+	<-ready
+	<-ready
+	close(start)
+	wg.Wait()
+	return errs
+}
+
+func TestConcurrentDeterministicBuildsWithDifferentEvaluations(t *testing.T) {
+	base := apitest.OpenStore(t)
+	model, err := base.ImportModel(apitest.StochasticModel())
+	if err != nil {
+		t.Fatal(err)
+	}
+	slow := &slowDeterministicStore{handlerStore: base}
+	h := &handler{store: slow, resourceID: t.Name()}
+	plain := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	withEval := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: thresholdSettings()}
+	for i, err := range runConcurrentBuilds(t, h, model, plain, withEval) {
+		if err != nil {
+			t.Fatalf("build %d: %v", i, err)
+		}
+	}
+	if got := slow.writeCount(); got != 2 {
+		t.Fatalf("different evaluations shared one build: writes = %d, want 2", got)
+	}
+	// Each request's own build serves its own evaluations.
+	for _, settings := range []*types.ProjectionRuntimeSettings{plain, withEval} {
+		if err := h.buildDeterministic(model, settings); err != nil {
+			t.Fatal(err)
+		}
+		result, served, err := h.readDeterministic(model, settings)
+		if err != nil || !served {
+			t.Fatalf("own build not served: served=%v err=%v", served, err)
+		}
+		if len(result.Evaluations.NetWorthThreshold) != len(settings.Evaluations.NetWorthThreshold) {
+			t.Fatalf("served evaluations %+v do not match the request", result.Evaluations.NetWorthThreshold)
+		}
+	}
+}
+
+func TestConcurrentIdenticalDeterministicBuildsShareOneFlight(t *testing.T) {
+	base := apitest.OpenStore(t)
+	model, err := base.ImportModel(apitest.StochasticModel())
+	if err != nil {
+		t.Fatal(err)
+	}
+	slow := &slowDeterministicStore{handlerStore: base}
+	h := &handler{store: slow, resourceID: t.Name()}
+	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	for i, err := range runConcurrentBuilds(t, h, model, settings, settings) {
+		if err != nil {
+			t.Fatalf("build %d: %v", i, err)
+		}
+	}
+	if got := slow.writeCount(); got != 1 {
+		t.Fatalf("identical builds did not share one flight: writes = %d, want 1", got)
 	}
 }

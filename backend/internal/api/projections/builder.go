@@ -82,15 +82,36 @@ func (s *handler) ensureCanonicalState(settings *types.ProjectionRuntimeSettings
 	return state, true, nil
 }
 
-// buildFlight shares one concurrent build per user.
+// buildFlight shares concurrent identical builds.
 var buildFlight singleflight.Group
 
 // buildDeterministic computes the full window and publishes it atomically.
+// Concurrent identical builds share one flight, keyed by user, canonical
+// window, and evaluation fingerprint, so requests carrying different
+// evaluations build independently instead of joining the wrong build and
+// recomputing inline after the read misses. The revision-guarded publish
+// still fences stale writes.
 func (s *handler) buildDeterministic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) error {
-	_, err, _ := buildFlight.Do("det:"+s.resourceID, func() (any, error) {
+	key, err := s.deterministicFlightKey(settings)
+	if err != nil {
+		return err
+	}
+	_, err, _ = buildFlight.Do(key, func() (any, error) {
 		return nil, s.buildDeterministicLocked(model, settings)
 	})
 	return err
+}
+
+// deterministicFlightKey identifies one deterministic build: the owning
+// user, the canonical window it addresses, and the evaluation tables it
+// was built with.
+func (s *handler) deterministicFlightKey(settings *types.ProjectionRuntimeSettings) (string, error) {
+	evalJSON, err := canonicalEvalJSON(&settings.Evaluations)
+	if err != nil {
+		return "", err
+	}
+	start := string(settings.FallbackProjectionStartDate)
+	return "det:" + s.resourceID + "\x00" + start + "\x00" + domain.AddYearsClamped(start, settings.HorizonYears) + "\x00" + evalJSON, nil
 }
 
 func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) error {
