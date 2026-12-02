@@ -59,7 +59,8 @@ export function useReceiptImage(id: string, digest: string) {
 		{
 			queryKey: ["receipt-image", scope.key, id, digest],
 			enabled: scope.status === "ready",
-			gcTime: 0,
+			// Images are immutable per digest: a replacement mints a new
+			// digest and key, so one cached result per key never goes stale.
 			staleTime: Infinity,
 			queryFn: async ({ signal }) =>
 				(await getReceiptImage(id, undefined, { signal })).data,
