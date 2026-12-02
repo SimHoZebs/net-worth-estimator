@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { TransferLink } from "../../api/generated/model/transferLink.ts";
 import {
-	destinationIdsOf,
+	transferPeerAccountId,
 	type Account,
 	type Transaction,
 } from "../../domain/model.ts";
@@ -46,17 +46,7 @@ function transferPeerSummary({
 	const peerId = link.legA === transactionId ? link.legB : link.legA;
 	const self = transactionsById.get(transactionId);
 	const peer = transactionsById.get(peerId);
-	const selfIds = new Set(
-		[self?.fromId, ...(self ? destinationIdsOf(self) : [])].filter(
-			(id): id is string => typeof id === "string",
-		),
-	);
-	const peerIds = [
-		...(peer ? destinationIdsOf(peer) : []),
-		peer?.fromId,
-	].filter((id): id is string => typeof id === "string");
-	const accountId =
-		peerIds.find((id) => !selfIds.has(id)) ?? peerIds[0] ?? null;
+	const accountId = transferPeerAccountId({ self, peer });
 	return {
 		peerId,
 		peerName: peer?.name ?? null,

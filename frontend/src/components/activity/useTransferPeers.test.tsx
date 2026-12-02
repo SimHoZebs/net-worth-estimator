@@ -85,6 +85,26 @@ describe("useTransferPeers", () => {
 			accountName: null,
 		});
 	});
+
+	it("resolves the peer over every destination, not just the first", () => {
+		linkState.data = {
+			links: [{ legA: "self", legB: "multi" } as TransferLink],
+		};
+		const rows = [
+			transaction("self", { fromId: "checking" }),
+			transaction("multi", {
+				fromId: "checking",
+				toId: "checking",
+				destinations: ["checking", "savings"],
+			}),
+		];
+		const { result } = renderHook(() => useTransferPeers(rows, accounts));
+		expect(result.current.peersById.get("self")).toEqual({
+			peerId: "multi",
+			peerName: "multi",
+			accountName: "Savings",
+		});
+	});
 });
 
 describe("transactionTransferState", () => {

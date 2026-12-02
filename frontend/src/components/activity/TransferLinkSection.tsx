@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select.tsx";
 import { dismissKey, notifyError } from "../../state/notifications.ts";
 import {
-	destinationIdsOf,
+	transferPeerAccountId,
 	type Account,
 	type Transaction,
 } from "../../domain/model.ts";
@@ -43,10 +43,9 @@ export interface TransferPeerSummary {
 }
 
 /**
- * Names the other side of a confirmed link. The peer keeps its own
- * account: prefer a peer account the current leg does not share, then the
- * peer's primary account. Unknown accounts stay null so callers fall back
- * to the peer name.
+ * Names the other side of a confirmed link. The peer keeps its own account;
+ * see transferPeerAccountId for the account choice. Unknown accounts stay
+ * null so callers fall back to the peer name.
  */
 export function resolveTransferPeer({
 	transactionId,
@@ -70,17 +69,7 @@ export function resolveTransferPeer({
 	const names = new Map(
 		(accounts ?? []).map((account) => [account.id, account.name]),
 	);
-	const selfIds = new Set(
-		[self?.fromId, ...(self ? destinationIdsOf(self) : [])].filter(
-			(id): id is string => typeof id === "string",
-		),
-	);
-	const peerIds = [
-		...(peer ? destinationIdsOf(peer) : []),
-		peer?.fromId,
-	].filter((id): id is string => typeof id === "string");
-	const accountId =
-		peerIds.find((id) => !selfIds.has(id)) ?? peerIds[0] ?? null;
+	const accountId = transferPeerAccountId({ self, peer });
 	return {
 		peerId,
 		peerName: peer?.name ?? null,
@@ -152,6 +141,9 @@ export function TransferLinkSection({
 
 	if (!link && !actionable) return null;
 
+	// One self row resolved once; reused for direction and peer accounts.
+	const selfRow = savedTransactions?.find((row) => row.id === transactionId);
+
 	if (link) {
 		const resolution = resolveTransferPeer({
 			transactionId,
@@ -159,10 +151,9 @@ export function TransferLinkSection({
 			transactions: savedTransactions,
 			accounts: savedAccounts,
 		});
-		const self = savedTransactions?.find((row) => row.id === transactionId);
 		const direction =
-			self != null
-				? self.fromId
+			selfRow != null
+				? selfRow.fromId
 					? ("out" as const)
 					: ("in" as const)
 				: actionable?.finding.role === "inflow"
@@ -221,7 +212,7 @@ export function TransferLinkSection({
 	if (!actionable) return null;
 	const peerOptions = peers.map((peerId) => {
 		const peerRow = savedTransactions?.find((row) => row.id === peerId);
-		const accountId = peerRow?.toId ?? peerRow?.fromId ?? null;
+		const accountId = transferPeerAccountId({ self: selfRow, peer: peerRow });
 		const accountName = accountId
 			? (savedAccounts?.find((account) => account.id === accountId)?.name ??
 				null)

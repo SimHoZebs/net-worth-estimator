@@ -146,6 +146,31 @@ export function destinationIdsOf(
 			: [];
 }
 
+/**
+ * Name the peer account the current leg does not share. The peer keeps its
+ * own account: prefer a peer destination the current leg does not share,
+ * then the peer's primary account. Unknown accounts stay null so callers
+ * fall back to the peer name.
+ */
+export function transferPeerAccountId({
+	self,
+	peer,
+}: {
+	self: Pick<Transaction, "fromId" | "toId" | "destinations"> | undefined;
+	peer: Pick<Transaction, "fromId" | "toId" | "destinations"> | undefined;
+}): string | null {
+	const selfIds = new Set(
+		[self?.fromId, ...(self ? destinationIdsOf(self) : [])].filter(
+			(id): id is string => typeof id === "string",
+		),
+	);
+	const peerIds = [
+		...(peer ? destinationIdsOf(peer) : []),
+		peer?.fromId,
+	].filter((id): id is string => typeof id === "string");
+	return peerIds.find((id) => !selfIds.has(id)) ?? peerIds[0] ?? null;
+}
+
 export function visibleAccounts(accounts: Account[]): Account[] {
 	return accounts.filter((account) => !account.archived);
 }
