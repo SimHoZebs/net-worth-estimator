@@ -29,6 +29,8 @@ ENV BACKEND_URL=http://backend:8787 \
 COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /build/frontend/dist /usr/share/nginx/html
 
+# Port 81 serves the optional browser-facing provider alias. It must stay
+# loopback-only: publish port 80 only and never map 81 beyond 127.0.0.1.
 EXPOSE 80 81
 
 HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=6 \

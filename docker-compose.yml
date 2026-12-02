@@ -34,6 +34,7 @@ services:
     environment:
       BACKEND_URL: ${BACKEND_URL:-http://backend:8787}
     ports:
+      # Port 81 (provider alias) stays unpublished: it must stay loopback-only.
       - "${FRONTEND_PORT:-8080}:80"
     depends_on:
       backend:
