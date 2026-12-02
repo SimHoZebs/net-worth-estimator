@@ -47,7 +47,7 @@ export function PurchaseRow({
 				</Button>
 				<PurchaseStatus item={item} />
 			</div>
-			<div className="flex min-w-0 max-w-[52%] flex-col items-end gap-1 text-right max-sm:max-w-[48%]">
+			<div className="flex min-w-0 flex-col items-end gap-1 text-right">
 				<strong className="text-sm tabular-nums">
 					{money(item.purchase.amount)}
 				</strong>
