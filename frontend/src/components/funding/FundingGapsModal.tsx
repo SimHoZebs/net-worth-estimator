@@ -11,9 +11,7 @@ import {
 	ItemSeparator,
 	ItemTitle,
 } from "@/components/ui/item.tsx";
-import {
-	Dialog,
-} from "@/components/ui/dialog.tsx";
+import { Dialog } from "@/components/ui/dialog.tsx";
 import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { dateLabel, money } from "../../domain/format.ts";
@@ -74,15 +72,13 @@ export function FundingGapsModal({
 				</ToggleGroup>
 				<div className="flex items-center justify-between gap-4">
 					<div>
-						<h2 className="text-xl">{gap.name}</h2>
+						<h2>{gap.name}</h2>
 						<p className="mt-1 py-1 text-xs leading-relaxed text-muted-foreground">
 							{gap.fundingAccount.name} · Not executed — the payment has not
 							posted. The red vector shows what would happen if forced.
 						</p>
 					</div>
-					<Badge variant="default" className="bg-warning-bg text-warning-text">
-						Unfunded
-					</Badge>
+					<Badge variant="warning">Unfunded</Badge>
 				</div>
 				<SegmentedBar
 					caption={`Available ${money(summary.available)} of ${money(gap.requiredAmount)} required`}
@@ -138,7 +134,7 @@ export function FundingGapsModal({
 						</ItemContent>
 					</Item>
 				</div>
-				<h3 className="mt-4 mb-1 text-sm">Before the payment</h3>
+				<h3 className="mt-4 mb-1">Before the payment</h3>
 				<p className="text-sm leading-relaxed text-muted-foreground">
 					Opening balance {money(gap.openingBalance)} on{" "}
 					{dateLabel(gap.windowStartDate, true)} · {summary.rows.length}{" "}

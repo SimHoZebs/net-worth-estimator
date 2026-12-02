@@ -139,22 +139,15 @@ export function FundingGapsCard({
 				)}
 			>
 				<CardHeader>
-					<CardTitle
-						id={headingId}
-						className={cn(
-							"flex items-center gap-2 [overflow-wrap:anywhere]",
-							stateTitle,
-						)}
-					>
-						<StateIcon size={16} aria-hidden="true" className="shrink-0" />
-						<span className="[overflow-wrap:anywhere]">{item.name}</span>
+					<CardTitle id={headingId} className={stateTitle}>
+						<h2 className="flex min-h-8 items-center gap-2 [overflow-wrap:anywhere]">
+							<StateIcon size={16} aria-hidden="true" className="shrink-0" />
+							{item.name}
+						</h2>
 					</CardTitle>
 					<CardAction className="flex items-center gap-1">
 						{first && (
-							<Badge
-								variant="default"
-								className="bg-warning-bg text-warning-text"
-							>
+							<Badge variant="warning">
 								{gaps.length} projected
 							</Badge>
 						)}
