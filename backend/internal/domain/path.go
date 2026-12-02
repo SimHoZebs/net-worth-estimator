@@ -291,23 +291,14 @@ func AdaptSimulationRunWithLinks(prepared *types.PreparedProjection, run *types.
 
 // ProjectRawFinancialModel prepares and simulates without evaluations.
 func ProjectRawFinancialModel(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, overrides types.ModelOverrides, monteCarloSample *types.MonteCarloSample) (*types.ProjectionPath, *types.ProjectionResult, error) {
-	return ProjectRawFinancialModelWithLinks(model, settings, overrides, monteCarloSample, nil)
+	return ProjectCore(model, settings, overrides, monteCarloSample, nil, false)
 }
 
 // ProjectRawFinancialModelWithLinks prepares and simulates like
 // ProjectRawFinancialModel and nets confirmed transfer pairs into
 // transfer row totals.
 func ProjectRawFinancialModelWithLinks(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, overrides types.ModelOverrides, monteCarloSample *types.MonteCarloSample, links []TransferLinkPair) (*types.ProjectionPath, *types.ProjectionResult, error) {
-	prepared, err := orchestratedPrepare(model, settings, overrides, monteCarloSample)
-	if err != nil {
-		return nil, nil, err
-	}
-	run, err := orchestratedSimulate(prepared.Request)
-	if err != nil {
-		return nil, nil, err
-	}
-	path, result := AdaptSimulationRunWithLinks(prepared, &run, links)
-	return path, result, nil
+	return ProjectCore(model, settings, overrides, monteCarloSample, links, false)
 }
 
 // HistoricalProjectionRows applies recorded history through the as-of cut and returns

@@ -146,12 +146,11 @@ func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings
 	if err != nil {
 		return err
 	}
-	path, base, err := domain.ProjectRawFinancialModelWithLinks(model, settings, types.ModelOverrides{}, nil, domain.TransferLinkPairs(storedLinks))
+	path, base, err := domain.ProjectCore(model, settings, types.ModelOverrides{}, nil, domain.TransferLinkPairs(storedLinks), true)
 	if err != nil {
 		return err
 	}
 	result := *base
-	result.Evaluations = domain.EvaluateProjectionPath(path, settings, nil)
 
 	// Re-check the state before publishing: a concurrent model write wins.
 	currentState, err := s.store.GetProjectionState()
