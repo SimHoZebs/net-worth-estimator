@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { financialModelFixture } from "../mocks/financialModel.ts";
 import { transactionFixture, projectionFixture } from "../mocks/projection.ts";
+import { accountTransactions } from "./accountActivity.ts";
 import { failureLedger } from "./constraintSnapshot.ts";
 import type { TransactionResult } from "./result.ts";
 
@@ -21,6 +22,36 @@ function checkingProjection(transactions: TransactionResult[]) {
 	});
 }
 
+/** Ledger over the already-derived account view, mirroring production. */
+function ledgerFor({
+	accounts = financialModelFixture.accounts,
+	transactions = financialModelFixture.transactions,
+	projection,
+	failure,
+}: {
+	accounts?: typeof financialModelFixture.accounts;
+	transactions?: typeof financialModelFixture.transactions;
+	projection: ReturnType<typeof checkingProjection>;
+	failure: TransactionResult;
+}) {
+	const accountId = failure.fromId ?? failure.toId ?? "";
+	return failureLedger({
+		accounts,
+		transactions,
+		accountId,
+		accountView: accountId
+			? accountTransactions({
+					accountId,
+					accounts,
+					transactions,
+					startDate: financialModelFixture.startDate,
+					projection,
+				})
+			: [],
+		failure,
+	});
+}
+
 describe("failure ledger", () => {
 	function decemberFailure() {
 		return move({
@@ -38,10 +69,7 @@ describe("failure ledger", () => {
 
 	it("selects the failure month as real rows with the failure flagged", () => {
 		const failure = decemberFailure();
-		const ledger = failureLedger({
-			accounts: financialModelFixture.accounts,
-			transactions: financialModelFixture.transactions,
-			startDate: financialModelFixture.startDate,
+		const ledger = ledgerFor({
 			projection: checkingProjection([
 				move({
 					date: "2026-11-05",
@@ -135,10 +163,7 @@ describe("failure ledger", () => {
 				}),
 			);
 		}
-		const ledger = failureLedger({
-			accounts: financialModelFixture.accounts,
-			transactions: financialModelFixture.transactions,
-			startDate: financialModelFixture.startDate,
+		const ledger = ledgerFor({
 			projection: checkingProjection([...busy, failure]),
 			failure,
 		});
@@ -162,10 +187,8 @@ describe("failure ledger", () => {
 				? { ...account, recognizedBusinessKey: "chase" }
 				: account,
 		);
-		const ledger = failureLedger({
+		const ledger = ledgerFor({
 			accounts,
-			transactions: financialModelFixture.transactions,
-			startDate: financialModelFixture.startDate,
 			projection: checkingProjection([failure]),
 			failure,
 		});
@@ -178,10 +201,7 @@ describe("failure ledger", () => {
 	it("returns null without an internal account", () => {
 		const external = move({ fromId: null, toId: null });
 		expect(
-			failureLedger({
-				accounts: financialModelFixture.accounts,
-				transactions: financialModelFixture.transactions,
-				startDate: financialModelFixture.startDate,
+			ledgerFor({
 				projection: checkingProjection([external]),
 				failure: external,
 			}),

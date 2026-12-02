@@ -24,12 +24,20 @@ export function useWorkspaceOverlays() {
 		[transactions, ruleRows],
 	);
 	const evaluations = useSavedEvaluations();
-	const rows: OverlayRows = {
-		accounts,
-		transactions: allTransactions,
-		evaluations,
-	};
-	const resolution = resolveOverlay(search, rows);
+	// One rows object per source change: the overlay resolution below keys
+	// on it, so an inline literal must not invalidate it each render.
+	const rows = useMemo<OverlayRows>(
+		() => ({
+			accounts,
+			transactions: allTransactions,
+			evaluations,
+		}),
+		[accounts, allTransactions, evaluations],
+	);
+	const resolution = useMemo(
+		() => resolveOverlay(search, rows),
+		[search, rows],
+	);
 
 	const ready = resolution.state === "ready" ? resolution.overlay : null;
 	const evidence = ready?.kind === "evidence" ? ready.target : null;

@@ -52,3 +52,38 @@ it("keeps disabled observations limited to selected resources", () => {
 			.map((query) => query.queryKey[2]),
 	).toEqual(["status", "balances"]);
 });
+
+it("keeps derived rows stable across rerenders with inline arguments", () => {
+	const hook = renderHook(
+		({ kinds }: { kinds: readonly ["transactions", "transactions"] }) =>
+			useScopedRows(kinds, { enabled: false }),
+		{ initialProps: { kinds: ["transactions", "transactions"] as const } },
+	);
+	const first = hook.result.current;
+	hook.rerender({ kinds: ["transactions", "transactions"] });
+	// Live observer wrappers refresh by design; the data-backed derivations
+	// below must not.
+	expect(hook.result.current.rows).toBe(first.rows);
+	expect(hook.result.current.revisions).toBe(first.revisions);
+	expect(hook.result.current.revision).toBe(first.revision);
+	expect(hook.result.current.fingerprint).toBe(first.fingerprint);
+});
+
+it("selects no kinds when the kinds list is empty", async () => {
+	const server = stubTestServer();
+	server.setRevision("current");
+	const hook = renderHook(() => useScopedRows([]));
+	await new Promise((resolve) => setTimeout(resolve, 10));
+	expect(hook.result.current.rows).toEqual({
+		balances: undefined,
+		checkpoints: undefined,
+		schedules: undefined,
+		transactions: undefined,
+		evaluations: undefined,
+		purchases: undefined,
+	});
+	expect(hook.result.current.revisions).toEqual([]);
+	expect(hook.result.current.selectedKinds).toEqual([]);
+	const observedKeys = serverQueryClient().getQueryCache().getAll().length;
+	expect(observedKeys).toBe(0);
+});

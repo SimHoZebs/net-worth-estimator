@@ -1,5 +1,7 @@
 import { TriangleAlert } from "lucide-react";
+import { useMemo } from "react";
 import { dateLabel } from "../../domain/format.ts";
+import { accountTransactions } from "../../domain/accountActivity.ts";
 import { failureLedger } from "../../domain/constraintSnapshot.ts";
 import type { Projection } from "../../domain/result.ts";
 import {
@@ -15,6 +17,36 @@ export function FailureEvidence({ projection }: { projection: Projection }) {
 	const transactions = useSavedTransactions();
 	const startDate = useSavedStartDate();
 	const readOnly = useUserReadOnly();
+	const failure = projection.firstFailure;
+	const accountId = failure?.fromId ?? failure?.toId ?? null;
+	// One derivation per input change: the ledger filters this account view
+	// instead of re-walking every row and projected event a second time.
+	const accountView = useMemo(
+		() =>
+			!accounts || !transactions || !startDate || !accountId
+				? null
+				: accountTransactions({
+						accountId,
+						accounts,
+						transactions,
+						startDate,
+						projection,
+					}),
+		[accounts, transactions, startDate, projection, accountId],
+	);
+	const ledger = useMemo(
+		() =>
+			!accounts || !transactions || !accountId || !accountView || !failure
+				? null
+				: failureLedger({
+						accounts,
+						transactions,
+						accountId,
+						accountView,
+						failure,
+					}),
+		[accounts, transactions, accountId, accountView, failure],
+	);
 	if (!accounts || !transactions || !startDate) {
 		return (
 			<div aria-busy="true">
@@ -24,17 +56,9 @@ export function FailureEvidence({ projection }: { projection: Projection }) {
 			</div>
 		);
 	}
-	const failure = projection.firstFailure;
 	if (!failure) {
 		return <p>No underfunded transactions occur in this projection horizon.</p>;
 	}
-	const ledger = failureLedger({
-		accounts,
-		transactions,
-		startDate,
-		projection,
-		failure,
-	});
 	// The table names the transaction, so the heading names the event instead
 	// of repeating it.
 	return (

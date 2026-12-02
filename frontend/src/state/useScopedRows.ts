@@ -84,28 +84,56 @@ export function useScopedRows(
 ) {
 	const scope = useUserScope();
 	const active = (options.enabled ?? true) && scope.status === "ready";
-	const selectedKinds = useMemo(() => [...new Set(kinds)], [kinds]);
-	const results = useQueries(
-		{
-			queries: selectedKinds.map((kind) => ({
+	// Contents, not identity: callers may pass an inline list, and a fresh
+	// array each render must not invalidate every downstream memo. The key
+	// round-trips the same valid kinds, so the split restores them exactly.
+	const kindsKey = kinds.join(",");
+	const selectedKinds = useMemo(
+		() =>
+			kindsKey === ""
+				? []
+				: [...new Set(kindsKey.split(",") as ScopedRowKind[])],
+		[kindsKey],
+	);
+	// One queries array per selection: an inline literal must not rebuild the
+	// observer inputs each render, or useQueries hands back a fresh results
+	// array that invalidates every downstream memo.
+	const queryInputs = useMemo(
+		() =>
+			selectedKinds.map((kind) => ({
 				...rowOptions(kind, scope),
 				enabled: active,
 			})),
-		},
-		serverQueryClient(),
+		[selectedKinds, scope, active],
 	);
+	const queryOptions = useMemo(() => ({ queries: queryInputs }), [queryInputs]);
+	const results = useQueries(queryOptions, serverQueryClient());
 
-	return useMemo(() => {
-		const queries = Object.fromEntries(
-			selectedKinds.map((kind, index) => [kind, results[index]]),
-		) as ScopedRowQueries;
+	const { includeEvaluations, skipMissingContent } =
+		options.fingerprintOptions ?? {};
+
+	// Live observer wrappers: useQueries hands back tracked results whose
+	// identity refreshes each render by design, so this map stays a cheap
+	// lookup and only data-backed derivations below are memoized. Status
+	// flags stay live for loading and error UI.
+	const queries = Object.fromEntries(
+		selectedKinds.map((kind, index) => [kind, results[index]]),
+	) as ScopedRowQueries;
+	const balancesData = queries.balances?.data;
+	const checkpointsData = queries.checkpoints?.data;
+	const schedulesData = queries.schedules?.data;
+	const transactionsData = queries.transactions?.data;
+	const evaluationsData = queries.evaluations?.data;
+	const purchasesData = queries.purchases?.data;
+
+	const derived = useMemo(() => {
 		const rows = {
-			balances: queries.balances?.data,
-			checkpoints: queries.checkpoints?.data,
-			schedules: queries.schedules?.data,
-			transactions: queries.transactions?.data,
-			evaluations: queries.evaluations?.data,
-			purchases: queries.purchases?.data,
+			balances: balancesData,
+			checkpoints: checkpointsData,
+			schedules: schedulesData,
+			transactions: transactionsData,
+			evaluations: evaluationsData,
+			purchases: purchasesData,
 		};
 		const revisions = selectedKinds
 			.filter(
@@ -113,42 +141,54 @@ export function useScopedRows(
 			)
 			.map((kind) => rows[kind]?.revision);
 		const fingerprintRows: Partial<Record<SavedRowName, SavedRowRevision>> = {};
-		if (queries.balances)
+		if (selectedKinds.includes("balances"))
 			fingerprintRows.balances = {
 				revision: rows.balances?.revision,
 				content: rows.balances?.accounts,
 			};
-		if (queries.checkpoints)
+		if (selectedKinds.includes("checkpoints"))
 			fingerprintRows.checkpoints = {
 				revision: rows.checkpoints?.revision,
 				content: rows.checkpoints?.checkpoints,
 			};
-		if (queries.schedules)
+		if (selectedKinds.includes("schedules"))
 			fingerprintRows.schedules = {
 				revision: rows.schedules?.revision,
 				content: rows.schedules?.schedules,
 			};
-		if (queries.transactions)
+		if (selectedKinds.includes("transactions"))
 			fingerprintRows.transactions = {
 				revision: rows.transactions?.revision,
 				content: rows.transactions?.transactions,
 			};
-		if (queries.evaluations)
+		if (selectedKinds.includes("evaluations"))
 			fingerprintRows.evaluations = {
 				revision: rows.evaluations?.revision,
 				content: rows.evaluations?.evaluations,
 			};
 		return {
-			scope,
-			active,
-			queries,
 			rows,
 			revisions,
 			revision: [...new Set(revisions.filter(Boolean))].sort().join("|"),
-			fingerprint: savedRowFingerprint(
-				fingerprintRows,
-				options.fingerprintOptions,
-			),
+			fingerprint: savedRowFingerprint(fingerprintRows, {
+				...(includeEvaluations === undefined ? {} : { includeEvaluations }),
+				...(skipMissingContent === undefined ? {} : { skipMissingContent }),
+			}),
 		};
-	}, [active, options.fingerprintOptions, results, scope, selectedKinds]);
+		// Primitive option fields, not the options object: an inline options
+		// literal must not invalidate this memo each render. Query data is
+		// cache-stable, so unchanged server rows keep every derived value.
+	}, [
+		selectedKinds,
+		includeEvaluations,
+		skipMissingContent,
+		balancesData,
+		checkpointsData,
+		schedulesData,
+		transactionsData,
+		evaluationsData,
+		purchasesData,
+	]);
+
+	return { scope, active, queries, selectedKinds, ...derived };
 }

@@ -1,11 +1,8 @@
-import {
-	accountTransactions,
-	type AccountTransaction,
-} from "./accountActivity.ts";
+import type { AccountTransaction } from "./accountActivity.ts";
 import { calendarDayMs } from "./calendarDay.ts";
 import { dateLabel, money, monthDay } from "./format.ts";
 import type { Account, Transaction } from "./model.ts";
-import type { TransactionResult, Projection } from "./result.ts";
+import type { TransactionResult } from "./result.ts";
 
 export interface LedgerRow {
 	transaction: AccountTransaction;
@@ -48,21 +45,22 @@ function byTime(
 
 // The failure month as real transaction rows: the same figures the account
 // dialog shows, with the failing transaction riding inline. Selection, cap,
-// and order live here so the component stays a thin table.
+// and order live here so the component stays a thin table. The caller passes
+// the already-derived account view, so the ledger never re-walks every row
+// and projected event a second time.
 export function failureLedger({
 	accounts,
 	transactions,
-	startDate,
-	projection,
+	accountId,
+	accountView,
 	failure,
 }: {
 	accounts: Account[];
 	transactions: Transaction[];
-	startDate: string;
-	projection: Projection;
+	accountId: string;
+	accountView: AccountTransaction[];
 	failure: TransactionResult;
 }): FailureLedger | null {
-	const accountId = failure.fromId ?? failure.toId;
 	if (!accountId) return null;
 	const account = accounts.find((item) => item.id === accountId);
 	const accountName = account?.name ?? "Unknown account";
@@ -77,13 +75,7 @@ export function failureLedger({
 			}
 		: null;
 	const month = dateLabel(`${monthKey(failure.date)}-01`);
-	const candidates = accountTransactions({
-		accountId,
-		accounts,
-		transactions,
-		startDate,
-		projection,
-	}).filter(
+	const candidates = accountView.filter(
 		(transaction) =>
 			transaction.source === "projected" &&
 			monthKey(transaction.date) === monthKey(failure.date),
