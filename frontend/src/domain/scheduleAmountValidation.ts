@@ -60,6 +60,27 @@ const REFERENCE_RULES: Record<
 	},
 };
 
+/** Blank required fields cannot travel: the builder falls back to recipe
+ * defaults, so an explicit blank would silently save a fabricated value.
+ * Blank input stays client-blocking; ranges and references go to the
+ * server, which reports its own issue codes with the fields kept. */
+export function blankScheduleAmountField({
+	templateId,
+	fields,
+}: {
+	templateId: string;
+	fields: Record<string, string>;
+}): string | null {
+	for (const rule of NUMERIC_RULES[templateId] ?? []) {
+		if ((fields[rule.key] ?? "").trim() === "")
+			return `Enter ${rule.label.toLowerCase()}.`;
+	}
+	const reference = REFERENCE_RULES[templateId];
+	if (reference && (fields[reference.key]?.trim() ?? "") === "")
+		return reference.message;
+	return null;
+}
+
 /** Validate only the guided fields owned by the schedule form. Saved custom
  * descriptors keep their server-defined shape and are not constrained here. */
 export function validateScheduleAmountDraft({
@@ -73,9 +94,10 @@ export function validateScheduleAmountDraft({
 	accounts: AmountAccount[];
 	schedules: { id: string }[];
 }): string | null {
+	const blank = blankScheduleAmountField({ templateId, fields });
+	if (blank) return blank;
 	for (const rule of NUMERIC_RULES[templateId] ?? []) {
 		const raw = fields[rule.key] ?? "";
-		if (!raw.trim()) return `Enter ${rule.label.toLowerCase()}.`;
 		const value = Number(raw);
 		if (
 			!Number.isFinite(value) ||

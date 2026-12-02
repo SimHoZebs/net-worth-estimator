@@ -39,7 +39,10 @@ import {
 	type AmountDraft,
 } from "./AmountBuilder.tsx";
 import { useAmountTemplates } from "./amountTemplates.ts";
-import { validateScheduleAmountDraft } from "../../domain/scheduleAmountValidation.ts";
+import {
+	blankScheduleAmountField,
+	validateScheduleAmountDraft,
+} from "../../domain/scheduleAmountValidation.ts";
 
 const DEFAULT_RECURRENCE: Recurrence = {
 	unit: "month",
@@ -151,18 +154,26 @@ export function AddScheduleDialog({
 		endDate: !noEndDate && endDate ? endDate : null,
 		enabled,
 	});
+	// Recurrence and amount guidance never blocks saving: the server decides
+	// saveability and reports its own issue codes, which surface inline with
+	// the entered values kept. Only an unresolvable amount or an unparsable
+	// cap/priority stays client-blocking, since no request can carry them.
+	const amountGuidance = validateScheduleAmountDraft({
+		templateId: amountTemplateId,
+		fields: amountFields,
+		accounts: savedAccounts,
+		schedules: schedules.data?.schedules ?? [],
+	});
+	const termsGuidance = validateScheduleTerms(termsFor());
+	const guidance = dirty ? (amountGuidance ?? termsGuidance) : null;
 	const form = useSaveForm({
 		validate: () => {
-			const amountError = validateScheduleAmountDraft({
+			const blank = blankScheduleAmountField({
 				templateId: amountTemplateId,
 				fields: amountFields,
-				accounts: savedAccounts,
-				schedules: schedules.data?.schedules ?? [],
 			});
-			if (amountError) return amountError;
+			if (blank) return blank;
 			if (!amount) return "Choose an amount.";
-			const invalid = validateScheduleTerms(termsFor());
-			if (invalid) return invalid;
 			if (
 				(annualCap !== "" &&
 					(!Number.isFinite(Number(annualCap)) ||
@@ -176,7 +187,10 @@ export function AddScheduleDialog({
 		},
 		save: async () => {
 			const id = crypto.randomUUID();
-			return performSave({
+			// Surface the server rejection (with its rule code) inline. The
+			// dialog keeps its values for retry.
+			let rejection: string | undefined;
+			const ok = await performSave({
 				call: () =>
 					createSchedule({
 						...scheduleTermsBody(termsFor()),
@@ -189,8 +203,12 @@ export function AddScheduleDialog({
 					}),
 				refresh: refreshTransactions,
 				failureMessage: "The schedule could not be saved.",
+				onRejected: (message) => {
+					rejection = message;
+				},
 				suppressToast: true,
 			});
+			return ok ? true : { ok, error: rejection };
 		},
 		onSaved,
 		failureMessage: "The schedule could not be saved.",
@@ -281,6 +299,11 @@ export function AddScheduleDialog({
 							disabled={saving}
 							idPrefix={recurrenceId}
 						/>
+						{guidance !== null && (
+							<p role="note" className="m-0 mt-2 text-sm text-warning-text">
+								{guidance} The server still decides whether this saves.
+							</p>
+						)}
 					</div>
 					<EditorField label="From" htmlFor={fromIdInput}>
 						<EditorSelect

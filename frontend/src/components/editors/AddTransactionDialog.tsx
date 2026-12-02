@@ -109,14 +109,20 @@ export function AddTransactionDialog({
 	});
 	const form = useSaveForm({
 		validate: () => {
+			// Only unparsable input blocks here: recurrence and amount rules
+			// belong to the server, which reports its own issue codes while
+			// the dialog keeps its values for retry.
 			if (timeInvalid) return "Choose a valid time.";
 			const parsedAmount = parseDisplayNumber(amount);
 			if (parsedAmount === null) return "Enter an amount of zero or more.";
-			return validateTransactionValues(valuesFor(parsedAmount));
+			return null;
 		},
 		save: async () => {
 			const values = valuesFor(parseDisplayNumber(amount) ?? 0);
-			return performSave({
+			// Surface the server rejection (with its rule code) inline. The
+			// dialog keeps its values for retry.
+			let rejection: string | undefined;
+			const ok = await performSave({
 				call: () =>
 					recordTransaction({
 						...transactionBody(values),
@@ -124,13 +130,24 @@ export function AddTransactionDialog({
 					}),
 				refresh: refreshTransactions,
 				failureMessage: "The transaction could not be saved.",
+				onRejected: (message) => {
+					rejection = message;
+				},
 				suppressToast: true,
 			});
+			return ok ? true : { ok, error: rejection };
 		},
 		onSaved,
 		failureMessage: "The transaction could not be saved.",
 	});
 	const { error, saving, submit } = form;
+	// Non-blocking guidance: the server still decides saveability and
+	// reports its own issue codes, which surface inline with values kept.
+	const guidanceAmount = parseDisplayNumber(amount);
+	const guidance =
+		dirty && guidanceAmount !== null
+			? validateTransactionValues(valuesFor(guidanceAmount))
+			: null;
 
 	return (
 		<EditorDialog
@@ -269,6 +286,14 @@ export function AddTransactionDialog({
 					onChange={setEnabled}
 					disabled={saving}
 				/>
+				{guidance !== null && (
+					<p
+						role="note"
+						className="col-span-full m-0 text-sm text-warning-text"
+					>
+						{guidance} The server still decides whether this saves.
+					</p>
+				)}
 			</fieldset>
 		</EditorDialog>
 	);

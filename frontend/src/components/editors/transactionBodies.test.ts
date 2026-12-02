@@ -212,6 +212,72 @@ describe("transaction patches", () => {
 			),
 		).toBe("Choose which occurrence this replaces.");
 	});
+
+	it("passes rule violations to the server instead of blocking the draft", () => {
+		const invalid = detailTransactionValues({
+			draft: {
+				name: baselineTransaction.name,
+				amount: "-5",
+				fromId: "checking",
+				toId: "savings",
+				startDate: baselineTransaction.startDate,
+				postedDate: baselineTransaction.postedDate ?? "",
+				enabled: true,
+				claimScheduleId: "",
+				claimOccurrenceDate: "",
+				transactionTime: timeOfDay(baselineTransaction.transactionTime),
+			},
+			item: baselineTransaction,
+		});
+		if (invalid instanceof Error) throw invalid;
+		expect(invalid.amount).toBe(-5);
+	});
+
+	it("warns on an invalid time instead of silently sending a cleared time", () => {
+		const invalid = detailTransactionValues({
+			draft: {
+				name: baselineTransaction.name,
+				amount: String(baselineTransaction.amount),
+				fromId: "checking",
+				toId: "savings",
+				startDate: baselineTransaction.startDate,
+				postedDate: baselineTransaction.postedDate ?? "",
+				enabled: true,
+				claimScheduleId: "",
+				claimOccurrenceDate: "",
+				transactionTime: "99:99",
+			},
+			item: baselineTransaction,
+		});
+		expect(invalid).toBeInstanceOf(Error);
+		expect((invalid as Error).message).toBe("Choose a valid time.");
+	});
+
+	it("never emits a cleared time for a non-finite transactionTime", () => {
+		const patch = transactionUpdate({
+			baseline: baselineTransaction,
+			values: transactionValues({ transactionTime: Number.NaN }),
+		});
+		expect(patch).not.toHaveProperty("time");
+	});
+
+	it("still blocks an unparsable transaction amount", () => {
+		const invalid = detailTransactionValues({
+			draft: {
+				name: baselineTransaction.name,
+				amount: "not a number",
+				fromId: "checking",
+				toId: "savings",
+				startDate: baselineTransaction.startDate,
+				postedDate: baselineTransaction.postedDate ?? "",
+				enabled: true,
+				claimScheduleId: "",
+				claimOccurrenceDate: "",
+			},
+			item: baselineTransaction,
+		});
+		expect(invalid).toBeInstanceOf(Error);
+	});
 });
 
 describe("schedule patches", () => {
@@ -323,6 +389,43 @@ describe("schedule patches", () => {
 				}),
 			),
 		).toBeNull();
+	});
+
+	it("passes schedule rule violations to the server instead of blocking", () => {
+		const values = detailScheduleValues({
+			draft: {
+				name: "Monthly investing",
+				amount: "1800",
+				fromId: "checking",
+				toId: "brokerage",
+				recurrence: { unit: "day", interval: 0 },
+				startDate: "2026-10-03",
+				endDate: "",
+				noEndDate: true,
+				annualIncrease: "2.5",
+				enabled: true,
+			},
+		});
+		if (values instanceof Error) throw values;
+		expect(values.recurrence).toEqual({ unit: "day", interval: 0 });
+	});
+
+	it("still blocks an unparsable schedule amount", () => {
+		const values = detailScheduleValues({
+			draft: {
+				name: "Monthly investing",
+				amount: "not a number",
+				fromId: "checking",
+				toId: "brokerage",
+				recurrence: monthlyRecurrence(),
+				startDate: "2026-10-03",
+				endDate: "",
+				noEndDate: true,
+				annualIncrease: "2.5",
+				enabled: true,
+			},
+		});
+		expect(values).toBeInstanceOf(Error);
 	});
 
 	it("rejects a matching account pair on create but keeps it editable in place", () => {

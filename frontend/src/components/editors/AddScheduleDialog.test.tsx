@@ -355,7 +355,7 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		expect(body.priority).toBe(5);
 	});
 
-	it("does not POST a cleared fixed amount as the $500 fallback", async () => {
+	it("blocks a cleared fixed amount before any POST", async () => {
 		const editor = renderScheduleEditor();
 		await userEvent.setup().clear(screen.getByLabelText("Dollars each time"));
 		editor.refresh();
@@ -369,32 +369,32 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		);
 	});
 
-	it("does not POST a negative fixed amount", async () => {
+	it("warns on a negative fixed amount but still submits for the server to decide", async () => {
 		renderScheduleEditor();
 		const user = userEvent.setup();
 		await user.clear(screen.getByLabelText("Dollars each time"));
 		await user.type(screen.getByLabelText("Dollars each time"), "-1");
-		await expectNoSchedulePost(
-			"Negative fixed",
-			"Checking",
+		expect(screen.getByRole("note").textContent).toContain(
 			"Review amount (usd).",
 		);
-		expect(mocks.createSchedule).not.toHaveBeenCalled();
+		const body = await submitSchedule("Negative fixed", "Checking");
+		expect(body.amount).toMatchObject({ config: { expression: "-1" } });
 	});
 
-	it("does not POST a negative account percentage", async () => {
+	it("warns on a negative account percentage but still submits", async () => {
 		renderScheduleEditor();
 		await selectOption("What kind of amount?", "Percent of account");
 		await selectOption("Account", "Brokerage");
 		const user = userEvent.setup();
 		await user.clear(screen.getByLabelText("Percent (0.04 = 4%)"));
 		await user.type(screen.getByLabelText("Percent (0.04 = 4%)"), "-0.01");
-		await expectNoSchedulePost(
-			"Negative percentage",
-			"Checking",
+		expect(screen.getByRole("note").textContent).toContain(
 			"Review percentage (%).",
 		);
-		expect(mocks.createSchedule).not.toHaveBeenCalled();
+		const body = await submitSchedule("Negative percentage", "Checking");
+		expect(body.amount).toMatchObject({
+			config: { expression: "balance * pct" },
+		});
 	});
 
 	it.each([
@@ -404,18 +404,24 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 			"-0.01",
 			"Review annual volatility (%).",
 		],
-	])("does not POST out-of-bounds %s", async (label, value, message) => {
-		renderScheduleEditor();
-		await selectOption("What kind of amount?", "Investment growth");
-		await selectOption("Balance to grow", "Brokerage");
-		const user = userEvent.setup();
-		await user.clear(screen.getByLabelText(label));
-		await user.type(screen.getByLabelText(label), value);
-		await expectNoSchedulePost("Invalid growth", "Brokerage", message);
-		expect(mocks.createSchedule).not.toHaveBeenCalled();
-	});
+	])(
+		"warns on out-of-bounds %s but still submits",
+		async (label, value, message) => {
+			renderScheduleEditor();
+			await selectOption("What kind of amount?", "Investment growth");
+			await selectOption("Balance to grow", "Brokerage");
+			const user = userEvent.setup();
+			await user.clear(screen.getByLabelText(label));
+			await user.type(screen.getByLabelText(label), value);
+			expect(screen.getByRole("note").textContent).toContain(message);
+			const body = await submitSchedule("Invalid growth", "Brokerage");
+			expect(body.amount).toMatchObject({
+				config: { expression: "brokerage * rate" },
+			});
+		},
+	);
 
-	it("does not POST schedule-percent without a valid source schedule", async () => {
+	it("blocks schedule-percent without a valid source schedule", async () => {
 		renderScheduleEditor();
 		await selectOption("What kind of amount?", "Percent of another schedule");
 		await selectOption("Based on schedule", "Pick a schedule");
@@ -427,7 +433,7 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		expect(mocks.createSchedule).not.toHaveBeenCalled();
 	});
 
-	it("does not POST investment growth without a valid balance account", async () => {
+	it("blocks investment growth without a valid balance account", async () => {
 		renderScheduleEditor();
 		await selectOption("What kind of amount?", "Investment growth");
 		await selectOption("Balance to grow", "Pick an account");
@@ -437,6 +443,66 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 			"Choose an account.",
 		);
 		expect(mocks.createSchedule).not.toHaveBeenCalled();
+	});
+
+	it("surfaces the server issue code with fields kept on a rejected save", async () => {
+		mocks.createSchedule.mockResolvedValue({
+			data: {
+				saved: false,
+				issues: [
+					{
+						code: "transaction.amount.invalid",
+						severity: "error",
+						message: "Review amount (usd).",
+					},
+				],
+			},
+		});
+		mocks.performSave.mockImplementation(
+			async ({
+				call,
+				onRejected,
+			}: {
+				call: () => Promise<{ data: unknown }>;
+				onRejected?: (message: string) => void;
+			}) => {
+				const envelope = (await call()).data as {
+					saved?: boolean;
+					issues?: { code?: string; message?: string }[];
+				};
+				if (envelope.saved === false) {
+					const message = (envelope.issues ?? [])
+						.map((issue) =>
+							issue.code
+								? `${issue.message} (${issue.code})`
+								: (issue.message ?? ""),
+						)
+						.join(" ");
+					onRejected?.(message || "The schedule could not be saved.");
+					return false;
+				}
+				return true;
+			},
+		);
+		renderScheduleEditor();
+		const user = userEvent.setup();
+		await user.clear(screen.getByLabelText("Dollars each time"));
+		await user.type(screen.getByLabelText("Dollars each time"), "-1");
+		await user.type(screen.getByLabelText("Schedule name"), "Negative fixed");
+		await selectOption("To", "Checking");
+		await user.click(screen.getByRole("button", { name: "Add schedule" }));
+		expect(
+			await screen.findByText(
+				"Review amount (usd). (transaction.amount.invalid)",
+			),
+		).toBeTruthy();
+		expect(mocks.createSchedule).toHaveBeenCalled();
+		expect(
+			(screen.getByLabelText("Schedule name") as HTMLInputElement).value,
+		).toBe("Negative fixed");
+		expect(
+			(screen.getByLabelText("Dollars each time") as HTMLInputElement).value,
+		).toBe("-1");
 	});
 
 	it("keeps a rejected save inline without a duplicate toast", async () => {

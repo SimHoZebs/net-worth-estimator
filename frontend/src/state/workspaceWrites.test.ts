@@ -104,6 +104,37 @@ it("reloads authoritative state on a rejection, then reports it", async () => {
 	);
 });
 
+it("surfaces the server issue code alongside its message", async () => {
+	stubTestServer();
+	const onRejected = vi.fn();
+	const result = await performSave({
+		call: async () => ({
+			data: {
+				saved: false,
+				issues: [
+					{
+						code: "schedule.recurrence.weekdays",
+						severity: "error",
+						message:
+							"The repeat days must include the first occurrence weekday.",
+					},
+				],
+			},
+		}),
+		refresh: vi.fn(async () => {}),
+		failureMessage: "Nope.",
+		onRejected,
+		suppressToast: true,
+	});
+	expect(result).toBe(false);
+	expect(onRejected).toHaveBeenCalledWith(
+		"The repeat days must include the first occurrence weekday. (schedule.recurrence.weekdays)",
+	);
+	expect(published()).not.toContainEqual(
+		expect.objectContaining({ type: "success" }),
+	);
+});
+
 it("reloads authoritative state on a transport failure, then reports it", async () => {
 	stubTestServer();
 	const refresh = vi.fn(async () => {});

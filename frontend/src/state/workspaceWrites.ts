@@ -39,15 +39,23 @@ export function workspaceWriteKey(kind: "model" | "presets") {
 
 /** Backend save envelope: saved with issues, or rejected with reasons. */
 export interface SaveResult {
-	issues?: { severity: string; message?: string | null }[] | null;
+	issues?:
+		| { code?: string | null; severity: string; message?: string | null }[]
+		| null;
 	saved?: boolean;
+}
+
+function issueText(
+	issue: NonNullable<SaveResult["issues"]>[number],
+): string | null {
+	const message = issue.message || null;
+	if (!message) return null;
+	return issue.code ? `${message} (${issue.code})` : message;
 }
 
 function saveRejection(envelope: SaveResult): string | null {
 	if (envelope.saved === false) {
-		const messages = (envelope.issues ?? [])
-			.map((issue) => issue.message)
-			.filter(Boolean);
+		const messages = (envelope.issues ?? []).map(issueText).filter(Boolean);
 		return messages.length
 			? messages.join(" ")
 			: "The server rejected the change.";
@@ -55,7 +63,7 @@ function saveRejection(envelope: SaveResult): string | null {
 	const errors = (envelope.issues ?? []).filter(
 		(issue) => issue.severity === "error",
 	);
-	if (errors.length) return errors.map((issue) => issue.message).join(" ");
+	if (errors.length) return errors.map(issueText).join(" ");
 	return null;
 }
 

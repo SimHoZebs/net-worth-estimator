@@ -120,6 +120,8 @@ import {
 	detailScheduleValues,
 	transactionUpdate,
 	scheduleUpdate,
+	validateScheduleValues,
+	validateTransactionValues,
 } from "../editors/transactionBodies.ts";
 import { ReceiptPanel } from "../receipts/ReceiptPanel.tsx";
 import { TransactionAnalysisPanel } from "../analysis/TransactionAnalysis.tsx";
@@ -281,12 +283,35 @@ function useTransactionEdit({
 		reset: exitEdit,
 		update: updateDraft,
 	} = editor;
+	// Non-blocking guidance from the client-side mirrors of server rules;
+	// saving stays open and the server remains the validation authority.
+	const guidance = useMemo(() => {
+		if (savedTransaction.kind === "schedule") {
+			if (draft.recurrence === null) return null;
+			const values = detailScheduleValues({
+				draft: { ...draft, recurrence: draft.recurrence },
+			});
+			return values instanceof Error
+				? values.message
+				: validateScheduleValues(values);
+		}
+		const values = detailTransactionValues({
+			draft,
+			item: savedTransaction,
+		});
+		return values instanceof Error
+			? values.message
+			: validateTransactionValues(values);
+	}, [draft, savedTransaction]);
 	const submit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const claimOnlySave =
 			Boolean(readOnlyReason) && claimEditable && activeField === "schedule";
 		if ((readOnlyReason && !claimOnlySave) || saving) return;
 		if (conflictError()) return;
+		// The server decides saveability: its rejection message (with the
+		// rule code) surfaces inline while the form keeps its values.
+		let rejection: string | null = null;
 		const finish = (ok: boolean, failureMessage: string) => {
 			setSaving(false);
 			// Keep failed form values; return to the underlying view only
@@ -294,7 +319,8 @@ function useTransactionEdit({
 			if (ok) onClose();
 			else
 				setError(
-					`${failureMessage} Review the workspace notice and try again.`,
+					rejection ??
+						`${failureMessage} Review the workspace notice and try again.`,
 				);
 		};
 		setSaving(true);
@@ -347,6 +373,10 @@ function useTransactionEdit({
 				},
 				refresh: refreshTransactions,
 				failureMessage: "The schedule could not be saved.",
+				onRejected: (message) => {
+					rejection = message;
+				},
+				suppressToast: true,
 			});
 			finish(ok, "The schedule could not be saved.");
 			return;
@@ -381,6 +411,10 @@ function useTransactionEdit({
 			},
 			refresh: refreshTransactions,
 			failureMessage: "The transaction could not be saved.",
+			onRejected: (message) => {
+				rejection = message;
+			},
+			suppressToast: true,
 		});
 		finish(ok, "The transaction could not be saved.");
 	};
@@ -398,6 +432,7 @@ function useTransactionEdit({
 		confirmCancel,
 		setConfirmCancel: dismissConfirm,
 		error,
+		guidance,
 		formId,
 		dirty: editor.dirty,
 		saveBlocked,
@@ -1298,6 +1333,11 @@ export function TransactionDetail({
 									readOnly={Boolean(readOnly)}
 								/>
 							))}
+						{edit.guidance && !edit.readOnlyReason && (
+							<p role="note" className="mt-2 text-sm text-warning-text">
+								{edit.guidance} The server still decides whether this saves.
+							</p>
+						)}
 						{saveError && <FieldError>{saveError}</FieldError>}
 						{edit.saving && (
 							<p className="mt-2 text-xs text-muted-foreground" role="status">

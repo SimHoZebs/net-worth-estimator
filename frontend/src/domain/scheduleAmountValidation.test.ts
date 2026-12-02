@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { validateScheduleAmountDraft } from "./scheduleAmountValidation.ts";
+import {
+	blankScheduleAmountField,
+	validateScheduleAmountDraft,
+} from "./scheduleAmountValidation.ts";
 
 const accounts = [
 	{ id: "checking", kind: "cash" },
@@ -89,5 +92,24 @@ describe("schedule amount draft validation", () => {
 	it("leaves saved custom descriptors to their own contract", () => {
 		expect(validate("custom", {})).toBeNull();
 		expect(validate("federal-tax", {})).toBeNull();
+	});
+
+	it("blocks blanks so the builder never sends a fabricated default", () => {
+		const blank = (templateId: string, fields: Record<string, string>) =>
+			blankScheduleAmountField({ templateId, fields });
+		expect(blank("fixed", { amount: "" })).toBe("Enter amount (usd).");
+		expect(blank("schedule-percent", { reference: "", percent: "0.1" })).toBe(
+			"Choose a schedule.",
+		);
+		expect(blank("fixed", { amount: "0" })).toBeNull();
+	});
+
+	it("leaves out-of-range values to the server", () => {
+		const blank = (templateId: string, fields: Record<string, string>) =>
+			blankScheduleAmountField({ templateId, fields });
+		expect(blank("fixed", { amount: "-1" })).toBeNull();
+		expect(
+			blank("schedule-percent", { reference: "missing", percent: "0.1" }),
+		).toBeNull();
 	});
 });

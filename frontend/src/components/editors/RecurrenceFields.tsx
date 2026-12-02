@@ -131,9 +131,10 @@ export function RecurrenceFields({
 	};
 
 	const invalid = validateRecurrence(recurrence, startDate);
-	// The controls state the cadence outright, so only validation errors
-	// get a live summary line; the sentence and date preview are gone.
-	const error = intervalError ?? invalid;
+	// The controls state the cadence outright, so only the non-blocking
+	// guidance gets a live summary line; the sentence and date preview are
+	// gone. Saving stays with the server, which reports its own issue codes.
+	const warning = intervalError ?? invalid;
 	const dayOfMonth = isIsoDate(startDate)
 		? dayOfMonthOfIsoDate(startDate)
 		: null;
@@ -274,9 +275,11 @@ export function RecurrenceFields({
 					)}
 				</FieldSet>
 			)}
-			{error !== null && (
+			{warning !== null && (
 				<div aria-live="polite">
-					<p className="m-0 text-sm text-destructive">{error}</p>
+					<p role="note" className="m-0 text-sm text-warning-text">
+						{warning}
+					</p>
 				</div>
 			)}
 		</div>

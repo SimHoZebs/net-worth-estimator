@@ -80,7 +80,8 @@ export function midnightOfDay(day: string): number {
 
 /** UTC wall time for the editor, with seconds when the stored instant has them. */
 export function timeOfDay(stamp: number | null | undefined): string {
-	if (typeof stamp !== "number" || stamp <= 0) return "";
+	if (typeof stamp !== "number" || !Number.isFinite(stamp) || stamp <= 0)
+		return "";
 	const time = new Date(stamp * 1000).toISOString().slice(11, 19);
 	return time.endsWith(":00") ? time.slice(0, 5) : time;
 }
@@ -109,7 +110,9 @@ export function transactionBody(
 		amount: authoredAmount(values.amount, 0),
 		enabled: values.enabled,
 		date: values.startDate,
-		...(values.transactionTime
+		...(typeof values.transactionTime === "number" &&
+		Number.isFinite(values.transactionTime) &&
+		values.transactionTime > 0
 			? { time: timeOfDay(values.transactionTime) }
 			: {}),
 		...(values.postedDate ? { postedDate: values.postedDate } : {}),
@@ -187,7 +190,8 @@ export function transactionUpdate({
 	if (values.startDate !== baseline.startDate) patch.date = values.startDate;
 	const storedTime = timeOfDay(baseline.transactionTime);
 	const editedTime =
-		typeof values.transactionTime === "number"
+		typeof values.transactionTime === "number" &&
+		Number.isFinite(values.transactionTime)
 			? timeOfDay(values.transactionTime)
 			: storedTime;
 	if (editedTime !== storedTime)
@@ -255,7 +259,8 @@ export function claimUpdate(
 	return { scheduleId, occurrenceDate };
 }
 
-/** Shared client-side validation for one-time transaction forms. */
+/** Client-side warning text for one-time transaction forms. Non-blocking:
+ * the server decides saveability and reports its own issue codes. */
 export function validateTransactionValues(
 	values: TransactionFormValues,
 ): string | null {
@@ -290,7 +295,8 @@ function scheduleBaseError(values: {
 	return null;
 }
 
-/** Shared client-side validation for schedule forms. */
+/** Client-side warning text for schedule forms. Non-blocking: the server
+ * decides saveability and reports its own issue codes. */
 export function validateScheduleValues(
 	values: ScheduleFormValues,
 ): string | null {
@@ -329,7 +335,10 @@ export function validateScheduleTerms(values: ScheduleTerms): string | null {
 	return null;
 }
 
-/** Form values from the in-place one-time transaction draft. */
+/** Form values from the in-place one-time transaction draft. Only
+ * unparsable input blocks here: recurrence and amount rules belong to the
+ * server, which reports them with issue codes while the form keeps its
+ * values for retry. */
 export function detailTransactionValues({
 	draft,
 	item,
@@ -337,20 +346,32 @@ export function detailTransactionValues({
 	draft: TransactionDraftValues;
 	item: Transaction;
 }): TransactionFormValues | Error {
+	const amount = parseDisplayNumber(draft.amount);
+	if (amount === null) return new Error("Enter an amount of zero or more.");
+	// An unparsable time never silently clears the stored time; the form
+	// keeps its values and shows the warning for retry.
+	let transactionTime: number | null | undefined;
+	if (draft.transactionTime !== undefined) {
+		if (
+			draft.startDate === item.startDate &&
+			draft.transactionTime === timeOfDay(item.transactionTime)
+		) {
+			transactionTime = item.transactionTime ?? null;
+		} else {
+			const combined = combineDayTime(draft.startDate, draft.transactionTime);
+			if (draft.transactionTime !== "" && !Number.isFinite(combined))
+				return new Error("Choose a valid time.");
+			transactionTime = Number.isFinite(combined) ? combined : undefined;
+		}
+	}
 	const values: TransactionFormValues = {
 		name: draft.name.trim(),
-		amount: parseDisplayNumber(draft.amount) ?? Number.NaN,
+		amount,
 		fromId: draft.fromId || null,
 		toId: draft.toId || null,
 		startDate: draft.startDate,
 		postedDate: draft.postedDate || item.postedDate,
-		transactionTime:
-			draft.transactionTime !== undefined
-				? draft.startDate === item.startDate &&
-					draft.transactionTime === timeOfDay(item.transactionTime)
-					? (item.transactionTime ?? null)
-					: combineDayTime(draft.startDate, draft.transactionTime)
-				: undefined,
+		transactionTime,
 		enabled: draft.enabled,
 		claimScheduleId: draft.claimScheduleId || null,
 		claimOccurrenceDate:
@@ -360,24 +381,29 @@ export function detailTransactionValues({
 		pending: typeof draft.pending === "boolean" ? draft.pending : item.pending,
 		void: typeof draft.void === "boolean" ? draft.void : item.void,
 	};
-	const invalid = validateTransactionValues(values);
-	if (invalid) return new Error(invalid);
 	return values;
 }
 
-/** Form values from the in-place schedule draft. */
+/** Form values from the in-place schedule draft. Only unparsable input
+ * blocks here: recurrence and amount rules belong to the server, which
+ * reports them with issue codes while the form keeps its values. */
 export function detailScheduleValues({
 	draft,
 }: {
 	draft: ScheduleDraftValues;
 }): ScheduleFormValues | Error {
+	const amount = parseDisplayNumber(draft.amount);
+	if (amount === null) return new Error("Enter an amount of zero or more.");
+	const annualIncrease =
+		draft.annualIncrease.trim() !== ""
+			? parseDisplayNumber(draft.annualIncrease)
+			: 0;
+	if (annualIncrease === null)
+		return new Error("Enter a yearly increase as a number.");
 	const values: ScheduleFormValues = {
 		name: draft.name.trim(),
-		amount: parseDisplayNumber(draft.amount) ?? Number.NaN,
-		annualIncrease:
-			draft.annualIncrease.trim() !== ""
-				? (parseDisplayNumber(draft.annualIncrease) ?? Number.NaN)
-				: 0,
+		amount,
+		annualIncrease,
 		fromId: draft.fromId || null,
 		toId: draft.toId || null,
 		recurrence: draft.recurrence,
@@ -385,7 +411,5 @@ export function detailScheduleValues({
 		endDate: !draft.noEndDate && draft.endDate ? draft.endDate : null,
 		enabled: draft.enabled,
 	};
-	const invalid = validateScheduleValues(values);
-	if (invalid) return new Error(invalid);
 	return values;
 }
