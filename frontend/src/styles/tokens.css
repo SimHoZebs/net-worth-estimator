@@ -53,11 +53,22 @@
 			var(--color-violet-500),
 			var(--color-violet-400)
 		);
-		/* Layer scale. Native dialogs, popovers, and pickers paint in the
-		   top layer and ignore this scale. Open order decides there. */
+		/* Layer scale. Every overlay surface sits on a documented rung so
+		   open order never depends on an ad-hoc z-index. The div-based
+		   overlays below paint in DOM order, so these rungs decide their
+		   stacking; only native top-layer surfaces (the dialog element,
+		   the popover API, native pickers) ignore this scale and defer to
+		   open order there.
+		   local: in-page sticky chrome. guest: guest frame outline. sheet:
+		   sheet overlay and panel. dialog: dialog and alert-dialog
+		   overlays and panels. skip: skip link, above dialogs so keyboard
+		   users always reach it. menu: popups that open above dialogs and
+		   sheets (select, menu, popover, tooltip). toast: notification
+		   viewport, above everything. */
 		--z-local: 10;
 		--z-guest: 20;
 		--z-sheet: 30;
+		--z-dialog: 40;
 		--z-skip: 45;
 		--z-menu: 50;
 		--z-toast: 60;
