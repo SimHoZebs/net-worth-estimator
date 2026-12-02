@@ -3,16 +3,10 @@ package sqlite
 import (
 	"database/sql"
 	"fmt"
-	"strconv"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-// syncCheckpointKey identifies an owner/sync checkpoint row for re-merge:
-// the account and exact observation instant.
-func syncCheckpointKey(accountID string, observedAt int64) string {
-	return accountID + "\x00" + strconv.FormatInt(observedAt, 10)
-}
 
 // nextTablePosition returns MAX(position)+1 for a position-ordered table, or
 // 0 when empty. One position-management helper shared by the sync apply and
@@ -47,16 +41,16 @@ type syncedCheckpoint struct {
 func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []syncedCheckpoint, startPosition int) (int, error) {
 	incomingKeys := make(map[string]struct{}, len(incoming))
 	for _, checkpoint := range incoming {
-		incomingKeys[syncCheckpointKey(checkpoint.AccountID, checkpoint.ObservedAt)] = struct{}{}
+		incomingKeys[store.CheckpointMergeKey(checkpoint.AccountID, checkpoint.ObservedAt)] = struct{}{}
 	}
 	syncedByKey := make(map[string]syncedCheckpoint, len(synced))
 	for _, checkpoint := range synced {
-		syncedByKey[syncCheckpointKey(checkpoint.AccountID, checkpoint.ObservedAt)] = checkpoint
+		syncedByKey[store.CheckpointMergeKey(checkpoint.AccountID, checkpoint.ObservedAt)] = checkpoint
 	}
 	position := startPosition
 	untouchedSyncKeys := make(map[string]struct{})
 	for _, checkpoint := range incoming {
-		key := syncCheckpointKey(checkpoint.AccountID, checkpoint.ObservedAt)
+		key := store.CheckpointMergeKey(checkpoint.AccountID, checkpoint.ObservedAt)
 		if synced, ok := syncedByKey[key]; ok && synced.Balance == checkpoint.Balance && equalFloatPtr(synced.AvailableBalance, checkpoint.AvailableBalance) {
 			// Byte-identical round-trip of a sync row: leave it sync-owned.
 			untouchedSyncKeys[key] = struct{}{}
@@ -74,7 +68,7 @@ func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []synced
 		position++
 	}
 	for _, checkpoint := range synced {
-		key := syncCheckpointKey(checkpoint.AccountID, checkpoint.ObservedAt)
+		key := store.CheckpointMergeKey(checkpoint.AccountID, checkpoint.ObservedAt)
 		if _, present := incomingKeys[key]; present {
 			if _, untouched := untouchedSyncKeys[key]; !untouched {
 				continue
