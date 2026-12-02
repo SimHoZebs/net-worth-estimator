@@ -82,7 +82,7 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 			checkpoints: []types.Checkpoint{
 				{AccountID: "card-a", Balance: -100, ObservedAt: mustDayClose(t, "2026-09-19")},
 			},
-			unknown: true,
+			want: 100,
 		},
 		{
 			name: "intra-cycle payment and post-close payment",

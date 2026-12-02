@@ -32,34 +32,42 @@ func StatementCloses(day int, today, firstPayoff, lastPayoff string, cut int64) 
 }
 
 // ClosedStatementBalance is the authoritative close price shared by the
-// Statements read and Safe Spending. The latest checkpoint at or before the
-// close must belong to this cycle. The evidence cut then reuses the canonical
-// exact-time replay to apply only posted facts after that observation through
-// the close; an unresolved post-check fact leaves the balance unknown.
+// Statements read and Safe Spending. It starts from the latest bank balance
+// observed at or before the close, at any time, and replays posted facts
+// after that observation through the close with the existing exact-time replay
+// and fact gate. When no observation exists at or before the close, it derives
+// the balance from the earliest observation after the close by removing the
+// posted facts between the close and that observation, using the same fact
+// gate and chronology in reverse. The balance is unknown only when no
+// observation exists at all, or a fact inside the replayed span is unresolved
+// or has unknown routing. Pending authorizations never enter the billed
+// balance.
 // domain.ApplyRecordedHistoryAt is not used here: its canonical application
 // would also settle pending authorizations as actuals, changing the billed
 // balance when a posted payment has already won the same claim. The bounded
 // difference is limited to that fact gate; observation selection and ordering
 // remain the shared chronological primitives.
-func ClosedStatementBalance(ev Evidence, cardID string, day int, close string) *float64 {
+func ClosedStatementBalance(ev Evidence, cardID string, close string) *float64 {
 	cut := ev.Cut()
 	closeCut := min(dayCloseCut(close), cut)
 	if closeCut < dayCloseCut(close) {
 		return nil
 	}
-	previous := LastClosingBefore(day, close)
-	cycleStart := dayCloseCut(previous)
-	if closeCut <= cycleStart {
-		return nil
-	}
 	recorded := ev.RecordedBalanceAt(closeCut)
-	checkpoint, observed := recorded.Latest[cardID]
-	if !observed || checkpoint.ObservedAt <= cycleStart || checkpoint.ObservedAt > closeCut {
+	if _, observed := recorded.Latest[cardID]; observed {
+		balance, known := recorded.Balances[cardID]
+		if !known {
+			return nil
+		}
+		return evidence.Money(max(0, -balance))
+	}
+	earliest, found := ev.EarliestCheckpointAfter(cardID, closeCut, cut)
+	if !found {
 		return nil
 	}
-	balance, known := recorded.Balances[cardID]
+	delta, known := ev.PostedDeltaBetween(cardID, closeCut, earliest.ObservedAt)
 	if !known {
 		return nil
 	}
-	return evidence.Money(max(0, -balance))
+	return evidence.Money(max(0, -(earliest.Balance - delta)))
 }

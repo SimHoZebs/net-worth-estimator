@@ -6,9 +6,10 @@ import (
 
 // DerivedStatement is one card statement reconstructed from the card's
 // closing-day cadence and recorded bank evidence. It is never owner-authored.
-// A closed statement starts from the latest balance check inside its cycle and
-// applies posted activity after that check through the close. A close without
-// an in-cycle check stays unknown instead of borrowing an older balance.
+// A closed statement is the balance at the close derived from the nearest
+// bank observation and the recorded activity between them. A close stays
+// unknown only without any observation or with an unresolved movement in
+// between.
 type DerivedStatement struct {
 	ID          string   `json:"id"`
 	AccountID   string   `json:"accountId"`

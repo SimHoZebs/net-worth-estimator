@@ -99,12 +99,16 @@ A **credit card** is an account kind that contributes to debts, not available
 cash. The account kind does not establish which purchases have been imported.
 
 A **statement** is derived for each close in a card's history from its
-**statement closing day** and recorded bank evidence. The latest bank balance
-observed in that statement cycle, taken as debt, is the **statement balance**;
-posted activity after that observation is applied from it. The open cycle is
-an estimate until it closes. A close with no observation is unknown, never
-zero and never a guess from a closing day or a current balance. Payment terms
-supply the **due date**; a card without terms has no known due date.
+**statement closing day** and recorded bank evidence. The **statement balance**
+is the balance at the close derived from the nearest bank observation and the
+recorded activity between them. Posted activity after the latest observation
+at or before the close is applied forward through the close, and posted
+activity between the close and the earliest observation after the close is
+removed in reverse. The open cycle is an estimate until it closes. A close is
+unknown only without any observation or with an unresolved movement in
+between, never zero and never a guess from a closing day or a current balance.
+Payment terms supply the **due date**; a card without terms has no known due
+date.
 
 A **card payment** is a movement to a credit card. When both sides are present,
 the linked transfer is one payment. **Apply payment** records which statement a

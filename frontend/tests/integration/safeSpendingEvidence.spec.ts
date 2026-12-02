@@ -470,14 +470,11 @@ async function seedFallbackNumeric(
 					},
 				],
 				schedules: [...baseline.schedules, bill, salary],
+				// The unknown card carries no checkpoint at all, so its close
+				// stays unknown under nearest-observation pricing; a checkpoint
+				// after the close would now price it by reverse replay.
 				checkpoints: [
 					...baseline.checkpoints,
-					{
-						AccountId: "evidence-unknown-card",
-						Balance: -50,
-						source: "banksync",
-						observedAt: Math.floor(Date.now() / 1000) - 120,
-					},
 				],
 			},
 		},

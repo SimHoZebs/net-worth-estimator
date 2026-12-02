@@ -1,8 +1,11 @@
 package safespending
 
 import (
+	"sort"
+
 	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/evidence"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -48,6 +51,72 @@ func (st *cutState) RecordedBalanceAt(cut int64) cardstatements.RecordedBalance 
 func (st *cutState) RecordedAmount(transactionID string) (float64, bool) {
 	amount, known := st.ctx.latest[transactionID]
 	return amount, known
+}
+
+// EarliestCheckpointAfter returns the earliest bank observation for one
+// account after a close. The scan uses exact instants, so several checks per
+// day survive and arrival order never changes chronology.
+func (st *cutState) EarliestCheckpointAfter(cardID string, afterExclusive, uptoInclusive int64) (types.Checkpoint, bool) {
+	var earliest types.Checkpoint
+	found := false
+	for _, cp := range st.model.Checkpoints {
+		if cp.AccountID != cardID {
+			continue
+		}
+		if cp.ObservedAt <= afterExclusive || cp.ObservedAt > uptoInclusive {
+			continue
+		}
+		if cp.ObservedAt > st.cut {
+			continue
+		}
+		if !found || cp.ObservedAt < earliest.ObservedAt {
+			earliest, found = cp, true
+		}
+	}
+	return earliest, found
+}
+
+// PostedDeltaBetween replays the reverse span beside the forward replay. It
+// sums posted cash deltas touching one card for facts settling in
+// (fromExclusive, toInclusive], using the same fact gate as the forward
+// application: pending authorizations are excluded, an unresolved amount or
+// unknown routing in the span leaves the delta unknown, and chronology follows
+// the canonical transaction instant with posted time as the settlement bound.
+// Amounts resolve at toInclusive so recorded facts never borrow later
+// observations, matching the forward rule that an unresolved movement
+// invalidates only its own amount evidence.
+func (st *cutState) PostedDeltaBetween(cardID string, fromExclusive, toInclusive int64) (float64, bool) {
+	if toInclusive <= fromExclusive {
+		return 0, true
+	}
+	tmp := cashEvidence(st.model, st.settings, toInclusive)
+	ordered := append([]types.Transaction(nil), st.model.Transactions...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		return domain.CompareTransactionChronology(&ordered[i], &ordered[j]) < 0
+	})
+	total := 0.0
+	for i := range ordered {
+		tx := &ordered[i]
+		if tx.Pending || !evidence.Touches(*tx, cardID) {
+			continue
+		}
+		if !evidence.RecordedByCut(*tx, toInclusive) {
+			continue
+		}
+		settled := max(domain.TransactionInstant(tx), tx.PostedTime)
+		if settled <= fromExclusive || settled > toInclusive {
+			continue
+		}
+		if len(tx.Destinations) > 1 {
+			return 0, false
+		}
+		amount, known := tmp.ctx.latest[tx.ID]
+		if !known {
+			return 0, false
+		}
+		total += evidence.CashDelta(*tx, cardID, amount)
+	}
+	return total, true
 }
 
 func (st *cutState) ResolveOccurrence(occurrence domain.DatedTransactionOccurrence, date string) (float64, error) {

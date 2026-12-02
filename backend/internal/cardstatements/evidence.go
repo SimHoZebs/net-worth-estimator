@@ -22,8 +22,23 @@ type Evidence interface {
 	// CashAsOf is the UTC calendar date of the cut.
 	CashAsOf() string
 	// RecordedBalanceAt returns the observation and replayed balance for every
-	// account at the instant, including instants earlier than the cut.
+	// account at the instant, including instants earlier than the cut. It is
+	// the forward replay: the latest checkpoint at or before the instant plus
+	// posted facts after that checkpoint through the instant.
 	RecordedBalanceAt(cut int64) RecordedBalance
+	// EarliestCheckpointAfter returns the earliest bank observation for one
+	// account with an exact instant in (afterExclusive, uptoInclusive]. It is
+	// the reverse anchor: when no observation exists at or before a close,
+	// the close is derived by removing posted facts between the close and
+	// this observation.
+	EarliestCheckpointAfter(cardID string, afterExclusive, uptoInclusive int64) (types.Checkpoint, bool)
+	// PostedDeltaBetween returns the summed posted cash delta touching one
+	// account for facts with an exact application instant in
+	// (fromExclusive, toInclusive] that are evidence at toInclusive. Pending
+	// authorizations are excluded, matching the forward replay. It reports
+	// unknown when any such fact has an unknown amount or unknown routing, so
+	// the caller leaves the derived balance unknown rather than guessing.
+	PostedDeltaBetween(cardID string, fromExclusive, toInclusive int64) (float64, bool)
 	// RecordedAmount returns the amount already recorded for a movement.
 	RecordedAmount(transactionID string) (float64, bool)
 	// ResolveOccurrence prices a scheduled occurrence at a date.

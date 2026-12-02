@@ -52,7 +52,10 @@ const (
 // CardStatementRows prices one payoff per close in date order. Each newer
 // statement is funded only by its own period's charges, so summing the rows
 // never counts a carried balance twice. Payments are allocated oldest first
-// across all rows with the remainder carried forward.
+// across all rows with the remainder carried forward. A row is nil precisely
+// when its own amount is unknown or an unknown older row makes its payment
+// allocation ambiguous; exact is true only when every row is known and no
+// pending gate holds.
 func CardStatementRows(in LedgerInput) ([]*float64, bool, float64) {
 	return newStatementLedger(in).price()
 }
@@ -75,10 +78,9 @@ type statementLedger struct {
 	carried bool
 	scope   CarryScope
 
-	day          int
 	bases        []float64
+	basesKnown   []bool
 	activities   []cardActivity
-	unknownFrom  int
 	pendingGate  bool
 	outsideRange float64
 }
@@ -95,36 +97,51 @@ func (l *statementLedger) price() ([]*float64, bool, float64) {
 	return rows, known && !l.pendingGate, l.outsideRange
 }
 
-// prepare validates the closed closes against recorded evidence and opens the
-// ledger from the bank balance at the first close.
+// prepare opens the ledger from the derived balance at the first close
+// (rule 1, raw to preserve credit carry). A closed first close without a
+// price leaves the opening unknown; later rows then depend on payment
+// ambiguity in allocate. An open first close never happens in production
+// (StatementCloses always closes its first date) and fails closed here.
 func (l *statementLedger) prepare() bool {
-	model, ev := l.in.Model, l.in.Evidence
+	ev := l.in.Evidence
 	cut := ev.Cut()
-	l.day = DefaultClosingDay
-	for _, account := range model.Accounts {
-		if account.ID == l.in.CardID {
-			l.day = ClosingDay(account)
-			break
-		}
-	}
-	for _, close := range l.in.Closes {
-		if close.Closed && ClosedStatementBalance(ev, l.in.CardID, l.day, close.Date) == nil {
-			return false
-		}
-	}
-	first := l.in.Closes[0].Date
-	closeCut := min(dayCloseCut(first), cut)
-	recorded := ev.RecordedBalanceAt(closeCut)
-	balance, observed := recorded.Balances[l.in.CardID]
-	if !observed {
+	if len(l.in.Closes) == 0 || len(l.in.Payoffs) == 0 {
 		return false
 	}
-	// Opening balance is bank evidence at the close. Applying history to that instant
-	// includes charges made after an earlier checkpoint.
+	first := l.in.Closes[0]
+	if !first.Closed {
+		return false
+	}
+	closeCut := min(dayCloseCut(first.Date), cut)
 	l.bases = make([]float64, len(l.in.Closes))
-	// A positive card balance is a credit against later charges.
-	l.bases[0] = -balance
-	l.unknownFrom = len(l.in.Closes)
+	l.basesKnown = make([]bool, len(l.in.Closes))
+	for i := range l.basesKnown {
+		l.basesKnown[i] = true
+	}
+	recorded := ev.RecordedBalanceAt(closeCut)
+	if _, observed := recorded.Latest[l.in.CardID]; observed {
+		balance, known := recorded.Balances[l.in.CardID]
+		if !known {
+			l.basesKnown[0] = false
+		} else {
+			// Opening balance is bank evidence at the close. Applying history to that instant
+			// includes charges made after an earlier checkpoint.
+			// A positive card balance is a credit against later charges.
+			l.bases[0] = -balance
+		}
+		return true
+	}
+	earliest, found := ev.EarliestCheckpointAfter(l.in.CardID, closeCut, cut)
+	if !found {
+		l.basesKnown[0] = false
+		return true
+	}
+	delta, known := ev.PostedDeltaBetween(l.in.CardID, closeCut, earliest.ObservedAt)
+	if !known {
+		l.basesKnown[0] = false
+		return true
+	}
+	l.bases[0] = -(earliest.Balance - delta)
 	return true
 }
 
@@ -303,7 +320,9 @@ func (l *statementLedger) collectRecorded(claims claimSet) bool {
 			if isPayment {
 				return false
 			}
-			l.unknownFrom = min(l.unknownFrom, period)
+			if period >= 0 && period < len(l.basesKnown) {
+				l.basesKnown[period] = false
+			}
 			continue
 		}
 		switch leg {
@@ -368,7 +387,9 @@ func (l *statementLedger) collectScheduled(claims claimSet) bool {
 				if leg != legCharge {
 					return false
 				}
-				l.unknownFrom = min(l.unknownFrom, periodOf(l.in.Closes, date))
+				if period := periodOf(l.in.Closes, date); period >= 0 && period < len(l.basesKnown) {
+					l.basesKnown[period] = false
+				}
 				continue
 			}
 			switch leg {
@@ -414,7 +435,18 @@ func (l *statementLedger) collectBills() bool {
 
 // allocate nets each period's charges and applies payments oldest first. Each
 // newer statement starts at its own debt, so a carried balance is never counted
-// twice.
+// twice. A row is nil when its own period is unknown, when carry into it is
+// unknown, or when an unknown older row leaves its payment allocation
+// ambiguous. Allocation is ambiguous only on unsettled carry at the unknown
+// period: remaining credit or unconsumed payments still available after older
+// known rows consumed what they could. An unknown period with no available
+// carry or payments consumes nothing and creates no credit, so an unrelated
+// newer row with no new payments stays known. A known credit base or
+// overpayment entering an unknown period poisons downstream allocation, while
+// a payment fully consumed by an older known row does not. For the carried
+// slice, first-payoff-only payments apply within their payoff but never carry,
+// so they poison only later rows in the same payoff. exact is true only when
+// every row is known.
 func (l *statementLedger) allocate() ([]*float64, bool) {
 	closes, payoffs := l.in.Closes, l.in.Payoffs
 	// Net each period before clamping so a refund before a purchase cannot be
@@ -430,6 +462,7 @@ func (l *statementLedger) allocate() ([]*float64, bool) {
 	// to the first payoff, and cannot roll into current-funded carryover.
 	sort.SliceStable(l.activities, func(i, j int) bool { return l.activities[i].date < l.activities[j].date })
 	remaining := 0.0
+	carryUnknown := false
 	rows := make([]*float64, len(closes))
 	activities := l.activities
 	i, nextActivity := 0, 0
@@ -439,9 +472,46 @@ func (l *statementLedger) allocate() ([]*float64, bool) {
 			nextActivity++
 		}
 		credits := activities[start:nextActivity]
+		samePayoffPoisoned := false
+		unconsumed := func(carryableOnly bool) float64 {
+			total := 0.0
+			if !carryableOnly {
+				total += remaining
+			} else if !carryUnknown {
+				total += remaining
+			}
+			for _, credit := range credits {
+				if credit.payment <= 0 {
+					continue
+				}
+				if carryableOnly && credit.firstPayoffOnly {
+					continue
+				}
+				total += credit.payment
+			}
+			return total
+		}
 		for i < len(closes) && closes[i].Date < payoff {
-			if i >= l.unknownFrom {
-				return rows, false
+			if carryUnknown || samePayoffPoisoned {
+				rows[i] = nil
+				i++
+				continue
+			}
+			ownKnown := true
+			if i < len(l.basesKnown) {
+				ownKnown = l.basesKnown[i]
+			}
+			if !ownKnown {
+				rows[i] = nil
+				if unconsumed(false) > 0 {
+					samePayoffPoisoned = true
+				}
+				if unconsumed(true) > 0 {
+					carryUnknown = true
+					remaining = 0
+				}
+				i++
+				continue
 			}
 			base := l.bases[i] - remaining
 			remaining = max(0, -base)
@@ -456,13 +526,23 @@ func (l *statementLedger) allocate() ([]*float64, bool) {
 			rows[i] = evidence.Money(max(0, base))
 			i++
 		}
-		for _, credit := range credits {
-			if !credit.firstPayoffOnly {
-				remaining += credit.payment
+		if !carryUnknown {
+			for _, credit := range credits {
+				if !credit.firstPayoffOnly {
+					remaining += credit.payment
+				}
 			}
 		}
+		_ = samePayoffPoisoned
 	}
-	return rows, true
+	known := true
+	for _, row := range rows {
+		if row == nil {
+			known = false
+			break
+		}
+	}
+	return rows, known
 }
 
 // estimateOpenCycle reuses the forecast's history application to price the current open

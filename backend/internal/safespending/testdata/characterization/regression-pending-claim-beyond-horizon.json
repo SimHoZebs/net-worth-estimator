@@ -471,8 +471,8 @@
           "accountId": "card-a",
           "closingDate": "2026-11-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -489,8 +489,8 @@
           "accountId": "card-a",
           "closingDate": "2026-12-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 70,
+          "kind": "estimated",
           "currency": "USD"
         }
       ]
@@ -509,13 +509,13 @@
         "cycleFundingPayday": "2026-12-30",
         "payoffDate": "2026-12-30",
         "paymentPeriodStart": "2026-12-01",
-        "incomeFunded": null,
-        "savingsAllowance": null,
-        "fundingRoom": null,
-        "nextCycleIncome": null,
-        "nextCycleDiscretionary": null,
-        "forecastCashRoom": null,
-        "cashCushion": null,
+        "incomeFunded": -285,
+        "savingsAllowance": -285,
+        "fundingRoom": 615,
+        "nextCycleIncome": 365,
+        "nextCycleDiscretionary": 980,
+        "forecastCashRoom": 650,
+        "cashCushion": 900,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
@@ -529,9 +529,7 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
-        "reasons": [
-          "statement-balance-unavailable"
-        ],
+        "reasons": [],
         "bills": []
       },
       "statements": [
@@ -567,8 +565,8 @@
           "accountId": "card-a",
           "closingDate": "2026-11-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -585,8 +583,8 @@
           "accountId": "card-a",
           "closingDate": "2026-12-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 70,
+          "kind": "estimated",
           "currency": "USD"
         }
       ]
@@ -673,8 +671,8 @@
           "accountId": "card-a",
           "closingDate": "2026-11-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -691,8 +689,8 @@
           "accountId": "card-a",
           "closingDate": "2026-12-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 70,
+          "kind": "estimated",
           "currency": "USD"
         }
       ]
@@ -711,13 +709,13 @@
         "cycleFundingPayday": "2026-12-30",
         "payoffDate": "2026-12-30",
         "paymentPeriodStart": "2026-12-01",
-        "incomeFunded": null,
-        "savingsAllowance": null,
-        "fundingRoom": null,
-        "nextCycleIncome": null,
-        "nextCycleDiscretionary": null,
-        "forecastCashRoom": null,
-        "cashCushion": null,
+        "incomeFunded": -285,
+        "savingsAllowance": -285,
+        "fundingRoom": 615,
+        "nextCycleIncome": 365,
+        "nextCycleDiscretionary": 980,
+        "forecastCashRoom": 650,
+        "cashCushion": 900,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
@@ -731,9 +729,7 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
-        "reasons": [
-          "statement-balance-unavailable"
-        ],
+        "reasons": [],
         "bills": []
       },
       "statements": [
@@ -769,8 +765,8 @@
           "accountId": "card-a",
           "closingDate": "2026-11-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -787,8 +783,8 @@
           "accountId": "card-a",
           "closingDate": "2026-12-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 70,
+          "kind": "estimated",
           "currency": "USD"
         }
       ]
@@ -807,13 +803,13 @@
         "cycleFundingPayday": "2027-02-28",
         "payoffDate": "2027-02-28",
         "paymentPeriodStart": "2027-01-31",
-        "incomeFunded": null,
-        "savingsAllowance": null,
-        "fundingRoom": null,
-        "nextCycleIncome": null,
-        "nextCycleDiscretionary": null,
-        "forecastCashRoom": null,
-        "cashCushion": null,
+        "incomeFunded": -285,
+        "savingsAllowance": -285,
+        "fundingRoom": 615,
+        "nextCycleIncome": 365,
+        "nextCycleDiscretionary": 980,
+        "forecastCashRoom": 650,
+        "cashCushion": 900,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
@@ -827,9 +823,7 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
-        "reasons": [
-          "statement-balance-unavailable"
-        ],
+        "reasons": [],
         "bills": []
       },
       "statements": [
@@ -865,8 +859,8 @@
           "accountId": "card-a",
           "closingDate": "2026-11-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -874,8 +868,8 @@
           "accountId": "card-b",
           "closingDate": "2026-12-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -883,8 +877,8 @@
           "accountId": "card-a",
           "closingDate": "2026-12-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -892,8 +886,8 @@
           "accountId": "card-b",
           "closingDate": "2027-01-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -901,8 +895,8 @@
           "accountId": "card-a",
           "closingDate": "2027-01-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -910,8 +904,8 @@
           "accountId": "card-b",
           "closingDate": "2027-02-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 0,
+          "kind": "estimated",
           "currency": "USD"
         },
         {
@@ -919,8 +913,8 @@
           "accountId": "card-a",
           "closingDate": "2027-02-28",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 70,
+          "kind": "estimated",
           "currency": "USD"
         }
       ]
@@ -939,13 +933,13 @@
         "cycleFundingPayday": "2027-03-30",
         "payoffDate": "2027-02-28",
         "paymentPeriodStart": "2027-01-31",
-        "incomeFunded": null,
-        "savingsAllowance": null,
-        "fundingRoom": null,
-        "nextCycleIncome": null,
-        "nextCycleDiscretionary": null,
-        "forecastCashRoom": null,
-        "cashCushion": null,
+        "incomeFunded": 365,
+        "savingsAllowance": 365,
+        "fundingRoom": 1265,
+        "nextCycleIncome": 330,
+        "nextCycleDiscretionary": 1595,
+        "forecastCashRoom": 650,
+        "cashCushion": 900,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
@@ -959,9 +953,7 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
-        "reasons": [
-          "statement-balance-unavailable"
-        ],
+        "reasons": [],
         "bills": []
       },
       "statements": [
@@ -997,8 +989,8 @@
           "accountId": "card-a",
           "closingDate": "2026-11-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1006,8 +998,8 @@
           "accountId": "card-b",
           "closingDate": "2026-12-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1015,8 +1007,8 @@
           "accountId": "card-a",
           "closingDate": "2026-12-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1024,8 +1016,8 @@
           "accountId": "card-b",
           "closingDate": "2027-01-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1033,8 +1025,8 @@
           "accountId": "card-a",
           "closingDate": "2027-01-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1042,8 +1034,8 @@
           "accountId": "card-b",
           "closingDate": "2027-02-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1051,8 +1043,8 @@
           "accountId": "card-a",
           "closingDate": "2027-02-28",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1060,8 +1052,8 @@
           "accountId": "card-b",
           "closingDate": "2027-03-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 0,
+          "kind": "estimated",
           "currency": "USD"
         },
         {
@@ -1069,8 +1061,8 @@
           "accountId": "card-a",
           "closingDate": "2027-03-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 70,
+          "kind": "estimated",
           "currency": "USD"
         }
       ]
@@ -1089,13 +1081,13 @@
         "cycleFundingPayday": "2028-03-30",
         "payoffDate": "2028-02-29",
         "paymentPeriodStart": "2028-01-31",
-        "incomeFunded": null,
-        "savingsAllowance": null,
-        "fundingRoom": null,
-        "nextCycleIncome": null,
-        "nextCycleDiscretionary": null,
-        "forecastCashRoom": null,
-        "cashCushion": null,
+        "incomeFunded": 365,
+        "savingsAllowance": 365,
+        "fundingRoom": 1265,
+        "nextCycleIncome": 330,
+        "nextCycleDiscretionary": 1595,
+        "forecastCashRoom": 650,
+        "cashCushion": 900,
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
@@ -1109,9 +1101,7 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
-        "reasons": [
-          "statement-balance-unavailable"
-        ],
+        "reasons": [],
         "bills": []
       },
       "statements": [
@@ -1147,8 +1137,8 @@
           "accountId": "card-a",
           "closingDate": "2026-11-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1156,8 +1146,8 @@
           "accountId": "card-b",
           "closingDate": "2026-12-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1165,8 +1155,8 @@
           "accountId": "card-a",
           "closingDate": "2026-12-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1174,8 +1164,8 @@
           "accountId": "card-b",
           "closingDate": "2027-01-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1183,8 +1173,8 @@
           "accountId": "card-a",
           "closingDate": "2027-01-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1192,8 +1182,8 @@
           "accountId": "card-b",
           "closingDate": "2027-02-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1201,8 +1191,8 @@
           "accountId": "card-a",
           "closingDate": "2027-02-28",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1210,8 +1200,8 @@
           "accountId": "card-b",
           "closingDate": "2027-03-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1219,8 +1209,8 @@
           "accountId": "card-a",
           "closingDate": "2027-03-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1228,8 +1218,8 @@
           "accountId": "card-b",
           "closingDate": "2027-04-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1237,8 +1227,8 @@
           "accountId": "card-a",
           "closingDate": "2027-04-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1246,8 +1236,8 @@
           "accountId": "card-b",
           "closingDate": "2027-05-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1255,8 +1245,8 @@
           "accountId": "card-a",
           "closingDate": "2027-05-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1264,8 +1254,8 @@
           "accountId": "card-b",
           "closingDate": "2027-06-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1273,8 +1263,8 @@
           "accountId": "card-a",
           "closingDate": "2027-06-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1282,8 +1272,8 @@
           "accountId": "card-b",
           "closingDate": "2027-07-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1291,8 +1281,8 @@
           "accountId": "card-a",
           "closingDate": "2027-07-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1300,8 +1290,8 @@
           "accountId": "card-b",
           "closingDate": "2027-08-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1309,8 +1299,8 @@
           "accountId": "card-a",
           "closingDate": "2027-08-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1318,8 +1308,8 @@
           "accountId": "card-b",
           "closingDate": "2027-09-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1327,8 +1317,8 @@
           "accountId": "card-a",
           "closingDate": "2027-09-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1336,8 +1326,8 @@
           "accountId": "card-b",
           "closingDate": "2027-10-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1345,8 +1335,8 @@
           "accountId": "card-a",
           "closingDate": "2027-10-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1354,8 +1344,8 @@
           "accountId": "card-b",
           "closingDate": "2027-11-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1363,8 +1353,8 @@
           "accountId": "card-a",
           "closingDate": "2027-11-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1372,8 +1362,8 @@
           "accountId": "card-b",
           "closingDate": "2027-12-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1381,8 +1371,8 @@
           "accountId": "card-a",
           "closingDate": "2027-12-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1390,8 +1380,8 @@
           "accountId": "card-b",
           "closingDate": "2028-01-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1399,8 +1389,8 @@
           "accountId": "card-a",
           "closingDate": "2028-01-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1408,8 +1398,8 @@
           "accountId": "card-b",
           "closingDate": "2028-02-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 150,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1417,8 +1407,8 @@
           "accountId": "card-a",
           "closingDate": "2028-02-29",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 500,
+          "kind": "closed",
           "currency": "USD"
         },
         {
@@ -1426,8 +1416,8 @@
           "accountId": "card-b",
           "closingDate": "2028-03-19",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 0,
+          "kind": "estimated",
           "currency": "USD"
         },
         {
@@ -1435,8 +1425,8 @@
           "accountId": "card-a",
           "closingDate": "2028-03-30",
           "dueDate": null,
-          "balance": null,
-          "kind": "unknown",
+          "balance": 70,
+          "kind": "estimated",
           "currency": "USD"
         }
       ]

@@ -76,6 +76,13 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 func TestDeriveStatementsMarksUnknownAndNullDueDate(t *testing.T) {
 	card := types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}
 	model := &types.FinancialModel{Accounts: []types.Account{card}}
+	// A split routing in the open period leaves the estimate unknown under
+	// nearest-observation pricing; an open period with no activity prices 0.
+	at := stamp("2026-11-20T12:00:00Z")
+	model.Transactions = []types.Transaction{{
+		ID: "split", SourceAccountID: ptr("card"), Destinations: []string{"card", "other"},
+		Amount: fixed(10), TransactionTime: at, PostedTime: at, Enabled: true, Source: "banksync",
+	}}
 	statements := deriveStatements(model, nil, mustDayClose(t, "2026-11-20"))
 	if len(statements) == 0 {
 		t.Fatal("expected at least one enumerated close")

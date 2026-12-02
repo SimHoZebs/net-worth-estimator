@@ -11,10 +11,13 @@ import (
 
 // DeriveStatements reconstructs the full close history of every enabled credit
 // card from the card's closing-day cadence and recorded bank evidence. A closed
-// statement starts from the latest balance check inside its cycle and applies
-// posted activity after that check through the close. A close with no in-cycle
-// check stays unknown. The open cycle is priced with the forecast engine
-// (CardStatementRows); payment terms supply due dates.
+// statement is the balance at the close derived from the nearest bank
+// observation and the recorded activity between them: forward from the latest
+// observation at or before the close, or backward from the earliest
+// observation after the close. A close stays unknown only without any
+// observation or with an unresolved movement in between. The open cycle is
+// priced with the forecast engine (CardStatementRows); payment terms supply
+// due dates.
 func DeriveStatements(model *types.FinancialModel, settings *types.SafeSpendingSettings, ev Evidence) []types.DerivedStatement {
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
@@ -51,9 +54,9 @@ func DeriveStatements(model *types.FinancialModel, settings *types.SafeSpendingS
 		}
 		estimated := NextClosingAfter(day, lastClosed)
 
-		// A statement is priced only by an observation made within its own
-		// cycle: after the previous close and on or before this close. Earlier
-		// or missing observations never get reused as a later billed amount.
+		// History bounds stay sensible: enumeration starts at the first
+		// observation or posted movement, so no unbounded history is priced.
+		// A close before the first evidence is absent rather than guessed.
 		closes := closeDatesBetween(day, firstHistoryClose(day, observations[card.ID], model, card.ID, today), lastClosed)
 		closes = append(closes, estimated)
 
@@ -62,7 +65,7 @@ func DeriveStatements(model *types.FinancialModel, settings *types.SafeSpendingS
 			if close == estimated {
 				continue
 			}
-			amounts[close] = ClosedStatementBalance(ev, card.ID, day, close)
+			amounts[close] = ClosedStatementBalance(ev, card.ID, close)
 		}
 
 		// The open cycle has no close observation yet. Price it with the

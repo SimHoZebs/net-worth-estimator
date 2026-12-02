@@ -37,7 +37,7 @@ func buildStatements(st *cutState, payoff string) *float64 {
 			if !close.Closed {
 				continue
 			}
-			closedBalances[i] = cardstatements.ClosedStatementBalance(st, card.ID, cardstatements.ClosingDay(card), close.Date)
+			closedBalances[i] = cardstatements.ClosedStatementBalance(st, card.ID, close.Date)
 			if closedBalances[i] == nil {
 				known = false
 				reason(&st.s.Reasons, ReasonStatementBalanceUnavailable)
