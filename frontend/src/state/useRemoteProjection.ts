@@ -61,16 +61,10 @@ export interface ProjectionDateRange {
 
 type ProjectionInput = ProjectionRows & {
 	startDate?: string;
-	revision?: string;
 };
 
 function projectionStartOf(input: ProjectionInput): string {
 	return input.startDate || todayIso();
-}
-
-function projectionKeyOf(input: ProjectionInput): string {
-	if (input.revision) return input.revision;
-	return JSON.stringify(input);
 }
 
 export interface UseRemoteProjectionOptions {
@@ -464,9 +458,9 @@ function useProjectionSource(enabled: boolean): {
 		)
 			return null;
 		return {
-			// Distinct from the named fingerprint: projection identity is the
-			// deduplicated, sorted set of row revisions.
-			revision: scoped.revision,
+			// One model identity from the scoped rows: server revisions
+			// where they exist, row content only where they do not.
+			modelKey: scoped.modelKey,
 			startDate: todayIso(),
 			transactions: transactionsData.transactions,
 			schedules: schedulesData.schedules,
@@ -476,7 +470,7 @@ function useProjectionSource(enabled: boolean): {
 		};
 	}, [
 		scoped.active,
-		scoped.revision,
+		scoped.modelKey,
 		status.error,
 		status.data,
 		rowError,
@@ -644,7 +638,7 @@ export function useRemoteProjection({
 		[baseSource, evaluationScope],
 	);
 	const baseKey = useMemo(
-		() => (baseSource ? projectionKeyOf(baseSource) : "pending"),
+		() => (baseSource ? baseSource.modelKey : "pending"),
 		[baseSource],
 	);
 	const evalKey = useMemo(

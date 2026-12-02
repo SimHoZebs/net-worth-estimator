@@ -30,6 +30,7 @@ import {
 	clearResourceQueryCache,
 	serverQueryClient,
 } from "../state/serverQuery.ts";
+import { userResourceKey } from "./workspaceResources.ts";
 import {
 	resolveProjectionRange,
 	useRemoteProjection,
@@ -158,6 +159,64 @@ describe("remote projection stream", () => {
 				},
 			},
 		});
+		rendered.unmount();
+		vi.unstubAllGlobals();
+	});
+
+	it("refetches the deterministic projection exactly once per saved-row revision", async () => {
+		seedProjectionRows();
+		const { seen } = stubProjectionFetch({
+			stream: sseEvent("result", { result: stochasticResultFixture() }),
+		});
+		const deterministicCalls = () =>
+			seen.filter((call) =>
+				call.url.endsWith("/v1/projections/deterministic"),
+			).length;
+		const rendered = renderHook(() =>
+			useRemoteProjection({ years: 2, ranges: false }),
+		);
+		await rendered.settle();
+		expect(deterministicCalls()).toBe(1);
+
+		// An unrelated rerender with identical rows starts no new calculation.
+		await act(async () => {
+			rendered.rerender();
+		});
+		await rendered.settle();
+		expect(deterministicCalls()).toBe(1);
+
+		// One saved-row edit surfaces as exactly one deterministic fetch.
+		const transactionsKey = [...userResourceKey("transactions"), ""] as const;
+		const cached = serverQueryClient().getQueryData(transactionsKey) as {
+			transactions: unknown[];
+			revision: string | null;
+		};
+		await act(async () => {
+			serverQueryClient().setQueryData(transactionsKey, {
+				...cached,
+				revision: "projection-rows-2",
+			});
+		});
+		await waitFor(() => expect(deterministicCalls()).toBe(2));
+
+		// Touching a row the projection never reads starts no new calculation.
+		await act(async () => {
+			serverQueryClient().setQueryData(userResourceKey("presets"), {
+				presets: [],
+			});
+		});
+		await rendered.settle();
+		expect(deterministicCalls()).toBe(2);
+
+		// A row without a revision still identifies the model by content:
+		// losing the revision changes the key exactly once.
+		await act(async () => {
+			serverQueryClient().setQueryData(transactionsKey, {
+				...cached,
+				revision: null,
+			});
+		});
+		await waitFor(() => expect(deterministicCalls()).toBe(3));
 		rendered.unmount();
 		vi.unstubAllGlobals();
 	});

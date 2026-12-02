@@ -24,7 +24,7 @@ import {
 	transactionsOptions,
 } from "./workspaceResources.ts";
 
-export type ScopedRowKind = SavedRowName | "purchases" | "status";
+export type ScopedRowKind = SavedRowName | "status";
 
 type ScopedRowData = {
 	status: ServerStatus;
@@ -43,11 +43,6 @@ type ScopedRowQueries = {
 export interface ScopedRowsOptions {
 	/** Caller-owned gate. The scoped hook adds only the ready-scope check. */
 	enabled?: boolean;
-	/** Saved-row fingerprint options, kept per consumer. */
-	fingerprintOptions?: {
-		includeEvaluations?: boolean;
-		skipMissingContent?: boolean;
-	};
 }
 
 function rowOptions(
@@ -76,7 +71,7 @@ function rowOptions(
  * One observation point for the saved rows that identify the active model.
  * Only named resources become Query observers. Each consumer keeps its own
  * enabled condition, error policy and pending policy; the hook shares cache
- * observation and the two revision derivations.
+ * observation and the single model identity.
  */
 export function useScopedRows(
 	kinds: readonly ScopedRowKind[],
@@ -109,9 +104,6 @@ export function useScopedRows(
 	const queryOptions = useMemo(() => ({ queries: queryInputs }), [queryInputs]);
 	const results = useQueries(queryOptions, serverQueryClient());
 
-	const { includeEvaluations, skipMissingContent } =
-		options.fingerprintOptions ?? {};
-
 	// Live observer wrappers: useQueries hands back tracked results whose
 	// identity refreshes each render by design, so this map stays a cheap
 	// lookup and only data-backed derivations below are memoized. Status
@@ -140,48 +132,53 @@ export function useScopedRows(
 				(kind): kind is Exclude<ScopedRowKind, "status"> => kind !== "status",
 			)
 			.map((kind) => rows[kind]?.revision);
-		const fingerprintRows: Partial<Record<SavedRowName, SavedRowRevision>> = {};
+		const keyRows: Partial<Record<SavedRowName, SavedRowRevision>> = {};
 		if (selectedKinds.includes("balances"))
-			fingerprintRows.balances = {
+			keyRows.balances = {
 				revision: rows.balances?.revision,
 				content: rows.balances?.accounts,
 			};
 		if (selectedKinds.includes("checkpoints"))
-			fingerprintRows.checkpoints = {
+			keyRows.checkpoints = {
 				revision: rows.checkpoints?.revision,
 				content: rows.checkpoints?.checkpoints,
 			};
 		if (selectedKinds.includes("schedules"))
-			fingerprintRows.schedules = {
+			keyRows.schedules = {
 				revision: rows.schedules?.revision,
 				content: rows.schedules?.schedules,
 			};
 		if (selectedKinds.includes("transactions"))
-			fingerprintRows.transactions = {
+			keyRows.transactions = {
 				revision: rows.transactions?.revision,
 				content: rows.transactions?.transactions,
 			};
 		if (selectedKinds.includes("evaluations"))
-			fingerprintRows.evaluations = {
+			keyRows.evaluations = {
 				revision: rows.evaluations?.revision,
 				content: rows.evaluations?.evaluations,
+			};
+		if (selectedKinds.includes("purchases"))
+			keyRows.purchases = {
+				revision: rows.purchases?.revision,
+				content: rows.purchases?.plannedPurchases,
 			};
 		return {
 			rows,
 			revisions,
-			revision: [...new Set(revisions.filter(Boolean))].sort().join("|"),
-			fingerprint: savedRowFingerprint(fingerprintRows, {
-				...(includeEvaluations === undefined ? {} : { includeEvaluations }),
-				...(skipMissingContent === undefined ? {} : { skipMissingContent }),
+			// One model identity for the selected rows: a server revision
+			// where one exists, the serialized row content only where it
+			// does not. The evaluation overlay key stays separate, appended
+			// by each calculation's own query key.
+			modelKey: savedRowFingerprint(keyRows, {
+				includeEvaluations: true,
+				skipMissingContent: true,
 			}),
 		};
-		// Primitive option fields, not the options object: an inline options
-		// literal must not invalidate this memo each render. Query data is
-		// cache-stable, so unchanged server rows keep every derived value.
+		// Query data is cache-stable, so unchanged server rows keep every
+		// derived value.
 	}, [
 		selectedKinds,
-		includeEvaluations,
-		skipMissingContent,
 		balancesData,
 		checkpointsData,
 		schedulesData,

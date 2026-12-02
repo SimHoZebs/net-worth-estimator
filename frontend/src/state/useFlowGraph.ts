@@ -64,16 +64,13 @@ const FLOW_ROWS = [
 	"transactions",
 	"evaluations",
 ] as const;
-const FLOW_FINGERPRINT = { includeEvaluations: true } as const;
 
 /** Time-bounded money-flow graph for the saved model. Date-filter changes
  * move the query key and refetch; the account focus stays client-side so
  * totals keep describing the whole window. Draft keystrokes never issue
  * backend queries: callers pass committed window state. */
 export function useFlowGraph(window: FlowWindow | null) {
-	const scoped = useScopedRows(FLOW_ROWS, {
-		fingerprintOptions: FLOW_FINGERPRINT,
-	});
+	const scoped = useScopedRows(FLOW_ROWS);
 	const { scope } = scoped;
 	const rowsReady =
 		scoped.active &&
@@ -83,8 +80,8 @@ export function useFlowGraph(window: FlowWindow | null) {
 		scoped.rows.transactions !== undefined &&
 		scoped.rows.evaluations !== undefined;
 	const baseKey = useMemo(
-		() => (rowsReady ? scoped.fingerprint : "pending"),
-		[rowsReady, scoped.fingerprint],
+		() => (rowsReady ? scoped.modelKey : "pending"),
+		[rowsReady, scoped.modelKey],
 	);
 	const startDate = window?.startDate;
 	const endDate = window?.endDate;

@@ -65,8 +65,7 @@ it("keeps derived rows stable across rerenders with inline arguments", () => {
 	// below must not.
 	expect(hook.result.current.rows).toBe(first.rows);
 	expect(hook.result.current.revisions).toBe(first.revisions);
-	expect(hook.result.current.revision).toBe(first.revision);
-	expect(hook.result.current.fingerprint).toBe(first.fingerprint);
+	expect(hook.result.current.modelKey).toBe(first.modelKey);
 });
 
 it("selects no kinds when the kinds list is empty", async () => {

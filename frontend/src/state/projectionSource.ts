@@ -29,7 +29,7 @@ export interface ProjectionRows {
 
 /** Production projection identity and display inputs, assembled from row queries. */
 export interface ProjectionSource extends ProjectionRows {
-	revision: string;
+	modelKey: string;
 	startDate: string;
 	plannedPurchases: BackendPlannedPurchase[];
 }
@@ -60,13 +60,14 @@ export type SavedRowName =
 	| "checkpoints"
 	| "schedules"
 	| "transactions"
-	| "evaluations";
+	| "evaluations"
+	| "purchases";
 
 /**
  * Fingerprint the saved rows that identify a model in view. A server
- * revision is preferred; without one the row content is serialized. Callers
- * choose their row set: current position omits evaluations, which are
- * backend-owned and must not move its key.
+ * revision is preferred; without one the row content is serialized.
+ * Callers include one entry per selected row; unselected rows stay out
+ * of the key.
  */
 export function savedRowFingerprint(
 	rows: Partial<Record<SavedRowName, SavedRowRevision>>,
@@ -80,6 +81,7 @@ export function savedRowFingerprint(
 		"checkpoints",
 		"schedules",
 		"transactions",
+		"purchases",
 	];
 	if (options.includeEvaluations) names.push("evaluations");
 	const parts: string[] = [];

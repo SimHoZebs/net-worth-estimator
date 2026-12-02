@@ -9,10 +9,6 @@ import { currentPositionQueryKey } from "./serverQuery.ts";
 import { useScopedRows } from "./useScopedRows.ts";
 
 const POSITION_ROWS = ["checkpoints", "schedules", "transactions"] as const;
-const POSITION_FINGERPRINT = {
-	includeEvaluations: false,
-	skipMissingContent: true,
-} as const;
 
 export function useCurrentPosition({
 	enabled = true,
@@ -21,10 +17,7 @@ export function useCurrentPosition({
 } = {}) {
 	// Position is backend-owned application of recorded history: no projection
 	// evaluation or balance-row display selection participates in its key.
-	const scoped = useScopedRows(POSITION_ROWS, {
-		enabled,
-		fingerprintOptions: POSITION_FINGERPRINT,
-	});
+	const scoped = useScopedRows(POSITION_ROWS, { enabled });
 	const { checkpoints, schedules, transactions } = scoped.queries;
 	const rowDataReady =
 		scoped.active &&
@@ -34,7 +27,7 @@ export function useCurrentPosition({
 	const rowPending =
 		enabled &&
 		(checkpoints?.isPending || schedules?.isPending || transactions?.isPending);
-	const baseKey = scoped.fingerprint || "pending";
+	const baseKey = scoped.modelKey || "pending";
 	const asOfDate = rowDataReady ? todayIso() : "";
 	const rowsError =
 		checkpoints?.error ?? schedules?.error ?? transactions?.error ?? null;
