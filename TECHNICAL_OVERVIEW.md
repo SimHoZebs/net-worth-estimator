@@ -513,6 +513,8 @@ Warnings and errors share the ordered `ModelValidationIssue` shape. `SeverityErr
 
 ## 7. Applying Recorded History and Checkpoints
 
+`Checkpoint` (`types.Checkpoint`) is the storage and code name for the TERMS balance check: a recorded account total that resets its account at its exact observation time.
+
 Historical preparation uses the same chronological `TransitionRuntime` as
 projection execution with two explicit history modes. Current mode replays
 checkpoints and recorded actual transactions only and supplies historical

@@ -7,7 +7,7 @@ storage enforce them. The identity provider holds no financial permissions.
 ## Resources, actions, and roles
 
 A user is the permission boundary. Its model accounts, transactions, recurrence rules,
-checkpoints, evaluations, presets, pinned results, sync links, and projection
+balance checks, evaluations, presets, pinned results, sync links, and projection
 projection caches stay inside that boundary.
 
 | Principal             | Resource                       | Default capabilities                            |

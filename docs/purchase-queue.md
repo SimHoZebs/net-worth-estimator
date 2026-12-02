@@ -63,7 +63,7 @@ row or rerunning FI. The query key includes both the queue and evaluation scope.
 The backend tries whole purchases in priority order. It tries the projection
 start, each established event date, and each eligible earliest-purchase date.
 Established one-time transactions and recurring occurrences keep their existing
-order. Accepted purchases execute after both. If a checkpoint records the
+order. Accepted purchases execute after both. If a balance check records the
 projection start's end-of-day balance, purchases start on the following day.
 
 Each attempt runs the ordinary simulation with previously accepted purchases

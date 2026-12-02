@@ -26,7 +26,7 @@ check replaces the earlier total at its own instant; arrival order does not
 change chronology.
 
 Use **balance check**. Its date column is **balance**; its tab is "Balance checks".
-**Observed total** is the latest checkpoint balance at the requested cut.
+**Observed total** is the latest balance check balance at the requested cut.
 **Current balance** is that observed total plus later recorded actual
 transactions. Unclaimed scheduled guesses do not change current balance.
 Source identifies provenance and idempotency, not balance mathematics.

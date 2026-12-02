@@ -49,7 +49,7 @@ old packs in place.
 | overlong | 280+ rune names, emoji-heavy names | Silent truncation, column errors, broken review/search |
 | recurring | Monthly template with skipped month, amount drift, early actual | Phantom or missing occurrences corrupt forecasts; drift snapped back to template |
 | transfers | Legs days apart plus round-amount decoys | Wrong legs paired by amount; mismatched legs inflate inflow and outflow |
-| backdated | Transaction times months before posted times | Reordered history shifts balances, checkpoints, and intervals |
+| backdated | Transaction times months before posted times | Reordered history shifts balances, balance checks, and intervals |
 | cursors | Stale sync and mail-scan cursors with newer rows present | Reprocesses duplicate rows or resurrect dead ones |
 | missing-data | Outflow-only model, debt account with no terms | Missing income read as zero; unknown liabilities dropped from totals |
 | revocation | Shared, revoked, then re-shared rows | Revoked rows stay visible (consent leak) or re-grants stay dead |
