@@ -10,8 +10,8 @@ import (
 // evaluator reads the purchase inputs from the effective model. Parsing and
 // validation are one pass so model validation and runtime parsing agree.
 func parsePlannedPurchasesConfig(config any) (any, error) {
-	object, ok := config.(map[string]any)
-	if !ok || len(object) != 0 {
+	obj, ok := readConfigObject(config)
+	if !ok || obj.len() != 0 {
 		return nil, fmt.Errorf("Planned purchases config must be an empty object.")
 	}
 	return config, nil

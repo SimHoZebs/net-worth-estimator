@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math"
 	"reflect"
-	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -75,8 +73,8 @@ func (a *amountInput) UnmarshalJSON(data []byte) error {
 	}
 	switch {
 	case probe.Resolver != nil:
-		var resolution types.TransactionAmountResolution
-		if err := json.Unmarshal(data, &resolution); err != nil {
+		resolution, err := decodeAmountResolution(data)
+		if err != nil {
 			return err
 		}
 		a.Resolution = &resolution
@@ -141,36 +139,15 @@ func (a amountInput) resolutionAllowingGrowth(allowGrowth bool) (types.Transacti
 		return types.TransactionAmountResolution{}, fmt.Errorf("amount must state a value or a resolver")
 	}
 	value := *a.Value
-	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value > 1e10 {
-		return types.TransactionAmountResolution{}, fmt.Errorf("amount must be between 0 and 10000000000")
-	}
-	expression := strconv.FormatFloat(value, 'f', -1, 64)
 	rate := 0.0
 	if a.AnnualIncrease != nil {
 		rate = *a.AnnualIncrease
-	}
-	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate < -50 || rate > 50 {
-		return types.TransactionAmountResolution{}, fmt.Errorf("annual increase must be between -50 and 50 percent")
 	}
 	if !allowGrowth && rate != 0 {
 		return types.TransactionAmountResolution{}, fmt.Errorf("one-time transactions carry no yearly increase")
 	}
 	if rate == 0 {
-		return types.TransactionAmountResolution{
-			Resolver: "expression",
-			Config:   map[string]any{"expression": expression},
-			Inputs:   map[string]types.AmountInputBinding{},
-		}, nil
+		return buildLiteralResolution(value)
 	}
-	return types.TransactionAmountResolution{
-		Resolver: "expression",
-		Config:   map[string]any{"expression": "(" + expression + ") * growth"},
-		Inputs: map[string]types.AmountInputBinding{
-			"growth": {
-				Source:    "provider",
-				Provider:  "growth-factor",
-				Arguments: map[string]any{"annualGrowthRate": rate / 100},
-			},
-		},
-	}, nil
+	return buildGrowthResolution(value, rate)
 }

@@ -18,18 +18,18 @@ var whatIfAllowedKeys = map[string]bool{
 // parseWhatIfConfig validates the override shape and decodes it in one pass.
 // Model validation and the evaluation runtime both call this one parser.
 func parseWhatIfConfig(config any) (any, error) {
-	object, ok := config.(map[string]any)
+	obj, ok := readConfigObject(config)
 	if !ok {
 		return nil, fmt.Errorf("What-if config must be an object.")
 	}
-	for key, value := range object {
+	for key, value := range obj.obj {
 		if !whatIfAllowedKeys[key] {
 			return nil, fmt.Errorf("What-if field %q is not supported.", key)
 		}
 		if value == nil {
 			continue
 		}
-		list, ok := value.([]any)
+		list, ok := obj.list(key)
 		if !ok {
 			return nil, fmt.Errorf("What-if field %q must be an array.", key)
 		}
@@ -43,15 +43,14 @@ func parseWhatIfConfig(config any) (any, error) {
 			}
 		case "addedAccounts", "addedTransactions", "addedSchedules":
 			for _, item := range list {
-				object, ok := item.(map[string]any)
+				itemObj, ok := readConfigObject(item)
 				if !ok {
 					return nil, fmt.Errorf("What-if field %q must be an array of objects.", key)
 				}
-				id, ok := object["id"]
-				if !ok {
+				if !itemObj.has("id") {
 					return nil, fmt.Errorf("What-if field %q items must include an id.", key)
 				}
-				idString, ok := id.(string)
+				idString, ok := itemObj.str("id")
 				if !ok || idString == "" {
 					return nil, fmt.Errorf("What-if field %q items must include a non-empty id.", key)
 				}

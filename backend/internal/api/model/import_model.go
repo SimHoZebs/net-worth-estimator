@@ -338,7 +338,7 @@ func deleteMissingEvaluations(st modelStore, current, next *types.FinancialModel
 func upsertEvaluations(st modelStore, next *types.FinancialModel) error {
 	for _, table := range evaluationTables(next) {
 		for _, instance := range table.rows {
-			config, err := evaluationConfig(instance.Config)
+			config, err := evaluationConfig(table.kind, instance.Config)
 			if err != nil {
 				return fmt.Errorf("evaluation %s config: %w", instance.InstanceID, err)
 			}
@@ -384,10 +384,16 @@ func evaluationTables(model *types.FinancialModel) []evaluationTable {
 }
 
 // evaluationConfig converts one authored evaluation config to the store's
-// generic object form. A non-object config is an error, never a silent drop.
-func evaluationConfig(value types.JsonValue) (map[string]any, error) {
+// generic object form through the same kind-dispatched parser the write path
+// validates with, so malformed configs error identically on write and import.
+// A nil config stays an empty object; a non-object config reports the kind's
+// own diagnostic instead of a generic import-only message.
+func evaluationConfig(kind string, value types.JsonValue) (map[string]any, error) {
 	if value == nil {
 		return map[string]any{}, nil
+	}
+	if err := domain.ValidateEvaluationConfig(kind, value); err != nil {
+		return nil, err
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {

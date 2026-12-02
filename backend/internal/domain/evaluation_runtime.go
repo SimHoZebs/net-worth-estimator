@@ -128,6 +128,18 @@ func typedConfigParser[T any](parse func(any) (T, error)) func(any) (any, error)
 	}
 }
 
+// ValidateEvaluationConfig parses one authored evaluation config by kind,
+// sharing the write path's single parser and diagnostics. It mirrors
+// validateEvaluationConfigs: unknown kinds stay unvalidated so a new table
+// cannot fail closed here while passing model validation.
+func ValidateEvaluationConfig(kind string, config any) error {
+	definition, ok := evaluationRegistryInstance.Get(kind)
+	if !ok {
+		return nil
+	}
+	return definition.Base().ValidateConfig(config)
+}
+
 // Base returns the definition itself; model validation calls through this
 // seam so it never needs to know the concrete registration shape.
 func (e *Evaluator) Base() *Evaluator { return e }
