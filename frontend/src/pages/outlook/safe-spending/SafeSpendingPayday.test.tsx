@@ -66,4 +66,65 @@ describe("safe spending payday section", () => {
 		expect(html).toContain("Unverified bill");
 		expect(html).not.toContain("Paid rent");
 	});
+
+	it("labels each bill row by its evidence state with its amount", () => {
+		const html = renderToStaticMarkup(
+			<SafeSpendingPayday
+				summary={summaryFixture({
+					payoffDate: "2026-11-30",
+					paymentPeriodStart: "2026-10-31",
+					paidByPayday: 175,
+					unpaidByPayday: 275,
+					bills: [
+						{
+							id: "unpaid",
+							actualDate: null,
+							transactionId: null,
+							scheduleId: "rent",
+							accountId: "checking",
+							name: "Unpaid rent",
+							date: "2026-11-01",
+							amount: 175,
+							status: "unpaid",
+						},
+						{
+							id: "pending",
+							actualDate: null,
+							transactionId: "hold",
+							scheduleId: "gym",
+							accountId: "checking",
+							name: "Pending gym",
+							date: "2026-11-25",
+							amount: 25,
+							status: "pending",
+						},
+						{
+							id: "unknown",
+							actualDate: null,
+							transactionId: null,
+							scheduleId: "mystery",
+							accountId: "checking",
+							name: "Unknown bill",
+							date: "2026-11-21",
+							amount: null,
+							status: "unknown",
+						},
+					],
+				})}
+			/>,
+		);
+		expect(html).toContain("Bills through card payoff day");
+		expect(html).toContain("Unpaid rent");
+		expect(html).toContain("Still to pay · Estimated");
+		expect(html).toContain("Pending gym");
+		expect(html).toContain("Pending · Estimated");
+		expect(html).toContain("Unknown bill");
+		expect(html).toContain("Payment unverified");
+	});
+
+	it("shows an empty state when no bills remain in scope", () => {
+		const html = render({ bills: [] });
+		expect(html).toContain("Payment details");
+		expect(html).toContain("No bill details");
+	});
 });
