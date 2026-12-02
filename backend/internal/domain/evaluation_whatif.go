@@ -109,9 +109,10 @@ func evaluateWhatIf(ctx *EvaluationContext, config any) (PathResult, error) {
 		result.FinalNetWorth = total
 	}
 	result.TransactionCount = len(run.TransactionAttempts)
-	for _, event := range run.TransactionAttempts {
-		if event.Fulfillment != nil && event.Fulfillment.UnfulfilledAmount > 0 {
-			date := event.Date
+	branchedPath := simulationPath(&run)
+	for _, evaluated := range evaluateTransactionEvents(branchedPath) {
+		if evaluated.fundingShortfall > transactionEpsilon {
+			date := string(evaluated.event.Date)
 			if result.FirstUnfulfilledDate == nil {
 				result.FirstUnfulfilledDate = &date
 			}
