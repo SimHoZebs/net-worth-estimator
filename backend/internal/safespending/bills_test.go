@@ -2,6 +2,7 @@ package safespending
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -80,11 +81,16 @@ func TestSelectionVoidsAndProjectedRows(t *testing.T) {
 	assertMoney(t, s.UnpaidByPayday, 20)
 	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{"chosen"}}), mustDayClose(t, "2026-11-15"))
 	assertMoney(t, s.UnpaidByPayday, 20)
+	// An explicit empty bill list means no bills, not every bill.
 	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{}}), mustDayClose(t, "2026-11-15"))
-	assertMoney(t, s.UnpaidByPayday, 20)
+	if len(s.Bills) != 0 {
+		t.Fatalf("empty bill selection kept bills %+v", s.Bills)
+	}
+	assertMoney(t, s.UnpaidByPayday, 0)
+	// An explicit empty cash list means the summary cannot compute cash.
 	s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{CashAccountIDs: []string{}}), mustDayClose(t, "2026-11-15"))
-	if s.CashAvailable == nil {
-		t.Fatalf("empty selection %+v", s)
+	if s.CashAvailable != nil || !slices.Contains(s.Reasons, ReasonCashAccountsMissing) {
+		t.Fatalf("empty cash selection computed cash %+v", s)
 	}
 }
 
@@ -304,16 +310,16 @@ func TestPaymentPeriodWindowAndCashCutStayIndependent(t *testing.T) {
 	}
 }
 
-func TestStaleBillSelectionFallsBackToEligibleRent(t *testing.T) {
+func TestIneligibleBillSelectionSelectsNothing(t *testing.T) {
 	m := baseModel()
 	gym := bill("gym", "2026-11-16", 25)
 	gym.Enabled = false
 	m.Schedules = []types.Schedule{gym, bill("rent", "2026-11-16", 500)}
 	s := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{"gym"}}), mustDayClose(t, "2026-11-15"))
-	if len(s.Bills) != 1 || s.Bills[0].Name != "rent" {
-		t.Fatalf("effective selection %+v", s.Bills)
+	if len(s.Bills) != 0 {
+		t.Fatalf("stale bill selection kept bills %+v", s.Bills)
 	}
-	assertMoney(t, s.UnpaidByPayday, 500)
+	assertMoney(t, s.UnpaidByPayday, 0)
 }
 
 func TestPendingClaimCannotBorrowLaterRecordedAmount(t *testing.T) {
@@ -410,20 +416,21 @@ func TestEarlierOutgoingHoldNeedsBankAvailableToKnowCash(t *testing.T) {
 	}
 }
 
-func TestStaleBillSelectionDisplaysLikeNoSelection(t *testing.T) {
+func TestStaleBillSelectionSelectsNothing(t *testing.T) {
 	m := baseModel()
 	m.Schedules = []types.Schedule{bill("rent", "2026-11-20", 250)}
 	cut := mustDayClose(t, "2026-11-15")
 	nilSummary := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: nil}), cut)
-	emptySummary := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{}}), cut)
-	staleSummary := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{"deleted-rule"}}), cut)
-	if len(nilSummary.Bills) != 1 || len(emptySummary.Bills) != 1 || len(staleSummary.Bills) != 1 {
-		t.Fatalf("stale selection hid bills: nil=%+v empty=%+v stale=%+v", nilSummary.Bills, emptySummary.Bills, staleSummary.Bills)
+	if len(nilSummary.Bills) != 1 {
+		t.Fatalf("null selection hid bills: %+v", nilSummary.Bills)
 	}
-	if nilSummary.Bills[0].ID != staleSummary.Bills[0].ID || emptySummary.Bills[0].ID != staleSummary.Bills[0].ID {
-		t.Fatalf("stale selection displays differently: nil=%+v empty=%+v stale=%+v", nilSummary.Bills, emptySummary.Bills, staleSummary.Bills)
-	}
-	if (nilSummary.UnpaidByPayday == nil) != (staleSummary.UnpaidByPayday == nil) || (nilSummary.UnpaidByPayday != nil && staleSummary.UnpaidByPayday != nil && *nilSummary.UnpaidByPayday != *staleSummary.UnpaidByPayday) {
-		t.Fatalf("stale unpaid differs: nil=%v stale=%v", nilSummary.UnpaidByPayday, staleSummary.UnpaidByPayday)
+	// An explicit list is authoritative, even when empty or stale: no bill
+	// selection means no bills.
+	for _, stored := range [][]string{{}, {"deleted-rule"}} {
+		s := BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: stored}), cut)
+		if len(s.Bills) != 0 {
+			t.Fatalf("stored %v kept bills: %+v", stored, s.Bills)
+		}
+		assertMoney(t, s.UnpaidByPayday, 0)
 	}
 }

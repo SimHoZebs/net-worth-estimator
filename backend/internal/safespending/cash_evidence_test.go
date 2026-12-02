@@ -448,19 +448,21 @@ func TestEffectiveAccountsPreservesConfigureScope(t *testing.T) {
 		types.Account{ID: "investment", Kind: "investment", Enabled: true},
 		types.Account{ID: "debt", Kind: "debt", Enabled: true},
 	)
-	for _, stored := range [][]string{nil, {}, {"deleted"}} {
-		settings := &types.SafeSpendingSettings{CashAccountIDs: stored}
-		selected := effectiveAccounts(m, settings, nil)
-		if !slices.Equal(selected, []string{"checking"}) {
-			t.Fatalf("stored %v selected %v", stored, selected)
-		}
-		s := BuildAtCut(m, withPayday(m, settings), mustDayClose(t, "2026-11-15"))
-		assertMoney(t, s.CashAvailable, 1244.43)
+	// Null stays automatic: the first enabled cash account is selected.
+	settings := &types.SafeSpendingSettings{CashAccountIDs: nil}
+	if selected := effectiveAccounts(m, settings, nil); !slices.Equal(selected, []string{"checking"}) {
+		t.Fatalf("null selection %v", selected)
 	}
+	s := BuildAtCut(m, withPayday(m, settings), mustDayClose(t, "2026-11-15"))
+	assertMoney(t, s.CashAvailable, 1244.43)
+	// An explicit list is authoritative, even when empty or stale: no cash
+	// account selected means the summary cannot compute cash.
 	for _, tc := range []struct{ stored, want []string }{
+		{[]string{}, []string{}},
+		{[]string{"deleted"}, []string{}},
 		{[]string{"savings", "checking"}, []string{"savings", "checking"}},
 		{[]string{"deleted", "investment"}, []string{"investment"}},
-		{[]string{"debt"}, []string{"checking"}},
+		{[]string{"debt"}, []string{}},
 		{[]string{"savings", "savings"}, []string{"savings"}},
 	} {
 		settings := &types.SafeSpendingSettings{CashAccountIDs: tc.stored}
@@ -469,6 +471,12 @@ func TestEffectiveAccountsPreservesConfigureScope(t *testing.T) {
 			t.Fatalf("stored %v selected %v want %v", tc.stored, selected, tc.want)
 		}
 		s := BuildAtCut(m, withPayday(m, settings), mustDayClose(t, "2026-11-15"))
+		if len(tc.want) == 0 {
+			if s.CashAvailable != nil || !slices.Contains(s.Reasons, ReasonCashAccountsMissing) {
+				t.Fatalf("empty cash selection computed cash %+v", s)
+			}
+			continue
+		}
 		if slices.Contains(tc.want, "investment") && s.CashAvailable != nil {
 			t.Fatal("selected investment without available evidence used as cash")
 		}

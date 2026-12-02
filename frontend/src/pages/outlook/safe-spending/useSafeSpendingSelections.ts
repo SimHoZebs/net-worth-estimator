@@ -80,9 +80,10 @@ type SafeSpendingUpdateSettings = (next: Partial<SafeSpendingSettings>) => void;
  *
  * Cards (`trackedIds`) keep their own null-means-all / empty-means-none
  * semantics: `null` tracks every card, `[]` tracks none, so they cannot use
- * `toggleEffectiveId`, which collapses an empty or automatic result back to
- * `null`. Cash accounts and bills use `toggleEffectiveId` (null-means-all
- * with a fallback, collapse-to-null when back to automatic). Income sources
+ * `toggleEffectiveId`, which collapses only an automatic result back to
+ * `null`. Cash accounts and bills use `toggleEffectiveId` (null-means-auto
+ * with a fallback, explicit empty means none, collapse-to-null when back to
+ * automatic). Income sources
  * keep an explicit list because an empty list opts out of all automatic
  * income and never collapses to `null`.
  */
@@ -145,10 +146,9 @@ export function safeSpendingSelectionToggles(
 /**
  * The one place that resolves and toggles the four user selections behind
  * safe spending. `null` means automatic for cards, cash accounts and bills.
- * Cards are the exception that an explicit empty list means no cards
- * (`[]` = none, `null` = all); cash accounts and bills fall back to the
- * automatic set when empty. Income schedules keep their explicit list because
- * an empty list means no automatic income.
+ * An explicit list is authoritative everywhere: an explicit empty list means
+ * no cards, no cash accounts, or no bills. Income schedules keep their
+ * explicit list because an empty list means no automatic income.
  */
 export function useSafeSpendingSelections({
 	accounts,

@@ -96,10 +96,12 @@ defaulting to 20, cardPayoffDay for the card payoff day defaulting to 30, and
 savingsTarget for the monthly savings goal in dollars defaulting to 0.
 cardAccountIds names the tracked cards, where null tracks every declared credit
 card and an empty list tracks none. cashAccountIds names the cash
-accounts, falling back to the first enabled cash account and then the first
-cash account when no stored id survives. incomeScheduleIds
+accounts: null falls back to the first enabled cash account and then the
+first cash account when no stored id survives, while an explicit empty list
+selects no cash account and the card explains it cannot compute without one.
+incomeScheduleIds
 names the paycheck schedules that fund the cycles and billScheduleIds names
-the bill schedules. Existing saved settings need the offline body in
+the bill schedules, where an explicit empty list likewise selects no bills. Existing saved settings need the offline body in
 deploy/migrate.sh before the updated API reads them. That body fills the
 missing days and goal and carries the retired reserve into the savings goal
 where the saved goal is missing or zero, while an authored nonzero goal is

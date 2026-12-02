@@ -216,7 +216,8 @@ func TestDeleteAccountBillScheduleIDsNilVersusEmptyShape(t *testing.T) {
 	if settings2.BillScheduleIDs == nil || len(settings2.BillScheduleIDs) != 0 {
 		t.Fatalf("empty bill list shape changed: %+v", settings2)
 	}
-	// All selected bills deleted leaves empty (not nil), which displays like nil (all bills).
+	// All selected bills deleted leaves empty (not nil), which selects no
+	// bills.
 	s3 := openSQLiteStore(t)
 	for _, id := range []string{"delete-me", "source", "unrelated"} {
 		seedAccount(t, s3, id)

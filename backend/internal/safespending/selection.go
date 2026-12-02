@@ -7,7 +7,9 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Configure falls back to all eligible bills when no stored ID survives.
+// Configure keeps every eligible bill when the stored selection is automatic.
+// An explicit list is authoritative: choosing no bills means no bills, and
+// unknown ids select nothing instead of falling back to the full set.
 func effectiveBills(rules []types.Schedule, cash map[string]bool, stored []string) []types.Schedule {
 	all, chosen := []types.Schedule{}, []types.Schedule{}
 	for _, rule := range rules {
@@ -22,15 +24,17 @@ func effectiveBills(rules []types.Schedule, cash map[string]bool, stored []strin
 			chosen = append(chosen, rule)
 		}
 	}
-	if len(chosen) != 0 {
-		return chosen
+	if stored == nil {
+		return all
 	}
-	return all
+	return chosen
 }
 
-// effectiveAccounts preserves Configure's non-debt candidates. Null, empty,
-// and wholly stale selections fall back to the first enabled cash account,
-// then the first cash account.
+// effectiveAccounts preserves Configure's non-debt candidates. A null
+// selection falls back to the first enabled cash account, then the first
+// cash account. An explicit list is authoritative: choosing no cash account
+// means the summary cannot compute cash, and unknown ids select nothing
+// instead of falling back.
 func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpendingSettings, latest map[string]types.Checkpoint) []string {
 	terms := domain.PaymentTermsByAccount(model)
 	visible := []types.Account{}
@@ -53,7 +57,7 @@ func effectiveAccounts(model *types.FinancialModel, settings *types.SafeSpending
 			seen[id] = true
 		}
 	}
-	if len(selected) > 0 {
+	if settings.CashAccountIDs != nil {
 		return selected
 	}
 	fallback := ""

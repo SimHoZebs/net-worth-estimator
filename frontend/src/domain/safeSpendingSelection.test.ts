@@ -17,8 +17,8 @@ describe("toggleEffectiveId", () => {
 		expect(toggleEffectiveId(["card", "utilities"], ids, "loan")).toBeNull();
 	});
 
-	it("stores null when the toggle empties the selection", () => {
-		expect(toggleEffectiveId(["card"], ids, "card")).toBeNull();
+	it("keeps an explicit empty list when the toggle clears the selection", () => {
+		expect(toggleEffectiveId(["card"], ids, "card")).toEqual([]);
 	});
 
 	it("toggles against the fallback when nothing is stored", () => {

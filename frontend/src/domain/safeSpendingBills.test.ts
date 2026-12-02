@@ -89,7 +89,7 @@ describe("billCandidates", () => {
 		).toEqual([{ id: "rent", name: "rent", amount: 120 }]);
 	});
 
-	it("resolves the effective bill selection with null-means-all", () => {
+	it("resolves the effective bill selection with null-means-automatic", () => {
 		const candidates = billCandidates(
 			[
 				schedule({
@@ -123,5 +123,8 @@ describe("billCandidates", () => {
 		);
 		expect(effectiveBillIds(null, candidates)).toEqual(["rent", "gym"]);
 		expect(effectiveBillIds(["gym"], candidates)).toEqual(["gym"]);
+		// An explicit empty or stale list means no bills, not every bill.
+		expect(effectiveBillIds([], candidates)).toEqual([]);
+		expect(effectiveBillIds(["deleted"], candidates)).toEqual([]);
 	});
 });

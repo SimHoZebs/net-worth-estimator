@@ -31,10 +31,9 @@ export { resolveEffectiveIds, toggleEffectiveId };
 
 function stringIds(value: unknown): string[] | null {
 	if (!Array.isArray(value)) return null;
-	const ids = value.filter(
+	return value.filter(
 		(id): id is string => typeof id === "string" && id !== "",
 	);
-	return ids.length ? ids : null;
 }
 
 function monthlyDay(value: unknown, fallback: number): number {
@@ -72,8 +71,7 @@ const settingsFields: { [K in SettingKey]: SettingsField<K> } = {
 	},
 	cardAccountIds: {
 		default: null as string[] | null,
-		read: (value: unknown) =>
-			Array.isArray(value) ? (stringIds(value) ?? []) : null,
+		read: stringIds,
 	},
 	cashAccountIds: {
 		default: null as string[] | null,

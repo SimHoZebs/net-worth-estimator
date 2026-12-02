@@ -96,10 +96,16 @@ describe("resolveEffectiveIds", () => {
 		).toEqual(["loan"]);
 	});
 
-	it("drops unknown ids and falls back when nothing known remains", () => {
+	it("drops unknown ids without falling back to the automatic set", () => {
 		expect(
 			resolveEffectiveIds(["gone"], ["a_card", "loan"], ["a_card"]),
-		).toEqual(["a_card"]);
+		).toEqual([]);
+	});
+
+	it("keeps an explicit empty list as none", () => {
+		expect(resolveEffectiveIds([], ["a_card", "loan"], ["a_card"])).toEqual(
+			[],
+		);
 	});
 
 	it("falls back to the override set instead of every known id", () => {
