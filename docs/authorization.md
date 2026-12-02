@@ -324,10 +324,10 @@ listing per transaction however many accounts, groups, or reasons match),
 authorizes each candidate once, and reads it once, so a stale or missing
 reference under-shares a list but never over-shares a read. The visibility
 table remains because current candidate discovery relies on it; the redundant
-secondary `sharing_visibility_group` index is omitted. A warm five-run
-SQLite 3.54.1 benchmark over one million references measured 0.252 ms median
-with that secondary index versus 0.193 ms without it, with the same
-membership/policy fencing and owner-first primary-key lookup.
+secondary `sharing_visibility_group` index is omitted (see the comment
+beside `sharingVisibilitySchemaStatements` in
+`backend/internal/store/adapters/sqlite/sharing_index.go` for the measured
+comparison).
 Every write that changes transactions, policies, accounts, memberships, or
 consent maintains or fences the index in the same transaction: inserts,
 owner edits, bank-sync conversions and late inserts, policy sets and
@@ -343,11 +343,10 @@ writes carry no request key and audit every PUT). Operator recovery uses
 in one transaction for current memberships only and never over-shares. Consumers (feed,
 consent UI): list results order by owner then transaction with the existing
 transaction shape; keyset pagination over the index belongs to the
-consumer, not this path. Statement caution: the SQLite
-driver binds arguments to placeholders sequentially by index and ignores
-`sql.Named` wrapping, so the auto-appended `:user_id` argument binds to
-whatever placeholder stands last — keep `:named` placeholders textually
-last or values silently misbind with no error.
+consumer, not this path. Placeholder order is load-bearing: `:user_id`
+stands textually last (see the comments in
+`backend/internal/store/adapters/sqlite/scoped.go` and
+`sharing_index.go`).
 
 Embedded Go Casbin evaluates the model and stored policy rows.
 Use `authzctl --role none` to revoke

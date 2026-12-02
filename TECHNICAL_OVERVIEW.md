@@ -340,38 +340,10 @@ rules, and what-if isolation.
 
 ### Social operations
 
-Cross-user transaction sharing (`backend/internal/sharing`, store consent
-methods, `docs/authorization.md`) is retry-safe and traceable:
-
-- Every mutating social request (grant, revoke, exclusion, removal,
-  accept) carries a client-generated UUID request ID in
-  canonical lowercase form: over HTTP (`requestId`) and at the store
-  boundary for all five. The store records one outcome row per (actor, request ID):
-  a retry with the same key returns the recorded outcome byte-for-byte
-  without re-executing, while a key reused for a different action or
-  target fails with `store.ErrSharingConflict` (HTTP 409, no
-  session-discovery code). Failed attempts never consume the key.
-- A source revision landing mid-accept fails explicitly with
-  `store.ErrSharingConflict` and rolls the copy back instead of recording
-  a torn link. Concurrent accepts losing the deterministic link-identity
-  race resolve to the winner's copy instead of leaking a uniqueness
-  error. The four consent mutations each run in one transaction on the
-  store's single connection, so grant/revoke/exclude ordering is total.
-  Accept commits in the documented statement order
-  (link/provenance update, then audit, then key), so an interrupted
-  request retries as a new execution converging to current rather than
-  returning an unapplied outcome.
-- Committed mutations append one `sharing_audit` row carrying actor,
-  action, target identities, link, outcome status, request ID, and time.
-  Retries and heals append none. There is no audit read route; see
-  [authorization](docs/authorization.md#social-operation-audit-and-idempotency) for the full audit contract. Audit payloads
-  never carry transaction evidence (no amounts, names, accounts, memos,
-  or transaction content). Retries return the recorded result to its own
-  actor only; the accept retry is the recipient's own copy, never a
-  cross-user read.
-
-Concurrency coverage (QA-02) asserts idempotent retry plus share/revoke
-ordering at the store boundary.
+Cross-user transaction sharing persists one outcome row per (actor,
+request ID) and one `sharing_audit` row per committed mutation; see
+[authorization](docs/authorization.md#social-operation-audit-and-idempotency)
+for the audit and idempotency contract.
 
 ## 4. Result Identity
 
