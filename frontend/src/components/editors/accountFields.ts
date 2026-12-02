@@ -15,10 +15,9 @@ export interface AccountEditValues {
 }
 
 /**
- * Update account body. Display rows clamp missing/negative floors to 0 and
- * missing ceilings (or the no-ceiling sentinel) to null, so writing display
- * values back verbatim can invent a real floor or drop a sentinel. Unedited
- * bounds ride verbatim from the canonical raw account; only edited bounds
+ * Update account body. Display rows map a missing floor to 0 and a missing
+ * ceiling (or the no-ceiling sentinel) to null, so writing display values
+ * back verbatim can invent a real floor or drop a sentinel. Unedited bounds ride verbatim from the canonical raw account; only edited bounds
  * use the form values. An omitted maxBalance clears the ceiling server-side.
  */
 export function accountUpdateBody({

@@ -278,7 +278,7 @@ export function useAccountEdit(
 			setError("Enter a balance in USD.");
 			return;
 		}
-		if (minBalance === null || minBalance < 0) {
+		if (minBalance === null) {
 			setError("Enter a protected balance in USD.");
 			return;
 		}

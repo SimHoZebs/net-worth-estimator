@@ -150,10 +150,16 @@ describe("balance rows to display accounts", () => {
 		).toMatchObject({ minBalance: 250, maxBalance: 1000 });
 	});
 
-	it("clamps negative backend bounds to the display range", () => {
+	it("keeps a negative floor while an absent ceiling stays unbounded", () => {
 		expect(
-			balanceRowToDisplay(balanceRow({ minBalance: -50, maxBalance: -10 })),
-		).toMatchObject({ minBalance: 0, maxBalance: null });
+			balanceRowToDisplay(balanceRow({ minBalance: -5000, maxBalance: null })),
+		).toMatchObject({ minBalance: -5000, maxBalance: null });
+	});
+
+	it("maps a negative ceiling to unbounded", () => {
+		expect(
+			balanceRowToDisplay(balanceRow({ minBalance: -5000, maxBalance: -10 })),
+		).toMatchObject({ minBalance: -5000, maxBalance: null });
 	});
 
 	it("maps backend no-bound sentinels to absent before clamping", () => {

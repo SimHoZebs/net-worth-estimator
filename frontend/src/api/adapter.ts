@@ -25,9 +25,10 @@ function displayBasisOf(basis: string | undefined): Account["displayBasis"] {
 /**
  * Saved balance row as a display account. The row query owns the data: the
  * modeled balance, balance-check presence, sync ownership, and archived state
- * all come from the server. Backend no-bound sentinels count as absent before
- * clamping, so a missing floor shows as zero and a missing ceiling as
- * unbounded. The modeled amount stays the net-worth and projection authority;
+ * all come from the server. Backend no-bound sentinels count as absent
+ * before display, so a missing floor shows as zero and a missing ceiling as
+ * unbounded. Negative floors pass through untouched: a debt account floored
+ * below zero keeps its configured floor. The modeled amount stays the net-worth and projection authority;
  * availableBalance is the bank-reported current figure and stays null when
  * the bank reported none. When no available figure is reported the display
  * falls back to the posted figure, while the modeled amount remains the
@@ -48,8 +49,7 @@ export function balanceRowToDisplay(row: AccountBalanceRow): Account {
 		enabled: row.enabled,
 		archived: row.archived,
 		balance: row.componentBalance ?? row.balance,
-		minBalance:
-			floor === null || floor === NO_FLOOR_SENTINEL || floor < 0 ? 0 : floor,
+		minBalance: floor === null || floor === NO_FLOOR_SENTINEL ? 0 : floor,
 		maxBalance:
 			ceiling === null || ceiling === NO_CEILING_SENTINEL || ceiling < 0
 				? null

@@ -172,7 +172,7 @@ export function AccountDetails({
 						name="minBalance"
 						type="number"
 						required
-						min="0"
+						min="-10000000000"
 						max="10000000000"
 						step="0.01"
 						value={draft.minBalance}

@@ -175,6 +175,39 @@ describe("authoritative balance editing", () => {
 		).toEqual([{ AccountId: "cash", Balance: 150, observedAt: at }]);
 	});
 
+	it("shows a loan floor below zero in the editor", async () => {
+		serverWith();
+		seedLatestRows(100);
+		const loan: Account = {
+			...account(-5000),
+			id: "loan",
+			name: "Loan",
+			kind: "debt",
+			balance: -5000,
+			minBalance: -5000,
+		};
+		const hook = renderHook(() => useAccountEdit(loan, false), {
+			wrapper: ServerQueryWrapper,
+		});
+		expect(hook.result.current.draft.minBalance).toBe("-5000");
+		await submit(hook.result.current);
+		await waitFor(() => expect(hook.result.current.saving).toBe(false));
+		expect(hook.result.current.error).toBeNull();
+	});
+
+	it("accepts editing the protected balance below zero", async () => {
+		const server = serverWith();
+		seedLatestRows(100);
+		const hook = renderHook(() => useAccountEdit(account(), false), {
+			wrapper: ServerQueryWrapper,
+		});
+		act(() => hook.result.current.update({ minBalance: "-5000" }, "protected"));
+		await submit(hook.result.current);
+		await waitFor(() => expect(hook.result.current.saving).toBe(false));
+		expect(hook.result.current.error).toBeNull();
+		expect(patches(server)[0]!.body).toMatchObject({ minBalance: -5000 });
+	});
+
 	it("loads and saves a backdated balance at its own exact cut", async () => {
 		const server = serverWith();
 		seedLatestRows(100);

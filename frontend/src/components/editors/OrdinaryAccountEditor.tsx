@@ -72,6 +72,9 @@ export function OrdinaryAccountEditor({
 			if (!name.trim()) return "Give the account a name.";
 			if (kind === "debt" && (parseDisplayNumber(balance) ?? 0) > 0)
 				return "Enter debt as a negative balance.";
+			const cap = maxBalance.trim() ? parseDisplayNumber(maxBalance) : null;
+			if (cap !== null && cap < (parseDisplayNumber(minBalance) ?? 0))
+				return "The ceiling must be at least the protected balance.";
 			return null;
 		},
 		save: async () => {
@@ -167,7 +170,7 @@ export function OrdinaryAccountEditor({
 						id={minBalanceId}
 						label="Protected balance"
 						required
-						min="0"
+						min="-10000000000"
 						max="10000000000"
 						step="0.01"
 						value={minBalance}
