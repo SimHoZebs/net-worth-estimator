@@ -1,7 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import {
-	invalidateSafeSpendingSummary,
 	refreshQueries,
 	scopedQueryFn,
 	userResourceKey,
@@ -461,7 +460,6 @@ export function getAccountBalances(scope = getUserScope()) {
  */
 export async function refreshAccounts(): Promise<void> {
 	const scope = getUserScope();
-	await invalidateSafeSpendingSummary(scope);
 	await refreshQueries({
 		scope,
 		invalidate: [
@@ -548,7 +546,6 @@ export async function refreshPaymentTerms(): Promise<void> {
  */
 export async function refreshTransactions(): Promise<void> {
 	const scope = getUserScope();
-	await invalidateSafeSpendingSummary(scope);
 	await refreshQueries({
 		scope,
 		invalidate: [

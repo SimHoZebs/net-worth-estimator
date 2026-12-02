@@ -11,14 +11,11 @@ import {
 	getUserScope,
 	suspendUserScope,
 } from "../auth/resourceScope.ts";
-import {
-	getAppliedSyncStamp,
-	markSyncApplied,
-	resetSyncWorkspaceRefresh,
-} from "./syncWorkspaceRefresh.ts";
-import { userResourceKey } from "./workspaceResources.ts";
+import { getServerStatus } from "./workspaceResources.ts";
+import { refreshWorkspaceAfterSync } from "./syncWorkspaceRefresh.ts";
 import { syncLinksKey } from "./syncSettings.ts";
 import { useWorkspaceSyncMonitor } from "./useWorkspaceSyncMonitor.ts";
+import { resetSyncWorkspaceRefresh } from "./syncWorkspaceRefresh.ts";
 
 const status = {
 	readOnly: false,
@@ -109,9 +106,8 @@ it("refreshes the workspace rows and invalidates only the current resource's fin
 
 it("does not reload after an explicit sync refresh already applied the stamp", async () => {
 	// A manual sync's explicit refresh landed "after" in the status cache and
-	// marked it applied before the monitor polls: the polls must not reload.
+	// the workspace: the polls must not reload.
 	setServerStatusFixture({ ...status, lastSyncAt: "after" });
-	markSyncApplied(getUserScope(), "after");
 	const key = deterministicQueryKey("model", 10);
 	serverQueryClient().setQueryData(key, "result");
 	const fetcher = stubSync("after");
@@ -130,7 +126,29 @@ it("does not reload after an explicit sync refresh already applied the stamp", a
 		),
 	).toHaveLength(0);
 	expect(serverQueryClient().getQueryState(key)?.isInvalidated).toBe(false);
-	expect(getAppliedSyncStamp(getUserScope())).toBe("after");
+});
+
+it("manual sync plus monitor poll reloads the workspace once", async () => {
+	const fetcher = stubSync("after");
+	renderHook(() => useWorkspaceSyncMonitor(true));
+	// Manual sync: the status refresh lands first, then the explicit
+	// workspace refresh applies it.
+	setServerStatusFixture({ ...status, lastSyncAt: "after" });
+	await refreshWorkspaceAfterSync(getUserScope());
+	const checkpoints = () =>
+		fetcher.mock.calls.filter(([url]) =>
+			String(url).startsWith("/v1/checkpoints"),
+		).length;
+	expect(checkpoints()).toBe(1);
+	// The monitor poll sees the already-applied stamp and must not reload.
+	act(() => {
+		window.dispatchEvent(new Event("online"));
+	});
+	await waitFor(() =>
+		expect(statusFetches(fetcher).length).toBeGreaterThanOrEqual(2),
+	);
+	await waitFor(() => expect(serverQueryClient().isFetching()).toBe(0));
+	expect(checkpoints()).toBe(1);
 });
 
 it("retries a sync whose workspace reload failed", async () => {
@@ -181,17 +199,18 @@ it("retries a sync whose workspace reload failed", async () => {
 		window.dispatchEvent(new Event("online"));
 	});
 	// Status succeeded; the required checkpoints row failed during reload.
-	// The stamp stays unapplied and the calculation is left alone for retry.
+	// The status entry is evicted and the calculation is left alone, so the
+	// next poll retries the same stamp.
 	await waitFor(() => expect(checkpointCalls).toBe(1));
 	await waitFor(() => expect(serverQueryClient().isFetching()).toBe(0));
-	expect(getAppliedSyncStamp(getUserScope())).toBe("before");
+	expect(getServerStatus(getUserScope())).toBeUndefined();
 	expect(serverQueryClient().getQueryState(key)?.isInvalidated).toBe(false);
 	act(() => {
 		window.dispatchEvent(new Event("online"));
 	});
 	await waitFor(() => expect(checkpointCalls).toBe(2));
 	await waitFor(() =>
-		expect(getAppliedSyncStamp(getUserScope())).toBe("after"),
+		expect(getServerStatus(getUserScope())?.lastSyncAt).toBe("after"),
 	);
 	expect(serverQueryClient().getQueryState(key)?.isInvalidated).toBe(true);
 });
@@ -256,15 +275,10 @@ it("retains a detected sync while the workspace is busy", async () => {
 	const pending = mutation.execute(undefined);
 	await waitFor(() => expect(finish).toBeDefined());
 	resolveStatus(ok({ ...status, lastSyncAt: "after" }));
-	// The poll completes against the shared cache, but the workspace is busy,
-	// so the change is retained instead of applied or consumed.
-	await waitFor(() =>
-		expect(
-			serverQueryClient().getQueryData<{ lastSyncAt?: string }>(
-				userResourceKey("status"),
-			)?.lastSyncAt,
-		).toBe("after"),
-	);
+	// The poll fetched the new stamp while the workspace is busy, so the
+	// status entry is evicted and the change is retained for the next poll
+	// instead of being consumed without its refresh.
+	await waitFor(() => expect(getServerStatus(getUserScope())).toBeUndefined());
 	await waitFor(() => expect(statusFetches(fetcher)).toHaveLength(1));
 	expect(
 		fetcher.mock.calls.filter(([url]) =>
@@ -284,6 +298,45 @@ it("retains a detected sync while the workspace is busy", async () => {
 			),
 		).toHaveLength(1),
 	);
+});
+
+it("retries a failed reload when the stamp stays null", async () => {
+	let checkpointCalls = 0;
+	const fetcher = vi.fn(async (url: unknown) => {
+		const path = String(url);
+		if (path.endsWith("/v1/status")) return ok({ ...status, lastSyncAt: null });
+		if (path.startsWith("/v1/checkpoints")) {
+			checkpointCalls += 1;
+			if (checkpointCalls === 1)
+				return new Response(JSON.stringify({ detail: "boom" }), {
+					status: 500,
+					headers: { "content-type": "application/json" },
+				});
+			return ok({ checkpoints: [], revision: "r1" });
+		}
+		if (path.startsWith("/v1/schedules"))
+			return ok({ schedules: [], revision: "r1" });
+		if (path.startsWith("/v1/transactions"))
+			return ok({ transactions: [], revision: "r1" });
+		if (path.includes("/accounts/balances"))
+			return ok({ accounts: [], asOf: "2026-10-26", revision: "r1" });
+		return ok({ model: null, issues: [], revision: "r1" });
+	});
+	vi.stubGlobal("fetch", fetcher);
+	renderHook(() => useWorkspaceSyncMonitor(true));
+	act(() => {
+		window.dispatchEvent(new Event("online"));
+	});
+	// The first poll sees the stamp move before→null, refreshes, and fails.
+	// The evicted cache alone would read null against null and skip, but the
+	// surviving applied baseline still differs, so the next poll retries
+	// instead of dropping the reload.
+	await waitFor(() => expect(checkpointCalls).toBe(1));
+	await waitFor(() => expect(serverQueryClient().isFetching()).toBe(0));
+	act(() => {
+		window.dispatchEvent(new Event("online"));
+	});
+	await waitFor(() => expect(checkpointCalls).toBe(2));
 });
 
 it("follows a user switch without a caller rerender", async () => {
@@ -334,7 +387,7 @@ it("refreshes sync links after a scheduled sync provisions accounts", async () =
 	await waitFor(() =>
 		expect(cache.getQueryState(syncLinksKey(scope))?.isInvalidated).toBe(true),
 	);
-	expect(getAppliedSyncStamp(getUserScope())).toBe("after");
+	expect(getServerStatus(getUserScope())?.lastSyncAt).toBe("after");
 });
 
 it("does not reload an unchanged workspace", async () => {

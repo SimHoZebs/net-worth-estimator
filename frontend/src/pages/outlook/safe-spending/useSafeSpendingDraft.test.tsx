@@ -11,8 +11,6 @@ const defaults = defaultSafeSpendingSettings;
 
 type DraftProps = {
 	saved: SafeSpendingSettings;
-	settingsMutating?: boolean;
-	settingsRevision?: number;
 };
 
 function renderDraft(
@@ -20,19 +18,9 @@ function renderDraft(
 	settings = defaults,
 ) {
 	return renderHook(
-		({
-			saved,
-			settingsMutating = false,
-			settingsRevision = 0,
-		}: {
-			saved: SafeSpendingSettings;
-			settingsMutating?: boolean;
-			settingsRevision?: number;
-		}) =>
+		({ saved }: { saved: SafeSpendingSettings }) =>
 			useSafeSpendingDraft({
 				settings: saved,
-				settingsMutating,
-				settingsRevision,
 				updateSettings,
 				accounts: [],
 				schedules: [],
@@ -143,7 +131,7 @@ describe("safe spending draft lifecycle", () => {
 		expect(result.current.saving).toBe(false);
 	});
 
-	it("commits an external retry before adopting a later saved snapshot", async () => {
+	it("an external save of the same values clears the draft without losing typed input", async () => {
 		const updateSettings = vi.fn(async () => {
 			throw new Error("Offline");
 		});
@@ -151,42 +139,19 @@ describe("safe spending draft lifecycle", () => {
 		act(() => result.current.setNumericValue("savingsTarget", "450"));
 		await act(async () => result.current.save());
 		expect(result.current.dirty).toBe(true);
-
-		rerender({
-			saved: { ...defaults, savingsTarget: 450 },
-			settingsRevision: 0,
-		});
-		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
 
-		rerender({ saved: defaults, settingsRevision: 1 });
+		// An external retry saved the same values: nothing is unsaved, so the
+		// error hides while the typed input stays in the form.
+		rerender({ saved: { ...defaults, savingsTarget: 450 } });
 		expect(result.current.numericInputs.savingsTarget).toBe("450");
-		expect(result.current.dirty).toBe(true);
-
-		rerender({
-			saved: { ...defaults, savingsTarget: 450 },
-			settingsRevision: 2,
-			settingsMutating: true,
-		});
-		expect(result.current.dirty).toBe(true);
-
-		rerender({
-			saved: { ...defaults, savingsTarget: 450 },
-			settingsRevision: 3,
-		});
-		await waitFor(() => expect(result.current.dirty).toBe(false));
-		expect(result.current.baseline.savingsTarget).toBe(450);
+		expect(result.current.dirty).toBe(false);
 		expect(result.current.saveFailed).toBe(false);
 
-		rerender({
-			saved: { ...defaults, savingsTarget: 900 },
-			settingsRevision: 4,
-		});
-		await waitFor(() =>
-			expect(result.current.numericInputs.savingsTarget).toBe("900"),
-		);
-		expect(result.current.baseline.savingsTarget).toBe(900);
-		expect(result.current.dirty).toBe(false);
+		// A later saved snapshot re-dirties the preserved typed input.
+		rerender({ saved: { ...defaults, savingsTarget: 900 } });
+		expect(result.current.numericInputs.savingsTarget).toBe("450");
+		expect(result.current.dirty).toBe(true);
 	});
 
 	it("keeps an all-cards-deselected draft dirty when recovery restores null cards", async () => {
@@ -203,8 +168,6 @@ describe("safe spending draft lifecycle", () => {
 			({ saved }) =>
 				useSafeSpendingDraft({
 					settings: saved,
-					settingsMutating: false,
-					settingsRevision: 0,
 					updateSettings,
 					accounts: [card],
 					schedules: [],
@@ -218,7 +181,7 @@ describe("safe spending draft lifecycle", () => {
 		expect(result.current.dirty).toBe(true);
 		await act(async () => result.current.save());
 
-		rerender({ saved: defaults, settingsRevision: 1 });
+		rerender({ saved: defaults });
 		expect(result.current.draft.cardAccountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);

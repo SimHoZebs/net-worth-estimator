@@ -15,11 +15,7 @@ import { readSafeSpendingSettings } from "@/state/safeSpendingStorage.ts";
 import { toggleEffectiveId } from "@/domain/safeSpendingSelection.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { notifyError, dismissKey } from "@/state/notifications.ts";
-import {
-	fetchScopedQuery,
-	invalidateSafeSpendingSummary,
-	runScopedMutation,
-} from "@/state/scopedState.ts";
+import { fetchScopedQuery, runScopedMutation } from "@/state/scopedState.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 
 // Query caches server-owned safe-spending settings. Settings stay outside
@@ -215,7 +211,6 @@ export function updateSettingsForScope(scope: UserScope = getUserScope()) {
 							: snapshot,
 					);
 				dismissKey("safe-spending-settings");
-				void invalidateSafeSpendingSummary(scope);
 			},
 			rethrow: true,
 			onError: async (error) => {
@@ -245,7 +240,7 @@ export function updateSettingsForScope(scope: UserScope = getUserScope()) {
 						scope === getUserScope() &&
 						cache.getQueryData(key) === optimistic
 					)
-						cache.setQueryData(key, recovered ?? defaultSafeSpendingSettings());
+						cache.setQueryData(key, recovered ?? previous);
 				}
 			},
 		});

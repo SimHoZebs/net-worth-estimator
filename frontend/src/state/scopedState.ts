@@ -141,15 +141,6 @@ export async function fetchScopedQuery<
 	await cache.fetchQuery(options);
 }
 
-/** Invalidate the coherent safe-spending summary after a row or settings save. */
-export async function invalidateSafeSpendingSummary(
-	scope = getUserScope(),
-): Promise<void> {
-	await serverQueryClient().invalidateQueries({
-		queryKey: userResourceKey("safe-spending-summary", scope),
-	});
-}
-
 /**
  * Shared invalidate-then-refetch boilerplate. Each caller keeps its own
  * enabled condition, error policy and required-row rules. Settled results are

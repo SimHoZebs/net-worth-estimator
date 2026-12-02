@@ -87,7 +87,19 @@ export function resolveSafeSpendingSelections({
 
 type SafeSpendingSelections = ReturnType<typeof resolveSafeSpendingSelections>;
 
-type SafeSpendingUpdateSettings = (next: Partial<SafeSpendingSettings>) => void;
+export type SafeSpendingSelectionUpdate = (
+	next: Partial<
+		Pick<
+			SafeSpendingSettings,
+			| "cardAccountIds"
+			| "cashAccountIds"
+			| "incomeScheduleIds"
+			| "billScheduleIds"
+		>
+	>,
+) => void;
+
+type SafeSpendingUpdateSettings = SafeSpendingSelectionUpdate;
 
 /**
  * Toggle rules over one resolved selection set.

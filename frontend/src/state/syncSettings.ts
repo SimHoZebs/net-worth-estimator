@@ -178,9 +178,9 @@ export async function disconnectSyncKey(): Promise<boolean> {
 // and a missing credential returns 503. Failures surface the server message
 // through the toast. success explicitly refreshes links,
 // status, the workspace, and this scope's financial queries before completing.
-// The workspace refresh is explicit because the status refresh lands the new
-// lastSyncAt in the shared cache before the scheduled monitor polls, so the
-// monitor alone would miss the change permanently.
+// The workspace refresh is explicit because the monitor compares the shared
+// status cache against its own fetch: without the explicit refresh the next
+// poll would treat the fresh cache as already applied.
 export async function triggerSyncNow(): Promise<boolean> {
 	const scope = getUserScope();
 	const result = await runMutation<unknown>(

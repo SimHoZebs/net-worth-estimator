@@ -90,8 +90,6 @@ export function SafeSpendingDetail({
 	);
 	const draft = useSafeSpendingDraft({
 		settings,
-		settingsMutating: settingsState.mutating,
-		settingsRevision: settingsState.revision,
 		updateSettings: settingsState.updateSettings,
 		accounts,
 		schedules,
