@@ -189,6 +189,26 @@ func TestAssembleEvaluationRowsUsesSnapshotOutputsDirectly(t *testing.T) {
 	}
 }
 
+func TestStatisticsMatchDatesRequiresExactSet(t *testing.T) {
+	stat := func(accountID, asOfAt string) types.MonteCarloStatistic {
+		return types.MonteCarloStatistic{AccountID: accountID, AsOfAt: asOfAt}
+	}
+	dates := []string{"2026-06-01", "2026-07-01"}
+	if !statisticsMatchDates([]types.MonteCarloStatistic{stat("", "2026-06-01T00:00:00Z"), stat("", "2026-07-01T00:00:00Z")}, dates) {
+		t.Fatal("exact persisted set must match")
+	}
+	if statisticsMatchDates([]types.MonteCarloStatistic{stat("", "2026-06-01T00:00:00Z")}, dates) {
+		t.Fatal("a subset of the projected dates must not match")
+	}
+	if statisticsMatchDates([]types.MonteCarloStatistic{stat("", "2026-06-01T00:00:00Z"), stat("", "2026-07-01T00:00:00Z"), stat("", "2026-08-01T00:00:00Z")}, dates) {
+		t.Fatal("extra persisted dates must not match")
+	}
+	// Coverage stays portfolio-only: per-account rows never decide the set.
+	if !statisticsMatchDates([]types.MonteCarloStatistic{stat("", "2026-06-01T00:00:00Z"), stat("", "2026-07-01T00:00:00Z"), stat("checking", "2026-08-01T00:00:00Z")}, dates) {
+		t.Fatal("per-account rows must not affect the coverage set")
+	}
+}
+
 func TestDeterministicWriteAssemblesRowsEventsAndOutputs(t *testing.T) {
 	state := types.ProjectionState{ID: "default", Revision: 4, ProjectionStart: "2026-06-01"}
 	path := &types.ProjectionPath{Rows: []types.ProjectionRow{
