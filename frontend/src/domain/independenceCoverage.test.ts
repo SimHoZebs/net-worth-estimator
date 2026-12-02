@@ -46,4 +46,11 @@ describe("independence coverage points", () => {
 		]);
 		expect(point).toMatchObject({ coverage: null, income: null });
 	});
+
+	it("rejects a NaN spending denominator", () => {
+		const [point] = independenceCoveragePoints([
+			candidate("2026-02-01", { annualSpending: Number.NaN }),
+		]);
+		expect(point).toMatchObject({ coverage: null, income: null });
+	});
 });

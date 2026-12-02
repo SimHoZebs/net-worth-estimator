@@ -14,8 +14,6 @@ export function parseUnion<T extends string>(
 	value: unknown,
 	options: readonly T[],
 ): T | null {
-	return typeof value === "string" &&
-		(options as readonly string[]).includes(value)
-		? (value as T)
-		: null;
+	if (typeof value !== "string") return null;
+	return options.find((option) => option === value) ?? null;
 }

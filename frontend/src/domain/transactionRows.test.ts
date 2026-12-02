@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { TransactionRow } from "../api/generated/model/transactionRow.ts";
 import {
 	growthPercentOf,
 	literalAmountOf,
@@ -102,6 +103,24 @@ describe("transaction rows", () => {
 		expect(
 			transactionStartDateOf({ ...row, id: "untimed", startDate: "" }),
 		).toBe("");
+	});
+
+	it("treats malformed amount shapes as no literal instead of throwing", () => {
+		expect(literalAmountOf({ config: "200" })).toBeNull();
+		expect(literalAmountOf({ config: { value: Number.NaN } })).toBeNull();
+		expect(literalAmountOf(null)).toBeNull();
+		expect(
+			growthPercentOf({
+				config: {},
+				inputs: "growth",
+			} as unknown as TransactionRow["amount"]),
+		).toBe(0);
+		expect(
+			growthPercentOf({
+				config: {},
+				inputs: { growth: { arguments: "0.03" } },
+			} as unknown as TransactionRow["amount"]),
+		).toBe(0);
 	});
 
 	it("maps narrow rows to display transactions", () => {
@@ -232,6 +251,30 @@ describe("transaction rows", () => {
 			void: false,
 			postedDate: null,
 		});
+	});
+
+	it("degrades malformed row extras to defaults", () => {
+		const display = transactionToDisplay({
+			id: "odd-1",
+			name: "Odd row",
+			sourceAccountId: null,
+			destinations: null,
+			amount: {
+				resolver: "expression",
+				config: { expression: "10" },
+				inputs: {},
+			},
+			startDate: "2026-02-15",
+			endDate: null,
+			enabled: true,
+			syncOwned: false,
+			readOnly: false,
+			claim: "salary",
+			receiptIds: ["r1", 7],
+		} as never);
+		expect(display.claimScheduleId).toBeNull();
+		expect(display.claimOccurrenceDate).toBeNull();
+		expect(display.receiptIds).toEqual(["r1"]);
 	});
 
 	it("keeps settled bank occurrence and posting dates distinct", () => {

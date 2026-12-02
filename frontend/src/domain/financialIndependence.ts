@@ -89,7 +89,7 @@ export function independenceFunding(candidate: IndependenceCandidate) {
 		withdrawals === null ||
 		capacity === null ||
 		spending === null ||
-		spending <= 0 ||
+		!(spending > 0) ||
 		coverage === null
 	)
 		return null;

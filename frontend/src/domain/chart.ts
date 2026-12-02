@@ -24,6 +24,8 @@ export function trailingDailyPoints(
 	const sorted = [...points].sort((left, right) =>
 		left.date < right.date ? -1 : left.date > right.date ? 1 : 0,
 	);
+	const first = sorted[0];
+	if (first === undefined) return [];
 	const start = shiftDate({ date: end, days: -(days - 1) });
 	const result: Projection["points"] = [];
 	// Balances forward-fill alongside totals: each day carries the latest
@@ -33,16 +35,16 @@ export function trailingDailyPoints(
 	// Both the day sequence and sorted are date-ordered: sweep once with a
 	// cursor instead of re-scanning the prefix per day.
 	let cursor = 0;
-	let current = sorted[0]!;
+	let current = first;
 	for (let offset = 0; offset < days; offset++) {
 		const date = shiftDate({ date: start, days: offset });
-		while (
-			cursor + 1 < sorted.length &&
-			sorted[cursor + 1]!.date.slice(0, 10) <= date
-		) {
+		while (cursor + 1 < sorted.length) {
+			const upcoming = sorted[cursor + 1];
+			if (upcoming === undefined || upcoming.date.slice(0, 10) > date) break;
 			cursor++;
 		}
-		if (sorted[cursor]!.date.slice(0, 10) <= date) current = sorted[cursor]!;
+		const head = sorted[cursor];
+		if (head !== undefined && head.date.slice(0, 10) <= date) current = head;
 		for (const [accountId, balance] of Object.entries(current.balances)) {
 			balances[accountId] = balance;
 		}

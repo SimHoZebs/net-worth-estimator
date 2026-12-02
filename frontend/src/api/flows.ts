@@ -109,7 +109,9 @@ function requiredBoolean(
 	return value;
 }
 
-/** Generated nullable arrays mean "no rows"; the UI consumes empty arrays. */
+/** Generated nullable arrays mean "no rows"; the UI consumes empty arrays.
+ * A present entry that is not an object fails the payload instead of
+ * silently dropping a row the diagram would then misrepresent. */
 function rowArray(
 	record: Record<string, unknown>,
 	key: string,
@@ -117,7 +119,10 @@ function rowArray(
 	const value = record[key];
 	if (value === null || value === undefined) return [];
 	if (!Array.isArray(value)) throw invalid(`${key} must be an array`);
-	return value.filter(isRecord);
+	return value.map((entry, index) => {
+		if (!isRecord(entry)) throw invalid(`${key}[${index}] must be an object`);
+		return entry;
+	});
 }
 
 function readNode(value: Record<string, unknown>): FlowNode {
@@ -146,18 +151,13 @@ function readEdge(value: Record<string, unknown>): FlowEdge {
 	if (kind === null) throw invalid("edge.kind is not a flow kind");
 	const movement = parseUnion(value.movement, FLOW_MOVEMENTS);
 	if (movement === null) throw invalid("edge.movement is not a flow movement");
-	const sources = value.sources;
-	if (sources !== null && sources !== undefined && !Array.isArray(sources))
-		throw invalid("edge.sources must be an array");
 	return {
 		from: requiredString(value, "from"),
 		to: requiredString(value, "to"),
 		kind,
 		movement,
 		amount: requiredNumber(value, "amount"),
-		sources: Array.isArray(sources)
-			? sources.filter(isRecord).map(readSource)
-			: [],
+		sources: rowArray(value, "sources").map(readSource),
 	};
 }
 
@@ -207,7 +207,11 @@ function readReconciliation(value: unknown): FlowReconciliation {
 function stringList(value: unknown, key: string): string[] {
 	if (value === null || value === undefined) return [];
 	if (!Array.isArray(value)) throw invalid(`${key} must be an array`);
-	return value.filter((item): item is string => typeof item === "string");
+	return value.map((item, index) => {
+		if (typeof item !== "string")
+			throw invalid(`${key}[${index}] must be a string`);
+		return item;
+	});
 }
 
 function readCoverage(value: unknown): FlowCoverage {
@@ -223,8 +227,9 @@ function readCoverage(value: unknown): FlowCoverage {
 
 /**
  * Guard over the generated `FlowGraph` payload. Every required key is read
- * and checked: a null array becomes an empty list, while a null scalar or an
- * unknown kind/movement fails the payload instead of reaching the diagram.
+ * and checked: a null array becomes an empty list, while a null scalar, an
+ * unknown kind/movement, a non-object row entry, or a non-string id fails
+ * the payload instead of reaching the diagram.
  */
 export function isFlowGraph(value: unknown): value is FlowGraph {
 	if (!isRecord(value)) return false;

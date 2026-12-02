@@ -153,6 +153,39 @@ describe("isFlowGraph", () => {
 		expect(isFlowGraph(null)).toBe(false);
 		expect(isFlowGraph("graph")).toBe(false);
 	});
+
+	it("rejects non-object row entries instead of dropping them", () => {
+		const payload = graph();
+		expect(
+			isFlowGraph({ ...payload, nodes: [{ ...payload.nodes[0]! }, 42] }),
+		).toBe(false);
+		expect(() =>
+			readFlowGraph({ ...payload, nodes: [{ ...payload.nodes[0]! }, 42] }),
+		).toThrow("nodes[1] must be an object");
+	});
+
+	it("rejects non-object edge sources instead of dropping them", () => {
+		const payload = graph();
+		const edges = [
+			{ ...payload.edges[0]!, sources: [...payload.edges[0]!.sources, "tx"] },
+		];
+		expect(isFlowGraph({ ...payload, edges })).toBe(false);
+		expect(() => readFlowGraph({ ...payload, edges })).toThrow(
+			"sources[1] must be an object",
+		);
+	});
+
+	it("rejects non-string coverage ids instead of dropping them", () => {
+		const payload = graph();
+		const coverage = {
+			observedAccounts: ["checking", 7],
+			unobservedAccounts: [],
+		};
+		expect(isFlowGraph({ ...payload, coverage })).toBe(false);
+		expect(() => readFlowGraph({ ...payload, coverage })).toThrow(
+			"observedAccounts[1] must be a string",
+		);
+	});
 });
 
 describe("flow node helpers", () => {

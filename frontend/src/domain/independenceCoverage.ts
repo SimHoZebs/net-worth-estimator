@@ -21,17 +21,22 @@ export function independenceCoveragePoints(
 	>,
 ): IndependenceCoveragePoint[] {
 	return candidates.map((row) => {
-		const valid =
-			row.coverage !== null &&
-			row.annualIncome !== null &&
-			row.annualSpending !== null &&
-			row.annualSpending > 0;
+		const { coverage, annualIncome, annualSpending } = row;
+		if (
+			coverage === null ||
+			annualIncome === null ||
+			annualSpending === null ||
+			!(annualSpending > 0)
+		)
+			return {
+				time: utcDate(row.date).getTime(),
+				coverage: null,
+				income: null,
+			};
 		return {
 			time: utcDate(row.date).getTime(),
-			coverage: valid ? Math.max(0, row.coverage!) : null,
-			income: valid
-				? Math.max(0, row.annualIncome! / row.annualSpending!)
-				: null,
+			coverage: Math.max(0, coverage),
+			income: Math.max(0, annualIncome / annualSpending),
 		};
 	});
 }

@@ -151,6 +151,10 @@ function sortedWeekdays(value: unknown): number[] {
 /**
  * Human sentence for a recurrence anchored on a start date, e.g.
  * "Every day", "Every 2 weeks on Tue, Thu", "Monthly on the third Tuesday".
+ * Display-only fallback: an out-of-range interval renders as 1 and an empty
+ * weekday set renders as the start weekday. The parse boundary
+ * (recurrenceFromScheduleLike) rejects both outright, so this never invents
+ * a cadence for stored rows.
  */
 export function recurrenceSentence(
 	recurrence: Recurrence,
@@ -165,10 +169,11 @@ export function recurrenceSentence(
 		case "week": {
 			const days = sortedWeekdays(recurrence.weekdays);
 			if (days.length === 0) days.push(startWeekday);
+			const first = days[0];
 			const dayPart =
-				days.length === 1
-					? WEEKDAY_FULL_NAMES[days[0] as number]
-					: days.map((day) => WEEKDAY_SHORT_NAMES[day as number]).join(", ");
+				days.length === 1 && first !== undefined
+					? WEEKDAY_FULL_NAMES[first]
+					: days.map((day) => WEEKDAY_SHORT_NAMES[day]).join(", ");
 			const unitPart = interval === 1 ? "week" : `${interval} weeks`;
 			return `Every ${unitPart} on ${dayPart}`;
 		}
@@ -222,7 +227,9 @@ export function validateRecurrence(
 	return null;
 }
 
-/** Equality for recurrence payloads: sorted weekdays, default monthly mode. */
+/** Equality for recurrence payloads: sorted weekdays, and an absent monthly
+ * mode counts as calendar-date anchoring. The parse boundary keeps the
+ * field optional, so this documents the "byDate" default in one place. */
 export function recurrenceEqual(left: Recurrence, right: Recurrence): boolean {
 	if (left.unit !== right.unit || left.interval !== right.interval)
 		return false;
@@ -274,27 +281,26 @@ export function recurrenceFromScheduleLike(
 	const unit = parseUnion(value.unit, RECURRENCE_UNITS);
 	const interval = validInterval(value.interval);
 	if (unit === null || interval === null) return null;
-	if (
-		value.weekdays !== undefined &&
-		value.weekdays !== null &&
-		!validWeekdays(value.weekdays)
-	)
-		return null;
-	if (
-		value.monthlyMode !== undefined &&
-		value.monthlyMode !== "byDate" &&
-		value.monthlyMode !== "byNthWeekday"
-	)
-		return null;
+	let weekdays: number[] | null | undefined;
+	if (value.weekdays !== undefined) {
+		if (value.weekdays === null) weekdays = null;
+		else if (validWeekdays(value.weekdays)) weekdays = value.weekdays;
+		else return null;
+	}
+	let monthlyMode: MonthlyMode | undefined;
+	if (value.monthlyMode !== undefined) {
+		const mode = parseUnion(value.monthlyMode, [
+			"byDate",
+			"byNthWeekday",
+		] as const);
+		if (mode === null) return null;
+		monthlyMode = mode;
+	}
 	const recurrence: Recurrence = {
 		unit,
 		interval,
-		...(value.weekdays === undefined
-			? {}
-			: { weekdays: value.weekdays as number[] | null }),
-		...(value.monthlyMode === undefined
-			? {}
-			: { monthlyMode: value.monthlyMode }),
+		...(weekdays === undefined ? {} : { weekdays }),
+		...(monthlyMode === undefined ? {} : { monthlyMode }),
 	};
 	return validateRecurrence(recurrence, schedule.startDate) === null
 		? recurrence
