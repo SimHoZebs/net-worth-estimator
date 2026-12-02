@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Canned backend smoke: healthz -> financial-model summaries -> POST sync/simplefin.
+# Canned backend smoke: healthz -> financial-model summaries -> sync probe -> credential.
 # Usage: [BASE_URL=http://localhost:8787] smoke-backend.sh [--help]
-# Fails on any non-200. NOTE: POST /v1/sync/simplefin returns 503 when the
-# backend has no SimpleFIN sync configured, so a fully green run needs one.
+# Fails on any unexpected status; an unconfigured SimpleFIN sync (HTTP 503 on
+# the sync probe) is an expected pass and says so explicitly. NOTE:
+# POST /v1/sync/simplefin returns 503 when the backend has no SimpleFIN sync
+# configured.
 set -euo pipefail
 
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
 	echo "Usage: [BASE_URL=http://localhost:8787] smoke-backend.sh"
-	echo "Canned smoke against a running backend; fails on any non-200."
+	echo "Canned smoke against a running backend; fails on any unexpected status."
+	echo "An unconfigured SimpleFIN sync (HTTP 503 on the sync probe) is an expected pass."
 	exit 0
 fi
 
@@ -39,14 +42,29 @@ request() {
 }
 
 request GET "/healthz"
-jq -r '"healthz body: \(.)"' "$tmp"
+echo "healthz body: $(cat "$tmp")"
 
 request GET "/v1/financial-model"
 jq -r '"model: \(.model.accounts | length) accounts, \(.model.transactions | length) transactions, \(.model.checkpoints | length) checkpoints, \(.issues | length) issues"' "$tmp"
 
 # SimpleFIN sync stays unconfigured until a key is connected through
-# POST /v1/sync/simplefin/credential (setup token or access URL). That is a
-# pass when unconfigured; a green run with sync needs a connected key.
-echo "skip POST /v1/sync/simplefin (connect a key through POST /v1/sync/simplefin/credential first)"
+# POST /v1/sync/simplefin/credential (setup token or access URL). Probing the
+# trigger while unconfigured returns 503: that is the expected pass below,
+# not a failure. Connect a key for a run that actually syncs.
+probe_sync() {
+	local code
+	code="$(curl -sS --cookie "$COOKIE_FILE" -H "Waypoint-Resource: $RESOURCE_ID" \
+		-H "Origin: $PUBLIC_ORIGIN" -o "$tmp" -w '%{http_code}' -X POST "$base/v1/sync/simplefin")"
+	if [ "$code" = "200" ]; then
+		echo "ok POST /v1/sync/simplefin -> HTTP 200"
+	elif [ "$code" = "503" ]; then
+		echo "ok POST /v1/sync/simplefin -> HTTP 503 (expected: sync unconfigured; connect a key through POST /v1/sync/simplefin/credential to enable sync)"
+	else
+		echo "FAIL POST /v1/sync/simplefin -> HTTP $code" >&2
+		cat "$tmp" >&2
+		exit 1
+	fi
+}
+probe_sync
 request GET "/v1/sync/simplefin/credential"
 jq -r '"credential: \(.)"' "$tmp"
