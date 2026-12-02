@@ -40,19 +40,20 @@ describe("safe spending cycle budget", () => {
 	it("labels the funding paycheck from the cycle field, not the next income", () => {
 		const html = render();
 		expect(html).toContain(
-			'<time dateTime="2026-11-27">Nov 27</time> paycheck',
+			'<time dateTime="2026-11-27">Nov 27</time> cycle funding paycheck',
 		);
-		expect(html).not.toContain("Nov 30 paycheck");
+		expect(html.match(/cycle funding paycheck/g)).toHaveLength(1);
+		expect(html).not.toContain("Nov 30 cycle funding paycheck");
 		expect(html).toContain("Resets in 3 days");
 		expect(html).toContain('<time dateTime="2026-11-20">Nov 20</time>');
-		expect(html).toContain("Bills and payments by");
+		expect(html).toContain("Bills by");
 		expect(html).toContain('by <time dateTime="2026-12-30">Dec 30</time>');
-		expect(html).not.toContain("Nov 30 paycheck · Dec 30");
+		expect(html).not.toContain("Nov 30 cycle funding paycheck · Dec 30");
 	});
 
 	it("shows no funding date when the active cycle has none", () => {
 		const html = render(500, { cycleFundingPayday: null });
-		expect(html).not.toContain("paycheck");
+		expect(html).not.toContain("cycle funding paycheck");
 		expect(html).toContain('data-testid="with-cash-cushion">$896.44');
 	});
 

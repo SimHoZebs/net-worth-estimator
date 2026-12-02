@@ -112,6 +112,40 @@ posted card payment covers. The **remaining statement balance** is the billed
 amount less payments applied to it. A statement is **paid in full** when that
 amount reaches zero. A suggestion alone does not apply the payment.
 
+## I. Safe spending
+
+The Safe Spending card answers one question per total. Use one name per
+concept in copy and documentation. The summary fields in parentheses are the
+calculation authority; the quoted labels are the exact interface strings.
+
+- A **cash cushion** is observed cash above what is owed, floored at zero.
+  Displayed as "Cash cushion". It is the only way observed cash joins the
+  budget.
+- A **budget with cash cushion** is the cycle budget funded by the cycle
+  funding paycheck plus the cash cushion (`fundingRoom`). Displayed as
+  "With cash cushion". It equals the income-funded budget plus the cash
+  cushion and is never less than the income-funded budget.
+- An **income-funded budget** is the cycle budget funded by the cycle funding
+  paycheck alone (`incomeFunded`). Displayed as "Without cash cushion".
+- A **cash account** is a selected non-debt account whose balance evidence
+  counts as spendable cash. Displayed as "Cash accounts".
+- A **bill** is a scheduled payment the card tracks. Displayed as "Bills".
+- **Short by** is the dated cash guard (`forecastCashRoom`): the lowest
+  projected cash before a scheduled payment. Displayed as "Short by".
+- **Next cycle spending** is what the following paycheck supports
+  (`nextCycleDiscretionary`). Displayed as "Next cycle spending".
+- **Cash carried forward** is the budget with cash cushion carried into the
+  next cycle if nothing is spent this cycle. Displayed as
+  "Cash carried forward".
+- **Paid** is non-card cash bills already paid through the card payoff day
+  (`paidByPayday`). Displayed as "Paid". **Still to pay** is the remainder
+  (`unpaidByPayday`). Displayed as "Still to pay".
+- A **cycle funding paycheck** is the actual scheduled paycheck funding the
+  active spending cycle (`cycleFundingPayday`). Displayed as
+  "cycle funding paycheck".
+- A **card payoff day** is the configured day of month whose close the card
+  payoff covers. Displayed as "card payoff day".
+
 ## Verbs
 
 | Action                   | Use                                   |

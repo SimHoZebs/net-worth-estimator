@@ -39,7 +39,7 @@ export function SafeSpendingBudget({
 	const nextEnd = budgetDate(nextCycleEnd);
 	const fundingPaycheck = budgetDate(cycleFundingPayday);
 	const missingIncome =
-		cycleFundingPayday == null ? "No funding paycheck" : undefined;
+		cycleFundingPayday == null ? "No cycle funding paycheck" : undefined;
 	const composition =
 		nextCycleIncome != null &&
 		nextCycleCarryover != null &&
@@ -63,7 +63,7 @@ export function SafeSpendingBudget({
 							<time dateTime={cycleFundingPayday ?? undefined}>
 								{fundingPaycheck}
 							</time>{" "}
-							paycheck
+							{labels.cycleFundingPaycheck}
 						</p>
 					)}
 				</div>
@@ -138,11 +138,11 @@ export function SafeSpendingBudget({
 			</section>
 			<SafeSpendingPayday summary={summary} />
 			<section
-				aria-label="Next cycle spending"
+				aria-label={labels.nextCycleSpending}
 				className="grid gap-2 border-t border-border pt-3"
 			>
 				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-					<h3 className="m-0 text-sm font-semibold">Next cycle spending</h3>
+					<h3 className="m-0 text-sm font-semibold">{labels.nextCycleSpending}</h3>
 					{(reset || nextEnd) && (
 						<p className="m-0 text-xs text-muted-foreground">
 							{reset && (
@@ -167,8 +167,8 @@ export function SafeSpendingBudget({
 				</p>
 				{forecastCashRoom != null && forecastCashRoom < 0 && (
 					<p className="m-0 text-xs font-medium text-danger-text">
-						Short by {amountText(-forecastCashRoom, labels.unavailable)} before
-						a scheduled payment
+						{labels.shortBy} {amountText(-forecastCashRoom, labels.unavailable)}{" "}
+						before a scheduled payment
 					</p>
 				)}
 				{composition ? (
@@ -176,7 +176,7 @@ export function SafeSpendingBudget({
 						caption="Funding composition"
 						captionClassName="sr-only"
 						formatAmount={exactMoney}
-						ariaLabel={`Next cycle funding: From income ${exactMoney(composition.income)}. Cash carried forward ${exactMoney(composition.carryover)}.`}
+						ariaLabel={`Next cycle funding: From income ${exactMoney(composition.income)}. ${labels.cashCarriedForward} ${exactMoney(composition.carryover)}.`}
 						segments={[
 							{
 								label: "From income",
@@ -186,7 +186,7 @@ export function SafeSpendingBudget({
 								testId: "next-cycle-income",
 							},
 							{
-								label: "Cash carried forward",
+								label: labels.cashCarriedForward,
 								amount: composition.carryover,
 								tone: "plum",
 								pattern: "solid",
@@ -203,7 +203,7 @@ export function SafeSpendingBudget({
 							describeShortfall={(amount) => `Over by ${amount}`}
 						/>
 						<BudgetMetric
-							label="Cash carried forward"
+							label={labels.cashCarriedForward}
 							value={nextCycleCarryover}
 							testId="next-cycle-carryover"
 							describeShortfall={(amount) => `Over by ${amount}`}

@@ -96,7 +96,7 @@ test("safe spending separates immediate room, progress, and next-cycle funding",
 	await expect(
 		card.getByRole("heading", { name: "Cycle budget" }),
 	).toBeVisible();
-	await expect(card.getByText("Nov 27 paycheck")).toBeVisible();
+	await expect(card.getByText("Nov 27 cycle funding paycheck")).toBeVisible();
 	await expect(card.getByTestId("with-cash-cushion")).toHaveText("$896.44");
 	await expect(card.getByText("Resets in 3 days")).toBeVisible();
 	await expect(card.getByTestId("cycle-budget-graph")).toBeVisible();
@@ -139,11 +139,11 @@ test("safe spending separates immediate room, progress, and next-cycle funding",
 		0,
 	);
 	await expect(
-		card.getByRole("heading", { name: "Bills and payments by Nov 30" }),
+		card.getByRole("heading", { name: "Bills by Nov 30" }),
 	).toBeVisible();
 	await expect(
 		card.getByRole("img", {
-			name: "Payment progress: Already paid $175.00. Still to pay $4,054.65.",
+			name: "Payment progress: Paid $175.00. Still to pay $4,054.65.",
 		}),
 	).toBeVisible();
 	await expect(card.getByTestId("unpaid-by-payday")).toHaveText(
@@ -208,14 +208,14 @@ test("an unknown cycle funding payday stays undated without hiding payment or in
 	await overrideSummary(page, { cycleFundingPayday: null });
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });
-	await expect(card.getByText(/Nov 27 paycheck|Nov 28 paycheck/)).toHaveCount(
-		0,
-	);
+	await expect(
+		card.getByText(/Nov 27 cycle funding paycheck|Nov 28 cycle funding paycheck/),
+	).toHaveCount(0);
 	await expect(
 		card.getByRole("img", { name: /^Payment progress: / }),
 	).toBeVisible();
 	await expect(
-		card.getByRole("heading", { name: "Bills and payments by Nov 30" }),
+		card.getByRole("heading", { name: "Bills by Nov 30" }),
 	).toBeVisible();
 	await card.getByRole("button", { name: "0 transactions this cycle" }).click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });

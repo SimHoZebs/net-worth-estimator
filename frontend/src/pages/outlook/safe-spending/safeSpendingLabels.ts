@@ -8,6 +8,14 @@ export const SAFE_SPENDING_LABELS = {
 	afterSavingsGoal: "After savings goal",
 	savingsGoalSetAside: "Monthly savings goal (set aside)",
 	cashCushion: "Cash cushion",
+	bills: "Bills",
+	paid: "Paid",
+	stillToPay: "Still to pay",
+	nextCycleSpending: "Next cycle spending",
+	cashCarriedForward: "Cash carried forward",
+	shortBy: "Short by",
+	cycleFundingPaycheck: "cycle funding paycheck",
+	cardPayoffDay: "card payoff day",
 	unavailable: "Unavailable",
 } as const;
 

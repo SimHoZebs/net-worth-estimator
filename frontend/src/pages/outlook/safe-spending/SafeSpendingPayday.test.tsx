@@ -45,10 +45,10 @@ describe("safe spending payday section", () => {
 		const html = render();
 		expect(html).toContain('role="img"');
 		expect(html).toContain(
-			'aria-label="Payment progress: Already paid $100.00. Still to pay $50.00."',
+			'aria-label="Payment progress: Paid $100.00. Still to pay $50.00."',
 		);
 		expect(html).toContain('data-testid="paid-by-payday"');
-		expect(html).toContain("Already paid · $100.00");
+		expect(html).toContain("Paid · $100.00");
 		expect(html).toContain("Still to pay · $50.00");
 		expect(html).toContain('data-tone="sage" data-pattern="solid"');
 		expect(html).toContain('data-tone="tan" data-pattern="dots"');
