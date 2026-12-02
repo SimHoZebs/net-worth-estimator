@@ -132,6 +132,7 @@ import {
 	buildInsightSuggestions,
 	TransactionInsightsPanel,
 	TransactionInsightsTrigger,
+	voidMergeConflict,
 } from "./TransactionInsights.tsx";
 import { useAnalysisFindings } from "../../state/analyses.ts";
 import {
@@ -724,6 +725,12 @@ export function TransactionDetail({
 			(row) => row.transactionId === candidateId,
 		);
 		if (!candidate) return false;
+		if (voidMergeConflict(savedTransaction, candidate)) {
+			setDeleteError(
+				"This hold and the posted charge record different occurrences. Release one claim before merging.",
+			);
+			return false;
+		}
 		const claimScheduleId = savedTransaction.claimScheduleId;
 		const claimOccurrenceDate = savedTransaction.claimOccurrenceDate;
 		setDeleting(true);

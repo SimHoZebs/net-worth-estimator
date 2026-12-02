@@ -78,6 +78,29 @@ function isPendingBnpl(finding: AnalysisFinding): boolean {
 }
 
 /**
+ * A merge that would silently drop a competing claim. When the hold and the
+ * chosen posted charge claim different occurrences, merging must wait until
+ * the owner releases one claim first. A shared occurrence or an unclaimed
+ * posted charge keeps the current move path.
+ */
+export function voidMergeConflict(
+	voidRow: Pick<Transaction, "claimScheduleId" | "claimOccurrenceDate">,
+	candidate:
+		| Pick<SettleCandidateRow, "claimScheduleId" | "claimOccurrenceDate">
+		| null
+		| undefined,
+): boolean {
+	return Boolean(
+		voidRow.claimScheduleId &&
+			voidRow.claimOccurrenceDate &&
+			candidate?.claimScheduleId &&
+			candidate?.claimOccurrenceDate &&
+			(candidate.claimScheduleId !== voidRow.claimScheduleId ||
+				candidate.claimOccurrenceDate !== voidRow.claimOccurrenceDate),
+	);
+}
+
+/**
  * A confirmed plan still missing its length stays in the queue: the
  * detail step collects it. Findings with a duration are facts and leave.
  */
@@ -483,6 +506,8 @@ export function TransactionInsightsPanel({
 		shown.voidRow.claimOccurrenceDate &&
 		!selectedVoid?.claimScheduleId,
 	);
+	const voidConflict =
+		shown.kind === "void" && voidMergeConflict(shown.voidRow, selectedVoid);
 
 	const answer = (action: "confirm" | "reject") => {
 		if (busy || readOnly || isVoid) return;
@@ -620,7 +645,14 @@ export function TransactionInsightsPanel({
 							{dateLabel(shown.voidRow.claimOccurrenceDate ?? "", true)}.
 						</p>
 					)}
+					{voidConflict && (
+						<p className="m-0 text-xs leading-relaxed text-muted-foreground">
+							This hold and the posted charge record different occurrences.
+							Release one claim before merging so no claim is lost.
+						</p>
+					)}
 					{!movesVoidClaim &&
+						!voidConflict &&
 						shown.voidRow.claimScheduleId &&
 						selectedVoid?.claimScheduleId && (
 							<p className="m-0 text-xs leading-relaxed text-muted-foreground">
@@ -775,7 +807,7 @@ export function TransactionInsightsPanel({
 							type="button"
 							variant="default"
 							size="sm"
-							disabled={busy || readOnly || !selectedVoid}
+							disabled={busy || readOnly || !selectedVoid || voidConflict}
 							onClick={() => void mergeVoid()}
 						>
 							{voidSaving ? "Merging…" : "Merge and remove hold"}
