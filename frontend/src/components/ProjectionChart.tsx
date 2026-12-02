@@ -103,6 +103,7 @@ export function ProjectionChart({
 		base: projection,
 		pending,
 		loading,
+		stale,
 		baseError,
 		retryProjection,
 		status,
@@ -185,6 +186,8 @@ export function ProjectionChart({
 						? `Net worth over the trailing ${days} days`
 						: `Net worth by account over the trailing ${days} days`
 				}
+				// Previous projection shown while a new one calculates.
+				aria-busy={stale}
 				className="print:break-inside-avoid"
 			>
 				{projection && (

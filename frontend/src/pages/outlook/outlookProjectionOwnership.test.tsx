@@ -8,7 +8,10 @@ import {
 } from "@/mocks/financialIndependence.ts";
 import { evaluationFixture, projectionFixture } from "@/mocks/projection.ts";
 import type { Account, Evaluation, Transaction } from "@/domain/model.ts";
-import type { Projection, FinancialIndependenceRanges } from "@/domain/result.ts";
+import type {
+	Projection,
+	FinancialIndependenceRanges,
+} from "@/domain/result.ts";
 import {
 	DEFAULT_PROJECTION_YEARS,
 	type UseRemoteProjectionOptions,
@@ -380,10 +383,9 @@ describe("Outlook projection ownership", () => {
 		expect(state.pinToggles).toEqual([pinned.id]);
 	});
 
-	it("preserves placeholders, loading and retry from the single result", () => {
+	it("keeps the previous result visible and marked stale while the key changes", () => {
 		state.remote = remoteResult({
-			base: projectionFixture(),
-			status: "pending",
+			status: "success",
 			isPlaceholderData: true,
 			loading: true,
 		});
@@ -393,8 +395,8 @@ describe("Outlook projection ownership", () => {
 		expect(
 			screen.getByRole("region", { name: /Net worth over the trailing/ }),
 		).toBeTruthy();
-		expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
-		expect(screen.queryByText(pinned.name)).toBeNull();
+		expect(screen.getByText(pinned.name)).toBeTruthy();
+		expect(document.querySelector('section[aria-busy="true"]')).toBeTruthy();
 
 		state.remote = remoteResult({
 			base: new Error("Forester unreachable"),
@@ -403,7 +405,9 @@ describe("Outlook projection ownership", () => {
 		});
 		view.rerender(<Outlook />);
 
-		expect(screen.getByText(/Could not calculate recent net worth/)).toBeTruthy();
+		expect(
+			screen.getByText(/Could not calculate recent net worth/),
+		).toBeTruthy();
 		screen.getByRole("button", { name: "Retry" }).click();
 		expect(state.retries).toBe(1);
 	});

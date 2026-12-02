@@ -4,7 +4,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { projectDeterministic } from "../api/generated/endpoints.ts";
 import {
 	type DeterministicProjectionRequest,
@@ -29,7 +29,10 @@ import { financialIndependenceRange } from "../api/financialIndependence.ts";
 import { UserScopeError } from "../api/scopedRequest.ts";
 import { getUserScope } from "../auth/resourceScope.ts";
 import { isoDateFromEpochSeconds, todayIso } from "../domain/format.ts";
-import type { Projection, FinancialIndependenceRanges } from "../domain/result.ts";
+import type {
+	Projection,
+	FinancialIndependenceRanges,
+} from "../domain/result.ts";
 import { horizonDate } from "../domain/result.ts";
 import {
 	deterministicQueryKey,
@@ -86,14 +89,23 @@ export interface UseRemoteProjectionOptions {
 const MISSING_MODEL_MESSAGE =
 	"No server financial model is available for projection. Load or replace a model before calculating.";
 
-/** Keep chart history while hiding stale evaluation output during a key change. */
-function placeholderProjection(previous: Projection): Projection {
-	return {
-		...previous,
-		evaluations: [],
-		otherEvaluations: [],
-		plannedPurchases: null,
-	};
+/** Reuse the previous settled result as the stale view while the key
+ * changes. A settled result without a projection is not a view, so the
+ * fresh mapping renders instead. */
+function staleView(
+	previous: {
+		projection: Projection | null;
+		error: string | null;
+	} | null,
+	fresh: {
+		projection: Projection | null;
+		error: string | null;
+	},
+): {
+	projection: Projection | null;
+	error: string | null;
+} {
+	return previous?.projection ? previous : fresh;
 }
 
 async function fetchDeterministicResult(
@@ -514,13 +526,58 @@ function useProjectionSource(enabled: boolean): {
 	};
 }
 
-interface StreamSnapshot {
-	range: FinancialIndependenceRanges | null;
-	progress: number;
-	complete: boolean;
+/** Range progress lives outside the query cache: streams publish here so a
+ * partial snapshot never becomes a cached result. Entries are keyed by the
+ * stable query-key string. The last unsubscriber drops its entry, so a
+ * cancelled stream's partial progress never leaks into the next run. */
+const rangeProgressValues = new Map<string, number>();
+const rangeProgressListeners = new Map<string, Set<() => void>>();
+
+function rangeProgressKeyString(queryKey: readonly unknown[]): string {
+	return JSON.stringify(queryKey);
 }
 
-/** The query owns the stream and every published snapshot, not its first observer. */
+function publishRangeProgress(
+	queryKey: readonly unknown[],
+	progress: number,
+): void {
+	const key = rangeProgressKeyString(queryKey);
+	rangeProgressValues.set(key, progress);
+	rangeProgressListeners.get(key)?.forEach((notify) => notify());
+}
+
+function subscribeRangeProgress(key: string, notify: () => void): () => void {
+	let listeners = rangeProgressListeners.get(key);
+	if (!listeners) {
+		listeners = new Set();
+		rangeProgressListeners.set(key, listeners);
+	}
+	listeners.add(notify);
+	return () => {
+		listeners.delete(notify);
+		if (listeners.size === 0) {
+			rangeProgressListeners.delete(key);
+			rangeProgressValues.delete(key);
+		}
+	};
+}
+
+/** Stream progress for one range query key, outside the query cache.
+ * Completed ranges read as 1 from the cached result; in-flight progress
+ * comes from the subscription so partial snapshots never enter the cache. */
+export function useRangeProgress(queryKey: readonly unknown[]): number {
+	const key = useMemo(() => rangeProgressKeyString(queryKey), [queryKey]);
+	const subscribe = useMemo(
+		() => (notify: () => void) => subscribeRangeProgress(key, notify),
+		[key],
+	);
+	return useSyncExternalStore(
+		subscribe,
+		() => rangeProgressValues.get(key) ?? 0,
+	);
+}
+
+/** The query owns the stream; every observer shares one final result. */
 function stochasticProjectionOptions({
 	queryKey,
 	request,
@@ -528,35 +585,30 @@ function stochasticProjectionOptions({
 }: {
 	queryKey: readonly unknown[];
 	request: StochasticProjectionRequest | null;
-	mapResult: (result: StochasticProjectionResult) => FinancialIndependenceRanges;
+	mapResult: (
+		result: StochasticProjectionResult,
+	) => FinancialIndependenceRanges;
 }) {
-	return queryOptions<StreamSnapshot>({
+	return queryOptions<FinancialIndependenceRanges>({
 		queryKey,
 		enabled: request !== null,
 		retry: false,
-		// A partial snapshot is never a reusable completed calculation.
-		staleTime: (query) => (query.state.data?.complete ? Infinity : 0),
-		queryFn: async ({ signal, client }): Promise<StreamSnapshot> => {
+		// Ranges are pure functions of their key: reusable forever.
+		staleTime: Infinity,
+		queryFn: async ({
+			signal,
+			client,
+		}): Promise<FinancialIndependenceRanges> => {
 			if (!request) throw new Error("No range calculation was requested.");
 			const scope = getUserScope();
-			let snapshot: StreamSnapshot = {
-				range: null,
-				progress: 0,
-				complete: false,
-			};
+			publishRangeProgress(queryKey, 0);
 			const assertCurrent = () => {
 				signal.throwIfAborted();
 				if (getUserScope() !== scope) throw new UserScopeError();
 			};
-			const publish = (update: Partial<StreamSnapshot>) => {
-				assertCurrent();
-				snapshot = { ...snapshot, ...update };
-				client.setQueryData(queryKey, snapshot);
-			};
-			const progress = (fraction: number) =>
-				Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 0;
+			const fraction = (value: number) =>
+				Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 			try {
-				publish(snapshot);
 				const response = await requestStochasticProjection(request, {
 					signal,
 				});
@@ -567,15 +619,15 @@ function stochasticProjectionOptions({
 					response,
 					{
 						onProgress: (data) =>
-							publish({ progress: progress(data.progress.fraction) }),
+							publishRangeProgress(queryKey, fraction(data.progress.fraction)),
+						// Partials only move the progress bar. The query
+						// resolves with the final range alone, so a cancelled
+						// stream leaves no partial result in the cache.
 						onPartial: (data) =>
-							publish({
-								progress: progress(data.progress.fraction),
-								range: mapResult(data.partial),
-							}),
+							publishRangeProgress(queryKey, fraction(data.progress.fraction)),
 						onResult: (data) => {
 							finalRange = mapResult(data.result);
-							publish({ range: finalRange, progress: 1 });
+							publishRangeProgress(queryKey, 1);
 						},
 						onError: (data) => {
 							streamError = data.error;
@@ -591,7 +643,7 @@ function stochasticProjectionOptions({
 							"The range stream ended before returning a result. Retry the calculation.",
 					);
 				dismissKey("projection-range");
-				return { range: finalRange, progress: 1, complete: true };
+				return finalRange;
 			} catch (cause) {
 				// Retired sessions and query cancellation never create retry notices.
 				assertCurrent();
@@ -727,22 +779,13 @@ export function useRemoteProjection({
 	const missingModel =
 		enabled && !hasModel && !sourcePending && rowSource.error === null;
 	const missingError = useMemo(() => new Error(MISSING_MODEL_MESSAGE), []);
-	const lastProjectionRef = useRef<Projection | null>(null);
+	// With keepPreviousData the previous result stays visible while the key
+	// changes. It is the previous model's result, rendered explicitly stale,
+	// never a stripped placeholder.
 	const mapped = useMemo((): {
 		projection: Projection | null;
 		error: string | null;
 	} => {
-		if (
-			deterministic.isPlaceholderData &&
-			// oxlint-disable-next-line react/refs
-			lastProjectionRef.current
-		)
-			return {
-				projection:
-					// oxlint-disable-next-line react/refs
-					placeholderProjection(lastProjectionRef.current),
-				error: null,
-			};
 		const raw = deterministic.data ?? null;
 		if (!raw || !activeSource) return { projection: null, error: null };
 		const horizonYears = projectionRequest(activeSource, years).settings
@@ -761,25 +804,28 @@ export function useRemoteProjection({
 						: "The projection could not be mapped for display.",
 			};
 		}
-	}, [
-		activeSource,
-		deterministic.data,
-		deterministic.isPlaceholderData,
-		years,
-	]);
+	}, [activeSource, deterministic.data, years]);
+	// The last settled mapping is the stale view while the key changes. A
+	// fresh mapping of previous rows under a new evaluation scope is not
+	// the previous projection, so it never renders as one.
+	const lastSettledRef = useRef(mapped);
 	useEffect(() => {
-		// oxlint-disable-next-line react/refs
-		if (!deterministic.isPlaceholderData && mapped.projection)
+		if (!deterministic.isPlaceholderData)
 			// oxlint-disable-next-line react/refs
-			lastProjectionRef.current = mapped.projection;
+			lastSettledRef.current = mapped;
+	}, [deterministic.isPlaceholderData, mapped]);
+	const visible = useMemo(() => {
+		if (!deterministic.isPlaceholderData) return mapped;
+		// oxlint-disable-next-line react/refs
+		return staleView(lastSettledRef.current, mapped);
 	}, [deterministic.isPlaceholderData, mapped]);
 	const sourceError = rowSource.error;
 	const base: Projection | Error | null = missingModel
 		? missingError
 		: sourceError
 			? new Error(sourceError)
-			: (mapped.projection ?? null);
-	const mappingErrorMessage = mapped.error;
+			: (visible.projection ?? null);
+	const mappingErrorMessage = visible.error;
 	const baseError =
 		missingModel || sourceError
 			? missingModel
@@ -818,6 +864,8 @@ export function useRemoteProjection({
 		serverQueryClient(),
 	);
 
+	const rangeProgress = useRangeProgress(rangeQueryKey);
+
 	return {
 		base,
 		status: !enabled
@@ -831,8 +879,8 @@ export function useRemoteProjection({
 					? ("pending" as const)
 					: ("success" as const),
 		isPlaceholderData: deterministic.isPlaceholderData,
-		range: rangeQuery.data?.range ?? null,
-		progress: rangeQuery.data?.progress ?? 0,
+		range: rangeQuery.data ?? null,
+		progress: rangeQuery.data ? 1 : rangeProgress,
 		rangeError: rangeQuery.error?.message ?? null,
 		baseError,
 		retryRange: () => {

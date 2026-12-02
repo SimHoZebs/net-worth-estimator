@@ -26,7 +26,9 @@ export function PinnedEvaluations({
 	const headingId = useId();
 	// The Outlook owner reads the projection and pins once for both sections
 	// and passes the results here; this card only renders and toggles them.
-	const { base: projection, range, pending } = outlookProjection;
+	// A key change keeps the previous cards visible, marked stale, instead
+	// of blanking them while the new result calculates.
+	const { base: projection, range, pending, stale } = outlookProjection;
 	const { ids: pinnedIds, toggle: togglePin, loading: pinsLoading } = pins;
 	const status = useServerStatus().data;
 	const pinsDisabled = pinsLoading || (status?.readOnly ?? false);
@@ -50,7 +52,7 @@ export function PinnedEvaluations({
 	}
 	if (!items.length) return null;
 	return (
-		<section className="mt-6" aria-labelledby={headingId}>
+		<section className="mt-6" aria-labelledby={headingId} aria-busy={stale}>
 			<h2
 				className="flex items-center gap-2 text-sm font-semibold"
 				id={headingId}

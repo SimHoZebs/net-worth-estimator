@@ -169,9 +169,8 @@ describe("remote projection stream", () => {
 			stream: sseEvent("result", { result: stochasticResultFixture() }),
 		});
 		const deterministicCalls = () =>
-			seen.filter((call) =>
-				call.url.endsWith("/v1/projections/deterministic"),
-			).length;
+			seen.filter((call) => call.url.endsWith("/v1/projections/deterministic"))
+				.length;
 		const rendered = renderHook(() =>
 			useRemoteProjection({ years: 2, ranges: false }),
 		);
@@ -281,13 +280,13 @@ describe("remote projection stream", () => {
 			});
 			await waitFor(() => {
 				for (const consumer of consumers)
-					expect(consumer.result().range).toEqual({
-						financialIndependence: {},
-					});
+					expect(consumer.result().range).toBeNull();
 			});
 			const late = renderProjection();
 			expect(late.result().progress).toBe(0.5);
-			expect(late.result().range).toEqual({ financialIndependence: {} });
+			// Partials move the progress bar only: the query resolves with
+			// the final range alone.
+			expect(late.result().range).toBeNull();
 			consumers[leaving].unmount();
 			late.unmount();
 			expect(stream().signal.aborted).toBe(false);
@@ -538,7 +537,7 @@ describe("remote projection stream", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("preserves chart data without merging stale evaluations while an evaluation scope loads", async () => {
+	it("keeps the previous result intact while an evaluation scope loads", async () => {
 		let evaluations: ReturnType<typeof normalizedEvaluations> | undefined;
 		let calls = 0;
 		let releaseSecond!: () => void;
@@ -568,8 +567,11 @@ describe("remote projection stream", () => {
 			projection({ evaluations, ranges: false }),
 		);
 		await rendered.settle();
-		const initialPoints = (rendered.result().base as { points: unknown[] })
-			.points;
+		const initial = rendered.result().base as {
+			points: unknown[];
+			evaluations: unknown[];
+			otherEvaluations: unknown[];
+		};
 		evaluations = {
 			...normalizedEvaluations(undefined),
 			netWorthThreshold: [
@@ -589,9 +591,9 @@ describe("remote projection stream", () => {
 			otherEvaluations: unknown[];
 		};
 		expect(rendered.result().isPlaceholderData).toBe(true);
-		expect(pending.points).toEqual(initialPoints);
-		expect(pending.evaluations).toEqual([]);
-		expect(pending.otherEvaluations).toEqual([]);
+		expect(pending.points).toEqual(initial.points);
+		expect(pending.evaluations).toEqual(initial.evaluations);
+		expect(pending.otherEvaluations).toEqual(initial.otherEvaluations);
 		expect(seen).toHaveLength(2);
 		await act(async () => releaseSecond());
 		await waitFor(() =>

@@ -12,6 +12,7 @@ export type OutlookProjection = {
 	range: FinancialIndependenceRanges | null;
 	pending: boolean;
 	loading: boolean;
+	stale: boolean;
 	baseError: string | null;
 	retryProjection: () => void;
 	status: "disabled" | "pending" | "error" | "success";
@@ -39,19 +40,18 @@ export function useOutlookProjection({
 		ranges: rangeEnabled,
 		rangeEvaluationIds,
 	});
-	// Previous-input placeholders are not the active model's results.
-	const base =
-		projection.base instanceof Error || projection.isPlaceholderData
-			? null
-			: projection.base;
+	// A key change keeps the previous result visible: it is the previous
+	// model's result, marked stale, never a stripped placeholder.
+	const base = projection.base instanceof Error ? null : projection.base;
+	const stale = projection.isPlaceholderData && base !== null;
 	const pending =
-		projection.status === "pending" ||
-		(projection.isPlaceholderData && projection.loading);
+		projection.status === "pending" || (base === null && projection.loading);
 	return {
 		base,
 		range: projection.range,
 		pending,
 		loading: projection.loading,
+		stale,
 		baseError: projection.baseError,
 		retryProjection: projection.retryProjection,
 		status: projection.status,
