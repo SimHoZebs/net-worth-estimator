@@ -188,7 +188,7 @@ func executeTermsOccurrence(t *testing.T, model types.SimulationInputs, balances
 // execution tests. The resolved value keeps the instance slice alive.
 func resolveTestRuleOccurrence(t *testing.T, rules []types.Schedule, ruleID, date string) DatedTransactionOccurrence {
 	t.Helper()
-	resolved := ResolveOccurrences(rules, nil, date, date, true)
+	resolved := mustResolveOccurrences(t, rules, nil, date, date, true)
 	for _, occurrence := range resolved.ByDate[date] {
 		if occurrence.Transaction.ID == ruleID {
 			return occurrence

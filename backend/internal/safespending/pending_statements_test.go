@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -28,7 +27,7 @@ func unpriced(hold types.Transaction) types.Transaction {
 }
 
 func TestKnownPendingCardChargeForecastsIntoOpenStatement(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Transactions = append(model.Transactions,
 		pricedPendingCharge("unposted-card-purchase", 35, "2026-11-14T12:00:00Z"))
 
@@ -50,13 +49,13 @@ func TestKnownPendingCardChargeForecastsIntoOpenStatement(t *testing.T) {
 
 func buildBeyondHorizon(t *testing.T, hold *types.Transaction) (types.SafeSpendingSummary, []types.DerivedStatement) {
 	t.Helper()
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Accounts[1].StatementClosingDay = 30
-	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: domain.DayCloseUnix("2026-11-19")})
+	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: mustDayClose(t, "2026-11-19")})
 	if hold != nil {
 		model.Transactions = append(model.Transactions, *hold)
 	}
-	cut := domain.DayCloseUnix("2026-11-30")
+	cut := mustDayClose(t, "2026-11-30")
 	return BuildAtCut(model, settings, cut), deriveStatements(model, settings, cut)
 }
 
@@ -91,7 +90,7 @@ func TestUnknownPendingBeyondHorizonRetainsShortfallGate(t *testing.T) {
 }
 
 func TestExactLinkedScheduleReplacesPendingEstimate(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	scheduled := bill("scheduled-card-charge", "2026-11-16", 50)
 	scheduled.SourceAccountID = ptr("card-a")
 	hold := unpriced(pricedPendingCharge("pending-card-charge", 0, "2026-11-16T12:00:00Z"))
@@ -107,7 +106,7 @@ func TestExactLinkedScheduleReplacesPendingEstimate(t *testing.T) {
 }
 
 func TestPendingCardChargePostsAsOneExpense(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	hold := pricedPendingCharge("card-purchase", 35, "2026-11-14T12:00:00Z")
 	model.Transactions = append(model.Transactions, hold)
 	cut := stamp(paydayCut)
@@ -121,7 +120,7 @@ func TestPendingCardChargePostsAsOneExpense(t *testing.T) {
 }
 
 func TestPendingClaimAndPostedReplacementCountOnce(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	scheduled := bill("scheduled-card-charge", "2026-11-16", 50)
 	scheduled.SourceAccountID = ptr("card-a")
 	hold := pricedPendingCharge("pending-card-charge", 35, "2026-11-16T12:00:00Z")
@@ -138,7 +137,7 @@ func TestPendingClaimAndPostedReplacementCountOnce(t *testing.T) {
 }
 
 func TestUnknownPendingAmountOnlyBlanksAffectedEstimate(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Transactions = append(model.Transactions,
 		unpriced(pricedPendingCharge("unposted-card-purchase", 35, "2026-11-14T12:00:00Z")))
 
@@ -153,7 +152,7 @@ func TestUnknownPendingAmountOnlyBlanksAffectedEstimate(t *testing.T) {
 }
 
 func TestPendingCardRepaymentIsNotConfirmedCash(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	repayment := payment("pending-card-repayment", 100, "2026-11-14T12:00:00Z")
 	repayment.Destinations = []string{"card-a"}
 	repayment.Pending = true

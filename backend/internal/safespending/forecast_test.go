@@ -4,13 +4,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 func TestNovemberCashFundingAndNextCycleAreSeparate(t *testing.T) {
-	model, settings := novemberForecastFixture()
-	cut := domain.DayCloseUnix("2026-11-17")
+	model, settings := novemberForecastFixture(t)
+	cut := mustDayClose(t, "2026-11-17")
 	s := BuildAtCut(model, settings, cut)
 	if s.CycleReset != "2026-11-20" || s.NextCycleEnd != "2026-12-19" || s.DaysUntilReset != 3 ||
 		s.CycleStart != "2026-10-20" || s.CycleEnd != "2026-11-19" {
@@ -30,10 +29,10 @@ func TestNovemberCashFundingAndNextCycleAreSeparate(t *testing.T) {
 }
 
 func TestSavingsTargetOnlyChangesTheAfterGoalAmount(t *testing.T) {
-	model, settings := novemberForecastFixture()
-	before := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
+	model, settings := novemberForecastFixture(t)
+	before := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
 	settings.SavingsTarget = 900
-	after := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
+	after := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
 
 	for _, field := range []struct {
 		name string
@@ -54,13 +53,13 @@ func TestSavingsTargetOnlyChangesTheAfterGoalAmount(t *testing.T) {
 	assertMoney(t, before.FundingRoom, 4951.09)
 }
 
-func novemberForecastFixture() (*types.FinancialModel, *types.SafeSpendingSettings) {
-	model, settings := paydayFixture()
+func novemberForecastFixture(t *testing.T) (*types.FinancialModel, *types.SafeSpendingSettings) {
+	model, settings := paydayFixture(t)
 	settings.SavingsTarget = 500
 	model.Checkpoints[0].Balance = 392
 	model.Checkpoints[0].AvailableBalance = nil
 	model.Accounts[1].StatementClosingDay = 17
-	model.Checkpoints[1].ObservedAt = domain.DayCloseUnix("2026-11-17")
+	model.Checkpoints[1].ObservedAt = mustDayClose(t, "2026-11-17")
 	model.Checkpoints[1].Balance = -275.55
 	model.Checkpoints[2].Balance = 0
 	charge := payment("card-b-spending", 2615.01, "2026-11-17T12:00:00Z")
@@ -78,11 +77,11 @@ func novemberForecastFixture() (*types.FinancialModel, *types.SafeSpendingSettin
 }
 
 func TestCurrentCycleCardPurchaseAfterItsCloseConsumesCarryoverOnce(t *testing.T) {
-	model, settings := novemberForecastFixture()
+	model, settings := novemberForecastFixture(t)
 	charge := payment("card-a-new-purchase", 100, "2026-11-18T12:00:00Z")
 	charge.SourceAccountID = ptr("card-a")
 	model.Transactions = append(model.Transactions, charge)
-	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-18"))
+	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-18"))
 	assertMoney(t, s.NextCycleCarryover, 4851.09)
 	assertMoney(t, s.NextCycleIncome, 3395)
 	assertMoney(t, s.NextCycleDiscretionary, 8246.09)
@@ -90,13 +89,13 @@ func TestCurrentCycleCardPurchaseAfterItsCloseConsumesCarryoverOnce(t *testing.T
 	// Reduce the first paycheck until the outstanding card purchase binds
 	// today's cash spending, even though the bill is paid next month.
 	model.Schedules[1].Amount = fixed(6883.21)
-	s = BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-18"))
+	s = BuildAtCut(model, settings, mustDayClose(t, "2026-11-18"))
 	assertMoney(t, s.NextCycleCarryover, 4284.65)
 	assertMoney(t, s.IncomeFunded, 3892.65)
 }
 
 func TestConfiguredPayoffDoesNotMoveScheduledIncome(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardPayoffDay = 18
 	model.Checkpoints[0].Balance = 500
 	model.Checkpoints[0].AvailableBalance = nil
@@ -109,7 +108,7 @@ func TestConfiguredPayoffDoesNotMoveScheduledIncome(t *testing.T) {
 }
 
 func TestLaterCashShortfallLimitsTodayEvenWhenNextIncomeIsPositive(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Schedules[1].Amount = fixed(1200)
 	model.Schedules[1].EndDate = ptr("2026-11-30")
 	later := model.Schedules[1]
@@ -131,13 +130,13 @@ func TestLaterCashShortfallLimitsTodayEvenWhenNextIncomeIsPositive(t *testing.T)
 }
 
 func TestUnpricedFutureBillLeavesExactSafeToSpendUnknown(t *testing.T) {
-	model, settings := novemberForecastFixture()
+	model, settings := novemberForecastFixture(t)
 	unknown := bill("unpriced-next-period-bill", "2026-12-15", 100)
 	unknown.Amount.Resolver = "unavailable"
 	model.Schedules = append(model.Schedules, unknown)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, unknown.ID)
 
-	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
+	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
 	if s.ForecastCashRoom != nil {
 		t.Fatal("a low cash checkpoint is not a proven shortfall for payments")
 	}
@@ -147,7 +146,7 @@ func TestUnpricedFutureBillLeavesExactSafeToSpendUnknown(t *testing.T) {
 }
 
 func TestFallbackAndGlobalCycleClampIndependently(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CycleStartDay = 31
 	settings.IncomeScheduleIDs = nil
 	s := BuildAtCut(model, settings, stamp("2028-02-29T12:00:00Z"))
@@ -159,7 +158,7 @@ func TestFallbackAndGlobalCycleClampIndependently(t *testing.T) {
 }
 
 func TestStatementClosingOnPayoffAndLatePostingBelongToFollowingPayoff(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardPayoffDay = 19
 	for i := range model.Schedules {
 		model.Schedules[i].StartDate = "2026-11-19"
@@ -183,8 +182,8 @@ func TestStatementClosingOnPayoffAndLatePostingBelongToFollowingPayoff(t *testin
 }
 
 func TestPaidAndUnpaidByPayoffKeepOccurrenceAndActualDates(t *testing.T) {
-	model, settings := paydayFixture()
-	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "checking", Balance: 900, ObservedAt: domain.DayCloseUnix("2026-09-30")})
+	model, settings := paydayFixture(t)
+	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "checking", Balance: 900, ObservedAt: mustDayClose(t, "2026-09-30")})
 	lateBill := bill("arrears", "2026-10-20", 80)
 	lateBill.EndDate = ptr(lateBill.StartDate)
 	model.Schedules = append(model.Schedules, lateBill)

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 )
 
 func createStatementTestAccount(t *testing.T, handler http.Handler, name, kind string) string {
@@ -34,7 +32,7 @@ func createStatementTestAccount(t *testing.T, handler http.Handler, name, kind s
 func createDerivedCard(t *testing.T, handler http.Handler, closingDay int, balance float64, closeDate string) string {
 	t.Helper()
 	body := fmt.Sprintf(`{"name":"Card","kind":"credit_card","enabled":true,"statementClosingDay":%d,"balance":%g,"observedAt":%d}`,
-		closingDay, balance, domain.DayCloseUnix(closeDate))
+		closingDay, balance, mustDayClose(t, closeDate))
 	response := doRowRequest(t, handler, http.MethodPost, "/v1/accounts", body)
 	if response.Code != http.StatusOK {
 		t.Fatalf("create card status = %d, body %s", response.Code, response.Body.String())

@@ -24,7 +24,7 @@ func DeriveStatements(model *types.FinancialModel, settings *types.SafeSpendingS
 	}
 	today := ev.CashAsOf()
 	cut := ev.Cut()
-	dayClose := cut >= domain.DayCloseUnix(today)
+	dayClose := cut >= dayCloseCut(today)
 
 	// DeriveStatements prices every enabled credit card and ignores the
 	// selection: the history read is selection-agnostic, while the payoff
@@ -144,7 +144,7 @@ func firstHistoryClose(day int, observations []checkpointObservation, model *typ
 		start = observations[0].day
 	}
 	for _, tx := range model.Transactions {
-		if !evidence.RecordedByCut(tx, domain.DayCloseUnix(today)) || !evidence.Touches(tx, cardID) {
+		if !evidence.RecordedByCut(tx, dayCloseCut(today)) || !evidence.Touches(tx, cardID) {
 			continue
 		}
 		posted := evidence.PostingDay(tx)

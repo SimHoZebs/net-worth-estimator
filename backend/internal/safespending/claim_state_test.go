@@ -4,14 +4,13 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 func TestClaimStateIndexPostedBeatsPendingRegardlessOfOrder(t *testing.T) {
 	for _, postedFirst := range []bool{false, true} {
 		t.Run(map[bool]string{false: "pending first", true: "posted first"}[postedFirst], func(t *testing.T) {
-			model, settings := paydayFixture()
+			model, settings := paydayFixture(t)
 			claim := types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 			pending := payment("pending-rent", 250, "2026-11-14T18:00:00Z")
 			pending.Pending, pending.PostedTime, pending.Enabled = true, 0, false
@@ -34,7 +33,7 @@ func TestClaimStateIndexPostedBeatsPendingRegardlessOfOrder(t *testing.T) {
 
 func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 	t.Run("obligations use posted winner", func(t *testing.T) {
-		model, settings := paydayFixture()
+		model, settings := paydayFixture(t)
 		claim := types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 		pending := payment("pending-rent", 250, "2026-11-14T18:00:00Z")
 		pending.Pending, pending.PostedTime, pending.Enabled = true, 0, false
@@ -50,7 +49,7 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 	})
 
 	t.Run("paydays use posted winner", func(t *testing.T) {
-		model, settings := paydayFixture()
+		model, settings := paydayFixture(t)
 		claim := types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
 		pending := payment("pending-salary", 400, "2026-11-30T08:00:00Z")
 		pending.SourceAccountID, pending.Destinations = nil, []string{"checking"}
@@ -61,7 +60,7 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 		posted.Claim = &claim
 		model.Transactions = []types.Transaction{pending, posted}
 
-		st := cashEvidence(model, settings, domain.DayCloseUnix("2026-11-30"))
+		st := cashEvidence(model, settings, mustDayClose(t, "2026-11-30"))
 		forecasts, known := forecastPaydays(st, "2026-11-30", "2026-12-30")
 		if !known || len(forecasts) == 0 {
 			t.Fatalf("payday forecast unavailable: %+v known=%v", forecasts, known)
@@ -76,7 +75,7 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 	})
 
 	t.Run("statements use posted winner", func(t *testing.T) {
-		model, settings := paydayFixture()
+		model, settings := paydayFixture(t)
 		settings.CardAccountIDs = []string{"card-a"}
 		scheduled := bill("scheduled-card-charge", "2026-11-16", 50)
 		scheduled.SourceAccountID = ptr("card-a")

@@ -107,8 +107,9 @@ type characterizationFixture struct {
 	payoffDay  int
 }
 
-func namedCut(name, date string) namedCutValue {
-	return namedCutValue{name: name, date: date, cut: domain.DayCloseUnix(date)}
+func namedCut(t *testing.T, name, date string) namedCutValue {
+	t.Helper()
+	return namedCutValue{name: name, date: date, cut: mustDayClose(t, date)}
 }
 
 type namedCutValue struct {
@@ -132,25 +133,26 @@ func monthDay(month string, day int) string {
 	return fmt.Sprintf("%s-%02d", month, day)
 }
 
-func cutGrid(cycleDay, closingDay, payoffDay int) []namedCutValue {
+func cutGrid(t *testing.T, cycleDay, closingDay, payoffDay int) []namedCutValue {
+	t.Helper()
 	resetDate := monthDay(characterizationAnchorMonth, cycleDay)
 	closeDate := monthDay(characterizationAnchorMonth, closingDay)
 	payoffDate := monthDay(characterizationAnchorMonth, payoffDay)
 	midCycle := domain.FormatIsoDate(domain.MustParseIsoDate(resetDate).AddDate(0, 0, 8))
 	return []namedCutValue{
-		namedCut("day-before-reset", previousIsoDay(resetDate)),
-		namedCut("reset-day", resetDate),
-		namedCut("mid-cycle", midCycle),
-		namedCut("day-before-card-close", previousIsoDay(closeDate)),
-		namedCut("close-day", closeDate),
-		namedCut("day-after-close", nextIsoDay(closeDate)),
-		namedCut("payoff-day", payoffDate),
-		namedCut("day-after-payoff", nextIsoDay(payoffDate)),
+		namedCut(t, "day-before-reset", previousIsoDay(resetDate)),
+		namedCut(t, "reset-day", resetDate),
+		namedCut(t, "mid-cycle", midCycle),
+		namedCut(t, "day-before-card-close", previousIsoDay(closeDate)),
+		namedCut(t, "close-day", closeDate),
+		namedCut(t, "day-after-close", nextIsoDay(closeDate)),
+		namedCut(t, "payoff-day", payoffDate),
+		namedCut(t, "day-after-payoff", nextIsoDay(payoffDate)),
 		// Month-end clamp dates: day-31 in a 31-day month, month end in
 		// February in a non-leap year (2027) and a leap year (2028).
-		namedCut("month-end-jan-31", "2027-01-31"),
-		namedCut("month-end-feb-28", "2027-02-28"),
-		namedCut("month-end-feb-29", "2028-02-29"),
+		namedCut(t, "month-end-jan-31", "2027-01-31"),
+		namedCut(t, "month-end-feb-28", "2027-02-28"),
+		namedCut(t, "month-end-feb-29", "2028-02-29"),
 	}
 }
 
@@ -163,10 +165,10 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 	}
 
 	// Reusable existing fixtures, exactly as production tests construct them.
-	pm, ps := paydayFixture()
+	pm, ps := paydayFixture(t)
 	add("paydayFixture", pm, ps, nil)
 
-	nm, ns := novemberForecastFixture()
+	nm, ns := novemberForecastFixture(t)
 	add("novemberForecastFixture", nm, ns, nil)
 
 	em, es, etx := embeddedIncomeFixture()
@@ -252,7 +254,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		// The claimed schedule occurrence prices the estimate.
 		m := baseModel()
 		m.Accounts = append(m.Accounts, types.Account{ID: "card-a", Name: "Card A", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
-		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: domain.DayCloseUnix("2026-10-19")})
+		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: mustDayClose(t, "2026-10-19")})
 		sched := bill("charge-schedule", "2026-11-12", 50)
 		sched.SourceAccountID = ptr("card-a")
 		m.Schedules = []types.Schedule{sched}
@@ -265,9 +267,9 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		// (a2) Same shape dated beyond the ledger horizon (card closes on
 		// the 30th, cut on the close day, hold posted that noon): the priced
 		// authorization reserves once as outside-horizon carry.
-		m, _ := paydayFixture()
+		m, _ := paydayFixture(t)
 		m.Accounts[1].StatementClosingDay = 30
-		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: domain.DayCloseUnix("2026-11-19")})
+		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: mustDayClose(t, "2026-11-19")})
 		sched := bill("claim-schedule", "2026-11-30", 35)
 		sched.SourceAccountID = ptr("card-a")
 		m.Schedules = append(m.Schedules, sched)
@@ -284,7 +286,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 	{
 		// (b) Explicit selection of a strict subset of enabled cards with an
 		// intercard movement touching the unselected card.
-		m, _ := paydayFixture()
+		m, _ := paydayFixture(t)
 		transferAt := stamp("2026-11-10T10:00:00Z")
 		m.Transactions = []types.Transaction{{
 			ID: "transfer", Name: "transfer", SourceAccountID: ptr("card-a"),
@@ -304,7 +306,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		// open-estimate horizon.
 		m := baseModel()
 		m.Accounts = append(m.Accounts, types.Account{ID: "card-a", Name: "Card A", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
-		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: domain.DayCloseUnix("2026-10-19")})
+		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: mustDayClose(t, "2026-10-19")})
 		purchase := payment("new-charge", 80, "2026-11-10T10:00:00Z")
 		purchase.SourceAccountID = ptr("card-a")
 		purchase.Destinations = nil
@@ -342,7 +344,7 @@ func makeFixture(name string, model *types.FinancialModel, settings *types.SafeS
 func TestCharacterizationGolden(t *testing.T) {
 	for _, fixture := range characterizationFixtures(t) {
 		t.Run(fixture.name, func(t *testing.T) {
-			golden := buildFixtureGolden(fixture)
+			golden := buildFixtureGolden(t, fixture)
 			got, err := json.MarshalIndent(golden, "", "  ")
 			if err != nil {
 				t.Fatal(err)
@@ -369,9 +371,9 @@ func TestCharacterizationGolden(t *testing.T) {
 	}
 }
 
-func buildFixtureGolden(fixture characterizationFixture) fixtureGolden {
+func buildFixtureGolden(t *testing.T, fixture characterizationFixture) fixtureGolden {
 	cuts := []cutGolden{}
-	for _, cut := range cutGrid(fixture.cycleDay, fixture.closingDay, fixture.payoffDay) {
+	for _, cut := range cutGrid(t, fixture.cycleDay, fixture.closingDay, fixture.payoffDay) {
 		summary := BuildAtCutWithTransactionCategories(fixture.model, fixture.settings, cut.cut, fixture.categories)
 		statements := deriveStatements(fixture.model, fixture.settings, cut.cut)
 		if statements == nil {

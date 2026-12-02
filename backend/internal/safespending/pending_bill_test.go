@@ -7,7 +7,7 @@ import (
 )
 
 func TestPendingClaimWithDifferentRouteDoesNotEraseCashBill(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Accounts = append(model.Accounts, types.Account{ID: "other-checking", Kind: types.AccountKindCash, Enabled: true})
 
 	hold := payment("unselected-hold", 250, "2026-11-14T12:00:00Z")
@@ -24,7 +24,7 @@ func TestPendingClaimWithDifferentRouteDoesNotEraseCashBill(t *testing.T) {
 }
 
 func TestUnclaimedCoveredHoldDoesNotClearBill(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Checkpoints[0].Balance = 1150
 	model.Checkpoints[0].AvailableBalance = ptr(900.0)
 	hold := payment("unclaimed-hold", 250, "2026-11-14T12:00:00Z")
@@ -39,7 +39,7 @@ func TestUnclaimedCoveredHoldDoesNotClearBill(t *testing.T) {
 }
 
 func TestPartiallyCoveredPendingBillReservesRemainingEstimate(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Checkpoints[0].Balance = 950
 	model.Checkpoints[0].AvailableBalance = ptr(900.0)
 	hold := payment("partial-hold", 50, "2026-11-14T12:00:00Z")

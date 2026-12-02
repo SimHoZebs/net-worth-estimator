@@ -49,26 +49,35 @@ func purchasesCandidateRequest(path *types.ProjectionPath, sample *types.MonteCa
 	}
 }
 
-func plannedToTransaction(p *types.PlannedPurchase) *types.Transaction {
+func plannedToTransaction(p *types.PlannedPurchase) (*types.Transaction, error) {
 	costExpr := strconv.FormatFloat(p.Cost, 'f', -1, 64)
+	posted, err := midnightUnix(p.EarliestDate)
+	if err != nil {
+		return nil, err
+	}
 	return &types.Transaction{
 		ID: p.ID, Name: p.Name, SourceAccountID: p.FundingAccountID,
 		Amount: types.TransactionAmountResolution{
 			Resolver: "expression",
 			Config:   map[string]any{"expression": costExpr},
 		},
-		PostedTime:      midnightUnix(p.EarliestDate),
-		TransactionTime: midnightUnix(p.EarliestDate),
+		PostedTime:      posted,
+		TransactionTime: posted,
 		Enabled:         p.Enabled,
-	}
+	}, nil
 }
 
-func appendScheduledPurchases(byDate map[string][]DatedTransactionOccurrence, purchases []scheduledPurchase) {
+func appendScheduledPurchases(byDate map[string][]DatedTransactionOccurrence, purchases []scheduledPurchase) error {
 	for index, purchase := range purchases {
+		transaction, err := plannedToTransaction(purchase.purchase)
+		if err != nil {
+			return err
+		}
 		byDate[purchase.date] = append(byDate[purchase.date], DatedTransactionOccurrence{
-			Transaction: plannedToTransaction(purchase.purchase), Purchase: purchase.purchase, Index: index,
+			Transaction: transaction, Purchase: purchase.purchase, Index: index,
 		})
 	}
+	return nil
 }
 
 // simulatePurchases greedily schedules whole purchases in priority order. Each
@@ -106,7 +115,10 @@ func simulatePurchases(request types.SimulationRequest) (types.SimulationRun, er
 	if firstDate <= request.EndDate {
 		dateSet[firstDate] = true
 	}
-	resolved := ResolveOccurrences(request.Model.Schedules, request.Model.Transactions, request.StartDate, request.EndDate, request.IncludeStartDateEvents)
+	resolved, err := ResolveOccurrences(request.Model.Schedules, request.Model.Transactions, request.StartDate, request.EndDate, request.IncludeStartDateEvents)
+	if err != nil {
+		return types.SimulationRun{}, err
+	}
 	for date := range resolved.ByDate {
 		dateSet[date] = true
 	}

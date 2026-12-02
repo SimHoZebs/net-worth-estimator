@@ -39,14 +39,19 @@ func simulateScheduled(request types.SimulationRequest, purchases []scheduledPur
 	snapshots := []types.SimulationSnapshot{}
 	transactionSequence := 0
 
-	resolved := ResolveOccurrences(request.Model.Schedules, request.Model.Transactions, request.StartDate, request.EndDate, request.IncludeStartDateEvents)
+	resolved, err := ResolveOccurrences(request.Model.Schedules, request.Model.Transactions, request.StartDate, request.EndDate, request.IncludeStartDateEvents)
+	if err != nil {
+		return types.SimulationRun{}, err
+	}
 	eventDates := resolved.ByDate
 	for _, date := range candidateDates {
 		if _, exists := eventDates[date]; !exists {
 			eventDates[date] = nil
 		}
 	}
-	appendScheduledPurchases(eventDates, purchases)
+	if err := appendScheduledPurchases(eventDates, purchases); err != nil {
+		return types.SimulationRun{}, err
+	}
 
 	dates := make([]string, 0, len(eventDates))
 	for date := range eventDates {
@@ -63,8 +68,14 @@ func simulateScheduled(request types.SimulationRequest, purchases []scheduledPur
 		sortOccurrences(sorted)
 		allSuppressed := len(sorted) > 0
 		for _, occurrence := range sorted {
-			if cut > 0 && occurrence.Purchase == nil && EffectiveOccurrenceInstant(occurrence, date) <= cut {
-				continue
+			if cut > 0 && occurrence.Purchase == nil {
+				instant, err := EffectiveOccurrenceInstant(occurrence, date)
+				if err != nil {
+					return types.SimulationRun{}, err
+				}
+				if instant <= cut {
+					continue
+				}
 			}
 			allSuppressed = false
 			transition, err := transitions.ExecuteTransaction(occurrence, date, false)

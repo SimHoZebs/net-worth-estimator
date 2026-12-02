@@ -17,13 +17,18 @@ import (
 // canonical Date and no day-close fallback.
 
 // dayCloseUnix returns the last second of a UTC calendar day.
-func dayCloseUnix(date string) int64 {
-	return MustParseIsoDate(date).Add(24*time.Hour - time.Second).Unix()
+// A malformed day is an error, never a panic: expansion callers propagate it.
+func dayCloseUnix(date string) (int64, error) {
+	parsed, err := ParseIsoDate(date)
+	if err != nil {
+		return 0, err
+	}
+	return parsed.Add(24*time.Hour - time.Second).Unix(), nil
 }
 
 // DayCloseUnix is the exported form used by callers that need a validated
-// YYYY-MM-DD day-close cut without parsing RFC 3339 timestamps.
-func DayCloseUnix(date string) int64 {
+// YYYY-MM-DD day-close cut. A malformed day is an error, never a panic.
+func DayCloseUnix(date string) (int64, error) {
 	return dayCloseUnix(date)
 }
 
@@ -33,7 +38,11 @@ func DayCloseUnix(date string) int64 {
 // that exact instant. Anything else is an error.
 func ParseAsOfCut(asOf string) (cutInstant int64, cutDate string, err error) {
 	if IsValidIsoDate(asOf) {
-		return dayCloseUnix(asOf), asOf, nil
+		closeUnix, closeErr := dayCloseUnix(asOf)
+		if closeErr != nil {
+			return 0, "", fmt.Errorf("as-of cut must be a YYYY-MM-DD calendar date or an RFC 3339 timestamp (got %q)", asOf)
+		}
+		return closeUnix, asOf, nil
 	}
 	instant, parseErr := time.Parse(time.RFC3339, asOf)
 	if parseErr != nil {
@@ -66,11 +75,12 @@ func IsOwnerAuthored(source string) bool {
 // simulates at: actuals use their canonical application instant (positive
 // posted time for bank rows, transaction time for owner rows), while rule
 // instances take effect in the day-close phase of their date.
-func EffectiveOccurrenceInstant(occurrence DatedTransactionOccurrence, date string) int64 {
+// A malformed rule date is an error, never a panic.
+func EffectiveOccurrenceInstant(occurrence DatedTransactionOccurrence, date string) (int64, error) {
 	if occurrence.Rule != nil {
 		return dayCloseUnix(date)
 	}
-	return TransactionInstant(occurrence.Transaction)
+	return TransactionInstant(occurrence.Transaction), nil
 }
 
 // TransactionInstant returns the application and ordering instant of a

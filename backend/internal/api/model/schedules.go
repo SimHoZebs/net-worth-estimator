@@ -348,7 +348,11 @@ func (s *handler) listScheduleOccurrences(_ context.Context, input *struct {
 	}
 	through := input.Through
 	if through == "" {
-		through = domain.DefaultScheduleOccurrencesThrough(time.Now().UTC().Format("2006-01-02"))
+		defaultThrough, err := domain.DefaultScheduleOccurrencesThrough(time.Now().UTC().Format("2006-01-02"))
+		if err != nil {
+			return nil, huma.Error500InternalServerError(err.Error())
+		}
+		through = defaultThrough
 	} else if !domain.IsValidIsoDate(through) {
 		return nil, huma.Error422UnprocessableEntity("through must be a YYYY-MM-DD calendar date")
 	}
@@ -360,9 +364,13 @@ func (s *handler) listScheduleOccurrences(_ context.Context, input *struct {
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
+	occurrences, err := domain.RuleScheduleDates(&schedule, through)
+	if err != nil {
+		return nil, huma.Error500InternalServerError(err.Error())
+	}
 	output := &scheduleOccurrencesOutput{}
 	output.Body.ScheduleID = schedule.ID
-	output.Body.Occurrences = domain.RuleScheduleDates(&schedule, through)
+	output.Body.Occurrences = occurrences
 	output.Body.Revision = revision
 	return output, nil
 }

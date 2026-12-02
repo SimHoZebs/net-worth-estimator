@@ -85,7 +85,7 @@ func TestEveryEvaluatorRunsOnEveryPass(t *testing.T) {
 }
 
 func TestDataChangeMovesThresholdResult(t *testing.T) {
-	model, settings := kindTestModel()
+	model, settings := kindTestModel(t)
 	path, _, err := ProjectWithPath(model, settings, types.EmptyModelOverrides(), nil)
 	if err != nil {
 		t.Fatal(err)

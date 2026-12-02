@@ -153,15 +153,27 @@ func autoClaimStartOffset(start, lower string, recurrence types.Recurrence) int 
 			return weeks/interval - 2
 		}
 	case types.RecurrenceMonth:
-		startTime := MustParseIsoDate(start)
-		lowerTime := MustParseIsoDate(lower)
+		startTime, err := ParseIsoDate(start)
+		if err != nil {
+			return 0
+		}
+		lowerTime, err := ParseIsoDate(lower)
+		if err != nil {
+			return 0
+		}
 		months := (lowerTime.Year()-startTime.Year())*12 + int(lowerTime.Month()-startTime.Month())
 		if months/interval > 2 {
 			return months/interval - 2
 		}
 	case types.RecurrenceYear:
-		startTime := MustParseIsoDate(start)
-		lowerTime := MustParseIsoDate(lower)
+		startTime, err := ParseIsoDate(start)
+		if err != nil {
+			return 0
+		}
+		lowerTime, err := ParseIsoDate(lower)
+		if err != nil {
+			return 0
+		}
 		if years := lowerTime.Year() - startTime.Year(); years/interval > 2 {
 			return years/interval - 2
 		}
@@ -241,7 +253,10 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 		if !validRecurrence(schedule.Recurrence) {
 			continue
 		}
-		base := MustParseIsoDate(day)
+		base, err := ParseIsoDate(day)
+		if err != nil {
+			return nil
+		}
 		lower := FormatIsoDate(base.AddDate(0, 0, -window))
 		upper := FormatIsoDate(base.AddDate(0, 0, window))
 		bestDate := ""
@@ -249,7 +264,13 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 		first := true
 		// Weekly multi-day schedules enumerate every active weekday, so the
 		// fast-forward offset counts whole weeks rather than occurrences.
-		for _, occurrence := range recurrenceDatesFrom(schedule.Recurrence, schedule.StartDate, upper, autoClaimStartOffset(schedule.StartDate, lower, schedule.Recurrence)) {
+		// An expansion error fails closed: the schedule yields no candidate
+		// instead of panicking.
+		dates, err := recurrenceDatesFrom(schedule.Recurrence, schedule.StartDate, upper, autoClaimStartOffset(schedule.StartDate, lower, schedule.Recurrence))
+		if err != nil {
+			continue
+		}
+		for _, occurrence := range dates {
 			if CompareIsoDates(occurrence, lower) < 0 {
 				continue
 			}

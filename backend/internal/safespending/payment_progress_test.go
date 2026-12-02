@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -12,8 +11,8 @@ import (
 // from an older cycle must not pull its unlinked occurrences into the ledger:
 // a missing link says nothing about whether those bills were paid.
 func TestUnlinkedBillBeforePaymentPeriodStaysOutsideForecast(t *testing.T) {
-	model, settings := paydayFixture()
-	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "checking", Balance: 900, ObservedAt: domain.DayCloseUnix("2026-09-30")})
+	model, settings := paydayFixture(t)
+	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "checking", Balance: 900, ObservedAt: mustDayClose(t, "2026-09-30")})
 	older := bill("older", "2026-10-20", 90)
 	older.EndDate = ptr(older.StartDate)
 	model.Schedules = append(model.Schedules, older)
@@ -50,7 +49,7 @@ func TestUnlinkedBillBeforePaymentPeriodStaysOutsideForecast(t *testing.T) {
 // occurrence in the ledger as paid, so the payment bar does not show it as
 // outstanding. Other older occurrences remain outside the forecast.
 func TestInWindowSettlementBarsOnlyItsOwnEarlierOccurrence(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settled := bill("settled-earlier", "2026-10-20", 90)
 	settled.EndDate = ptr(settled.StartDate)
 	unlinked := bill("unlinked-earlier", "2026-10-25", 70)
@@ -75,7 +74,7 @@ func TestInWindowSettlementBarsOnlyItsOwnEarlierOccurrence(t *testing.T) {
 // A bill that came due after the period boundary is overdue but still inside
 // the current payment period. It stays in the ledger and remains reserved.
 func TestOverdueBillInPaymentPeriodRemainsReserved(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	overdue := bill("overdue", "2026-11-10", 120)
 	overdue.EndDate = ptr(overdue.StartDate)
 	model.Schedules = append(model.Schedules, overdue)
@@ -101,8 +100,8 @@ func TestOverdueBillInPaymentPeriodRemainsReserved(t *testing.T) {
 // the card section even when the production-shaped snapshot carries a large
 // statement reserve and a small rent bill.
 func TestPaymentProgressExcludesCardPayoffFromBar(t *testing.T) {
-	model, settings := novemberForecastFixture()
-	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
+	model, settings := novemberForecastFixture(t)
+	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
 	assertMoney(t, s.UnpaidByPayday, 91.08)
 	if len(s.Bills) != 1 || s.Bills[0].ScheduleID == nil || *s.Bills[0].ScheduleID != "rent" {
 		t.Fatalf("card payoff entered the bill detail %+v", s.Bills)
@@ -112,7 +111,7 @@ func TestPaymentProgressExcludesCardPayoffFromBar(t *testing.T) {
 // A scheduled repayment owned by exactly one tracked card is a card-section
 // row. It stays a dated reservation but leaves the bar and the bill detail.
 func TestScheduledSingleCardRepaymentExcludedFromBarAndDetail(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	minimum := bill("card-minimum", "2026-11-30", 150)
 	minimum.Destinations = []string{"card-a"}
 	model.Schedules = append(model.Schedules, minimum)
@@ -128,7 +127,7 @@ func TestScheduledSingleCardRepaymentExcludedFromBarAndDetail(t *testing.T) {
 // A split transfer into two tracked cards is a real cash movement, not a
 // card-section repayment. It remains in the bar and in the bill detail.
 func TestScheduledSplitCardTransferStaysInBarAndDetail(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	split := bill("split-card-payment", "2026-11-30", 150)
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Schedules = append(model.Schedules, split)
@@ -150,7 +149,7 @@ func TestScheduledSplitCardTransferStaysInBarAndDetail(t *testing.T) {
 // Without a statement estimate the card payoff is unknown, but the non-card
 // bills still price the payment bar.
 func TestMissingStatementEstimateDoesNotNullPaymentBar(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Checkpoints = model.Checkpoints[:2] // drop card-b's closing observation
 
 	s := BuildAtCut(model, settings, stamp(paydayCut))

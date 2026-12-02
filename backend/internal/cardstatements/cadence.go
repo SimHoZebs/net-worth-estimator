@@ -33,6 +33,18 @@ func shiftIsoDay(date string, days int) string {
 	return domain.FormatIsoDate(domain.MustParseIsoDate(date).AddDate(0, 0, days))
 }
 
+// dayCloseCut parses a calendar day into its day-close cut for statement
+// evidence comparisons. Callers pass internally derived closing dates, so an
+// invalid day fails closed to the zero instant (the statement stays unknown)
+// instead of panicking.
+func dayCloseCut(date string) int64 {
+	cut, err := domain.DayCloseUnix(date)
+	if err != nil {
+		return 0
+	}
+	return cut
+}
+
 // LastClosingBefore returns the occurrence of day strictly before date,
 // clamped to the last day of shorter months.
 func LastClosingBefore(day int, date string) string {

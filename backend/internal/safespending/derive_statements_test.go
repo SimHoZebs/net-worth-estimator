@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -17,12 +16,12 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 	model := &types.FinancialModel{
 		Accounts: []types.Account{card},
 		Checkpoints: []types.Checkpoint{
-			{AccountID: card.ID, Balance: -100.30, ObservedAt: domain.DayCloseUnix("2026-09-30")},
-			{AccountID: card.ID, Balance: -250, ObservedAt: domain.DayCloseUnix("2026-10-31")},
+			{AccountID: card.ID, Balance: -100.30, ObservedAt: mustDayClose(t, "2026-09-30")},
+			{AccountID: card.ID, Balance: -250, ObservedAt: mustDayClose(t, "2026-10-31")},
 		},
 		PaymentTerms: []types.PaymentTerms{{AccountID: card.ID, MinimumFixed: 25, DueDay: 20}},
 	}
-	cut := domain.DayCloseUnix("2026-11-20")
+	cut := mustDayClose(t, "2026-11-20")
 	statements := deriveStatements(model, nil, cut)
 
 	byClose := map[string]types.DerivedStatement{}
@@ -61,8 +60,8 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 	// amount recorded at that close: the observation is authoritative.
 	payment := types.Transaction{
 		ID: "pay", SourceAccountID: ptr("checking"), Destinations: []string{card.ID},
-		Amount: fixed(60.20), PostedTime: domain.DayCloseUnix("2026-10-05"),
-		TransactionTime: domain.DayCloseUnix("2026-10-05"), Enabled: true,
+		Amount: fixed(60.20), PostedTime: mustDayClose(t, "2026-10-05"),
+		TransactionTime: mustDayClose(t, "2026-10-05"), Enabled: true,
 	}
 	model.Accounts = append(model.Accounts, types.Account{ID: "checking", Kind: types.AccountKindCash, Enabled: true})
 	model.Transactions = []types.Transaction{payment}
@@ -77,7 +76,7 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 func TestDeriveStatementsMarksUnknownAndNullDueDate(t *testing.T) {
 	card := types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}
 	model := &types.FinancialModel{Accounts: []types.Account{card}}
-	statements := deriveStatements(model, nil, domain.DayCloseUnix("2026-11-20"))
+	statements := deriveStatements(model, nil, mustDayClose(t, "2026-11-20"))
 	if len(statements) == 0 {
 		t.Fatal("expected at least one enumerated close")
 	}
@@ -96,7 +95,7 @@ func TestDeriveStatementsSkipsNonCardAccounts(t *testing.T) {
 		{ID: "cash", Kind: types.AccountKindCash, Enabled: true},
 		{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
 	}}
-	statements := deriveStatements(model, nil, domain.DayCloseUnix("2026-11-20"))
+	statements := deriveStatements(model, nil, mustDayClose(t, "2026-11-20"))
 	for _, statement := range statements {
 		if statement.AccountID != "card" {
 			t.Fatalf("derived statement for non-card account: %+v", statement)

@@ -15,8 +15,8 @@ func TestEqualTimeTransactionExecutionDoesNotDependOnIdentity(t *testing.T) {
 		Accounts:    []types.Account{{ID: account, Name: "Checking", Kind: types.AccountKindCash, MinBalance: &floor, Enabled: true}},
 		Checkpoints: []types.Checkpoint{{AccountID: account, Balance: 0, ObservedAt: 1767311999}, {AccountID: account, ObservedAt: 1767398399, Balance: 10}},
 		Transactions: []types.Transaction{
-			{ID: "z-inflow", Name: "Inflow", Destinations: []string{account}, Amount: amount, PostedTime: midnightUnix("2026-01-02"), TransactionTime: midnightUnix("2026-01-02"), ExecutionOrder: 2, Enabled: true},
-			{ID: "a-outflow", Name: "Outflow", SourceAccountID: &account, Amount: amount, PostedTime: midnightUnix("2026-01-02"), TransactionTime: midnightUnix("2026-01-02"), ExecutionOrder: 1, Enabled: true},
+			{ID: "z-inflow", Name: "Inflow", Destinations: []string{account}, Amount: amount, PostedTime: mustMidnightUnix(t, "2026-01-02"), TransactionTime: mustMidnightUnix(t, "2026-01-02"), ExecutionOrder: 2, Enabled: true},
+			{ID: "a-outflow", Name: "Outflow", SourceAccountID: &account, Amount: amount, PostedTime: mustMidnightUnix(t, "2026-01-02"), TransactionTime: mustMidnightUnix(t, "2026-01-02"), ExecutionOrder: 1, Enabled: true},
 		},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
@@ -38,7 +38,7 @@ func TestEqualTimeTransactionExecutionDoesNotDependOnIdentity(t *testing.T) {
 		t.Fatalf("final checkpoint reset = %v, want 10", got)
 	}
 	// Projection execution shares history's ordering, even if display position differs.
-	resolved := ResolveOccurrences(nil, model.Transactions, "2026-01-02", "2026-01-02", true)
+	resolved := mustResolveOccurrences(t, nil, model.Transactions, "2026-01-02", "2026-01-02", true)
 	occurrences := resolved.ByDate["2026-01-02"]
 	sortOccurrences(occurrences)
 	if occurrences[0].Transaction.ExecutionOrder != 1 {

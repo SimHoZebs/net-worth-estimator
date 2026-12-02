@@ -5,13 +5,12 @@ import (
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 const paydayCut = "2026-11-15T12:00:00Z"
 
-func paydayFixture() (*types.FinancialModel, *types.SafeSpendingSettings) {
+func paydayFixture(t *testing.T) (*types.FinancialModel, *types.SafeSpendingSettings) {
 	model := baseModel()
 	model.Checkpoints[0] = types.Checkpoint{AccountID: "checking", Balance: 900, AvailableBalance: ptr(900.0), ObservedAt: stamp("2026-11-14T20:00:00Z")}
 	model.Accounts = append(model.Accounts,
@@ -19,8 +18,8 @@ func paydayFixture() (*types.FinancialModel, *types.SafeSpendingSettings) {
 		types.Account{ID: "card-b", Name: "Card B", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
 	)
 	model.Checkpoints = append(model.Checkpoints,
-		types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: domain.DayCloseUnix("2026-10-19")},
-		types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: domain.DayCloseUnix("2026-10-19")},
+		types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: mustDayClose(t, "2026-10-19")},
+		types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: mustDayClose(t, "2026-10-19")},
 	)
 	model.Schedules = []types.Schedule{
 		bill("rent", "2026-11-20", 250),
@@ -37,7 +36,7 @@ func paydayFixture() (*types.FinancialModel, *types.SafeSpendingSettings) {
 }
 
 func TestPaydayAllowanceIsSmallerOfTwoCashChecks(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	if summary.CashAsOf != "2026-11-15" {
 		t.Fatalf("dated ledger %+v", summary)
@@ -64,7 +63,7 @@ func TestPaydayAllowanceIsSmallerOfTwoCashChecks(t *testing.T) {
 }
 
 func TestPaydayObligationsDueOnPaydayAreSeparate(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Schedules = append(model.Schedules, bill("payoff-bill", "2026-11-30", 100))
 	settings.BillScheduleIDs = []string{"rent", "payoff-bill"}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
@@ -83,7 +82,7 @@ func TestPaydayObligationsDueOnPaydayAreSeparate(t *testing.T) {
 }
 
 func TestPlannedCardPaymentReducesPayoffOnce(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	minimum := bill("card-minimum", "2026-11-30", 150)
 	minimum.Destinations = []string{"card-a"}
 	model.Schedules = append(model.Schedules, minimum)
@@ -97,7 +96,7 @@ func TestPlannedCardPaymentReducesPayoffOnce(t *testing.T) {
 }
 
 func TestScheduledSplitCardPaymentCannotSettleBothCards(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	split := bill("split-card-payment", "2026-11-21", 150)
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Schedules = append(model.Schedules, split)
@@ -115,7 +114,7 @@ func TestScheduledSplitCardPaymentCannotSettleBothCards(t *testing.T) {
 }
 
 func TestClosingDayThirtyOneClampsInShorterMonth(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	for i := range model.Accounts {
 		if model.Accounts[i].ID == "card-a" {
 			model.Accounts[i].StatementClosingDay = 31
@@ -137,7 +136,7 @@ func TestClosingDayThirtyOneClampsInShorterMonth(t *testing.T) {
 }
 
 func TestCardPaymentReducesCashAndPayoffOnce(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settlement := payment("card-payment", 200, "2026-11-14T21:00:00Z")
 	settlement.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{settlement}
@@ -156,7 +155,7 @@ func TestCardPaymentReducesCashAndPayoffOnce(t *testing.T) {
 }
 
 func TestScheduledCardChargeBelongsToStatementEstimateNotCashBills(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	charge := bill("card-charge", "2026-11-10", 75)
 	charge.SourceAccountID = ptr("card-a")
 	model.Schedules = append(model.Schedules, charge)
@@ -172,7 +171,7 @@ func TestScheduledCardChargeBelongsToStatementEstimateNotCashBills(t *testing.T)
 }
 
 func TestUncertainStatementBalanceLeavesRoomsUnknownButShowsObligations(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Checkpoints = model.Checkpoints[:2] // drop card-b's closing observation
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	if !slices.Contains(summary.Reasons, ReasonStatementBalanceUnavailable) {
@@ -201,10 +200,10 @@ func statementAmount(t *testing.T, statements []types.DerivedStatement, accountI
 }
 
 func TestClosedStatementAppliesChargesBetweenCheckpointAndClose(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	for i := range model.Checkpoints {
 		if model.Checkpoints[i].AccountID == "card-a" {
-			model.Checkpoints[i].ObservedAt = domain.DayCloseUnix("2026-10-01")
+			model.Checkpoints[i].ObservedAt = mustDayClose(t, "2026-10-01")
 		}
 	}
 	charge := payment("card-purchase", 150, "2026-10-10T10:00:00Z")
@@ -217,7 +216,7 @@ func TestClosedStatementAppliesChargesBetweenCheckpointAndClose(t *testing.T) {
 }
 
 func TestCloseDayObservationAfterCutIsNotEvidence(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -9999, ObservedAt: stamp("2026-11-19T20:00:00Z")})
 	cut := stamp("2026-11-19T12:00:00Z")
 	_ = BuildAtCut(model, settings, cut)
@@ -232,7 +231,7 @@ func TestCloseDayObservationAfterCutIsNotEvidence(t *testing.T) {
 }
 
 func TestStatementEstimateIncludesRecordedActivityAndDedupesClaims(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	purchase := payment("unscheduled-purchase", 75, "2026-11-10T10:00:00Z")
 	purchase.SourceAccountID = ptr("card-a")
 	purchase.Destinations = nil
@@ -257,7 +256,7 @@ func TestStatementEstimateIncludesRecordedActivityAndDedupesClaims(t *testing.T)
 }
 
 func TestRefundBeforeChargeInUnorderedRowsGivesSameNet(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	charge := payment("late-purchase", 75, "2026-11-10T10:00:00Z")
 	charge.SourceAccountID = ptr("card-a")
 	charge.Destinations = nil
@@ -270,7 +269,7 @@ func TestRefundBeforeChargeInUnorderedRowsGivesSameNet(t *testing.T) {
 }
 
 func TestExcessPlannedPaymentCarriesToNewerStatement(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardAccountIDs = []string{"card-a"}
 	settings.BillScheduleIDs = []string{"rent", "card-payment"}
 	for i := range model.Checkpoints {
@@ -299,7 +298,7 @@ func TestExcessPlannedPaymentCarriesToNewerStatement(t *testing.T) {
 }
 
 func TestPaymentFromUnselectedCashAccountSettlesDebt(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Accounts = append(model.Accounts, types.Account{ID: "savings", Name: "Savings", Kind: types.AccountKindCash, Enabled: true})
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "savings", Balance: 1000, AvailableBalance: ptr(1000.0), ObservedAt: stamp("2026-11-14T20:00:00Z")})
 	settlement := payment("savings-payment", 200, "2026-11-14T21:00:00Z")
@@ -311,7 +310,7 @@ func TestPaymentFromUnselectedCashAccountSettlesDebt(t *testing.T) {
 }
 
 func TestSplitRoutingLeavesStatementPayoffUnavailable(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	split := payment("split", 200, "2026-11-14T21:00:00Z")
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Transactions = []types.Transaction{split}
@@ -322,7 +321,7 @@ func TestSplitRoutingLeavesStatementPayoffUnavailable(t *testing.T) {
 }
 
 func TestEveryStatementCloseBeforeConfiguredPayoffIsCounted(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	for i := range model.Schedules {
 		if model.Schedules[i].ID == "salary" {
 			model.Schedules[i].StartDate = "2027-02-28"
@@ -345,7 +344,7 @@ func TestEveryStatementCloseBeforeConfiguredPayoffIsCounted(t *testing.T) {
 }
 
 func TestSelectedDebtAccountNeedsNoPaymentTerms(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.PaymentTerms = nil
 	settings.CardAccountIDs = []string{"card-a"}
 	cut := stamp(paydayCut)
@@ -374,13 +373,13 @@ func TestSelectedDebtAccountNeedsNoPaymentTerms(t *testing.T) {
 }
 
 func TestNullCardSelectionUsesDeclaredCreditCards(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardAccountIDs = nil
 	model.Accounts = append(model.Accounts,
 		types.Account{ID: "prime_card", Name: "Prime", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
 		types.Account{ID: "loan-other", Kind: types.AccountKindDebt, Enabled: true},
 	)
-	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "prime_card", Balance: -50, ObservedAt: domain.DayCloseUnix("2026-10-19")})
+	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "prime_card", Balance: -50, ObservedAt: mustDayClose(t, "2026-10-19")})
 	cut := stamp(paydayCut)
 	_ = BuildAtCut(model, settings, cut)
 	// A null selection tracks every declared credit card and nothing else:
@@ -401,7 +400,7 @@ func TestNullCardSelectionUsesDeclaredCreditCards(t *testing.T) {
 }
 
 func TestCardSelectionDistinguishesNullFromEmpty(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	cut := stamp(paydayCut)
 	// The derived history read prices every enabled credit card regardless
 	// of the selection; only the payoff reserve follows the picker.
@@ -427,7 +426,7 @@ func TestCardSelectionDistinguishesNullFromEmpty(t *testing.T) {
 }
 
 func TestExplicitSelectionRequiresDeclaredCreditCard(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	// An explicitly selected account is tracked only when it is declared a
 	// credit card. A neutral cash label or an unrelated loan is not tracked,
 	// mirroring the frontend's declared-card picker.
@@ -438,7 +437,7 @@ func TestExplicitSelectionRequiresDeclaredCreditCard(t *testing.T) {
 	)
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{
 		AccountID: "synced_card", Balance: -75,
-		ObservedAt: domain.DayCloseUnix("2026-10-19"),
+		ObservedAt: mustDayClose(t, "2026-10-19"),
 	})
 	settings.CardAccountIDs = []string{"synced_card", "cash_account"}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
@@ -455,14 +454,14 @@ func TestExplicitSelectionRequiresDeclaredCreditCard(t *testing.T) {
 }
 
 func TestCardToCardTransferFollowsBalanceApplication(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	// Two explicitly tracked declared credit cards. Their kind must not change
 	// which leg is a charge and which a payment.
 	model.Accounts = append(model.Accounts,
 		types.Account{ID: "cash-card-x", Name: "Card X", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
 		types.Account{ID: "cash-card-y", Name: "Card Y", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
 	)
-	closeAt := domain.DayCloseUnix("2026-10-19")
+	closeAt := mustDayClose(t, "2026-10-19")
 	model.Checkpoints = append(model.Checkpoints,
 		types.Checkpoint{AccountID: "cash-card-x", Balance: -100, ObservedAt: closeAt},
 		types.Checkpoint{AccountID: "cash-card-y", Balance: -100, ObservedAt: closeAt},
@@ -520,7 +519,7 @@ func setCardClosingDay(t *testing.T, model *types.FinancialModel, accountID stri
 }
 
 func TestIntercardTransferAppliesDatedLegsWithoutCashOutflow(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	transferAt := stamp("2026-11-10T10:00:00Z")
 	model.Transactions = []types.Transaction{{
 		ID: "transfer", Name: "transfer", SourceAccountID: ptr("card-a"),
@@ -552,14 +551,14 @@ func TestIntercardTransferAppliesDatedLegsWithoutCashOutflow(t *testing.T) {
 }
 
 func TestIntercardTransferAcrossDifferentCloseDates(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	// Card A closes on the 19th, so its 11-19 statement settles before the
 	// 11-30 payday. Card B closes on the 5th, so its only in-window close is
 	// 11-05 and the next one falls after payday.
 	setCardClosingDay(t, model, "card-a", 19)
 	setCardClosingDay(t, model, "card-b", 5)
-	setCardCheckpoint(t, model, "card-a", -500, domain.DayCloseUnix("2026-10-19"))
-	setCardCheckpoint(t, model, "card-b", -100, domain.DayCloseUnix("2026-11-05"))
+	setCardCheckpoint(t, model, "card-a", -500, mustDayClose(t, "2026-10-19"))
+	setCardCheckpoint(t, model, "card-b", -100, mustDayClose(t, "2026-11-05"))
 	transferAt := stamp("2026-11-10T10:00:00Z")
 	model.Transactions = []types.Transaction{{
 		ID: "transfer", Name: "transfer", SourceAccountID: ptr("card-a"),
@@ -590,7 +589,7 @@ func TestIntercardTransferAcrossDifferentCloseDates(t *testing.T) {
 }
 
 func TestScheduledIntercardTransferMatchesClaimedTransfer(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Schedules = append(model.Schedules, types.Schedule{
 		ID: "balance-transfer", Name: "balance transfer", SourceAccountID: ptr("card-a"),
 		Destinations: []string{"card-b"}, Amount: fixed(50),
@@ -615,9 +614,9 @@ func TestScheduledIntercardTransferMatchesClaimedTransfer(t *testing.T) {
 }
 
 func TestSplitIntercardTransferLeavesPayoffUnavailable(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Accounts = append(model.Accounts, types.Account{ID: "card-c", Name: "Card C", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
-	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-c", Balance: -75, ObservedAt: domain.DayCloseUnix("2026-10-19")})
+	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-c", Balance: -75, ObservedAt: mustDayClose(t, "2026-10-19")})
 	settings.CardAccountIDs = []string{"card-a", "card-b", "card-c"}
 	transferAt := stamp("2026-11-10T10:00:00Z")
 	model.Transactions = []types.Transaction{{
@@ -636,7 +635,7 @@ func TestSplitIntercardTransferLeavesPayoffUnavailable(t *testing.T) {
 }
 
 func TestPaydayRequiresInflowIntoSelectedCash(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	for i := range model.Schedules {
 		if model.Schedules[i].ID == "salary" {
 			model.Schedules[i].SourceAccountID = ptr("checking")
@@ -656,7 +655,7 @@ func TestPaydayRequiresInflowIntoSelectedCash(t *testing.T) {
 }
 
 func TestSameDayPayCountsUnlessPostedClaimSettlesIt(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	for i := range model.Schedules {
 		if model.Schedules[i].ID == "salary" {
 			model.Schedules[i].StartDate = "2026-11-15"
@@ -678,7 +677,7 @@ func TestSameDayPayCountsUnlessPostedClaimSettlesIt(t *testing.T) {
 }
 
 func TestPendingIncomeClaimCountsOnceLikePosted(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	paycheck := payment("pending-paycheck", 400, "2026-11-15T09:00:00Z")
 	paycheck.Pending = true
 	paycheck.SourceAccountID = nil
@@ -694,7 +693,7 @@ func TestPendingIncomeClaimCountsOnceLikePosted(t *testing.T) {
 }
 
 func TestUnrelatedUnresolvedMovementDoesNotHideStatementPayoff(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Accounts = append(model.Accounts, types.Account{ID: "loan-other", Kind: types.AccountKindDebt, Enabled: true})
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "loan-other", Balance: -100, ObservedAt: stamp("2026-11-14T20:00:00Z")})
 	unresolved := payment("unrelated", 0, "2026-11-14T21:00:00Z")
@@ -707,7 +706,7 @@ func TestUnrelatedUnresolvedMovementDoesNotHideStatementPayoff(t *testing.T) {
 }
 
 func TestNoIncomeKeepsDatedObligationsButNoAllowance(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.IncomeScheduleIDs = nil
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	if summary.IncomeFunded != nil || summary.FundingRoom != nil {
@@ -741,7 +740,7 @@ func TestBillSettlementRequiresExactClaimByEvidenceCut(t *testing.T) {
 			billDates: []string{"2026-10-20", "2026-11-20"}, statuses: []string{"paid", "unpaid"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			model, settings := paydayFixture()
+			model, settings := paydayFixture(t)
 			// The rule spans both cycles; the payment window starts 11-01.
 			model.Schedules[0].StartDate = "2026-10-20"
 			actual := payment("rent-actual", 250, "2026-11-14T19:00:00Z")
@@ -779,7 +778,7 @@ func TestBillSettlementRequiresExactClaimByEvidenceCut(t *testing.T) {
 func TestRealPendingClaimCountsOnceLikePosted(t *testing.T) {
 	for _, afterObservation := range []bool{false, true} {
 		t.Run(map[bool]string{false: "before-observation", true: "after-observation"}[afterObservation], func(t *testing.T) {
-			model, settings := paydayFixture()
+			model, settings := paydayFixture(t)
 			model.Checkpoints[0].Balance = 1150
 			at := "2026-11-14T19:00:00Z"
 			if afterObservation {
@@ -812,7 +811,7 @@ func TestRealPendingClaimCountsOnceLikePosted(t *testing.T) {
 
 func TestPendingBillCashCoverageWithoutGapInference(t *testing.T) {
 	for _, balance := range []float64{900, 1149} {
-		model, settings := paydayFixture()
+		model, settings := paydayFixture(t)
 		model.Checkpoints[0].Balance = balance
 		hold := payment("uncovered-hold", 250, "2026-11-14T19:00:00Z")
 		hold.Pending = true
@@ -834,7 +833,7 @@ func TestPendingBillCashCoverageWithoutGapInference(t *testing.T) {
 // nor denies payment. The unclaimed bill stays expected, priced and deducted
 // once, so the subtotal and the room before income stay available.
 func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Schedules[0].StartDate = "2026-11-15"
 	model.Checkpoints[0] = types.Checkpoint{AccountID: "checking", Balance: 900, AvailableBalance: ptr(900.0), ObservedAt: stamp("2026-11-15T08:00:00Z")}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
@@ -860,7 +859,7 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 // Synthetic regression: a claimed bill keeps its ledger row and amount but is
 // not deducted from cash a second time through the obligation subtotal.
 func TestClaimedBillAmountIsNotDeductedTwice(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	base := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, base.CheckingAvailable, 900)
 
@@ -877,7 +876,7 @@ func TestClaimedBillAmountIsNotDeductedTwice(t *testing.T) {
 // The configured payoff window includes unclaimed earlier bills, even if
 // one fell on a different selected paycheck date.
 func TestPastDueBillInCurrentIncomeCycleIsCountedOnce(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	for i := range model.Schedules {
 		if model.Schedules[i].ID == "salary" {
 			// Income on the 1st: the previous cycle boundary is 11-01 and the
@@ -917,7 +916,7 @@ func TestPastDueBillInCurrentIncomeCycleIsCountedOnce(t *testing.T) {
 // lookback boundary keeps that cycle, so a bill that came due after it is still
 // expected and counted while older arrears before it stay out.
 func TestAnnualPaydayKeepsPastDueCurrentCycleBill(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	for i := range model.Schedules {
 		if model.Schedules[i].ID == "salary" {
 			model.Schedules[i].Recurrence = types.Recurrence{Unit: types.RecurrenceYear, Interval: 1}

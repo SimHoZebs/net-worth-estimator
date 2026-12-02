@@ -48,10 +48,10 @@ func purchaseRequest(balance float64, items ...any) types.SimulationRequest {
 	}
 }
 
-func establishedTransaction(id, date, amount string, inflow bool) types.Transaction {
+func establishedTransaction(t *testing.T, id, date, amount string, inflow bool) types.Transaction {
 	source := "cash"
 	transaction := types.Transaction{ID: id, Name: id, SourceAccountID: &source, Enabled: true,
-		PostedTime: midnightUnix(date), TransactionTime: midnightUnix(date),
+		PostedTime: mustMidnightUnix(t, date), TransactionTime: mustMidnightUnix(t, date),
 		Amount: types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": amount}}}
 	if inflow {
 		transaction.SourceAccountID = nil
@@ -78,9 +78,9 @@ func TestPurchasesProtectFuturePayments(t *testing.T) {
 			request := purchaseRequest(1000,
 				plannedPurchase("laptop", "2026-02-01", "500", 0),
 				plannedPurchase("chair", "2026-02-01", "150", 1),
-				establishedTransaction("pay", "2026-02-05", "1000", true),
+				establishedTransaction(t, "pay", "2026-02-05", "1000", true),
 			)
-			rent := establishedTransaction("rent", "2026-02-02", "900", false)
+			rent := establishedTransaction(t, "rent", "2026-02-02", "900", false)
 			if recurring {
 				end := "2026-02-02"
 				request.Model.Schedules = []types.Schedule{{ID: rent.ID, Name: rent.Name,
@@ -137,8 +137,8 @@ func TestPurchaseQueueStrictOrderAndWholeItems(t *testing.T) {
 
 func TestPurchasesExecuteAfterEstablishedSameDayPayments(t *testing.T) {
 	request := purchaseRequest(0, plannedPurchase("want", "2026-02-01", "500", 0),
-		establishedTransaction("pay", "2026-02-01", "1500", true),
-		establishedTransaction("bill", "2026-02-01", "400", false))
+		establishedTransaction(t, "pay", "2026-02-01", "1500", true),
+		establishedTransaction(t, "bill", "2026-02-01", "400", false))
 	request.Model.Transactions[1].TransactionTime++ // Pay arrives before the one-time bill.
 	source := "cash"
 	end := request.StartDate
@@ -174,7 +174,7 @@ func TestPurchaseDatesAndDisabledItems(t *testing.T) {
 func TestPurchaseNeverAppliedAsHistory(t *testing.T) {
 	request := purchaseRequest(1000, plannedPurchase("old-wish", "2025-01-01", "500", 0))
 	model := types.FinancialModel{Accounts: request.Model.Accounts, Transactions: request.Model.Transactions, PlannedPurchases: request.Model.PlannedPurchases,
-		Checkpoints: []types.Checkpoint{{AccountID: "cash", Balance: 1000, ObservedAt: dayCloseUnix(string(request.StartDate))}}}
+		Checkpoints: []types.Checkpoint{{AccountID: "cash", Balance: 1000, ObservedAt: mustDayCloseUnix(t, string(request.StartDate))}}}
 	prepared, err := PrepareSimulationRequest(&model, &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: request.StartDate, HorizonYears: 1}, types.ModelOverrides{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +207,7 @@ func TestPurchasesRespectAccountFloorAndDoNotPartiallyPurchase(t *testing.T) {
 func TestPurchaseAtCheckpointDoesNotChangeBaselineBands(t *testing.T) {
 	request := purchaseRequest(1000, plannedPurchase("wish", "2025-01-01", "500", 0))
 	model := types.FinancialModel{Accounts: request.Model.Accounts, Transactions: request.Model.Transactions, PlannedPurchases: request.Model.PlannedPurchases,
-		Checkpoints: []types.Checkpoint{{AccountID: "cash", Balance: 1000, ObservedAt: dayCloseUnix(string(request.StartDate))}}}
+		Checkpoints: []types.Checkpoint{{AccountID: "cash", Balance: 1000, ObservedAt: mustDayCloseUnix(t, string(request.StartDate))}}}
 	settings := types.ProjectionRuntimeSettings{FallbackProjectionStartDate: request.StartDate, HorizonYears: 1}
 	seed := int64(42)
 	result, err := StochasticProjection(context.Background(), &model, &settings, types.ModelOverrides{}, types.StochasticConfig{RunCount: 5, Seed: &seed}, nil)
@@ -225,8 +225,8 @@ func TestPurchaseAtCheckpointDoesNotChangeBaselineBands(t *testing.T) {
 func TestPurchasesCanResumeAfterExistingGap(t *testing.T) {
 	request := purchaseRequest(100,
 		plannedPurchase("want", "2026-02-01", "50", 0),
-		establishedTransaction("bill", "2026-02-02", "200", false),
-		establishedTransaction("pay", "2026-02-03", "1000", true))
+		establishedTransaction(t, "bill", "2026-02-02", "200", false),
+		establishedTransaction(t, "pay", "2026-02-03", "1000", true))
 	run, err := simulatePurchases(request)
 	if err != nil {
 		t.Fatal(err)
@@ -239,8 +239,8 @@ func TestPurchasesCanResumeAfterExistingGap(t *testing.T) {
 func TestPurchaseProtectsPaymentsBelowReportDisplayThreshold(t *testing.T) {
 	request := purchaseRequest(1000,
 		plannedPurchase("want", "2026-02-01", "500.01", 0),
-		establishedTransaction("bill", "2026-02-02", "500", false),
-		establishedTransaction("pay", "2026-02-03", "1000", true))
+		establishedTransaction(t, "bill", "2026-02-02", "500", false),
+		establishedTransaction(t, "pay", "2026-02-03", "1000", true))
 	run, err := simulatePurchases(request)
 	if err != nil {
 		t.Fatal(err)
@@ -253,8 +253,8 @@ func TestPurchaseProtectsPaymentsBelowReportDisplayThreshold(t *testing.T) {
 func TestPurchaseCanResumeAfterSameDayReplenishment(t *testing.T) {
 	request := purchaseRequest(100,
 		plannedPurchase("want", "2026-02-01", "50", 0),
-		establishedTransaction("bill", "2026-02-02", "200", false),
-		establishedTransaction("pay", "2026-02-02", "1000", true))
+		establishedTransaction(t, "bill", "2026-02-02", "200", false),
+		establishedTransaction(t, "pay", "2026-02-02", "1000", true))
 	run, err := simulatePurchases(request)
 	if err != nil {
 		t.Fatal(err)
@@ -288,7 +288,7 @@ func TestPurchaseValidation(t *testing.T) {
 			case "name":
 				purchase.Name = ""
 			case "dependency":
-				bill := establishedTransaction("bill", "2026-02-02", "1", false)
+				bill := establishedTransaction(t, "bill", "2026-02-02", "1", false)
 				bill.Amount.Config["expression"] = "x"
 				bill.Amount.Inputs = map[string]types.AmountInputBinding{"x": {Source: "provider", Provider: "model-value", Arguments: map[string]any{"id": "want"}}}
 				request.Model.Transactions = append(request.Model.Transactions, bill)
@@ -307,8 +307,8 @@ func TestPurchaseValidation(t *testing.T) {
 func TestPurchaseProtectsDownstreamTransferAndLaterRecurringBill(t *testing.T) {
 	request := purchaseRequest(1000,
 		plannedPurchase("want", "2026-02-01", "500", 0),
-		establishedTransaction("transfer", "2026-02-02", "900", false),
-		establishedTransaction("pay", "2026-02-04", "1000", true))
+		establishedTransaction(t, "transfer", "2026-02-02", "900", false),
+		establishedTransaction(t, "pay", "2026-02-04", "1000", true))
 	floor := 0.0
 	request.Model.Accounts = append(request.Model.Accounts, types.Account{ID: "bills", Name: "bills", Kind: types.AccountKindCash, MinBalance: &floor, Enabled: true, Display: types.PassthroughDisplay("bills", "bills")})
 	request.Model.Transactions[0].Destinations = []string{"bills"}
@@ -332,7 +332,7 @@ func TestPurchaseProtectsDownstreamTransferAndLaterRecurringBill(t *testing.T) {
 func TestPurchaseUsesCanonicalDestinationLimitDistinction(t *testing.T) {
 	request := purchaseRequest(1000,
 		plannedPurchase("want", "2026-02-01", "500", 0),
-		establishedTransaction("transfer", "2026-02-02", "900", false))
+		establishedTransaction(t, "transfer", "2026-02-02", "900", false))
 	ceiling := 0.0
 	request.Model.Accounts = append(request.Model.Accounts, types.Account{ID: "paid-debt", Name: "paid-debt", Kind: types.AccountKindDebt, MaxBalance: &ceiling, Enabled: true, Display: types.PassthroughDisplay("paid-debt", "paid-debt")})
 	request.Model.Transactions[0].Destinations = []string{"paid-debt"}
@@ -394,7 +394,9 @@ func TestPurchaseBranchPreservesSameDayPriority(t *testing.T) {
 	wish := plannedPurchase("wish", "2026-02-01", "500", 0)
 	schedule := []scheduledPurchase{{purchase: &wish, date: "2026-02-05"}}
 	byDate := map[string][]DatedTransactionOccurrence{"2026-02-05": {{Transaction: &types.Transaction{ID: "bill"}, Rule: &types.Schedule{}}}}
-	appendScheduledPurchases(byDate, schedule)
+	if err := appendScheduledPurchases(byDate, schedule); err != nil {
+		t.Fatal(err)
+	}
 	sortOccurrences(byDate["2026-02-05"])
 	if byDate["2026-02-05"][1].Transaction.ID != wish.ID {
 		t.Fatal("branch purchase preempted a recurring payment")

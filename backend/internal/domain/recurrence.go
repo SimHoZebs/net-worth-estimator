@@ -18,6 +18,8 @@ import (
 // DatedTransactionOccurrence binds a transaction to its declaration order. Rule is
 // non-nil for rule-generated instances; DocPath is the validation-style path
 // identifying the owning row (["transactions", i] or ["schedules", i]).
+// DocPath is diagnostic only: it names the source row for error messages and
+// never drives expansion, ordering, or persistence.
 type DatedTransactionOccurrence struct {
 	Transaction *types.Transaction
 	Index       int
@@ -107,8 +109,13 @@ func transactionDay(transaction *types.Transaction) string {
 }
 
 // midnightUnix returns Unix seconds for UTC midnight of a calendar day.
-func midnightUnix(date string) int64 {
-	return MustParseIsoDate(date).Unix()
+// A malformed day is an error, never a panic: expansion callers propagate it.
+func midnightUnix(date string) (int64, error) {
+	parsed, err := ParseIsoDate(date)
+	if err != nil {
+		return 0, err
+	}
+	return parsed.Unix(), nil
 }
 
 // RecurrenceDivisor converts annual rates to per-occurrence rates: daily
@@ -140,8 +147,13 @@ func RecurrenceDivisor(recurrence types.Recurrence) float64 {
 
 // weekdayOf returns the Sunday-first weekday of a validated calendar date
 // (0=Sunday..6=Saturday), matching the Recurrence.Weekdays encoding.
-func weekdayOf(date string) int {
-	return int(MustParseIsoDate(date).Weekday())
+// A malformed day is an error, never a panic.
+func weekdayOf(date string) (int, error) {
+	parsed, err := ParseIsoDate(date)
+	if err != nil {
+		return 0, err
+	}
+	return int(parsed.Weekday()), nil
 }
 
 func weekdayIn(weekdays []int, weekday int) bool {
@@ -154,8 +166,13 @@ func weekdayIn(weekdays []int, weekday int) bool {
 }
 
 // addDays moves a validated calendar day by whole days.
-func addDays(date string, days int) string {
-	return FormatIsoDate(MustParseIsoDate(date).AddDate(0, 0, days))
+// A malformed day is an error, never a panic.
+func addDays(date string, days int) (string, error) {
+	parsed, err := ParseIsoDate(date)
+	if err != nil {
+		return "", err
+	}
+	return FormatIsoDate(parsed.AddDate(0, 0, days)), nil
 }
 
 // monthsBetween counts whole calendar months from start to date by year and
@@ -169,12 +186,16 @@ func monthsBetween(start, date string) int {
 // recurrenceNthWeekday derives the monthly byNthWeekday shape from the start
 // date: its weekday, its ordinal within its month (nth=ceil(day/7), 1..5),
 // and whether a week later crosses into the next month (isLast).
-func recurrenceNthWeekday(startDate string) (weekday time.Weekday, nth int, isLast bool) {
-	start := MustParseIsoDate(startDate)
+// A malformed start date is an error, never a panic.
+func recurrenceNthWeekday(startDate string) (weekday time.Weekday, nth int, isLast bool, err error) {
+	start, err := ParseIsoDate(startDate)
+	if err != nil {
+		return 0, 0, false, err
+	}
 	weekday = start.Weekday()
 	nth = (start.Day()-1)/7 + 1
 	isLast = start.AddDate(0, 0, 7).Month() != start.Month()
-	return weekday, nth, isLast
+	return weekday, nth, isLast, nil
 }
 
 // nthWeekdayDate resolves one monthly byNthWeekday occurrence within the
@@ -202,14 +223,18 @@ func nthWeekdayDate(year int, month time.Month, weekday time.Weekday, nth int, i
 // nthWeekdayMonthsAfter resolves the byNthWeekday occurrence monthsAfter
 // calendar months after the start date's month, deriving the weekday shape
 // from the start date. It reports false for months that lack the weekday
-// ordinal; callers skip those months.
-func nthWeekdayMonthsAfter(startDate string, monthsAfter int) (string, bool) {
-	weekday, nth, isLast := recurrenceNthWeekday(startDate)
+// ordinal; callers skip those months. A malformed start date is an error.
+func nthWeekdayMonthsAfter(startDate string, monthsAfter int) (string, bool, error) {
+	weekday, nth, isLast, err := recurrenceNthWeekday(startDate)
+	if err != nil {
+		return "", false, err
+	}
 	year, month, _ := splitIsoDate(startDate)
 	nextMonthIndex := (month - 1) + monthsAfter
 	targetYear := year + floorDiv(nextMonthIndex, 12)
 	targetMonth := time.Month(((nextMonthIndex%12)+12)%12 + 1)
-	return nthWeekdayDate(targetYear, targetMonth, weekday, nth, isLast)
+	occurrence, ok := nthWeekdayDate(targetYear, targetMonth, weekday, nth, isLast)
+	return occurrence, ok, nil
 }
 
 // AdvanceRuleDate moves a calendar day forward by whole schedule periods,
@@ -217,8 +242,11 @@ func nthWeekdayMonthsAfter(startDate string, monthsAfter int) (string, bool) {
 // it to list future-only Upcoming dates after the latest recorded movement.
 // Weekly multi-day schedules have no single per-period date, so this returns
 // the week anchor (start plus whole weeks); occurrence enumeration lives in
-// recurrenceDatesFrom, not here.
-func AdvanceRuleDate(date string, recurrence types.Recurrence, periodCount int) string {
+// recurrenceDatesFrom, not here. A malformed base date is an error.
+func AdvanceRuleDate(date string, recurrence types.Recurrence, periodCount int) (string, error) {
+	if _, err := ParseIsoDate(date); err != nil {
+		return "", err
+	}
 	interval := recurrence.Interval
 	if interval <= 0 {
 		interval = 1
@@ -232,11 +260,11 @@ func AdvanceRuleDate(date string, recurrence types.Recurrence, periodCount int) 
 		if recurrence.MonthlyMode == types.RecurrenceMonthlyByNthWeekday {
 			return advanceNthWeekday(date, interval, periodCount)
 		}
-		return AddMonthsClamped(date, interval*periodCount)
+		return AddMonthsClamped(date, interval*periodCount), nil
 	case types.RecurrenceYear:
-		return AddMonthsClamped(date, interval*12*periodCount)
+		return AddMonthsClamped(date, interval*12*periodCount), nil
 	default:
-		return date
+		return date, nil
 	}
 }
 
@@ -244,15 +272,19 @@ func AdvanceRuleDate(date string, recurrence types.Recurrence, periodCount int) 
 // weekday shape from the base occurrence and skipping months that lack the
 // ordinal. Bases are occurrences by construction (the latest recorded
 // movement), so the derived shape matches the schedule's own.
-func advanceNthWeekday(date string, interval, periodCount int) string {
+func advanceNthWeekday(date string, interval, periodCount int) (string, error) {
 	monthsAfter := interval * periodCount
 	for guard := 0; guard < 2400; guard++ {
-		if occurrence, ok := nthWeekdayMonthsAfter(date, monthsAfter); ok {
-			return occurrence
+		occurrence, ok, err := nthWeekdayMonthsAfter(date, monthsAfter)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			return occurrence, nil
 		}
 		monthsAfter += interval
 	}
-	return AddMonthsClamped(date, interval*periodCount)
+	return AddMonthsClamped(date, interval*periodCount), nil
 }
 
 // recurrenceFromFrequency maps a legacy loan-term frequency onto a schedule
@@ -266,7 +298,10 @@ func recurrenceFromFrequency(frequency types.Frequency, startDate string) types.
 	case types.FrequencyWeekly:
 		weekdays := []int(nil)
 		if IsValidIsoDate(startDate) {
-			weekdays = []int{weekdayOf(startDate)}
+			weekday, err := weekdayOf(startDate)
+			if err == nil {
+				weekdays = []int{weekday}
+			}
 		}
 		return types.Recurrence{Unit: types.RecurrenceWeek, Interval: 1, Weekdays: weekdays}
 	case types.FrequencyMonthly:
@@ -304,8 +339,14 @@ func validRecurrence(recurrence types.Recurrence) bool {
 // The fast-forward offset lets callers resume enumeration near a window
 // without expanding the whole prefix; every loop advances its cursor past
 // endDate, so unknown or degenerate inputs terminate through the
-// validRecurrence gate above.
-func recurrenceDatesFrom(recurrence types.Recurrence, startDate, endDate string, startPeriod int) []string {
+// validRecurrence gate above. Malformed dates are errors.
+func recurrenceDatesFrom(recurrence types.Recurrence, startDate, endDate string, startPeriod int) ([]string, error) {
+	if _, err := ParseIsoDate(startDate); err != nil {
+		return nil, err
+	}
+	if _, err := ParseIsoDate(endDate); err != nil {
+		return nil, err
+	}
 	dates := []string{}
 	interval := recurrence.Interval
 	if interval <= 0 {
@@ -317,22 +358,47 @@ func recurrenceDatesFrom(recurrence types.Recurrence, startDate, endDate string,
 	switch recurrence.Unit {
 	case types.RecurrenceDay:
 		for period := startPeriod; ; period++ {
-			occurrenceDate := addDays(startDate, period*interval)
+			occurrenceDate, err := addDays(startDate, period*interval)
+			if err != nil {
+				return nil, err
+			}
 			if CompareIsoDates(occurrenceDate, endDate) > 0 {
 				break
 			}
 			dates = append(dates, occurrenceDate)
 		}
 	case types.RecurrenceWeek:
-		anchor := addDays(startDate, startPeriod*7*interval)
-		for date := anchor; CompareIsoDates(date, endDate) <= 0; date = addDays(date, 1) {
-			if !weekdayIn(recurrence.Weekdays, weekdayOf(date)) {
+		anchor, err := addDays(startDate, startPeriod*7*interval)
+		if err != nil {
+			return nil, err
+		}
+		for date := anchor; CompareIsoDates(date, endDate) <= 0; {
+			weekday, err := weekdayOf(date)
+			if err != nil {
+				return nil, err
+			}
+			if !weekdayIn(recurrence.Weekdays, weekday) {
+				next, err := addDays(date, 1)
+				if err != nil {
+					return nil, err
+				}
+				date = next
 				continue
 			}
 			if DaysBetween(startDate, date)/7%interval != 0 {
+				next, err := addDays(date, 1)
+				if err != nil {
+					return nil, err
+				}
+				date = next
 				continue
 			}
 			dates = append(dates, date)
+			next, err := addDays(date, 1)
+			if err != nil {
+				return nil, err
+			}
+			date = next
 		}
 	case types.RecurrenceMonth:
 		if recurrence.MonthlyMode == types.RecurrenceMonthlyByNthWeekday {
@@ -345,7 +411,11 @@ func recurrenceDatesFrom(recurrence types.Recurrence, startDate, endDate string,
 				if CompareIsoDates(fmt.Sprintf("%04d-%02d-01", targetYear, targetMonth+1), endDate) > 0 {
 					break
 				}
-				if occurrenceDate, ok := nthWeekdayMonthsAfter(startDate, monthsAfter); ok {
+				occurrenceDate, ok, err := nthWeekdayMonthsAfter(startDate, monthsAfter)
+				if err != nil {
+					return nil, err
+				}
+				if ok {
 					if CompareIsoDates(occurrenceDate, endDate) <= 0 {
 						dates = append(dates, occurrenceDate)
 					}
@@ -369,15 +439,22 @@ func recurrenceDatesFrom(recurrence types.Recurrence, startDate, endDate string,
 			dates = append(dates, occurrenceDate)
 		}
 	}
-	return dates
+	return dates, nil
 }
 
 // RuleScheduleDates lists every scheduled date of a rule up to endDate
 // (inclusive), unfiltered by projection windows. Validation uses it to check
-// that a claim names a real scheduled occurrence.
-func RuleScheduleDates(rule *types.Schedule, endDate string) []string {
+// that a claim names a real scheduled occurrence. A malformed rule date or
+// end date is an error.
+func RuleScheduleDates(rule *types.Schedule, endDate string) ([]string, error) {
 	if !validRecurrence(rule.Recurrence) {
-		return []string{}
+		return []string{}, nil
+	}
+	if _, err := ParseIsoDate(rule.StartDate); err != nil {
+		return nil, err
+	}
+	if _, err := ParseIsoDate(endDate); err != nil {
+		return nil, err
 	}
 	effectiveEnd := endDate
 	if rule.EndDate != nil && CompareIsoDates(*rule.EndDate, endDate) < 0 {
@@ -394,8 +471,12 @@ const ScheduleOccurrencesHorizonMonths = 3
 // DefaultScheduleOccurrencesThrough returns the default `through` date for
 // schedule occurrence reads: today plus the named horizon, month-clamped
 // exactly like monthly byDate expansion (Jan 31 + 3mo clamps to Apr 30).
-func DefaultScheduleOccurrencesThrough(today string) string {
-	return AddMonthsClamped(today, ScheduleOccurrencesHorizonMonths)
+// A malformed today is an error.
+func DefaultScheduleOccurrencesThrough(today string) (string, error) {
+	if _, err := ParseIsoDate(today); err != nil {
+		return "", err
+	}
+	return AddMonthsClamped(today, ScheduleOccurrencesHorizonMonths), nil
 }
 
 // ruleOccursOn tests one date without expanding the whole prefix: the date
@@ -415,40 +496,58 @@ func ruleOccursOn(rule *types.Schedule, date string) bool {
 	if rule.EndDate != nil && CompareIsoDates(date, *rule.EndDate) > 0 {
 		return false
 	}
-	return recurrenceIncludes(rule.Recurrence, rule.StartDate, date)
+	included, err := recurrenceIncludes(rule.Recurrence, rule.StartDate, date)
+	if err != nil {
+		return false
+	}
+	return included
 }
 
 // recurrenceIncludes reports whether date is an occurrence of a recurrence
 // anchored at startDate. The date must already be within [startDate, end].
-func recurrenceIncludes(recurrence types.Recurrence, startDate, date string) bool {
+// Malformed dates are errors.
+func recurrenceIncludes(recurrence types.Recurrence, startDate, date string) (bool, error) {
+	if _, err := ParseIsoDate(startDate); err != nil {
+		return false, err
+	}
+	if _, err := ParseIsoDate(date); err != nil {
+		return false, err
+	}
 	switch recurrence.Unit {
 	case types.RecurrenceDay:
-		return DaysBetween(startDate, date)%recurrence.Interval == 0
+		return DaysBetween(startDate, date)%recurrence.Interval == 0, nil
 	case types.RecurrenceWeek:
-		if !weekdayIn(recurrence.Weekdays, weekdayOf(date)) {
-			return false
+		weekday, err := weekdayOf(date)
+		if err != nil {
+			return false, err
+		}
+		if !weekdayIn(recurrence.Weekdays, weekday) {
+			return false, nil
 		}
 		// Week 0 is the 7-day window starting startDate, not the ISO week:
 		// only whole elapsed weeks count toward the interval.
-		return DaysBetween(startDate, date)/7%recurrence.Interval == 0
+		return DaysBetween(startDate, date)/7%recurrence.Interval == 0, nil
 	case types.RecurrenceMonth:
 		months := monthsBetween(startDate, date)
 		if months%recurrence.Interval != 0 {
-			return false
+			return false, nil
 		}
 		if recurrence.MonthlyMode == types.RecurrenceMonthlyByNthWeekday {
-			occurrence, ok := nthWeekdayMonthsAfter(startDate, months)
-			return ok && occurrence == date
+			occurrence, ok, err := nthWeekdayMonthsAfter(startDate, months)
+			if err != nil {
+				return false, err
+			}
+			return ok && occurrence == date, nil
 		}
-		return AddMonthsClamped(startDate, months) == date
+		return AddMonthsClamped(startDate, months) == date, nil
 	case types.RecurrenceYear:
 		months := monthsBetween(startDate, date)
 		if months%(recurrence.Interval*12) != 0 {
-			return false
+			return false, nil
 		}
-		return AddMonthsClamped(startDate, months) == date
+		return AddMonthsClamped(startDate, months) == date, nil
 	default:
-		return false
+		return false, nil
 	}
 }
 
@@ -485,7 +584,14 @@ func claimsByRule(transactions []types.Transaction) map[string]map[string]bool {
 // window. Window inclusivity of the start follows includeStartDate. Claimed
 // rule occurrences are skipped; the claiming transaction executes on its own
 // application day. Index values are global resolution order for stable sorting.
-func ResolveOccurrences(rules []types.Schedule, transactions []types.Transaction, windowStart, windowEnd string, includeStartDate bool) ResolvedOccurrences {
+// Malformed window bounds are errors.
+func ResolveOccurrences(rules []types.Schedule, transactions []types.Transaction, windowStart, windowEnd string, includeStartDate bool) (ResolvedOccurrences, error) {
+	if _, err := ParseIsoDate(windowStart); err != nil {
+		return ResolvedOccurrences{}, fmt.Errorf("invalid window start %q: %w", windowStart, err)
+	}
+	if _, err := ParseIsoDate(windowEnd); err != nil {
+		return ResolvedOccurrences{}, fmt.Errorf("invalid window end %q: %w", windowEnd, err)
+	}
 	claims := claimsByRule(transactions)
 	inWindow := func(date string) bool {
 		if includeStartDate {
@@ -503,11 +609,18 @@ func ResolveOccurrences(rules []types.Schedule, transactions []types.Transaction
 		if !rule.Enabled || !validRecurrence(rule.Recurrence) {
 			continue
 		}
+		if _, err := ParseIsoDate(rule.StartDate); err != nil {
+			return ResolvedOccurrences{}, fmt.Errorf("invalid rule start date %q: %w", rule.StartDate, err)
+		}
 		effectiveEnd := windowEnd
 		if rule.EndDate != nil && CompareIsoDates(*rule.EndDate, windowEnd) < 0 {
 			effectiveEnd = *rule.EndDate
 		}
-		for _, occurrenceDate := range recurrenceDatesFrom(rule.Recurrence, rule.StartDate, effectiveEnd, 0) {
+		dates, err := recurrenceDatesFrom(rule.Recurrence, rule.StartDate, effectiveEnd, 0)
+		if err != nil {
+			return ResolvedOccurrences{}, err
+		}
+		for _, occurrenceDate := range dates {
 			if !inWindow(occurrenceDate) {
 				continue
 			}
@@ -526,7 +639,10 @@ func ResolveOccurrences(rules []types.Schedule, transactions []types.Transaction
 	sequence := 0
 	for _, spec := range specs {
 		rule := &rules[spec.ruleIndex]
-		stamp := dayCloseUnix(spec.date)
+		stamp, err := dayCloseUnix(spec.date)
+		if err != nil {
+			return ResolvedOccurrences{}, err
+		}
 		resolved.Instances = append(resolved.Instances, types.Transaction{
 			ID:              rule.ID,
 			Name:            rule.Name,
@@ -563,7 +679,7 @@ func ResolveOccurrences(rules []types.Schedule, transactions []types.Transaction
 		})
 		sequence++
 	}
-	return resolved
+	return resolved, nil
 }
 
 // ResolvedTransactionTransactions returns every transaction identity in a model

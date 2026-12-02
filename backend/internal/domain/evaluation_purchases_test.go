@@ -17,10 +17,10 @@ func TestPlannedPurchasesEvaluationProtectsPaymentsInPrivateBranch(t *testing.T)
 	request := purchaseRequest(1000,
 		plannedPurchase("laptop", "2025-01-01", "500", 0),
 		plannedPurchase("chair", "2026-02-01", "150", 1),
-		establishedTransaction("rent", "2026-02-02", "900", false),
-		establishedTransaction("pay", "2026-02-05", "1000", true))
+		establishedTransaction(t, "rent", "2026-02-02", "900", false),
+		establishedTransaction(t, "pay", "2026-02-05", "1000", true))
 	model := types.FinancialModel{Accounts: request.Model.Accounts, Transactions: request.Model.Transactions, PlannedPurchases: request.Model.PlannedPurchases,
-		Checkpoints: []types.Checkpoint{{AccountID: "cash", Balance: 1000, ObservedAt: dayCloseUnix(string(request.StartDate))}}}
+		Checkpoints: []types.Checkpoint{{AccountID: "cash", Balance: 1000, ObservedAt: mustDayCloseUnix(t, string(request.StartDate))}}}
 	settings := types.ProjectionRuntimeSettings{FallbackProjectionStartDate: request.StartDate, HorizonYears: 1}
 	settings.Evaluations.PlannedPurchases = purchaseEvaluation()
 	before := toAny(t, model)

@@ -85,7 +85,12 @@ func forecastCyclePaydays(st *cutState, windowStart, payoff string) ([]paydayFor
 
 func forecastIncome(st *cutState, windowStart, today, payoff string, includeSettled bool) ([]paydayForecast, bool) {
 	rules := incomeRules(st)
-	occurrences := domain.ResolveOccurrences(rules, nil, windowStart, domain.AddMonthsClamped(today, 12), true)
+	// Expansion inputs are internally derived cut dates, so an error is
+	// unreachable; fail closed with no forecast rather than panicking.
+	occurrences, err := domain.ResolveOccurrences(rules, nil, windowStart, domain.AddMonthsClamped(today, 12), true)
+	if err != nil {
+		return nil, false
+	}
 	var forecasts []paydayForecast
 	for date, rows := range occurrences.ByDate {
 		item := paydayForecast{date: date}

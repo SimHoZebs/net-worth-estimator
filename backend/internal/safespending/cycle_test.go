@@ -6,15 +6,14 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 func TestNov20ActiveCycleKeepsNov30PaymentProgress(t *testing.T) {
-	model, settings := novemberForecastFixture()
-	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -2615.01, ObservedAt: domain.DayCloseUnix("2026-11-19")})
-	prior := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
-	active := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-20"))
+	model, settings := novemberForecastFixture(t)
+	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -2615.01, ObservedAt: mustDayClose(t, "2026-11-19")})
+	prior := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
+	active := BuildAtCut(model, settings, mustDayClose(t, "2026-11-20"))
 
 	if prior.CycleStart != "2026-10-20" || prior.CycleEnd != "2026-11-19" ||
 		active.CycleStart != "2026-11-20" || active.CycleEnd != "2026-12-19" {
@@ -40,7 +39,7 @@ func TestNov20ActiveCycleKeepsNov30PaymentProgress(t *testing.T) {
 }
 
 func TestCycleWithoutIncomeLeavesFundingPaydayAndAmountsUnknown(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.IncomeScheduleIDs = nil
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	if s.CycleFundingPayday != nil {
@@ -53,7 +52,7 @@ func TestCycleWithoutIncomeLeavesFundingPaydayAndAmountsUnknown(t *testing.T) {
 }
 
 func TestCycleAmountsSurviveMissingCashEvidence(t *testing.T) {
-	model, settings := novemberForecastFixture()
+	model, settings := novemberForecastFixture(t)
 	checkpoints := make([]types.Checkpoint, 0, len(model.Checkpoints))
 	for _, cp := range model.Checkpoints {
 		if cp.AccountID != "checking" {
@@ -61,7 +60,7 @@ func TestCycleAmountsSurviveMissingCashEvidence(t *testing.T) {
 		}
 	}
 	model.Checkpoints = checkpoints
-	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
+	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
 	if s.CheckingAvailable != nil || s.FundingRoom != nil {
 		t.Fatalf("missing cash evidence produced a cushion: %v %v", s.CheckingAvailable, s.FundingRoom)
 	}
@@ -73,7 +72,7 @@ func TestCycleAmountsSurviveMissingCashEvidence(t *testing.T) {
 }
 
 func TestMissingPayoffKeepsCashTotalsAndProvenZero(t *testing.T) {
-	model, settings := novemberForecastFixture()
+	model, settings := novemberForecastFixture(t)
 	checkpoints := make([]types.Checkpoint, 0, len(model.Checkpoints))
 	for _, cp := range model.Checkpoints {
 		if cp.AccountID == "checking" {
@@ -87,14 +86,14 @@ func TestMissingPayoffKeepsCashTotalsAndProvenZero(t *testing.T) {
 			model.Transactions[i].Amount.Resolver = "unavailable"
 		}
 	}
-	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
+	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
 	if s.IncomeFunded != nil || s.SavingsAllowance != nil {
 		t.Fatalf("incomplete dues exposed a cycle amount: %v %v", s.IncomeFunded, s.SavingsAllowance)
 	}
 }
 
 func TestLinkedSettlementReducesCycleBudgetOnce(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Schedules[0].StartDate = "2026-11-15"
 	unsettled := BuildAtCut(model, settings, stamp("2026-11-14T12:00:00Z"))
 	if unsettled.IncomeFunded == nil {
@@ -117,12 +116,12 @@ func TestLinkedSettlementReducesCycleBudgetOnce(t *testing.T) {
 }
 
 func TestPendingChargesThatMissedCloseFundTheActiveCycle(t *testing.T) {
-	cut := domain.DayCloseUnix("2026-11-20")
+	cut := mustDayClose(t, "2026-11-20")
 	build := func(withPending bool) types.SafeSpendingSummary {
-		model, settings := paydayFixture()
+		model, settings := paydayFixture(t)
 		model.Checkpoints = append(model.Checkpoints,
-			types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: domain.DayCloseUnix("2026-11-19")},
-			types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: domain.DayCloseUnix("2026-11-19")},
+			types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: mustDayClose(t, "2026-11-19")},
+			types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: mustDayClose(t, "2026-11-19")},
 		)
 		model.Schedules[0].StartDate = "2026-12-02"
 		model.Schedules[0].Amount = fixed(10)
@@ -152,9 +151,9 @@ func TestPendingChargesThatMissedCloseFundTheActiveCycle(t *testing.T) {
 }
 
 func TestPayoffDateDifferentFromSelectedPayday(t *testing.T) {
-	model, settings := novemberForecastFixture()
+	model, settings := novemberForecastFixture(t)
 	settings.CardPayoffDay = 18
-	s := BuildAtCut(model, settings, domain.DayCloseUnix("2026-11-17"))
+	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
 	if s.CycleFundingPayday == nil || *s.CycleFundingPayday != "2026-12-30" {
 		t.Fatalf("cycle funding payday = %v, want 2026-12-30", s.CycleFundingPayday)
 	}
@@ -164,7 +163,7 @@ func TestPayoffDateDifferentFromSelectedPayday(t *testing.T) {
 }
 
 func TestPostedEarlierPaycheckRaisesCashWithoutRaisingCycleCushion(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardAccountIDs = []string{}
 	cut := stamp("2026-11-27T12:00:00Z")
 	before := BuildAtCut(model, settings, cut)
@@ -189,7 +188,7 @@ func TestPostedEarlierPaycheckRaisesCashWithoutRaisingCycleCushion(t *testing.T)
 func TestEarlyPostedCycleFundingPaycheckKeepsFundingDateAndUsesActualAmount(t *testing.T) {
 	for _, actual := range []float64{7449.65, 7000} {
 		t.Run(fmt.Sprintf("actual %.2f", actual), func(t *testing.T) {
-			model, settings := novemberForecastFixture()
+			model, settings := novemberForecastFixture(t)
 			cut := stamp("2026-11-18T12:00:00Z")
 			before := BuildAtCut(model, settings, cut)
 			if before.CycleFundingPayday == nil || *before.CycleFundingPayday != "2026-11-30" {
@@ -215,7 +214,7 @@ func TestEarlyPostedCycleFundingPaycheckKeepsFundingDateAndUsesActualAmount(t *t
 }
 
 func TestEarlyPostedFollowingPaycheckDoesNotRaiseCarryover(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardAccountIDs = []string{}
 	cut := stamp("2026-12-15T12:00:00Z")
 	before := BuildAtCut(model, settings, cut)
@@ -244,7 +243,7 @@ func TestUnrelatedPostedCashIsNotCycleIncome(t *testing.T) {
 		{name: "transfer", source: ptr("checking"), dest: "card-a", delta: -400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			model, settings := paydayFixture()
+			model, settings := paydayFixture(t)
 			settings.CardAccountIDs = []string{}
 			cut := stamp("2026-11-27T12:00:00Z")
 			before := BuildAtCut(model, settings, cut)
@@ -262,7 +261,7 @@ func TestUnrelatedPostedCashIsNotCycleIncome(t *testing.T) {
 }
 
 func TestOlderPaycheckOccurrenceRemainsCashCarryover(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardAccountIDs = []string{}
 	model.Schedules[1].StartDate = "2026-10-30"
 	cut := stamp("2026-11-27T12:00:00Z")
@@ -282,7 +281,7 @@ func TestOlderPaycheckOccurrenceRemainsCashCarryover(t *testing.T) {
 func TestPostedEarlierPaycheckOffsetsPriorCommitmentsWithoutSurplus(t *testing.T) {
 	for _, priorBill := range []float64{300, 500} {
 		t.Run(fmt.Sprintf("prior bill %.2f", priorBill), func(t *testing.T) {
-			model, settings := paydayFixture()
+			model, settings := paydayFixture(t)
 			settings.CardAccountIDs = []string{}
 			settings.CycleStartDay = 10
 			early := model.Schedules[1]
@@ -311,7 +310,7 @@ func TestPostedEarlierPaycheckOffsetsPriorCommitmentsWithoutSurplus(t *testing.T
 }
 
 func TestUnknownPostedCycleFundingAmountKeepsCashAndDateButWithholdsBudget(t *testing.T) {
-	model, settings := novemberForecastFixture()
+	model, settings := novemberForecastFixture(t)
 	model.Checkpoints[0] = types.Checkpoint{
 		AccountID: "checking", Balance: 7841.65, ObservedAt: stamp("2026-11-18T10:00:00Z"),
 	}
@@ -333,7 +332,7 @@ func TestUnknownPostedCycleFundingAmountKeepsCashAndDateButWithholdsBudget(t *te
 }
 
 func TestPostedCycleIncomeOutsideSelectedCashLeavesCushionUnknown(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardAccountIDs = []string{}
 	model.Accounts = append(model.Accounts, types.Account{ID: "savings", Kind: types.AccountKindCash, Enabled: true})
 	receipt := payment("november-salary", 400, "2026-11-27T09:00:00Z")

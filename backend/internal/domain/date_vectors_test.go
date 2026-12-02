@@ -20,10 +20,10 @@ type dateVectors struct {
 		WantUnix int64  `json:"wantUnix"`
 	} `json:"dayClose"`
 	NthWeekday []struct {
-		Start      string `json:"start"`
-		WantWeekday int   `json:"wantWeekday"`
-		WantNth     int   `json:"wantNth"`
-		WantIsLast  bool  `json:"wantIsLast"`
+		Start       string `json:"start"`
+		WantWeekday int    `json:"wantWeekday"`
+		WantNth     int    `json:"wantNth"`
+		WantIsLast  bool   `json:"wantIsLast"`
 	} `json:"nthWeekday"`
 }
 
@@ -61,12 +61,12 @@ func TestSharedDateVectors(t *testing.T) {
 		}
 	}
 	for _, c := range vectors.DayClose {
-		if got := DayCloseUnix(c.Date); got != c.WantUnix {
+		if got := mustDayCloseUnix(t, c.Date); got != c.WantUnix {
 			t.Errorf("DayCloseUnix(%q) = %d, want %d", c.Date, got, c.WantUnix)
 		}
 	}
 	for _, c := range vectors.NthWeekday {
-		weekday, nth, isLast := recurrenceNthWeekday(c.Start)
+		weekday, nth, isLast := mustNthWeekday(t, c.Start)
 		if int(weekday) != c.WantWeekday || nth != c.WantNth || isLast != c.WantIsLast {
 			t.Errorf("recurrenceNthWeekday(%q) = (%d, %d, %v), want (%d, %d, %v)",
 				c.Start, int(weekday), nth, isLast, c.WantWeekday, c.WantNth, c.WantIsLast)

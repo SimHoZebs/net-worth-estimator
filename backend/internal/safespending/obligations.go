@@ -132,7 +132,14 @@ func buildObligations(s *types.SafeSpendingSummary, model *types.FinancialModel,
 		occurrenceStart = min(occurrenceStart, claim.OccurrenceDate)
 	}
 	schedules := effectiveBills(model.Schedules, selected, settings.BillScheduleIDs)
-	for date, occurrences := range domain.ResolveOccurrences(schedules, nil, occurrenceStart, end, true).ByDate {
+	// Expansion inputs are internally derived closing dates and validated
+	// claim dates, so an error is unreachable; fail closed with no bills
+	// rather than panicking.
+	resolved, err := domain.ResolveOccurrences(schedules, nil, occurrenceStart, end, true)
+	if err != nil {
+		return
+	}
+	for date, occurrences := range resolved.ByDate {
 		for _, o := range occurrences {
 			claim := types.TransactionClaim{ScheduleID: o.Rule.ID, OccurrenceDate: date}
 			if date < start && !barred[claim] {

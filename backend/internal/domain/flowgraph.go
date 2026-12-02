@@ -320,7 +320,10 @@ func BuildFlowGraphWithLinks(model *types.FinancialModel, events []types.Transac
 	}
 
 	// Coverage: an enabled account is observed when a checkpoint exists at or before window end.
-	windowEndInstant := dayCloseUnix(endDate)
+	windowEndInstant, err := dayCloseUnix(endDate)
+	if err != nil {
+		return nil, err
+	}
 	observedByAccount := map[string]bool{}
 	for _, checkpoint := range model.Checkpoints {
 		if checkpoint.ObservedAt <= windowEndInstant {

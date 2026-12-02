@@ -48,7 +48,16 @@ type appliedHistory struct {
 
 // applyChronologicalHistory applies recorded history through the end of projectionStartDate.
 func applyChronologicalHistory(model *types.FinancialModel, projectionStartDate string) (*appliedHistory, error) {
-	return applyChronologicalHistoryAt(model, projectionStartDate, dayCloseUnix(projectionStartDate))
+	cutInstant, err := dayCloseUnix(projectionStartDate)
+	if err != nil {
+		return nil, &SimulationPreparationError{Issues: []types.ModelValidationIssue{{
+			Severity: types.SeverityError,
+			Code:     "settings.projection-start.format",
+			Message:  fmt.Sprintf("fallbackProjectionStartDate must be a YYYY-MM-DD calendar date (got %q).", projectionStartDate),
+			Path:     []any{"fallbackProjectionStartDate"},
+		}}}
+	}
+	return applyChronologicalHistoryAt(model, projectionStartDate, cutInstant)
 }
 
 // historyEvent is the single unified input for applying recorded history: either one transaction/rule
@@ -114,7 +123,10 @@ func applyChronologicalHistoryAtMode(model *types.FinancialModel, projectionStar
 		schedules = nil
 	}
 	var history ResolvedOccurrences
-	history = ResolveOccurrences(schedules, model.Transactions, earliestDay, projectionStartDate, true)
+	history, err := ResolveOccurrences(schedules, model.Transactions, earliestDay, projectionStartDate, true)
+	if err != nil {
+		return nil, err
+	}
 
 	events := []historyEvent{}
 	seq := 0
@@ -128,7 +140,10 @@ func applyChronologicalHistoryAtMode(model *types.FinancialModel, projectionStar
 			if !occurrence.Transaction.Enabled {
 				continue
 			}
-			instant := EffectiveOccurrenceInstant(occurrence, date)
+			instant, err := EffectiveOccurrenceInstant(occurrence, date)
+			if err != nil {
+				return nil, err
+			}
 			if instant <= 0 || instant > cutInstant {
 				continue
 			}
@@ -311,7 +326,10 @@ func prepareRecordedProjectionPosition(model *types.FinancialModel, settings *ty
 			Path:     []any{"fallbackProjectionStartDate"},
 		}}}
 	}
-	cutInstant := dayCloseUnix(startDate)
+	cutInstant, err := dayCloseUnix(startDate)
+	if err != nil {
+		return nil, err
+	}
 	if settings.AsOfInstant != nil {
 		cutInstant = *settings.AsOfInstant
 		if FormatIsoDate(time.Unix(cutInstant, 0).UTC()) != startDate {
@@ -404,7 +422,10 @@ func PrepareSimulationRequest(model *types.FinancialModel, settings *types.Proje
 	if err != nil {
 		return nil, err
 	}
-	cutInstant := dayCloseUnix(startDate)
+	cutInstant, err := dayCloseUnix(startDate)
+	if err != nil {
+		return nil, err
+	}
 	if settings.AsOfInstant != nil {
 		cutInstant = *settings.AsOfInstant
 	}

@@ -2,12 +2,10 @@ package safespending
 
 import (
 	"testing"
-
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 )
 
 func TestForecastIncludesThirdPayoffInsideFundingHorizon(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	settings.CardPayoffDay = 18
 	model.Checkpoints[1].Balance, model.Checkpoints[2].Balance = 0, 0
 	model.Schedules[1].Amount = fixed(2000)
@@ -24,12 +22,12 @@ func TestForecastIncludesThirdPayoffInsideFundingHorizon(t *testing.T) {
 }
 
 func TestCurrentFundedCardAutopayDoesNotDuplicateCarriedDebt(t *testing.T) {
-	model, settings := novemberForecastFixture()
+	model, settings := novemberForecastFixture(t)
 	model.Schedules[1].Amount = fixed(6883.21)
 	charge := payment("post-close-purchase", 100, "2026-11-18T12:00:00Z")
 	charge.SourceAccountID = ptr("card-a")
 	model.Transactions = append(model.Transactions, charge)
-	cut := domain.DayCloseUnix("2026-11-18")
+	cut := mustDayClose(t, "2026-11-18")
 	before := BuildAtCut(model, settings, cut)
 	assertMoney(t, before.NextCycleCarryover, 4284.65)
 
@@ -45,7 +43,7 @@ func TestCurrentFundedCardAutopayDoesNotDuplicateCarriedDebt(t *testing.T) {
 }
 
 func TestEquivalentAutopayAndStatementDebitUseSameFundingBucket(t *testing.T) {
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Checkpoints[0].Balance, model.Checkpoints[0].AvailableBalance = 250, nil
 	model.Schedules[1].Amount = fixed(5000)
 	earlyPay := model.Schedules[1]
@@ -80,10 +78,10 @@ func TestNextFundedAutopayAtFirstPayoffDoesNotReleaseCarriedDebt(t *testing.T) {
 
 func testNextFundedAutopayAtFirstPayoff(t *testing.T, firstDue, earlierPayment, cash, nextPay, beforeCarry, afterCarry float64) {
 	t.Helper()
-	model, settings := paydayFixture()
+	model, settings := paydayFixture(t)
 	model.Checkpoints[0].Balance, model.Checkpoints[0].AvailableBalance = cash, nil
 	model.Accounts[1].StatementClosingDay = 17
-	model.Checkpoints[1].ObservedAt = domain.DayCloseUnix("2026-11-17")
+	model.Checkpoints[1].ObservedAt = mustDayClose(t, "2026-11-17")
 	model.Checkpoints[1].Balance, model.Checkpoints[2].Balance = -firstDue, 0
 	model.Schedules[1].Amount, model.Schedules[1].EndDate = fixed(nextPay), ptr("2026-11-30")
 	earlyPay := model.Schedules[1]
@@ -93,7 +91,7 @@ func testNextFundedAutopayAtFirstPayoff(t *testing.T, firstDue, earlierPayment, 
 	charge := payment("post-close-purchase", 100, "2026-11-18T12:00:00Z")
 	charge.SourceAccountID = ptr("card-a")
 	model.Transactions = append(model.Transactions, charge)
-	cut := domain.DayCloseUnix("2026-11-18")
+	cut := mustDayClose(t, "2026-11-18")
 
 	if earlierPayment > 0 {
 		autopay := bill("current-funded-autopay", "2026-11-21", earlierPayment)

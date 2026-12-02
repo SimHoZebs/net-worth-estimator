@@ -113,7 +113,7 @@ func (l *statementLedger) prepare() bool {
 		}
 	}
 	first := l.in.Closes[0].Date
-	closeCut := min(domain.DayCloseUnix(first), cut)
+	closeCut := min(dayCloseCut(first), cut)
 	recorded := ev.RecordedBalanceAt(closeCut)
 	balance, observed := recorded.Balances[l.in.CardID]
 	if !observed {
@@ -244,7 +244,7 @@ func (l *statementLedger) collectRecorded(claims claimSet) bool {
 			// close. Keep the observed statement and locate the potential
 			// liability using the earliest date it could still post.
 			date = max(date, cashAsOf)
-			if cut >= domain.DayCloseUnix(date) {
+			if cut >= dayCloseCut(date) {
 				date = shiftIsoDay(date, 1)
 			}
 		}
@@ -341,7 +341,10 @@ func (l *statementLedger) collectScheduled(claims claimSet) bool {
 	}
 	first := l.in.Closes[0].Date
 	through := l.in.Payoffs[len(l.in.Payoffs)-1]
-	occurrences := domain.ResolveOccurrences(cardRules, nil, shiftIsoDay(first, 1), through, true)
+	occurrences, err := domain.ResolveOccurrences(cardRules, nil, shiftIsoDay(first, 1), through, true)
+	if err != nil {
+		return false
+	}
 	for date, rows := range occurrences.ByDate {
 		for _, row := range rows {
 			claim := types.TransactionClaim{ScheduleID: row.Rule.ID, OccurrenceDate: date}

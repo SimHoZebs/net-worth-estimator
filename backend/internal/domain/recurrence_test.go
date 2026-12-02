@@ -408,10 +408,10 @@ func TestInvalidRuleRecurrenceExpandsToNothing(t *testing.T) {
 		ID: "bad", Name: "Bad", Recurrence: types.Recurrence{Unit: types.RecurrenceUnit("fortnightly"), Interval: 1},
 		StartDate: "2026-01-01", Priority: 1, Enabled: true,
 	}
-	if got := RuleScheduleDates(&rule, "2027-01-01"); len(got) != 0 {
+	if got := mustRuleScheduleDates(t, &rule, "2027-01-01"); len(got) != 0 {
 		t.Fatalf("schedule dates for invalid recurrence = %v, want none", got)
 	}
-	resolved := ResolveOccurrences([]types.Schedule{rule}, nil, "2026-01-01", "2027-01-01", true)
+	resolved := mustResolveOccurrences(t, []types.Schedule{rule}, nil, "2026-01-01", "2027-01-01", true)
 	if len(resolved.ByDate) != 0 {
 		t.Fatalf("occurrences for invalid recurrence = %v, want none", resolved.ByDate)
 	}

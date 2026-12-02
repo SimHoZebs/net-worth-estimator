@@ -53,7 +53,7 @@ type stochasticSession struct {
 	onProgress                  StochasticProgressCallback
 }
 
-func buildSampleCountsByTransactionId(rules []types.Schedule, transactions []types.Transaction, horizonYears int, startDate, endDate string, includeStartDateEvents bool) map[string]int {
+func buildSampleCountsByTransactionId(rules []types.Schedule, transactions []types.Transaction, horizonYears int, startDate, endDate string, includeStartDateEvents bool) (map[string]int, error) {
 	sampleCounts := map[string]int{}
 	// Rules first in stored order, then manual transactions: the LCG is
 	// order-sensitive, so discovery order is part of the seeded contract.
@@ -75,7 +75,10 @@ func buildSampleCountsByTransactionId(rules []types.Schedule, transactions []typ
 	}
 	// Occurrence dates extend short horizons: a transaction executing in
 	// projection year N needs at least N+1 samples.
-	resolved := ResolveOccurrences(rules, transactions, startDate, endDate, includeStartDateEvents)
+	resolved, err := ResolveOccurrences(rules, transactions, startDate, endDate, includeStartDateEvents)
+	if err != nil {
+		return nil, err
+	}
 	for date, occurrences := range resolved.ByDate {
 		requiredCount := ProjectionYearIndex(startDate, date) + 1
 		for _, occurrence := range occurrences {
@@ -87,7 +90,7 @@ func buildSampleCountsByTransactionId(rules []types.Schedule, transactions []typ
 			}
 		}
 	}
-	return sampleCounts
+	return sampleCounts, nil
 }
 
 // samplingParamsByID indexes volatile sampling parameters by transaction ID:
@@ -174,7 +177,7 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 	deterministic := *baseResult // copy the shell; evaluations attach below
 	session.deterministic = &deterministic
 
-	session.sampleCountsByTransactionID = buildSampleCountsByTransactionId(
+	sampleCounts, err := buildSampleCountsByTransactionId(
 		prepared.Request.Model.Schedules,
 		prepared.Request.Model.Transactions,
 		settings.HorizonYears,
@@ -182,6 +185,10 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 		prepared.Request.EndDate,
 		prepared.Request.IncludeStartDateEvents,
 	)
+	if err != nil {
+		return nil, err
+	}
+	session.sampleCountsByTransactionID = sampleCounts
 	session.runtimes = NewEvaluationRuntimeSet(&settings.Evaluations, evaluationRegistryInstance)
 	session.runtimes.PrepareStochasticWork(&EvaluationContext{
 		Path:        path,

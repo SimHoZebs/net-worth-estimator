@@ -1,7 +1,6 @@
 package cardstatements
 
 import (
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/evidence"
 )
 
@@ -17,7 +16,7 @@ type StatementClose struct {
 func StatementCloses(day int, today, firstPayoff, lastPayoff string, cut int64) []StatementClose {
 	closes := []StatementClose{}
 	current := LastClosingBefore(day, today)
-	if today < firstPayoff && cut >= domain.DayCloseUnix(today) {
+	if today < firstPayoff && cut >= dayCloseCut(today) {
 		current = LastClosingBefore(day, shiftIsoDay(today, 1))
 	}
 	closes = append(closes, StatementClose{Date: current, Closed: true})
@@ -44,12 +43,12 @@ func StatementCloses(day int, today, firstPayoff, lastPayoff string, cut int64) 
 // remain the shared chronological primitives.
 func ClosedStatementBalance(ev Evidence, cardID string, day int, close string) *float64 {
 	cut := ev.Cut()
-	closeCut := min(domain.DayCloseUnix(close), cut)
-	if closeCut < domain.DayCloseUnix(close) {
+	closeCut := min(dayCloseCut(close), cut)
+	if closeCut < dayCloseCut(close) {
 		return nil
 	}
 	previous := LastClosingBefore(day, close)
-	cycleStart := domain.DayCloseUnix(previous)
+	cycleStart := dayCloseCut(previous)
 	if closeCut <= cycleStart {
 		return nil
 	}

@@ -154,7 +154,10 @@ func BuildPatternToExistingSchedule(input PatternToExistingScheduleInput) ([]typ
 		used[k] = v
 	}
 	maxDay := occurrences[len(occurrences)-1].day
-	schedule := domain.RuleScheduleDates(&rule, maxDay)
+	schedule, err := domain.RuleScheduleDates(&rule, maxDay)
+	if err != nil {
+		return nil, err
+	}
 	if len(schedule) == 0 {
 		return nil, fmt.Errorf("%w: rule has no occurrences through %s", ErrNoScheduleMatch, maxDay)
 	}
@@ -185,10 +188,14 @@ func BuildPatternToExistingSchedule(input PatternToExistingScheduleInput) ([]typ
 			if scheduled[current.Claim.OccurrenceDate] {
 				kept = true
 			} else if domain.CompareIsoDates(current.Claim.OccurrenceDate, maxDay) > 0 {
-				for _, date := range domain.RuleScheduleDates(&rule, current.Claim.OccurrenceDate) {
-					if date == current.Claim.OccurrenceDate {
-						kept = true
-						break
+				// An unparseable claim date fails closed: the claim is not
+				// kept without re-matching, and validation reports it.
+				if expanded, err := domain.RuleScheduleDates(&rule, current.Claim.OccurrenceDate); err == nil {
+					for _, date := range expanded {
+						if date == current.Claim.OccurrenceDate {
+							kept = true
+							break
+						}
 					}
 				}
 			}

@@ -557,8 +557,11 @@ func validateRecurrenceWeekdays(issues *[]types.ModelValidationIssue, rule *type
 		}
 		seen[day] = true
 	}
-	if IsValidIsoDate(rule.StartDate) && !weekdayIn(weekdays, weekdayOf(rule.StartDate)) {
-		invalid(fmt.Sprintf("must include its start date's weekday %d so the start date stays a scheduled occurrence.", weekdayOf(rule.StartDate)))
+	if IsValidIsoDate(rule.StartDate) {
+		startWeekday, err := weekdayOf(rule.StartDate)
+		if err == nil && !weekdayIn(weekdays, startWeekday) {
+			invalid(fmt.Sprintf("must include its start date's weekday %d so the start date stays a scheduled occurrence.", startWeekday))
+		}
 	}
 }
 

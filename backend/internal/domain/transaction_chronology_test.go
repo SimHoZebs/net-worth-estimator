@@ -158,7 +158,7 @@ func TestBankPostedDayDrivesOccurrenceGroupingAndFlowGraph(t *testing.T) {
 		Evaluations:  types.EmptyEvaluationTables(),
 	}
 	t.Run("occurrence grouping", func(t *testing.T) {
-		resolved := ResolveOccurrences(nil, model.Transactions, "2026-01-06", "2026-01-06", true)
+		resolved := mustResolveOccurrences(t, nil, model.Transactions, "2026-01-06", "2026-01-06", true)
 		if len(resolved.ByDate["2026-01-05"]) != 0 {
 			t.Fatalf("bank movement grouped on occurred day: %+v", resolved.ByDate)
 		}

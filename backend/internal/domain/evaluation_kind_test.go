@@ -148,7 +148,7 @@ func TestResimulationGuardToleratesBriefCrossRequestOverlap(t *testing.T) {
 	wg.Wait()
 }
 
-func kindTestModel() (*types.FinancialModel, *types.ProjectionRuntimeSettings) {
+func kindTestModel(t *testing.T) (*types.FinancialModel, *types.ProjectionRuntimeSettings) {
 	floor := 0.0
 	model := &types.FinancialModel{
 		Accounts:    []types.Account{{ID: "cash", Name: "Cash", Kind: types.AccountKindCash, MinBalance: &floor, Enabled: true, Display: types.PassthroughDisplay("cash", "Cash")}},
@@ -156,8 +156,8 @@ func kindTestModel() (*types.FinancialModel, *types.ProjectionRuntimeSettings) {
 		Transactions: []types.Transaction{{
 			ID: "pay", Name: "Pay", Destinations: []string{"cash"}, Enabled: true,
 			Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "100"}},
-			PostedTime:      midnightUnix("2026-02-05"),
-			TransactionTime: midnightUnix("2026-02-05"),
+			PostedTime:      mustMidnightUnix(t, "2026-02-05"),
+			TransactionTime: mustMidnightUnix(t, "2026-02-05"),
 		}},
 	}
 	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-02-01", HorizonYears: 1}
@@ -165,7 +165,7 @@ func kindTestModel() (*types.FinancialModel, *types.ProjectionRuntimeSettings) {
 }
 
 func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
-	model, settings := kindTestModel()
+	model, settings := kindTestModel(t)
 	first, err := ProjectFinancialModel(model, settings, types.EmptyModelOverrides(), nil)
 	if err != nil {
 		t.Fatal(err)

@@ -493,7 +493,10 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 	}
 
 	cycleEnd := AddYearsClamped(candidate.Date, plan.EvaluationYears)
-	eventDates := ResolveOccurrences(branchRules, branchTransactions, candidate.Date, cycleEnd, false).ByDate
+	eventDates, err := ResolveOccurrences(branchRules, branchTransactions, candidate.Date, cycleEnd, false)
+	if err != nil {
+		return nil, err
+	}
 	periods := make([]BehaviorPeriod, plan.EvaluationYears*12)
 	for index := range periods {
 		periods[index] = BehaviorPeriod{
@@ -503,8 +506,8 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 		}
 	}
 	eventsByPeriod := make([][]branchEventGroup, len(periods))
-	groupDates := make([]string, 0, len(eventDates))
-	for date := range eventDates {
+	groupDates := make([]string, 0, len(eventDates.ByDate))
+	for date := range eventDates.ByDate {
 		groupDates = append(groupDates, date)
 	}
 	sort.Slice(groupDates, func(i, j int) bool { return CompareIsoDates(groupDates[i], groupDates[j]) < 0 })
@@ -514,7 +517,7 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 			periodIndex++
 		}
 		if periodIndex < len(periods) && date > periods[periodIndex].StartDate {
-			eventsByPeriod[periodIndex] = append(eventsByPeriod[periodIndex], branchEventGroup{date: date, occurrences: eventDates[date]})
+			eventsByPeriod[periodIndex] = append(eventsByPeriod[periodIndex], branchEventGroup{date: date, occurrences: eventDates.ByDate[date]})
 		}
 	}
 

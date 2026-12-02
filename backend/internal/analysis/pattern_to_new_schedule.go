@@ -267,7 +267,10 @@ func BuildPatternToNewSchedulePreview(input PatternToNewScheduleInput) (types.Pa
 	preview.Creatable = true
 	preview.Schedule = &proposal
 	for i := 1; i <= 6; i++ {
-		date := domain.AdvanceRuleDate(lastDay, frequency, i)
+		date, err := domain.AdvanceRuleDate(lastDay, frequency, i)
+		if err != nil {
+			return preview, err
+		}
 		if domain.CompareIsoDates(date, lastDay) <= 0 {
 			continue
 		}

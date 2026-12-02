@@ -124,7 +124,7 @@ func TestResolveOccurrences(t *testing.T) {
 		rule("old", "2025-01-01", "2025-06-01", true),
 		rule("off", "2026-01-01", "", false),
 	}
-	resolved := ResolveOccurrences(rules, []types.Transaction{claimed}, "2026-01-01", "2026-04-01", true)
+	resolved := mustResolveOccurrences(t, rules, []types.Transaction{claimed}, "2026-01-01", "2026-04-01", true)
 	seen := map[string][]string{}
 	for date, occurrences := range resolved.ByDate {
 		for _, occurrence := range occurrences {
@@ -157,14 +157,14 @@ func TestStochasticShortCircuitMatchesFullRun(t *testing.T) {
 		Transactions: []types.Transaction{{
 			ID: "bonus", Name: "Bonus", Destinations: []string{"checking"},
 			Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "100"}, Inputs: map[string]types.AmountInputBinding{}},
-			PostedTime:      midnightUnix("2026-03-15"),
-			TransactionTime: midnightUnix("2026-03-15"),
+			PostedTime:      mustMidnightUnix(t, "2026-03-15"),
+			TransactionTime: mustMidnightUnix(t, "2026-03-15"),
 			Enabled:         true,
 		}},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
 	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-01-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
-	if counts := buildSampleCountsByTransactionId(model.Schedules, model.Transactions, settings.HorizonYears, "2026-01-01", "2027-01-01", false); len(counts) != 0 {
+	if counts := mustSampleCounts(t, model.Schedules, model.Transactions, settings.HorizonYears, "2026-01-01", "2027-01-01", false); len(counts) != 0 {
 		t.Fatalf("fixture must have no volatile inputs, got %v", counts)
 	}
 	seed := int64(7)
