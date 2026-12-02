@@ -22,16 +22,6 @@ func reconciliationInstant(transaction types.Transaction) int64 {
 	return transaction.TransactionTime
 }
 
-// awaitingSameKeySettlement identifies a claimed hold whose posted instant is
-// still the provisional copy of occurred time. One settled payload with any
-// positive posted instant finalizes it, including the same instant with a
-// changed final amount. A cleared marker means the stored date is settled,
-// including an owner-edited date equal to occurred time.
-func awaitingSameKeySettlement(stored, incoming types.Transaction) bool {
-	return stored.Claim != nil && !stored.Pending && !stored.Void &&
-		stored.PostedTimeProvisional && incoming.PostedTime > 0
-}
-
 // preserveOccurredTime keeps the hold's original occurred date when a
 // lifecycle update carries the bank's later posted values.
 func preserveOccurredTime(candidate, stored types.Transaction) types.Transaction {
@@ -162,15 +152,15 @@ func candidateKey(item store.SyncTransaction) store.BankKey {
 // place; unmatched posted charges insert as new rows. A posted charge that
 // settles a vanished hold updates that hold in place (same UUID, keys
 // rotated, occurrence claim kept) instead of voiding beside a new row: the
-// hold becomes the posted charge. Only this provider's rows and keys
-// participate; other providers' bank rows are invisible to it. Covered limits
-// stale handling to resolved accounts so unlinked accounts' rows are never
-// touched. A same-key settled re-delivery that is not an exact duplicate flows
-// as a correction upsert; the store compares the incoming bank values against
-// the last bank-delivered facts and applies only changed bank-owned fields,
-// so unchanged repeats stay no-ops and owner-owned fields never move. A claimed
-// row with an explicit provisional-posting marker accepts one real same-key
-// posting, and only such a claimed row can convert a different-key posting.
+// hold becomes the posted charge. Claimed pending holds stay pending until the
+// bank posts; the same-key posted charge then settles the same row. Only this
+// provider's rows and keys participate; other providers' bank rows are invisible
+// to it. Covered limits stale handling to resolved accounts so unlinked
+// accounts' rows are never touched. A same-key settled re-delivery that is not
+// an exact duplicate flows as a correction upsert; the store compares the
+// incoming bank values against the last bank-delivered facts and applies only
+// changed bank-owned fields, so unchanged repeats stay no-ops and owner-owned
+// fields never move. Only a claimed row can convert a different-key posting.
 // Keys that point only at pending or void rows never suppress a settled
 // candidate. The settled-to-settled duplicate check stays exact so near-amount
 // repeats never suppress a genuine second charge.
@@ -227,9 +217,6 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 		if !ok {
 			return true
 		}
-		if awaitingSameKeySettlement(row.Transaction, item.Transaction) {
-			return false
-		}
 		return !row.Transaction.Pending && !row.Transaction.Void
 	}
 	coveredAccount := func(item store.SyncTransaction) bool {
@@ -278,10 +265,10 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 	// A posted charge that settles a vanished hold converts that hold in
 	// place: the hold keeps its UUID (and any occurrence claim on it) and
 	// takes the posted values with the posted key. Eligible holds are
-	// vanished pending rows plus vanished claimed occurrences whose posted
-	// instant is explicitly provisional, matched by the same merchant-profile
-	// join the candidate endpoint uses. Settled claimed rows are owner records,
-	// not holds, even when their posted instant equals occurred time. The join
+	// vanished pending rows (including claimed pending holds, which stay
+	// pending until the bank posts), matched by the same merchant-profile
+	// join the candidate endpoint uses. Settled rows are never conversion
+	// targets for a different-key charge, even when claimed. The join
 	// needs a unique pair: several candidates for one hold, or several
 	// holds for one candidate, fall back to void-plus-insert for the owner
 	// to resolve by hand. Zero-amount auths never join, direction
@@ -319,8 +306,6 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 			continue
 		}
 		if row.Transaction.Pending {
-			targets = append(targets, convertTarget{id: row.Transaction.ID, transaction: row.Transaction})
-		} else if row.Transaction.Claim != nil && row.Transaction.PostedTimeProvisional && !row.Transaction.Void {
 			targets = append(targets, convertTarget{id: row.Transaction.ID, transaction: row.Transaction})
 		}
 	}

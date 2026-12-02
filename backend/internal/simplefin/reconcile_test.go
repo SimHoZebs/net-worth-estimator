@@ -190,14 +190,12 @@ func TestReconcileConvertsSameKeyPendingToSettled(t *testing.T) {
 	}
 }
 
-func TestReconcileConvertsVanishedProvisionalClaimedOccurrence(t *testing.T) {
-	// A claimed hold already cleared pending and carries an explicit provisional
-	// posted instant. A posted charge under a new id joins that hold instead of
-	// inserting beside it.
-	row := reconcileBankRow("uuid-claimed", "Corner Store", "prime_card", "42.10", false, false,
+func TestReconcileConvertsVanishedClaimedPendingHold(t *testing.T) {
+	// A claimed pending hold that vanished from the feed still joins a posted
+	// charge under a new id instead of inserting beside it.
+	row := reconcileBankRow("uuid-claimed", "Corner Store", "prime_card", "42.10", true, false,
 		pendingKey("prime_card", "old-auth"))
 	row.Transaction.Enabled = true
-	row.Transaction.PostedTimeProvisional = true
 	row.Transaction.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-02-01"}
 	bank := []store.BankRow{row}
 	settled := []store.SyncTransaction{reconcileTransaction("Corner Store", "prime_card", "42.10", false, 1785715200)}
@@ -229,12 +227,11 @@ func TestReconcileHoldsOneCandidateMatchingTwoHolds(t *testing.T) {
 }
 
 func TestReconcileIgnoresLiveClaimedRowAsConvertTarget(t *testing.T) {
-	// A claimed row whose key is still in the feed stays live: the posted
-	// charge under a new key inserts beside it instead of converting it.
-	row := reconcileBankRow("uuid-claimed", "Corner Store", "prime_card", "42.10", false, false,
+	// A claimed pending hold whose key is still in the feed stays live: the
+	// posted charge under a new key inserts beside it instead of converting it.
+	row := reconcileBankRow("uuid-claimed", "Corner Store", "prime_card", "42.10", true, false,
 		pendingKey("prime_card", "old-auth"))
 	row.Transaction.Enabled = true
-	row.Transaction.PostedTimeProvisional = true
 	row.Transaction.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-02-01"}
 	stillPending := reconcileTransaction("Corner Store", "prime_card", "42.10", true, 1785628800)
 	stillPending.TransactionID = "old-auth"
@@ -435,15 +432,13 @@ func TestReconcilePreservesStoredOccurredTimeOnLifecycleUpdates(t *testing.T) {
 		}
 	})
 
-	for _, state := range []string{"pending", "void", "awaiting claimed posting"} {
+	for _, state := range []string{"pending", "void", "claimed pending"} {
 		t.Run("same-key "+state, func(t *testing.T) {
-			stored := reconcileBankRow("uuid-pending", "Corner Store", "prime_card", "42.10", state == "pending", state == "void", pendingKey("prime_card", "auth"))
+			stored := reconcileBankRow("uuid-pending", "Corner Store", "prime_card", "42.10", true, state == "void", pendingKey("prime_card", "auth"))
 			stored.Transaction.TransactionTime = occurred
 			stored.Transaction.PostedTime = 0
-			if state == "awaiting claimed posting" {
+			if state == "claimed pending" {
 				stored.Transaction.Enabled = true
-				stored.Transaction.PostedTime = occurred
-				stored.Transaction.PostedTimeProvisional = true
 				stored.Transaction.Claim = &types.TransactionClaim{ScheduleID: "corner", OccurrenceDate: "2026-08-01"}
 			}
 			incoming := reconcileTransaction("Corner Store", "prime_card", "42.10", false, posted)
@@ -505,30 +500,28 @@ func TestReconcileSameKeyClaimedSettlementIsOneTime(t *testing.T) {
 	const posted = int64(1773140400)
 	tests := []struct {
 		name           string
+		storedPending  bool
 		claimed        bool
-		provisional    bool
 		storedPosted   int64
 		incomingPost   int64
 		incomingAmount string
 		wantUpserts    int
 		wantPosted     int64
 	}{
-		{name: "awaiting real posting", claimed: true, provisional: true, storedPosted: occurred, incomingPost: posted, incomingAmount: "42.10", wantUpserts: 1, wantPosted: posted},
-		{name: "same instant final amount", claimed: true, provisional: true, storedPosted: occurred, incomingPost: occurred, incomingAmount: "45.00", wantUpserts: 1, wantPosted: occurred},
+		{name: "claimed pending settles", storedPending: true, claimed: true, storedPosted: 0, incomingPost: posted, incomingAmount: "42.10", wantUpserts: 1, wantPosted: posted},
 		{name: "real posting already landed", claimed: true, storedPosted: posted, incomingPost: posted, incomingAmount: "42.10"},
-		{name: "owner edited posted date", claimed: true, storedPosted: posted + 3600, incomingPost: posted, incomingAmount: "42.10"},
-		{name: "owner edited posted date equals occurred", claimed: true, storedPosted: occurred, incomingPost: posted, incomingAmount: "42.10"},
-		{name: "missing incoming posted date", claimed: true, provisional: true, storedPosted: occurred, incomingAmount: "42.10"},
-		{name: "unclaimed row remains settled", storedPosted: occurred, incomingPost: posted, incomingAmount: "42.10"},
+		{name: "unclaimed pending settles", storedPending: true, storedPosted: 0, incomingPost: posted, incomingAmount: "42.10", wantUpserts: 1, wantPosted: posted},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			stored := reconcileBankRow("uuid-claimed", "Corner Store", "prime_card", "42.10", false, false, pendingKey("prime_card", "auth"))
+			stored := reconcileBankRow("uuid-claimed", "Corner Store", "prime_card", "42.10", test.storedPending, false, pendingKey("prime_card", "auth"))
 			stored.Transaction.TransactionTime = occurred
 			stored.Transaction.PostedTime = test.storedPosted
-			stored.Transaction.PostedTimeProvisional = test.provisional
 			if test.claimed {
 				stored.Transaction.Claim = &types.TransactionClaim{ScheduleID: "corner", OccurrenceDate: "2026-08-01"}
+				if test.storedPending {
+					stored.Transaction.Enabled = true
+				}
 			}
 			candidateTime := test.incomingPost
 			if candidateTime <= 0 {

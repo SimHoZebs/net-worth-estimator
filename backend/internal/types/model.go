@@ -394,9 +394,8 @@ type TransactionClaim struct {
 // are Unix seconds. Owner-authored rows, including an empty source, remain
 // transaction-time ordered with posted time as fallback; pending bank rows
 // without a posted time also use transaction time. Claiming a pending bank hold
-// without a posted date clears pending, enables the occurrence, and copies
-// transaction time to posted time with an internal provisional marker until a
-// real bank posting or owner save confirms the posted instant. Transactions
+// keeps it pending and only enables it so it participates; the normal
+// same-key settlement fills the real posted time. Transactions
 // never repeat; repetition is owned by Schedule, which expands into occurrences at projection time. A
 // transaction with a Claim is an actual recorded against one scheduled
 // occurrence of its rule.
@@ -408,20 +407,15 @@ type Transaction struct {
 	Amount          TransactionAmountResolution `json:"amount"`
 	PostedTime      int64                       `json:"postedTime"`
 	TransactionTime int64                       `json:"transactionTime"`
-	// PostedTimeProvisional is internal settlement state. A true marker means
-	// the positive posted instant was copied from occurred time when a pending
-	// bank hold was claimed, and the first real bank posting may replace it.
-	// It never crosses the JSON wire.
-	PostedTimeProvisional bool              `json:"-"`
-	Claim                 *TransactionClaim `json:"claim,omitempty"`
-	Enabled               bool              `json:"enabled"`
+	Claim           *TransactionClaim           `json:"claim,omitempty"`
+	Enabled         bool                        `json:"enabled"`
 	// Pending is bank lifecycle metadata, independent of identity and Enabled.
 	// The sync sets it on arrival; the owner may clear it to settle the hold.
 	Pending bool `json:"pending,omitempty"`
 	// Source names the row author: "user" for owner-authored rows,
 	// "banksync" for bank-reported rows. Authorship never changes after
-	// creation. The sync may touch pending and void rows, plus a claimed row's
-	// one-time provisional-to-real posting, but otherwise leaves settled rows
+	// creation. The sync may touch pending and void rows, plus settled
+	// bank-owned correction fields, but otherwise leaves settled rows
 	// alone. Owner writes may touch any row including pending and void rows.
 	Source string `json:"source,omitempty"`
 	// ExecutionOrder breaks equal-time ties independently of identity and display

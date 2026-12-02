@@ -657,64 +657,74 @@ test("unknown frequencies and undated weekly schedules fail closed with the orig
   }
 });
 
-test("legacy provisional-posting satellite is created once and later marker rows stay unchanged", async (t) => {
+test("retired provisional-posting satellite returns rows to pending and drops", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-provisional-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { db, owner } = await fullBase(directory);
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='transaction_provisional_postings';"), "1");
-  await sqlite(db, `DROP TABLE transaction_provisional_postings;
+  await sqlite(db, `CREATE TABLE transaction_provisional_postings(
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      transaction_id TEXT NOT NULL,
+      PRIMARY KEY (user_id, transaction_id),
+      FOREIGN KEY (user_id, transaction_id) REFERENCES transactions(user_id, id) ON DELETE CASCADE
+    );
     INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);
     INSERT INTO recurrence_rules(user_id,id,position,name,source_account_id,destinations,amount_resolution_json,recurrence_unit,recurrence_interval,recurrence_weekdays,recurrence_month_mode,start_date,end_date,annual_cap,priority,enabled)
       VALUES ('${owner}','rent',0,'Rent','checking','null','{}','month',1,'[]','byDate','2026-04-01',NULL,NULL,0,1);
     INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES
-      ('${owner}','claimed-pending','Claimed pending evidence','checking','null','{}',1775044800,1775044800,'banksync',0,0),
-      ('${owner}','claimed-settled','Claimed settled evidence','checking','null','{}',1775044800,1775044800,'banksync',0,0),
-      ('${owner}','claimed-legacy-zero','Claimed legacy zero','checking','null','{}',1775044800,1775044800,'banksync',0,0),
-      ('${owner}','claimed-missing','Claimed missing facts','checking','null','{}',1775044800,1775044800,'banksync',0,0),
-      ('${owner}','claimed-later','Claimed later','checking','null','{}',1775048400,1775044800,'banksync',0,0),
-      ('${owner}','unclaimed-equal','Unclaimed equal','checking','null','{}',1775044800,1775044800,'banksync',0,0),
-      ('${owner}','owner-equal','Owner equal','checking','null','{}',1775044800,1775044800,'user',0,0);
+      ('${owner}','claimed-provisional','Claimed provisional','checking','null','{"resolver":"expression","config":{"expression":"1000"}}',1775044800,1775044800,'banksync',0,0);
     INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES
-      ('${owner}','claimed-pending',0,1,1),('${owner}','claimed-settled',1,1,2),
-      ('${owner}','claimed-legacy-zero',2,1,3),('${owner}','claimed-missing',3,1,4),
-      ('${owner}','claimed-later',4,1,5),('${owner}','unclaimed-equal',5,1,6),
-      ('${owner}','owner-equal',6,1,7);
+      ('${owner}','claimed-provisional',0,1,1);
     INSERT INTO transaction_claims(user_id,transaction_id,fulfills_rule_id,fulfills_occurrence_date) VALUES
-      ('${owner}','claimed-pending','rent','2026-04-01'),
-      ('${owner}','claimed-settled','rent','2026-04-01'),
-      ('${owner}','claimed-legacy-zero','rent','2026-04-01'),
-      ('${owner}','claimed-missing','rent','2026-04-01'),
-      ('${owner}','claimed-later','rent','2026-04-01'),
-      ('${owner}','owner-equal','rent','2026-04-01');
-    INSERT INTO transaction_source_facts(user_id,transaction_id,facts_json) VALUES
-      ('${owner}','claimed-pending','{"pending":true,"postedTime":0}'),
-      ('${owner}','claimed-settled','{"pending":false,"postedTime":1775044800}'),
-      ('${owner}','claimed-legacy-zero','{"pending":false,"postedTime":0}');`);
-  const transactionsBefore = await rows(db, "SELECT * FROM transactions ORDER BY user_id,id;");
+      ('${owner}','claimed-provisional','rent','2026-04-01');
+    INSERT INTO transaction_provisional_postings(user_id,transaction_id) VALUES ('${owner}','claimed-provisional');`);
+  const transactionsBefore = await rows(db, "SELECT COUNT(*) FROM transactions;");
+  const claimsBefore = await rows(db, "SELECT COUNT(*) FROM transaction_claims;");
 
   const result = await migrate(db);
   assert.doesNotMatch(result.stdout, /verified, nothing to do/);
-  assert.equal(await rows(db, "SELECT transaction_id FROM transaction_provisional_postings ORDER BY 1;"), "claimed-pending");
-  assert.equal(await rows(db, "SELECT * FROM transactions ORDER BY user_id,id;"), transactionsBefore);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='transaction_provisional_postings';"), "0");
+  assert.equal(await rows(db, "SELECT pending,posted_time FROM transactions WHERE id='claimed-provisional';"), "1|0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM transactions;"), transactionsBefore);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM transaction_claims;"), claimsBefore);
+  assert.equal(await rows(db, "SELECT fulfills_rule_id FROM transaction_claims WHERE transaction_id='claimed-provisional';"), "rent");
   assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
-  const names = await backups(directory);
-  assert.equal(names.length, 1);
-  assert.equal(await rows(join(directory, names[0], "before.db"), "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='transaction_provisional_postings';"), "0");
 
-  // A later owner confirmation clears the pending-evidence marker, and a new
-  // equal-date claim without facts has no marker. Neither may be reclassified.
-  await sqlite(db, `DELETE FROM transaction_provisional_postings WHERE transaction_id='claimed-pending';
-    INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void)
-      VALUES ('${owner}','late-equal','Late equal','checking','null','{}',1775044800,1775044800,'banksync',0,0);
-    INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES ('${owner}','late-equal',7,1,8);
-    INSERT INTO transaction_claims(user_id,transaction_id,fulfills_rule_id,fulfills_occurrence_date) VALUES ('${owner}','late-equal','rent','2026-04-01');`);
-  const hashAfter = await sha256File(db);
   const repeat = await migrate(db);
   assert.match(repeat.stdout, /verified, nothing to do/);
-  assert.equal(await sha256File(db), hashAfter);
-  assert.deepEqual(await backups(directory), names);
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM transaction_provisional_postings;"), "0");
+});
+
+test("pre-satellite legacy provisional rows re-pend from source facts without a marker", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-provisional-facts-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='transaction_provisional_postings';"), "0");
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);
+    INSERT INTO recurrence_rules(user_id,id,position,name,source_account_id,destinations,amount_resolution_json,recurrence_unit,recurrence_interval,recurrence_weekdays,recurrence_month_mode,start_date,end_date,annual_cap,priority,enabled)
+      VALUES ('${owner}','rent',0,'Rent','checking','null','{}','month',1,'[]','byDate','2026-04-01',NULL,NULL,0,1);
+    INSERT INTO transactions(user_id,id,name,source_account_id,destination_account_ids,amount_resolution_json,posted_time,transaction_time,source,pending,void) VALUES
+      ('${owner}','claimed-facts','Claimed facts','checking','null','{"resolver":"expression","config":{"expression":"1000"}}',1775044800,1775044800,'banksync',0,0),
+      ('${owner}','claimed-settled','Claimed settled','checking','null','{"resolver":"expression","config":{"expression":"1000"}}',1775044800,1775044800,'banksync',0,0);
+    INSERT INTO transaction_sim(user_id,transaction_id,position,enabled,execution_order) VALUES
+      ('${owner}','claimed-facts',0,1,1),('${owner}','claimed-settled',1,1,2);
+    INSERT INTO transaction_claims(user_id,transaction_id,fulfills_rule_id,fulfills_occurrence_date) VALUES
+      ('${owner}','claimed-facts','rent','2026-04-01'),
+      ('${owner}','claimed-settled','rent','2026-04-01');
+    INSERT INTO transaction_source_facts(user_id,transaction_id,facts_json) VALUES
+      ('${owner}','claimed-facts','{"pending":true,"postedTime":0}'),
+      ('${owner}','claimed-settled','{"pending":false,"postedTime":1775044800}');`);
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, "SELECT pending,posted_time FROM transactions WHERE id='claimed-facts';"), "1|0");
+  assert.equal(await rows(db, "SELECT pending,posted_time FROM transactions WHERE id='claimed-settled';"), "0|1775044800");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM transaction_claims;"), "2");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='transaction_provisional_postings';"), "0");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
 });
 
 async function seedClaimedZeroPostedTime(db, owner) {
@@ -807,22 +817,19 @@ test("failed claimed posted-time repair leaves the original byte-identical and r
   assert.equal(await rows(join(directory, names[0], "before.db"), "SELECT posted_time FROM transactions WHERE id='claimed-zero';"), "0");
 });
 
-test("partial provisional-posting satellite fails closed before backup", async (t) => {
+test("retired provisional-posting satellite with missing key fails closed", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-provisional-shape-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { db } = await fullBase(directory);
-  await sqlite(db, `DROP TABLE transaction_provisional_postings;
-    CREATE TABLE transaction_provisional_postings(
-      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      transaction_id TEXT NOT NULL,
-      FOREIGN KEY(transaction_id, user_id) REFERENCES transactions(id, user_id) ON DELETE CASCADE,
-      PRIMARY KEY(user_id, transaction_id)
+  await sqlite(db, `CREATE TABLE transaction_provisional_postings(
+      user_id TEXT NOT NULL,
+      missing_key TEXT NOT NULL
     );`);
   const dumpBefore = (await sqlite(db, ".dump")).stdout;
   const error = await migrateFails(db);
   assert.match(error.stderr ?? error.stdout ?? "", /provisional posting/i);
   assert.equal((await sqlite(db, ".dump")).stdout, dumpBefore);
-  assert.deepEqual(await backups(directory), []);
+  assert.equal((await backups(directory)).length, 1);
 });
 
 test("complete target repeats read-only and preserves owner disables byte-identical", async (t) => {

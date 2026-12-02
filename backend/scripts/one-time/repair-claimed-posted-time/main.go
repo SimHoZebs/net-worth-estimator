@@ -2,7 +2,7 @@
 // posted instant was cleared to zero by a pending bank refresh while the row
 // was claimed as a recorded occurrence. Neither setupdb nor the server calls it.
 // deploy/migrate.sh runs it on the verified candidate copy before provisional
-// posting backfill.
+// posting retirement (retire-provisional-postings).
 package main
 
 import (

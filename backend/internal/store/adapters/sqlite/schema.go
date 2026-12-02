@@ -68,16 +68,6 @@ const suppressedSyncKeysDDL = `CREATE TABLE IF NOT EXISTS suppressed_sync_keys (
 	PRIMARY KEY (user_id, provider, bridge_account_id, bank_transaction_id)
 )`
 
-// transactionProvisionalPostingsDDL marks claimed bank holds whose positive
-// posted instant was copied from occurred time until the bank reports a real
-// posting. Presence of the satellite row is the explicit provisional state.
-const transactionProvisionalPostingsDDL = `CREATE TABLE IF NOT EXISTS transaction_provisional_postings (
-	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-	transaction_id TEXT NOT NULL,
-	PRIMARY KEY (user_id, transaction_id),
-	FOREIGN KEY (user_id, transaction_id) REFERENCES transactions(user_id, id) ON DELETE CASCADE
-)`
-
 // transactionCategoriesDDL is one assignment per transaction. It is a sidecar
 // table, not a taxonomy: the supported keys live in Go. Setup creates it for
 // fresh databases and requires it for existing databases.
@@ -320,7 +310,6 @@ func schemaStatements() []string {
 			FOREIGN KEY(user_id, source_account_id) REFERENCES accounts(user_id, id) DEFERRABLE INITIALLY DEFERRED
 		)`,
 		transactionsCategoryScanIndexDDL,
-		transactionProvisionalPostingsDDL,
 		`CREATE TABLE IF NOT EXISTS transaction_sim (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			transaction_id TEXT NOT NULL,

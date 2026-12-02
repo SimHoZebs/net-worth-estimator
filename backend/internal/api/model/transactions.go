@@ -234,6 +234,10 @@ func (s *handler) recordTransaction(_ context.Context, input *transactionInput) 
 				if existing.Claim == nil || existing.ID == transaction.ID {
 					continue
 				}
+				// Claims on void or disabled rows do not reserve their occurrence.
+				if existing.Void || !existing.Enabled {
+					continue
+				}
 				dates, ok := claimed[existing.Claim.ScheduleID]
 				if !ok {
 					dates = map[string]bool{}

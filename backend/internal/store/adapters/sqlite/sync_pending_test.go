@@ -80,11 +80,11 @@ func TestClaimedPendingSurvivesBankRefresh(t *testing.T) {
 	if row.ID != id {
 		t.Fatalf("refresh changed identity: %s", row.ID)
 	}
-	if row.Pending || !row.Enabled {
-		t.Fatalf("claimed row demoted by refresh: %+v", row)
+	if !row.Pending || !row.Enabled {
+		t.Fatalf("claimed pending hold did not stay pending enabled: %+v", row)
 	}
-	if row.PostedTime != row.TransactionTime || !row.PostedTimeProvisional {
-		t.Fatalf("claimed provisional posting changed on pending refresh: %+v", row)
+	if row.PostedTime != 0 {
+		t.Fatalf("claimed pending hold fabricated a posted time: %+v", row)
 	}
 	if row.Claim == nil || row.Claim.ScheduleID != "rent" {
 		t.Fatalf("claim lost on refresh: %+v", row)
@@ -134,8 +134,8 @@ func TestClaimedSettledPreservesPostedTimeOnPendingRefresh(t *testing.T) {
 	if row.Pending || !row.Enabled {
 		t.Fatalf("claimed row demoted by refresh: %+v", row)
 	}
-	if row.PostedTime != 1794657600 || row.PostedTimeProvisional {
-		t.Fatalf("claimed settled posted time lost or marked provisional: %+v", row)
+	if row.PostedTime != 1794657600 {
+		t.Fatalf("claimed settled posted time lost: %+v", row)
 	}
 	if row.Claim == nil || row.Claim.ScheduleID != "rent" {
 		t.Fatalf("claim lost on refresh: %+v", row)
@@ -175,7 +175,7 @@ func TestConvertPreservesOccurrenceClaim(t *testing.T) {
 		t.Fatalf("rows = %+v, err %v", after, err)
 	}
 	row := after.Transactions[0]
-	if row.ID != id || row.Pending || !row.Enabled || row.PostedTimeProvisional {
+	if row.ID != id || row.Pending || !row.Enabled {
 		t.Fatalf("converted row = %+v", row)
 	}
 	if row.Claim == nil || row.Claim.ScheduleID != "rent" {
@@ -187,7 +187,7 @@ func TestConvertPreservesOccurrenceClaim(t *testing.T) {
 	}
 }
 
-func TestSetTransactionClaimsPromotesPendingPostedTime(t *testing.T) {
+func TestSetTransactionClaimsKeepsPendingHoldPending(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
 	seed := bankSeedTransaction("Bistro", "prime_card", "50.00", true)
@@ -208,12 +208,12 @@ func TestSetTransactionClaimsPromotesPendingPostedTime(t *testing.T) {
 		t.Fatalf("claim = %+v, err %v", claimed, err)
 	}
 	row := claimed[0]
-	if row.Pending || !row.Enabled || row.PostedTime != row.TransactionTime || row.PostedTime <= 0 || !row.PostedTimeProvisional {
-		t.Fatalf("claimed pending row = %+v, want enabled provisional occurrence at its transaction instant", row)
+	if !row.Pending || !row.Enabled || row.PostedTime != 0 {
+		t.Fatalf("claimed pending row = %+v, want pending enabled with no posted time", row)
 	}
 }
 
-func TestOwnerUpdateClearsClaimedProvisionalPosting(t *testing.T) {
+func TestClaimedHoldStaysPendingAfterOwnerEdit(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "checking")
 	seed := bankSeedTransaction("Rent", "checking", "1000", true)
@@ -230,19 +230,21 @@ func TestOwnerUpdateClearsClaimedProvisionalPosting(t *testing.T) {
 		TransactionID: model.Transactions[0].ID,
 		Claim:         types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-04-01"},
 	}})
-	if err != nil || len(claimed) != 1 || !claimed[0].PostedTimeProvisional {
+	if err != nil || len(claimed) != 1 {
 		t.Fatalf("claim = %+v, err %v", claimed, err)
+	}
+	if !claimed[0].Pending || !claimed[0].Enabled || claimed[0].PostedTime != 0 {
+		t.Fatalf("claim did not keep pending hold pending: %+v", claimed[0])
 	}
 
 	edited := claimed[0]
 	edited.Name = "Owner confirmed rent"
-	edited.PostedTime = edited.TransactionTime
 	edited, err = database.UpdateTransaction(edited)
 	if err != nil {
 		t.Fatalf("owner edit = %v", err)
 	}
-	if edited.PostedTimeProvisional || edited.PostedTime != edited.TransactionTime {
-		t.Fatalf("owner edit did not confirm posted instant: %+v", edited)
+	if !edited.Pending || !edited.Enabled || edited.PostedTime != 0 {
+		t.Fatalf("owner edit did not keep claimed hold pending: %+v", edited)
 	}
 	refresh := bankSeedTransaction("Rent", "checking", "1000", true)
 	refresh.TransactionTime = edited.TransactionTime
@@ -251,31 +253,29 @@ func TestOwnerUpdateClearsClaimedProvisionalPosting(t *testing.T) {
 	if err != nil || len(after) != 1 {
 		t.Fatalf("refresh = %+v, err %v", after, err)
 	}
-	if after[0].Transaction.PostedTimeProvisional || after[0].Transaction.PostedTime != edited.PostedTime {
-		t.Fatalf("pending refresh changed owner-confirmed posted instant: %+v", after[0].Transaction)
+	row := after[0].Transaction
+	if !row.Pending || !row.Enabled || row.PostedTime != 0 || row.Name != "Owner confirmed rent" {
+		t.Fatalf("pending refresh changed claimed hold: %+v", row)
 	}
 }
 
-func TestCreateOwnerTransactionNeverPersistsProvisionalPosting(t *testing.T) {
+func TestCreateOwnerTransactionStaysSettled(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "checking")
 	created, err := database.CreateTransaction(types.Transaction{
 		Name: "Owner", SourceAccountID: &[]string{"checking"}[0],
 		Amount:     types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "10"}},
-		PostedTime: 1785628800, TransactionTime: 1785628800, Enabled: true, PostedTimeProvisional: true,
+		PostedTime: 1785628800, TransactionTime: 1785628800, Enabled: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.PostedTimeProvisional {
-		t.Fatalf("owner create returned provisional state: %+v", created)
-	}
-	if got := countRows(t, database, "transaction_provisional_postings", ""); got != 0 {
-		t.Fatalf("owner create persisted %d provisional markers", got)
+	if created.Pending {
+		t.Fatalf("owner create returned pending: %+v", created)
 	}
 }
 
-func TestDeleteScheduleClearsClaimedProvisionalPosting(t *testing.T) {
+func TestDeleteScheduleRemovesClaimKeepsHold(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "checking")
 	seed := bankSeedTransaction("Rent", "checking", "1000", true)
@@ -301,12 +301,15 @@ func TestDeleteScheduleClearsClaimedProvisionalPosting(t *testing.T) {
 	if err != nil || len(after) != 1 {
 		t.Fatalf("bank rows = %+v, err %v", after, err)
 	}
-	if after[0].Transaction.Claim != nil || after[0].Transaction.PostedTimeProvisional {
-		t.Fatalf("provisional marker survived claim removal: %+v", after[0].Transaction)
+	if after[0].Transaction.Claim != nil {
+		t.Fatalf("claim survived schedule removal: %+v", after[0].Transaction)
+	}
+	if !after[0].Transaction.Pending {
+		t.Fatalf("hold did not stay pending after claim removal: %+v", after[0].Transaction)
 	}
 }
 
-func TestImportModelPreservesClaimedBankProvisionalPosting(t *testing.T) {
+func TestImportModelPreservesClaimedPendingHold(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "checking")
 	seed := bankSeedTransaction("Rent", "checking", "1000", true)
@@ -326,8 +329,11 @@ func TestImportModelPreservesClaimedBankProvisionalPosting(t *testing.T) {
 		t.Fatalf("claim = %v", err)
 	}
 	before, err := database.LoadBankTransactions()
-	if err != nil || len(before) != 1 || !before[0].Transaction.PostedTimeProvisional {
+	if err != nil || len(before) != 1 {
 		t.Fatalf("claimed bank row = %+v, err %v", before, err)
+	}
+	if !before[0].Transaction.Pending || !before[0].Transaction.Enabled || before[0].Transaction.PostedTime != 0 {
+		t.Fatalf("claimed hold = %+v, want pending enabled with no posted time", before[0].Transaction)
 	}
 
 	model, err = database.LoadModel()
@@ -338,8 +344,7 @@ func TestImportModelPreservesClaimedBankProvisionalPosting(t *testing.T) {
 		ID: "01900000-0000-7000-8000-000000000002", Name: "Imported owner", SourceAccountID: &[]string{"checking"}[0],
 		Amount:     types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "25"}},
 		PostedTime: autoClaimNoon("2026-05-01"), TransactionTime: autoClaimNoon("2026-05-01"), Enabled: true,
-		PostedTimeProvisional: true,
-		Claim:                 &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-05-01"},
+		Claim: &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-05-01"},
 	})
 	if _, err := database.ImportModel(model); err != nil {
 		t.Fatalf("import model = %v", err)
@@ -348,21 +353,12 @@ func TestImportModelPreservesClaimedBankProvisionalPosting(t *testing.T) {
 	if err != nil || len(after) != 1 {
 		t.Fatalf("re-merged bank rows = %+v, err %v", after, err)
 	}
-	if after[0].Transaction.ID != before[0].Transaction.ID || !after[0].Transaction.PostedTimeProvisional || after[0].Transaction.PostedTime != before[0].Transaction.PostedTime {
-		t.Fatalf("provisional marker lost on model save: before %+v after %+v", before[0].Transaction, after[0].Transaction)
-	}
-	imported, err := database.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range imported.Transactions {
-		if row.Name == "Imported owner" && row.PostedTimeProvisional {
-			t.Fatalf("owner import acquired provisional state: %+v", row)
-		}
+	if after[0].Transaction.ID != before[0].Transaction.ID || !after[0].Transaction.Pending || !after[0].Transaction.Enabled || after[0].Transaction.PostedTime != 0 {
+		t.Fatalf("claimed hold lost on model save: before %+v after %+v", before[0].Transaction, after[0].Transaction)
 	}
 }
 
-func TestClaimPendingPromotesPostedTime(t *testing.T) {
+func TestClaimPendingKeepsHoldPending(t *testing.T) {
 	database := openSQLiteStore(t)
 	seedAccount(t, database, "prime_card")
 	// Pending seeds carry no posted time; the bank only stamps the
@@ -383,20 +379,15 @@ func TestClaimPendingPromotesPostedTime(t *testing.T) {
 	if err != nil {
 		t.Fatalf("claim = %v", err)
 	}
-	if updated.Pending || !updated.Enabled {
-		t.Fatalf("claimed row = %+v", updated)
-	}
-	// The promotion takes the bank's transaction instant so the recorded
-	// occurrence carries a positive posted time.
-	if updated.PostedTime != updated.TransactionTime || updated.PostedTime <= 0 || !updated.PostedTimeProvisional {
-		t.Fatalf("posted time not promoted as provisional: %+v", updated)
+	if !updated.Pending || !updated.Enabled || updated.PostedTime != 0 {
+		t.Fatalf("claimed hold = %+v, want pending enabled with no posted time", updated)
 	}
 	if updated.Claim == nil || updated.Claim.ScheduleID != "dining" {
 		t.Fatalf("claim lost: %+v", updated)
 	}
 }
 
-func TestClaimPendingWithExplicitPostedDateIsNotProvisional(t *testing.T) {
+func TestClaimPendingWithExplicitPostedDateSettles(t *testing.T) {
 	for _, test := range []struct {
 		name   string
 		offset int64
@@ -423,11 +414,8 @@ func TestClaimPendingWithExplicitPostedDateIsNotProvisional(t *testing.T) {
 			if err != nil {
 				t.Fatalf("claim with explicit posted date: %v", err)
 			}
-			if updated.Pending || !updated.Enabled || updated.PostedTime != claimed.PostedTime || updated.PostedTimeProvisional {
-				t.Fatalf("explicit posted date was not confirmed: %+v", updated)
-			}
-			if got := countRows(t, database, "transaction_provisional_postings", ""); got != 0 {
-				t.Fatalf("explicit posted date persisted %d provisional markers", got)
+			if updated.Pending || !updated.Enabled || updated.PostedTime != claimed.PostedTime {
+				t.Fatalf("explicit posted date did not settle: %+v", updated)
 			}
 		})
 	}

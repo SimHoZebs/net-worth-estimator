@@ -33,11 +33,10 @@
 #  12. Historical forward no-op bank checkpoints are pruned: posted balances
 #      that match the modeled balance need no row. Owner rows, first
 #      observations, and changed available balances survive.
-#  13. The provisional-posting satellite is created when absent, with a
-#      one-time evidence-based backfill: equality candidates are marked only
-#      when persisted source facts carry pending=true and numeric postedTime=0.
-#      Legacy facts without both signals stay unknown and normally backfill zero.
-#      Existing satellite rows are verified and never rewritten.
+#  13. Claimed holds that carried a provisional posted instant return to pending
+#      with that instant cleared, preserving claims, amounts, and enablement;
+#      the retired provisional-posting satellite is then dropped. Already
+#      retired databases take the no-op path.
 #  14. Legacy bank row sources normalize from simplefin to banksync while
 #      provider identity stays in sync keys and checkpoint.provider.
 #  15. The unread analysis_runs.input_json snapshot column is dropped.
@@ -648,25 +647,21 @@ available_state() {
   echo 1
 }
 
-# Provisional posting state is a sparse satellite. Absent is the supported
-# legacy source; current requires the exact scoped key and cascade shape. The
-# one-time pending-evidence backfill runs only while creating an absent table.
+# The provisional-posting satellite is retired. Legacy sources may still carry
+# it; the candidate conversion below returns those rows to pending and drops
+# the table. Current sources have no such table.
 provisional_postings_state() {
-  state=$(sidecar_state "$1" transaction_provisional_postings 'provisional posting' absent current \
-    'user_id, transaction_id' "'user_id','transaction_id'" 'user_id transaction_id' 3) || return 1
-  if [ "$state" != current ]; then echo "$state"; return 0; fi
-  matched=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('transaction_provisional_postings') WHERE on_delete = 'CASCADE' AND ((\"table\" = 'users' AND \"from\" = 'user_id' AND \"to\" = 'id') OR (\"table\" = 'transactions' AND \"from\" = 'transaction_id' AND \"to\" = 'id') OR (\"table\" = 'transactions' AND \"from\" = 'user_id' AND \"to\" = 'user_id'));") \
-    || fail "Cannot inspect provisional posting foreign keys; refusing to guess."
-  test "$matched" = 3 || fail "Incomplete provisional posting schema. Refusing automatic repair."
-  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM (SELECT id FROM pragma_foreign_key_list('transaction_provisional_postings') GROUP BY id HAVING COUNT(*) = 1);")" = 1 || fail "Provisional posting user key is not separate. Refusing automatic repair."
-  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM (SELECT id FROM pragma_foreign_key_list('transaction_provisional_postings') GROUP BY id HAVING COUNT(*) = 2);")" = 1 || fail "Provisional posting transaction key is not scoped. Refusing automatic repair."
-  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_foreign_key_list('transaction_provisional_postings') WHERE \"table\" = 'transactions' AND ((seq = 0 AND \"from\" = 'user_id' AND \"to\" = 'user_id') OR (seq = 1 AND \"from\" = 'transaction_id' AND \"to\" = 'id'));")" = 2 || fail "Provisional posting transaction key columns are out of scope order. Refusing automatic repair."
-  echo current
+  st_count=$(sqlite3 -readonly "$1" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='transaction_provisional_postings';") \
+    || fail "Cannot inspect provisional posting schema; refusing to guess."
+  case "$st_count" in
+    0) echo absent; return 0 ;;
+    1) echo legacy; return 0 ;;
+    *) fail "Partial provisional posting schema. Refusing automatic repair." ;;
+  esac
 }
 
-check_provisional_postings() {
-  test "$(provisional_postings_state "$1")" = current || return 1
-  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM transaction_provisional_postings pp JOIN transactions p ON p.user_id = pp.user_id AND p.id = pp.transaction_id LEFT JOIN transaction_claims c ON c.user_id = p.user_id AND c.transaction_id = p.id WHERE p.source IN ('user', 'model', '', 'projected') OR c.transaction_id IS NULL OR p.pending != 0 OR p.void != 0 OR p.posted_time <= 0 OR p.posted_time != p.transaction_time;")" = 0
+check_no_provisional_postings() {
+  test "$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='transaction_provisional_postings';")" = 0
 }
 
 # Card statements are derived from closing-day cadence plus bank evidence, so
@@ -987,7 +982,7 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # A complete target repeats read-only checks only: no backup, no writes,
 # and post-upgrade owner disables of settled bank rows stay exactly as-is.
 # A schema-complete target may still hold repairable posted times or historical
-# no-op checkpoints, so both dry runs must report zero before exiting early.
+# no-op checkpoints, so all three dry runs must report zero before exiting early.
 # They execute on a private read-only backup copy so the original database and
 # its WAL sidecars stay byte-identical. The posted-time tool validates no
 # application schema; the checkpoint tool validates the complete current schema
@@ -995,7 +990,7 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
 # candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = current ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ]; then
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ]; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -1016,9 +1011,16 @@ if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purch
   elif [ "$repair_ok" = 1 ]; then
     printf 'migrate: candidate no-op dry run failed, using the full path: %s\n' "$dry_out" >&2
   fi
-  if [ "$dry_ok" = 1 ] && check_posted_times "$dry_copy" && check_provisional_postings "$dry_copy"; then
-    case "$repair_out:$dry_out" in
-      *"(0 rows repairable)"*" 0 deletable,"*) info "Application schema, posted times, provisional postings, and checkpoints verified, nothing to do."
+  retire_out=""
+  retire_ok=0
+  if [ "$dry_ok" = 1 ] && retire_out=$(retire-provisional-postings --db "$dry_copy" --dry-run 2>&1); then
+    retire_ok=1
+  elif [ "$dry_ok" = 1 ]; then
+    printf 'migrate: candidate no-op dry run failed, using the full path: %s\n' "$retire_out" >&2
+  fi
+  if [ "$retire_ok" = 1 ] && check_posted_times "$dry_copy" && check_no_provisional_postings "$dry_copy"; then
+    case "$repair_out:$dry_out:$retire_out" in
+      *"(0 rows repairable)"*" 0 deletable,"*"(0 rows to re-pend)"*) info "Application schema, posted times, and checkpoints verified, nothing to do."
         rm -rf "$dry_dir"
         exit 0 ;;
     esac
@@ -1113,8 +1115,9 @@ if ! upgrade-transaction-sim-split --db "$candidate" > "$backup/transaction-sim.
   printf 'migrate: transaction split failed: %s\n' "$(cat "$backup/transaction-sim.log")" >&2
   fail "Candidate transaction split failed. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
-# Repair the old pending-refresh damage before provisional-posting backfill so
-# a recovered transaction_time can also prove the provisional posted instant.
+# Repair the old pending-refresh damage before provisional-posting retirement
+# (retire-provisional-postings) so a recovered transaction_time is already in
+# place when the retirement tool compares posted_time against it.
 # The tool touches only settled bank rows and publishes nothing: it mutates the
 # private candidate, and every failure leaves the original byte-identical.
 if ! repair-claimed-posted-time --db "$candidate" > "$backup/claimed-posted-time.log" 2>&1; then
@@ -1123,16 +1126,46 @@ if ! repair-claimed-posted-time --db "$candidate" > "$backup/claimed-posted-time
 fi
 info "$(cat "$backup/claimed-posted-time.log")"
 check_posted_times "$candidate" || fail "Candidate settled bank rows still lack posted instants. Original unchanged; backup retained at $backup. Keep the API stopped."
-# Explicit provisional-posting state is a sparse satellite. Create and backfill
-# it only on the actual legacy upgrade, and only when facts prove pending=true
-# plus numeric postedTime=0; legacy facts without both normally backfill zero.
-# An existing satellite is verified with its rows unchanged. This runs after the
-# claim satellite exists.
-if ! upgrade-provisional-postings --db "$candidate" > "$backup/provisional-postings.log" 2>&1; then
-  printf 'migrate: provisional posting upgrade failed: %s\n' "$(cat "$backup/provisional-postings.log")" >&2
-  fail "Candidate provisional posting upgrade failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+# Retire the provisional-posting satellite with the one-time tool. Rows that
+# carried the marker, plus legacy pre-satellite rows whose persisted source
+# facts prove pending origin, return to pending with the fabricated posted
+# instant cleared, preserving claims, amounts, and enablement; the satellite
+# table is then dropped. The tool is idempotent, so databases that never
+# carried a marker still run it to catch facts-proven legacy rows. Financial
+# row counts must match before and after.
+tx_before=$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM transactions;") || fail "Cannot count transactions before provisional retirement."
+claims_before=$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM transaction_claims;") || fail "Cannot count claims before provisional retirement."
+if ! retire-provisional-postings --db "$candidate" > "$backup/provisional-retire.log" 2>&1; then
+  printf 'migrate: provisional posting retirement failed: %s\n' "$(cat "$backup/provisional-retire.log")" >&2
+  fail "Candidate provisional posting retirement failed. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
-check_provisional_postings "$candidate" || fail "Candidate provisional posting postconditions failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+info "$(cat "$backup/provisional-retire.log")"
+tx_after=$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM transactions;") || fail "Cannot count transactions after provisional retirement."
+claims_after=$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM transaction_claims;") || fail "Cannot count claims after provisional retirement."
+test "$tx_before" = "$tx_after" || fail "Provisional retirement lost financial rows ($tx_before vs $tx_after). Original unchanged; backup retained at $backup."
+test "$claims_before" = "$claims_after" || fail "Provisional retirement lost claims ($claims_before vs $claims_after). Original unchanged; backup retained at $backup."
+check_no_provisional_postings "$candidate" || fail "Candidate provisional posting postconditions failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+# The pending flip legitimately dirties analysis for exactly the re-pended rows
+# through the lifecycle trigger. Any other new dirty marker fails closed. The
+# candidate only carries analysis tables when the backup did, so a missing
+# table skips quietly.
+if [ "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='analysis_fact_dirty';")" = 1 ]; then
+  if [ "$(sqlite3 -readonly "$before" "SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='analysis_fact_dirty';")" = 1 ]; then
+    dirty_base="SELECT user_id, transaction_id, kind FROM main.analysis_fact_dirty EXCEPT SELECT user_id, transaction_id, kind FROM before.analysis_fact_dirty"
+  else
+    dirty_base="SELECT user_id, transaction_id, kind FROM main.analysis_fact_dirty"
+  fi
+  retired_dirty=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+    SELECT COUNT(*) FROM ($dirty_base) WHERE kind != 'pending-flipped' OR (user_id, transaction_id) NOT IN (
+      SELECT o.user_id, o.id FROM before.transactions o JOIN main.transactions n
+        ON n.user_id = o.user_id AND n.id = o.id
+      WHERE o.source NOT IN ('user', 'model', '', 'projected')
+        AND EXISTS (SELECT 1 FROM main.transaction_claims c WHERE c.user_id = o.user_id AND c.transaction_id = o.id)
+        AND o.pending = 0 AND o.void = 0 AND o.posted_time > 0 AND o.posted_time = o.transaction_time
+        AND n.pending = 1 AND n.void = 0 AND n.posted_time = 0
+    );") || fail "Cannot verify retirement analysis markers; refusing to publish."
+  test "$retired_dirty" = 0 || fail "Provisional retirement dirtied unexpected analysis rows. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
 # Reconcile the retired household cycle start into one per-card statement
 # closing day. The tool no-ops on an already-converted candidate and fails
 # closed on unknown shapes before setupdb validates the candidate.
@@ -1993,7 +2026,11 @@ if [ "$projection" = 2 ]; then
   # compare canonical rows only, so the backup side excludes those events.
   before_tx_cond="projection_slice_id IS NULL"
 fi
-tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','checkpoints','transactions','transaction_sim','transaction_claims','transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','account_links','transaction_sync_keys','suppressed_sync_keys','account_displays','recurrence_rules','accounts','payment_terms','safe_spending_settings'$statement_exclude$projection_exclude) ORDER BY name;") \
+# The provisional-posting retirement legitimately flips pending on the re-pended
+# rows, which dirties analysis for exactly those rows through the lifecycle
+# trigger. analysis_fact_dirty is verified by the dedicated retirement check
+# below instead of this byte-identical pass.
+tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','checkpoints','transactions','transaction_sim','transaction_claims','transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','account_links','transaction_sync_keys','suppressed_sync_keys','account_displays','recurrence_rules','accounts','payment_terms','safe_spending_settings','transaction_provisional_postings','analysis_fact_dirty'$statement_exclude$projection_exclude) ORDER BY name;") \
   || fail "Cannot list backup tables; refusing to publish."
 for table in $tables; do
   case "$table" in *[!a-z0-9_]*) fail "Unsupported application table name." ;; esac
@@ -2176,7 +2213,17 @@ else
   post_repair=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
     SELECT EXISTS (
       SELECT 1 FROM before.transactions o LEFT JOIN main.transactions n ON n.user_id = o.user_id AND n.id = o.id
-      WHERE $before_tx_cond AND (n.id IS NULL OR n.name IS NOT o.name
+      LEFT JOIN main.transaction_claims mc ON mc.user_id = o.user_id AND mc.transaction_id = o.id
+      WHERE $before_tx_cond AND NOT (
+        o.source NOT IN ('user', 'model', '', 'projected') AND mc.transaction_id IS NOT NULL
+        AND o.pending = 0 AND o.void = 0 AND o.posted_time > 0 AND o.posted_time = o.transaction_time
+        AND n.pending = 1 AND n.void = 0 AND n.posted_time = 0
+        AND n.name IS o.name AND n.source_account_id IS o.source_account_id
+        AND n.amount_resolution_json IS o.amount_resolution_json
+        AND n.transaction_time IS o.transaction_time
+        AND n.source IS CASE o.source WHEN 'simplefin' THEN 'banksync' ELSE o.source END
+      )
+      AND (n.id IS NULL OR n.name IS NOT o.name
         OR n.source_account_id IS NOT o.source_account_id
         OR n.amount_resolution_json IS NOT o.amount_resolution_json
         OR n.transaction_time IS NOT o.transaction_time
@@ -2192,6 +2239,27 @@ if [ "$analysis" = 5 ] || [ "$analysis" = 6 ] || [ "$analysis" = 8 ]; then
   for table in transaction_source_facts analysis_inputs analysis_runs analysis_findings analysis_feedback; do
     if [ "$table" = analysis_runs ] && [ "$analysis_input_json" = 1 ]; then
       verify_analysis_runs_retained || fail "Candidate changed retained Analysis run rows. Original unchanged; backup retained at $backup. Keep the API stopped."
+    elif [ "$table" = analysis_inputs ]; then
+      # The retirement lifecycle trigger bumps the revision once per re-pended
+      # row that carries bank facts; any other drift fails closed.
+      inputs_drift=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+        SELECT COUNT(*) FROM (
+          SELECT mi.user_id AS u, mi.revision - IFNULL(bi.revision, 0) AS d
+          FROM main.analysis_inputs mi LEFT JOIN before.analysis_inputs bi ON bi.user_id = mi.user_id
+          UNION ALL
+          SELECT bi.user_id AS u, -1 AS d
+          FROM before.analysis_inputs bi LEFT JOIN main.analysis_inputs mi ON mi.user_id = bi.user_id
+          WHERE mi.user_id IS NULL
+        ) WHERE d != (
+          SELECT COUNT(*) FROM before.transactions o JOIN main.transactions n
+            ON n.user_id = o.user_id AND n.id = o.id
+          WHERE o.user_id = u AND o.source NOT IN ('user', 'model', '', 'projected')
+            AND EXISTS (SELECT 1 FROM main.transaction_claims c WHERE c.user_id = o.user_id AND c.transaction_id = o.id)
+            AND o.pending = 0 AND o.void = 0 AND o.posted_time > 0 AND o.posted_time = o.transaction_time
+            AND n.pending = 1 AND n.void = 0 AND n.posted_time = 0
+            AND EXISTS (SELECT 1 FROM main.transaction_source_facts f WHERE f.user_id = o.user_id AND f.transaction_id = o.id)
+        );") || fail "Cannot verify retirement analysis revisions; refusing to publish."
+      test "$inputs_drift" = 0 || fail "Provisional retirement moved unexpected analysis revisions. Original unchanged; backup retained at $backup. Keep the API stopped."
     else
       verify_same "$table" || fail "Candidate changed preexisting Analysis table $table. Original unchanged; backup retained at $backup. Keep the API stopped."
     fi

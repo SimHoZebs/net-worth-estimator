@@ -153,11 +153,8 @@ func TestAutoClaimSweepBackfillsManualAndBankRows(t *testing.T) {
 	if pendingAfter.Claim == nil || pendingAfter.Claim.ScheduleID != "rent" || pendingAfter.Claim.OccurrenceDate != "2026-04-01" {
 		t.Fatalf("pending bank claim = %+v, want rent on 2026-04-01", pendingAfter.Claim)
 	}
-	if pendingAfter.Pending || !pendingAfter.Enabled {
-		t.Fatalf("claimed pending not promoted: %+v", pendingAfter)
-	}
-	if pendingAfter.PostedTime != pendingAfter.TransactionTime || pendingAfter.PostedTime <= 0 || !pendingAfter.PostedTimeProvisional {
-		t.Fatalf("claimed pending posted time = %+v, want a provisional occurred instant", pendingAfter)
+	if !pendingAfter.Pending || !pendingAfter.Enabled || pendingAfter.PostedTime != 0 {
+		t.Fatalf("claimed pending hold = %+v, want pending enabled with no posted time", pendingAfter)
 	}
 
 	// Repeat sweeps never duplicate or move claims.

@@ -255,6 +255,18 @@ func bankFactsAmountCents(raw string) (int64, bool) {
 	return int64(math.Round(parsed.Value * 100)), true
 }
 
+func truncateBankName(description string) string {
+	name := strings.TrimSpace(description)
+	if name == "" {
+		return "Pending card charge"
+	}
+	runes := []rune(name)
+	if len(runes) > 80 {
+		return string(runes[:80])
+	}
+	return name
+}
+
 // tryApplySettledBankCorrection applies a same-key settled bank correction
 // without touching owner-owned fields. It compares the incoming bank values
 // against the last bank-delivered facts in transaction_source_facts, never
@@ -263,7 +275,7 @@ func bankFactsAmountCents(raw string) (int64, bool) {
 // enabled, and every other owner edit stay untouched. A changed bank
 // description updates only the stored facts via the caller's Observe, never
 // the row name. It reports handled when the stored row is a settled
-// non-provisional bank row (so the caller must skip writeBankValues), and
+// bank row (so the caller must skip writeBankValues), and
 // changed when the row itself was updated (RowsAffected > 0).
 func tryApplySettledBankCorrection(tx *userTx, id string, upsert *BankUpsert) (handled, changed bool, err error) {
 	var pending, void int64
@@ -277,16 +289,7 @@ func tryApplySettledBankCorrection(tx *userTx, id string, upsert *BankUpsert) (h
 		return false, false, nil
 	}
 	if upsert.Transaction.Pending {
-		// Pending lifecycle updates (including claimed refreshes that stay
-		// settled) flow through writeBankValues, preserving its provisional
-		// and participation rules.
-		return false, false, nil
-	}
-	var provisional bool
-	_ = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM transaction_provisional_postings pp WHERE pp.user_id = transactions.user_id AND pp.transaction_id = transactions.id) FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&provisional)
-	if provisional {
-		// Provisional finalization still flows through writeBankValues so the
-		// real posting (including its descriptor) lands and clears the marker.
+		// Pending lifecycle updates flow through writeBankValues.
 		return false, false, nil
 	}
 	if upsert.Facts == nil {
@@ -365,39 +368,51 @@ func tryApplySettledBankCorrection(tx *userTx, id string, upsert *BankUpsert) (h
 }
 
 func writeBankValues(tx *userTx, id string, transaction types.Transaction) error {
-	// A claimed row is the owner's recorded occurrence: the feed still
-	// delivers its values (same-key settles and converts land here), but it
-	// never returns to a pending seed while the authorization still lingers
-	// in the feed, and it stays enabled so it keeps participating.
+	// A claimed pending hold stays pending while the authorization lingers in
+	// the feed; enabling alone lets it participate. A claimed settled row
+	// never demotes on a stale pending re-report. The feed still delivers
+	// values for same-key settles and converts, which land here.
 	var claimed int
 	_ = tx.QueryRow(`SELECT 1 FROM transaction_claims WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&claimed)
 	pending, enabled := transaction.Pending, transaction.Enabled
+	name := transaction.Name
 	if claimed != 0 {
-		pending, enabled = false, true
-	}
-	posted := transaction.PostedTime
-	provisional := false
-	if transaction.Pending || posted <= 0 {
-		var storedPosted int64
-		var storedProvisional bool
-		_ = tx.QueryRow(`SELECT posted_time, EXISTS(SELECT 1 FROM transaction_provisional_postings pp WHERE pp.user_id = transactions.user_id AND pp.transaction_id = transactions.id) FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedPosted, &storedProvisional)
-		if transaction.Pending {
-			// The bridge's pending flag, not the claimed-row participation
-			// override, decides whether this is a real posting. Pending refreshes
-			// preserve the stored application instant and provisional marker.
-			if storedPosted > 0 {
-				posted = storedPosted
+		enabled = true
+		var storedPending int64
+		var storedName string
+		if err := tx.QueryRow(`SELECT pending, name FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedPending, &storedName); err == nil {
+			pending = storedPending != 0 && transaction.Pending
+			// Preserve an owner-renamed name; only update the name when it
+			// still matches the last bank-delivered description.
+			var factsRaw string
+			if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&factsRaw); err == nil {
+				var storedFacts types.TransactionFacts
+				if err := json.Unmarshal([]byte(factsRaw), &storedFacts); err == nil {
+					expected := storedFacts.Description
+					if len([]rune(expected)) > 80 {
+						expected = string([]rune(expected)[:80])
+					}
+					expected = truncateBankName(expected)
+					if storedName != expected && storedName != storedFacts.Description {
+						name = storedName
+					}
+				} else {
+					name = storedName
+				}
+			} else {
+				name = storedName
 			}
-			provisional = storedProvisional
-		} else if storedPosted > 0 {
-			posted = storedPosted
-			provisional = storedProvisional
-		} else if transaction.TransactionTime > 0 {
-			posted = transaction.TransactionTime
+		} else {
+			pending = false
 		}
 	}
-	// A settled payload with a positive posted instant needs no stored read:
-	// it finalizes the claim, even when that instant equals occurred time.
+	posted := transaction.PostedTime
+	if transaction.Pending || posted <= 0 {
+		var storedPosted int64
+		if err := tx.QueryRow(`SELECT posted_time FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedPosted); err == nil && storedPosted > 0 {
+			posted = storedPosted
+		}
+	}
 	amount, err := json.Marshal(transaction.Amount)
 	if err != nil {
 		return err
@@ -407,7 +422,7 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 		return err
 	}
 	result, err := tx.Exec(`UPDATE transactions SET name = ?, source_account_id = ?, destination_account_ids = ?, amount_resolution_json = ?, posted_time = ?, transaction_time = ?, pending = ?, void = ? WHERE id = ? AND source != ? AND user_id = :user_id`,
-		transaction.Name, nullable(transaction.SourceAccountID), string(destinations), string(amount), posted, transaction.TransactionTime, boolToInt(pending), boolToInt(transaction.Void), id, SourceUser)
+		name, nullable(transaction.SourceAccountID), string(destinations), string(amount), posted, transaction.TransactionTime, boolToInt(pending), boolToInt(transaction.Void), id, SourceUser)
 	if err != nil {
 		return err
 	}
@@ -422,9 +437,6 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 	// touches it.
 	if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = ? WHERE transaction_id = ? AND user_id = :user_id`,
 		boolToInt(enabled), id); err != nil {
-		return err
-	}
-	if err := setTransactionProvisionalPosting(tx, id, provisional); err != nil {
 		return err
 	}
 	// Settled conversions and bank refreshes reshape automatic visibility

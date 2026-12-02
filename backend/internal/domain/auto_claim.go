@@ -325,12 +325,16 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 
 // FindAutoClaims maps every unclaimed transaction to its unambiguous schedule
 // occurrence. Callers apply the updates through the existing claim write
-// path so validation, pending clearing, and dirty marking stay uniform.
+// path so validation and dirty marking stay uniform.
 func FindAutoClaims(transactions []types.Transaction, schedules []types.Schedule, merchantKeys map[string]string) []types.TransactionClaimUpdate {
 	claimed := make(map[string]map[string]bool, len(schedules))
 	for i := range transactions {
 		transaction := &transactions[i]
 		if transaction.Claim == nil {
+			continue
+		}
+		// Claims on void or disabled rows do not reserve their occurrence.
+		if transaction.Void || !transaction.Enabled {
 			continue
 		}
 		dates, ok := claimed[transaction.Claim.ScheduleID]

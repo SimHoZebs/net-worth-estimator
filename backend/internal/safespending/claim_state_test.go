@@ -92,3 +92,28 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 		assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
 	})
 }
+
+// TestClaimedPendingParticipatesInSafeSpending proves a claimed pending hold
+// (enabled, no posted time) counts as claim evidence in Safe Spending while
+// its posted time stays unset.
+func TestClaimedPendingParticipatesInSafeSpending(t *testing.T) {
+	model, settings := paydayFixture(t)
+	claim := types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
+	pending := payment("pending-rent", 250, "2026-11-14T18:00:00Z")
+	pending.Pending = true
+	pending.PostedTime = 0
+	pending.Enabled = true
+	pending.Claim = &claim
+	model.Transactions = []types.Transaction{pending}
+
+	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	if len(summary.Bills) != 1 || summary.Bills[0].Status != "pending" {
+		t.Fatalf("claimed pending occurrence = %+v, want pending claim evidence", summary.Bills)
+	}
+	if pending.PostedTime != 0 {
+		t.Fatalf("claimed pending hold carries posted time %d, want none", pending.PostedTime)
+	}
+	if model.Transactions[0].PostedTime != 0 {
+		t.Fatal("Safe Spending mutated the claimed pending hold's posted time")
+	}
+}

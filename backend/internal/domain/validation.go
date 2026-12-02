@@ -567,7 +567,8 @@ func validateRecurrenceWeekdays(issues *[]types.ModelValidationIssue, rule *type
 
 // validateTransactionClaims checks that each claim names a real scheduled
 // occurrence of its schedule, and that no occurrence is claimed twice. Claims
-// are manual: validation only verifies the named occurrence exists.
+// are manual: validation only verifies the named occurrence exists. Claims on
+// void or disabled rows do not count.
 func validateTransactionClaims(issues *[]types.ModelValidationIssue, model *types.FinancialModel) {
 	rulesByID := make(map[string]*types.Schedule, len(model.Schedules))
 	for index := range model.Schedules {
@@ -578,6 +579,11 @@ func validateTransactionClaims(issues *[]types.ModelValidationIssue, model *type
 	for index := range model.Transactions {
 		transaction := &model.Transactions[index]
 		if transaction.Claim == nil {
+			continue
+		}
+		// Claims on void or disabled rows do not count: a vanished or
+		// disabled hold releases its occurrence. Match recurrence.claimsByRule.
+		if transaction.Void || !transaction.Enabled {
 			continue
 		}
 		base := []any{"transactions", index, "claim"}

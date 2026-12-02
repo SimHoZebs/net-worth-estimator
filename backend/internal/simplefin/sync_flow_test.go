@@ -174,7 +174,7 @@ func TestSyncFlowClaimedHoldSettlesInPlace(t *testing.T) {
 	}
 }
 
-func TestSyncFlowClaimedConversionTargetsRequireProvisionalPosting(t *testing.T) {
+func TestSyncFlowClaimedConversionTargetsRequirePendingHold(t *testing.T) {
 	t.Run("settled owner-edited claim is not a conversion target", func(t *testing.T) {
 		database := openRunnerStore(t)
 		seedRunnerAccounts(t, database)
@@ -199,7 +199,7 @@ func TestSyncFlowClaimedConversionTargetsRequireProvisionalPosting(t *testing.T)
 			TransactionID: id,
 			Claim:         types.TransactionClaim{ScheduleID: "corner", OccurrenceDate: "2026-08-01"},
 		}})
-		if err != nil || len(claimed) != 1 || claimed[0].PostedTimeProvisional {
+		if err != nil || len(claimed) != 1 {
 			t.Fatalf("settled claim = %+v, err %v", claimed, err)
 		}
 		edited := claimed[0]
@@ -218,7 +218,7 @@ func TestSyncFlowClaimedConversionTargetsRequireProvisionalPosting(t *testing.T)
 		}
 		after := bankRowIDs(t, database)
 		row, ok := after[id]
-		if !ok || row.Name != edited.Name || row.Enabled || row.PostedTimeProvisional || row.Claim == nil || row.TransactionTime != 1785628800 || row.PostedTime != 1785628800 {
+		if !ok || row.Name != edited.Name || row.Enabled || row.Claim == nil || row.TransactionTime != 1785628800 || row.PostedTime != 1785628800 {
 			t.Fatalf("settled owner-edited claim changed: before %+v after %+v", edited, row)
 		}
 		if expression, _ := row.Amount.Config["expression"].(string); expression != "43.00" {
@@ -226,7 +226,7 @@ func TestSyncFlowClaimedConversionTargetsRequireProvisionalPosting(t *testing.T)
 		}
 	})
 
-	t.Run("provisional claimed hold still converts and preserves occurred time", func(t *testing.T) {
+	t.Run("claimed pending hold still converts and preserves occurred time", func(t *testing.T) {
 		database := openRunnerStore(t)
 		seedRunnerAccounts(t, database)
 		if first := applyFlow(t, database, []store.SyncTransaction{
@@ -250,8 +250,11 @@ func TestSyncFlowClaimedConversionTargetsRequireProvisionalPosting(t *testing.T)
 			TransactionID: id,
 			Claim:         types.TransactionClaim{ScheduleID: "corner", OccurrenceDate: "2026-08-01"},
 		}})
-		if err != nil || len(claimed) != 1 || !claimed[0].PostedTimeProvisional {
-			t.Fatalf("provisional claim = %+v, err %v", claimed, err)
+		if err != nil || len(claimed) != 1 {
+			t.Fatalf("claim = %+v, err %v", claimed, err)
+		}
+		if !claimed[0].Pending || !claimed[0].Enabled || claimed[0].PostedTime != 0 {
+			t.Fatalf("claimed hold = %+v, want pending enabled with no posted time", claimed[0])
 		}
 
 		summary := applyFlow(t, database, nil, []store.SyncTransaction{
@@ -262,8 +265,8 @@ func TestSyncFlowClaimedConversionTargetsRequireProvisionalPosting(t *testing.T)
 		}
 		after := bankRowIDs(t, database)
 		row, ok := after[id]
-		if !ok || row.Pending || row.Void || !row.Enabled || row.PostedTimeProvisional || row.Claim == nil || row.TransactionTime != 1785628800 || row.PostedTime != 1785715200 {
-			t.Fatalf("provisional claim conversion = %+v, want stable id and occurred 2026-08-02", row)
+		if !ok || row.Pending || row.Void || !row.Enabled || row.Claim == nil || row.TransactionTime != 1785628800 || row.PostedTime != 1785715200 {
+			t.Fatalf("claimed hold conversion = %+v, want stable id and occurred 2026-08-02", row)
 		}
 	})
 }
@@ -671,8 +674,8 @@ func TestSameKeyClaimedHoldReceivesRealPostingEndToEnd(t *testing.T) {
 		t.Fatalf("claimed rows = %+v, err %v", claimedModel, err)
 	}
 	claimedRow := claimedModel.Transactions[0]
-	if claimedRow.ID != id || claimedRow.Pending || !claimedRow.Enabled || claimedRow.Claim == nil || claimedRow.PostedTime != occurred || !claimedRow.PostedTimeProvisional {
-		t.Fatalf("claimed row = %+v, want stable UUID %s and provisional posted time %d", claimedRow, id, occurred)
+	if claimedRow.ID != id || !claimedRow.Pending || !claimedRow.Enabled || claimedRow.Claim == nil || claimedRow.PostedTime != 0 {
+		t.Fatalf("claimed row = %+v, want stable UUID %s pending enabled with no posted time", claimedRow, id)
 	}
 
 	feed := settledFlowFeedWithoutTransactedAt("auth1", posted)
@@ -685,7 +688,7 @@ func TestSameKeyClaimedHoldReceivesRealPostingEndToEnd(t *testing.T) {
 		t.Fatalf("settled bank rows = %+v, err %v, want exactly one", bank, err)
 	}
 	row := bank[0].Transaction
-	if row.ID != id || row.Pending || row.Void || !row.Enabled || row.TransactionTime != occurred || row.PostedTime != posted || row.PostedTimeProvisional {
+	if row.ID != id || row.Pending || row.Void || !row.Enabled || row.TransactionTime != occurred || row.PostedTime != posted {
 		t.Fatalf("real posted row = %+v, want stable UUID %s, occurred %d, posted %d", row, id, occurred, posted)
 	}
 	if row.Claim == nil || row.Claim.ScheduleID != "corner" || row.Claim.OccurrenceDate != "2026-08-01" {
@@ -734,11 +737,8 @@ func TestAutoClaimedHoldReceivesSameInstantFinalPostingEndToEnd(t *testing.T) {
 		t.Fatalf("pending seed = %+v, rows = %+v", first, model.Transactions)
 	}
 	claimed := model.Transactions[0]
-	if claimed.Claim == nil || claimed.Claim.ScheduleID != "groceries" || claimed.Pending || !claimed.Enabled {
-		t.Fatalf("auto-claimed hold = %+v", claimed)
-	}
-	if claimed.PostedTime != occurred || !claimed.PostedTimeProvisional {
-		t.Fatalf("auto-claimed hold posted time = %d, want provisional occurred instant %d", claimed.PostedTime, occurred)
+	if claimed.Claim == nil || claimed.Claim.ScheduleID != "groceries" || !claimed.Pending || !claimed.Enabled || claimed.PostedTime != 0 {
+		t.Fatalf("auto-claimed hold = %+v, want pending enabled with no posted time", claimed)
 	}
 
 	finalFeed := settledFlowFeedWithoutTransactedAt("auth1", occurred)
@@ -752,7 +752,7 @@ func TestAutoClaimedHoldReceivesSameInstantFinalPostingEndToEnd(t *testing.T) {
 		t.Fatalf("settled rows = %+v, want exactly one", settledModel.Transactions)
 	}
 	row := settledModel.Transactions[0]
-	if row.ID != claimed.ID || row.TransactionTime != occurred || row.PostedTime != occurred || row.Pending || row.Void || !row.Enabled || row.PostedTimeProvisional {
+	if row.ID != claimed.ID || row.TransactionTime != occurred || row.PostedTime != occurred || row.Pending || row.Void || !row.Enabled {
 		t.Fatalf("same-instant settled row = %+v", row)
 	}
 	if expression, _ := row.Amount.Config["expression"].(string); expression != "125.00" || row.Name != "GROCERIES FINAL" {
@@ -780,7 +780,8 @@ func TestAutoClaimedHoldReceivesSameInstantFinalPostingEndToEnd(t *testing.T) {
 	}
 }
 
-func TestBankCorrectionAfterOwnerEditAppliesBankFields(t *testing.T) {	const occurred = int64(1773129600)
+func TestBankCorrectionAfterOwnerEditAppliesBankFields(t *testing.T) {
+	const occurred = int64(1773129600)
 	database := openRunnerStore(t)
 	seedFlowChecking(t, database)
 	feed := settledFlowFeedWithoutTransactedAt("post1", occurred)
@@ -809,7 +810,7 @@ func TestBankCorrectionAfterOwnerEditAppliesBankFields(t *testing.T) {	const occ
 	if err != nil {
 		t.Fatalf("owner edit = %v", err)
 	}
-	if edited.PostedTime != occurred || edited.Name != "Owner edited grocer" || edited.PostedTimeProvisional {
+	if edited.PostedTime != occurred || edited.Name != "Owner edited grocer" {
 		t.Fatalf("owner edit not preserved: %+v", edited)
 	}
 

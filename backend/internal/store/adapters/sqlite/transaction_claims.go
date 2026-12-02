@@ -8,9 +8,8 @@ import (
 )
 
 // SetTransactionClaims replaces occurrence claims for the named transactions in one
-// transaction. It touches only transaction_claims plus the pending-to-claimed
-// lifecycle and provisional posted instant so concurrent name or amount edits
-// never lose data.
+// transaction. It touches only transaction_claims plus enabling a claimed
+// pending hold so concurrent name or amount edits never lose data.
 func (s *sqliteStore) SetTransactionClaims(claims []types.TransactionClaimUpdate) ([]types.Transaction, error) {
 	return s.setTransactionClaims(claims, nil)
 }
@@ -46,17 +45,12 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 			}
 			claiming := lifecycle.source != SourceUser && lifecycle.pending
 			if claiming {
-				if _, err := tx.Exec(`UPDATE transactions SET pending = 0, posted_time = transaction_time WHERE id = ? AND user_id = :user_id`, item.TransactionID); err != nil {
-					return fmt.Errorf("clear pending for claim %s: %w", item.TransactionID, err)
-				}
-				// A claimed pending charge now records its occurrence, so it
-				// must participate in projections. Its posted instant is a
-				// provisional copy of occurred time until the bank settles.
+				// A claimed pending hold stays pending with no fabricated posted
+				// time. Enabling alone lets it participate in projections and
+				// Safe Spending; the normal same-key settlement fills the real
+				// posted time.
 				if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 1 WHERE transaction_id = ? AND user_id = :user_id`, item.TransactionID); err != nil {
 					return fmt.Errorf("enable claim %s: %w", item.TransactionID, err)
-				}
-				if err := setTransactionProvisionalPosting(tx, item.TransactionID, true); err != nil {
-					return fmt.Errorf("mark provisional claim %s: %w", item.TransactionID, err)
 				}
 			}
 			if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, :user_id)
@@ -88,9 +82,9 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 		}
 		updated = append(updated, transaction)
 	}
-	// Claims dirty from projection start: a claim can clear a pending row
-	// whose own dates predate the occurrence, and only a stored read would
-	// reveal that. The uniform rule needs no reads.
+	// Claims dirty from projection start: a claim enables a pending row
+	// whose own dates can predate the occurrence, and only a stored read
+	// would reveal that. The uniform rule needs no reads.
 	if err := s.markDirty(); err != nil {
 		return nil, err
 	}

@@ -362,8 +362,8 @@ func TestTransactionClaimOnPendingSeedPersists(t *testing.T) {
 	if saved.Result.Claim == nil || saved.Result.Claim.ScheduleID != "housing" {
 		t.Fatalf("claim missing: %+v", saved.Result)
 	}
-	if saved.Result.Pending || !saved.Result.Enabled {
-		t.Fatalf("claimed row not recorded: %+v", saved.Result)
+	if !saved.Result.Pending || !saved.Result.Enabled {
+		t.Fatalf("claimed hold did not stay pending enabled: %+v", saved.Result)
 	}
 	stored, err := database.LoadModel()
 	if err != nil {
@@ -372,7 +372,7 @@ func TestTransactionClaimOnPendingSeedPersists(t *testing.T) {
 	if len(stored.Transactions) != 1 || stored.Transactions[0].ID != id {
 		t.Fatalf("claim changed identity: %+v", stored.Transactions)
 	}
-	if stored.Transactions[0].Pending || stored.Transactions[0].Claim == nil {
+	if !stored.Transactions[0].Pending || stored.Transactions[0].Claim == nil {
 		t.Fatalf("stored row = %+v", stored.Transactions[0])
 	}
 }

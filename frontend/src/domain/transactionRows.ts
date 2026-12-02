@@ -134,8 +134,7 @@ export function transactionToDisplay(
 			typeof claim?.occurrenceDate === "string" && claim.occurrenceDate
 				? claim.occurrenceDate
 				: null,
-		// Neither pending holds nor vanished holds have posted: legacy
-		// rows may still carry a fabricated sync-time posted instant.
+		// Pending holds and vanished holds have no posted date.
 		postedDate:
 			extra.pending !== true && extra.void !== true
 				? settledDayOf(extra.postedTime)

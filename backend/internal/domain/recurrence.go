@@ -559,14 +559,14 @@ type ResolvedOccurrences struct {
 	ByDate    map[string][]DatedTransactionOccurrence
 }
 
-// claimsByRule collects (rule, occurrence date) pairs suppressed by enabled
-// manual transactions. Claims are manual and exact: only the named occurrence is
-// skipped, with no date inference.
+// claimsByRule collects (rule, occurrence date) pairs suppressed by enabled,
+// non-void manual transactions. Claims are manual and exact: only the named
+// occurrence is skipped, with no date inference.
 func claimsByRule(transactions []types.Transaction) map[string]map[string]bool {
 	claims := map[string]map[string]bool{}
 	for index := range transactions {
 		transaction := &transactions[index]
-		if !transaction.Enabled || transaction.Claim == nil {
+		if !transaction.Enabled || transaction.Void || transaction.Claim == nil {
 			continue
 		}
 		dates, ok := claims[transaction.Claim.ScheduleID]

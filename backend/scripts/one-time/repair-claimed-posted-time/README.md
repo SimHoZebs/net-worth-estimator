@@ -5,7 +5,8 @@ bank refresh while the row was claimed as a recorded occurrence. Pending seeds,
 void holds, and owner-authored rows are never touched.
 
 `deploy/migrate.sh` runs this tool on the verified candidate copy after the
-transaction satellite split and before provisional-posting backfill. The tool
+transaction satellite split and before provisional-posting retirement
+(`retire-provisional-postings`). The tool
 publishes nothing itself: a failed candidate repair leaves the original database
 byte-identical and retains the verified backup.
 

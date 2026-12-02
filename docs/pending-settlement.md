@@ -37,27 +37,32 @@ charge unchanged.
 
 ### Pending claims on holds
 
-Claiming a pending hold clears pending and enables the row so it
-participates. When the claim supplies no posted date, the bank's transaction
-instant is copied to posted time. Pending seeds carry no posted time, and
-recorded rows require a positive one. The copied instant is explicitly
-marked provisional in the sparse `transaction_provisional_postings`
-satellite; timestamp equality never decides settlement state. A claim that
-supplies a posted date confirms that date immediately. The editor rejects a
-claim with no occurrence date instead of saving the row unlinked.
+Claiming keeps a pending hold pending and only enables it so it participates in
+projections and Safe Spending; it stays pending with no fabricated posted date.
+The normal same-key settlement fills the real posted date. A claim that supplies
+a posted date settles immediately with that date. The editor rejects a claim
+with no occurrence date instead of saving the row unlinked.
 
 ### Settled rows and later bank rows
 
-A posted charge that matches a pending or explicitly provisional claimed hold
-joins it the same way, so the claim survives settlement. A settled,
-non-provisional claimed row is an owner record and is never a conversion
-target for a different-key charge. Refreshes never demote a claimed row back
-to a pending seed. Pending refreshes preserve the provisional marker and its
-posted instant. The first real same-key posting clears the marker and applies
-the final amount and descriptor while preserving the occurred date, even when
-the real posted instant equals the occurred instant. Repeat feeds are then
-no-ops. Any non-claim owner save clears the marker, so an owner-edited
-positive posted date is settled even when it equals occurred time.
+A posted charge that matches a pending claimed hold joins it the same way, so
+the claim survives settlement. A settled claimed row is never a conversion
+target for a different-key charge. Refreshes never demote a claimed row: a
+claimed pending hold stays pending enabled, and a claimed settled row stays
+settled. The same-key posted charge settles the hold in place while preserving
+the occurred date. Repeat feeds are then no-ops.
+
+A claimed hold that vanishes from the feed becomes void and shows **Did not
+post**. Its claim no longer suppresses the scheduled occurrence, which returns
+to expected.
+
+Bank corrections to settled rows apply automatically. A same-key settled
+re-delivery is compared against the last bank-delivered facts in
+`transaction_source_facts`, never against the possibly owner-edited row. When
+the bank changed the amount or posted time, only those fields update the row.
+A changed bank description refreshes only the stored bank facts. The owner
+name, category, claim, enabled state, and every other owner edit stay
+untouched. Unchanged re-deliveries stay no-ops.
 
 ### Candidates for holds that never auto-convert
 
@@ -130,28 +135,3 @@ The shared conformance fixture in
 `backend/internal/simplefin/testdata/settle-cases.json` is the behavior
 contract. It covers renamed authorizations, tips, estimates, gas floors,
 longer lodging windows, marketplace splits, and the rejection cases.
-
-## Appendix B: settlement backfill
-
-Bank corrections to settled rows apply automatically. A same-key settled
-re-delivery is compared against the last bank-delivered facts in
-transaction_source_facts, never against the possibly owner-edited row. When the
-bank changed a bank-owned field (amount, posted time, bank description facts),
-only those fields update the row. The owner name, category, claim, enabled, and
-every other owner edit stay untouched. A changed bank description keeps the
-owner name when the owner renamed the row and only refreshes the stored facts.
-Unchanged re-deliveries stay no-ops.
-
-For databases that predate the satellite, the offline backfill first applies the
-legacy lifecycle and equality conditions, then requires persisted source facts
-with `pending` exactly boolean `true` and a present numeric `postedTime` exactly
-equal to zero. Both signals are required because a pending feed item can carry a
-positive posted timestamp and a settled item can carry zero. Future SimpleFIN
-facts persist `pending` from `Transaction.IsPending()`.
-
-Legacy facts with `pending: false`, absent pending, or any other unknown shape
-remain unmarked; pre-flag documents normally backfill zero markers. A positive
-posted time also stays unmarked even when `pending` is true. Missing facts, a
-missing facts table, and non-numeric values remain unknown so owner edits and
-exclusions survive. Malformed candidate facts abort the migration before
-publication. Equality alone is never applied universally as settlement evidence.

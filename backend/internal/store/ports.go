@@ -41,7 +41,7 @@ type ModelStore interface {
 	UpdateTransaction(transaction types.Transaction) (types.Transaction, error)
 	// SetTransactionClaims replaces occurrence claims for the named transactions in
 	// one transaction. It touches only transaction_claims plus the pending-to-claimed
-	// lifecycle, provisional posted instant, and enablement of a pending bank row so
+	// lifecycle and enablement of a pending bank row, which stays pending, so
 	// concurrent name or amount edits never lose data.
 	SetTransactionClaims(claims []types.TransactionClaimUpdate) ([]types.Transaction, error)
 	DeleteTransaction(id string) error

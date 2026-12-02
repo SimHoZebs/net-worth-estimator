@@ -28,7 +28,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
     -o /out/upgrade-statement-closing-day ./scripts/one-time/statement-closing-day
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-provisional-postings ./scripts/one-time/provisional-postings
+    -o /out/retire-provisional-postings ./scripts/one-time/retire-provisional-postings
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
     -o /out/projection-cache-flat ./scripts/one-time/projection-cache-flat
 
@@ -83,7 +83,7 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 # upgrade-transaction-rename stay operator-only outside the migration body;
 # repair-claimed-posted-time is included because migrate.sh runs it on the
 # verified candidate.
-COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/upgrade-transaction-sim-split /app/upgrade-planned-purchases /app/simplefin-v2-keys /app/prune-noop-checkpoints /app/repair-claimed-posted-time /app/upgrade-statement-closing-day /app/upgrade-provisional-postings /app/projection-cache-flat /app/api-boot.sh /app/migrate.sh /app/analysis-schema.sql /app/
+COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/upgrade-transaction-sim-split /app/upgrade-planned-purchases /app/simplefin-v2-keys /app/prune-noop-checkpoints /app/repair-claimed-posted-time /app/upgrade-statement-closing-day /app/retire-provisional-postings /app/projection-cache-flat /app/api-boot.sh /app/migrate.sh /app/analysis-schema.sql /app/
 COPY --from=standalone --chown=app:app /app/one-time/ /app/one-time/
 # Runtime imports only server, model, and evidence. Test modules stay out
 # of the image.

@@ -279,7 +279,7 @@ test("target image provisions Analysis, preserves facts, and survives setup fail
 set -eu
 test "$(id -u)" = 10001
 test -x /app/migrate.sh
-test -x /app/upgrade-provisional-postings
+test -x /app/retire-provisional-postings
 test -x /app/repair-claimed-posted-time
 export NET_WORTH_ESTIMATOR_DB='/tmp/analysis fixture.db'
 if /app/migrate.sh 2>/dev/null; then exit 1; fi
