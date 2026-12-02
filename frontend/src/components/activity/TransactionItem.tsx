@@ -56,6 +56,10 @@ export type TransactionItemRowProps = TransactionItemRowBaseProps &
  *
  * Read-only records (such as derived statements) use the same layout and
  * styling but render no button, because there is nothing to open.
+ *
+ * The row header (th scope="row") holds no button; the open action is the
+ * single button in the date cell, keyboard-activatable, keeping the
+ * accessible name, click target, and icon geometry.
  */
 export function TransactionItemRow(props: TransactionItemRowProps) {
 	const {
@@ -106,37 +110,58 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 			</span>
 		</>
 	);
+	// One accessible open action shared by the whole row. The button lives in
+	// the existing date cell (never inside the row header) and stretches its
+	// hit area over the row with ::after, anchored to the relatively
+	// positioned row. It stays statically positioned so that anchor holds and
+	// suppresses the base button's press translate, which would otherwise
+	// become its containing block and collapse the stretched area. Cell
+	// content sits below that area; genuinely interactive descendants in any
+	// cell are lifted above it (the open button is excluded) so they keep
+	// their own clicks. Read-only rows render no action and no stretched
+	// area. Below the sm breakpoint the date text is hidden, the date cell
+	// collapses, and the same button covers the row directly.
+	const RAISE_INTERACTIVE =
+		"[&_a]:relative [&_a]:z-10 [&_button:not([data-row-open])]:relative [&_button:not([data-row-open])]:z-10 [&_input]:relative [&_input]:z-10 [&_label]:relative [&_label]:z-10 [&_[role=button]:not([data-row-open])]:relative [&_[role=button]:not([data-row-open])]:z-10 [&_[role=checkbox]]:relative [&_[role=checkbox]]:z-10 [&_[tabindex]:not([data-row-open])]:relative [&_[tabindex]:not([data-row-open])]:z-10";
 	return (
 		<TableRow
 			className={cn(
 				transactionRowStyles({ dimmed, divider: divider?.tone }),
+				"relative",
 				divider?.label && "relative border-b-0",
 				shortfall && transactionShortfallRowStyles(),
+				RAISE_INTERACTIVE,
 			)}
 		>
-			<TableCell className={transactionCellStyles({ column: "date" })}>
-				{date}
+			<TableCell
+				className={cn(
+					transactionCellStyles({ column: "date" }),
+					props.readOnly ? "max-sm:hidden" : "max-sm:w-0 max-sm:p-0",
+				)}
+			>
+				{props.readOnly ? (
+					date
+				) : (
+					<Button
+						type="button"
+						variant="ghost"
+						data-row-open
+						className="h-auto w-full justify-start rounded-[inherit] p-0 text-xs font-normal text-muted-foreground has-disabled:opacity-60 active:translate-none! after:absolute after:inset-0 after:z-1 max-sm:absolute max-sm:inset-0"
+						aria-label={props.actionLabel}
+						onClick={props.onSelect}
+						disabled={props.selectDisabled}
+					>
+						<span className="max-sm:hidden">{date}</span>
+					</Button>
+				)}
 			</TableCell>
 			<TableHead
 				scope="row"
 				className={transactionCellStyles({ column: "name" })}
 			>
-				{props.readOnly ? (
-					<div className="flex w-full items-center gap-3 px-2 py-1 text-left max-sm:gap-2 max-sm:px-0">
-						{nameContent}
-					</div>
-				) : (
-					<Button
-						type="button"
-						variant="ghost"
-						className="h-auto w-full items-center justify-start gap-3 px-2 py-1 text-left has-disabled:opacity-60 max-sm:gap-2 max-sm:px-0"
-						aria-label={props.actionLabel}
-						onClick={props.onSelect}
-						disabled={props.selectDisabled}
-					>
-						{nameContent}
-					</Button>
-				)}
+				<div className="flex w-full items-center gap-3 px-2 py-1 text-left max-sm:gap-2 max-sm:px-0">
+					{nameContent}
+				</div>
 			</TableHead>
 			<TableCell className={transactionCellStyles({ column: "amount" })}>
 				<span className="flex flex-col items-end gap-0.5">{amount}</span>

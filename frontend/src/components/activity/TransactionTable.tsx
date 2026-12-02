@@ -59,7 +59,10 @@ export function TransactionTable({
 					<TableRow>
 						<TableHead
 							scope="col"
-							className={cn(transactionCellStyles({ column: "date" }), "pl-3")}
+							className={cn(
+								transactionCellStyles({ column: "date" }),
+								"pl-3 max-sm:hidden",
+							)}
 						>
 							Date
 						</TableHead>

@@ -242,15 +242,17 @@ describe("safe spending transactions panel", () => {
 		const analyzed = screen.getByRole("button", {
 			name: /^View Analyzed charge /,
 		});
-		expect(analyzed.querySelector("img")?.getAttribute("src")).toBe(
-			"/v1/assets/business-logos/spotify",
-		);
+		expect(
+			analyzed.closest("tr")?.querySelector("img")?.getAttribute("src"),
+		).toBe("/v1/assets/business-logos/spotify");
 		expect(screen.getByText("−$12.34")).toBeTruthy();
 		expect(screen.getByText("+$5.00")).toBeTruthy();
 		const payment = screen.getByRole("button", {
 			name: /^View Recorded card payment /,
 		});
-		expect(within(payment).getByText("To Test card")).toBeTruthy();
+		expect(
+			within(payment.closest("tr") as HTMLElement).getByText("To Test card"),
+		).toBeTruthy();
 		expect(queryState.analysisBatches.at(-1)).toEqual([
 			"analyzed",
 			"pending",

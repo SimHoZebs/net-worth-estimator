@@ -89,7 +89,7 @@ export function SafeSpendingEvidence({
 					{ordered.map((event, index) => (
 						<TableRow key={`${event.transactionId}-${index}`}>
 							<TableCell>{dateLabel(event.date, true)}</TableCell>
-							<TableHead scope="row">{event.name}</TableHead>
+							<TableCell>{event.name}</TableCell>
 							<TableCell className="text-right">
 								{money(event.requested)}
 							</TableCell>
