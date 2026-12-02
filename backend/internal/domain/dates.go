@@ -3,6 +3,8 @@ package domain
 import (
 	"fmt"
 	"time"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/isodate"
 )
 
 // Date helpers operate on validated UTC dates in YYYY-MM-DD format.
@@ -13,21 +15,13 @@ import (
 // normalizes impossible days (February 30 becomes March 2), so values must
 // round-trip exactly.
 func ParseIsoDate(value string) (time.Time, error) {
-	t, err := time.ParseInLocation("2006-01-02", value, time.UTC)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid ISO date %q: %w", value, err)
-	}
-	if FormatIsoDate(t) != value {
-		return time.Time{}, fmt.Errorf("invalid ISO date %q", value)
-	}
-	return t, nil
+	return isodate.ParseIsoDate(value)
 }
 
 // IsValidIsoDate reports whether value is a well-formed YYYY-MM-DD calendar
 // string. User-supplied dates must pass this before any CompareIsoDates call.
 func IsValidIsoDate(value string) bool {
-	_, err := ParseIsoDate(value)
-	return err == nil
+	return isodate.IsValidIsoDate(value)
 }
 
 func MustParseIsoDate(value string) time.Time {
@@ -39,7 +33,7 @@ func MustParseIsoDate(value string) time.Time {
 }
 
 func FormatIsoDate(date time.Time) string {
-	return date.UTC().Format("2006-01-02")
+	return isodate.FormatIsoDate(date)
 }
 
 func daysInMonth(year int, month time.Month) int {

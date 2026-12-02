@@ -1,6 +1,8 @@
 package types
 
-import "time"
+import (
+	"github.com/simhozebs/net-worth-estimator/backend/internal/isodate"
+)
 
 // DerivedStatement is one card statement reconstructed from the card's
 // closing-day cadence and recorded bank evidence. It is never owner-authored.
@@ -27,23 +29,13 @@ func DerivedStatementID(accountID string, closingDate IsoDate) string {
 // ParseDerivedStatementID splits a derived statement identity back into its
 // account id and closing date. The first ten characters are the ISO date and
 // character ten is the separator; a malformed id is rejected rather than
-// guessed at.
+// guessed at. Date validation delegates to the shared isodate authority so
+// the model and domain never disagree on calendar days.
 func ParseDerivedStatementID(id string) (accountID string, closingDate IsoDate, ok bool) {
-	if len(id) < 12 || id[10] != '~' || !isValidIsoDate(id[:10]) {
+	if len(id) < 12 || id[10] != '~' || !isodate.IsValidIsoDate(id[:10]) {
 		return "", "", false
 	}
 	return id[11:], IsoDate(id[:10]), true
-}
-
-// isValidIsoDate mirrors domain.ParseIsoDate without importing domain, which
-// would create a cycle. It requires an exact, zero-padded YYYY-MM-DD calendar
-// date so a malformed derived identity is never accepted.
-func isValidIsoDate(value string) bool {
-	if len(value) != 10 {
-		return false
-	}
-	parsed, err := time.ParseInLocation("2006-01-02", value, time.UTC)
-	return err == nil && parsed.Format("2006-01-02") == value
 }
 
 // StatementAllocation records the owner's explicit decision that one posted

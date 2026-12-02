@@ -1,0 +1,42 @@
+{
+  "valid": [
+    "2024-02-29",
+    "2000-02-29",
+    "2026-01-31",
+    "2026-05-29",
+    "1999-12-31"
+  ],
+  "invalid": [
+    "2026-02-30",
+    "2025-02-29",
+    "1900-02-29",
+    "2026-04-31",
+    "",
+    "2026-2-1",
+    "2026-13-01",
+    "2026-01-00",
+    "not-a-date",
+    "01-02-2026"
+  ],
+  "clampMonth": [
+    { "start": "2026-01-31", "months": 1, "want": "2026-02-28" },
+    { "start": "2024-01-31", "months": 1, "want": "2024-02-29" },
+    { "start": "2024-02-29", "months": 12, "want": "2025-02-28" },
+    { "start": "2024-02-29", "months": 48, "want": "2028-02-29" },
+    { "start": "2026-03-31", "months": -1, "want": "2026-02-28" },
+    { "start": "2026-05-31", "months": 1, "want": "2026-06-30" },
+    { "start": "2026-08-31", "months": 6, "want": "2027-02-28" }
+  ],
+  "dayClose": [
+    { "date": "2026-03-10", "wantUnix": 1773187199 },
+    { "date": "2024-02-29", "wantUnix": 1709251199 },
+    { "date": "2026-01-31", "wantUnix": 1769903999 }
+  ],
+  "nthWeekday": [
+    { "start": "2026-05-29", "wantWeekday": 5, "wantNth": 5, "wantIsLast": true },
+    { "start": "2026-05-30", "wantWeekday": 6, "wantNth": 5, "wantIsLast": true },
+    { "start": "2026-01-15", "wantWeekday": 4, "wantNth": 3, "wantIsLast": false },
+    { "start": "2024-02-29", "wantWeekday": 4, "wantNth": 5, "wantIsLast": true },
+    { "start": "2026-02-23", "wantWeekday": 1, "wantNth": 4, "wantIsLast": true }
+  ]
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calendarDayMs } from "./calendarDay.ts";
+import vectors from "../../../testdata/date-vectors/vectors.json";
 
 describe("calendarDay", () => {
 	it("accepts real calendar days including leap day", () => {
@@ -17,5 +18,12 @@ describe("calendarDay", () => {
 		]) {
 			expect(calendarDayMs(day)).toBeNull();
 		}
+	});
+
+	it("matches the shared date vectors", () => {
+		for (const day of vectors.valid as string[])
+			expect(calendarDayMs(day)).not.toBeNull();
+		for (const day of vectors.invalid as string[])
+			expect(calendarDayMs(day)).toBeNull();
 	});
 });

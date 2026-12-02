@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
 	ensureStartWeekday,
+	monthAnchorOfStartDate,
 	recurrenceEqual,
 	recurrenceFromScheduleLike,
 	recurrenceSentence,
 	validateRecurrence,
 } from "./recurrence.ts";
+import vectors from "../../../testdata/date-vectors/vectors.json";
 
 describe("recurrence sentences", () => {
 	it("words daily repeats", () => {
@@ -211,5 +213,19 @@ describe("recurrence helpers", () => {
 				"2026-01-08",
 			),
 		).toEqual({ unit: "week", interval: 1, weekdays: [2, 4] });
+	});
+	it("matches the shared fifth-weekday vectors", () => {
+		for (const vector of vectors.nthWeekday as {
+			start: string;
+			wantWeekday: number;
+			wantNth: number;
+			wantIsLast: boolean;
+		}[]) {
+			expect(monthAnchorOfStartDate(vector.start)).toEqual({
+				weekday: vector.wantWeekday,
+				nth: vector.wantNth,
+				isLast: vector.wantIsLast,
+			});
+		}
 	});
 });
