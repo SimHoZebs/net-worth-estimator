@@ -116,11 +116,11 @@ function sortRows(
 }
 
 /**
- * Recorded activity for the server-owned active spending cycle. The cycle is
- * reset-day inclusive through the day before the next reset, capped at the full
- * `cashAsOf` UTC day because the summary does not expose an exact instant.
- * This adapter only selects and groups saved rows for display; it does not
- * recreate allowance, bill, payoff, or threshold calculations.
+ * Recorded activity for the server-owned active spending cycle. Rows pass
+ * the served bounds directly: on or after `cycleStart`, on or before
+ * `cycleEnd`, and on or before the full `cashAsOf` UTC day. This adapter
+ * only selects and groups saved rows for display; it does not recreate
+ * allowance, bill, payoff, or threshold calculations.
  */
 export function buildSafeSpendingActivity({
 	accounts,
@@ -149,8 +149,6 @@ export function buildSafeSpendingActivity({
 		linkById.set(link.legB, link);
 	}
 
-	const end =
-		summary.cycleEnd < summary.cashAsOf ? summary.cycleEnd : summary.cashAsOf;
 	const spendingById = new Map<string, AccountTransaction>();
 	const cashByEdge = new Map<string, AccountTransaction>();
 	const selections = [
@@ -174,7 +172,8 @@ export function buildSafeSpendingActivity({
 				(!saved.enabled && !saved.pending) ||
 				(!saved.pending && row.excluded) ||
 				day < summary.cycleStart ||
-				day > end
+				day > summary.cycleEnd ||
+				day > summary.cashAsOf
 			)
 				continue;
 			const link = linkById.get(saved.id);

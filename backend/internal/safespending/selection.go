@@ -2,10 +2,42 @@ package safespending
 
 import (
 	"slices"
+	"sort"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
+
+// effectiveCardIDs publishes the tracked card set the payoff reserve used,
+// in model order.
+func effectiveCardIDs(model *types.FinancialModel, settings *types.SafeSpendingSettings) []string {
+	ids := []string{}
+	for _, card := range cardstatements.Cards(model, settings) {
+		ids = append(ids, card.ID)
+	}
+	return ids
+}
+
+// effectiveBillScheduleIDs publishes the bill schedule set the obligations
+// used, in model order.
+func effectiveBillScheduleIDs(model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool) []string {
+	ids := []string{}
+	for _, rule := range effectiveBills(model.Schedules, selected, settings.BillScheduleIDs) {
+		ids = append(ids, rule.ID)
+	}
+	return ids
+}
+
+// sortedSelected publishes the effective account set in a stable order.
+func sortedSelected(selected map[string]bool) []string {
+	ids := make([]string, 0, len(selected))
+	for id := range selected {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
 
 // Configure keeps every eligible bill when the stored selection is automatic.
 // An explicit list is authoritative: choosing no bills means no bills, and

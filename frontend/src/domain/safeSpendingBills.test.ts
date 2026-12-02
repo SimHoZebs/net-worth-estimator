@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { schedule } from "@/mocks/safeSpendingTestBuilders.ts";
-import { billCandidates, effectiveBillIds } from "./safeSpendingBills.ts";
+import { billCandidates } from "./safeSpendingBills.ts";
 
 describe("billCandidates", () => {
 	it("keeps calculated bills selectable without inventing their amount", () => {
@@ -87,44 +87,5 @@ describe("billCandidates", () => {
 				["checking"],
 			),
 		).toEqual([{ id: "rent", name: "rent", amount: 120 }]);
-	});
-
-	it("resolves the effective bill selection with null-means-automatic", () => {
-		const candidates = billCandidates(
-			[
-				schedule({
-					id: "rent",
-					name: "rent",
-					sourceAccountId: "checking",
-					enabled: true,
-					destinations: [],
-					priority: 1,
-					amount: {
-						resolver: "expression",
-						config: { expression: "120" },
-						inputs: {},
-					},
-				}),
-				schedule({
-					id: "gym",
-					name: "gym",
-					sourceAccountId: "checking",
-					enabled: true,
-					destinations: [],
-					priority: 1,
-					amount: {
-						resolver: "expression",
-						config: { expression: "120" },
-						inputs: {},
-					},
-				}),
-			],
-			["checking"],
-		);
-		expect(effectiveBillIds(null, candidates)).toEqual(["rent", "gym"]);
-		expect(effectiveBillIds(["gym"], candidates)).toEqual(["gym"]);
-		// An explicit empty or stale list means no bills, not every bill.
-		expect(effectiveBillIds([], candidates)).toEqual([]);
-		expect(effectiveBillIds(["deleted"], candidates)).toEqual([]);
 	});
 });

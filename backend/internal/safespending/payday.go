@@ -66,6 +66,12 @@ func BuildAtCutWithTransactionCategories(model *types.FinancialModel, settings *
 			}
 		}
 	}
+	// The summary carries the effective selections the server used, so the
+	// frontend reads them as the single source instead of recomputing
+	// fallbacks.
+	st.s.EffectiveCashAccountIDs = sortedSelected(st.selected)
+	st.s.EffectiveCardAccountIDs = effectiveCardIDs(model, settings)
+	st.s.EffectiveBillScheduleIDs = effectiveBillScheduleIDs(model, st.settings, st.selected)
 	buildObligations(st, model, settings, st.s.PaymentPeriodStart, horizon)
 	firstReserve := buildStatements(st, payoff)
 

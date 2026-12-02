@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { toGeneratedSafeSpendingBody } from "@/api/contracts.ts";
+import { resolveStoredIds } from "@/domain/safeSpendingSelection.ts";
 import {
 	defaultSafeSpendingSettings,
-	resolveEffectiveIds,
 	sanitizeSafeSpendingSettings,
 } from "./useSafeSpendingSettings.ts";
 
@@ -24,7 +24,11 @@ describe("sanitizeSafeSpendingSettings", () => {
 				cardPayoffDay: 31,
 				savingsTarget: 500.25,
 			}),
-		).toMatchObject({ cycleStartDay: 1, cardPayoffDay: 31, savingsTarget: 500.25 });
+		).toMatchObject({
+			cycleStartDay: 1,
+			cardPayoffDay: 31,
+			savingsTarget: 500.25,
+		});
 	});
 
 	it("keeps an explicit empty income-schedule selection", () => {
@@ -82,35 +86,32 @@ describe("safe spending settings round-trip", () => {
 	});
 });
 
-describe("resolveEffectiveIds", () => {
-	it("returns every known id when nothing is stored", () => {
-		expect(resolveEffectiveIds(null, ["a_card", "loan"])).toEqual([
+describe("resolveStoredIds", () => {
+	it("reads the server-owned automatic set when nothing is stored", () => {
+		expect(resolveStoredIds(null, ["a_card", "loan"], ["a_card"])).toEqual([
 			"a_card",
+		]);
+	});
+
+	it("keeps a stored selection instead of reverting to the automatic set", () => {
+		expect(resolveStoredIds(["loan"], ["a_card", "loan"], ["a_card"])).toEqual([
 			"loan",
 		]);
 	});
 
-	it("keeps stored non-card debt instead of reverting to the card set", () => {
-		expect(
-			resolveEffectiveIds(["loan"], ["a_card", "loan"], ["a_card"]),
-		).toEqual(["loan"]);
-	});
-
 	it("drops unknown ids without falling back to the automatic set", () => {
-		expect(
-			resolveEffectiveIds(["gone"], ["a_card", "loan"], ["a_card"]),
-		).toEqual([]);
-	});
-
-	it("keeps an explicit empty list as none", () => {
-		expect(resolveEffectiveIds([], ["a_card", "loan"], ["a_card"])).toEqual(
+		expect(resolveStoredIds(["gone"], ["a_card", "loan"], ["a_card"])).toEqual(
 			[],
 		);
 	});
 
-	it("falls back to the override set instead of every known id", () => {
+	it("keeps an explicit empty list as none", () => {
+		expect(resolveStoredIds([], ["a_card", "loan"], ["a_card"])).toEqual([]);
+	});
+
+	it("drops automatic ids that left the known rows", () => {
 		expect(
-			resolveEffectiveIds(null, ["checking", "savings"], ["checking"]),
+			resolveStoredIds(null, ["checking", "savings"], ["checking", "gone"]),
 		).toEqual(["checking"]);
 	});
 });

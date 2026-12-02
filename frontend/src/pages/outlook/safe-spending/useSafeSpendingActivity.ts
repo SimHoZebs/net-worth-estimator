@@ -1,8 +1,6 @@
 import { useMemo } from "react";
-import type { SafeSpendingSettings } from "@/api/contracts.ts";
 import type { ListTransferLinksResponse } from "@/api/generated/model/listTransferLinksResponse.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
-import type { Schedule } from "@/api/generated/model/schedule.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import {
 	DEFAULT_TRANSACTION_ORDER,
@@ -12,18 +10,16 @@ import {
 	buildSafeSpendingActivity,
 	type SafeSpendingActivity,
 } from "./safeSpendingActivity.ts";
-import { resolveSafeSpendingSelections } from "./useSafeSpendingSelections.ts";
 
 /**
- * Derive the recorded activity once from already-resolved inputs. The preview
- * owns the settings, summary, saved rows and transfer links, so the normal
- * preview/detail tree keeps one observer of each and one revision effect.
+ * Derive the recorded activity from the server-owned selections. The summary
+ * carries the effective cash account and tracked card ids the server used,
+ * plus the cycle window and bills, as the single source; this hook only
+ * selects and groups saved rows for display.
  */
 export function useSafeSpendingActivity({
 	accounts,
 	transactions,
-	schedules,
-	settings,
 	summary,
 	transferLinks,
 	transferLinksError = false,
@@ -31,15 +27,11 @@ export function useSafeSpendingActivity({
 }: {
 	accounts: Account[] | null;
 	transactions: Transaction[] | null;
-	schedules: Schedule[];
-	settings: SafeSpendingSettings;
 	summary: SafeSpendingSummary | undefined;
 	transferLinks: ListTransferLinksResponse | undefined;
 	transferLinksError?: boolean;
 	order?: TransactionOrder;
 }): SafeSpendingActivity | undefined {
-	const accountList = useMemo(() => accounts ?? [], [accounts]);
-
 	return useMemo(() => {
 		if (
 			!summary ||
@@ -49,17 +41,11 @@ export function useSafeSpendingActivity({
 			transferLinksError
 		)
 			return undefined;
-		const { trackedIds, spendingIds } = resolveSafeSpendingSelections({
-			accounts: accountList,
-			schedules,
-			settings,
-			displayToday: summary.cashAsOf,
-		});
 		return buildSafeSpendingActivity({
 			accounts,
 			transactions,
-			trackedIds,
-			spendingIds,
+			trackedIds: summary.effectiveCardAccountIds ?? [],
+			spendingIds: summary.effectiveCashAccountIds ?? [],
 			summary,
 			transferLinks: transferLinks.links ?? [],
 			order,
@@ -67,10 +53,7 @@ export function useSafeSpendingActivity({
 	}, [
 		summary,
 		accounts,
-		accountList,
 		transactions,
-		schedules,
-		settings,
 		transferLinks,
 		transferLinksError,
 		order,

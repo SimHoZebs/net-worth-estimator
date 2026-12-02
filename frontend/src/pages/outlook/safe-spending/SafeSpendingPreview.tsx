@@ -22,10 +22,7 @@ import {
 	type TransactionOrder,
 } from "@/domain/transactionSort.ts";
 import type { Account } from "@/domain/model.ts";
-import {
-	useSavedSchedules,
-	useSavedTransactionsForAccounts,
-} from "@/state/savedState.ts";
+import { useSavedTransactionsForAccounts } from "@/state/savedState.ts";
 import { useTransferLinks } from "@/state/analyses.ts";
 import type { SafeSpendingDetailTab } from "./safeSpendingDetailModel.ts";
 import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
@@ -68,7 +65,6 @@ export function SafeSpendingPreview({
 	onTabChange: (tab: SafeSpendingDetailTab) => void;
 }) {
 	const transactions = useSavedTransactionsForAccounts(accounts);
-	const savedSchedules = useSavedSchedules();
 	const settingsState = useSafeSpendingSettings();
 	const summary = useSafeSpendingSummary();
 	const transferLinks = useTransferLinks();
@@ -79,12 +75,9 @@ export function SafeSpendingPreview({
 	const accountList = useMemo(() => accounts ?? [], [accounts]);
 	const noCashAccount =
 		summary.data?.reasons?.includes("cash-accounts-missing") ?? false;
-	const schedules = useMemo(() => savedSchedules ?? [], [savedSchedules]);
 	const activity = useSafeSpendingActivity({
 		accounts,
 		transactions,
-		schedules,
-		settings,
 		summary: summary.data,
 		transferLinks: transferLinks.data,
 		transferLinksError: transferLinks.isError,

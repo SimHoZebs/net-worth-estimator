@@ -22,6 +22,10 @@ import { SafeSpendingConfigurePanel } from "./SafeSpendingConfigurePanel.tsx";
 import { SafeSpendingCyclePanel } from "./SafeSpendingCyclePanel.tsx";
 import { SafeSpendingDetailShell } from "./SafeSpendingDetailShell.tsx";
 import {
+	emptySafeSpendingAutomatic,
+	type SafeSpendingAutomatic,
+} from "./useSafeSpendingSelections.ts";
+import {
 	activeCycleCaption,
 	isSafeSpendingTransactionsTab,
 	type SafeSpendingDetailTab,
@@ -70,6 +74,20 @@ export function SafeSpendingDetail({
 
 	const settings = settingsState.saved;
 	const settingsReady = !settingsState.pending && !settingsState.error;
+	// The configure draft resolves null stored dimensions from the
+	// server-owned automatic sets. Without a summary the automatic sets are
+	// unknown: toggles still work, but pressed states cannot reflect them.
+	const automatic: SafeSpendingAutomatic = useMemo(
+		() =>
+			summary
+				? {
+						cards: summary.effectiveCardAccountIds ?? [],
+						cash: summary.effectiveCashAccountIds ?? [],
+						bills: summary.effectiveBillScheduleIds ?? [],
+					}
+				: emptySafeSpendingAutomatic,
+		[summary],
+	);
 	const draft = useSafeSpendingDraft({
 		settings,
 		settingsMutating: settingsState.mutating,
@@ -77,6 +95,7 @@ export function SafeSpendingDetail({
 		updateSettings: settingsState.updateSettings,
 		accounts,
 		schedules,
+		automatic,
 		displayToday: summary?.cashAsOf ?? "",
 	});
 	const guard = useDiscardGuard({ dirty: draft.dirty, busy: draft.saving });

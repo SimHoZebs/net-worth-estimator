@@ -6,7 +6,7 @@ import type { SafeSpendingSettingsUpdate } from "@/state/useSafeSpendingSettings
 import {
 	resolveSafeSpendingSelections,
 	safeSpendingSelectionToggles,
-	type useSafeSpendingSelections,
+	type SafeSpendingAutomatic,
 } from "./useSafeSpendingSelections.ts";
 import {
 	applySafeSpendingNumericInputs,
@@ -30,7 +30,8 @@ type DraftState = {
 const emptyInputOverrides: Partial<Record<SafeSpendingNumericKey, string>> = {};
 
 type SafeSpendingSelections = ReturnType<typeof resolveSafeSpendingSelections>;
-type SafeSpendingSelection = ReturnType<typeof useSafeSpendingSelections>;
+type SafeSpendingSelection = SafeSpendingSelections &
+	ReturnType<typeof safeSpendingSelectionToggles>;
 
 /** One dirty breakdown: numeric field flags plus per-selection changed ids. */
 type DirtyBreakdown = {
@@ -110,6 +111,7 @@ export function useSafeSpendingDraft({
 	updateSettings,
 	accounts,
 	schedules,
+	automatic,
 	displayToday,
 }: {
 	settings: SafeSpendingSettings;
@@ -118,6 +120,7 @@ export function useSafeSpendingDraft({
 	updateSettings: SafeSpendingSettingsUpdate;
 	accounts: Account[];
 	schedules: Schedule[];
+	automatic: SafeSpendingAutomatic;
 	displayToday: string;
 }) {
 	const [state, setState] = useState<DraftState>(() => ({
@@ -136,8 +139,8 @@ export function useSafeSpendingDraft({
 	}, [settingsRevision]);
 
 	const selectionInput = useMemo(
-		() => ({ accounts, schedules, displayToday }),
-		[accounts, schedules, displayToday],
+		() => ({ accounts, schedules, automatic, displayToday }),
+		[accounts, schedules, automatic, displayToday],
 	);
 
 	// Resolve selections once per render; reuse raw results for effective outputs.
@@ -228,7 +231,7 @@ export function useSafeSpendingDraft({
 				draftSelections,
 				draft,
 				updateDraftSettings,
-				accounts,
+				selectionInput.automatic,
 			),
 		};
 		return {
@@ -249,7 +252,6 @@ export function useSafeSpendingDraft({
 		raw.rawDraftSelections,
 		raw.rawDirty,
 		updateDraftSettings,
-		accounts,
 	]);
 
 	const setNumericValue = useCallback(

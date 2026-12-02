@@ -5,7 +5,6 @@ import { defaultSafeSpendingSettings } from "@/mocks/safeSpendingTestBuilders.ts
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
 import { SafeSpendingPreview } from "./SafeSpendingPreview.tsx";
 import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
-import { resolveSafeSpendingSelections } from "./useSafeSpendingSelections.ts";
 import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
 
 const observers = vi.hoisted(() => ({
@@ -42,6 +41,9 @@ const summary = summaryFixture({
 	cycleStart: "2026-11-01",
 	cycleEnd: "2026-11-30",
 	cashAsOf: "2026-11-30",
+	effectiveCashAccountIds: ["checking"],
+	effectiveCardAccountIds: ["card"],
+	effectiveBillScheduleIds: [],
 });
 
 beforeEach(() => {
@@ -78,8 +80,6 @@ describe("useSafeSpendingActivity", () => {
 			useSafeSpendingActivity({
 				accounts,
 				transactions,
-				schedules: [],
-				settings,
 				summary,
 				transferLinks,
 				order: "oldest",
@@ -89,18 +89,12 @@ describe("useSafeSpendingActivity", () => {
 		for (const observer of Object.values(observers))
 			expect(observer).not.toHaveBeenCalled();
 
-		const { trackedIds, spendingIds } = resolveSafeSpendingSelections({
-			accounts,
-			schedules: [],
-			settings,
-			displayToday: summary.cashAsOf,
-		});
 		expect(result.current).toEqual(
 			buildSafeSpendingActivity({
 				accounts,
 				transactions,
-				trackedIds,
-				spendingIds,
+				trackedIds: summary.effectiveCardAccountIds ?? [],
+				spendingIds: summary.effectiveCashAccountIds ?? [],
 				summary,
 				transferLinks: [],
 				order: "oldest",

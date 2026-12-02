@@ -1,6 +1,5 @@
 import type { Schedule } from "@/api/generated/model/schedule.ts";
 import { literalAmountOf } from "./transactionRows.ts";
-import { resolveEffectiveIds } from "./safeSpendingSelection.ts";
 
 export interface BillCandidate {
 	id: string;
@@ -27,14 +26,4 @@ export function billCandidates(
 			name: schedule.name || schedule.id,
 			amount: literalAmountOf(schedule.amount),
 		}));
-}
-
-export function effectiveBillIds(
-	stored: string[] | null,
-	candidates: readonly BillCandidate[],
-): string[] {
-	return resolveEffectiveIds(
-		stored,
-		candidates.map((bill) => bill.id),
-	);
 }

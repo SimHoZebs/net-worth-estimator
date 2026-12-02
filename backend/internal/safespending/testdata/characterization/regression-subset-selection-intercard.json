@@ -24,6 +24,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 250,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -121,6 +130,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 250,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -218,6 +236,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 250,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -315,6 +342,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 250,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -392,6 +428,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 250,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -489,6 +534,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 250,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -586,6 +640,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 250,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -683,6 +746,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -768,6 +840,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -889,6 +970,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -1028,6 +1118,15 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 900,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [
+          "card-a"
+        ],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],

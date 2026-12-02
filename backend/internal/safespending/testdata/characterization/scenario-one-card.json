@@ -24,6 +24,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [],
         "bills": []
       },
@@ -71,6 +78,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [],
         "bills": []
       },
@@ -118,6 +132,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [],
         "bills": []
       },
@@ -165,6 +186,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -205,6 +233,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [],
         "bills": []
       },
@@ -252,6 +287,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [],
         "bills": []
       },
@@ -299,6 +341,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [],
         "bills": []
       },
@@ -346,6 +395,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [],
         "bills": []
       },
@@ -393,6 +449,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -460,6 +523,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -536,6 +606,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 1000,
+        "effectiveCashAccountIds": [
+          "main"
+        ],
+        "effectiveCardAccountIds": [
+          "visa"
+        ],
+        "effectiveBillScheduleIds": [],
         "reasons": [
           "statement-balance-unavailable"
         ],

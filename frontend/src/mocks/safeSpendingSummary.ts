@@ -26,6 +26,9 @@ export function summaryFixture(
 		paidByPayday: null,
 		unpaidByPayday: null,
 		cashCushion: null,
+		effectiveCashAccountIds: [],
+		effectiveCardAccountIds: [],
+		effectiveBillScheduleIds: [],
 		...overrides,
 	};
 }

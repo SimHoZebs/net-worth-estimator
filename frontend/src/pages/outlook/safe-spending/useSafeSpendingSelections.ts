@@ -1,36 +1,48 @@
-import { useMemo } from "react";
 import type { Schedule } from "@/api/generated/model/schedule.ts";
 import type { Account } from "@/domain/model.ts";
 import { visibleAccounts } from "@/domain/model.ts";
-import {
-	fallbackCashAccountId,
-	safeSpendingCards,
-	selectedCardIds,
-} from "@/domain/safeSpending.ts";
+import { safeSpendingCards } from "@/domain/safeSpending.ts";
 import { isLiability } from "@/domain/accountKinds.ts";
+import { billCandidates as buildBillCandidates } from "@/domain/safeSpendingBills.ts";
 import {
-	billCandidates as buildBillCandidates,
-	effectiveBillIds,
-} from "@/domain/safeSpendingBills.ts";
-import {
-	resolveEffectiveIds,
+	resolveStoredIds,
 	toggleEffectiveId,
 } from "@/domain/safeSpendingSelection.ts";
 import { incomeSourceCandidates } from "@/domain/safeSpendingIncome.ts";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
 
+/** Server-owned automatic sets the summary served for the saved settings.
+ * The configure draft resolves null stored dimensions from these instead of
+ * recomputing fallbacks; unknown ids are dropped against the current rows. */
+export type SafeSpendingAutomatic = {
+	cards: readonly string[];
+	cash: readonly string[];
+	bills: readonly string[];
+};
+
+export const emptySafeSpendingAutomatic: SafeSpendingAutomatic = {
+	cards: [],
+	cash: [],
+	bills: [],
+};
+
 type SafeSpendingSelectionInput = {
 	accounts: Account[];
 	schedules: Schedule[];
 	settings: SafeSpendingSettings;
+	automatic: SafeSpendingAutomatic;
 	displayToday: string;
 };
 
-/** Pure resolution shared by persisted evidence and the Configure draft. */
+/** Pure resolution shared by persisted evidence and the Configure draft. Null
+ * stored dimensions read the server-owned automatic sets; explicit lists are
+ * authoritative. Candidates are enumerated locally so the configure UI can
+ * offer every toggle. */
 export function resolveSafeSpendingSelections({
 	accounts,
 	schedules,
 	settings,
+	automatic,
 	displayToday,
 }: SafeSpendingSelectionInput) {
 	const { cardAccountIds, cashAccountIds, billScheduleIds, incomeScheduleIds } =
@@ -38,18 +50,15 @@ export function resolveSafeSpendingSelections({
 	const candidateAccounts = visibleAccounts(accounts);
 	const cards = safeSpendingCards(accounts);
 	const cardIds = cards.map(({ id }) => id);
-	const trackedIds = selectedCardIds(cardAccountIds, cardIds);
+	const trackedIds = resolveStoredIds(cardAccountIds, cardIds, automatic.cards);
 	const spendableAccounts = candidateAccounts.filter(
 		(account) => !isLiability(account),
 	);
 	const knownSpendingIds = spendableAccounts.map((account) => account.id);
-	const fallbackId = fallbackCashAccountId(accounts);
-	const fallback =
-		fallbackId && knownSpendingIds.includes(fallbackId) ? [fallbackId] : [];
-	const spendingIds = resolveEffectiveIds(
+	const spendingIds = resolveStoredIds(
 		cashAccountIds,
 		knownSpendingIds,
-		fallback,
+		automatic.cash,
 	);
 	const incomeCandidates = incomeSourceCandidates({
 		accounts,
@@ -59,7 +68,12 @@ export function resolveSafeSpendingSelections({
 		today: displayToday,
 	});
 	const billCandidates = buildBillCandidates(schedules, spendingIds);
-	const trackedBillIds = effectiveBillIds(billScheduleIds, billCandidates);
+	const billIds = billCandidates.map((bill) => bill.id);
+	const trackedBillIds = resolveStoredIds(
+		billScheduleIds,
+		billIds,
+		automatic.bills,
+	);
 	return {
 		cards,
 		trackedIds,
@@ -79,11 +93,9 @@ type SafeSpendingUpdateSettings = (next: Partial<SafeSpendingSettings>) => void;
  * Toggle rules over one resolved selection set.
  *
  * Cards (`trackedIds`) keep their own null-means-all / empty-means-none
- * semantics: `null` tracks every card, `[]` tracks none, so they cannot use
- * `toggleEffectiveId`, which collapses only an automatic result back to
- * `null`. Cash accounts and bills use `toggleEffectiveId` (null-means-auto
- * with a fallback, explicit empty means none, collapse-to-null when back to
- * automatic). Income sources
+ * semantics: `null` tracks every card, `[]` tracks none. Cash accounts and
+ * bills toggle against the server-owned automatic set: toggling back to it
+ * collapses to null, while an explicit empty list means none. Income sources
  * keep an explicit list because an empty list opts out of all automatic
  * income and never collapses to `null`.
  */
@@ -91,7 +103,7 @@ export function safeSpendingSelectionToggles(
 	selections: SafeSpendingSelections,
 	settings: SafeSpendingSettings,
 	updateSettings: SafeSpendingUpdateSettings,
-	accounts: Account[],
+	automatic: SafeSpendingAutomatic,
 ) {
 	const { trackedIds, spendableAccounts, billCandidates } = selections;
 
@@ -104,15 +116,12 @@ export function safeSpendingSelectionToggles(
 	};
 	const toggleSpendingAccount = (accountId: string) => {
 		const knownIds = spendableAccounts.map((account) => account.id);
-		const fallbackId = fallbackCashAccountId(accounts);
-		const fallback =
-			fallbackId && knownIds.includes(fallbackId) ? [fallbackId] : [];
 		updateSettings({
 			cashAccountIds: toggleEffectiveId(
 				settings.cashAccountIds,
 				knownIds,
 				accountId,
-				fallback,
+				automatic.cash,
 			),
 		});
 	};
@@ -122,12 +131,13 @@ export function safeSpendingSelectionToggles(
 				settings.billScheduleIds,
 				billCandidates.map((bill) => bill.id),
 				transactionId,
+				automatic.bills,
 			),
 		});
 	// An empty explicit list is meaningful for income: it opts out of all
 	// automatic income, so it must not collapse back to the automatic null.
-	// Income schedules have no null-means-all form and no fallback, so this
-	// cannot use `toggleEffectiveId`.
+	// Income schedules have no null-means-all form, so this cannot use
+	// `toggleEffectiveId`.
 	const toggleIncomeSource = (id: string) =>
 		updateSettings({
 			incomeScheduleIds: settings.incomeScheduleIds.includes(id)
@@ -140,43 +150,5 @@ export function safeSpendingSelectionToggles(
 		toggleSpendingAccount,
 		toggleBill,
 		toggleIncomeSource,
-	};
-}
-
-/**
- * The one place that resolves and toggles the four user selections behind
- * safe spending. `null` means automatic for cards, cash accounts and bills.
- * An explicit list is authoritative everywhere: an explicit empty list means
- * no cards, no cash accounts, or no bills. Income schedules keep their
- * explicit list because an empty list means no automatic income.
- */
-export function useSafeSpendingSelections({
-	accounts,
-	schedules,
-	settings,
-	displayToday,
-	updateSettings,
-}: SafeSpendingSelectionInput & {
-	updateSettings: SafeSpendingUpdateSettings;
-}) {
-	const selections = useMemo(
-		() =>
-			resolveSafeSpendingSelections({
-				accounts,
-				schedules,
-				settings,
-				displayToday,
-			}),
-		[accounts, schedules, settings, displayToday],
-	);
-
-	return {
-		...selections,
-		...safeSpendingSelectionToggles(
-			selections,
-			settings,
-			updateSettings,
-			accounts,
-		),
 	};
 }

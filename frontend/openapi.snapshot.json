@@ -5329,6 +5329,27 @@
 						"format": "int64",
 						"type": "integer"
 					},
+					"effectiveBillScheduleIds": {
+						"description": "Bill schedule ids the server used",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"effectiveCardAccountIds": {
+						"description": "Tracked card ids the server used; the single source for activity filtering",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"effectiveCashAccountIds": {
+						"description": "Cash account ids the server used; the single source for activity filtering",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
 					"forecastCashRoom": {
 						"description": "Lowest projected cash balance; signed",
 						"format": "double",
@@ -5405,7 +5426,10 @@
 					"nextCycleDiscretionary",
 					"paymentPeriodStart",
 					"paidByPayday",
-					"unpaidByPayday"
+					"unpaidByPayday",
+					"effectiveCashAccountIds",
+					"effectiveCardAccountIds",
+					"effectiveBillScheduleIds"
 				],
 				"type": "object"
 			},

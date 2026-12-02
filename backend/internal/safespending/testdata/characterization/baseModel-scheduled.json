@@ -24,6 +24,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -64,6 +71,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -104,6 +118,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -144,6 +165,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -184,6 +212,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -224,6 +259,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -264,6 +306,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -304,6 +353,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -344,6 +400,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -384,6 +447,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -424,6 +494,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 1200,
         "cashAvailable": 1244.43,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "rent"
+        ],
         "reasons": [],
         "bills": [
           {

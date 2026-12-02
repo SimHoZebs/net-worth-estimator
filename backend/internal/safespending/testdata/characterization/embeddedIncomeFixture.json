@@ -24,6 +24,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": null,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [
           "cash-baseline-missing"
         ],
@@ -54,6 +61,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": null,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [
           "cash-baseline-missing"
         ],
@@ -84,6 +98,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 7768.96,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -112,6 +133,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": null,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [
           "cash-baseline-missing"
         ],
@@ -142,6 +170,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": null,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [
           "cash-baseline-missing"
         ],
@@ -172,6 +207,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": null,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [
           "cash-baseline-missing"
         ],
@@ -202,6 +244,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 7768.96,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -230,6 +279,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 5845.45,
         "cashAvailable": 7768.96,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -270,6 +326,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 7768.96,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -298,6 +361,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 7768.96,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -326,6 +396,13 @@
         "paidByPayday": 0,
         "unpaidByPayday": 0,
         "cashAvailable": 7768.96,
+        "effectiveCashAccountIds": [
+          "checking"
+        ],
+        "effectiveCardAccountIds": [],
+        "effectiveBillScheduleIds": [
+          "commitments"
+        ],
         "reasons": [],
         "bills": []
       },

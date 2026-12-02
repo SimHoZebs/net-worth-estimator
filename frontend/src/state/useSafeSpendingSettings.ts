@@ -12,10 +12,7 @@ import {
 } from "@/auth/resourceScope.ts";
 import { isRecord } from "@/domain/guards.ts";
 import { readSafeSpendingSettings } from "@/state/safeSpendingStorage.ts";
-import {
-	resolveEffectiveIds,
-	toggleEffectiveId,
-} from "@/domain/safeSpendingSelection.ts";
+import { toggleEffectiveId } from "@/domain/safeSpendingSelection.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { notifyError, dismissKey } from "@/state/notifications.ts";
 import {
@@ -27,7 +24,7 @@ import { useUserScope } from "@/state/useUserScope.ts";
 
 // Query caches server-owned safe-spending settings. Settings stay outside
 // the base projection identity, so edits do not rerun the base simulation.
-export { resolveEffectiveIds, toggleEffectiveId };
+export { toggleEffectiveId };
 
 function stringIds(value: unknown): string[] | null {
 	if (!Array.isArray(value)) return null;

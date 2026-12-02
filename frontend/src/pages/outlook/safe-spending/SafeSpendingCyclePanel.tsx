@@ -25,7 +25,7 @@ export function SafeSpendingCyclePanel({
 	onTransactionOrderChange,
 }: {
 	activity: SafeSpendingActivity;
-	summary: Pick<SafeSpendingSummary, "cycleStart" | "cycleEnd">;
+	summary: Pick<SafeSpendingSummary, "cycleStart" | "cycleEnd" | "cashAsOf">;
 	accounts: Account[];
 	transactions: Transaction[];
 	readOnly: boolean;
@@ -42,7 +42,10 @@ export function SafeSpendingCyclePanel({
 		visible,
 		savedById,
 	);
-	const cashSubtitle = `Recorded amounts · ${monthDay(summary.cycleStart)} – ${monthDay(summary.cycleEnd)}`;
+	const capped = summary.cashAsOf < summary.cycleEnd;
+	const cashSubtitle = capped
+		? `Recorded amounts · ${monthDay(summary.cycleStart)} – ${monthDay(summary.cycleEnd)} · cash as of ${monthDay(summary.cashAsOf)}`
+		: `Recorded amounts · ${monthDay(summary.cycleStart)} – ${monthDay(summary.cycleEnd)}`;
 	return (
 		<TransactionAnalysisProvider
 			transactionIds={visible.map((row) => row.transactionId)}

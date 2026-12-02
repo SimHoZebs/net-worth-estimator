@@ -29,26 +29,29 @@ const characterizationAnchorMonth = "2026-11"
 // uiSummarySnapshot is exactly the UI-read slice of SafeSpendingSummary pinned
 // by the characterization goldens. Bills carry every JSON field.
 type uiSummarySnapshot struct {
-	CashAsOf               string                   `json:"cashAsOf"`
-	CycleStart             string                   `json:"cycleStart"`
-	CycleEnd               string                   `json:"cycleEnd"`
-	CycleReset             string                   `json:"cycleReset"`
-	DaysUntilReset         int                      `json:"daysUntilReset"`
-	NextCycleEnd           string                   `json:"nextCycleEnd"`
-	CycleFundingPayday     *string                  `json:"cycleFundingPayday"`
-	PayoffDate             string                   `json:"payoffDate"`
-	PaymentPeriodStart     string                   `json:"paymentPeriodStart"`
-	IncomeFunded           *float64                 `json:"incomeFunded"`
-	SavingsAllowance       *float64                 `json:"savingsAllowance"`
-	FundingRoom            *float64                 `json:"fundingRoom"`
-	NextCycleIncome        *float64                 `json:"nextCycleIncome"`
-	NextCycleDiscretionary *float64                 `json:"nextCycleDiscretionary"`
-	ForecastCashRoom       *float64                 `json:"forecastCashRoom"`
-	PaidByPayday           *float64                 `json:"paidByPayday"`
-	UnpaidByPayday         *float64                 `json:"unpaidByPayday"`
-	CashAvailable          *float64                 `json:"cashAvailable"`
-	Reasons                []string                 `json:"reasons"`
-	Bills                  []types.SafeSpendingBill `json:"bills"`
+	CashAsOf                 string                   `json:"cashAsOf"`
+	CycleStart               string                   `json:"cycleStart"`
+	CycleEnd                 string                   `json:"cycleEnd"`
+	CycleReset               string                   `json:"cycleReset"`
+	DaysUntilReset           int                      `json:"daysUntilReset"`
+	NextCycleEnd             string                   `json:"nextCycleEnd"`
+	CycleFundingPayday       *string                  `json:"cycleFundingPayday"`
+	PayoffDate               string                   `json:"payoffDate"`
+	PaymentPeriodStart       string                   `json:"paymentPeriodStart"`
+	IncomeFunded             *float64                 `json:"incomeFunded"`
+	SavingsAllowance         *float64                 `json:"savingsAllowance"`
+	FundingRoom              *float64                 `json:"fundingRoom"`
+	NextCycleIncome          *float64                 `json:"nextCycleIncome"`
+	NextCycleDiscretionary   *float64                 `json:"nextCycleDiscretionary"`
+	ForecastCashRoom         *float64                 `json:"forecastCashRoom"`
+	PaidByPayday             *float64                 `json:"paidByPayday"`
+	UnpaidByPayday           *float64                 `json:"unpaidByPayday"`
+	CashAvailable            *float64                 `json:"cashAvailable"`
+	EffectiveCashAccountIDs  []string                 `json:"effectiveCashAccountIds"`
+	EffectiveCardAccountIDs  []string                 `json:"effectiveCardAccountIds"`
+	EffectiveBillScheduleIDs []string                 `json:"effectiveBillScheduleIds"`
+	Reasons                  []string                 `json:"reasons"`
+	Bills                    []types.SafeSpendingBill `json:"bills"`
 }
 
 func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
@@ -56,26 +59,29 @@ func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
 	sort.Strings(reasons)
 	bills := append([]types.SafeSpendingBill{}, s.Bills...)
 	return uiSummarySnapshot{
-		CashAsOf:               s.CashAsOf,
-		CycleStart:             s.CycleStart,
-		CycleEnd:               s.CycleEnd,
-		CycleReset:             s.CycleReset,
-		DaysUntilReset:         s.DaysUntilReset,
-		NextCycleEnd:           s.NextCycleEnd,
-		CycleFundingPayday:     s.CycleFundingPayday,
-		PayoffDate:             s.PayoffDate,
-		PaymentPeriodStart:     s.PaymentPeriodStart,
-		IncomeFunded:           s.IncomeFunded,
-		SavingsAllowance:       s.SavingsAllowance,
-		FundingRoom:            s.FundingRoom,
-		NextCycleIncome:        s.NextCycleIncome,
-		NextCycleDiscretionary: s.NextCycleDiscretionary,
-		ForecastCashRoom:       s.ForecastCashRoom,
-		PaidByPayday:           s.PaidByPayday,
-		UnpaidByPayday:         s.UnpaidByPayday,
-		CashAvailable:          s.CashAvailable,
-		Reasons:                reasons,
-		Bills:                  bills,
+		CashAsOf:                 s.CashAsOf,
+		CycleStart:               s.CycleStart,
+		CycleEnd:                 s.CycleEnd,
+		CycleReset:               s.CycleReset,
+		DaysUntilReset:           s.DaysUntilReset,
+		NextCycleEnd:             s.NextCycleEnd,
+		CycleFundingPayday:       s.CycleFundingPayday,
+		PayoffDate:               s.PayoffDate,
+		PaymentPeriodStart:       s.PaymentPeriodStart,
+		IncomeFunded:             s.IncomeFunded,
+		SavingsAllowance:         s.SavingsAllowance,
+		FundingRoom:              s.FundingRoom,
+		NextCycleIncome:          s.NextCycleIncome,
+		NextCycleDiscretionary:   s.NextCycleDiscretionary,
+		ForecastCashRoom:         s.ForecastCashRoom,
+		PaidByPayday:             s.PaidByPayday,
+		UnpaidByPayday:           s.UnpaidByPayday,
+		CashAvailable:            s.CashAvailable,
+		EffectiveCashAccountIDs:  s.EffectiveCashAccountIDs,
+		EffectiveCardAccountIDs:  s.EffectiveCardAccountIDs,
+		EffectiveBillScheduleIDs: s.EffectiveBillScheduleIDs,
+		Reasons:                  reasons,
+		Bills:                    bills,
 	}
 }
 

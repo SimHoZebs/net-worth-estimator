@@ -1,33 +1,14 @@
 import type { Account } from "./model.ts";
 
-export function fallbackCashAccountId(accounts: Account[]): string | null {
-	const visible = accounts.filter((account) => !account.archived);
-	const cash = visible.find(
-		(account) => account.kind === "cash" && account.enabled,
-	);
-	if (cash) return cash.id;
-	const anyCash = visible.find((account) => account.kind === "cash");
-	return anyCash?.id ?? null;
-}
-
 /**
  * Automatic Safe Spending card set. The declared kind is authoritative: a
- * card is never inferred from an account name or an id suffix. An explicit
- * owner selection still overrides this through the settings resolver, so the
- * automatic set only decides what `null` means.
+ * card is never inferred from an account name or an id suffix. The server
+ * owns the effective tracked set; this only enumerates the candidates the
+ * configure UI can offer.
  */
 export function safeSpendingCards(accounts: Account[]): Account[] {
 	return accounts.filter(
 		(account) =>
 			account.enabled && !account.archived && account.kind === "credit_card",
 	);
-}
-
-export function selectedCardIds(
-	stored: string[] | null,
-	available: readonly string[],
-): string[] {
-	return stored === null
-		? [...available]
-		: stored.filter((id) => available.includes(id));
 }

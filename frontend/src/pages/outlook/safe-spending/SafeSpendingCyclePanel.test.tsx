@@ -189,6 +189,48 @@ describe("safe spending transactions panel", () => {
 		).toBeNull();
 	});
 
+	it("shows the cash as-of cap when it is earlier than cycle end", () => {
+		const capped = summaryFixture({
+			cycleStart: "2026-10-20",
+			cycleEnd: "2026-11-19",
+			cashAsOf: "2026-11-17",
+		});
+		const rows = [
+			transaction("payment", {
+				fromId: checking.id,
+				toId: card.id,
+				destinations: [card.id],
+				amount: 80,
+				startDate: "2026-11-15",
+			}),
+		];
+		const activity = buildSafeSpendingActivity({
+			accounts,
+			transactions: rows,
+			trackedIds: [card.id],
+			spendingIds: [checking.id],
+			summary: capped,
+			transferLinks: queryState.links,
+			order: "newest",
+		});
+		render(
+			<SafeSpendingCyclePanel
+				activity={activity}
+				summary={capped}
+				accounts={accounts}
+				transactions={rows}
+				readOnly={false}
+				transactionOrder="newest"
+				onTransactionOrderChange={() => {}}
+			/>,
+		);
+		expect(
+			screen.getByText(
+				"Recorded amounts · Oct 20 – Nov 19 · cash as of Nov 17",
+			),
+		).toBeTruthy();
+	});
+
 	it("keeps shared badges, signed amounts, transfer peers, batch analysis, and row click-through", () => {
 		const rows = [
 			transaction("pending", {
