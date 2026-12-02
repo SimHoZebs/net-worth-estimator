@@ -10,8 +10,8 @@ import {
 import type { SafeSpendingSettingsState } from "@/state/useSafeSpendingSettings.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import type { TransactionOrder } from "@/domain/transactionSort.ts";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { SheetClose } from "@/components/ui/sheet.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import {
@@ -152,23 +152,21 @@ export function SafeSpendingDetail({
 			>
 				{isSafeSpendingTransactionsTab(tab) &&
 					(transferLinks.isError ? (
-						<Alert
-							variant="destructive"
-							aria-label="Safe spending transactions"
-						>
-							<AlertTitle>Transactions unavailable</AlertTitle>
-							<AlertDescription>
-								Transactions could not be loaded. The Safe Spending budget is
-								still available.
-							</AlertDescription>
-							<Button
-								variant="link"
-								disabled={transferLinks.isFetching}
-								onClick={() => void transferLinks.refetch()}
-							>
-								Retry transactions
-							</Button>
-						</Alert>
+						<RetryAlert
+							alertLabel="Safe spending transactions"
+							message={
+								<>
+									Transactions could not be loaded. The Safe Spending budget is
+									still available.
+								</>
+							}
+							retryLabel="Retry transactions"
+							onRetry={
+								transferLinks.isFetching
+									? undefined
+									: () => void transferLinks.refetch()
+							}
+						/>
 					) : !activity || !summary ? (
 						<div className="grid content-start gap-3" aria-busy="true">
 							<Skeleton className="h-32 w-full" />

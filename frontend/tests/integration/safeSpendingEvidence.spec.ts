@@ -911,7 +911,11 @@ test("failed transaction links keep the budget usable and retry in the drawer", 
 			name: "Safe spending transactions",
 		});
 		await expect(alert).toBeVisible();
-		await expect(alert.getByText("Transactions unavailable")).toBeVisible();
+		await expect(
+			alert.getByText(
+				"Transactions could not be loaded. The Safe Spending budget is still available.",
+			),
+		).toBeVisible();
 		await expect(drawer.getByText("Spent", { exact: true })).toHaveCount(0);
 		await expect(
 			drawer.getByRole("heading", { name: "Cash payments this cycle" }),
