@@ -128,7 +128,7 @@ func TestLaterCashShortfallLimitsTodayEvenWhenNextIncomeIsPositive(t *testing.T)
 	assertMoney(t, s.ForecastCashRoom, -300)
 }
 
-func TestUnpricedFutureBillLeavesExactSafeToSpendUnknown(t *testing.T) {
+func TestSituationUnpricedNextPeriodBillLeavesForecastAndNextCycleUnknown(t *testing.T) {
 	model, settings := novemberForecastFixture(t)
 	unknown := bill("unpriced-next-period-bill", "2026-12-15", 100)
 	unknown.Amount.Resolver = "unavailable"
@@ -144,7 +144,7 @@ func TestUnpricedFutureBillLeavesExactSafeToSpendUnknown(t *testing.T) {
 	}
 }
 
-func TestFallbackAndGlobalCycleClampIndependently(t *testing.T) {
+func TestSituationLeapDayCutWithDay31StartClampsCycle(t *testing.T) {
 	model, settings := paydayFixture(t)
 	settings.CycleStartDay = 31
 	settings.IncomeScheduleIDs = nil

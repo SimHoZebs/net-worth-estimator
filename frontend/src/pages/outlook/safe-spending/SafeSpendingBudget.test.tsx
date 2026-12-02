@@ -24,6 +24,19 @@ const render = (savingsTarget = 500, overrides = {}) =>
 	);
 
 describe("safe spending cycle budget", () => {
+	it("renders the November golden totals without overrides", () => {
+		const html = renderToStaticMarkup(
+			<SafeSpendingBudget summary={summaryFixture()} savingsTarget={500} />,
+		);
+		expect(html).toContain('data-testid="with-cash-cushion">$4,951.09');
+		expect(html).toContain("Without cash cushion · $4,559.09");
+		expect(html).toContain("After savings goal · $4,059.09");
+		expect(html).toContain("Cash cushion · $392.00");
+		expect(html).toContain('data-testid="discretionary-next-cycle">$8,346.09');
+		expect(html).toContain("From income · $3,395.00");
+		expect(html).toContain("Cash carried forward · $4,951.09");
+	});
+
 	it("shows the three cycle amounts with clear headings", () => {
 		const html = render();
 		expect(html).toContain("Cycle budget");
@@ -136,7 +149,9 @@ describe("safe spending cycle budget", () => {
 			'data-testid="discretionary-next-cycle">Over by $80.00',
 		);
 		expect(html).toContain('data-testid="next-cycle-income">Over by $180.00');
-		expect(html).toContain('data-testid="next-cycle-carryover">Over by $110.00');
+		expect(html).toContain(
+			'data-testid="next-cycle-carryover">Over by $110.00',
+		);
 		expect(html).toContain("Short by $50.00 before a scheduled payment");
 		expect(html).not.toContain("−$");
 	});
@@ -173,7 +188,12 @@ describe("safe spending cycle budget", () => {
 	});
 
 	it("draws the full funding room as additive segments with a cash-cushion boundary", () => {
-		const html = render();
+		const html = render(500, {
+			nextCycleIncome: null,
+			nextCycleDiscretionary: null,
+			paidByPayday: null,
+			unpaidByPayday: null,
+		});
 		expect(html).toContain('data-testid="cycle-budget-graph"');
 		expect(html).toContain(
 			'aria-label="With cash cushion $896.44. After savings goal $95.52. Monthly savings goal (set aside) $500.00. Cash cushion $300.92. Without cash cushion $595.52."',
@@ -198,6 +218,8 @@ describe("safe spending cycle budget", () => {
 			nextCycleIncome: 3486.08,
 			fundingRoom: 896.44,
 			nextCycleDiscretionary: 4382.52,
+			paidByPayday: null,
+			unpaidByPayday: null,
 		});
 		expect(html).toContain('data-testid="discretionary-next-cycle">$4,382.52');
 		expect(html).toContain(

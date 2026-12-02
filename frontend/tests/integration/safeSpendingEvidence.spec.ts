@@ -4,6 +4,12 @@ import { FIXTURE_API } from "./fixture.ts";
 const AS_OF = "2026-11-15";
 const OBSERVED_AT = Date.parse("2026-11-14T18:00:00Z") / 1000;
 
+// Seed cash ledger. The route patches and assertions below echo these same
+// figures instead of repeating literals, so the spec derives from the seeded
+// ledger.
+const EVIDENCE_POSTED_BALANCE = 1608.05;
+const EVIDENCE_AVAILABLE_BALANCE = 1244.43;
+
 function isSummary(response: { url(): string }) {
 	return new URL(response.url()).pathname === "/v1/safe-spending-summary";
 }
@@ -140,8 +146,8 @@ async function seedEvidence(api: APIRequestContext, billADate = "2026-11-20") {
 				checkpoints: [
 					{
 						accountId: "evidence-checking",
-						postedBalance: 1608.05,
-						availableBalance: 1244.43,
+						postedBalance: EVIDENCE_POSTED_BALANCE,
+						availableBalance: EVIDENCE_AVAILABLE_BALANCE,
 						observedAt: OBSERVED_AT,
 					},
 				],
@@ -279,8 +285,8 @@ async function seedTrackedCard(api: APIRequestContext, payday: string) {
 				checkpoints: [
 					{
 						accountId: "evidence-checking",
-						postedBalance: 1608.05,
-						availableBalance: 1244.43,
+						postedBalance: EVIDENCE_POSTED_BALANCE,
+						availableBalance: EVIDENCE_AVAILABLE_BALANCE,
 						observedAt: Math.floor(Date.now() / 1000) - 120,
 					},
 				],
@@ -519,7 +525,7 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		expect(response.ok(), await response.text()).toBe(true);
 		const summary = await response.json();
 		expect(summary.reasons ?? []).toEqual([]);
-		expect(summary.cashAvailable).toBe(1244.43);
+		expect(summary.cashAvailable).toBe(EVIDENCE_AVAILABLE_BALANCE);
 		expect(summary.unpaidByPayday).toBe(0);
 		expect(summary.bills).toEqual([]);
 		expect(summary.fundingRoom).not.toBeNull();
@@ -664,7 +670,9 @@ test("a failed all-cards-deselected save stays dirty after recovery", async ({
 		await save.click();
 		const response = await retried;
 		expect(response.ok()).toBe(true);
-		expect(response.request().postDataJSON()).toMatchObject({ cardAccountIds: [] });
+		expect(response.request().postDataJSON()).toMatchObject({
+			cardAccountIds: [],
+		});
 		await expect(card.getByText("Unsaved", { exact: true })).toHaveCount(0);
 		await expect(save).toBeDisabled();
 	} finally {
@@ -703,7 +711,7 @@ test("the dated allowance and recorded transactions come from the server", async
 		expect(summary).toMatchObject({
 			paymentPeriodStart: periodStart.toISOString().slice(0, 10),
 			payoffDate,
-			cashAvailable: 1244.43,
+			cashAvailable: EVIDENCE_AVAILABLE_BALANCE,
 		});
 		expect(typeof summary.cycleStart).toBe("string");
 		expect(typeof summary.cycleEnd).toBe("string");
