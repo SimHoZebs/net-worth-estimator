@@ -69,15 +69,15 @@ describe("WorkspaceEvidence dialog shell", () => {
 		const shell = screen.getByRole("dialog", { name: "Underfunding evidence" });
 
 		expect(shell.textContent).toContain("Loading evidence…");
-		await screen.findByText("Loading forecast…");
+		await screen.findByText("Loading projection…");
 		expect(screen.getByRole("dialog")).toBe(shell);
 
 		mocks.projection.loading = false;
 		mocks.projection.base = new Error("Offline");
-		mocks.projection.baseError = "Forecast unavailable.";
+		mocks.projection.baseError = "Projection unavailable.";
 		view.rerender(<WorkspaceEvidence overlays={overlays("failure")} />);
-		expect(await screen.findByText("Forecast unavailable.")).toBeTruthy();
-		await user.click(screen.getByRole("button", { name: "Retry forecast" }));
+		expect(await screen.findByText("Projection unavailable.")).toBeTruthy();
+		await user.click(screen.getByRole("button", { name: "Retry projection" }));
 		expect(mocks.projection.retryProjection).toHaveBeenCalledOnce();
 		expect(screen.getByRole("dialog")).toBe(shell);
 

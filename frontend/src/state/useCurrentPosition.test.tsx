@@ -88,7 +88,7 @@ function stubPosition(respond: (url: string, init?: RequestInit) => unknown) {
 	return calls;
 }
 
-it("exposes pending then success without any forecast request", async () => {
+it("exposes pending then success without any projection request", async () => {
 	setup();
 	seedRows();
 	let finish!: (value: unknown) => void;

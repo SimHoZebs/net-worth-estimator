@@ -394,7 +394,7 @@ describe("remote projection stream", () => {
 			description: "range failed",
 		});
 		expect(published[0]?.actionProps).toMatchObject({
-			children: "Retry scenario calculation",
+			children: "Retry range calculation",
 		});
 		rendered.unmount();
 		vi.unstubAllGlobals();

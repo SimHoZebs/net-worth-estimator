@@ -71,7 +71,7 @@ export function PurchaseInspector({
 					</dl>
 					{outcome.kind === "pending" && (
 						<p className="text-sm text-muted-foreground">
-							The purchase forecast is still being evaluated.
+							The purchase projection is still being evaluated.
 						</p>
 					)}
 					{outcome.kind === "scheduled" && (

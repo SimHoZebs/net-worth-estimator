@@ -32,7 +32,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
  * Row-first planned-purchase editor. Saves one planned purchase straight to
  * the server; no draft involved. A planned-purchase row is a hypothetical
  * placeholder for a future buy: it never posts money and never becomes a
- * scheduled transaction, it only asks the forecast for the earliest safe
+ * scheduled transaction, it only asks the projection for the earliest safe
  * date.
  */
 export function PlannedPurchaseEditor({
@@ -193,7 +193,7 @@ export function PlannedPurchaseEditor({
 						onChange={(event) => setEarliest(event.target.value)}
 					/>
 					<FieldDescription>
-						The forecast defers this item until its full cost fits, after all
+						The projection defers this item until its full cost fits, after all
 						established payments. It never buys anything for you.
 					</FieldDescription>
 				</Field>

@@ -1,4 +1,7 @@
-import type { Projection, RangeResult } from "../../domain/result.ts";
+import type {
+	Projection,
+	FinancialIndependenceRanges,
+} from "../../domain/result.ts";
 import {
 	DEFAULT_PROJECTION_YEARS,
 	useRemoteProjection,
@@ -6,7 +9,7 @@ import {
 
 export type OutlookProjection = {
 	base: Projection | null;
-	range: RangeResult | null;
+	range: FinancialIndependenceRanges | null;
 	pending: boolean;
 	loading: boolean;
 	baseError: string | null;
@@ -16,22 +19,22 @@ export type OutlookProjection = {
 
 /**
  * The single outlook projection chain. The chart and pinned cards' common
- * owner supplies `enabled` from saved display accounts and `ranges` from
- * saved evaluations that match persisted pins, then passes the mapped result
- * to each section. Explicit inputs keep one request and one result mapping
- * while both sections stay mounted.
+ * owner supplies `enabled` from saved display accounts and `rangeEnabled`
+ * from saved evaluations that match persisted pins, then passes the mapped
+ * result to each section. Explicit inputs keep one request and one result
+ * mapping while both sections stay mounted.
  */
 export function useOutlookProjection({
 	enabled,
-	ranges,
+	rangeEnabled,
 }: {
 	enabled: boolean;
-	ranges: boolean;
+	rangeEnabled: boolean;
 }): OutlookProjection {
 	const projection = useRemoteProjection({
 		enabled,
 		years: DEFAULT_PROJECTION_YEARS,
-		ranges,
+		ranges: rangeEnabled,
 	});
 	// Previous-input placeholders are not the active model's results.
 	const base =

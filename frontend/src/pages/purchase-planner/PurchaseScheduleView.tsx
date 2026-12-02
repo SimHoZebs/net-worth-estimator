@@ -13,11 +13,11 @@ interface DateGroup {
 /** A date-grouped event view: never spreads purchases over a mostly-empty 20-year axis. */
 export function PurchaseScheduleView({
 	items,
-	forecastEnd,
+	projectionEnd,
 	onInspect,
 }: {
 	items: PurchaseViewItem[];
-	forecastEnd: string;
+	projectionEnd: string;
 	onInspect: (item: PlannedPurchase) => void;
 }) {
 	const dates = new Map<string, PurchaseViewItem[]>();
@@ -45,7 +45,7 @@ export function PurchaseScheduleView({
 	return (
 		<section aria-label="Purchase schedule" className="space-y-4">
 			<p className="text-xs text-muted-foreground">
-				Dates adjust with your forecast.
+				Dates adjust with your projection.
 			</p>
 			{groups.map((group) => {
 				return (
@@ -102,7 +102,7 @@ export function PurchaseScheduleView({
 						<p className="mt-1 text-xs text-muted-foreground">
 							{pending
 								? "Finding earliest financially safe purchase dates."
-								: `No date found before ${dateLabel(forecastEnd, true)}. The purchase may still be possible.`}
+								: `No date found before ${dateLabel(projectionEnd, true)}. The purchase may still be possible.`}
 						</p>
 						<Card className="mt-2">
 							<CardContent>

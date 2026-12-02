@@ -38,7 +38,7 @@ export function Transactions({
 	showHeaders = false,
 	onEdit,
 	onSourceChange,
-	canRequestForecast = false,
+	canRequestProjection = false,
 	projected,
 }: {
 	/** Projected/recorded occurrences for the current view. */
@@ -57,8 +57,8 @@ export function Transactions({
 	 * facts. Keeps the source select available so projected activity
 	 * stays requestable; truly empty accounts keep the add-only state.
 	 */
-	canRequestForecast?: boolean;
-	/** Forecast state scoped to projected activity only. */
+	canRequestProjection?: boolean;
+	/** Projection state scoped to projected activity only. */
 	projected?: {
 		loading: boolean;
 		error: string | null;
@@ -99,7 +99,7 @@ export function Transactions({
 	};
 	const resetFilters = () => update(defaultAccountViewFilters);
 	const showsProjected = filters.source !== "historical";
-	if (!occurrences.length && !canRequestForecast)
+	if (!occurrences.length && !canRequestProjection)
 		return (
 			<Empty>
 				<EmptyHeader>
@@ -157,7 +157,7 @@ export function Transactions({
 								size="sm"
 								onClick={projected.retry}
 							>
-								Retry forecast
+								Retry projection
 							</Button>
 						</p>
 					) : null}

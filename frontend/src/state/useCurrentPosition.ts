@@ -19,7 +19,7 @@ export function useCurrentPosition({
 }: {
 	enabled?: boolean;
 } = {}) {
-	// Position is backend-owned application of recorded history: no forecast
+	// Position is backend-owned application of recorded history: no projection
 	// evaluation or balance-row display selection participates in its key.
 	const scoped = useScopedRows(POSITION_ROWS, {
 		enabled,

@@ -1,7 +1,7 @@
 import type {
 	OtherEvaluation,
 	Projection,
-	RangeResult,
+	FinancialIndependenceRanges,
 } from "../domain/result.ts";
 
 export type EvaluationPin = {
@@ -14,5 +14,5 @@ export interface OtherEvaluationCardProps {
 	item: OtherEvaluation;
 	projection: Projection | null;
 	pin?: EvaluationPin | null;
-	range?: RangeResult | null;
+	range?: FinancialIndependenceRanges | null;
 }

@@ -1,7 +1,8 @@
 import type {
 	FundingGapEvidence,
 	TransactionFulfillment,
-} from "../api/contracts.ts";import type {
+} from "../api/contracts.ts";
+import type {
 	FinancialIndependenceAnalysis,
 	FinancialIndependenceRange,
 } from "./financialIndependence.ts";
@@ -103,7 +104,7 @@ export interface Projection {
 export interface PurchaseSchedule {
 	purchases: { purchaseId: string; date: string | null; amount: number }[];
 }
-export interface RangeResult {
+export interface FinancialIndependenceRanges {
 	financialIndependence: Record<string, FinancialIndependenceRange>;
 }
 

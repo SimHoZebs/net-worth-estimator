@@ -34,8 +34,8 @@ export function PurchasePlanner({
 	locked?: boolean;
 } & PurchasePlannerActions) {
 	const [selectedId, setSelectedId] = useState<string | null>(null);
-	const { items, forecastEnd } =
-		data.status === "ready" ? data : { items: [], forecastEnd: "" };
+	const { items, projectionEnd } =
+		data.status === "ready" ? data : { items: [], projectionEnd: "" };
 	const selected =
 		items.find((item) => item.purchase.id === selectedId) ?? null;
 	const included = items.filter((item) => item.purchase.enabled);
@@ -151,7 +151,7 @@ export function PurchasePlanner({
 							<PurchaseScheduleView
 								items={items}
 								onInspect={inspect}
-								forecastEnd={forecastEnd}
+								projectionEnd={projectionEnd}
 							/>
 						</TabsContent>
 					</Tabs>

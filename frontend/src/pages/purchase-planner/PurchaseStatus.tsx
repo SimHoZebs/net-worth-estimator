@@ -28,7 +28,7 @@ export function PurchaseStatus({
 			break;
 		case "not-scheduled":
 			icon = <CircleHelp size={14} aria-hidden="true" />;
-			label = "No date in forecast";
+			label = "No date in projection";
 			tone = "text-warning-text";
 			break;
 		case "excluded":

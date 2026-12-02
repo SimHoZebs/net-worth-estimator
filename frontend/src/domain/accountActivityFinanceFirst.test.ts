@@ -6,7 +6,7 @@ import { accountTransactions } from "./accountActivity.ts";
 const { accounts, transactions, startDate } = financialModelFixture;
 
 describe("finance-first account activity", () => {
-	it("returns recorded history without a forecast", () => {
+	it("returns recorded history without a projection", () => {
 		for (const projection of [null, undefined]) {
 			const rows = accountTransactions({
 				accountId: "checking",
@@ -20,7 +20,7 @@ describe("finance-first account activity", () => {
 		}
 	});
 
-	it("keeps recorded facts identical with or without a forecast", () => {
+	it("keeps recorded facts identical with or without a projection", () => {
 		const recorded = accountTransactions({
 			accountId: "checking",
 			accounts,

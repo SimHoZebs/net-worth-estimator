@@ -98,7 +98,7 @@ export function PlannedPurchasePanel() {
 				data={
 					savedPending
 						? { status: "loading" }
-						: { status: "ready", items, forecastEnd: end }
+						: { status: "ready", items, projectionEnd: end }
 				}
 				locked={locked || savedPending}
 				onAdd={() => setEditor({ item: null })}

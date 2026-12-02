@@ -63,7 +63,7 @@ describe("purchase planner data contract", () => {
 
 	it("renders ready empty data as the empty state", () => {
 		renderPlanner({
-			data: { status: "ready", items: [], forecastEnd: "2026-12-31" },
+			data: { status: "ready", items: [], projectionEnd: "2026-12-31" },
 		});
 
 		expect(screen.getByText("No planned purchases")).toBeTruthy();
@@ -82,7 +82,7 @@ describe("purchase planner data contract", () => {
 			data: {
 				status: "ready",
 				items: [viewItem({ purchase: saved })],
-				forecastEnd: "2026-12-31",
+				projectionEnd: "2026-12-31",
 			},
 			locked: true,
 			onAdd,
@@ -119,14 +119,14 @@ describe("purchase planner data contract", () => {
 		expect(onRemove).not.toHaveBeenCalled();
 	});
 
-	it("keeps cached rows visible while their forecast dates recalculate", () => {
+	it("keeps cached rows visible while their projection dates recalculate", () => {
 		const saved = purchase();
 
 		renderPlanner({
 			data: {
 				status: "ready",
 				items: [viewItem({ purchase: saved, outcome: { kind: "pending" } })],
-				forecastEnd: "2026-12-31",
+				projectionEnd: "2026-12-31",
 			},
 			onEdit: vi.fn(),
 			onRemove: vi.fn(),
@@ -145,17 +145,17 @@ describe("purchase planner data contract", () => {
 		expect(within(dialog).getByText("Mar 1, 2026")).toBeTruthy();
 		expect(
 			within(dialog).getByText(
-				"The purchase forecast is still being evaluated.",
+				"The purchase projection is still being evaluated.",
 			),
 		).toBeTruthy();
 	});
 
-	it("uses the ready horizon for purchases without a forecast date", () => {
+	it("uses the ready horizon for purchases without a projection date", () => {
 		renderPlanner({
 			data: {
 				status: "ready",
 				items: [viewItem({ outcome: { kind: "not-scheduled" } })],
-				forecastEnd: "2026-12-31",
+				projectionEnd: "2026-12-31",
 			},
 		});
 

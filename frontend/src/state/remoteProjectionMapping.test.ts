@@ -463,7 +463,7 @@ describe("remote projection mapping and SSE", () => {
 		});
 	});
 
-	it("maps stochastic bands and evaluation envelopes to RangeResult", () => {
+	it("maps stochastic bands and evaluation envelopes to FinancialIndependenceRanges", () => {
 		const range = stochasticResultToLocal(stochasticResultFixture());
 		expect(range).toEqual({ financialIndependence: {} });
 	});

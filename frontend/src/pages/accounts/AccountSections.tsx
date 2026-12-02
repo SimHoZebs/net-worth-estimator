@@ -161,7 +161,7 @@ function TransactionsView({
 	const rulesQuery = useSchedules();
 	// Finance-first: rows render from saved query rows alone. Literal
 	// amounts show directly; formula-derived amounts stay Varies without
-	// a forecast request. Memos stay mounted while rows load, so inputs
+	// a projection request. Memos stay mounted while rows load, so inputs
 	// are null-safe; the saved rows gate only the list.
 	const rows = useSavedTransactions();
 	// Rules are their own rows from their own endpoint. The table renders

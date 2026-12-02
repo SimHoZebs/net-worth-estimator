@@ -66,16 +66,16 @@ function OutlookProjectionSections({
 }) {
 	const evaluations = useSavedEvaluations();
 	const pins = usePinnedEvaluations();
-	// A stochastic range is only useful to a pinned evaluation card. Require
+	// A range is only useful to a pinned evaluation card. Require
 	// a saved evaluation that is actually pinned so removing the last such
 	// pin disables the range request without another projection chain.
-	const ranges =
+	const rangeEnabled =
 		evaluations?.some((evaluation) =>
 			(pins.ids ?? []).includes(evaluation.id),
 		) ?? false;
 	const projection = useOutlookProjection({
 		enabled: (accounts?.length ?? 0) > 0,
-		ranges,
+		rangeEnabled,
 	});
 	return (
 		<>

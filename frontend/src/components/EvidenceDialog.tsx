@@ -28,15 +28,17 @@ export function EvidenceDialog({
 		if (projectionQuery.loading) {
 			return (
 				<div aria-busy="true">
-					<p className="m-0 text-sm text-muted-foreground">Loading forecast…</p>
+					<p className="m-0 text-sm text-muted-foreground">
+						Loading projection…
+					</p>
 				</div>
 			);
 		}
 		return (
 			<RetryAlert
 				icon
-				message={projectionQuery.baseError ?? "Forecast unavailable."}
-				retryLabel="Retry forecast"
+				message={projectionQuery.baseError ?? "Projection unavailable."}
+				retryLabel="Retry projection"
 				onRetry={projectionQuery.retryProjection}
 			/>
 		);

@@ -54,7 +54,7 @@ import { EditorActionBar } from "../../components/editors/EditorActionBar.tsx";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 
-/** Resolved account detail with editing, forecasts, and all account tabs. */
+/** Resolved account detail with editing, projections, and all account tabs. */
 function AccountDetailContent({
 	account,
 	accounts,
@@ -162,18 +162,18 @@ function AccountDetailContent({
 			</ol>
 		</nav>
 	);
-	// Recorded facts render from saved rows alone. The forecast loads only
+	// Recorded facts render from saved rows alone. The projection loads only
 	// after the viewer asks for projected activity.
-	const [forecastRequested, setForecastRequested] = useState(false);
-	const forecast = useRemoteProjection({
+	const [projectionRequested, setProjectionRequested] = useState(false);
+	const projectionQuery = useRemoteProjection({
 		years: DEFAULT_PROJECTION_YEARS,
 		ranges: false,
-		enabled: forecastRequested,
+		enabled: projectionRequested,
 	});
 	const projection =
-		forecast.base instanceof Error || forecast.base === null
+		projectionQuery.base instanceof Error || projectionQuery.base === null
 			? null
-			: forecast.base;
+			: projectionQuery.base;
 	const occurrences = useMemo(
 		() =>
 			transactions && startDate
@@ -220,10 +220,10 @@ function AccountDetailContent({
 		[transactions, recurring],
 	);
 	// Saved rows alone decide whether projected activity can exist: a
-	// recurring rule or future-dated record for this account. No forecast
+	// recurring rule or future-dated record for this account. No projection
 	// is involved, so the source select stays available even with zero
 	// recorded facts.
-	const canRequestForecast = useMemo(
+	const canRequestProjection = useMemo(
 		() =>
 			accountRules.length > 0 ||
 			(!!startDate &&
@@ -348,14 +348,16 @@ function AccountDetailContent({
 						readOnly={readOnly}
 						onEdit={requestEdit}
 						onSourceChange={(source) => {
-							if (source !== "historical") setForecastRequested(true);
+							if (source !== "historical") setProjectionRequested(true);
 						}}
-						canRequestForecast={canRequestForecast}
+						canRequestProjection={canRequestProjection}
 						projected={{
-							loading: forecastRequested && forecast.loading,
-							error: forecastRequested ? (forecast.baseError ?? null) : null,
-							requested: forecastRequested,
-							retry: forecast.retryProjection,
+							loading: projectionRequested && projectionQuery.loading,
+							error: projectionRequested
+								? (projectionQuery.baseError ?? null)
+								: null,
+							requested: projectionRequested,
+							retry: projectionQuery.retryProjection,
 						}}
 					/>
 				</TabsContent>

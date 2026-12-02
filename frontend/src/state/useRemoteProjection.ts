@@ -29,7 +29,7 @@ import { financialIndependenceRange } from "../api/financialIndependence.ts";
 import { UserScopeError } from "../api/scopedRequest.ts";
 import { getUserScope } from "../auth/resourceScope.ts";
 import { isoDateFromEpochSeconds, todayIso } from "../domain/format.ts";
-import type { Projection, RangeResult } from "../domain/result.ts";
+import type { Projection, FinancialIndependenceRanges } from "../domain/result.ts";
 import { horizonDate } from "../domain/result.ts";
 import {
 	deterministicQueryKey,
@@ -117,7 +117,7 @@ async function fetchDeterministicResult(
 	if (responseError) throw responseError;
 	if (!response.result)
 		throw new Error(
-			"The server returned no deterministic projection result. Retry the request.",
+			"The server returned no projection result. Retry the request.",
 		);
 	return normalizeProjectionResult(response.result);
 }
@@ -362,7 +362,7 @@ export function projectionResultToLocal(
 
 export function stochasticResultToLocal(
 	result: StochasticProjectionResult,
-): RangeResult {
+): FinancialIndependenceRanges {
 	return {
 		financialIndependence: Object.fromEntries(
 			result.evaluations.financialIndependence.map((envelope) => [
@@ -517,7 +517,7 @@ function useProjectionSource(enabled: boolean): {
 }
 
 interface StreamSnapshot {
-	range: RangeResult | null;
+	range: FinancialIndependenceRanges | null;
 	progress: number;
 	complete: boolean;
 }
@@ -530,7 +530,7 @@ function stochasticProjectionOptions({
 }: {
 	queryKey: readonly unknown[];
 	request: StochasticProjectionRequest | null;
-	mapResult: (result: StochasticProjectionResult) => RangeResult;
+	mapResult: (result: StochasticProjectionResult) => FinancialIndependenceRanges;
 }) {
 	return queryOptions<StreamSnapshot>({
 		queryKey,
@@ -539,7 +539,7 @@ function stochasticProjectionOptions({
 		// A partial snapshot is never a reusable completed calculation.
 		staleTime: (query) => (query.state.data?.complete ? Infinity : 0),
 		queryFn: async ({ signal, client }): Promise<StreamSnapshot> => {
-			if (!request) throw new Error("No scenario calculation was requested.");
+			if (!request) throw new Error("No range calculation was requested.");
 			const scope = getUserScope();
 			let snapshot: StreamSnapshot = {
 				range: null,
@@ -563,7 +563,7 @@ function stochasticProjectionOptions({
 					signal,
 				});
 				assertCurrent();
-				let finalRange: RangeResult | null = null;
+				let finalRange: FinancialIndependenceRanges | null = null;
 				let streamError: string | null = null;
 				const parseError = await parseSSE(
 					response,
@@ -603,7 +603,7 @@ function stochasticProjectionOptions({
 						: new Error("The range request failed. Retry the calculation.");
 				if (!(error instanceof UserScopeError))
 					notifyError("projection-range", error.message, {
-						label: "Retry scenario calculation",
+						label: "Retry range calculation",
 						onAction: () => client.refetchQueries({ queryKey, exact: true }),
 						pendingLabel: "Retrying…",
 					});
@@ -675,7 +675,7 @@ export function useRemoteProjection({
 				"projection",
 				cause instanceof Error && cause.message
 					? cause.message
-					: "The deterministic projection request failed. Retry the connection.",
+					: "The projection request failed. Retry the connection.",
 				reportDeterministicError(queryKey),
 			);
 	};
@@ -734,7 +734,7 @@ export function useRemoteProjection({
 				error:
 					cause instanceof Error && cause.message
 						? cause.message
-						: "The deterministic projection could not be mapped for display.",
+						: "The projection could not be mapped for display.",
 			};
 		}
 	}, [
@@ -765,7 +765,7 @@ export function useRemoteProjection({
 				? null
 				: (deterministic.error?.message ??
 					mappingErrorMessage ??
-					"The deterministic projection request failed. Retry the connection.");
+					"The projection request failed. Retry the connection.");
 	const loading = sourcePending || deterministic.isFetching;
 	const runCount = randomRunCount();
 	const seed = 42;

@@ -19,7 +19,7 @@ import { dateLabel, isoDate, utcDate } from "@/domain/format.ts";
 import { independenceCoveragePoints } from "@/domain/independenceCoverage.ts";
 
 /**
- * Candidate-date coverage, not a forecast of balances after independence.
+ * Candidate-date coverage, not a projection of balances after independence.
  * Income fills the base, withdrawal capacity stacks above it, and the line
  * carries total spending coverage. Dates stay proportional because start
  * dates are elapsed time.

@@ -16,7 +16,7 @@ export interface PurchaseViewItem {
 
 export type PurchasePlannerData =
 	| { status: "loading" }
-	| { status: "ready"; items: PurchaseViewItem[]; forecastEnd: string };
+	| { status: "ready"; items: PurchaseViewItem[]; projectionEnd: string };
 
 export interface PurchaseReorder {
 	onMove: (purchase: PlannedPurchase, direction: -1 | 1) => void;

@@ -12,7 +12,7 @@ It answers:
 
 Simulation adds a further question: if we continue with the saved model, where does the projection end up, what could prevent that outcome, and which change should we inspect next?
 
-Accounts, recorded transactions, balance checks, and ordinary edits have their own lifecycle. They remain available when a forecast is absent, pending, or failed. Only components that need future outcomes depend on simulation. Evidence Analysis runs independently from both bank sync and simulation.
+Accounts, recorded transactions, balance checks, and ordinary edits have their own lifecycle. They remain available when a projection is absent, pending, or failed. Only components that need future outcomes depend on simulation. Evidence Analysis runs independently from both bank sync and simulation.
 
 Account names and balances are editable in the account view, not duplicated in settings. A balance edit records a balance check at its exact observation time. The balance check authoritatively resets that account total. Current balance is the latest applicable balance check plus later recorded actual transactions; with no balance check it starts from zero and applies recorded actuals. Unclaimed scheduled guesses do not change it. The product creates no adjustment or correction record from the difference between a balance check and replayed history.
 
@@ -260,7 +260,7 @@ The simulation lifecycle is:
 saved model → what-if simulator → evaluated consequence → compare → promote or discard
 ```
 
-The base projection runs only off saved rows. Draft keystrokes never issue backend queries. Components that need a forecast request the updated result; record-only views do not start one. A what-if must remain visibly distinct from saved state. Promoting writes the what-if changes into saved state; discarding removes the what-if instance.
+The base projection runs only off saved rows. Draft keystrokes never issue backend queries. Components that need a projection request the updated result; record-only views do not start one. A what-if must remain visibly distinct from saved state. Promoting writes the what-if changes into saved state; discarding removes the what-if instance.
 
 A comparison is useful when it answers:
 
@@ -321,7 +321,7 @@ The user should never need to guess whether an outcome belongs to saved state, a
 
 ### Keep capability failures local
 
-Financial records are authoritative inputs, not simulation outputs. Account details and recorded activity load independently from projected activity. Forecast errors and retries belong to the components that request a forecast. A failed evaluation must not prevent unrelated financial maintenance; edits must still preserve valid references between records.
+Financial records are authoritative inputs, not simulation outputs. Account details and recorded activity load independently from projected activity. Projection errors and retries belong to the components that request a projection. A failed evaluation must not prevent unrelated financial maintenance; edits must still preserve valid references between records.
 
 ### Optimize repeated understanding
 

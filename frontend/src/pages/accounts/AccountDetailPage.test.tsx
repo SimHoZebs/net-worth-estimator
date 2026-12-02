@@ -99,15 +99,15 @@ vi.mock("../../components/activity/Transactions.tsx", () => ({
 	Transactions: ({
 		occurrences,
 		onSourceChange,
-		canRequestForecast,
+		canRequestProjection,
 		projected,
 	}: {
 		occurrences: { name: string }[];
 		onSourceChange?: (source: string) => void;
-		canRequestForecast?: boolean;
+		canRequestProjection?: boolean;
 		projected?: { loading: boolean; error: string | null; requested: boolean };
 	}) => {
-		transactionsRenderMock({ canRequestForecast, projected });
+		transactionsRenderMock({ canRequestProjection, projected });
 		return (
 			<section aria-label="Account transactions">
 				<ul>
@@ -115,9 +115,9 @@ vi.mock("../../components/activity/Transactions.tsx", () => ({
 						<li key={occurrence.name}>{occurrence.name}</li>
 					))}
 				</ul>
-				{canRequestForecast && (
+				{canRequestProjection && (
 					<button type="button" onClick={() => onSourceChange?.("projected")}>
-						Request forecast
+						Request projection
 					</button>
 				)}
 				{projected?.loading && <p role="status">Loading projected activity…</p>}
@@ -403,7 +403,7 @@ describe("account detail behavior", () => {
 		expect(screen.getByText("Account settings")).toBeTruthy();
 	});
 
-	it("requests the forecast only after projected activity is asked for", () => {
+	it("requests the projection only after projected activity is asked for", () => {
 		const account: Account = {
 			...baseAccount,
 			balance: 100,
@@ -418,7 +418,7 @@ describe("account detail behavior", () => {
 		expect(transactionsRenderMock.mock.lastCall?.[0]).toMatchObject({
 			projected: { requested: false, loading: false, error: null },
 		});
-		fireEvent.click(screen.getByRole("button", { name: "Request forecast" }));
+		fireEvent.click(screen.getByRole("button", { name: "Request projection" }));
 		expect(projectionMock.mock.lastCall?.[0]).toMatchObject({ enabled: true });
 		expect(transactionsRenderMock.mock.lastCall?.[0]).toMatchObject({
 			projected: { requested: true, loading: false, error: null },

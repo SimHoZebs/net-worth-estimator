@@ -27,7 +27,7 @@ Store interface backed by SQLite
 
 The model aggregate is `types.FinancialModel`. Payroll is modeled as ordinary recurrence rules chained by priority and model-value references: gross pay, pre-tax contributions, employer match, and progressive-bracket tax are separate rules, not a separate income pipeline.
 
-### Finance and forecast lifecycles
+### Finance and projection lifecycles
 
 Financial records are authoritative inputs. A projection consumes those inputs;
 it does not control account maintenance or access to recorded activity.
@@ -35,14 +35,14 @@ it does not control account maintenance or access to recorded activity.
 - Account and transaction reads do not execute future simulation.
 - Current position shares chronological application with the projection baseline.
   Shared application preserves the observed-versus-modeled balance contract without
-  requiring a forecast result.
-- Financial validation and forecast-evaluation validation have separate owners.
+  requiring a projection result.
+- Financial validation and projection-evaluation validation have separate owners.
   Financial edits preserve legitimate references, while an unrelated invalid
-  forecast configuration does not block maintenance.
+  projection configuration does not block maintenance.
 - Simulation preparation retains complete input validation. Projection and
   evaluation errors stay with their requesting components.
 - The frontend's recorded account activity and ordinary transaction lists do
-  not request a forecast. Selecting projected activity requests its own result
+  not request a projection. Selecting projected activity requests its own result
   and exposes its own loading, error, and retry state.
 - Record lists show stored literal amounts. Formula-based planned amounts stay
   `Varies` until a component explicitly requests their calculated outcome;
@@ -124,7 +124,7 @@ Row writes apply one change per request. Each `POST`, `PATCH`, or `DELETE` under
 - Error-severity issues from the write's validation boundary prevent persistence.
   Ordinary finance writes validate financial records and protect existing valid
   evaluation references. Evaluation writes validate the complete model.
-  Preexisting unrelated forecast errors remain diagnostics on the model read.
+  Preexisting unrelated projection errors remain diagnostics on the model read.
 - Warning-only writes are saved.
 - A rejected request changes nothing.
 - The `source` field on checkpoint and transaction inputs is not trusted. The store recomputes ownership.
@@ -429,7 +429,7 @@ Annual-cap usage is observed from realized amounts by transaction ID (transactio
 
 `domain.ValidateFinancialModel` performs complete validation for projections,
 evaluation writes, and model diagnostics. Finance reads and writes use the
-financial-record subset without a forecast-readiness requirement. Finance writes
+financial-record subset without a projection-readiness requirement. Finance writes
 also reject newly introduced evaluation reference errors.
 
 Complete validation checks:

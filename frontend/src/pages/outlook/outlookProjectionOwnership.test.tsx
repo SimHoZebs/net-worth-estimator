@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { evaluationFixture, projectionFixture } from "@/mocks/projection.ts";
 import type { Account, Evaluation, Transaction } from "@/domain/model.ts";
-import type { Projection, RangeResult } from "@/domain/result.ts";
+import type { Projection, FinancialIndependenceRanges } from "@/domain/result.ts";
 import {
 	DEFAULT_PROJECTION_YEARS,
 	type UseRemoteProjectionOptions,
@@ -13,7 +13,7 @@ import { Outlook } from "../Outlook.tsx";
 
 type RemoteResult = {
 	base: Projection | Error | null;
-	range: RangeResult | null;
+	range: FinancialIndependenceRanges | null;
 	status: "disabled" | "pending" | "error" | "success";
 	isPlaceholderData: boolean;
 	loading: boolean;
