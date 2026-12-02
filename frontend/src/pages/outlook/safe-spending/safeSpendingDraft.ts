@@ -1,7 +1,6 @@
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
 
 export const SAFE_SPENDING_NUMERIC_FIELDS = [
-	{ key: "cycleStartDay", label: "Cycle start day", min: 1, max: 31, step: 1 },
 	{
 		key: "cardPayoffDay",
 		label: "Card payoff day of month",
@@ -11,7 +10,7 @@ export const SAFE_SPENDING_NUMERIC_FIELDS = [
 	},
 	{
 		key: "savingsTarget",
-		label: "Monthly savings goal ($)",
+		label: "Savings goal per paycheck ($)",
 		min: 0,
 		step: 0.01,
 	},
@@ -25,7 +24,6 @@ export function safeSpendingNumericInputs(
 	settings: SafeSpendingSettings,
 ): SafeSpendingNumericInputs {
 	return {
-		cycleStartDay: String(settings.cycleStartDay),
 		cardPayoffDay: String(settings.cardPayoffDay),
 		savingsTarget: String(settings.savingsTarget),
 	};
@@ -40,7 +38,6 @@ export function dirtySafeSpendingNumericFields(
 	inputs: SafeSpendingNumericInputs,
 ): Record<SafeSpendingNumericKey, boolean> {
 	return {
-		cycleStartDay: draftNumber(inputs.cycleStartDay) !== baseline.cycleStartDay,
 		cardPayoffDay: draftNumber(inputs.cardPayoffDay) !== baseline.cardPayoffDay,
 		savingsTarget: draftNumber(inputs.savingsTarget) !== baseline.savingsTarget,
 	};
@@ -52,7 +49,6 @@ export function applySafeSpendingNumericInputs(
 ): SafeSpendingSettings {
 	return {
 		...settings,
-		cycleStartDay: Number(inputs.cycleStartDay),
 		cardPayoffDay: Number(inputs.cardPayoffDay),
 		savingsTarget: Number(inputs.savingsTarget),
 	};
@@ -86,7 +82,6 @@ export function sameSafeSpendingSettings(
 	right: SafeSpendingSettings,
 ): boolean {
 	return (
-		left.cycleStartDay === right.cycleStartDay &&
 		left.cardPayoffDay === right.cardPayoffDay &&
 		left.savingsTarget === right.savingsTarget &&
 		sameAccountIds(left.cardAccountIds, right.cardAccountIds) &&

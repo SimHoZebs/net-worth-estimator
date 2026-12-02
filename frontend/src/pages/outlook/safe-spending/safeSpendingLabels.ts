@@ -1,25 +1,22 @@
 export const SAFE_SPENDING_LABELS = {
 	title: "Safe spending",
-	transactionsThisCycle: "Transactions this cycle",
+	transactionsThisPeriod: "Transactions this period",
 	cashAccounts: "Cash accounts",
-	cycleBudget: "Cycle budget",
-	withCashCushion: "With cash cushion",
-	withoutCashCushion: "Without cash cushion",
-	afterSavingsGoal: "After savings goal",
-	savingsGoalSetAside: "Monthly savings goal (set aside)",
-	cashCushion: "Cash cushion",
+	spareCash: "Spare cash",
+	todaysPaycheck: "Today's paycheck",
+	leftForCardSpending: "Left for card spending",
+	savingsGoalPerPaycheck: "Savings goal per paycheck",
+	savingsGoal: "Savings goal",
+	left: "Left",
 	bills: "Bills",
 	paid: "Paid",
 	stillToPay: "Still to pay",
-	nextCycleSpending: "Next cycle spending",
-	cashCarriedForward: "Cash carried forward",
 	shortBy: "Short by",
-	cycleFundingPaycheck: "cycle funding paycheck",
 	cardPayoffDay: "card payoff day",
 	unavailable: "Unavailable",
 } as const;
 
-export function transactionCycleLabel(count?: number): string {
-	if (count == null) return SAFE_SPENDING_LABELS.transactionsThisCycle;
-	return `${count} ${count === 1 ? "transaction" : "transactions"} this cycle`;
+export function transactionPeriodLabel(count?: number): string {
+	if (count == null) return SAFE_SPENDING_LABELS.transactionsThisPeriod;
+	return `${count} ${count === 1 ? "transaction" : "transactions"} this period`;
 }

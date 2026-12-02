@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TransferLink } from "@/api/generated/model/transferLink.ts";
+import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { transaction } from "@/mocks/safeSpendingTestBuilders.ts";
@@ -28,8 +29,32 @@ function link(legA: string, legB: string): TransferLink {
 	};
 }
 
+function openPaycheck(
+	statements: { cardAccountId: string; start: string }[],
+): SafeSpendingPaycheck {
+	return {
+		date: "2026-11-30",
+		periodEnd: "2026-12-29",
+		amount: 1000,
+		received: false,
+		statements: statements.map(({ cardAccountId, start }) => ({
+			cardAccountId,
+			start,
+			close: "2026-11-19",
+			payoffDate: "2026-11-30",
+			amount: 10,
+			kind: "open" as const,
+		})),
+		billsTotal: 0,
+		billIds: [],
+		savingsGoal: 0,
+		left: 990,
+	};
+}
+
 function activity(
 	transactions: Transaction[],
+	summaryPatch: Record<string, unknown> = {},
 	overrides: Partial<Parameters<typeof buildSafeSpendingActivity>[0]> = {},
 ) {
 	return buildSafeSpendingActivity({
@@ -38,11 +63,12 @@ function activity(
 		trackedIds: [card.id],
 		spendingIds: [checking.id],
 		summary: summaryFixture({
-			cycleStart: "2026-11-01",
-			cycleEnd: "2026-11-30",
-			paymentPeriodStart: "2026-10-01",
-			payoffDate: "2026-12-31",
+			periodStart: "2026-10-30",
 			cashAsOf: "2026-11-30",
+			paychecks: [
+				openPaycheck([{ cardAccountId: card.id, start: "2026-11-01" }]),
+			],
+			...summaryPatch,
 		}),
 		...overrides,
 	});
@@ -52,15 +78,15 @@ const ids = (rows: { transactionId: string }[]) =>
 	rows.map((row) => row.transactionId);
 
 describe("safe spending recorded activity", () => {
-	it("uses selected cards and cash accounts with inclusive window and as-of bounds", () => {
+	it("windows card spending on the open statement and cash on the period start", () => {
 		const result = activity([
-			transaction("before", { startDate: "2026-10-31" }),
-			transaction("start", { startDate: "2026-11-01" }),
-			transaction("end", { startDate: "2026-11-30" }),
-			transaction("after", { startDate: "2026-12-01" }),
+			transaction("before-open", { startDate: "2026-10-31" }),
+			transaction("open-start", { startDate: "2026-11-01" }),
+			transaction("open-end", { startDate: "2026-11-30" }),
+			transaction("after-cut", { startDate: "2026-12-01" }),
 			transaction("cash", {
 				fromId: checking.id,
-				startDate: "2026-11-15",
+				startDate: "2026-10-30",
 			}),
 			transaction("unselected-cash", {
 				fromId: savings.id,
@@ -71,7 +97,7 @@ describe("safe spending recorded activity", () => {
 				startDate: "2026-11-15",
 			}),
 		]);
-		expect(ids(result.spending)).toEqual(["end", "cash", "start"]);
+		expect(ids(result.spending)).toEqual(["open-end", "open-start", "cash"]);
 		expect(result.count).toBe(3);
 		expect(result.summary.total).toBe(30);
 
@@ -80,13 +106,7 @@ describe("safe spending recorded activity", () => {
 				transaction("at-cut", { startDate: "2026-11-15" }),
 				transaction("after-cut", { startDate: "2026-11-16" }),
 			],
-			{
-				summary: summaryFixture({
-					cycleStart: "2026-11-01",
-					cycleEnd: "2026-11-30",
-					cashAsOf: "2026-11-15",
-				}),
-			},
+			{ cashAsOf: "2026-11-15" },
 		);
 		expect(ids(earlierCut.spending)).toEqual(["at-cut"]);
 	});
@@ -118,13 +138,7 @@ describe("safe spending recorded activity", () => {
 				}),
 				transaction("untimed", { startDate: "2026-11-15" }),
 			],
-			{
-				summary: summaryFixture({
-					cycleStart: "2026-11-01",
-					cycleEnd: "2026-11-30",
-					cashAsOf: "2026-11-15",
-				}),
-			},
+			{ cashAsOf: "2026-11-15" },
 		);
 		expect(ids(result.spending)).toEqual([
 			"posted-late",
@@ -133,55 +147,59 @@ describe("safe spending recorded activity", () => {
 		]);
 	});
 
-	it("uses the transactionTime UTC day for the active-cycle start", () => {
+	it("uses the transactionTime UTC day for the open-statement start", () => {
 		const result = activity([
-			transaction("instant-before-cycle", {
+			transaction("instant-before-open", {
 				startDate: "2026-11-01",
 				transactionTime: Date.parse("2026-10-31T23:59:00Z") / 1000,
 			}),
-			transaction("instant-at-cycle", {
+			transaction("instant-at-open", {
 				startDate: "2026-11-01",
 				transactionTime: Date.parse("2026-11-01T00:00:00Z") / 1000,
 			}),
 		]);
-		expect(ids(result.spending)).toEqual(["instant-at-cycle"]);
+		expect(ids(result.spending)).toEqual(["instant-at-open"]);
 	});
 
-	it("uses the active cycle instead of the payment window and caps at cashAsOf", () => {
-		const summary = summaryFixture({
-			cycleStart: "2026-11-01",
-			cycleEnd: "2026-11-19",
-			paymentPeriodStart: "2026-10-31",
-			payoffDate: "2026-11-30",
-			cashAsOf: "2026-11-30",
-		});
+	it("starts cash payments at the period start even before the open statement", () => {
 		const result = activity(
 			[
-				transaction("before-cycle", { startDate: "2026-10-31" }),
-				transaction("cycle-start-payment", {
+				transaction("before-open-purchase", { startDate: "2026-10-31" }),
+				transaction("open-start-purchase", { startDate: "2026-11-01" }),
+				transaction("open-end-purchase", { startDate: "2026-11-19" }),
+				transaction("period-start-payment", {
 					fromId: checking.id,
 					toId: card.id,
-					startDate: "2026-11-01",
-				}),
-				transaction("cycle-end", { startDate: "2026-11-19" }),
-				transaction("next-cycle-in-payment-window", {
-					startDate: "2026-11-20",
+					startDate: "2026-10-30",
 				}),
 			],
-			{ summary },
+			{ cashAsOf: "2026-11-30" },
 		);
-		expect(ids(result.spending)).toEqual(["cycle-end"]);
-		expect(ids(result.cashPayments)).toEqual(["cycle-start-payment"]);
-		expect(result.count).toBe(2);
+		expect(ids(result.spending)).toEqual([
+			"open-end-purchase",
+			"open-start-purchase",
+		]);
+		expect(ids(result.cashPayments)).toEqual(["period-start-payment"]);
+		expect(result.count).toBe(3);
+	});
 
-		const earlierCut = activity(
+	it("falls back to the period start when the card has no open statement", () => {
+		const result = activity(
 			[
-				transaction("at-cut", { startDate: "2026-11-15" }),
-				transaction("after-cut", { startDate: "2026-11-16" }),
+				transaction("fallback-in", {
+					fromId: otherCard.id,
+					startDate: "2026-10-30",
+				}),
+				transaction("fallback-out", {
+					fromId: otherCard.id,
+					startDate: "2026-10-29",
+				}),
 			],
-			{ summary: { ...summary, cashAsOf: "2026-11-15" } },
+			{},
+			{ trackedIds: [card.id, otherCard.id] },
 		);
-		expect(ids(earlierCut.spending)).toEqual(["at-cut"]);
+		expect(ids(result.spending)).toContain("fallback-in");
+		expect(ids(result.spending)).not.toContain("fallback-out");
 	});
 
 	it("includes pending rows and omits void, disabled, excluded, and scheduled rows", () => {
@@ -260,6 +278,7 @@ describe("safe spending recorded activity", () => {
 					amount: 25,
 				}),
 			],
+			{},
 			{ transferLinks: [link("linked-payment", "linked-card-leg")] },
 		);
 		expect(ids(result.spending)).toEqual(["Payment to card"]);
@@ -284,6 +303,7 @@ describe("safe spending recorded activity", () => {
 					amount: 90,
 				}),
 			],
+			{},
 			{
 				trackedIds: [checking.id, checking.id],
 				spendingIds: [checking.id, checking.id],
@@ -352,7 +372,7 @@ describe("safe spending recorded activity", () => {
 			"morning",
 			"untimed",
 		]);
-		expect(ids(activity(rows, { order: "oldest" }).spending)).toEqual([
+		expect(ids(activity(rows, {}, { order: "oldest" }).spending)).toEqual([
 			"untimed",
 			"morning",
 			"noon",

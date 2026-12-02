@@ -17,11 +17,10 @@ describe("safe spending draft comparisons", () => {
 		expect(
 			dirtySafeSpendingNumericFields(settings, {
 				...inputs,
-				cycleStartDay: "20.0",
+				cardPayoffDay: "30.0",
 				savingsTarget: "0.00",
 			}),
 		).toEqual({
-			cycleStartDay: false,
 			cardPayoffDay: false,
 			savingsTarget: false,
 		});
@@ -36,12 +35,10 @@ describe("safe spending draft comparisons", () => {
 	it("applies all validated numeric inputs to one settings snapshot", () => {
 		expect(
 			applySafeSpendingNumericInputs(settings, {
-				cycleStartDay: "21",
 				cardPayoffDay: "29",
 				savingsTarget: "500.25",
 			}),
 		).toMatchObject({
-			cycleStartDay: 21,
 			cardPayoffDay: 29,
 			savingsTarget: 500.25,
 		});

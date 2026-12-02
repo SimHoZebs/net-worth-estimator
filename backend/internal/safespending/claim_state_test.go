@@ -11,6 +11,9 @@ func TestClaimStateIndexPostedBeatsPendingRegardlessOfOrder(t *testing.T) {
 	for _, postedFirst := range []bool{false, true} {
 		t.Run(map[bool]string{false: "pending first", true: "posted first"}[postedFirst], func(t *testing.T) {
 			model, settings := paydayFixture(t)
+			// Start the income in October so the 11-14 settlement lands
+			// inside the first ledger period.
+			model.Schedules[1].StartDate = "2026-10-30"
 			claim := types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 			pending := payment("pending-rent", 250, "2026-11-14T18:00:00Z")
 			pending.Pending, pending.PostedTime, pending.Enabled = true, 0, false
@@ -34,6 +37,9 @@ func TestClaimStateIndexPostedBeatsPendingRegardlessOfOrder(t *testing.T) {
 func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 	t.Run("obligations use posted winner", func(t *testing.T) {
 		model, settings := paydayFixture(t)
+		// Start the income in October so the 11-14 settlement lands
+		// inside the first ledger period.
+		model.Schedules[1].StartDate = "2026-10-30"
 		claim := types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 		pending := payment("pending-rent", 250, "2026-11-14T18:00:00Z")
 		pending.Pending, pending.PostedTime, pending.Enabled = true, 0, false
@@ -61,12 +67,13 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 		model.Transactions = []types.Transaction{pending, posted}
 
 		st := cashEvidence(model, settings, mustDayClose(t, "2026-11-30"))
-		forecasts, known := forecastPaydays(st, "2026-11-30", "2026-12-30")
-		if !known || len(forecasts) == 0 {
-			t.Fatalf("payday forecast unavailable: %+v known=%v", forecasts, known)
+		all, _ := forecastLedgerPaydays(st, "2026-11-30", "2027-11-30")
+		forecasts := forecastTimelinePaydays(all, "2026-11-30", "2026-12-30")
+		if len(forecasts) == 0 {
+			t.Fatalf("payday forecast unavailable: %+v", forecasts)
 		}
-		if slices.ContainsFunc(forecasts, func(row paydayForecast) bool { return row.date == "2026-11-30" }) {
-			t.Fatalf("posted payday remained forecast: %+v", forecasts)
+		if slices.ContainsFunc(all, func(row paydayForecast) bool { return row.date == "2026-11-30" && !row.claimed }) {
+			t.Fatalf("posted payday remained forecast: %+v", all)
 		}
 		if forecasts[0].date != "2026-12-30" {
 			t.Fatalf("next payday = %q, want 2026-12-30", forecasts[0].date)

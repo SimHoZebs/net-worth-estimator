@@ -28,7 +28,7 @@ import type { SafeSpendingDetailTab } from "./safeSpendingDetailModel.ts";
 import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
 import {
 	SAFE_SPENDING_LABELS as labels,
-	transactionCycleLabel,
+	transactionPeriodLabel,
 } from "./safeSpendingLabels.ts";
 import { useSafeSpendingSummary } from "@/state/useSafeSpendingSummary.ts";
 import { SafeSpendingBudget } from "./SafeSpendingBudget.tsx";
@@ -68,7 +68,6 @@ export function SafeSpendingPreview({
 	const settingsState = useSafeSpendingSettings();
 	const summary = useSafeSpendingSummary();
 	const transferLinks = useTransferLinks();
-	const settings = settingsState.saved;
 	const [transactionOrder, setTransactionOrder] = useState<TransactionOrder>(
 		DEFAULT_TRANSACTION_ORDER,
 	);
@@ -146,14 +145,14 @@ export function SafeSpendingPreview({
 						<>
 							<SafeSpendingBudget
 								summary={summary.data}
-								savingsTarget={settings.savingsTarget}
+								accounts={accountList}
 							/>
 							<Button
 								variant="link"
 								className="justify-start gap-1 p-0 text-sm"
 								onClick={() => onDetail("transactions")}
 							>
-								{transactionCycleLabel(activity?.count)}
+								{transactionPeriodLabel(activity?.count)}
 								<ChevronRight size={14} aria-hidden="true" />
 							</Button>
 						</>

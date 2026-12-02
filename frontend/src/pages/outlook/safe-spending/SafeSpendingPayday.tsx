@@ -1,7 +1,7 @@
 import type { SafeSpendingBill } from "@/api/generated/model/safeSpendingBill.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
-import { exactMoney } from "@/domain/format.ts";
+import { exactMoney, shiftDate } from "@/domain/format.ts";
 import {
 	budgetDate,
 	BudgetMetric,
@@ -26,19 +26,27 @@ export function SafeSpendingPayday({
 }: {
 	summary: SafeSpendingSummary;
 }) {
-	const { payoffDate, paymentPeriodStart, paidByPayday, unpaidByPayday } =
+	const { periodStart, nextPaycheck, paidThisPeriod, stillToPayThisPeriod } =
 		summary;
-	const payoffLabel = budgetDate(payoffDate);
-	const periodStart = budgetDate(paymentPeriodStart);
+	const startLabel = budgetDate(periodStart);
+	const nextLabel = budgetDate(nextPaycheck);
+	// Each paycheck period runs through the day before the next paycheck.
+	const periodEnd = nextPaycheck
+		? shiftDate({ date: nextPaycheck, days: -1 })
+		: null;
+	const endLabel = periodEnd ? budgetDate(periodEnd) : null;
 	const progress =
-		paidByPayday != null &&
-		unpaidByPayday != null &&
-		firstBudgetShare(paidByPayday, unpaidByPayday) !== null
-			? { paid: paidByPayday, unpaid: unpaidByPayday }
+		paidThisPeriod != null &&
+		stillToPayThisPeriod != null &&
+		firstBudgetShare(paidThisPeriod, stillToPayThisPeriod) !== null
+			? { paid: paidThisPeriod, unpaid: stillToPayThisPeriod }
 			: null;
 	const bills = (summary.bills ?? [])
 		.filter((bill) => {
-			if (payoffDate && bill.date > payoffDate) return false;
+			// The server only serves a pre-period row when a posted or pending
+			// claim links it, and that row counts in the period totals, so
+			// only the period end bounds the details.
+			if (periodEnd && bill.date > periodEnd) return false;
 			return bill.status !== "paid";
 		})
 		.map((bill) => ({
@@ -50,6 +58,10 @@ export function SafeSpendingPayday({
 						? "Payment unverified"
 						: "Still to pay · Estimated",
 		}));
+	const detailsLabel =
+		startLabel && endLabel
+			? `${labels.bills} ${startLabel} – ${endLabel}`
+			: labels.bills;
 
 	return (
 		<section
@@ -58,18 +70,20 @@ export function SafeSpendingPayday({
 		>
 			<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
 				<h3 className="m-0 text-sm font-semibold">
-					{labels.bills}
-					{payoffLabel && (
+					{nextLabel ? (
 						<>
-							{" "}
-							by <time dateTime={payoffDate}>{payoffLabel}</time>
+							{labels.bills} before the{" "}
+							<time dateTime={nextPaycheck ?? undefined}>{nextLabel}</time>{" "}
+							paycheck
 						</>
+					) : (
+						labels.bills
 					)}
 				</h3>
-				{periodStart && payoffLabel && (
+				{startLabel && endLabel && periodEnd && (
 					<p className="m-0 text-xs text-muted-foreground">
-						<time dateTime={paymentPeriodStart}>{periodStart}</time> –{" "}
-						<time dateTime={payoffDate}>{payoffLabel}</time>
+						<time dateTime={periodStart}>{startLabel}</time> –{" "}
+						<time dateTime={periodEnd}>{endLabel}</time>
 					</p>
 				)}
 			</div>
@@ -85,14 +99,14 @@ export function SafeSpendingPayday({
 							amount: progress.paid,
 							tone: "sage",
 							pattern: "solid",
-							testId: "paid-by-payday",
+							testId: "paid-this-period",
 						},
 						{
 							label: labels.stillToPay,
 							amount: progress.unpaid,
 							tone: "tan",
 							pattern: "dots",
-							testId: "unpaid-by-payday",
+							testId: "still-to-pay-this-period",
 						},
 					]}
 				/>
@@ -100,14 +114,14 @@ export function SafeSpendingPayday({
 				<dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
 					<BudgetMetric
 						label={labels.paid}
-						value={paidByPayday}
-						testId="paid-by-payday"
+						value={paidThisPeriod}
+						testId="paid-this-period"
 						stacked
 					/>
 					<BudgetMetric
 						label={labels.stillToPay}
-						value={unpaidByPayday}
-						testId="unpaid-by-payday"
+						value={stillToPayThisPeriod}
+						testId="still-to-pay-this-period"
 						stacked
 					/>
 				</dl>
@@ -117,10 +131,7 @@ export function SafeSpendingPayday({
 					Payment details
 				</summary>
 				{bills.length ? (
-					<ObligationRows
-						label={`${labels.bills} through ${labels.cardPayoffDay}`}
-						rows={bills}
-					/>
+					<ObligationRows label={detailsLabel} rows={bills} />
 				) : (
 					<p className="m-0 text-xs text-muted-foreground">No bill details</p>
 				)}

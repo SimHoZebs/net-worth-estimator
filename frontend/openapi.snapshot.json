@@ -5177,13 +5177,6 @@
 						},
 						"type": ["array", "null"]
 					},
-					"cycleStartDay": {
-						"default": 20,
-						"format": "int64",
-						"maximum": 31,
-						"minimum": 1,
-						"type": "integer"
-					},
 					"incomeScheduleIds": {
 						"items": {
 							"type": "string"
@@ -5205,6 +5198,38 @@
 				],
 				"type": "object"
 			},
+			"SafeSpendingCash": {
+				"additionalProperties": false,
+				"properties": {
+					"available": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"dueBeforeNextPaycheck": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"nextPaycheck": {
+						"type": ["string", "null"]
+					},
+					"paycheckToday": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"spare": {
+						"format": "double",
+						"type": ["number", "null"]
+					}
+				},
+				"required": [
+					"available",
+					"paycheckToday",
+					"nextPaycheck",
+					"dueBeforeNextPaycheck",
+					"spare"
+				],
+				"type": "object"
+			},
 			"SafeSpendingOutputBody": {
 				"additionalProperties": false,
 				"properties": {
@@ -5222,6 +5247,97 @@
 					}
 				},
 				"required": ["settings"],
+				"type": "object"
+			},
+			"SafeSpendingPaycheck": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"billIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"billsTotal": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"date": {
+						"type": "string"
+					},
+					"left": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"periodEnd": {
+						"description": "Inclusive UTC end date of the paycheck period, the day before the next paycheck",
+						"type": "string"
+					},
+					"received": {
+						"description": "Whether the paycheck date is on or before the cash cut",
+						"type": "boolean"
+					},
+					"savingsGoal": {
+						"format": "double",
+						"type": "number"
+					},
+					"statements": {
+						"items": {
+							"$ref": "#/components/schemas/SafeSpendingPaycheckStatement"
+						},
+						"type": ["array", "null"]
+					}
+				},
+				"required": [
+					"date",
+					"periodEnd",
+					"amount",
+					"received",
+					"statements",
+					"billsTotal",
+					"billIds",
+					"savingsGoal",
+					"left"
+				],
+				"type": "object"
+			},
+			"SafeSpendingPaycheckStatement": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"cardAccountId": {
+						"type": "string"
+					},
+					"close": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": ["closed", "open", "scheduled"],
+						"type": "string"
+					},
+					"payoffDate": {
+						"type": "string"
+					},
+					"start": {
+						"description": "Day after the previous statement close",
+						"type": "string"
+					}
+				},
+				"required": [
+					"cardAccountId",
+					"start",
+					"close",
+					"payoffDate",
+					"amount",
+					"kind"
+				],
 				"type": "object"
 			},
 			"SafeSpendingSettings": {
@@ -5251,13 +5367,6 @@
 							"type": "string"
 						},
 						"type": ["array", "null"]
-					},
-					"cycleStartDay": {
-						"default": 20,
-						"format": "int64",
-						"maximum": 31,
-						"minimum": 1,
-						"type": "integer"
 					},
 					"incomeScheduleIds": {
 						"items": {
@@ -5298,36 +5407,12 @@
 						},
 						"type": ["array", "null"]
 					},
+					"cash": {
+						"$ref": "#/components/schemas/SafeSpendingCash"
+					},
 					"cashAsOf": {
 						"description": "UTC calendar date of the cash evidence cut",
 						"type": "string"
-					},
-					"cashAvailable": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"cashCushion": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"cycleEnd": {
-						"description": "Inclusive UTC end date of the active spending cycle, the day before the next reset; recorded transaction activity is also capped at cashAsOf",
-						"type": "string"
-					},
-					"cycleFundingPayday": {
-						"description": "Paycheck funding the active spending cycle",
-						"type": ["string", "null"]
-					},
-					"cycleReset": {
-						"type": "string"
-					},
-					"cycleStart": {
-						"description": "Inclusive UTC start date of the active spending cycle, beginning on the configured reset day",
-						"type": "string"
-					},
-					"daysUntilReset": {
-						"format": "int64",
-						"type": "integer"
 					},
 					"effectiveBillScheduleIds": {
 						"description": "Bill schedule ids the server used",
@@ -5355,34 +5440,23 @@
 						"format": "double",
 						"type": ["number", "null"]
 					},
-					"fundingRoom": {
+					"nextPaycheck": {
+						"description": "Date of the next paycheck after the cash cut, bounding the first ledger period",
+						"type": ["string", "null"]
+					},
+					"paidThisPeriod": {
+						"description": "Non-card cash bills already paid in the first ledger period",
 						"format": "double",
 						"type": ["number", "null"]
 					},
-					"incomeFunded": {
-						"format": "double",
-						"type": ["number", "null"]
+					"paychecks": {
+						"items": {
+							"$ref": "#/components/schemas/SafeSpendingPaycheck"
+						},
+						"type": ["array", "null"]
 					},
-					"nextCycleDiscretionary": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"nextCycleEnd": {
-						"type": "string"
-					},
-					"nextCycleIncome": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"paidByPayday": {
-						"description": "Non-card cash bills paid through the payoff date",
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"paymentPeriodStart": {
-						"type": "string"
-					},
-					"payoffDate": {
+					"periodStart": {
+						"description": "Inclusive UTC start date of the window for bills, Paid, Still to pay and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming",
 						"type": "string"
 					},
 					"reasons": {
@@ -5394,12 +5468,8 @@
 					"revision": {
 						"type": "string"
 					},
-					"savingsAllowance": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
-					"unpaidByPayday": {
-						"description": "Non-card cash bills still unpaid through the payoff date; does not depend on statement estimate availability",
+					"stillToPayThisPeriod": {
+						"description": "Non-card cash bills still unpaid in the first ledger period; does not depend on statement estimate availability",
 						"format": "double",
 						"type": ["number", "null"]
 					}
@@ -5408,25 +5478,14 @@
 					"revision",
 					"cashAsOf",
 					"reasons",
-					"cashAvailable",
+					"cash",
+					"paychecks",
 					"bills",
-					"cycleFundingPayday",
-					"payoffDate",
-					"cycleReset",
-					"cycleStart",
-					"cycleEnd",
-					"daysUntilReset",
-					"nextCycleEnd",
-					"incomeFunded",
-					"savingsAllowance",
-					"cashCushion",
+					"periodStart",
+					"nextPaycheck",
+					"paidThisPeriod",
+					"stillToPayThisPeriod",
 					"forecastCashRoom",
-					"fundingRoom",
-					"nextCycleIncome",
-					"nextCycleDiscretionary",
-					"paymentPeriodStart",
-					"paidByPayday",
-					"unpaidByPayday",
 					"effectiveCashAccountIds",
 					"effectiveCardAccountIds",
 					"effectiveBillScheduleIds"
@@ -11066,7 +11125,7 @@
 						"description": "Error"
 					}
 				},
-				"summary": "Read Safe Spending, upcoming payments, and next-cycle capacity"
+				"summary": "Read Safe Spending, the paycheck ledger with left per paycheck and spare cash"
 			}
 		},
 		"/v1/schedules": {

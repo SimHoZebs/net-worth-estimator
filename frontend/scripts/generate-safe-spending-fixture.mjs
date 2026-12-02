@@ -20,8 +20,17 @@ function literal(value) {
 	if (value === null || value === undefined) return "null";
 	if (typeof value === "string") return JSON.stringify(value);
 	if (typeof value === "number") return String(value);
+	if (typeof value === "boolean") return value ? "true" : "false";
 	if (Array.isArray(value)) return value.length ? JSON.stringify(value) : "[]";
 	throw new Error(`unsupported fixture value: ${JSON.stringify(value)}`);
+}
+
+function indent(text, depth) {
+	const pad = "\t".repeat(depth);
+	return text
+		.split("\n")
+		.map((line) => (line ? pad + line : line))
+		.join("\n");
 }
 
 function billLiteral(bill) {
@@ -36,13 +45,51 @@ function billLiteral(bill) {
 		"amount",
 		"status",
 	];
-	const lines = fields.map((field) => `\t\t${field}: ${literal(bill[field])},`);
-	return `{\n${lines.join("\n")}\n\t}`;
+	const lines = fields.map((field) => `${field}: ${literal(bill[field])},`);
+	return `{\n${indent(lines.join("\n"), 1)}\n}`;
+}
+
+function statementLiteral(statement) {
+	const fields = [
+		"cardAccountId",
+		"start",
+		"close",
+		"payoffDate",
+		"amount",
+		"kind",
+	];
+	const lines = fields.map(
+		(field) => `${field}: ${literal(statement[field])},`,
+	);
+	return `{\n${indent(lines.join("\n"), 1)}\n}`;
+}
+
+function paycheckLiteral(paycheck) {
+	const statements = (paycheck.statements ?? [])
+		.map(statementLiteral)
+		.join(",\n");
+	return `{
+\tdate: ${literal(paycheck.date)},
+\tperiodEnd: ${literal(paycheck.periodEnd)},
+\tamount: ${literal(paycheck.amount)},
+\treceived: ${literal(paycheck.received)},
+\tstatements: [
+${indent(statements, 2)}
+\t],
+\tbillsTotal: ${literal(paycheck.billsTotal)},
+\tbillIds: ${JSON.stringify(paycheck.billIds ?? [])},
+\tsavingsGoal: ${literal(paycheck.savingsGoal)},
+\tleft: ${literal(paycheck.left)},
+}`;
 }
 
 export function renderSafeSpendingSummaryMock(cut) {
 	const summary = cut.summary;
+	const cash = summary.cash ?? {};
 	const bills = (summary.bills ?? []).map(billLiteral).join(",\n\t");
+	const paychecks = (summary.paychecks ?? [])
+		.map(paycheckLiteral)
+		.join(",\n\t");
 	return `import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 
 // Generated from ${GOLDEN_PATH} cut "${cut.name}" (${cut.date}) by
@@ -55,27 +102,24 @@ export function summaryFixture(
 		revision: "synthetic",
 		cashAsOf: ${literal(summary.cashAsOf)},
 		reasons: ${JSON.stringify(summary.reasons ?? [])},
-		cashAvailable: ${literal(summary.cashAvailable)},
+		cash: {
+			available: ${literal(cash.available)},
+			paycheckToday: ${literal(cash.paycheckToday)},
+			nextPaycheck: ${literal(cash.nextPaycheck)},
+			dueBeforeNextPaycheck: ${literal(cash.dueBeforeNextPaycheck)},
+			spare: ${literal(cash.spare)},
+		},
+		paychecks: [
+	${paychecks},
+		],
 		bills: [
 	${bills},
 		],
-		cycleFundingPayday: ${literal(summary.cycleFundingPayday)},
-		payoffDate: ${literal(summary.payoffDate)},
-		cycleStart: ${literal(summary.cycleStart)},
-		cycleEnd: ${literal(summary.cycleEnd)},
-		cycleReset: ${literal(summary.cycleReset)},
-		daysUntilReset: ${summary.daysUntilReset},
-		nextCycleEnd: ${literal(summary.nextCycleEnd)},
-		incomeFunded: ${literal(summary.incomeFunded)},
-		savingsAllowance: ${literal(summary.savingsAllowance)},
-		fundingRoom: ${literal(summary.fundingRoom)},
+		periodStart: ${literal(summary.periodStart)},
+		nextPaycheck: ${literal(summary.nextPaycheck)},
+		paidThisPeriod: ${literal(summary.paidThisPeriod)},
+		stillToPayThisPeriod: ${literal(summary.stillToPayThisPeriod)},
 		forecastCashRoom: ${literal(summary.forecastCashRoom)},
-		nextCycleIncome: ${literal(summary.nextCycleIncome)},
-		nextCycleDiscretionary: ${literal(summary.nextCycleDiscretionary)},
-		paymentPeriodStart: ${literal(summary.paymentPeriodStart)},
-		paidByPayday: ${literal(summary.paidByPayday)},
-		unpaidByPayday: ${literal(summary.unpaidByPayday)},
-		cashCushion: ${literal(summary.cashCushion)},
 		effectiveCashAccountIds: ${JSON.stringify(summary.effectiveCashAccountIds ?? [])},
 		effectiveCardAccountIds: ${JSON.stringify(summary.effectiveCardAccountIds ?? [])},
 		effectiveBillScheduleIds: ${JSON.stringify(summary.effectiveBillScheduleIds ?? [])},

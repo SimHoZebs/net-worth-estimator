@@ -1,4 +1,4 @@
-import { dateLabel } from "../../../domain/format.ts";
+import { dateLabel, isIsoDate } from "../../../domain/format.ts";
 
 export const SAFE_SPENDING_DETAIL_TABS = [
 	{ id: "transactions", label: "Transactions" },
@@ -15,14 +15,17 @@ export function isSafeSpendingTransactionsTab(
 	return tab === "transactions";
 }
 
-/** The server owns both inclusive ends of the active spending cycle. */
-export function activeCycleCaption({
+/** The server owns both ends of the first ledger period. Without a published
+ * paycheck there is no period to caption, so the caption stays undefined
+ * instead of formatting an empty date. */
+export function activePeriodCaption({
 	start,
 	end,
 }: {
 	start: string;
 	end: string;
-}): string {
+}): string | undefined {
+	if (!isIsoDate(start) || !isIsoDate(end)) return undefined;
 	return `${dateLabel(start, true)} – ${dateLabel(end, true)}`;
 }
 

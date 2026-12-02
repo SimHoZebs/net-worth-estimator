@@ -4,108 +4,155 @@ Safe Spending answers one question per total. The names below are the
 registered vocabulary in [TERMS](TERMS.md#i-safe-spending); copy uses them
 verbatim.
 
-- The **budget with cash cushion** is the cycle budget funded by the **cycle
-  funding paycheck** plus the **cash cushion**. The **income-funded budget**
-  is the same cycle funded by that paycheck alone. The cushion rule is fixed:
-  the budget with cash cushion equals the income-funded budget plus the cash
-  cushion, floored so the budget never drops below the income-funded amount.
+- The **paycheck ledger** is the ordered list of paycheck periods from the
+  latest received paycheck, or the first upcoming one when none has been
+  received, through the income horizon. Each **paycheck
+  period** runs from its paycheck through the day before the next paycheck.
+- **Left for card spending** is the paycheck minus the card statements it
+  pays, the direct bills in its period and the savings goal. This is how much
+  more the cards feeding this paycheck can take. It is signed: a negative
+  left means those statements already overspend the paycheck.
+- **Spare cash** is cash now minus the direct bills and card payoffs dated
+  before the next paycheck. It is separate from left and is never added to
+  it.
 - **Short by** is the dated cash guard: the lowest projected cash before a
   scheduled payment. The dated cash timeline surfaces only as Short by; it is
-  the only place a shortage appears, never the budgets.
-- **Next cycle spending** is what the following paycheck supports: its own
-  income plus **Cash carried forward**, the budget with cash cushion carried
-  into the next cycle if nothing is spent this cycle.
-- **Paid** and **still to pay** split the non-card **bills** through the
-  **card payoff day**.
+  the only place a shortage appears, never the paycheck amounts.
+- **Paid** and **still to pay** split the non-card **bills** in the first
+  ledger period.
 
-The card reads the saved plan through three ledgers that share one cash
-ledger (`backend/internal/safespending/cash_ledger.go`). Each entry carries
-the views that see it, so the forecast, the active cycle, the prior offset,
-and the following cycle derive their figures by filtering tags instead of
-replaying evidence twice. The cycle amounts include future income and are not
-all cash today: only the cash cushion joins observed cash to the budget.
+The card reads the saved plan through one ledger per paycheck period. Each
+paycheck carries its statements, direct bills, goal and left, so the
+timeline, the cash check and every period derive their figures from the same
+evidence without replaying it twice. The period amounts include future income
+and are not all cash today: only the cash check reads observed cash.
 
 ## Paycheck funding
 
-The active cycle runs from its reset day through the day before the next
-reset; its card spending closes in that window and is paid at the following
-card payoff day. The cycle funding paycheck is the actual scheduled paycheck
-on or after the cycle's payoff. Bills dated inside the cycle are funded by
-that same paycheck (`computeCycleBudget` in
-`backend/internal/safespending/cycle.go`). The following cycle is funded by
-its own later paycheck (`computeFollowingBudget` in
-`backend/internal/safespending/forecast.go`).
+A **paycheck** is a scheduled occurrence of a selected income schedule, using
+the recorded amount once it is claimed. The ledger starts with the latest
+paycheck on or before the cash cut, marked received, and runs through the
+12-month income horizon. When no received paycheck exists in evidence it
+starts at the first upcoming one instead; the bills window still starts at
+the cash cut then, so a bill due before that paycheck stays in the bills,
+the Paid / Still to pay split, the cash check and the timeline.
 
-Corollary: the monthly savings goal is applied once to the after-goal amount
-(`SavingsAllowance` in `cycle.go`). It moves money between the displayed
-amounts without changing observed cash or any other total. The funding bar
-reads the `cashCushion` field directly, so With cash cushion always equals
-the income-funded boundary plus the cushion.
+Each card statement is paid by the latest paycheck on or before its payoff
+date, which is the configured **card payoff day** after its close. A closed
+statement carries its billed balance. The open statement carries recorded
+spending so far. A later statement starts at the scheduled card charges dated
+inside it: occurrences of enabled schedules whose source account is a tracked
+card, dated after the cash cut and inside that statement window, resolved
+through the existing amount context. The open statement's own scheduled
+charges dated after the cash cut count the same way. An unresolvable amount
+leaves the dependent left unknown instead of inventing a zero.
+
+Direct bills are the occurrences of the selected cash bill schedules dated
+inside each period, with the paid, pending and unpaid status they have
+today. Only the received period's own occurrences count, plus linked
+evidence: a posted settlement inside the window bars its occurrence, and an
+exact posted or pending claim keeps its row. A scheduled
+repayment owned by exactly one tracked card is already represented by the
+card section, so it never counts as a direct bill.
+
+Corollary: the monthly savings goal applies once per paycheck (`savingsGoal`
+on each paycheck, `savingsTarget` in settings). It moves money between the
+displayed amounts without changing observed cash or any other total.
+
+Left is the paycheck minus its statements, bills and savings goal, in cents,
+for every published paycheck. A paycheck, statement or bill whose amount is
+unknown leaves the dependent left null with a reason, never a zero. A
+statement whose payoff predates the ledger has no funding paycheck and stays
+out of the published paychecks, though the cash check still covers its payoff
+when it falls due before the next paycheck. For every published paycheck,
+every statement whose payoff maps to it is in scope: the scope reaches back
+to the earliest close whose payoff is on or after the ledger start, so no
+published left omits a statement that funds it. Only
+paychecks with a live statement feeding them are published — an open or
+scheduled statement of any amount, or a closed one that still carries a
+remainder. A received paycheck that no live statement feeds is omitted, while
+its period still drives the bills, the cash check and the payment progress.
+
+## Cash check
+
+Spare cash is spendable cash now, plus a ledger paycheck dated exactly today
+that is not already in cash, minus the unpaid and pending-uncovered direct
+bills dated before the next paycheck, overdue included, minus the card payoffs
+dated before the next paycheck that are not yet paid. A paycheck dated exactly
+today counts as arriving today, the way the dated timeline credits it: income
+arriving today joins cash before today's payments. A paycheck already settled
+or held by an exact claim is already in cash and is not counted again. A
+paycheck dated before today with no recorded deposit is not added. The cash
+check is independent of left: a paycheck can show room while cash is short,
+and the two are never added together.
 
 ## Future cash timeline
 
-The dated timeline debits every bill once at its date and every statement
-reserve at its close, adds scheduled income, and reports the lowest projected
-cash as Short by (`computeForecast` in `forecast.go`, `billCashDebit` in
+The dated timeline debits every bill once at its date and every priced
+statement at its payoff date, adds scheduled income, and reports the lowest
+projected cash as Short by (`forecastCashRoom` in
+`backend/internal/safespending/forecast.go`, `billCashDebit` in
 `backend/internal/safespending/obligations.go`). Overdue bills are due
 immediately; income on a date arrives before that date's planned payments but
-never finances an earlier payment.
+never finances an earlier payment. The timeline includes the scheduled card
+charges inside future statements at their payoff.
 
 Corollaries, each pinned where it is computed:
 
-- Income already represented in a funding ledger never raises the cushion a
-  second time; settled cycle paychecks and active-cycle income already in
-  cash are removed before earlier deficits apply (`cycle.go`).
-- Earlier income can only offset an earlier deficit, and a positive earlier
-  flow does not lift the cushion.
 - An unpriced event leaves the dependent total unknown instead of inventing
   a zero: a pending bill without a priced hold debits unknown, and unknown
-  receipts or unknown cash leave the cushion unknown (`forecast.go`
-  checkpoint, `obligations.go` pending branch).
+  receipts or unknown cash leave the spare unknown.
+- A claimed occurrence funds its paycheck once at its recorded actual, and a
+  claimed payday drops out of the future-only cash timeline because its money
+  is already in cash.
 
 ## Recorded activity
 
-The Transactions drawer shows recorded activity for the active spending
-cycle, from the cycle start through the cycle end capped at the full
-`cashAsOf` UTC day. The server owns the window (`cycleStart`, `cycleEnd`,
-`cashAsOf`) and the effective tracked cards, cash accounts, and bills, so the
-drawer is a pure row filter (`safeSpendingActivity.ts`). Spending this cycle
-combines non-transfer spending from the effective cards and cash accounts,
-with refunds kept as credits, income omitted, and pending rows included. Cash
-payments this cycle lists outgoing recorded transfers from the effective cash
-accounts, each shown once. Scheduled bills and card payoff estimates stay in
-the main explanation rather than appearing as activity rows. Rows use the
-shared transaction indicators and open the shared transaction detail sheet.
+The Transactions drawer shows recorded activity for the first ledger period,
+from that paycheck's date through its period end capped at the full
+`cashAsOf` UTC day. The server owns the window (the first entry of
+`paychecks` with its `date` and `periodEnd`, plus `cashAsOf`) and the
+effective tracked cards, cash accounts, and bills, so the drawer is a pure
+row filter (`safeSpendingActivity.ts`). Spending this period combines
+non-transfer spending from the effective cards and cash accounts, with
+refunds kept as credits, income omitted, and pending rows included. Cash
+payments this period lists outgoing recorded transfers from the effective
+cash accounts, each shown once. Scheduled bills and card payoff estimates
+stay in the main explanation rather than appearing as activity rows. Rows use
+the shared transaction indicators and open the shared transaction detail
+sheet.
 
 ## Dates
 
-The spending cycle starts on the configured reset day and ends the day
-before the next reset. Each card closes on its own statement closing day and
-the payoff covers the statements that closed for it. The payment period runs
-from the day after the previous payoff through the displayed payoff date. The
-cycle funding paycheck is the actual scheduled paycheck on or after the
-cycle's payoff, and the following cycle is funded by its own later paycheck.
-Monthly days that do not exist fall on the last day of the month. All dates
-use UTC.
+Each paycheck period runs from its paycheck date through the day before the
+next paycheck. Each card closes on its own statement closing day and the
+payoff covers the statements whose payoff date maps to one paycheck. The
+first ledger period starts with the latest received paycheck, or with the
+first upcoming paycheck when none has been received; in that case the
+period's bills window starts at the cash cut while the published paychecks
+start at that upcoming paycheck. Monthly days that do not
+exist fall on the last day of the month. All dates use UTC.
 
 ```mermaid
 timeline
   title November 17 cut
-  section Active cycle
-    Oct 20 : cycle starts
+  section Received period
+    Oct 30 : paycheck received
     Nov 17 : card A closes
-    Nov 19 : card B closes : cycle ends
-  section Payoff
+    Nov 19 : card B closes
     Nov 21 : rent due
-    Nov 30 : payoff date : funding paycheck
-  section Following cycle
-    Nov 20 : next cycle starts
-    Dec 19 : next cycle ends
-    Dec 30 : next payoff : next paycheck
+  section Next paycheck
+    Nov 30 : payoff date : paycheck
+    Dec 01 : housing due
+  section Following period
+    Nov 30 : period starts
+    Dec 29 : period ends
+    Dec 30 : next paycheck
 ```
 
-The payment period for the November 17 cut is Oct 31 through Nov 30. The
-following cycle Nov 20 through Dec 19 is funded by the Dec 30 paycheck.
+The received period for the November 17 cut is Oct 30 through Nov 29. The
+Nov 17 and Nov 19 closes both pay off Nov 30, so the Nov 30 paycheck funds
+them together with the Dec 1 housing bill.
 
 ## Evidence
 
@@ -118,14 +165,14 @@ computed:
 - Statements are derived from each card's closing-day cadence plus recorded
   bank evidence, as owned by the cardstatements package, so no billed balance
   close date or due date is recorded by hand.
-- A posted settlement that happens inside the current payment window bars
-  its exact occurrence even when that occurrence came due earlier, so the
-  bar never resurfaces a paid bill; an unlinked older occurrence stays
-  outside the forecast (`buildObligations` in `obligations.go`).
+- A posted settlement that happens inside the first ledger period bars its
+  exact occurrence even when that occurrence came due earlier, so the bar
+  never resurfaces a paid bill. An unlinked older occurrence stays outside
+  the forecast: a missing link says nothing about whether the bill was paid.
 - A pending transaction may claim an occurrence without sharing its route;
   only a hold on the same cash movement stands in for the bill in the
   forecast, and the cash baseline independently checks whether it covers
-  that hold (`billEvidence`, `billCashDebit`).
+  that hold.
 - Without an exact happening claim the occurrence stays expected, priced
   and deducted once; a balance observation on its date is not settlement
   evidence either way.
@@ -145,26 +192,32 @@ a payment and applying it to a statement stay separate decisions.
 
 ## Settings
 
-The saved settings document carries `cycleStartDay` for the spending reset
-defaulting to 20, `cardPayoffDay` for the card payoff day defaulting to 30,
-and `savingsTarget` for the monthly savings goal in dollars defaulting to 0.
-`cardAccountIds` names the tracked cards, where null tracks every declared
-credit card and an empty list tracks none. `cashAccountIds` names the cash
-accounts: null falls back to the first enabled cash account and then the
-first cash account when no stored id survives, while an explicit empty list
-selects no cash account and the card explains it cannot compute without one.
-`incomeScheduleIds` names the paycheck schedules that fund the cycles and
-`billScheduleIds` names the bill schedules, where an explicit empty list
-likewise selects no bills. Stored documents convert through the offline body
-in `deploy/migrate.sh` (see `deploy/MIGRATIONS.md`); no settings are created
-for a user without a saved document. Deleting a manual account removes it
-from the stored card and cash lists in the same transaction while unrelated
-settings and the null versus empty card distinction are preserved.
+The saved settings document carries `cardPayoffDay` for the card payoff day
+defaulting to 30 and `savingsTarget` for the per-paycheck savings goal in
+dollars defaulting to 0. `cardAccountIds` names the tracked cards, where null
+tracks every declared credit card and an empty list tracks none.
+`cashAccountIds` names the cash accounts: null falls back to the first
+enabled cash account and then the first cash account when no stored id
+survives, while an explicit empty list selects no cash account and the card
+explains it cannot compute without one. `incomeScheduleIds` names the
+paycheck schedules that fund the ledger and `billScheduleIds` names the bill
+schedules, where an explicit empty list likewise selects no bills. Stored
+documents convert through the offline body in `deploy/migrate.sh` (see
+`deploy/MIGRATIONS.md`); no settings are created for a user without a saved
+document. Deleting a manual account removes it from the stored card and cash
+lists in the same transaction while unrelated settings and the null versus
+empty card distinction are preserved.
 
 ## November 17 example
 
 The worked example lives in `TestSituationNovember17Example` in
-`backend/internal/safespending/situations_test.go`, with the funding and
-next-cycle separation pinned by `TestNovemberCashFundingAndNextCycleAreSeparate`
-in `forecast_test.go`. Read the arithmetic there, not here, so the doc
-cannot drift from the pins.
+`backend/internal/safespending/situations_test.go`. Read the arithmetic
+there, not here, so the doc cannot drift from the pins. In brief: the Oct 30
+received paycheck has no live statement feeding it — its only in-scope
+statement is the settled Oct 19 close — so it is omitted from the published
+ledger, while its period still drives the bills, the cash check and the
+payment progress. The Nov 30 paycheck of $7,449.65 carries the $275.55
+card-a and $2,615.01 card-b statements plus the $3,963.57 housing bill,
+leaving $95.52 after the $500 goal. The $91.08 rent falls inside the received
+period. Cash of $392 covers the $91.08 due before the Nov 30 paycheck,
+leaving $300.92 spare, and the dated timeline bottoms at the same $300.92.

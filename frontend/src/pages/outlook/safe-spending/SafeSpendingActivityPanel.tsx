@@ -4,18 +4,20 @@ import { TransactionDetail } from "../../../components/activity/TransactionDetai
 import { TransactionSortButton } from "../../../components/activity/TransactionSortButton.tsx";
 import { useTransactionSelection } from "../../../components/activity/useTransactionSelection.ts";
 import { useTransferPeers } from "../../../components/activity/useTransferPeers.ts";
-import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
-import { monthDay } from "../../../domain/format.ts";
+import { isIsoDate, monthDay } from "../../../domain/format.ts";
 import type { Account, Transaction } from "../../../domain/model.ts";
 import type { TransactionOrder } from "../../../domain/transactionSort.ts";
 import { amountText } from "./amountText.ts";
-import { type SafeSpendingActivity } from "./safeSpendingActivity.ts";
+import {
+	type ActivityWindow,
+	type SafeSpendingActivity,
+} from "./safeSpendingActivity.ts";
 import {
 	SafeSpendingSectionHeader,
 	TransactionSectionView,
 } from "./TransactionSectionView.tsx";
 
-export function SafeSpendingCyclePanel({
+export function SafeSpendingActivityPanel({
 	activity,
 	summary,
 	accounts,
@@ -25,7 +27,7 @@ export function SafeSpendingCyclePanel({
 	onTransactionOrderChange,
 }: {
 	activity: SafeSpendingActivity;
-	summary: Pick<SafeSpendingSummary, "cycleStart" | "cycleEnd" | "cashAsOf">;
+	summary: ActivityWindow;
 	accounts: Account[];
 	transactions: Transaction[];
 	readOnly: boolean;
@@ -42,10 +44,9 @@ export function SafeSpendingCyclePanel({
 		visible,
 		savedById,
 	);
-	const capped = summary.cashAsOf < summary.cycleEnd;
-	const cashSubtitle = capped
-		? `Recorded amounts · ${monthDay(summary.cycleStart)} – ${monthDay(summary.cycleEnd)} · cash as of ${monthDay(summary.cashAsOf)}`
-		: `Recorded amounts · ${monthDay(summary.cycleStart)} – ${monthDay(summary.cycleEnd)}`;
+	const cashSubtitle = isIsoDate(summary.periodStart)
+		? `Recorded amounts · ${monthDay(summary.periodStart)} – ${monthDay(summary.cashAsOf)}`
+		: `Recorded amounts · cash as of ${monthDay(summary.cashAsOf)}`;
 	return (
 		<TransactionAnalysisProvider
 			transactionIds={visible.map((row) => row.transactionId)}
@@ -71,7 +72,7 @@ export function SafeSpendingCyclePanel({
 					))}
 				</div>
 				<SafeSpendingSectionHeader
-					title="Spending this cycle"
+					title="Spending on open statements"
 					action={
 						<TransactionSortButton
 							order={transactionOrder}
@@ -81,8 +82,8 @@ export function SafeSpendingCyclePanel({
 				/>
 				<TransactionSectionView
 					transactions={activity.spending}
-					caption="Spending this cycle"
-					emptyMessage="No spending this cycle yet."
+					caption="Spending on open statements"
+					emptyMessage="No spending on open statements yet."
 					savedTransactions={savedById}
 					transferState={transferState}
 					onInspect={inspect}
@@ -91,13 +92,13 @@ export function SafeSpendingCyclePanel({
 				{activity.cashPayments.length > 0 && (
 					<>
 						<SafeSpendingSectionHeader
-							title="Cash payments this cycle"
+							title="Cash payments this period"
 							subtitle={cashSubtitle}
 							total={activity.cashPaymentsTotal}
 						/>
 						<TransactionSectionView
 							transactions={activity.cashPayments}
-							caption="Cash payments this cycle"
+							caption="Cash payments this period"
 							emptyMessage="No recorded cash payments in this period."
 							savedTransactions={savedById}
 							transferState={transferState}

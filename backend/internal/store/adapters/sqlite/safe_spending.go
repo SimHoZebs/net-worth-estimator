@@ -78,9 +78,6 @@ func decodeSafeSpendingSettings(raw string) (*types.SafeSpendingSettings, error)
 func (s *sqliteStore) SetSafeSpendingSettings(settings types.SafeSpendingSettings) error {
 	// Programmatic writers can use the zero value for an unspecified day.
 	// The HTTP schema distinguishes omissions from explicitly invalid days.
-	if settings.CycleStartDay == 0 {
-		settings.CycleStartDay = types.DefaultSafeSpendingCycleStartDay
-	}
 	if settings.CardPayoffDay == 0 {
 		settings.CardPayoffDay = types.DefaultSafeSpendingPaydayDay
 	}
@@ -92,9 +89,6 @@ func (s *sqliteStore) SetSafeSpendingSettings(settings types.SafeSpendingSetting
 }
 
 func validateSafeSpendingSettings(settings types.SafeSpendingSettings) error {
-	if settings.CycleStartDay < 1 || settings.CycleStartDay > 31 {
-		return errors.New("cycle start day must be between 1 and 31")
-	}
 	if settings.CardPayoffDay < 1 || settings.CardPayoffDay > 31 {
 		return errors.New("card payoff day must be between 1 and 31")
 	}

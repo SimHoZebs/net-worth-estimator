@@ -266,7 +266,6 @@
     {
       "kind": "settings",
       "settings": {
-        "cycleStartDay": 20,
         "paydayDay": 30,
         "savingsTarget": 725,
         "accountIds": null,

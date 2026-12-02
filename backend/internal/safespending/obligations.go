@@ -108,34 +108,55 @@ func (a *amounts) record(tx types.Transaction, value float64) {
 	}
 }
 
+// receivedPeriodEnd bounds the first ledger period: the day before the second
+// ledger paycheck, or the horizon when the ledger holds one paycheck.
+func receivedPeriodEnd(second, horizon string) string {
+	if second != "" {
+		return previousIsoDay(second)
+	}
+	return horizon
+}
+
 // Expand selected schedules first so claims enrich the same occurrence identity
 // even when a payment posts outside the period or for a different amount.
-func buildObligations(st *cutState, model *types.FinancialModel, settings *types.SafeSpendingSettings, start, end string) {
+func buildObligations(st *cutState, model *types.FinancialModel, settings *types.SafeSpendingSettings, end string) {
 	s := st.s
 	selected := st.selected
 	ctx := st.ctx
 	claims := st.claims
-	// A posted settlement that happens inside the current payment window bars
+	periodEnd := st.periodEnd
+	// A posted settlement that happens inside the first ledger period bars
 	// its exact occurrence even when that occurrence came due in an earlier
 	// period. Keeping the row prevents a payment the bar already knows about
-	// from resurfacing as an unpaid bill. An unlinked older occurrence has no
-	// such evidence and stays outside the forecast: its missing link says
-	// nothing about whether the bill was paid.
+	// from resurfacing as an unpaid bill. An unlinked occurrence from an
+	// earlier period stays outside the forecast: a missing link says nothing
+	// about whether the bill was paid.
 	barred := map[types.TransactionClaim]bool{}
 	for claim, tx := range claims.byClaim {
 		if tx.Pending {
 			continue
 		}
 		day := evidence.PostingDay(*tx)
-		if day >= s.PaymentPeriodStart && day <= s.PayoffDate && claim.OccurrenceDate < s.PaymentPeriodStart {
+		if day >= s.PeriodStart && day <= periodEnd && claim.OccurrenceDate < s.PeriodStart {
 			barred[claim] = true
 		}
 	}
-	occurrenceStart := start
+	schedules := effectiveBills(model.Schedules, selected, settings.BillScheduleIDs)
+	linked := map[string]bool{}
+	for _, rule := range schedules {
+		linked[rule.ID] = true
+	}
+	occurrenceStart := s.PeriodStart
 	for claim := range barred {
 		occurrenceStart = min(occurrenceStart, claim.OccurrenceDate)
 	}
-	schedules := effectiveBills(model.Schedules, selected, settings.BillScheduleIDs)
+	// Linked evidence counts: an exact posted or pending claim keeps its
+	// occurrence in the ledger even when it came due earlier.
+	for claim := range claims.byClaim {
+		if linked[claim.ScheduleID] && claim.OccurrenceDate < occurrenceStart {
+			occurrenceStart = claim.OccurrenceDate
+		}
+	}
 	// Expansion inputs are internally derived closing dates and validated
 	// claim dates, so an error is unreachable; fail closed with no bills
 	// rather than panicking.
@@ -146,7 +167,7 @@ func buildObligations(st *cutState, model *types.FinancialModel, settings *types
 	for date, occurrences := range resolved.ByDate {
 		for _, o := range occurrences {
 			claim := types.TransactionClaim{ScheduleID: o.Rule.ID, OccurrenceDate: date}
-			if date < start && !barred[claim] {
+			if date < s.PeriodStart && !barred[claim] && st.claims.byClaim[claim] == nil {
 				continue
 			}
 			row, hold, cause := billEvidence(o, date, claims.byClaim[claim], selected, ctx)

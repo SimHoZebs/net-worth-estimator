@@ -7,24 +7,80 @@ test.afterEach(async ({ page }) => {
 	await page.unrouteAll({ behavior: "wait" });
 });
 
-const headline = {
-	cycleReset: "2026-11-20",
-	cycleStart: "2026-10-20",
-	cycleEnd: "2026-11-19",
-	daysUntilReset: 3,
-	incomeFunded: 595.52,
-	savingsAllowance: 95.52,
-	fundingRoom: 896.44,
-	cashCushion: 300.92,
-	cycleFundingPayday: "2026-11-27",
-	payoffDate: "2026-11-30",
-	paymentPeriodStart: "2026-10-31",
-	paidByPayday: 175,
-	unpaidByPayday: 4054.65,
-	nextCycleEnd: "2026-12-19",
-	nextCycleDiscretionary: 4382.52,
-	nextCycleIncome: 3486.08,
+const novemberPaycheck = {
+	date: "2026-11-30",
+	periodEnd: "2026-12-29",
+	amount: 7449.65,
+	received: false,
+	statements: [
+		{
+			cardAccountId: "card-a",
+			start: "2026-10-18",
+			close: "2026-11-17",
+			payoffDate: "2026-11-30",
+			amount: 275.55,
+			kind: "closed",
+		},
+		{
+			cardAccountId: "card-b",
+			start: "2026-10-20",
+			close: "2026-11-19",
+			payoffDate: "2026-11-30",
+			amount: 2615.01,
+			kind: "open",
+		},
+	],
+	billsTotal: 3963.57,
+	billIds: ["housing"],
+	savingsGoal: 500,
+	left: 95.52,
+};
+
+const decemberPaycheck = {
+	date: "2026-12-30",
+	periodEnd: "2027-01-29",
+	amount: 7449.65,
+	received: false,
+	statements: [
+		{
+			cardAccountId: "card-a",
+			start: "2026-11-18",
+			close: "2026-12-17",
+			payoffDate: "2026-12-30",
+			amount: 0,
+			kind: "open",
+		},
+		{
+			cardAccountId: "card-b",
+			start: "2026-11-20",
+			close: "2026-12-19",
+			payoffDate: "2026-12-30",
+			amount: 0,
+			kind: "scheduled",
+		},
+	],
+	billsTotal: 0,
+	billIds: [],
+	savingsGoal: 500,
+	left: 6949.65,
+};
+
+const ledger = {
+	periodStart: "2026-10-30",
+	nextPaycheck: "2026-11-30",
+	paidThisPeriod: 175,
+	stillToPayThisPeriod: 4054.65,
 	forecastCashRoom: -20,
+	effectiveCashAccountIds: ["checking"],
+	effectiveCardAccountIds: [],
+	effectiveBillScheduleIds: [],
+	cash: {
+		available: 392,
+		nextPaycheck: "2026-11-30",
+		dueBeforeNextPaycheck: 91.08,
+		spare: 300.92,
+	},
+	paychecks: [novemberPaycheck, decemberPaycheck],
 	bills: [
 		{
 			id: "rent",
@@ -33,6 +89,9 @@ const headline = {
 			status: "paid",
 			name: "Synthetic rent",
 			amount: 175,
+			accountId: "checking",
+			scheduleId: null,
+			transactionId: null,
 		},
 	],
 };
@@ -47,7 +106,7 @@ async function overrideSummary(
 		await route.fulfill({
 			status: response.status(),
 			headers: response.headers(),
-			json: { ...body, ...headline, ...patch },
+			json: { ...body, ...ledger, ...patch },
 		});
 	});
 }
@@ -57,7 +116,6 @@ async function setSavingsTarget(savingsTarget: number) {
 	try {
 		const response = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 			data: {
-				cycleStartDay: 20,
 				cardPayoffDay: 30,
 				savingsTarget,
 				cardAccountIds: null,
@@ -84,7 +142,7 @@ function countSettingsPuts(page: Page) {
 	return () => count;
 }
 
-test("safe spending separates immediate room, progress, and next-cycle funding", async ({
+test("safe spending separates spare cash, paycheck left, and payment progress", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 });
@@ -92,31 +150,27 @@ test("safe spending separates immediate room, progress, and next-cycle funding",
 	await setSavingsTarget(500);
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });
+	await expect(card.getByRole("region", { name: "Spare cash" })).toBeVisible();
+	await expect(card.getByTestId("spare-cash")).toHaveText("$300.92");
+	await expect(card.getByText("Cash $392.00 · Due before the")).toBeVisible();
+	await expect(card.getByText("paycheck $91.08")).toBeVisible();
 	await expect(
-		card.getByRole("heading", { name: "Cycle budget" }),
+		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
 	).toBeVisible();
-	await expect(card.getByText("Nov 27 cycle funding paycheck")).toBeVisible();
-	await expect(card.getByTestId("with-cash-cushion")).toHaveText("$896.44");
-	await expect(card.getByText("Resets in 3 days")).toBeVisible();
-	await expect(card.getByTestId("cycle-budget-graph")).toBeVisible();
-	await expect(card.getByTestId("income-funded")).toHaveText(
-		"Without cash cushion · $595.52",
+	await expect(card.getByTestId("paycheck-amount-2026-11-30")).toHaveText(
+		"$7,449.65",
 	);
-	await expect(card.getByTestId("savings-allowance")).toHaveText(
-		"After savings goal · $95.52",
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+		"$95.52",
 	);
-	await expect(card.getByTestId("savings-target")).toHaveText(
-		"Monthly savings goal (set aside) · $500.00",
-	);
-	await expect(card.getByTestId("cash-cushion")).toHaveText(
-		"Cash cushion · $300.92",
-	);
+	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toBeVisible();
+	await expect(card.getByTestId("paycheck-graph-2026-12-30")).toBeVisible();
 	await expect(
 		card.getByRole("img", {
-			name: "With cash cushion $896.44. After savings goal $95.52. Monthly savings goal (set aside) $500.00. Cash cushion $300.92. Without cash cushion $595.52.",
+			name: /Nov 30 paycheck \$7,449\.65.*Left \$95\.52\./,
 		}),
 	).toBeVisible();
-	const bar = card.getByTestId("cycle-budget-graph").getByRole("img");
+	const bar = card.getByTestId("paycheck-graph-2026-11-30").getByRole("img");
 	const widths = await bar
 		.locator("[data-tone]")
 		.evaluateAll((nodes) =>
@@ -126,65 +180,51 @@ test("safe spending separates immediate room, progress, and next-cycle funding",
 				),
 			),
 		);
-	expect(widths).toHaveLength(3);
-	expect(widths[0]).toBeCloseTo((95.52 / 896.44) * 100, 6);
-	expect(widths[1]).toBeCloseTo((500 / 896.44) * 100, 6);
-	expect(widths[2]).toBeCloseTo((300.92 / 896.44) * 100, 6);
-	const boundaryLeft = await card
-		.locator("[data-boundary-marker]")
-		.evaluate((node) => Number.parseFloat((node as HTMLElement).style.left));
-	expect(boundaryLeft).toBeCloseTo((595.52 / 896.44) * 100, 3);
-	await expect(card.getByText("After savings goal ($500.00 goal)")).toHaveCount(
-		0,
-	);
+	expect(widths).toHaveLength(5);
+	expect(widths[0]).toBeCloseTo((275.55 / 7449.65) * 100, 6);
+	expect(widths[4]).toBeCloseTo((95.52 / 7449.65) * 100, 6);
+	expect(await card.getByText("Cycle budget").count()).toBe(0);
+	expect(await card.getByText("Next cycle spending").count()).toBe(0);
 	await expect(
-		card.getByRole("heading", { name: "Bills by Nov 30" }),
+		card.getByRole("heading", { name: "Bills before the Nov 30 paycheck" }),
 	).toBeVisible();
 	await expect(
 		card.getByRole("img", {
 			name: "Payment progress: Paid $175.00. Still to pay $4,054.65.",
 		}),
 	).toBeVisible();
-	await expect(card.getByTestId("unpaid-by-payday")).toHaveText(
+	await expect(card.getByTestId("paid-this-period")).toHaveText(
+		"Paid · $175.00",
+	);
+	await expect(card.getByTestId("still-to-pay-this-period")).toHaveText(
 		"Still to pay · $4,054.65",
 	);
 	await expect(
-		card.getByRole("img", {
-			name: "Next cycle funding: From income $3,486.08. Cash carried forward $896.44.",
-		}),
-	).toBeVisible();
-	await expect(
 		card.getByText("Short by $20.00 before a scheduled payment"),
 	).toBeVisible();
-	await expect(card.getByTestId("discretionary-next-cycle")).toHaveText(
-		"$4,382.52",
-	);
-	await expect(card.getByTestId("next-cycle-carryover")).toHaveText(
-		"Cash carried forward · $896.44",
-	);
 	await expect(card.getByTestId("cash-on-hand")).toHaveCount(0);
 
 	const paymentDetails = card
 		.locator("summary")
 		.filter({ hasText: "Payment details" });
 	await expect(card.getByText("Synthetic rent")).toHaveCount(0);
-	await expect(card.getByText("Synthetic card")).toHaveCount(0);
 	await paymentDetails.focus();
 	await page.keyboard.press("Enter");
 	await expect(card.getByText("No bill details")).toBeVisible();
 	await expect(card.getByText("Synthetic rent")).toHaveCount(0);
-	await expect(card.getByText("Synthetic card")).toHaveCount(0);
 	expect(await card.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(
 		await card.evaluate((node) => node.clientWidth),
 	);
 	await card
 		.getByRole("button", {
-			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
+			name: /^(?:Transactions this period|\d+ transactions? this period)$/,
 		})
 		.click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	await expect(drawer.getByText("Oct 20, 2026 – Nov 19, 2026")).toBeVisible();
-	const heading = drawer.getByRole("heading", { name: "Spending this cycle" });
+	await expect(drawer.getByText("Oct 30, 2026 – Nov 30, 2026")).toBeVisible();
+	const heading = drawer.getByRole("heading", {
+		name: "Spending on open statements",
+	});
 	const sort = drawer.getByRole("button", {
 		name: /^Sort transactions:/,
 	});
@@ -201,113 +241,134 @@ test("safe spending separates immediate room, progress, and next-cycle funding",
 	);
 });
 
-test("an unknown cycle funding payday stays undated without hiding payment or income details", async ({
+test("an unknown paycheck amount stays unknown without hiding payment details", async ({
 	page,
 }) => {
-	await overrideSummary(page, { cycleFundingPayday: null });
+	await overrideSummary(page, {
+		paychecks: [
+			{
+				...novemberPaycheck,
+				amount: null,
+				statements: novemberPaycheck.statements.map((statement) => ({
+					...statement,
+					amount: null,
+				})),
+				billsTotal: null,
+				left: null,
+			},
+		],
+	});
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });
 	await expect(
-		card.getByText(
-			/Nov 27 cycle funding paycheck|Nov 28 cycle funding paycheck/,
-		),
-	).toHaveCount(0);
+		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
+	).toBeVisible();
+	await expect(card.getByTestId("paycheck-amount-2026-11-30")).toHaveText(
+		"Unavailable",
+	);
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+		"Unavailable",
+	);
+	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toHaveCount(0);
+	await expect(card.getByTestId("spare-cash")).toHaveText("$300.92");
 	await expect(
 		card.getByRole("img", { name: /^Payment progress: / }),
 	).toBeVisible();
 	await expect(
-		card.getByRole("heading", { name: "Bills by Nov 30" }),
+		card.getByRole("heading", { name: "Bills before the Nov 30 paycheck" }),
 	).toBeVisible();
-	await card.getByRole("button", { name: "0 transactions this cycle" }).click();
+	await card
+		.getByRole("button", { name: "0 transactions this period" })
+		.click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	await expect(drawer.getByText("Oct 20, 2026 – Nov 19, 2026")).toBeVisible();
+	await expect(drawer.getByText("Oct 30, 2026 – Nov 30, 2026")).toBeVisible();
 	await expect(
-		drawer.getByRole("heading", { name: "Spending this cycle" }),
+		drawer.getByRole("heading", { name: "Spending on open statements" }),
 	).toBeVisible();
-	await expect(drawer.getByText("No spending this cycle yet.")).toBeVisible();
+	await expect(
+		drawer.getByText("No spending on open statements yet."),
+	).toBeVisible();
 });
 
 test("missing and negative amounts leave independently known evidence visible", async ({
 	page,
 }) => {
 	await overrideSummary(page, {
-		fundingRoom: null,
-		cashCushion: null,
-		cashAvailable: null,
-		reasons: ["posted-amount-unavailable"],
-		incomeFunded: -110,
-		savingsAllowance: -610,
-		unpaidByPayday: null,
-		nextCycleDiscretionary: -80,
-		nextCycleIncome: -180,
+		cash: {
+			available: null,
+			nextPaycheck: "2026-11-30",
+			dueBeforeNextPaycheck: null,
+			spare: null,
+		},
+		reasons: ["cash-baseline-missing"],
+		paychecks: [
+			{
+				...novemberPaycheck,
+				amount: 7339.65,
+				left: -110,
+			},
+		],
+		stillToPayThisPeriod: null,
+		forecastCashRoom: -80,
 	});
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });
-	await expect(card.getByTestId("with-cash-cushion")).toHaveText(
-		"Cash cushion unavailable",
+	await expect(card.getByTestId("spare-cash")).toHaveText(
+		"Cash balance missing",
 	);
-	await expect(card.getByTestId("income-funded")).toHaveText("Over by $110.00");
-	await expect(card.getByTestId("savings-allowance")).toHaveText(
-		"Short by $610.00",
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+		"Over by $110.00",
 	);
-	await expect(card.getByTestId("paid-by-payday")).toHaveText("$175.00");
-	await expect(card.getByTestId("unpaid-by-payday")).toHaveText("Unavailable");
+	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toHaveCount(0);
+	await expect(card.getByTestId("paid-this-period")).toHaveText("$175.00");
+	await expect(card.getByTestId("still-to-pay-this-period")).toHaveText(
+		"Unavailable",
+	);
 	await expect(
 		card.getByRole("img", { name: /^Payment progress: / }),
 	).toHaveCount(0);
 	await expect(
-		card.getByRole("img", { name: /^Next cycle funding: / }),
-	).toHaveCount(0);
-	await expect(card.getByTestId("discretionary-next-cycle")).toHaveText(
-		"Over by $80.00",
-	);
+		card.getByText("Short by $80.00 before a scheduled payment"),
+	).toBeVisible();
 });
 
-test("monthly budget uses header Save, native validation, and one complete request", async ({
+test("paycheck budget uses header Save, native validation, and one complete request", async ({
 	page,
 }) => {
 	await overrideSummary(page);
 	await page.goto("/outlook");
 	const putCount = countSettingsPuts(page);
 	const card = page.getByRole("region", { name: "Safe spending" });
-	await expect(card.getByTestId("with-cash-cushion")).toBeVisible();
+	await expect(card.getByTestId("spare-cash")).toBeVisible();
 	await card.getByRole("button", { name: "Configure" }).click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	const start = drawer.getByLabel("Cycle start day");
 	const payday = drawer.getByLabel("Card payoff day of month");
-	const target = drawer.getByLabel("Monthly savings goal ($)");
+	const target = drawer.getByLabel("Savings goal per paycheck ($)");
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
+	expect(await drawer.getByLabel("Cycle start day").count()).toBe(0);
 	await expect(save).toBeDisabled();
 	await expect(drawer.getByText("Monthly budget", { exact: true })).toHaveCount(
 		0,
 	);
 	await expect(
-		drawer.getByText("Days 1–31 · Short months: last day"),
-	).toHaveCount(0);
-	await expect(
 		drawer.getByRole("button", { name: "Save monthly budget" }),
 	).toHaveCount(0);
 
-	await start.fill("32");
+	await payday.fill("32");
 	await expect(save).toBeEnabled();
 	await save.click();
-	await expect(start).toBeFocused();
+	await expect(payday).toBeFocused();
 	expect(
-		await start.evaluate(
+		await payday.evaluate(
 			(input: HTMLInputElement) => input.validity.rangeOverflow,
 		),
 	).toBe(true);
 	expect(putCount()).toBe(0);
 
-	await start.fill("20");
+	await payday.fill("30");
 	await expect(save).toBeDisabled();
 	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(0);
-	await start.fill("32");
-	await save.click();
-	await expect(start).toBeFocused();
-	expect(putCount()).toBe(0);
 
-	await start.fill("21");
 	await payday.fill("29");
 	await target.fill("500");
 	await expect(target).toHaveAttribute("aria-describedby", /unsaved/);
@@ -320,20 +381,17 @@ test("monthly budget uses header Save, native validation, and one complete reque
 	const response = await saved;
 	expect(response.ok()).toBe(true);
 	expect(response.request().postDataJSON()).toMatchObject({
-		cycleStartDay: 21,
 		cardPayoffDay: 29,
 		savingsTarget: 500,
 	});
+	expect(response.request().postDataJSON()).not.toHaveProperty("cycleStartDay");
 	expect(putCount()).toBe(1);
 	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(0);
 	await expect(save).toBeDisabled();
 	await page.keyboard.press("Escape");
-	await expect(card.getByTestId("cycle-budget-graph")).toBeVisible();
-	await expect(card.getByTestId("savings-target")).toHaveText(
-		"Monthly savings goal (set aside) · $500.00",
-	);
-	await expect(card.getByText("After savings goal ($500.00 goal)")).toHaveCount(
-		0,
+	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toBeVisible();
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+		"$95.52",
 	);
 });
 
@@ -344,12 +402,16 @@ test("mixed configuration changes persist across tabs and save once", async ({
 	const putCount = countSettingsPuts(page);
 	await page.goto("/outlook?detail=safe-spending&tab=configure");
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	const target = drawer.getByLabel("Monthly savings goal ($)");
+	const target = drawer.getByLabel("Savings goal per paycheck ($)");
+	const checking = drawer.getByRole("button", { name: /Everyday checking/ });
 	const portfolio = drawer.getByRole("button", {
 		name: /Investment portfolio/,
 	});
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
 	await expect(target).toHaveValue("0");
+	// The automatic cash set must be resolved before toggling, or the first
+	// click collapses against an empty set and drops the checking account.
+	await expect(checking).toHaveAttribute("aria-pressed", "true");
 	await expect(portfolio).toHaveAttribute("aria-pressed", "false");
 	await expect(save).toBeDisabled();
 
@@ -410,7 +472,6 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 	try {
 		const response = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 			data: {
-				cycleStartDay: 7,
 				cardPayoffDay: 15,
 				savingsTarget: 250,
 				cardAccountIds: null,
@@ -442,12 +503,10 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		const putCount = countSettingsPuts(page);
 		await page.goto("/outlook?detail=safe-spending&tab=configure");
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
-		const start = drawer.getByLabel("Cycle start day");
 		const payday = drawer.getByLabel("Card payoff day of month");
-		const target = drawer.getByLabel("Monthly savings goal ($)");
+		const target = drawer.getByLabel("Savings goal per paycheck ($)");
 		const checking = drawer.getByRole("button", { name: /Everyday checking/ });
 		const save = drawer.getByRole("button", { name: "Save", exact: true });
-		await expect(start).toBeDisabled();
 		await expect(payday).toBeDisabled();
 		await expect(target).toBeDisabled();
 		await expect(checking).toBeDisabled();
@@ -455,7 +514,6 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		expect(putCount()).toBe(0);
 
 		releaseSettings();
-		await expect(start).toHaveValue("7");
 		await expect(payday).toHaveValue("15");
 		await expect(target).toHaveValue("250");
 		await expect(checking).toHaveAttribute("aria-pressed", "true");
@@ -473,7 +531,6 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		const response = await saved;
 		expect(response.ok()).toBe(true);
 		expect(response.request().postDataJSON()).toMatchObject({
-			cycleStartDay: 7,
 			cardPayoffDay: 15,
 			savingsTarget: 300,
 			cashAccountIds: ["checking"],
@@ -490,7 +547,7 @@ test("failed save and recovery keep the modal draft mounted for retry", async ({
 	await overrideSummary(page);
 	await page.goto("/outlook?detail=safe-spending&tab=configure");
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	const target = drawer.getByLabel("Monthly savings goal ($)");
+	const target = drawer.getByLabel("Savings goal per paycheck ($)");
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
 	await expect(target).toHaveValue("0");
 
@@ -565,7 +622,7 @@ test("pending save status stays visible after switching tabs", async ({
 }) => {
 	await page.goto("/outlook?detail=safe-spending&tab=configure");
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	const target = drawer.getByLabel("Monthly savings goal ($)");
+	const target = drawer.getByLabel("Savings goal per paycheck ($)");
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
 	const close = drawer.getByRole("button", { name: "Close", exact: true });
 	await target.fill("222");

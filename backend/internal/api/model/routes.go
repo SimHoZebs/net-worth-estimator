@@ -73,7 +73,7 @@ func Register(api huma.API, st modelStore, receiptService *receipts.Service, rea
 	s := &handler{store: st, receipts: receiptService, readOnly: readOnly, actor: actor}
 	api = huma.NewGroup(api, "/v1")
 	s.registerPlannedPurchaseRoutes(api)
-	huma.Register(api, huma.Operation{OperationID: "get-safe-spending-summary", Method: "GET", Path: "/safe-spending-summary", Summary: "Read Safe Spending, upcoming payments, and next-cycle capacity"}, s.getSafeSpendingSummary)
+	huma.Register(api, huma.Operation{OperationID: "get-safe-spending-summary", Method: "GET", Path: "/safe-spending-summary", Summary: "Read Safe Spending, the paycheck ledger with left per paycheck and spare cash"}, s.getSafeSpendingSummary)
 	huma.Register(api, huma.Operation{OperationID: "create-loan", Method: "POST", Path: "/loans", Summary: "Create one visible principal and interest loan atomically"}, s.createLoan)
 	huma.Register(api, huma.Operation{OperationID: "update-loan", Method: "PUT", Path: "/loans/{id}", Summary: "Update a loan and its managed rules atomically"}, s.updateLoan)
 	huma.Register(api, huma.Operation{OperationID: "get-safe-spending-settings", Method: "GET", Path: "/safe-spending-settings", Summary: "Load safe card spending settings"}, s.getSafeSpendingSettings)

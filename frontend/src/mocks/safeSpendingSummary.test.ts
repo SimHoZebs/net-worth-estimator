@@ -5,11 +5,14 @@ import { summaryFixture } from "./safeSpendingSummary.ts";
 // trace runs in scripts/safe-spending-fixture.test.mjs, because the Vercel
 // build excludes backend/ from the frontend type check.
 describe("safe spending summary fixture", () => {
-	it("pins the November 17 example totals", () => {
+	it("pins the November 17 example paycheck and cash totals", () => {
 		const summary = summaryFixture();
-		expect(summary.incomeFunded).toBe(4559.09);
-		expect(summary.fundingRoom).toBe(4951.09);
-		expect(summary.cashCushion).toBe(392);
-		expect(summary.nextCycleDiscretionary).toBe(8346.09);
+		expect(summary.paychecks?.[0]?.date).toBe("2026-11-30");
+		expect(summary.paychecks?.[0]?.left).toBe(95.52);
+		expect(summary.cash.spare).toBe(300.92);
+		expect(summary.cash.available).toBe(392);
+		expect(summary.cash.dueBeforeNextPaycheck).toBe(91.08);
+		expect(summary.paidThisPeriod).toBe(0);
+		expect(summary.stillToPayThisPeriod).toBe(91.08);
 	});
 });

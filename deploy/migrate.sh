@@ -719,8 +719,7 @@ statement_closing_state() {
 
 safe_spending_defaults_missing() {
   sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
-    WHERE json_type(settings_json, '\$.cycleStartDay') IS NULL OR json_type(settings_json, '\$.cycleStartDay') = 'null'
-       OR ((json_type(settings_json, '\$.paydayDay') IS NULL OR json_type(settings_json, '\$.paydayDay') = 'null') AND (json_type(settings_json, '\$.cardPayoffDay') IS NULL OR json_type(settings_json, '\$.cardPayoffDay') = 'null'))
+    WHERE (json_type(settings_json, '\$.paydayDay') IS NULL OR json_type(settings_json, '\$.paydayDay') = 'null') AND (json_type(settings_json, '\$.cardPayoffDay') IS NULL OR json_type(settings_json, '\$.cardPayoffDay') = 'null')
        OR json_type(settings_json, '\$.savingsTarget') IS NULL OR json_type(settings_json, '\$.savingsTarget') = 'null';"
 }
 
@@ -750,14 +749,16 @@ safe_spending_settings_ok() {
   test "$bad" = 0
 }
 
-# Stored documents still carrying the retired wire keys. The rename
-# conversion clears exactly these rows; a converted target reads zero.
+# Stored documents still carrying a retired key. The rename conversion clears
+# exactly these rows; a converted target reads zero. The retired spending
+# reset day joins the retired wire keys: current writers no longer store it.
 safe_spending_legacy_keys_present() {
   sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
     WHERE json_type(settings_json, '\$.paydayDay') IS NOT NULL
        OR json_type(settings_json, '\$.accountIds') IS NOT NULL
        OR json_type(settings_json, '\$.spendingAccountIds') IS NOT NULL
-       OR json_type(settings_json, '\$.transactionIds') IS NOT NULL;"
+       OR json_type(settings_json, '\$.transactionIds') IS NOT NULL
+       OR json_type(settings_json, '\$.cycleStartDay') IS NOT NULL;"
 }
 
 cp_cols() {
@@ -2066,7 +2067,9 @@ verify_statement_closing_day || fail "Candidate statement closing day verificati
 # original. Only a saved document is edited: an authored nonzero goal wins,
 # otherwise the saved reserve becomes the goal, and a missing goal with no
 # reserve stays zero. Retries leave the converted document alone. No row is
-# created for an unsaved user, and other authored keys are untouched.
+# created for an unsaved user, and other authored keys are untouched. The
+# retired spending reset day is not filled here; the wire-key rename below
+# strips it instead.
 if [ "$safe_spending_missing" != 0 ] || [ "$safe_spending_reserve" != 0 ]; then
   if ! sqlite3 "$candidate" > "$backup/safe-spending.log" 2>&1 <<'SQL'
 .bail on
@@ -2074,7 +2077,6 @@ BEGIN IMMEDIATE;
 UPDATE safe_spending_settings
 SET settings_json = json_remove(
   json_set(settings_json,
-    '$.cycleStartDay', COALESCE(json_extract(settings_json, '$.cycleStartDay'), 20),
     '$.paydayDay', CASE WHEN json_type(settings_json, '$.cardPayoffDay') = 'integer'
       THEN json_extract(settings_json, '$.paydayDay')
       ELSE COALESCE(json_extract(settings_json, '$.paydayDay'), 30) END,
@@ -2084,8 +2086,7 @@ SET settings_json = json_remove(
       ELSE COALESCE(json_extract(settings_json, '$.reserve'), 0)
     END),
   '$.reserve')
-WHERE json_type(settings_json, '$.cycleStartDay') IS NULL OR json_type(settings_json, '$.cycleStartDay') = 'null'
-   OR json_type(settings_json, '$.paydayDay') IS NULL OR json_type(settings_json, '$.paydayDay') = 'null'
+WHERE json_type(settings_json, '$.paydayDay') IS NULL OR json_type(settings_json, '$.paydayDay') = 'null'
    OR json_type(settings_json, '$.savingsTarget') IS NULL OR json_type(settings_json, '$.savingsTarget') = 'null'
    OR json_type(settings_json, '$.reserve') IS NOT NULL;
 COMMIT;
@@ -2107,10 +2108,9 @@ verify_safe_spending_goal() {
               CASE WHEN COALESCE(json_extract(o.settings_json, '\$.savingsTarget'), 0) != 0
                 THEN json_extract(o.settings_json, '\$.savingsTarget')
                 ELSE COALESCE(json_extract(o.settings_json, '\$.reserve'), 0) END
-            AND json_extract(n.settings_json, '\$.cycleStartDay') IS COALESCE(json_extract(o.settings_json, '\$.cycleStartDay'), 20)
             AND json_extract(n.settings_json, '\$.paydayDay') IS CASE WHEN json_type(o.settings_json, '\$.cardPayoffDay') = 'integer' THEN json_extract(o.settings_json, '\$.paydayDay') ELSE COALESCE(json_extract(o.settings_json, '\$.paydayDay'), 30) END
-            AND json_remove(n.settings_json, '\$.cycleStartDay', '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet')
-              IS json_remove(o.settings_json, '\$.cycleStartDay', '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet')
+            AND json_remove(n.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
+              IS json_remove(o.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
         )
       );" || return 1
 }
@@ -2123,7 +2123,8 @@ safe_spending_settings_ok "$candidate" &&
 # Rename the retired settings wire keys to the Go field names, after the goal
 # conversion has filled the missing days. Each guarded update moves one key's
 # value and drops the retired key, so retries leave converted documents alone
-# and a crash between updates resumes cleanly. No row is created for an
+# and a crash between updates resumes cleanly. The retired spending reset day
+# has no Go field anymore and is dropped outright. No row is created for an
 # unsaved user, and keys already on the new names are never rewritten.
 if [ "$(safe_spending_legacy_keys_present "$candidate")" != 0 ]; then
   if ! sqlite3 "$candidate" > "$backup/safe-spending-rename.log" 2>&1 <<'SQL'
@@ -2144,6 +2145,9 @@ WHERE json_type(settings_json, '$.spendingAccountIds') IS NOT NULL;
 UPDATE safe_spending_settings
 SET settings_json = json_remove(json_set(settings_json, '$.billScheduleIds', json_extract(settings_json, '$.transactionIds')), '$.transactionIds')
 WHERE json_type(settings_json, '$.transactionIds') IS NOT NULL;
+UPDATE safe_spending_settings
+SET settings_json = json_remove(settings_json, '$.cycleStartDay')
+WHERE json_type(settings_json, '$.cycleStartDay') IS NOT NULL;
 COMMIT;
 SQL
   then
@@ -2155,15 +2159,17 @@ verify_safe_spending_rename() {
   # value with the goal fill applied, and the day, goal, and reserve keys are
   # owned by verify_safe_spending_goal. Only a non-null paydayDay sets
   # cardPayoffDay; a null paydayDay is dropped while an authored cardPayoffDay
-  # is kept. This check proves every settings row survived the rename with its
-  # selections carried over and no other row or key changed.
+  # is kept. The retired spending reset day is dropped outright. This check
+  # proves every settings row survived the rename with its selections carried
+  # over and no other row or key changed.
   sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
     SELECT (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
       OR EXISTS(SELECT 1 FROM main.safe_spending_settings
         WHERE json_type(settings_json, '\$.paydayDay') IS NOT NULL
            OR json_type(settings_json, '\$.accountIds') IS NOT NULL
            OR json_type(settings_json, '\$.spendingAccountIds') IS NOT NULL
-           OR json_type(settings_json, '\$.transactionIds') IS NOT NULL)
+           OR json_type(settings_json, '\$.transactionIds') IS NOT NULL
+           OR json_type(settings_json, '\$.cycleStartDay') IS NOT NULL)
       OR EXISTS(
         SELECT 1 FROM before.safe_spending_settings o
         WHERE NOT EXISTS (SELECT 1 FROM main.safe_spending_settings n

@@ -107,7 +107,6 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 		t.Fatalf("seed evaluation: %v", err)
 	}
 	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{
-		CycleStartDay:     3,
 		CardPayoffDay:     27,
 		SavingsTarget:     224.50,
 		CardAccountIDs:    []string{"manual"},
@@ -230,7 +229,7 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 		len(settings.IncomeScheduleIDs) != 1 || settings.IncomeScheduleIDs[0] != "01900000-0000-7000-8000-0000000000b4" {
 		t.Fatalf("safe spending settings did not move: %+v", settings)
 	}
-	if settings.CycleStartDay != 3 || settings.CardPayoffDay != 27 || settings.SavingsTarget != 224.50 {
+	if settings.CardPayoffDay != 27 || settings.SavingsTarget != 224.50 {
 		t.Fatalf("safe spending user settings changed: %+v", settings)
 	}
 	policy, err := d.GetSharingPolicy(alice, group)

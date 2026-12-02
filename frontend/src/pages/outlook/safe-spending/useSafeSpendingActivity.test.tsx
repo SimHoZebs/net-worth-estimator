@@ -38,8 +38,7 @@ const settings = defaultSafeSpendingSettings;
 const accounts = financialModelFixture.accounts;
 const transactions = financialModelFixture.transactions;
 const summary = summaryFixture({
-	cycleStart: "2026-11-01",
-	cycleEnd: "2026-11-30",
+	periodStart: "2026-10-30",
 	cashAsOf: "2026-11-30",
 	effectiveCashAccountIds: ["checking"],
 	effectiveCardAccountIds: ["card"],

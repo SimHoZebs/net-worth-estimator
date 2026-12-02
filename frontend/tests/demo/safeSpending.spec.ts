@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// The demo command sets the clock to the pack's anchor date so the active
-// spending cycle and its recorded activity read against the seeded evidence.
+// The demo command sets the clock to the pack's anchor date so the first
+// ledger period and its recorded activity read against the seeded evidence.
 const anchor = process.env.DEMO_ANCHOR ?? new Date().toISOString().slice(0, 10);
 
 test("seeded account demo", async ({ page }) => {
@@ -12,20 +12,18 @@ test("seeded account demo", async ({ page }) => {
 	).toBeVisible();
 	if (process.env.DEMO_PACK === "safe-spending") {
 		await expect(
-			page.getByRole("region", { name: "Cycle budget" }),
+			page.getByRole("region", { name: "Spare cash" }),
 		).toBeVisible();
-		await expect(
-			page.getByRole("region", { name: "Next cycle spending" }),
-		).toBeVisible();
+		await expect(page.getByRole("region", { name: "Bills" })).toBeVisible();
 	}
 	await page
 		.getByRole("button", {
-			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
+			name: /^(?:Transactions this period|\d+ transactions? this period)$/,
 		})
 		.click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
 	await expect(
-		drawer.getByRole("heading", { name: "Spending this cycle" }),
+		drawer.getByRole("heading", { name: "Spending on open statements" }),
 	).toBeVisible();
 	await expect(
 		drawer.getByRole("tab", { name: /Transactions/ }),

@@ -72,7 +72,6 @@ export function account(overrides: Partial<Account> = {}): Account {
 }
 
 export const defaultSafeSpendingSettings: SafeSpendingSettings = {
-	cycleStartDay: 20,
 	cardPayoffDay: 30,
 	savingsTarget: 0,
 	cardAccountIds: null,

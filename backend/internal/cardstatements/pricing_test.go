@@ -297,7 +297,7 @@ func TestUnknownOlderDoesNotBlankUnrelatedNewer(t *testing.T) {
 		{Date: "2026-11-19"},
 		{Date: "2026-12-19"},
 	}
-	rows, exact, _ := CardStatementRows(LedgerInput{
+	rows, exact := CardStatementRows(LedgerInput{
 		Evidence: ev,
 		Model:    model,
 		CardID:   "card",
@@ -343,7 +343,7 @@ func TestOpeningUnknownLeavesUnrelatedNewerPriced(t *testing.T) {
 		{Date: "2026-10-19", Closed: true},
 		{Date: "2026-11-19"},
 	}
-	rows, exact, _ := CardStatementRows(LedgerInput{
+	rows, exact := CardStatementRows(LedgerInput{
 		Evidence: ev,
 		Model:    model,
 		CardID:   "card",
@@ -425,7 +425,7 @@ func TestKnownCarryIntoUnknownPoisonsNewer(t *testing.T) {
 		{Date: "2026-11-19"},
 		{Date: "2026-12-19"},
 	}
-	rows, _, _ := CardStatementRows(LedgerInput{
+	rows, _ := CardStatementRows(LedgerInput{
 		Evidence: ev,
 		Model:    model,
 		CardID:   "card",
@@ -478,7 +478,7 @@ func TestConsumedPaymentDoesNotPoisonNewer(t *testing.T) {
 		{Date: "2026-11-19"},
 		{Date: "2026-12-19"},
 	}
-	rows, _, _ := CardStatementRows(LedgerInput{
+	rows, _ := CardStatementRows(LedgerInput{
 		Evidence: ev,
 		Model:    model,
 		CardID:   "card",

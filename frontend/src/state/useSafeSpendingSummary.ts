@@ -19,7 +19,6 @@ function sortedOrNull(ids: readonly string[] | null): string[] | null {
  * an explicit empty selection. */
 function stableSettingsFields(settings: SafeSpendingSettings) {
 	return [
-		settings.cycleStartDay,
 		settings.cardPayoffDay,
 		settings.savingsTarget,
 		sortedOrNull(settings.cardAccountIds),

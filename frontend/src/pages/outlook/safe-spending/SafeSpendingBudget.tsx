@@ -1,174 +1,169 @@
+import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
 import { exactMoney } from "@/domain/format.ts";
+import type { Account } from "@/domain/model.ts";
 import { amountText } from "./amountText.ts";
-import {
-	BudgetAmount,
-	budgetDate,
-	BudgetMetric,
-	firstBudgetShare,
-} from "./budgetDisplay.tsx";
-import { buildCycleBudgetGraph } from "./cycleBudgetGraph.ts";
+import { BudgetAmount, budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
+import { buildPaycheckBudgetGraph } from "./paycheckBudgetGraph.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 import { SafeSpendingPayday } from "./SafeSpendingPayday.tsx";
 
 function cashEvidenceText(summary: SafeSpendingSummary): string {
 	if (summary.reasons?.includes("cash-baseline-missing"))
 		return "Cash balance missing";
-	return "Cash cushion unavailable";
+	return labels.unavailable;
+}
+
+function statementLabel(
+	statement: NonNullable<
+		NonNullable<SafeSpendingPaycheck["statements"]>[number]
+	>,
+	accounts: Account[],
+): string {
+	const name =
+		accounts.find((account) => account.id === statement.cardAccountId)?.name ??
+		statement.cardAccountId;
+	return statement.kind === "open" ? `${name} so far` : name;
+}
+
+function PaycheckSection({
+	paycheck,
+	accounts,
+	cardOrder,
+}: {
+	paycheck: SafeSpendingPaycheck;
+	accounts: Account[];
+	/** Effective card order, so each card keeps its segment look in every paycheck section. */
+	cardOrder: readonly string[];
+}) {
+	const dateLabel = budgetDate(paycheck.date) ?? paycheck.date;
+	const heading = `${dateLabel} paycheck`;
+	const rank = (cardAccountId: string) => {
+		const index = cardOrder.indexOf(cardAccountId);
+		return index === -1 ? cardOrder.length : index;
+	};
+	// Array sort is stable: cards outside the effective order keep the
+	// backend order after the ordered ones.
+	const statements = [...(paycheck.statements ?? [])].sort(
+		(first, second) => rank(first.cardAccountId) - rank(second.cardAccountId),
+	);
+	const graph = buildPaycheckBudgetGraph({
+		amount: paycheck.amount,
+		statements: statements.map((statement) => ({
+			label: statementLabel(statement, accounts),
+			amount: statement.amount,
+		})),
+		billsTotal: paycheck.billsTotal,
+		savingsGoal: paycheck.savingsGoal,
+		left: paycheck.left,
+	});
+	return (
+		<section aria-label={heading} className="grid gap-2">
+			<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+				<h3 className="m-0 text-sm font-semibold">{heading}</h3>
+				<p className="m-0 text-xs text-muted-foreground">
+					<BudgetAmount
+						value={paycheck.amount}
+						testId={`paycheck-amount-${paycheck.date}`}
+					/>
+				</p>
+			</div>
+			<dl className="m-0 grid text-sm">
+				<BudgetMetric
+					primary
+					label={labels.leftForCardSpending}
+					value={paycheck.left}
+					testId={`paycheck-left-${paycheck.date}`}
+					describeShortfall={(amount) => `Over by ${amount}`}
+				/>
+			</dl>
+			{graph ? (
+				<div
+					className="grid gap-2"
+					data-testid={`paycheck-graph-${paycheck.date}`}
+				>
+					<SegmentedBar
+						caption="Paycheck breakdown"
+						captionClassName="sr-only"
+						formatAmount={exactMoney}
+						ariaLabel={`${heading} ${exactMoney(graph.headline)}. ${graph.segments.map((segment) => `${segment.label} ${exactMoney(segment.amount)}`).join(". ")}.`}
+						segments={graph.segments}
+					/>
+				</div>
+			) : (
+				<dl className="m-0 grid gap-2 text-sm">
+					{statements.map((statement) => (
+						<BudgetMetric
+							key={statement.cardAccountId}
+							label={statementLabel(statement, accounts)}
+							value={statement.amount}
+							testId={`paycheck-statement-${statement.cardAccountId}`}
+							describeShortfall={(amount) => `Over by ${amount}`}
+						/>
+					))}
+					<BudgetMetric
+						label={labels.bills}
+						value={paycheck.billsTotal}
+						testId={`paycheck-bills-${paycheck.date}`}
+						describeShortfall={(amount) => `Over by ${amount}`}
+					/>
+					<BudgetMetric
+						label={labels.savingsGoal}
+						value={paycheck.savingsGoal}
+						testId={`paycheck-goal-${paycheck.date}`}
+						describeShortfall={(amount) => `Over by ${amount}`}
+					/>
+				</dl>
+			)}
+		</section>
+	);
 }
 
 export function SafeSpendingBudget({
 	summary,
-	savingsTarget,
+	accounts,
 }: {
 	summary: SafeSpendingSummary;
-	savingsTarget: number;
+	accounts: Account[];
 }) {
-	const {
-		cycleReset,
-		daysUntilReset,
-		nextCycleEnd,
-		nextCycleDiscretionary,
-		nextCycleIncome,
-		forecastCashRoom,
-		cycleFundingPayday,
-	} = summary;
-	// Cash carried forward is the budget with cash cushion carried into the
-	// next cycle, so the next-cycle section reads the same funding room the
-	// cycle budget shows as With cash cushion.
-	const nextCycleCarryover = summary.fundingRoom;
-	const reset = budgetDate(cycleReset);
-	const nextEnd = budgetDate(nextCycleEnd);
-	const fundingPaycheck = budgetDate(cycleFundingPayday);
-	const missingIncome =
-		cycleFundingPayday == null ? "No cycle funding paycheck" : undefined;
-	const composition =
-		nextCycleIncome != null &&
-		nextCycleCarryover != null &&
-		firstBudgetShare(nextCycleIncome, nextCycleCarryover) !== null
-			? { income: nextCycleIncome, carryover: nextCycleCarryover }
-			: null;
-	const graph = buildCycleBudgetGraph({
-		fundingRoom: summary.fundingRoom,
-		incomeFunded: summary.incomeFunded,
-		savingsAllowance: summary.savingsAllowance,
-		savingsTarget,
-		cashCushion: summary.cashCushion,
-	});
+	const { cash, forecastCashRoom } = summary;
+	const nextPaycheckLabel = budgetDate(cash.nextPaycheck);
+	const paychecks = (summary.paychecks ?? []).slice(0, 2);
+	const cardOrder = summary.effectiveCardAccountIds ?? [];
 	return (
 		<div className="grid min-w-0 gap-4">
-			<section aria-label={labels.cycleBudget} className="grid gap-2">
-				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-					<h3 className="m-0 text-sm font-semibold">{labels.cycleBudget}</h3>
-					{fundingPaycheck && (
-						<p className="m-0 text-xs text-muted-foreground">
-							<time dateTime={cycleFundingPayday ?? undefined}>
-								{fundingPaycheck}
-							</time>{" "}
-							{labels.cycleFundingPaycheck}
-						</p>
-					)}
-				</div>
-				{reset && (
-					<p className="m-0 text-xs text-muted-foreground">
-						{daysUntilReset === 0
-							? "Resets today"
-							: daysUntilReset > 0
-								? `Resets in ${daysUntilReset} ${daysUntilReset === 1 ? "day" : "days"}`
-								: "Resets"}{" "}
-						· <time dateTime={cycleReset}>{reset}</time>
-					</p>
-				)}
-				{graph ? (
-					<div className="grid gap-2" data-testid="cycle-budget-graph">
-						<dl className="m-0 grid text-sm">
-							<BudgetMetric
-								primary
-								label={labels.withCashCushion}
-								value={graph.headline}
-								testId="with-cash-cushion"
-								describeShortfall={(amount) => `Over by ${amount}`}
-							/>
-						</dl>
-						<SegmentedBar
-							caption="Funding breakdown"
-							captionClassName="sr-only"
-							formatAmount={exactMoney}
-							ariaLabel={`${labels.withCashCushion} ${exactMoney(graph.headline)}. ${graph.segments.map((segment) => `${segment.label} ${exactMoney(segment.amount)}`).join(". ")}. ${labels.withoutCashCushion} ${exactMoney(graph.boundary)}.`}
-							boundary={{
-								amount: graph.boundary,
-								label: labels.withoutCashCushion,
-								testId: "income-funded",
-							}}
-							segments={graph.segments}
-						/>
-					</div>
-				) : (
-					<dl className="m-0 grid gap-2 text-sm">
-						<BudgetMetric
-							primary
-							label={labels.withCashCushion}
-							value={summary.fundingRoom}
-							testId="with-cash-cushion"
-							missingText={
-								summary.cashAvailable == null
-									? cashEvidenceText(summary)
-									: missingIncome
-							}
-							describeShortfall={(amount) => `Over by ${amount}`}
-						/>
-						<BudgetMetric
-							primary
-							label={labels.withoutCashCushion}
-							value={summary.incomeFunded}
-							testId="income-funded"
-							missingText={missingIncome}
-							showPlus
-							describeShortfall={(amount) => `Over by ${amount}`}
-						/>
-						<BudgetMetric
-							primary
-							label={`${labels.afterSavingsGoal} (${amountText(savingsTarget, labels.unavailable)} goal)`}
-							value={summary.savingsAllowance}
-							testId="savings-allowance"
-							missingText={missingIncome}
-							showPlus
-							describeShortfall={(amount) => `Short by ${amount}`}
-						/>
-					</dl>
-				)}
-			</section>
-			<SafeSpendingPayday summary={summary} />
-			<section
-				aria-label={labels.nextCycleSpending}
-				className="grid gap-2 border-t border-border pt-3"
-			>
-				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-					<h3 className="m-0 text-sm font-semibold">
-						{labels.nextCycleSpending}
-					</h3>
-					{(reset || nextEnd) && (
-						<p className="m-0 text-xs text-muted-foreground">
-							{reset && (
-								<>
-									{!nextEnd && "Starts "}
-									<time dateTime={cycleReset}>{reset}</time>
-								</>
-							)}
-							{reset && nextEnd ? " – " : nextEnd ? "Through " : ""}
-							{nextEnd && (
-								<time dateTime={nextCycleEnd ?? undefined}>{nextEnd}</time>
-							)}
-						</p>
-					)}
-				</div>
-				<p className="m-0 text-xl font-semibold">
-					<BudgetAmount
-						value={nextCycleDiscretionary}
-						testId="discretionary-next-cycle"
-						describeShortfall={(amount) => `Over by ${amount}`}
+			<section aria-label={labels.spareCash} className="grid gap-2">
+				<dl className="m-0 grid text-sm">
+					<BudgetMetric
+						primary
+						label={labels.spareCash}
+						value={cash.spare}
+						testId="spare-cash"
+						missingText={cashEvidenceText(summary)}
+						describeShortfall={(amount) => `Short by ${amount}`}
 					/>
+				</dl>
+				<p className="m-0 text-xs text-muted-foreground">
+					Cash {amountText(cash.available)}
+					{cash.paycheckToday != null && (
+						<>
+							{" "}
+							· {labels.todaysPaycheck} {amountText(cash.paycheckToday)}
+						</>
+					)}{" "}
+					· Due before the{" "}
+					{nextPaycheckLabel ? (
+						<>
+							<time dateTime={cash.nextPaycheck ?? undefined}>
+								{nextPaycheckLabel}
+							</time>{" "}
+							paycheck
+						</>
+					) : (
+						"next paycheck"
+					)}{" "}
+					{amountText(cash.dueBeforeNextPaycheck)}
 				</p>
 				{forecastCashRoom != null && forecastCashRoom < 0 && (
 					<p className="m-0 text-xs font-medium text-danger-text">
@@ -176,46 +171,16 @@ export function SafeSpendingBudget({
 						before a scheduled payment
 					</p>
 				)}
-				{composition ? (
-					<SegmentedBar
-						caption="Funding composition"
-						captionClassName="sr-only"
-						formatAmount={exactMoney}
-						ariaLabel={`Next cycle funding: From income ${exactMoney(composition.income)}. ${labels.cashCarriedForward} ${exactMoney(composition.carryover)}.`}
-						segments={[
-							{
-								label: "From income",
-								amount: composition.income,
-								tone: "sage",
-								pattern: "solid",
-								testId: "next-cycle-income",
-							},
-							{
-								label: labels.cashCarriedForward,
-								amount: composition.carryover,
-								tone: "plum",
-								pattern: "solid",
-								testId: "next-cycle-carryover",
-							},
-						]}
-					/>
-				) : (
-					<dl className="m-0 grid gap-1 text-sm">
-						<BudgetMetric
-							label="From income"
-							value={nextCycleIncome}
-							testId="next-cycle-income"
-							describeShortfall={(amount) => `Over by ${amount}`}
-						/>
-						<BudgetMetric
-							label={labels.cashCarriedForward}
-							value={nextCycleCarryover}
-							testId="next-cycle-carryover"
-							describeShortfall={(amount) => `Over by ${amount}`}
-						/>
-					</dl>
-				)}
 			</section>
+			{paychecks.map((paycheck) => (
+				<PaycheckSection
+					key={paycheck.date}
+					paycheck={paycheck}
+					accounts={accounts}
+					cardOrder={cardOrder}
+				/>
+			))}
+			<SafeSpendingPayday summary={summary} />
 		</div>
 	);
 }

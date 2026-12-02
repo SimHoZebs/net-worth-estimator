@@ -47,10 +47,6 @@ type SettingsField<K extends SettingKey> = {
 
 /** One field list drives defaults, sanitizing and optimistic merges. */
 const settingsFields: { [K in SettingKey]: SettingsField<K> } = {
-	cycleStartDay: {
-		default: 20,
-		read: (value: unknown) => monthlyDay(value, 20),
-	},
 	cardPayoffDay: {
 		default: 30,
 		read: (value: unknown) => monthlyDay(value, 30),
@@ -96,7 +92,6 @@ function assignSetting<K extends SettingKey>(
 }
 
 export const defaultSafeSpendingSettings = (): SafeSpendingSettings => ({
-	cycleStartDay: freshSetting("cycleStartDay"),
 	cardPayoffDay: freshSetting("cardPayoffDay"),
 	savingsTarget: freshSetting("savingsTarget"),
 	cardAccountIds: freshSetting("cardAccountIds"),

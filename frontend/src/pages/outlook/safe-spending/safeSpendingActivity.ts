@@ -1,4 +1,5 @@
 import type { TransferLink } from "@/api/generated/model/transferLink.ts";
+import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import {
 	accountTransactions,
@@ -13,9 +14,11 @@ import {
 	type TransactionOrder,
 } from "@/domain/transactionSort.ts";
 
-type SummaryWindow = Pick<
+/** The server-owned first ledger period plus the paycheck ledger that carries
+ * each tracked card's open statement start. */
+export type ActivityWindow = Pick<
 	SafeSpendingSummary,
-	"cycleStart" | "cycleEnd" | "cashAsOf"
+	"periodStart" | "cashAsOf" | "paychecks"
 >;
 
 export interface SafeSpendingActivitySummary {
@@ -115,12 +118,29 @@ function sortRows(
 	});
 }
 
+/** The earliest open statement start per tracked card across the ledger. A
+ * card's spending runs from that statement's start through the cash cut. */
+export function openStatementStartByCard(
+	paychecks: SafeSpendingPaycheck[] | null | undefined,
+): Map<string, string> {
+	const starts = new Map<string, string>();
+	for (const paycheck of paychecks ?? []) {
+		for (const statement of paycheck.statements ?? []) {
+			if (statement.kind !== "open") continue;
+			const known = starts.get(statement.cardAccountId);
+			if (known === undefined || statement.start < known)
+				starts.set(statement.cardAccountId, statement.start);
+		}
+	}
+	return starts;
+}
+
 /**
- * Recorded activity for the server-owned active spending cycle. Rows pass
- * the served bounds directly: on or after `cycleStart`, on or before
- * `cycleEnd`, and on or before the full `cashAsOf` UTC day. This adapter
- * only selects and groups saved rows for display; it does not recreate
- * allowance, bill, payoff, or threshold calculations.
+ * Recorded activity for the server-owned first ledger period. Card spending
+ * runs from each tracked card's open statement start through the full
+ * `cashAsOf` UTC day; cash rows run from `periodStart` through `cashAsOf`.
+ * This adapter only selects and groups saved rows for display; it does not
+ * recreate allowance, bill, payoff, or threshold calculations.
  */
 export function buildSafeSpendingActivity({
 	accounts,
@@ -135,7 +155,7 @@ export function buildSafeSpendingActivity({
 	transactions: Transaction[];
 	trackedIds: string[];
 	spendingIds: string[];
-	summary: SummaryWindow;
+	summary: ActivityWindow;
 	transferLinks?: TransferLink[];
 	order?: TransactionOrder;
 }): SafeSpendingActivity {
@@ -143,6 +163,7 @@ export function buildSafeSpendingActivity({
 	const accountById = new Map(accounts.map((account) => [account.id, account]));
 	const cardIds = [...new Set(trackedIds)];
 	const cashIds = [...new Set(spendingIds)];
+	const openStarts = openStatementStartByCard(summary.paychecks);
 	const linkById = new Map<string, TransferLink>();
 	for (const link of transferLinks) {
 		linkById.set(link.legA, link);
@@ -152,10 +173,18 @@ export function buildSafeSpendingActivity({
 	const spendingById = new Map<string, AccountTransaction>();
 	const cashByEdge = new Map<string, AccountTransaction>();
 	const selections = [
-		...cardIds.map((accountId) => ({ accountId, cash: false })),
-		...cashIds.map((accountId) => ({ accountId, cash: true })),
+		...cardIds.map((accountId) => ({
+			accountId,
+			cash: false,
+			start: openStarts.get(accountId) ?? summary.periodStart,
+		})),
+		...cashIds.map((accountId) => ({
+			accountId,
+			cash: true,
+			start: summary.periodStart,
+		})),
 	];
-	for (const { accountId, cash } of selections) {
+	for (const { accountId, cash, start } of selections) {
 		for (const row of accountTransactions({
 			accountId,
 			accounts,
@@ -171,8 +200,7 @@ export function buildSafeSpendingActivity({
 				saved.void ||
 				(!saved.enabled && !saved.pending) ||
 				(!saved.pending && row.excluded) ||
-				day < summary.cycleStart ||
-				day > summary.cycleEnd ||
+				day < start ||
 				day > summary.cashAsOf
 			)
 				continue;

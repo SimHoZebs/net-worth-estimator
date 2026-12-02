@@ -38,12 +38,11 @@ function renderDraft(
 describe("safe spending draft lifecycle", () => {
 	it("adopts settings that load after a clean URL-restored modal opens", async () => {
 		const { result, rerender } = renderDraft();
-		expect(result.current.numericInputs.cycleStartDay).toBe("20");
+		expect(result.current.numericInputs.cardPayoffDay).toBe("30");
 
 		rerender({
 			saved: {
 				...defaults,
-				cycleStartDay: 7,
 				cardPayoffDay: 15,
 				savingsTarget: 250,
 			},
@@ -51,7 +50,6 @@ describe("safe spending draft lifecycle", () => {
 
 		await waitFor(() => {
 			expect(result.current.numericInputs).toEqual({
-				cycleStartDay: "7",
 				cardPayoffDay: "15",
 				savingsTarget: "250",
 			});
@@ -60,12 +58,10 @@ describe("safe spending draft lifecycle", () => {
 
 		act(() => result.current.setNumericValue("savingsTarget", "300"));
 		expect(result.current.numericInputs).toEqual({
-			cycleStartDay: "7",
 			cardPayoffDay: "15",
 			savingsTarget: "300",
 		});
 		expect(result.current.dirtyNumericFields).toEqual({
-			cycleStartDay: false,
 			cardPayoffDay: false,
 			savingsTarget: true,
 		});

@@ -195,7 +195,7 @@ export async function safeSpendingReturnKeepsCache(ctx, ownerBundle) {
       await expect(card).toBeVisible();
       await expect(card.locator('[aria-busy="true"]')).toHaveCount(0);
       await expect(
-        card.getByRole("heading", { name: "Cycle budget", exact: true }),
+        card.getByRole("region", { name: "Spare cash", exact: true }),
       ).toBeVisible();
       assert.ok(cachedResponse, "Outlook must load the initial safe spending summary");
     } finally {
@@ -229,7 +229,7 @@ export async function safeSpendingReturnKeepsCache(ctx, ownerBundle) {
       await expect(card).toBeVisible({ timeout: 750 });
       await expect(card.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 750 });
       await expect(
-        card.getByRole("heading", { name: "Cycle budget", exact: true }),
+        card.getByRole("region", { name: "Spare cash", exact: true }),
       ).toBeVisible({ timeout: 750 });
       assert.equal(
         await remountRequest,

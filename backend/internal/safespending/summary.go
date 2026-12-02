@@ -38,11 +38,12 @@ type cutState struct {
 	transactions   []types.Transaction
 	ctx            *amounts
 	claims         claimStateResult
-	categories     map[string]types.TransactionCategory
 	reconciliation incomeReconciliation
 	balanceViews   map[int64]cardstatements.RecordedBalance
-	cycleStart     string
 	cut            int64
+	// periodEnd bounds the first ledger period: the day before the second
+	// ledger paycheck, or the horizon when the ledger holds one paycheck.
+	periodEnd      string
 	knownAvailable bool
 	// replayed holds per-account cash deltas from recorded movements occurring
 	// after the selected checkpoint; pending and posted movements contribute
@@ -59,14 +60,9 @@ type cutState struct {
 }
 
 func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) *cutState {
-	return cashEvidenceWithCategories(model, settings, cut, nil)
-}
-
-func cashEvidenceWithCategories(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64, categories map[string]types.TransactionCategory) *cutState {
 	day := domain.FormatIsoDate(time.Unix(cut, 0))
-	s := types.SafeSpendingSummary{CashAsOf: day, Reasons: []string{}, Bills: []types.SafeSpendingBill{}}
-	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, categories: categories, cut: cut, uncovered: map[string]*float64{}}
-	st.cycleStart = st.incomeCycleStart()
+	s := types.SafeSpendingSummary{CashAsOf: day, Reasons: []string{}, Bills: []types.SafeSpendingBill{}, Paychecks: []types.SafeSpendingPaycheck{}}
+	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, cut: cut, uncovered: map[string]*float64{}}
 	st.claims = claimState(model, cut)
 	st.applyConfirmedFacts()
 	st.reconciliation = st.reconcileIncome()
@@ -234,7 +230,7 @@ func (st *cutState) deriveBaselines() {
 		}
 	}
 	if publish {
-		st.s.CashAvailable = evidence.Money(available)
+		st.s.Cash.Available = evidence.Money(available)
 	}
 }
 

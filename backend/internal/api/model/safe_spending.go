@@ -28,7 +28,6 @@ func (b *safeSpendingBody) UnmarshalJSON(data []byte) error {
 	type plain safeSpendingBody
 	var decoded struct {
 		*plain
-		CycleStartDay optional[int]     `json:"cycleStartDay"`
 		CardPayoffDay optional[int]     `json:"cardPayoffDay"`
 		SavingsTarget optional[float64] `json:"savingsTarget"`
 	}
@@ -36,10 +35,9 @@ func (b *safeSpendingBody) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
-	if decoded.CycleStartDay.Null || decoded.CardPayoffDay.Null || decoded.SavingsTarget.Null {
-		return fmt.Errorf("cycleStartDay, cardPayoffDay, and savingsTarget cannot be null")
+	if decoded.CardPayoffDay.Null || decoded.SavingsTarget.Null {
+		return fmt.Errorf("cardPayoffDay and savingsTarget cannot be null")
 	}
-	b.CycleStartDay = decoded.CycleStartDay.Value
 	b.CardPayoffDay = decoded.CardPayoffDay.Value
 	b.SavingsTarget = decoded.SavingsTarget.Value
 	return nil

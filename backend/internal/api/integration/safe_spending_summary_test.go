@@ -13,10 +13,9 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *testing.T) {
+func TestSafeSpendingSummaryExcludesUnclaimedPendingIncomeFromLedger(t *testing.T) {
 	scoped := openAPIStore(t)
 	now := time.Now().UTC()
-	today := now.Format("2006-01-02")
 	fundingDate := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 	if _, err := scoped.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true}); err != nil {
 		t.Fatal(err)
@@ -32,9 +31,9 @@ func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *tes
 		t.Fatal(err)
 	}
 	if _, err := scoped.CreateSchedule(types.Schedule{
-		ID: "commitments", Name: "Cycle commitments", SourceAccountID: ptr("checking"),
+		ID: "commitments", Name: "Period commitments", SourceAccountID: ptr("checking"),
 		Amount: amount("5845.45"), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
-		StartDate: today, EndDate: &today, Enabled: true,
+		StartDate: fundingDate, EndDate: &fundingDate, Enabled: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -70,11 +69,9 @@ func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *tes
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Start the active cycle after the 45-day-old payroll but before today's
-	// pending credit, including when that credit is timestamped yesterday.
-	cycleStartDay := now.AddDate(0, 0, -15).Day()
+	// The first funding date is still upcoming, so the ledger starts there.
 	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{
-		CycleStartDay: cycleStartDay, CardPayoffDay: 1, CashAccountIDs: []string{"checking"},
+		CardPayoffDay: 1, CashAccountIDs: []string{"checking"},
 		IncomeScheduleIDs: []string{"funding"}, BillScheduleIDs: []string{"commitments"}, CardAccountIDs: []string{},
 	}); err != nil {
 		t.Fatal(err)
@@ -88,17 +85,23 @@ func TestSafeSpendingSummaryExcludesEmbeddedPendingIncomeFromCycleCushion(t *tes
 	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.CashAvailable == nil || *got.CashAvailable != available ||
-		got.IncomeFunded == nil || *got.IncomeFunded != 1612.89 ||
-		got.FundingRoom == nil || *got.FundingRoom != 1958.22 {
+	// The unrelated pending bank credit stays out of the ledger: the first
+	// paycheck carries its scheduled amount minus the in-period commitments.
+	// The commitments fall due on the next paycheck itself, so spare cash
+	// stays whole: nothing is due before it.
+	if got.Cash.Available == nil || *got.Cash.Available != available ||
+		len(got.Paychecks) == 0 || got.Paychecks[0].Amount == nil || *got.Paychecks[0].Amount != 7458.34 ||
+		got.Paychecks[0].BillsTotal == nil || *got.Paychecks[0].BillsTotal != 5845.45 ||
+		got.Paychecks[0].Left == nil || *got.Paychecks[0].Left != 1612.89 ||
+		got.Cash.Spare == nil || *got.Cash.Spare != available {
 		value := func(v *float64) any {
 			if v == nil {
 				return nil
 			}
 			return *v
 		}
-		t.Fatalf("embedded income summary: checking=%v incomeFunded=%v fundingRoom=%v full=%+v",
-			value(got.CashAvailable), value(got.IncomeFunded), value(got.FundingRoom), got)
+		t.Fatalf("ledger summary: checking=%v left=%v spare=%v full=%+v",
+			value(got.Cash.Available), value(got.Paychecks[0].Left), value(got.Cash.Spare), got)
 	}
 }
 
@@ -136,9 +139,10 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 			if _, err := st.ApplySync([]store.SyncCheckpoint{{AccountID: account, Balance: cash + 50, AvailableBalance: &cash, ObservedAt: midnight.Unix() - 1, Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN}}, nil); err != nil {
 				t.Fatal(err)
 			}
-			// Tomorrow's income must land by the payoff so it offsets today's
-			// bill in payoff capacity at month boundaries and month starts.
-			if err := st.SetSafeSpendingSettings(types.SafeSpendingSettings{CycleStartDay: 1, CardPayoffDay: midnight.AddDate(0, 0, 1).Day(), SavingsTarget: float64(25 + i), IncomeScheduleIDs: []string{"income"}, CashAccountIDs: []string{account}, BillScheduleIDs: []string{"same-bill"}}); err != nil {
+			// Tomorrow's income is the first ledger paycheck, so the bills
+			// window starts at today's cut and today's bill stays visible
+			// in it as overdue for its period.
+			if err := st.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: midnight.AddDate(0, 0, 1).Day(), SavingsTarget: float64(25 + i), IncomeScheduleIDs: []string{"income"}, CashAccountIDs: []string{account}, BillScheduleIDs: []string{"same-bill"}}); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -174,15 +178,21 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 		if i == 1 {
 			wantCash += 50 // Bob chose posted while Alice kept available.
 		}
-		if got.CashAsOf != day || got.Revision != revision || len(got.Bills) != 1 || got.Bills[0].Name != subject+" bill" || got.Bills[0].Status != "unpaid" {
+		// The monthly bill recurs from today into the first period: today's
+		// occurrence is inside the bills window with no exact claim, and
+		// next month's falls inside the first paycheck period.
+		if got.CashAsOf != day || got.Revision != revision || len(got.Bills) != 2 || got.Bills[0].Name != subject+" bill" || got.Bills[0].Status != "unpaid" || got.Bills[0].Date != day {
 			t.Fatalf("%s summary %+v", subject, got)
 		}
-		// The pre-payday bill is 20, so cash reflects the account display basis.
-		if got.CashAvailable == nil || *got.CashAvailable != wantCash {
+		// The pre-payday bill is overdue, so cash reflects the account display basis.
+		if got.Cash.Available == nil || *got.Cash.Available != wantCash {
 			t.Fatalf("%s summary did not follow account display basis: %+v", subject, got)
 		}
-		if got.IncomeFunded == nil || got.SavingsAllowance == nil ||
-			*got.IncomeFunded-*got.SavingsAllowance != float64(25+i) {
+		// The tenant income is 20 per paycheck and one 20 bill lands in the
+		// first period, so left is income minus dues minus the tenant goal.
+		if len(got.Paychecks) == 0 || got.Paychecks[0].Left == nil ||
+			got.Paychecks[0].SavingsGoal != float64(25+i) ||
+			*got.Paychecks[0].Left != 20-20-float64(25+i) {
 			t.Fatalf("%s did not use the tenant's savings goal: %+v", subject, got)
 		}
 	}

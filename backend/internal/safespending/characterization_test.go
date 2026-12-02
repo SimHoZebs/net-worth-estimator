@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -29,56 +28,35 @@ const characterizationAnchorMonth = "2026-11"
 // uiSummarySnapshot is exactly the UI-read slice of SafeSpendingSummary pinned
 // by the characterization goldens. Bills carry every JSON field.
 type uiSummarySnapshot struct {
-	CashAsOf                 string                   `json:"cashAsOf"`
-	CycleStart               string                   `json:"cycleStart"`
-	CycleEnd                 string                   `json:"cycleEnd"`
-	CycleReset               string                   `json:"cycleReset"`
-	DaysUntilReset           int                      `json:"daysUntilReset"`
-	NextCycleEnd             string                   `json:"nextCycleEnd"`
-	CycleFundingPayday       *string                  `json:"cycleFundingPayday"`
-	PayoffDate               string                   `json:"payoffDate"`
-	PaymentPeriodStart       string                   `json:"paymentPeriodStart"`
-	IncomeFunded             *float64                 `json:"incomeFunded"`
-	SavingsAllowance         *float64                 `json:"savingsAllowance"`
-	FundingRoom              *float64                 `json:"fundingRoom"`
-	NextCycleIncome          *float64                 `json:"nextCycleIncome"`
-	NextCycleDiscretionary   *float64                 `json:"nextCycleDiscretionary"`
-	ForecastCashRoom         *float64                 `json:"forecastCashRoom"`
-	CashCushion              *float64                 `json:"cashCushion"`
-	PaidByPayday             *float64                 `json:"paidByPayday"`
-	UnpaidByPayday           *float64                 `json:"unpaidByPayday"`
-	CashAvailable            *float64                 `json:"cashAvailable"`
-	EffectiveCashAccountIDs  []string                 `json:"effectiveCashAccountIds"`
-	EffectiveCardAccountIDs  []string                 `json:"effectiveCardAccountIds"`
-	EffectiveBillScheduleIDs []string                 `json:"effectiveBillScheduleIds"`
-	Reasons                  []string                 `json:"reasons"`
-	Bills                    []types.SafeSpendingBill `json:"bills"`
+	CashAsOf                 string                       `json:"cashAsOf"`
+	Cash                     types.SafeSpendingCash       `json:"cash"`
+	Paychecks                []types.SafeSpendingPaycheck `json:"paychecks"`
+	PeriodStart              string                       `json:"periodStart"`
+	NextPaycheck             *string                      `json:"nextPaycheck"`
+	PaidThisPeriod           *float64                     `json:"paidThisPeriod"`
+	StillToPayThisPeriod     *float64                     `json:"stillToPayThisPeriod"`
+	ForecastCashRoom         *float64                     `json:"forecastCashRoom"`
+	EffectiveCashAccountIDs  []string                     `json:"effectiveCashAccountIds"`
+	EffectiveCardAccountIDs  []string                     `json:"effectiveCardAccountIds"`
+	EffectiveBillScheduleIDs []string                     `json:"effectiveBillScheduleIds"`
+	Reasons                  []string                     `json:"reasons"`
+	Bills                    []types.SafeSpendingBill     `json:"bills"`
 }
 
 func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
 	reasons := append([]string{}, s.Reasons...)
 	sort.Strings(reasons)
 	bills := append([]types.SafeSpendingBill{}, s.Bills...)
+	paychecks := append([]types.SafeSpendingPaycheck{}, s.Paychecks...)
 	return uiSummarySnapshot{
 		CashAsOf:                 s.CashAsOf,
-		CycleStart:               s.CycleStart,
-		CycleEnd:                 s.CycleEnd,
-		CycleReset:               s.CycleReset,
-		DaysUntilReset:           s.DaysUntilReset,
-		NextCycleEnd:             s.NextCycleEnd,
-		CycleFundingPayday:       s.CycleFundingPayday,
-		PayoffDate:               s.PayoffDate,
-		PaymentPeriodStart:       s.PaymentPeriodStart,
-		IncomeFunded:             s.IncomeFunded,
-		SavingsAllowance:         s.SavingsAllowance,
-		FundingRoom:              s.FundingRoom,
-		NextCycleIncome:          s.NextCycleIncome,
-		NextCycleDiscretionary:   s.NextCycleDiscretionary,
+		Cash:                     s.Cash,
+		Paychecks:                paychecks,
+		PeriodStart:              s.PeriodStart,
+		NextPaycheck:             s.NextPaycheck,
+		PaidThisPeriod:           s.PaidThisPeriod,
+		StillToPayThisPeriod:     s.StillToPayThisPeriod,
 		ForecastCashRoom:         s.ForecastCashRoom,
-		CashCushion:              s.CashCushion,
-		PaidByPayday:             s.PaidByPayday,
-		UnpaidByPayday:           s.UnpaidByPayday,
-		CashAvailable:            s.CashAvailable,
 		EffectiveCashAccountIDs:  s.EffectiveCashAccountIDs,
 		EffectiveCardAccountIDs:  s.EffectiveCardAccountIDs,
 		EffectiveBillScheduleIDs: s.EffectiveBillScheduleIDs,
@@ -107,8 +85,6 @@ type characterizationFixture struct {
 	name       string
 	model      *types.FinancialModel
 	settings   *types.SafeSpendingSettings
-	categories map[string]types.TransactionCategory
-	cycleDay   int
 	closingDay int
 	payoffDay  int
 }
@@ -139,16 +115,13 @@ func monthDay(month string, day int) string {
 	return fmt.Sprintf("%s-%02d", month, day)
 }
 
-func cutGrid(t *testing.T, cycleDay, closingDay, payoffDay int) []namedCutValue {
+func cutGrid(t *testing.T, closingDay, payoffDay int) []namedCutValue {
 	t.Helper()
-	resetDate := monthDay(characterizationAnchorMonth, cycleDay)
 	closeDate := monthDay(characterizationAnchorMonth, closingDay)
 	payoffDate := monthDay(characterizationAnchorMonth, payoffDay)
-	midCycle := domain.FormatIsoDate(domain.MustParseIsoDate(resetDate).AddDate(0, 0, 8))
+	midMonth := monthDay(characterizationAnchorMonth, 15)
 	return []namedCutValue{
-		namedCut(t, "day-before-reset", previousIsoDay(resetDate)),
-		namedCut(t, "reset-day", resetDate),
-		namedCut(t, "mid-cycle", midCycle),
+		namedCut(t, "mid-month", midMonth),
 		namedCut(t, "day-before-card-close", previousIsoDay(closeDate)),
 		namedCut(t, "close-day", closeDate),
 		namedCut(t, "day-after-close", nextIsoDay(closeDate)),
@@ -166,43 +139,40 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 	t.Helper()
 	fixtures := []characterizationFixture{}
 
-	add := func(name string, model *types.FinancialModel, settings *types.SafeSpendingSettings, categories map[string]types.TransactionCategory) {
-		fixtures = append(fixtures, makeFixture(name, model, settings, categories))
+	add := func(name string, model *types.FinancialModel, settings *types.SafeSpendingSettings) {
+		fixtures = append(fixtures, makeFixture(name, model, settings))
 	}
 
 	// Reusable existing fixtures, exactly as production tests construct them.
 	pm, ps := paydayFixture(t)
-	add("paydayFixture", pm, ps, nil)
+	add("paydayFixture", pm, ps)
 
 	nm, ns := novemberForecastFixture(t)
-	add("novemberForecastFixture", nm, ns, nil)
-
-	em, es, etx := embeddedIncomeFixture()
-	add("embeddedIncomeFixture", em, es, embeddedIncomeCategories(etx))
+	add("novemberForecastFixture", nm, ns)
 
 	// baseModel variants.
 	bm := baseModel()
-	add("baseModel", bm, nil, nil)
+	add("baseModel", bm, nil)
 
 	noAvail := baseModel()
 	noAvail.Checkpoints[0].AvailableBalance = nil
-	add("baseModel-no-available-balance", noAvail, nil, nil)
+	add("baseModel-no-available-balance", noAvail, nil)
 
 	noCp := baseModel()
 	noCp.Checkpoints = nil
-	add("baseModel-no-checkpoint", noCp, nil, nil)
+	add("baseModel-no-checkpoint", noCp, nil)
 
 	scheduled := baseModel()
 	scheduled.Schedules = []types.Schedule{
 		bill("rent", "2026-11-15", 1200),
 		{ID: "salary", Name: "salary", Destinations: []string{"checking"}, Amount: fixed(4000), Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}, StartDate: "2026-11-30", Enabled: true},
 	}
-	add("baseModel-scheduled", scheduled, &types.SafeSpendingSettings{IncomeScheduleIDs: []string{"salary"}}, nil)
+	add("baseModel-scheduled", scheduled, &types.SafeSpendingSettings{IncomeScheduleIDs: []string{"salary"}})
 
 	// New scenarios built with the scenario builder use non-"checking" ids.
 	addScenario := func(name string, s *scenario) {
-		model, settings, categories, _ := s.prepared()
-		add(name, model, settings, categories)
+		model, settings, _ := s.prepared()
+		add(name, model, settings)
 	}
 
 	addScenario("scenario-simple-cash", newScenario(t).
@@ -267,7 +237,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		hold := unpriced(pricedPendingCharge("pending-claimed-charge", 35, "2026-11-14T12:00:00Z"))
 		hold.Claim = &types.TransactionClaim{ScheduleID: "charge-schedule", OccurrenceDate: "2026-11-12"}
 		m.Transactions = []types.Transaction{hold}
-		add("regression-pending-claim-in-range", m, nil, nil)
+		add("regression-pending-claim-in-range", m, nil)
 	}
 	{
 		// (a2) Same shape dated beyond the ledger horizon (card closes on
@@ -287,7 +257,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 			CashAccountIDs:    []string{"checking"},
 			IncomeScheduleIDs: []string{"salary"},
 			BillScheduleIDs:   []string{"rent"},
-		}, nil)
+		})
 	}
 	{
 		// (b) Explicit selection of a strict subset of enabled cards with an
@@ -305,7 +275,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 			CashAccountIDs:    []string{"checking"},
 			IncomeScheduleIDs: []string{"salary"},
 			BillScheduleIDs:   []string{"rent"},
-		}, nil)
+		})
 	}
 	{
 		// (c) Scheduled card-autopay bill (cash to card) due inside the
@@ -322,20 +292,16 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		m.Schedules = append(m.Schedules, autopay)
 		add("regression-scheduled-card-autopay", m, &types.SafeSpendingSettings{
 			BillScheduleIDs: []string{"card-payment"},
-		}, nil)
+		})
 	}
 
 	return fixtures
 }
 
-func makeFixture(name string, model *types.FinancialModel, settings *types.SafeSpendingSettings, categories map[string]types.TransactionCategory) characterizationFixture {
+func makeFixture(name string, model *types.FinancialModel, settings *types.SafeSpendingSettings) characterizationFixture {
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
 	}
-	if categories == nil {
-		categories = map[string]types.TransactionCategory{}
-	}
-	cycleDay := calendarDay(settings.CycleStartDay, types.DefaultSafeSpendingCycleStartDay)
 	payoffDay := calendarDay(settings.CardPayoffDay, types.DefaultSafeSpendingPaydayDay)
 	closingDay := cardstatements.DefaultClosingDay
 	for _, a := range model.Accounts {
@@ -344,7 +310,7 @@ func makeFixture(name string, model *types.FinancialModel, settings *types.SafeS
 			break
 		}
 	}
-	return characterizationFixture{name: name, model: model, settings: settings, categories: categories, cycleDay: cycleDay, closingDay: closingDay, payoffDay: payoffDay}
+	return characterizationFixture{name: name, model: model, settings: settings, closingDay: closingDay, payoffDay: payoffDay}
 }
 
 func TestCharacterizationGolden(t *testing.T) {
@@ -379,8 +345,8 @@ func TestCharacterizationGolden(t *testing.T) {
 
 func buildFixtureGolden(t *testing.T, fixture characterizationFixture) fixtureGolden {
 	cuts := []cutGolden{}
-	for _, cut := range cutGrid(t, fixture.cycleDay, fixture.closingDay, fixture.payoffDay) {
-		summary := BuildAtCutWithTransactionCategories(fixture.model, fixture.settings, cut.cut, fixture.categories)
+	for _, cut := range cutGrid(t, fixture.closingDay, fixture.payoffDay) {
+		summary := BuildAtCut(fixture.model, fixture.settings, cut.cut)
 		statements := deriveStatements(fixture.model, fixture.settings, cut.cut)
 		if statements == nil {
 			statements = []types.DerivedStatement{}

@@ -18,22 +18,13 @@ type LedgerInput struct {
 	Payoffs  []string
 }
 
-// CarryScope narrows the carried statement slice to activity the next paycheck
-// funds: charges at or after the reset already belong to the next funding
-// bucket, and so do payments at or after its funding date.
-type CarryScope struct {
-	Reset           string
-	NextFundingDate string
-}
-
 // cardActivity carries the owed change for one dated row. A charge raises the
 // balance of the statement whose period contains the row; a payment settles
 // the oldest unpaid statement and any excess moves forward, never back.
 type cardActivity struct {
-	date            string
-	charge          float64
-	payment         float64
-	firstPayoffOnly bool
+	date    string
+	charge  float64
+	payment float64
 }
 
 // transferLeg tells how one single-destination movement touches a card. It
@@ -51,50 +42,36 @@ const (
 
 // CardStatementRows prices one payoff per close in date order. Each newer
 // statement is funded only by its own period's charges, so summing the rows
-// never counts a carried balance twice. Payments are allocated oldest first
+// never counts a balance twice. Payments are allocated oldest first
 // across all rows with the remainder carried forward. A row is nil precisely
 // when its own amount is unknown or an unknown older row makes its payment
 // allocation ambiguous; exact is true only when every row is known and no
 // pending gate holds.
-func CardStatementRows(in LedgerInput) ([]*float64, bool, float64) {
+func CardStatementRows(in LedgerInput) ([]*float64, bool) {
 	return newStatementLedger(in).price()
 }
 
-// CarriedCardStatementRows prices the slice of debt that a later paycheck
-// funds. It shares the ledger collection and allocation with the plain slice;
-// only the carry window differs, and debt beyond the ledger horizon is returned
-// separately.
-func CarriedCardStatementRows(in LedgerInput, scope CarryScope) ([]*float64, bool, float64) {
-	l := newStatementLedger(in)
-	l.carried, l.scope = true, scope
-	return l.price()
-}
-
 // statementLedger collects a card's dated activity and allocates it over
-// closes and payoffs. A plain ledger leaves carried false and carries no
-// exclusion window.
+// closes and payoffs.
 type statementLedger struct {
-	in      LedgerInput
-	carried bool
-	scope   CarryScope
+	in LedgerInput
 
-	bases        []float64
-	basesKnown   []bool
-	activities   []cardActivity
-	pendingGate  bool
-	outsideRange float64
+	bases       []float64
+	basesKnown  []bool
+	activities  []cardActivity
+	pendingGate bool
 }
 
 func newStatementLedger(in LedgerInput) *statementLedger {
 	return &statementLedger{in: in}
 }
 
-func (l *statementLedger) price() ([]*float64, bool, float64) {
+func (l *statementLedger) price() ([]*float64, bool) {
 	if !l.prepare() || !l.collect() {
-		return nil, false, 0
+		return nil, false
 	}
 	rows, known := l.allocate()
-	return rows, known && !l.pendingGate, l.outsideRange
+	return rows, known && !l.pendingGate
 }
 
 // prepare opens the ledger from the derived balance at the first close
@@ -255,7 +232,6 @@ func (l *statementLedger) collectRecorded(claims claimSet) bool {
 			continue
 		}
 		date := evidence.PostingDay(tx)
-		incurred := date
 		if tx.Pending {
 			// An authorization that remains open cannot post into a prior
 			// close. Keep the observed statement and locate the potential
@@ -277,27 +253,8 @@ func (l *statementLedger) collectRecorded(claims claimSet) bool {
 			return false
 		}
 		period := periodOf(l.in.Closes, date)
-		if !isPayment {
-			if l.carried && incurred >= l.scope.Reset {
-				continue
-			}
-			if period < 0 {
-				// A priced current-cycle authorization still belongs to this
-				// funding bucket when its payoff is past the ledger horizon.
-				// Reserve it once as outside-horizon carry: no in-range row
-				// exists and no next-bucket debit offset is attached to it.
-				if l.carried && tx.Pending && tx.SourceAccountID != nil && *tx.SourceAccountID == cardID {
-					if tx.Claim != nil && claims.settled(*tx.Claim) {
-						continue
-					}
-					if held := l.pendingCardChargeAmount(tx); held != nil {
-						l.outsideRange += *held
-					} else {
-						l.pendingGate = true
-					}
-				}
-				continue
-			}
+		if !isPayment && period < 0 {
+			continue
 		}
 		amount, known := ev.RecordedAmount(tx.ID)
 		if tx.Pending {
@@ -371,14 +328,6 @@ func (l *statementLedger) collectScheduled(claims claimSet) bool {
 				continue
 			}
 			leg, ok := scheduledLeg(*row.Rule, cardID, l.in.Tracked)
-			if l.carried {
-				if leg == legPayment && date > l.in.Payoffs[0] && date >= l.scope.NextFundingDate {
-					continue
-				}
-				if leg != legPayment && date >= l.scope.Reset {
-					continue
-				}
-			}
 			if leg != legPayment && periodOf(l.in.Closes, date) < 0 {
 				continue
 			}
@@ -408,7 +357,7 @@ func (l *statementLedger) collectBills() bool {
 	through := l.in.Payoffs[len(l.in.Payoffs)-1]
 	for _, bill := range ev.Bills() {
 		date := max(ev.CashAsOf(), bill.Date)
-		if date > through || (l.carried && date > l.in.Payoffs[0] && date >= l.scope.NextFundingDate) || bill.Status == "paid" {
+		if date > through || bill.Status == "paid" {
 			continue
 		}
 		applies, allocated := scheduledPaymentTo(bill.ScheduleID, model, cardID)
@@ -422,10 +371,7 @@ func (l *statementLedger) collectBills() bool {
 			if bill.Amount == nil {
 				return false
 			}
-			l.activities = append(l.activities, cardActivity{
-				date: date, payment: *bill.Amount,
-				firstPayoffOnly: l.carried && date >= l.scope.NextFundingDate,
-			})
+			l.activities = append(l.activities, cardActivity{date: date, payment: *bill.Amount})
 			continue
 		}
 		return false
@@ -434,7 +380,7 @@ func (l *statementLedger) collectBills() bool {
 }
 
 // allocate nets each period's charges and applies payments oldest first. Each
-// newer statement starts at its own debt, so a carried balance is never counted
+// newer statement starts at its own debt, so a balance is never counted
 // twice. A row is nil when its own period is unknown, when carry into it is
 // unknown, or when an unknown older row leaves its payment allocation
 // ambiguous. Allocation is ambiguous only on unsettled carry at the unknown
@@ -443,10 +389,8 @@ func (l *statementLedger) collectBills() bool {
 // carry or payments consumes nothing and creates no credit, so an unrelated
 // newer row with no new payments stays known. A known credit base or
 // overpayment entering an unknown period poisons downstream allocation, while
-// a payment fully consumed by an older known row does not. For the carried
-// slice, first-payoff-only payments apply within their payoff but never carry,
-// so they poison only later rows in the same payoff. exact is true only when
-// every row is known.
+// a payment fully consumed by an older known row does not. exact is true only
+// when every row is known.
 func (l *statementLedger) allocate() ([]*float64, bool) {
 	closes, payoffs := l.in.Closes, l.in.Payoffs
 	// Net each period before clamping so a refund before a purchase cannot be
@@ -473,18 +417,10 @@ func (l *statementLedger) allocate() ([]*float64, bool) {
 		}
 		credits := activities[start:nextActivity]
 		samePayoffPoisoned := false
-		unconsumed := func(carryableOnly bool) float64 {
-			total := 0.0
-			if !carryableOnly {
-				total += remaining
-			} else if !carryUnknown {
-				total += remaining
-			}
+		unconsumed := func() float64 {
+			total := remaining
 			for _, credit := range credits {
 				if credit.payment <= 0 {
-					continue
-				}
-				if carryableOnly && credit.firstPayoffOnly {
 					continue
 				}
 				total += credit.payment
@@ -503,10 +439,8 @@ func (l *statementLedger) allocate() ([]*float64, bool) {
 			}
 			if !ownKnown {
 				rows[i] = nil
-				if unconsumed(false) > 0 {
+				if unconsumed() > 0 {
 					samePayoffPoisoned = true
-				}
-				if unconsumed(true) > 0 {
 					carryUnknown = true
 					remaining = 0
 				}
@@ -528,12 +462,9 @@ func (l *statementLedger) allocate() ([]*float64, bool) {
 		}
 		if !carryUnknown {
 			for _, credit := range credits {
-				if !credit.firstPayoffOnly {
-					remaining += credit.payment
-				}
+				remaining += credit.payment
 			}
 		}
-		_ = samePayoffPoisoned
 	}
 	known := true
 	for _, row := range rows {
@@ -554,7 +485,7 @@ func estimateOpenCycle(ev Evidence, model *types.FinancialModel, cardID string, 
 		closePayoff = shiftIsoDay(estimated, 1)
 	}
 	closes := []StatementClose{{Date: lastClosed, Closed: true}, {Date: estimated, Closed: false}}
-	amounts, _, _ := CardStatementRows(LedgerInput{
+	amounts, _ := CardStatementRows(LedgerInput{
 		Evidence: ev,
 		Model:    model,
 		CardID:   cardID,

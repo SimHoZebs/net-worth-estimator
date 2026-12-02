@@ -10,7 +10,7 @@ import (
 )
 
 // scenario is a test-only fluent builder that reads like a user situation and
-// runs production BuildAtCutWithTransactionCategories unchanged. New scenarios
+// runs production BuildAtCut unchanged. New scenarios
 // use non-"checking" account ids by default. Amounts reuse fixed/ptr; times
 // reuse stamp; assertions reuse assertMoney.
 //
@@ -26,12 +26,11 @@ import (
 //		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 }).
 //		build()
 type scenario struct {
-	t          *testing.T
-	cut        int64
-	cutSet     bool
-	model      types.FinancialModel
-	base       types.SafeSpendingSettings
-	categories map[string]types.TransactionCategory
+	t      *testing.T
+	cut    int64
+	cutSet bool
+	model  types.FinancialModel
+	base   types.SafeSpendingSettings
 
 	cashIDs   []string
 	cardIDs   []string
@@ -59,7 +58,6 @@ func newScenario(t *testing.T) *scenario {
 	t.Helper()
 	return &scenario{
 		t:           t,
-		categories:  map[string]types.TransactionCategory{},
 		checkpoints: map[string]*checkpointRequest{},
 	}
 }
@@ -212,6 +210,7 @@ func (s *scenario) billUnknownAmount(id, day string, from ...string) *scenario {
 		Amount:          types.TransactionAmountResolution{Resolver: "unavailable", Config: map[string]any{}, Inputs: map[string]types.AmountInputBinding{}},
 		Recurrence:      types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate},
 		StartDate:       types.IsoDate(day),
+		EndDate:         ptr(types.IsoDate(day)),
 		Enabled:         true,
 	})
 	s.billIDs = append(s.billIDs, id)
@@ -433,7 +432,7 @@ func (s *scenario) firstCash() string {
 
 // prepared resolves defaults and returns production inputs. It does not
 // mutate anything the caller already read.
-func (s *scenario) prepared() (*types.FinancialModel, *types.SafeSpendingSettings, map[string]types.TransactionCategory, int64) {
+func (s *scenario) prepared() (*types.FinancialModel, *types.SafeSpendingSettings, int64) {
 	s.t.Helper()
 	if !s.cutSet {
 		s.t.Fatal("scenario.at(...) or scenario.atCut(...) must set the evidence cut before build")
@@ -466,31 +465,27 @@ func (s *scenario) prepared() (*types.FinancialModel, *types.SafeSpendingSetting
 	for _, mutate := range s.settingsFns {
 		mutate(&settings)
 	}
-	categories := map[string]types.TransactionCategory{}
-	for k, v := range s.categories {
-		categories[k] = v
-	}
-	return &model, &settings, categories, s.cut
+	return &model, &settings, s.cut
 }
 
 // derivedStatements reuses the scenario inputs to price card statements from
 // the same evidence cut, without going through the summary wire fields.
 func (s *scenario) derivedStatements() []types.DerivedStatement {
-	model, settings, _, cut := s.prepared()
+	model, settings, cut := s.prepared()
 	return deriveStatements(model, settings, cut)
 }
 
-// build runs production BuildAtCutWithTransactionCategories over the scenario.
+// build runs production BuildAtCut over the scenario.
 func (s *scenario) build() types.SafeSpendingSummary {
 	s.t.Helper()
-	model, settings, categories, cut := s.prepared()
-	return BuildAtCutWithTransactionCategories(model, settings, cut, categories)
+	model, settings, cut := s.prepared()
+	return BuildAtCut(model, settings, cut)
 }
 
 // buildAt runs production at an explicit cut without changing the scenario's
 // configured cut.
 func (s *scenario) buildAt(cut int64) types.SafeSpendingSummary {
 	s.t.Helper()
-	model, settings, categories, _ := s.prepared()
-	return BuildAtCutWithTransactionCategories(model, settings, cut, categories)
+	model, settings, _ := s.prepared()
+	return BuildAtCut(model, settings, cut)
 }

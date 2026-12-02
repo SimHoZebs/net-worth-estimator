@@ -32,7 +32,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("safe spending summary query", () => {
 	it("uses the scoped no-store transport with no as-of override", async () => {
 		const server = stubTestServer();
-		const body = { revision: "synthetic", fundingRoom: 200 };
+		const body = { revision: "synthetic", cash: { spare: 200 } };
 		const fetcher = vi.fn(async () => server.ok(body));
 		vi.stubGlobal("fetch", fetcher);
 		const cache = serverQueryClient();

@@ -1419,6 +1419,25 @@ test("safe spending and transaction sheets share the canonical shell", async ({
 	// Exercise scrolling independently of how many Configure fields exist.
 	await page.setViewportSize({ width: 1280, height: 480 });
 	await seedCardCharge();
+	// The seeded charge is a cash-account expense, so select its account and
+	// an income source explicitly: with no saved settings the server serves
+	// no effective selections and the drawer would stay empty.
+	const api = await request.newContext();
+	try {
+		const settings = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
+			data: {
+				cardPayoffDay: 30,
+				savingsTarget: 0,
+				cardAccountIds: null,
+				cashAccountIds: ["checking"],
+				incomeScheduleIds: ["salary"],
+				billScheduleIds: null,
+			},
+		});
+		expect(settings.ok(), await settings.text()).toBe(true);
+	} finally {
+		await api.dispose();
+	}
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });
 	await expect(card.locator('[aria-busy="true"]')).toHaveCount(0);
@@ -1494,13 +1513,13 @@ test("safe spending and transaction sheets share the canonical shell", async ({
 	// shared transaction detail stacked above it.
 	await card
 		.getByRole("button", {
-			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
+			name: /^(?:Transactions this period|\d+ transactions? this period)$/,
 		})
 		.click();
 	const drawer = page.locator('[data-slot="sheet-content"]').first();
 	await expect(drawer).toBeVisible();
 	await expect(
-		drawer.getByRole("heading", { name: "Spending this cycle" }),
+		drawer.getByRole("heading", { name: "Spending on open statements" }),
 	).toBeVisible();
 	const drawerBox = await drawer.boundingBox();
 	expect(drawerBox).not.toBeNull();
@@ -1566,7 +1585,7 @@ test("safe spending keeps the transaction sort for the page session", async ({
 	await expect(card.locator('[aria-busy="true"]')).toHaveCount(0);
 	await card
 		.getByRole("button", {
-			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
+			name: /^(?:Transactions this period|\d+ transactions? this period)$/,
 		})
 		.click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
@@ -1581,7 +1600,7 @@ test("safe spending keeps the transaction sort for the page session", async ({
 
 	await card
 		.getByRole("button", {
-			name: /^(?:Transactions this cycle|\d+ transactions? this cycle)$/,
+			name: /^(?:Transactions this period|\d+ transactions? this period)$/,
 		})
 		.click();
 	await expect(

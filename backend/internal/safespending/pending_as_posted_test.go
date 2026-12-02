@@ -43,7 +43,7 @@ func TestProductionPendingBeforeCheckpointPublishesAvailableSnapshot(t *testing.
 
 	// Current cash publishes regardless of payday evidence; no gap or
 	// exactness reason applies to it.
-	assertMoney(t, s.CashAvailable, 4765.88)
+	assertMoney(t, s.Cash.Available, 4765.88)
 	for _, r := range s.Reasons {
 		if r == ReasonPostedAmountUnavailable || r == ReasonPostedRoutingUnknown || r == ReasonIncomeUnavailable {
 			t.Fatalf("cash evidence reason %v", s.Reasons)
@@ -88,15 +88,15 @@ func TestSettleOnceCheckpointCoverageUsesStableOccurredTime(t *testing.T) {
 
 	// Crossing checkpoint: occurred before, posted after. Snapshot is preserved.
 	posted := BuildAtCut(newModel(false), settings, cut)
-	assertMoney(t, posted.CashAvailable, 4765.88)
+	assertMoney(t, posted.Cash.Available, 4765.88)
 	// Same movement recorded pending at the same occurred instant counts no
 	// differently and still not twice.
 	pending := BuildAtCut(newModel(true), settings, cut)
-	assertMoney(t, pending.CashAvailable, 4765.88)
+	assertMoney(t, pending.Cash.Available, 4765.88)
 	// At the historical cut before the posted time, the posted record is not
 	// yet visible; the pending record at that instant would be.
 	beforePosted := BuildAtCut(newModel(false), settings, postedAt-1)
-	assertMoney(t, beforePosted.CashAvailable, 4765.88)
+	assertMoney(t, beforePosted.Cash.Available, 4765.88)
 }
 
 // Pending and posted movements occurring after the checkpoint replay onto the
@@ -113,7 +113,7 @@ func TestPendingAndPostedAfterCheckpointReplayOnce(t *testing.T) {
 	m.Transactions = []types.Transaction{debit, credit}
 
 	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, occurred+3600)
-	assertMoney(t, s.CashAvailable, 4765.88-50+100)
+	assertMoney(t, s.Cash.Available, 4765.88-50+100)
 	if !m.Transactions[0].Pending {
 		t.Fatalf("stored pending status mutated: %+v", m.Transactions[0])
 	}
@@ -139,7 +139,7 @@ func TestPendingSupersededByPostedWinnerCountsOnce(t *testing.T) {
 
 	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, occurred+3600)
 	// The posted winner replays +100 once; the pending duplicate is dropped.
-	assertMoney(t, s.CashAvailable, 4765.88+100)
+	assertMoney(t, s.Cash.Available, 4765.88+100)
 	if len(m.Transactions) != 2 || !m.Transactions[0].Pending {
 		t.Fatalf("stored lifecycle mutated: %+v", m.Transactions)
 	}
@@ -162,7 +162,7 @@ func TestUnknownPendingAmountOrRoutingLeavesCashUnknown(t *testing.T) {
 		Transactions: []types.Transaction{unknownAmount},
 	}
 	s := BuildAtCut(m, settings, occurred+3600)
-	if s.CashAvailable != nil || !slices.Contains(s.Reasons, ReasonPostedAmountUnavailable) {
+	if s.Cash.Available != nil || !slices.Contains(s.Reasons, ReasonPostedAmountUnavailable) {
 		t.Fatalf("unknown pending amount invented a delta: %+v", s)
 	}
 
@@ -172,7 +172,7 @@ func TestUnknownPendingAmountOrRoutingLeavesCashUnknown(t *testing.T) {
 	}
 	m.Transactions = []types.Transaction{unknownRouting}
 	s = BuildAtCut(m, settings, occurred+3600)
-	if s.CashAvailable != nil || !slices.Contains(s.Reasons, ReasonPostedRoutingUnknown) {
+	if s.Cash.Available != nil || !slices.Contains(s.Reasons, ReasonPostedRoutingUnknown) {
 		t.Fatalf("unknown pending routing invented a delta: %+v", s)
 	}
 }
@@ -191,7 +191,11 @@ func TestPendingClaimAfterPostedOnlyCheckpointDebitsOnce(t *testing.T) {
 		Checkpoints: []types.Checkpoint{{
 			AccountID: account, Balance: 1000, AvailableBalance: nil, ObservedAt: cpAt,
 		}},
-		Schedules: []types.Schedule{bill("x", "2026-11-15", 100)},
+		Schedules: []types.Schedule{func() types.Schedule {
+			x := bill("x", "2026-11-15", 100)
+			x.EndDate = ptr("2026-11-15")
+			return x
+		}()},
 	}
 	claim := types.TransactionClaim{ScheduleID: "x", OccurrenceDate: "2026-11-15"}
 	hold := types.Transaction{
@@ -215,8 +219,8 @@ func TestPendingClaimAfterPostedOnlyCheckpointDebitsOnce(t *testing.T) {
 	// remainder: exactly one 100 debit.
 	// Posted-only snapshot 1000, pending -100 replayed once, no reserved
 	// remainder; a single 100 debit total.
-	assertMoney(t, s.CashAvailable, 900)
-	assertMoney(t, s.PaidByPayday, 0)
+	assertMoney(t, s.Cash.Available, 900)
+	assertMoney(t, s.PaidThisPeriod, 0)
 	if len(s.Bills) != 1 || s.Bills[0].Status != "pending" {
 		t.Fatalf("bill %+v", s.Bills)
 	}

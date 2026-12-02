@@ -51,7 +51,9 @@ func buildBeyondHorizon(t *testing.T, hold *types.Transaction) (types.SafeSpendi
 	t.Helper()
 	model, settings := paydayFixture(t)
 	model.Accounts[1].StatementClosingDay = 30
-	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: mustDayClose(t, "2026-11-19")})
+	model.Checkpoints = append(model.Checkpoints,
+		types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: mustDayClose(t, "2026-11-30")},
+		types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: mustDayClose(t, "2026-11-19")})
 	if hold != nil {
 		model.Transactions = append(model.Transactions, *hold)
 	}
@@ -59,31 +61,41 @@ func buildBeyondHorizon(t *testing.T, hold *types.Transaction) (types.SafeSpendi
 	return BuildAtCut(model, settings, cut), deriveStatements(model, settings, cut)
 }
 
-func TestLatePricedPendingChargeReservesCarryoverWithoutMovingNextIncome(t *testing.T) {
+func TestLatePricedPendingChargeLandsInLaterStatement(t *testing.T) {
 	base, baseStmts := buildBeyondHorizon(t, nil)
 	hold := pricedPendingCharge("unposted-card-purchase", 35, "2026-11-30T12:00:00Z")
 	s, _ := buildBeyondHorizon(t, &hold)
 
 	assertMoney(t, statementAmount(t, baseStmts, "card-a", "closed", "2026-10-30"), 500)
-	// Cash carried forward is the budget with cash cushion; the cash timing
-	// check is separate from the cycle budget.
-	assertMoney(t, base.FundingRoom, 1050)
-	assertMoney(t, s.FundingRoom, 1050)
-	assertMoney(t, base.NextCycleIncome, 400)
-	assertMoney(t, s.NextCycleIncome, 365)
+	// The priced hold lands in the 12-30 statement, so only the 01-30 left
+	// moves: 11-30 carries the billed October close plus the open November
+	// estimate, the billed November 500 lands on 12-30, and the 35 hold lands
+	// on 01-30.
+	for _, tc := range []struct {
+		date string
+		left float64
+	}{
+		{"2026-11-30", -250},
+		{"2026-12-30", 400},
+	} {
+		assertMoney(t, paycheckByDate(t, base, tc.date).Left, tc.left)
+		assertMoney(t, paycheckByDate(t, s, tc.date).Left, tc.left)
+	}
+	assertMoney(t, paycheckByDate(t, base, "2027-01-30").Left, 400)
+	assertMoney(t, paycheckByDate(t, s, "2027-01-30").Left, 365)
 	if slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("priced beyond-horizon charge blanked the forecast: %v", s.Reasons)
 	}
 }
 
-func TestUnknownPendingBeyondHorizonRetainsShortfallGate(t *testing.T) {
+func TestUnknownPendingBeyondHorizonNullsItsPaycheckLeft(t *testing.T) {
 	hold := unpriced(pricedPendingCharge("unposted-card-purchase", 35, "2026-11-30T12:00:00Z"))
 	s, stmts := buildBeyondHorizon(t, &hold)
 
 	assertMoney(t, statementAmount(t, stmts, "card-a", "closed", "2026-10-30"), 500)
-	if s.FundingRoom != nil ||
+	if got := paycheckByDate(t, s, "2027-01-30").Left; got != nil ||
 		!slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
-		t.Fatalf("unpriced beyond-horizon charge lost its shortfall gate: %+v", s)
+		t.Fatalf("unpriced beyond-horizon charge lost its gate: %+v", s)
 	}
 }
 

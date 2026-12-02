@@ -2,125 +2,179 @@
   "fixture": "scenario-paycheck-and-bill",
   "cuts": [
     {
-      "name": "day-before-reset",
-      "date": "2026-11-19",
-      "cut": 1795132799,
+      "name": "mid-month",
+      "date": "2026-11-15",
+      "cut": 1794787199,
       "summary": {
-        "cashAsOf": "2026-11-19",
-        "cycleStart": "2026-10-20",
-        "cycleEnd": "2026-11-19",
-        "cycleReset": "2026-11-20",
-        "daysUntilReset": 1,
-        "nextCycleEnd": "2026-12-19",
-        "cycleFundingPayday": "2026-11-30",
-        "payoffDate": "2026-11-30",
-        "paymentPeriodStart": "2026-10-31",
-        "incomeFunded": 7449.65,
-        "savingsAllowance": 7449.65,
-        "fundingRoom": 7841.65,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15200.22,
-        "forecastCashRoom": 300.92,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
-        "effectiveCashAccountIds": [
-          "main"
-        ],
-        "effectiveCardAccountIds": [],
-        "effectiveBillScheduleIds": [
-          "rent"
-        ],
-        "reasons": [],
-        "bills": [
+        "cashAsOf": "2026-11-15",
+        "cash": {
+          "available": null,
+          "paycheckToday": null,
+          "nextPaycheck": "2026-11-30",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": null
+        },
+        "paychecks": [
           {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
-      },
-      "statements": []
-    },
-    {
-      "name": "reset-day",
-      "date": "2026-11-20",
-      "cut": 1795219199,
-      "summary": {
-        "cashAsOf": "2026-11-20",
-        "cycleStart": "2026-11-20",
-        "cycleEnd": "2026-12-19",
-        "cycleReset": "2026-12-20",
-        "daysUntilReset": 30,
-        "nextCycleEnd": "2027-01-19",
-        "cycleFundingPayday": "2026-12-30",
-        "payoffDate": "2026-11-30",
-        "paymentPeriodStart": "2026-10-31",
-        "incomeFunded": 7358.57,
-        "savingsAllowance": 7358.57,
-        "fundingRoom": 7750.57,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15109.14,
-        "forecastCashRoom": 300.92,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
-        "effectiveCashAccountIds": [
-          "main"
-        ],
-        "effectiveCardAccountIds": [],
-        "effectiveBillScheduleIds": [
-          "rent"
-        ],
-        "reasons": [],
-        "bills": [
+            "date": "2026-11-30",
+            "periodEnd": "2026-12-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2026-12-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
           {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
+            "date": "2026-12-30",
+            "periodEnd": "2027-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-01-30",
+            "periodEnd": "2027-02-27",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-02-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-02-28",
+            "periodEnd": "2027-03-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-03-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-15",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": 7449.65
           }
-        ]
-      },
-      "statements": []
-    },
-    {
-      "name": "mid-cycle",
-      "date": "2026-11-28",
-      "cut": 1795910399,
-      "summary": {
-        "cashAsOf": "2026-11-28",
-        "cycleStart": "2026-11-20",
-        "cycleEnd": "2026-12-19",
-        "cycleReset": "2026-12-20",
-        "daysUntilReset": 22,
-        "nextCycleEnd": "2027-01-19",
-        "cycleFundingPayday": "2026-12-30",
-        "payoffDate": "2026-11-30",
-        "paymentPeriodStart": "2026-10-31",
-        "incomeFunded": 7358.57,
-        "savingsAllowance": 7358.57,
-        "fundingRoom": 7750.57,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15109.14,
-        "forecastCashRoom": 300.92,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
+        ],
+        "periodStart": "2026-10-30",
+        "nextPaycheck": "2026-11-30",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
+        "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -128,7 +182,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
-        "reasons": [],
+        "reasons": [
+          "cash-baseline-missing"
+        ],
         "bills": [
           {
             "id": "schedule:rent:2026-11-21",
@@ -151,24 +207,174 @@
       "cut": 1795046399,
       "summary": {
         "cashAsOf": "2026-11-18",
-        "cycleStart": "2026-10-20",
-        "cycleEnd": "2026-11-19",
-        "cycleReset": "2026-11-20",
-        "daysUntilReset": 2,
-        "nextCycleEnd": "2026-12-19",
-        "cycleFundingPayday": "2026-11-30",
-        "payoffDate": "2026-11-30",
-        "paymentPeriodStart": "2026-10-31",
-        "incomeFunded": 7449.65,
-        "savingsAllowance": 7449.65,
-        "fundingRoom": 7841.65,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15200.22,
+        "cash": {
+          "available": 392,
+          "paycheckToday": null,
+          "nextPaycheck": "2026-11-30",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": 300.92
+        },
+        "paychecks": [
+          {
+            "date": "2026-11-30",
+            "periodEnd": "2026-12-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2026-12-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2026-12-30",
+            "periodEnd": "2027-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-01-30",
+            "periodEnd": "2027-02-27",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-02-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-02-28",
+            "periodEnd": "2027-03-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-03-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-18",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": 7449.65
+          }
+        ],
+        "periodStart": "2026-10-30",
+        "nextPaycheck": "2026-11-30",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -199,24 +405,174 @@
       "cut": 1795132799,
       "summary": {
         "cashAsOf": "2026-11-19",
-        "cycleStart": "2026-10-20",
-        "cycleEnd": "2026-11-19",
-        "cycleReset": "2026-11-20",
-        "daysUntilReset": 1,
-        "nextCycleEnd": "2026-12-19",
-        "cycleFundingPayday": "2026-11-30",
-        "payoffDate": "2026-11-30",
-        "paymentPeriodStart": "2026-10-31",
-        "incomeFunded": 7449.65,
-        "savingsAllowance": 7449.65,
-        "fundingRoom": 7841.65,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15200.22,
+        "cash": {
+          "available": 392,
+          "paycheckToday": null,
+          "nextPaycheck": "2026-11-30",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": 300.92
+        },
+        "paychecks": [
+          {
+            "date": "2026-11-30",
+            "periodEnd": "2026-12-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2026-12-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2026-12-30",
+            "periodEnd": "2027-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-01-30",
+            "periodEnd": "2027-02-27",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-02-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-02-28",
+            "periodEnd": "2027-03-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-03-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-19",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": 7449.65
+          }
+        ],
+        "periodStart": "2026-10-30",
+        "nextPaycheck": "2026-11-30",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -247,24 +603,174 @@
       "cut": 1795219199,
       "summary": {
         "cashAsOf": "2026-11-20",
-        "cycleStart": "2026-11-20",
-        "cycleEnd": "2026-12-19",
-        "cycleReset": "2026-12-20",
-        "daysUntilReset": 30,
-        "nextCycleEnd": "2027-01-19",
-        "cycleFundingPayday": "2026-12-30",
-        "payoffDate": "2026-11-30",
-        "paymentPeriodStart": "2026-10-31",
-        "incomeFunded": 7358.57,
-        "savingsAllowance": 7358.57,
-        "fundingRoom": 7750.57,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15109.14,
+        "cash": {
+          "available": 392,
+          "paycheckToday": null,
+          "nextPaycheck": "2026-11-30",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": 300.92
+        },
+        "paychecks": [
+          {
+            "date": "2026-11-30",
+            "periodEnd": "2026-12-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2026-12-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2026-12-30",
+            "periodEnd": "2027-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-01-30",
+            "periodEnd": "2027-02-27",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-02-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-02-28",
+            "periodEnd": "2027-03-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-03-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-20",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": 7449.65
+          }
+        ],
+        "periodStart": "2026-10-30",
+        "nextPaycheck": "2026-11-30",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -295,24 +801,174 @@
       "cut": 1796083199,
       "summary": {
         "cashAsOf": "2026-11-30",
-        "cycleStart": "2026-11-20",
-        "cycleEnd": "2026-12-19",
-        "cycleReset": "2026-12-20",
-        "daysUntilReset": 20,
-        "nextCycleEnd": "2027-01-19",
-        "cycleFundingPayday": "2026-12-30",
-        "payoffDate": "2026-11-30",
-        "paymentPeriodStart": "2026-10-31",
-        "incomeFunded": 7358.57,
-        "savingsAllowance": 7358.57,
-        "fundingRoom": 7750.57,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15109.14,
+        "cash": {
+          "available": 392,
+          "paycheckToday": 7449.65,
+          "nextPaycheck": "2026-12-30",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": 7750.57
+        },
+        "paychecks": [
+          {
+            "date": "2026-12-30",
+            "periodEnd": "2027-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-01-30",
+            "periodEnd": "2027-02-27",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-02-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-02-28",
+            "periodEnd": "2027-03-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-03-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-11-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-11-30",
+            "periodEnd": "2027-11-30",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": 7449.65
+          }
+        ],
+        "periodStart": "2026-11-30",
+        "nextPaycheck": "2026-12-30",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 392,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -323,13 +979,13 @@
         "reasons": [],
         "bills": [
           {
-            "id": "schedule:rent:2026-11-21",
+            "id": "schedule:rent:2026-12-21",
             "transactionId": null,
             "actualDate": null,
             "scheduleId": "rent",
             "accountId": "main",
             "name": "rent",
-            "date": "2026-11-21",
+            "date": "2026-12-21",
             "amount": 91.08,
             "status": "unpaid"
           }
@@ -343,24 +999,174 @@
       "cut": 1796169599,
       "summary": {
         "cashAsOf": "2026-12-01",
-        "cycleStart": "2026-11-20",
-        "cycleEnd": "2026-12-19",
-        "cycleReset": "2026-12-20",
-        "daysUntilReset": 19,
-        "nextCycleEnd": "2027-01-19",
-        "cycleFundingPayday": "2026-12-30",
-        "payoffDate": "2026-12-30",
-        "paymentPeriodStart": "2026-12-01",
-        "incomeFunded": 7449.65,
-        "savingsAllowance": 7449.65,
-        "fundingRoom": 7841.65,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15200.22,
+        "cash": {
+          "available": 392,
+          "paycheckToday": null,
+          "nextPaycheck": "2026-12-30",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": 300.92
+        },
+        "paychecks": [
+          {
+            "date": "2026-12-30",
+            "periodEnd": "2027-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-01-30",
+            "periodEnd": "2027-02-27",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-02-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-02-28",
+            "periodEnd": "2027-03-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-03-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-11-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-11-30",
+            "periodEnd": "2027-12-01",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": 7449.65
+          }
+        ],
+        "periodStart": "2026-11-30",
+        "nextPaycheck": "2026-12-30",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -391,24 +1197,174 @@
       "cut": 1801439999,
       "summary": {
         "cashAsOf": "2027-01-31",
-        "cycleStart": "2027-01-20",
-        "cycleEnd": "2027-02-19",
-        "cycleReset": "2027-02-20",
-        "daysUntilReset": 20,
-        "nextCycleEnd": "2027-03-19",
-        "cycleFundingPayday": "2027-02-28",
-        "payoffDate": "2027-02-28",
-        "paymentPeriodStart": "2027-01-31",
-        "incomeFunded": 7449.65,
-        "savingsAllowance": 7449.65,
-        "fundingRoom": 7841.65,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15200.22,
+        "cash": {
+          "available": 392,
+          "paycheckToday": null,
+          "nextPaycheck": "2027-02-28",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": 300.92
+        },
+        "paychecks": [
+          {
+            "date": "2027-02-28",
+            "periodEnd": "2027-03-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-03-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-11-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-11-30",
+            "periodEnd": "2027-12-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-12-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-12-30",
+            "periodEnd": "2028-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-01-30",
+            "periodEnd": "2028-01-31",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": 7449.65
+          }
+        ],
+        "periodStart": "2027-01-30",
+        "nextPaycheck": "2027-02-28",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -439,24 +1395,163 @@
       "cut": 1803859199,
       "summary": {
         "cashAsOf": "2027-02-28",
-        "cycleStart": "2027-02-20",
-        "cycleEnd": "2027-03-19",
-        "cycleReset": "2027-03-20",
-        "daysUntilReset": 20,
-        "nextCycleEnd": "2027-04-19",
-        "cycleFundingPayday": "2027-03-30",
-        "payoffDate": "2027-02-28",
-        "paymentPeriodStart": "2027-01-31",
-        "incomeFunded": 7358.57,
-        "savingsAllowance": 7358.57,
-        "fundingRoom": 7750.57,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15109.14,
+        "cash": {
+          "available": 392,
+          "paycheckToday": 7449.65,
+          "nextPaycheck": "2027-03-30",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": 7750.57
+        },
+        "paychecks": [
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-11-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-11-30",
+            "periodEnd": "2027-12-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2027-12-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2027-12-30",
+            "periodEnd": "2028-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-01-30",
+            "periodEnd": "2028-02-28",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-02-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          }
+        ],
+        "periodStart": "2027-02-28",
+        "nextPaycheck": "2027-03-30",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 392,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -467,13 +1562,13 @@
         "reasons": [],
         "bills": [
           {
-            "id": "schedule:rent:2027-02-21",
+            "id": "schedule:rent:2027-03-21",
             "transactionId": null,
             "actualDate": null,
             "scheduleId": "rent",
             "accountId": "main",
             "name": "rent",
-            "date": "2027-02-21",
+            "date": "2027-03-21",
             "amount": 91.08,
             "status": "unpaid"
           }
@@ -487,24 +1582,174 @@
       "cut": 1835481599,
       "summary": {
         "cashAsOf": "2028-02-29",
-        "cycleStart": "2028-02-20",
-        "cycleEnd": "2028-03-19",
-        "cycleReset": "2028-03-20",
-        "daysUntilReset": 20,
-        "nextCycleEnd": "2028-04-19",
-        "cycleFundingPayday": "2028-03-30",
-        "payoffDate": "2028-02-29",
-        "paymentPeriodStart": "2028-01-31",
-        "incomeFunded": 7358.57,
-        "savingsAllowance": 7358.57,
-        "fundingRoom": 7750.57,
-        "nextCycleIncome": 7358.57,
-        "nextCycleDiscretionary": 15109.14,
+        "cash": {
+          "available": 392,
+          "paycheckToday": 7449.65,
+          "nextPaycheck": "2028-03-30",
+          "dueBeforeNextPaycheck": 91.08,
+          "spare": 7750.57
+        },
+        "paychecks": [
+          {
+            "date": "2028-03-30",
+            "periodEnd": "2028-04-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-04-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-04-30",
+            "periodEnd": "2028-05-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-05-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-05-30",
+            "periodEnd": "2028-06-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-06-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-06-30",
+            "periodEnd": "2028-07-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-07-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-07-30",
+            "periodEnd": "2028-08-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-08-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-08-30",
+            "periodEnd": "2028-09-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-09-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-09-30",
+            "periodEnd": "2028-10-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-10-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-10-30",
+            "periodEnd": "2028-11-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-11-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-11-30",
+            "periodEnd": "2028-12-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2028-12-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2028-12-30",
+            "periodEnd": "2029-01-29",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2029-01-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2029-01-30",
+            "periodEnd": "2029-02-27",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 91.08,
+            "billIds": [
+              "schedule:rent:2029-02-21"
+            ],
+            "savingsGoal": 0,
+            "left": 7358.57
+          },
+          {
+            "date": "2029-02-28",
+            "periodEnd": "2029-02-28",
+            "amount": 7449.65,
+            "received": false,
+            "statements": [],
+            "billsTotal": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": 7449.65
+          }
+        ],
+        "periodStart": "2028-02-29",
+        "nextPaycheck": "2028-03-30",
+        "paidThisPeriod": 0,
+        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 392,
-        "cashCushion": 392,
-        "paidByPayday": 0,
-        "unpaidByPayday": 91.08,
-        "cashAvailable": 392,
         "effectiveCashAccountIds": [
           "main"
         ],
@@ -515,13 +1760,13 @@
         "reasons": [],
         "bills": [
           {
-            "id": "schedule:rent:2028-02-21",
+            "id": "schedule:rent:2028-03-21",
             "transactionId": null,
             "actualDate": null,
             "scheduleId": "rent",
             "accountId": "main",
             "name": "rent",
-            "date": "2028-02-21",
+            "date": "2028-03-21",
             "amount": 91.08,
             "status": "unpaid"
           }

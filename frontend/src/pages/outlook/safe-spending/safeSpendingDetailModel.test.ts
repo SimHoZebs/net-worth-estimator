@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-	activeCycleCaption,
+	activePeriodCaption,
 	isSafeSpendingTransactionsTab,
 	SAFE_SPENDING_DETAIL_TABS,
 } from "./safeSpendingDetailModel.ts";
@@ -15,12 +15,21 @@ describe("safe spending detail model", () => {
 		expect(isSafeSpendingTransactionsTab("configure")).toBe(false);
 	});
 
-	it("captions the server-owned active spending cycle", () => {
+	it("captions the server-owned first ledger period", () => {
 		expect(
-			activeCycleCaption({
-				start: "2028-01-31",
-				end: "2028-02-29",
+			activePeriodCaption({
+				start: "2026-10-30",
+				end: "2026-11-30",
 			}),
-		).toBe("Jan 31, 2028 – Feb 29, 2028");
+		).toBe("Oct 30, 2026 – Nov 30, 2026");
+	});
+
+	it("withholds the caption when no paycheck period is published", () => {
+		expect(
+			activePeriodCaption({ start: "", end: "2026-11-30" }),
+		).toBeUndefined();
+		expect(
+			activePeriodCaption({ start: "2026-10-30", end: "" }),
+		).toBeUndefined();
 	});
 });

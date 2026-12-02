@@ -7,10 +7,10 @@ const render = (overrides = {}) =>
 	renderToStaticMarkup(
 		<SafeSpendingPayday
 			summary={summaryFixture({
-				payoffDate: "2026-12-30",
-				paymentPeriodStart: "2026-10-31",
-				paidByPayday: 100,
-				unpaidByPayday: 50,
+				periodStart: "2026-10-30",
+				nextPaycheck: "2026-11-30",
+				paidThisPeriod: 100,
+				stillToPayThisPeriod: 50,
 				bills: [
 					{
 						id: "bill",
@@ -41,40 +41,79 @@ const render = (overrides = {}) =>
 	);
 
 describe("safe spending payday section", () => {
-	it("renders exact-value legend and text alternative for the payment bar", () => {
+	it("windows paid and still to pay on the first ledger period", () => {
 		const html = render();
 		expect(html).toContain('role="img"');
 		expect(html).toContain(
 			'aria-label="Payment progress: Paid $100.00. Still to pay $50.00."',
 		);
-		expect(html).toContain('data-testid="paid-by-payday"');
+		expect(html).toContain('data-testid="paid-this-period"');
 		expect(html).toContain("Paid · $100.00");
 		expect(html).toContain("Still to pay · $50.00");
 		expect(html).toContain('data-tone="sage" data-pattern="solid"');
 		expect(html).toContain('data-tone="tan" data-pattern="dots"');
+		expect(html).toContain("Bills before the");
+		expect(html).toContain("</time> paycheck");
+		expect(html).toContain('<time dateTime="2026-11-30">Nov 30</time>');
+		expect(html).toContain('<time dateTime="2026-10-30">Oct 30</time>');
+		expect(html).toContain('<time dateTime="2026-11-29">Nov 29</time>');
 	});
 
 	it("keeps the numeric rows when the split is unknown", () => {
-		const html = render({ unpaidByPayday: null });
-		expect(html).toContain('data-testid="paid-by-payday">$100.00');
-		expect(html).toContain('data-testid="unpaid-by-payday">Unavailable');
+		const html = render({ stillToPayThisPeriod: null });
+		expect(html).toContain('data-testid="paid-this-period">$100.00');
+		expect(html).toContain(
+			'data-testid="still-to-pay-this-period">Unavailable',
+		);
 		expect(html).not.toContain("Payment progress:");
 	});
 
-	it("lists only unpaid bills in the payment details", () => {
+	it("lists only unpaid bills in the first period", () => {
 		const html = render();
 		expect(html).toContain("Unverified bill");
 		expect(html).not.toContain("Paid rent");
+	});
+
+	it("drops bills past the period end but keeps a linked pre-period row", () => {
+		const html = render({
+			bills: [
+				{
+					id: "linked",
+					actualDate: "2026-10-31",
+					transactionId: "txn-linked",
+					scheduleId: null,
+					accountId: "checking",
+					name: "Linked earlier bill",
+					date: "2026-10-29",
+					amount: 10,
+					status: "unpaid",
+				},
+				{
+					id: "on-payday",
+					actualDate: null,
+					transactionId: null,
+					scheduleId: null,
+					accountId: "checking",
+					name: "Payday bill",
+					date: "2026-11-30",
+					amount: 10,
+					status: "unpaid",
+				},
+			],
+		});
+		expect(html).toContain("Linked earlier bill");
+		expect(html).not.toContain("No bill details");
+		expect(html).not.toContain("Payday bill");
 	});
 
 	it("labels each bill row by its evidence state with its amount", () => {
 		const html = renderToStaticMarkup(
 			<SafeSpendingPayday
 				summary={summaryFixture({
-					payoffDate: "2026-11-30",
-					paymentPeriodStart: "2026-10-31",
-					paidByPayday: 175,
-					unpaidByPayday: 275,
+					periodStart: "2026-10-30",
+					nextPaycheck: "2026-11-30",
+					paidThisPeriod: 175,
+					stillToPayThisPeriod: 275,
 					bills: [
 						{
 							id: "unpaid",
@@ -113,7 +152,7 @@ describe("safe spending payday section", () => {
 				})}
 			/>,
 		);
-		expect(html).toContain("Bills through card payoff day");
+		expect(html).toContain("Bills Oct 30 – Nov 29");
 		expect(html).toContain("Unpaid rent");
 		expect(html).toContain("Still to pay · Estimated");
 		expect(html).toContain("Pending gym");

@@ -63,31 +63,22 @@ func incomeRules(st *cutState) []types.Schedule {
 }
 
 type paydayForecast struct {
-	date           string
-	income         *float64
-	receipts       []*incomeReceipt
-	receiptUnknown bool
+	date    string
+	income  *float64
+	claimed bool
 }
 
-// forecastPaydays is the future-only cash-timeline input. A posted claim has
-// already entered cash, so it advances the actual next payday instead of
-// supplying another inflow. Pending claims cannot establish the amount.
-func forecastPaydays(st *cutState, today, payoff string) ([]paydayForecast, bool) {
-	return forecastIncome(st, today, today, payoff, false)
-}
-
-// forecastCyclePaydays keeps the scheduled funding occurrence in the cycle
-// budget even when its posted claim is absent from the future cash timeline.
-// Its amount is the recorded actual, not a second scheduled inflow.
-func forecastCyclePaydays(st *cutState, windowStart, payoff string) ([]paydayForecast, bool) {
-	return forecastIncome(st, windowStart, st.s.CashAsOf, payoff, true)
-}
-
-func forecastIncome(st *cutState, windowStart, today, payoff string, includeSettled bool) ([]paydayForecast, bool) {
+// forecastLedgerPaydays resolves every scheduled paycheck occurrence from
+// before the latest received paycheck through the 12-month horizon. A
+// paycheck is a scheduled occurrence of a selected income schedule, using
+// the recorded actual once it is claimed; pending counts like posted. A
+// past occurrence without a claim still funds its period at its scheduled
+// amount. An unresolvable scheduled amount leaves that paycheck unknown.
+func forecastLedgerPaydays(st *cutState, today, horizon string) ([]paydayForecast, bool) {
 	rules := incomeRules(st)
 	// Expansion inputs are internally derived cut dates, so an error is
 	// unreachable; fail closed with no forecast rather than panicking.
-	occurrences, err := domain.ResolveOccurrences(rules, nil, windowStart, domain.AddMonthsClamped(today, 12), true)
+	occurrences, err := domain.ResolveOccurrences(rules, nil, shiftIsoDay(domain.AddMonthsClamped(today, -12), -1), horizon, true)
 	if err != nil {
 		return nil, false
 	}
@@ -103,21 +94,14 @@ func forecastIncome(st *cutState, windowStart, today, payoff string, includeSett
 			// a scheduled estimate; display and stored pending status are
 			// unchanged.
 			if st.claims.settled[claim] || st.claims.pending[claim] {
-				if !includeSettled {
-					continue
-				}
 				remaining = true
+				item.claimed = true
 				receipt := st.reconciliation.byTransaction[st.claims.byClaim[claim].ID]
 				if receipt == nil {
 					known = false
-					item.receiptUnknown = true
 				} else {
 					total += receipt.amount
-					item.receipts = append(item.receipts, receipt)
 				}
-				continue
-			}
-			if date < today {
 				continue
 			}
 			remaining = true
@@ -137,13 +121,24 @@ func forecastIncome(st *cutState, windowStart, today, payoff string, includeSett
 	}
 	if len(forecasts) == 0 {
 		reason(&st.s.Reasons, ReasonPaydayUnavailable)
-		return []paydayForecast{{date: payoff}}, false
+		return nil, false
 	}
 	sort.Slice(forecasts, func(i, j int) bool { return forecasts[i].date < forecasts[j].date })
-	if forecasts[0].income == nil {
-		reason(&st.s.Reasons, ReasonIncomeUnavailable)
-	}
 	return forecasts, true
+}
+
+// forecastTimelinePaydays is the future-only cash-timeline input. A claimed
+// occurrence has already entered cash, so it never supplies another inflow;
+// only future unclaimed paychecks add to the timeline.
+func forecastTimelinePaydays(forecasts []paydayForecast, today, horizon string) []paydayForecast {
+	future := []paydayForecast{}
+	for _, item := range forecasts {
+		if item.claimed || item.date < today || item.date > horizon {
+			continue
+		}
+		future = append(future, item)
+	}
+	return future
 }
 
 func allDestinationsSelected(destinations []string, selected map[string]bool) bool {

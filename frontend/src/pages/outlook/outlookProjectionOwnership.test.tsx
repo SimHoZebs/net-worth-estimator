@@ -245,7 +245,7 @@ describe("Outlook projection ownership", () => {
 			transactions,
 		});
 		expect(screen.getByRole("region", { name: "Safe spending" })).toBeTruthy();
-		expect(screen.getByText("1 transaction this cycle")).toBeTruthy();
+		expect(screen.getByText("1 transaction this period")).toBeTruthy();
 		expect(state.calls).toEqual([
 			{
 				enabled: true,

@@ -19,14 +19,14 @@ import {
 	useDiscardGuard,
 } from "../../../components/editors/EditorDialog.tsx";
 import { SafeSpendingConfigurePanel } from "./SafeSpendingConfigurePanel.tsx";
-import { SafeSpendingCyclePanel } from "./SafeSpendingCyclePanel.tsx";
+import { SafeSpendingActivityPanel } from "./SafeSpendingActivityPanel.tsx";
 import { SafeSpendingDetailShell } from "./SafeSpendingDetailShell.tsx";
 import {
 	emptySafeSpendingAutomatic,
 	type SafeSpendingAutomatic,
 } from "./useSafeSpendingSelections.ts";
 import {
-	activeCycleCaption,
+	activePeriodCaption,
 	isSafeSpendingTransactionsTab,
 	type SafeSpendingDetailTab,
 } from "./safeSpendingDetailModel.ts";
@@ -98,9 +98,9 @@ export function SafeSpendingDetail({
 	});
 	const guard = useDiscardGuard({ dirty: draft.dirty, busy: draft.saving });
 	const caption = summary
-		? activeCycleCaption({
-				start: summary.cycleStart,
-				end: summary.cycleEnd,
+		? activePeriodCaption({
+				start: summary.periodStart,
+				end: summary.nextPaycheck ?? summary.cashAsOf,
 			})
 		: undefined;
 
@@ -175,7 +175,7 @@ export function SafeSpendingDetail({
 							</p>
 						</div>
 					) : (
-						<SafeSpendingCyclePanel
+						<SafeSpendingActivityPanel
 							key={tab}
 							activity={activity}
 							summary={summary}

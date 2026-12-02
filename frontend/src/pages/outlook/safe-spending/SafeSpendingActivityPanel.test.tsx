@@ -7,7 +7,7 @@ import type { TransactionOrder } from "@/domain/transactionSort.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { transaction } from "@/mocks/safeSpendingTestBuilders.ts";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
-import { SafeSpendingCyclePanel } from "./SafeSpendingCyclePanel.tsx";
+import { SafeSpendingActivityPanel } from "./SafeSpendingActivityPanel.tsx";
 import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
 
 const queryState = vi.hoisted(() => ({
@@ -64,8 +64,7 @@ const card: Account = {
 };
 const accounts = [checking, card];
 const summary = summaryFixture({
-	cycleStart: "2026-10-20",
-	cycleEnd: "2026-11-19",
+	periodStart: "2026-10-30",
 	cashAsOf: "2026-11-30",
 });
 
@@ -87,7 +86,7 @@ function Panel({
 		order,
 	});
 	return (
-		<SafeSpendingCyclePanel
+		<SafeSpendingActivityPanel
 			activity={activity}
 			summary={summary}
 			accounts={accounts}
@@ -137,10 +136,10 @@ describe("safe spending transactions panel", () => {
 		expect(screen.getByText("Test card")).toBeTruthy();
 		expect(screen.getByText("$50.00")).toBeTruthy();
 		expect(
-			screen.getByRole("heading", { name: "Spending this cycle" }),
+			screen.getByRole("heading", { name: "Spending on open statements" }),
 		).toBeTruthy();
 		const spendingHeader = screen.getByRole("heading", {
-			name: "Spending this cycle",
+			name: "Spending on open statements",
 		}).parentElement!.parentElement!;
 		expect(
 			within(spendingHeader).getByRole("button", {
@@ -148,12 +147,12 @@ describe("safe spending transactions panel", () => {
 			}),
 		).toBeTruthy();
 		expect(
-			screen.getByRole("heading", { name: "Cash payments this cycle" }),
+			screen.getByRole("heading", { name: "Cash payments this period" }),
 		).toBeTruthy();
-		expect(screen.getByText("Recorded amounts · Oct 20 – Nov 19")).toBeTruthy();
+		expect(screen.getByText("Recorded amounts · Oct 30 – Nov 30")).toBeTruthy();
 		expect(screen.getByText("$80.00")).toBeTruthy();
 		const spendingTable = screen.getByRole("table", {
-			name: "Spending this cycle, newest first",
+			name: "Spending on open statements, newest first",
 		});
 		expect(
 			within(spendingTable)
@@ -168,7 +167,7 @@ describe("safe spending transactions panel", () => {
 		);
 		expect(onOrder).toHaveBeenCalledWith("oldest");
 		const oldestTable = screen.getByRole("table", {
-			name: "Spending this cycle, oldest first",
+			name: "Spending on open statements, oldest first",
 		});
 		expect(
 			within(oldestTable)
@@ -182,17 +181,18 @@ describe("safe spending transactions panel", () => {
 
 	it("renders the exact empty state and a proven zero summary", () => {
 		renderPanel([]);
-		expect(screen.getByText("No spending this cycle yet.")).toBeTruthy();
+		expect(
+			screen.getByText("No spending on open statements yet."),
+		).toBeTruthy();
 		expect(screen.getAllByText("$0.00")).toHaveLength(2);
 		expect(
-			screen.queryByRole("heading", { name: "Cash payments this cycle" }),
+			screen.queryByRole("heading", { name: "Cash payments this period" }),
 		).toBeNull();
 	});
 
-	it("shows the cash as-of cap when it is earlier than cycle end", () => {
+	it("caps the cash subtitle at cashAsOf", () => {
 		const capped = summaryFixture({
-			cycleStart: "2026-10-20",
-			cycleEnd: "2026-11-19",
+			periodStart: "2026-10-30",
 			cashAsOf: "2026-11-17",
 		});
 		const rows = [
@@ -214,7 +214,7 @@ describe("safe spending transactions panel", () => {
 			order: "newest",
 		});
 		render(
-			<SafeSpendingCyclePanel
+			<SafeSpendingActivityPanel
 				activity={activity}
 				summary={capped}
 				accounts={accounts}
@@ -224,11 +224,7 @@ describe("safe spending transactions panel", () => {
 				onTransactionOrderChange={() => {}}
 			/>,
 		);
-		expect(
-			screen.getByText(
-				"Recorded amounts · Oct 20 – Nov 19 · cash as of Nov 17",
-			),
-		).toBeTruthy();
+		expect(screen.getByText("Recorded amounts · Oct 30 – Nov 17")).toBeTruthy();
 	});
 
 	it("keeps shared badges, signed amounts, transfer peers, batch analysis, and row click-through", () => {

@@ -73,7 +73,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{
-		CycleStartDay: 3, CardPayoffDay: 27, SavingsTarget: 225,
+		CardPayoffDay: 27, SavingsTarget: 225,
 		CardAccountIDs: []string{"delete-me", "unrelated"}, CashAccountIDs: []string{"delete-me"},
 		BillScheduleIDs: []string{ruleID, keepRuleID}, IncomeScheduleIDs: []string{ruleID},
 	}); err != nil {
@@ -119,7 +119,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 	}
 	if len(settings.CardAccountIDs) != 1 || settings.CardAccountIDs[0] != "unrelated" ||
 		len(settings.CashAccountIDs) != 0 || len(settings.BillScheduleIDs) != 1 || settings.BillScheduleIDs[0] != keepRuleID ||
-		len(settings.IncomeScheduleIDs) != 0 || settings.CycleStartDay != 3 || settings.CardPayoffDay != 27 || settings.SavingsTarget != 225 {
+		len(settings.IncomeScheduleIDs) != 0 || settings.CardPayoffDay != 27 || settings.SavingsTarget != 225 {
 		t.Fatalf("settings after cascade = %+v", settings)
 	}
 	var allocations, events int

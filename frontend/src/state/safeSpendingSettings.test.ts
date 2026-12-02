@@ -10,24 +10,38 @@ describe("sanitizeSafeSpendingSettings", () => {
 	it("uses the monthly budget defaults when calendar days or the target are invalid", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
-				cycleStartDay: 0,
 				cardPayoffDay: 30.5,
 				savingsTarget: -1,
 			}),
-		).toMatchObject({ cycleStartDay: 20, cardPayoffDay: 30, savingsTarget: 0 });
+		).toMatchObject({ cardPayoffDay: 30, savingsTarget: 0 });
 	});
 
 	it("keeps valid monthly budget settings", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
-				cycleStartDay: 1,
 				cardPayoffDay: 31,
 				savingsTarget: 500.25,
 			}),
 		).toMatchObject({
-			cycleStartDay: 1,
 			cardPayoffDay: 31,
 			savingsTarget: 500.25,
+		});
+	});
+
+	it("ignores the retired cycle start day", () => {
+		expect(
+			sanitizeSafeSpendingSettings({
+				cycleStartDay: 7,
+				cardPayoffDay: 15,
+				savingsTarget: 250,
+			}),
+		).toEqual({
+			cardPayoffDay: 15,
+			savingsTarget: 250,
+			cardAccountIds: null,
+			cashAccountIds: null,
+			incomeScheduleIds: [],
+			billScheduleIds: null,
 		});
 	});
 
@@ -51,25 +65,23 @@ describe("sanitizeSafeSpendingSettings", () => {
 });
 
 describe("safe spending settings round-trip", () => {
-	it("preserves cycleStartDay, cardPayoffDay, and savingsTarget through the generated body", () => {
+	it("preserves cardPayoffDay and savingsTarget through the generated body", () => {
 		const settings = sanitizeSafeSpendingSettings({
-			cycleStartDay: 7,
 			cardPayoffDay: 15,
 			savingsTarget: 1234.56,
 		});
 		const body = toGeneratedSafeSpendingBody(settings);
 		expect(body).toMatchObject({
-			cycleStartDay: 7,
 			cardPayoffDay: 15,
 			savingsTarget: 1234.56,
 		});
+		expect(body).not.toHaveProperty("cycleStartDay");
 		expect(sanitizeSafeSpendingSettings(body)).toEqual(settings);
 	});
 
 	it("falls back to defaults when the saved response omits the calendar fields", () => {
 		const settings = {
 			...defaultSafeSpendingSettings(),
-			cycleStartDay: 7,
 			cardPayoffDay: 15,
 			savingsTarget: 1234.56,
 		};

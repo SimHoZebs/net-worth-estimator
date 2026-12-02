@@ -122,31 +122,44 @@ The Safe Spending card answers one question per total. Use one name per
 concept in copy and documentation. The summary fields in parentheses are the
 calculation authority; the quoted labels are the exact interface strings.
 
-- A **cash cushion** is observed cash above what is owed, floored at zero.
-  Displayed as "Cash cushion". It is the only way observed cash joins the
-  budget.
-- A **budget with cash cushion** is the cycle budget funded by the cycle
-  funding paycheck plus the cash cushion (`fundingRoom`). Displayed as
-  "With cash cushion". It equals the income-funded budget plus the cash
-  cushion and is never less than the income-funded budget.
-- An **income-funded budget** is the cycle budget funded by the cycle funding
-  paycheck alone (`incomeFunded`). Displayed as "Without cash cushion".
+- A **paycheck** is a scheduled occurrence of a selected income schedule,
+  using the recorded amount once it is claimed.
+- A **paycheck period** runs from its paycheck through the day before the
+  next paycheck (`date` through `periodEnd`).
+- A **paycheck ledger** is the ordered list of paycheck periods from the
+  latest received paycheck through the income horizon (`paychecks`).
+  A received paycheck is one dated on or before the cash cut.
+- **Left for card spending** is the paycheck minus the card statements it
+  pays, the direct bills in its period and the savings goal (`left`). It is
+  signed and null when any input is unknown. Only paychecks with a live
+  statement feeding them are published; a received paycheck that no live
+  statement feeds is omitted. Displayed as "Left for card spending".
+  **Over by** is a negative left, the amount the statements already
+  overspend the paycheck. Displayed as "Over by".
+- **Spare cash** is cash now, plus a ledger paycheck dated exactly today that
+  is not already in cash, minus the direct bills and card payoffs dated
+  before the next paycheck (`cash.spare`). It is signed and never added to
+  left. Displayed as "Spare cash".
+- **Today's paycheck** is a ledger paycheck dated exactly today that is not
+  already in cash (`cash.paycheckToday`). Displayed as "Today's paycheck".
+- A **savings goal per paycheck** is the monthly savings target applied once
+  to each paycheck (`savingsGoal` on each paycheck, `savingsTarget` in
+  settings). Displayed as "Savings goal per paycheck".
+- **Spending on open statements** is the drawer card rows from each card's
+  open statement start. Displayed as "Spending on open statements".
+- **Cash payments this period** is the drawer cash rows from `periodStart`.
+  Displayed as "Cash payments this period".
+- An open statement carries the suffix **so far**, marking its amount as
+  recorded spending to date rather than a billed total.
 - A **cash account** is a selected non-debt account whose balance evidence
   counts as spendable cash. Displayed as "Cash accounts".
 - A **bill** is a scheduled payment the card tracks. Displayed as "Bills".
 - **Short by** is the dated cash guard (`forecastCashRoom`): the lowest
   projected cash before a scheduled payment. Displayed as "Short by".
-- **Next cycle spending** is what the following paycheck supports
-  (`nextCycleDiscretionary`). Displayed as "Next cycle spending".
-- **Cash carried forward** is the budget with cash cushion carried into the
-  next cycle if nothing is spent this cycle. Displayed as
-  "Cash carried forward".
-- **Paid** is non-card cash bills already paid through the card payoff day
-  (`paidByPayday`). Displayed as "Paid". **Still to pay** is the remainder
-  (`unpaidByPayday`). Displayed as "Still to pay".
-- A **cycle funding paycheck** is the actual scheduled paycheck funding the
-  active spending cycle (`cycleFundingPayday`). Displayed as
-  "cycle funding paycheck".
+- **Paid** is non-card cash bills already paid in the received paycheck period,
+  ending the day before the next paycheck (`paidThisPeriod`). Displayed as
+  "Paid". **Still to pay** is the remainder (`stillToPayThisPeriod`).
+  Displayed as "Still to pay".
 - A **card payoff day** is the configured day of month whose close the card
   payoff covers. Displayed as "card payoff day".
 

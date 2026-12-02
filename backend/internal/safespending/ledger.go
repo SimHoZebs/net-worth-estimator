@@ -1,0 +1,199 @@
+package safespending
+
+import (
+	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
+)
+
+// buildPaycheckLedger assigns every priced statement and direct bill to the
+// paycheck period that funds it and derives each paycheck's left. A statement
+// is paid by the latest paycheck on or before its payoff date; a direct bill
+// belongs to the period containing its date. Left is the paycheck minus its
+// statements, bills and savings goal, signed, and null when any input is
+// unknown. Statements whose payoff predates the ledger stay out of the
+// paychecks but still feed the cash check. Only paychecks with a live
+// statement feeding them, and every upcoming paycheck, are published: a
+// received paycheck that no live statement feeds is omitted, while its period
+// still drives the bills, the cash check and the payment progress.
+func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string) {
+	s := st.s
+	s.Paychecks = []types.SafeSpendingPaycheck{}
+	if len(forecasts) == 0 {
+		return
+	}
+	// The caller starts the ledger with the latest paycheck on or before
+	// the cash cut, or with the first upcoming one when no received
+	// paycheck exists in evidence.
+	ledger := forecasts
+	for i, forecast := range ledger {
+		periodEnd := horizon
+		if i+1 < len(ledger) {
+			periodEnd = previousIsoDay(ledger[i+1].date)
+		}
+		paycheck := types.SafeSpendingPaycheck{
+			Date:        forecast.date,
+			PeriodEnd:   periodEnd,
+			Received:    forecast.date <= s.CashAsOf,
+			Statements:  []types.SafeSpendingPaycheckStatement{},
+			BillIDs:     []string{},
+			SavingsGoal: st.settings.SavingsTarget,
+		}
+		if forecast.income == nil {
+			reason(&s.Reasons, ReasonIncomeUnavailable)
+		} else {
+			paycheck.Amount = money(*forecast.income)
+		}
+		s.Paychecks = append(s.Paychecks, paycheck)
+	}
+	assignStatements(st, statements)
+	assignBills(st)
+	deriveLeft(st)
+	published := publishedPayoffs(forecasts, statements, s.CashAsOf)
+	kept := make([]types.SafeSpendingPaycheck, 0, len(s.Paychecks))
+	for _, paycheck := range s.Paychecks {
+		if published[paycheck.Date] {
+			kept = append(kept, paycheck)
+		}
+	}
+	s.Paychecks = kept
+}
+
+// latestPaycheckOnOrBefore maps a payoff date to the latest ledger paycheck
+// on or before it, or "" when the payoff predates the ledger. Ledger dates
+// arrive in ascending order.
+func latestPaycheckOnOrBefore(dates []string, payoff string) string {
+	owner := ""
+	for _, date := range dates {
+		if date <= payoff {
+			owner = date
+		} else {
+			break
+		}
+	}
+	return owner
+}
+
+// assignStatements maps each priced statement to the latest ledger paycheck
+// on or before its payoff date. A statement whose payoff predates the ledger
+// has no funding paycheck: it stays out of the paychecks but still feeds the
+// cash check and timeline through the priced slices.
+func assignStatements(st *cutState, statements []statementSlice) {
+	s := st.s
+	if len(s.Paychecks) == 0 {
+		return
+	}
+	dates := make([]string, 0, len(s.Paychecks))
+	byDate := make(map[string]int, len(s.Paychecks))
+	for i := range s.Paychecks {
+		dates = append(dates, s.Paychecks[i].Date)
+		byDate[s.Paychecks[i].Date] = i
+	}
+	for _, slice := range statements {
+		owner, ok := byDate[latestPaycheckOnOrBefore(dates, slice.payoff)]
+		if !ok {
+			continue
+		}
+		s.Paychecks[owner].Statements = append(s.Paychecks[owner].Statements, types.SafeSpendingPaycheckStatement{
+			CardAccountID: slice.cardID,
+			Start:         slice.start,
+			Close:         slice.close,
+			PayoffDate:    slice.payoff,
+			Amount:        slice.amount,
+			Kind:          slice.kind,
+		})
+	}
+}
+
+// assignBills totals the direct bills dated inside each paycheck period. A
+// period without bills totals zero; a period with any unpriced bill stays
+// unknown. Bills dated before the ledger stay display-only: only in-period
+// occurrences fund a period.
+func assignBills(st *cutState) {
+	s := st.s
+	if len(s.Paychecks) == 0 {
+		return
+	}
+	ledgerStart := s.Paychecks[0].Date
+	totals := make([]float64, len(s.Paychecks))
+	unknown := make([]bool, len(s.Paychecks))
+	for _, bill := range s.Bills {
+		if bill.Date < ledgerStart {
+			continue
+		}
+		owner := 0
+		for i := range s.Paychecks {
+			if s.Paychecks[i].Date <= bill.Date {
+				owner = i
+			} else {
+				break
+			}
+		}
+		// Bills are sorted by date, so appending keeps each period's ids in
+		// date order.
+		s.Paychecks[owner].BillIDs = append(s.Paychecks[owner].BillIDs, bill.ID)
+		if bill.Amount == nil || *bill.Amount < 0 {
+			unknown[owner] = true
+			continue
+		}
+		totals[owner] += *bill.Amount
+	}
+	for i := range s.Paychecks {
+		if unknown[i] {
+			s.Paychecks[i].BillsTotal = nil
+			continue
+		}
+		s.Paychecks[i].BillsTotal = money(totals[i])
+	}
+}
+
+// deriveLeft prices each paycheck's left: the paycheck minus its statements,
+// bills and savings goal. Any unknown input leaves the dependent left null
+// with its reason already recorded, never an invented zero.
+func deriveLeft(st *cutState) {
+	s := st.s
+	for i := range s.Paychecks {
+		paycheck := &s.Paychecks[i]
+		if paycheck.Amount == nil || paycheck.BillsTotal == nil {
+			paycheck.Left = nil
+			continue
+		}
+		total := *paycheck.Amount - *paycheck.BillsTotal - paycheck.SavingsGoal
+		known := true
+		for _, statement := range paycheck.Statements {
+			if statement.Amount == nil || *statement.Amount < 0 {
+				known = false
+				break
+			}
+			total -= *statement.Amount
+		}
+		if !known {
+			paycheck.Left = nil
+			continue
+		}
+		paycheck.Left = money(total)
+	}
+}
+
+// compactCardRepayments removes the scheduled repayments owned by one tracked
+// card from the served bill rows. A card-section payoff already represents
+// that movement, so it is neither a direct cash bill nor a bill detail row.
+// Card repayments net the statements during pricing, then leave the served
+// rows before the ledger, cash check and timeline read direct bills.
+func compactCardRepayments(st *cutState) {
+	tracked := cardstatements.TrackedCards(cardstatements.Cards(st.model, st.settings))
+	cardRepayment := make(map[string]bool, len(st.model.Schedules))
+	for i := range st.model.Schedules {
+		rule := &st.model.Schedules[i]
+		if len(rule.Destinations) == 1 && tracked[rule.Destinations[0]] {
+			cardRepayment[rule.ID] = true
+		}
+	}
+	kept := make([]types.SafeSpendingBill, 0, len(st.s.Bills))
+	for _, bill := range st.s.Bills {
+		if bill.ScheduleID != nil && cardRepayment[*bill.ScheduleID] {
+			continue
+		}
+		kept = append(kept, bill)
+	}
+	st.s.Bills = kept
+}
