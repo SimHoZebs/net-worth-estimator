@@ -158,7 +158,8 @@ func classifyAttempts(attempts []*types.TransactionEvent, transactionsByID map[s
 // the classification totals shift. Pairs that do not both appear that date
 // as external and opposite stay split, so money is never dropped.
 func netLinkedAttempts(result *classifiedAttempts, attempts []*types.TransactionEvent, transactionsByID map[string]*types.Transaction, links []TransferLinkPair) {
-	if len(links) == 0 {
+	plan := PlanTransferNetting(transactionsByID, links)
+	if len(plan) == 0 {
 		return
 	}
 	byID := map[string][]*types.TransactionEvent{}
@@ -167,33 +168,33 @@ func netLinkedAttempts(result *classifiedAttempts, attempts []*types.Transaction
 		byID[id] = append(byID[id], attempt)
 	}
 	netted := map[string]bool{}
-	for _, link := range links {
-		if netted[link.A] || netted[link.B] {
+	for _, pair := range plan {
+		if netted[pair.OutflowID] || netted[pair.InflowID] {
 			continue
 		}
-		first, ok := transactionsByID[link.A]
+		outflow, ok := transactionsByID[pair.OutflowID]
 		if !ok {
 			continue
 		}
-		second, ok := transactionsByID[link.B]
+		inflow, ok := transactionsByID[pair.InflowID]
 		if !ok {
 			continue
 		}
-		var firstSum, secondSum float64
-		for _, attempt := range byID[link.A] {
-			firstSum += attempt.RealizedAmount
+		var outSum, inSum float64
+		for _, attempt := range byID[pair.OutflowID] {
+			outSum += attempt.RealizedAmount
 		}
-		for _, attempt := range byID[link.B] {
-			secondSum += attempt.RealizedAmount
+		for _, attempt := range byID[pair.InflowID] {
+			inSum += attempt.RealizedAmount
 		}
-		_, _, amount, ok := NettableTransferLink(first, second, firstSum, secondSum)
+		_, _, amount, ok := NettableTransferLink(outflow, inflow, outSum, inSum)
 		if !ok {
 			continue
 		}
 		result.externalOutflowAmount -= amount
 		result.externalInflowAmount -= amount
 		result.internalTransferAmount += amount
-		netted[link.A], netted[link.B] = true, true
+		netted[pair.OutflowID], netted[pair.InflowID] = true, true
 	}
 }
 

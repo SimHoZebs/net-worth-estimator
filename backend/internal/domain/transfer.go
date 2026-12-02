@@ -123,3 +123,52 @@ func NettableTransferLink(first, second *types.Transaction, firstAmount, secondA
 	}
 	return outflow, inflow, outRounded, true
 }
+
+// TransferNettingPair is one confirmed link eligible for count-once netting:
+// an external outflow leg plus an external inflow leg. Amount agreement is
+// checked by each consumer against its own realized sums (row date-buckets
+// versus window edge records), so the plan carries only identity and route.
+type TransferNettingPair struct {
+	OutflowID string
+	InflowID  string
+	// Source is the outflow leg's funding account. Destination is the inflow
+	// leg's first destination, or "" when the inflow names none.
+	Source      string
+	Destination string
+}
+
+// PlanTransferNetting derives one netting plan per link set from the shared
+// orientation predicate behind NettableTransferLink. Row totals and flow
+// aggregation consume the same plan, so a confirmed pair is eligible in both
+// places or neither.
+func PlanTransferNetting(transactionsByID map[string]*types.Transaction, links []TransferLinkPair) []TransferNettingPair {
+	plan := make([]TransferNettingPair, 0, len(links))
+	for _, link := range links {
+		first, ok := transactionsByID[link.A]
+		if !ok {
+			continue
+		}
+		second, ok := transactionsByID[link.B]
+		if !ok {
+			continue
+		}
+		outflow, inflow, ok := ExternalTransferLinkDirections(first, second)
+		if !ok {
+			continue
+		}
+		outID, inID := link.A, link.B
+		if outflow == second {
+			outID, inID = link.B, link.A
+		}
+		source, _ := TransactionSourceAccount(outflow)
+		destination := ""
+		if len(inflow.Destinations) > 0 {
+			destination = inflow.Destinations[0]
+		}
+		plan = append(plan, TransferNettingPair{
+			OutflowID: outID, InflowID: inID,
+			Source: source, Destination: destination,
+		})
+	}
+	return plan
+}

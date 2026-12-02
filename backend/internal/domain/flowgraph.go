@@ -363,28 +363,20 @@ func BuildFlowGraphWithLinks(model *types.FinancialModel, events []types.Transac
 // edges so money is never dropped. Event-side and edge-side sums move
 // together, so reconciliation still agrees.
 func netConfirmedTransferPairs(transactionByID map[string]*types.Transaction, edges map[flowEdgeKey]*types.FlowEdge, nodes map[string]*types.FlowNode, totals *types.FlowTotals, reconciliation *types.FlowReconciliation, links []TransferLinkPair) {
-	for _, link := range links {
-		first, ok := transactionByID[link.A]
+	for _, pair := range PlanTransferNetting(transactionByID, links) {
+		if pair.Source == "" || pair.Destination == "" {
+			continue
+		}
+		source, destination := pair.Source, pair.Destination
+		outID, inID := pair.OutflowID, pair.InflowID
+		first, ok := transactionByID[outID]
 		if !ok {
 			continue
 		}
-		second, ok := transactionByID[link.B]
+		second, ok := transactionByID[inID]
 		if !ok {
 			continue
 		}
-		outLeg, inLeg, ok := ExternalTransferLinkDirections(first, second)
-		if !ok {
-			continue
-		}
-		outID, inID := link.A, link.B
-		if outLeg == second {
-			outID, inID = link.B, link.A
-		}
-		source, ok := TransactionSourceAccount(outLeg)
-		if !ok || len(inLeg.Destinations) == 0 {
-			continue
-		}
-		destination := inLeg.Destinations[0]
 		for _, movement := range []string{types.FlowMovementActual, types.FlowMovementProjected} {
 			outEdge, ok := edges[flowEdgeKey{from: source, to: types.FlowNodeIDExternal, kind: types.FlowKindOutflow, movement: movement}]
 			if !ok {

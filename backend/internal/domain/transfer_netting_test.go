@@ -191,6 +191,51 @@ func TestFlowGraphPairNettingIsDefensive(t *testing.T) {
 	})
 }
 
+// A mixed window nets the confirmed pair once in both row totals and flow
+// aggregation while an untouched leg stays split: row totals and flow
+// reconciliation agree on the same transfer amount.
+func TestTransferNettingPlanAgreesAcrossRowsAndFlows(t *testing.T) {
+	model, events := transferNetFixture(500, 500)
+	checking := "checking"
+	model.Transactions = append(model.Transactions, types.Transaction{
+		ID: "groceries", Name: "Groceries", SourceAccountID: &checking,
+		Amount: flowTestAmount("100"), PostedTime: transferNetStamp(time.March, 12),
+		TransactionTime: transferNetStamp(time.March, 12), Enabled: true, Source: "banksync",
+	})
+	events = append(events, types.TransactionEvent{
+		Date: "2026-03-12", Sequence: 2,
+		Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: "groceries"},
+		RequestedAmount: 100, RealizedAmount: 100,
+	})
+	links := []TransferLinkPair{{A: "pay", B: "receive"}}
+	byID := map[string]*types.Transaction{}
+	for i := range model.Transactions {
+		byID[model.Transactions[i].ID] = &model.Transactions[i]
+	}
+	attempts := make([]*types.TransactionEvent, len(events))
+	for i := range events {
+		attempts[i] = &events[i]
+	}
+	rows := classifyAttempts(attempts, byID, links)
+	if rows.externalOutflowAmount != 100 || rows.externalInflowAmount != 0 || rows.internalTransferAmount != 500 {
+		t.Fatalf("row totals = %+v, want outflow 100 transfer 500", rows)
+	}
+	graph, err := BuildFlowGraphWithLinks(model, events, nil, "2026-03-01", "2026-03-31", links)
+	if err != nil {
+		t.Fatalf("build linked flow graph: %v", err)
+	}
+	if graph.Totals.Actual.Outflow != 100 || graph.Totals.Actual.Inflow != 0 || graph.Totals.Actual.Transfer != 500 {
+		t.Fatalf("flow totals = %+v, want outflow 100 transfer 500", graph.Totals.Actual)
+	}
+	if !graph.Reconciliation.Reconciled {
+		t.Fatalf("reconciliation = %+v, want reconciled", graph.Reconciliation)
+	}
+	transfer := findFlowEdge(t, graph, "checking", "loan", types.FlowKindTransfer, types.FlowMovementActual)
+	if transfer.Amount != 500 {
+		t.Fatalf("transfer edge = %+v, want amount 500 counted once", transfer)
+	}
+}
+
 // The projection path classifies linked actuals the same way flows renders
 // them: two legs that settle the same date net from inflow plus outflow
 // into one transfer total. Legs on different dates stay split in their own
