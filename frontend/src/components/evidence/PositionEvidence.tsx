@@ -22,7 +22,7 @@ export function PositionEvidence({
 }) {
 	return (
 		<>
-			<div className="type-value mb-2 text-4xl leading-[1.2] font-medium tracking-tight">
+			<div className="type-value-display mb-2 text-4xl">
 				{money(position.netWorth)}
 			</div>
 			<p className="text-muted-foreground">

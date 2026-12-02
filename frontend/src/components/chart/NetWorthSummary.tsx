@@ -38,7 +38,7 @@ export function NetWorthSummary({
 			<div className="min-w-0">
 				<h2 className="text-sm text-muted-foreground">Net worth</h2>
 				<div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-					<strong className="type-value text-3xl font-medium tracking-tight text-foreground [overflow-wrap:anywhere]">
+					<strong className="type-value-display text-foreground">
 						{money(projection.currentNetWorth)}
 					</strong>
 					{asOf && (

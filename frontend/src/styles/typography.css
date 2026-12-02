@@ -44,6 +44,10 @@
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
+	/* Single intentional size exception: the position evidence hero keeps
+	   text-4xl on top of this stack so the dialog's primary net worth reads
+	   as a page-level hero. Size is the only override; family, numerals,
+	   leading, weight, tracking, and wrapping still come from the token. */
 	body {
 		@apply min-w-xs text-sm leading-relaxed;
 	}
