@@ -175,6 +175,8 @@ The product must identify the earliest meaningful underfulfilled transaction or 
 
 Near-term safe spending failures and longer-term structural constraints must remain distinguishable unless the product defines an explicit rule for combining them.
 
+The default transaction-funding evaluation behind this section displays as **Funding gaps** (`transactionFulfillment` in storage and the API; the stored default name "Transaction fulfillment" displays as Funding gaps without a data rewrite).
+
 ### 5.6 Causal evidence
 
 For every material conclusion, the user must be able to determine:
