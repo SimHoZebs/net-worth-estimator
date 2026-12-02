@@ -79,7 +79,22 @@ func evaluateTransactionEventsTimeline(timeline *types.EvaluationTimeline) []eva
 	if timeline == nil {
 		return nil
 	}
-	balancesBeforeBySequence := ReconstructBalancesBeforeEventsTimeline(timeline)
+	// Prefer the simulation's own pre-event balances and remaining cap carried
+	// on each event. Reconstruction from rows stays only as the fallback for
+	// hand-built or synthesized events that carry none.
+	var balancesBeforeBySequence map[int]map[string]float64
+	needsReconstruction := false
+	for index := range timeline.TransactionEvents {
+		if timeline.TransactionEvents[index].BalancesBefore == nil {
+			needsReconstruction = true
+			break
+		}
+	}
+	if needsReconstruction {
+		balancesBeforeBySequence = ReconstructBalancesBeforeEventsTimeline(timeline)
+	} else {
+		balancesBeforeBySequence = map[int]map[string]float64{}
+	}
 	accountsByID := map[string]types.Account{}
 	for _, account := range timeline.EffectiveModel.Accounts {
 		accountsByID[account.ID] = account
@@ -114,15 +129,25 @@ func evaluateTransactionEventsTimeline(timeline *types.EvaluationTimeline) []eva
 		transaction := transactionsByID[event.Origin.TransactionID]
 		capKey := event.Origin.TransactionID + ":" + event.Date[:4]
 		realizedBefore := realizedByTransactionAndYear[capKey]
+		beforeBalances := event.BalancesBefore
+		hasBalances := beforeBalances != nil
+		if !hasBalances {
+			beforeBalances = balancesBeforeBySequence[event.Sequence]
+			hasBalances = beforeBalances != nil
+		}
+		if beforeBalances == nil {
+			beforeBalances = map[string]float64{}
+		}
 		var bindingConstraints []accountTransactionConstraint
 		var capRemaining *float64
 		if cap, capped := capsByID[event.Origin.TransactionID]; capped && transaction != nil {
-			limitRemaining := math.Max(0, cap-realizedBefore)
-			remaining := limitRemaining
-			capRemaining = &remaining
-			beforeBalances := balancesBeforeBySequence[event.Sequence]
-			if beforeBalances == nil {
-				beforeBalances = map[string]float64{}
+			if event.AnnualCapRemaining != nil {
+				remaining := *event.AnnualCapRemaining
+				capRemaining = &remaining
+			} else {
+				limitRemaining := math.Max(0, cap-realizedBefore)
+				remaining := limitRemaining
+				capRemaining = &remaining
 			}
 			bindingConstraints = ClassifyTransactionConstraints(transactionConstraintInput{
 				SourceAccountID: transaction.SourceAccountID,
@@ -131,13 +156,9 @@ func evaluateTransactionEventsTimeline(timeline *types.EvaluationTimeline) []eva
 				RealizedAmount:  event.RealizedAmount,
 				BalancesBefore:  beforeBalances,
 				AccountsByID:    accountsByID,
-				LimitRemaining:  &limitRemaining,
+				LimitRemaining:  capRemaining,
 			})
 		} else if transaction != nil {
-			beforeBalances := balancesBeforeBySequence[event.Sequence]
-			if beforeBalances == nil {
-				beforeBalances = map[string]float64{}
-			}
 			bindingConstraints = ClassifyTransactionConstraints(transactionConstraintInput{
 				SourceAccountID: transaction.SourceAccountID,
 				Destinations:    transaction.Destinations,
@@ -168,10 +189,8 @@ func evaluateTransactionEventsTimeline(timeline *types.EvaluationTimeline) []eva
 			fundingShortfall = math.Max(0, event.RequestedAmount-event.RealizedAmount)
 		}
 		var availableAmount *float64
-		if len(bindingConstraints) > 0 && transaction != nil {
-			if balancesRaw, ok := balancesBeforeBySequence[event.Sequence]; ok {
-				availableAmount = availableAmountFromLimits(transaction, balancesRaw, true, accountsByID, capRemaining)
-			}
+		if len(bindingConstraints) > 0 && transaction != nil && hasBalances {
+			availableAmount = availableAmountFromLimits(transaction, beforeBalances, true, accountsByID, capRemaining)
 		}
 		// Losses are balance adjustments, not cap consumption.
 		realizedByTransactionAndYear[capKey] = realizedBefore + maxFloat(0, event.RealizedAmount)

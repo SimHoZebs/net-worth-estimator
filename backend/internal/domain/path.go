@@ -59,6 +59,8 @@ func cloneTransactionEvent(event types.TransactionEvent) types.TransactionEvent 
 	cloned := event
 	cloned.RequestedAmount = roundCurrency(event.RequestedAmount)
 	cloned.RealizedAmount = roundCurrency(event.RealizedAmount)
+	cloned.BalancesBefore = nil
+	cloned.AnnualCapRemaining = nil
 	if event.AccountDeltas != nil {
 		cloned.AccountDeltas = make([]transactionAccountDelta, len(event.AccountDeltas))
 		for index, delta := range event.AccountDeltas {

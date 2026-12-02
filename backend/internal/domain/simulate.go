@@ -78,7 +78,8 @@ func simulateScheduled(request types.SimulationRequest, purchases []scheduledPur
 				}
 			}
 			allSuppressed = false
-			transition, err := transitions.ExecuteTransaction(occurrence, date, false)
+			before := SnapshotBalances(transitions.State.Balances)
+			transition, prepared, err := transitions.ExecuteTransactionWithPrepared(occurrence, date, false)
 			if err != nil {
 				return types.SimulationRun{}, err
 			}
@@ -88,6 +89,11 @@ func simulateScheduled(request types.SimulationRequest, purchases []scheduledPur
 				Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: transition.TransactionID},
 				RequestedAmount: transition.Result.RequestedAmount,
 				RealizedAmount:  transition.Result.RealizedAmount,
+			}
+			event.BalancesBefore = before
+			if !math.IsInf(prepared.AnnualCapRemaining, 0) {
+				remaining := prepared.AnnualCapRemaining
+				event.AnnualCapRemaining = &remaining
 			}
 			for _, delta := range transition.AccountDeltas {
 				event.AccountDeltas = append(event.AccountDeltas, struct {

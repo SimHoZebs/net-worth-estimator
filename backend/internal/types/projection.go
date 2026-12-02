@@ -32,6 +32,13 @@ type TransactionEvent struct {
 	BindingConstraints []JsonValue             `json:"bindingConstraints,omitempty"`
 	AvailableAmount    *float64                `json:"availableAmount,omitempty"`
 	Fulfillment        *TransactionFulfillment `json:"fulfillment,omitempty"`
+	// BalancesBefore carries the simulation's unrounded pre-event balances.
+	// The funding assessment reads them instead of reconstructing from rows.
+	// Never serialized: execution state, not result data.
+	BalancesBefore map[string]float64 `json:"-"`
+	// AnnualCapRemaining carries the simulation's unrounded remaining annual
+	// cap before this event. Nil means unconstrained. Never serialized.
+	AnnualCapRemaining *float64 `json:"-"`
 }
 
 type AccountSnapshot struct {

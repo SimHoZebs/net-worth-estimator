@@ -149,6 +149,15 @@ func (t *TransitionRuntime) applyAndCollectDeltas(result AccountTransactionResul
 
 // ExecuteTransaction executes one occurrence through the shared transitions.
 func (t *TransitionRuntime) ExecuteTransaction(occurrence DatedTransactionOccurrence, date string, historicalActual bool) (TransactionExecutionTransition, error) {
+	transition, _, err := t.ExecuteTransactionWithPrepared(occurrence, date, historicalActual)
+	return transition, err
+}
+
+// ExecuteTransactionWithPrepared executes one occurrence and returns the
+// prepared request alongside the transition. Simulation paths carry the
+// prepared cap headroom and pre-event balances on the event so funding
+// assessment reads the simulation's own numbers.
+func (t *TransitionRuntime) ExecuteTransactionWithPrepared(occurrence DatedTransactionOccurrence, date string, historicalActual bool) (TransactionExecutionTransition, PreparedTransactionExecution, error) {
 	transaction := occurrence.Transaction
 	var sampledRate *float64
 	// Sampling is coordinator-owned; a missing entry is a preparation defect.
@@ -156,7 +165,7 @@ func (t *TransitionRuntime) ExecuteTransaction(occurrence DatedTransactionOccurr
 		yearIndex := ProjectionYearIndex(t.projectionStart, date)
 		rates, ok := t.monteCarloSample.AnnualRatesByTransactionID[transaction.ID]
 		if !ok || yearIndex >= len(rates) {
-			return TransactionExecutionTransition{}, fmt.Errorf(
+			return TransactionExecutionTransition{}, PreparedTransactionExecution{}, fmt.Errorf(
 				"Missing sampled annual rate for transaction %q in projection year %d.", transaction.ID, yearIndex)
 		}
 		rate := rates[yearIndex]
@@ -164,9 +173,10 @@ func (t *TransitionRuntime) ExecuteTransaction(occurrence DatedTransactionOccurr
 	}
 	prepared, err := PrepareTransactionExecution(occurrence, date, historicalActual, t.snapshotExecutionState(), sampledRate)
 	if err != nil {
-		return TransactionExecutionTransition{}, err
+		return TransactionExecutionTransition{}, PreparedTransactionExecution{}, err
 	}
-	return t.ApplyPreparedExecution(prepared, date)
+	transition, err := t.ApplyPreparedExecution(prepared, date)
+	return transition, prepared, err
 }
 
 // ObserveTransaction records a realized amount without moving balances.
