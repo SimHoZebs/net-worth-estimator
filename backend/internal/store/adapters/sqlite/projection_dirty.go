@@ -1,10 +1,56 @@
 package sqlite
 
+import (
+	"database/sql"
+	"fmt"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
+)
+
 // Dirty marking is coarse: any authoritative write invalidates the whole
 // projection window and advances its revision.
 func (s *sqliteStore) markDirty() error {
 	_, err := s.MarkProjectionDirty()
 	return err
+}
+
+// markProjectionDirtyTx sets the coarse dirty flag and bumps the revision
+// inside the caller's transaction, so sync writes and their invalidation
+// commit atomically with no clean-window between them.
+func markProjectionDirtyTx(tx *userTx) error {
+	return markProjectionDirty(tx)
+}
+
+// sqlExec is the Exec surface shared by userDB and userTx.
+type sqlExec interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+// markProjectionDirty provisions the projection-state row if absent and marks
+// it dirty with a revision bump in one pair of statements. Only the
+// primary-key conflict (user_id, id) is ignored; the update must touch
+// exactly one row.
+func markProjectionDirty(exec sqlExec) error {
+	fresh := types.UnifiedProjectionDefaults()
+	fresh.ID = defaultProjectionStateID
+	if _, err := exec.Exec(`INSERT INTO projection_states (id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json, user_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)
+		ON CONFLICT(user_id, id) DO NOTHING`,
+		fresh.ID, fresh.ScopeID, fresh.Revision, fresh.PublishedRevision, dirtyInt(fresh.Dirty), fresh.ProjectionStart, fresh.HorizonEnd, fresh.CalendarTimezone, fresh.EngineVersion, fresh.TrialCount, nullable(fresh.StochasticSeed), fresh.DetEvaluationsJSON, fresh.StochEvaluationsJSON); err != nil {
+		return fmt.Errorf("ensure projection state: %w", err)
+	}
+	result, err := exec.Exec(`UPDATE projection_states SET revision = revision + 1, dirty = 1 WHERE id = ? AND user_id = :user_id`, defaultProjectionStateID)
+	if err != nil {
+		return fmt.Errorf("mark projection dirty: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("mark projection dirty: %w", err)
+	}
+	if affected != 1 {
+		return fmt.Errorf("mark projection dirty: updated %d rows, want 1", affected)
+	}
+	return nil
 }
 
 // syncPlanDirtiesProjection preserves the effective pre-flatten invalidation

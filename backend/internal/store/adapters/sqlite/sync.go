@@ -408,15 +408,17 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 		return summary, err
 	}
 
-	if err := tx.Commit(); err != nil {
-		return summary, fmt.Errorf("sync commit: %w", err)
-	}
-	// Every applied plan dirties the whole projection window. Direct callers
-	// get the same invalidation as the ingest orchestrator.
+	// The dirty mark and revision bump commit atomically with the sync
+	// writes: a reader never observes a clean stored projection that
+	// predates the just-committed sync.
 	if syncPlanDirtiesProjection(checkpoints, directives) {
-		if err := s.markDirty(); err != nil {
+		if err := markProjectionDirtyTx(tx); err != nil {
 			return summary, fmt.Errorf("mark projection dirty: %w", err)
 		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return summary, fmt.Errorf("sync commit: %w", err)
 	}
 	if err := s.autoClaimSweep(); err != nil {
 		return summary, err
@@ -432,8 +434,8 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, erro
 		return 0, nil
 	}
 	deleted := 0
-	dirty := false
 	err := withRowTx(s.db, func(tx *userTx) error {
+		dirty := false
 		for _, key := range keys {
 			result, err := tx.Exec(
 				`DELETE FROM checkpoints WHERE model_account_id = ? AND observed_at = ? AND source != ? AND provider = ? AND user_id = :user_id`,
@@ -460,15 +462,15 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, erro
 				dirty = true
 			}
 		}
+		if dirty {
+			if err := markProjectionDirtyTx(tx); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {
 		return 0, err
-	}
-	if dirty {
-		if err := s.markDirty(); err != nil {
-			return 0, err
-		}
 	}
 	return deleted, nil
 }

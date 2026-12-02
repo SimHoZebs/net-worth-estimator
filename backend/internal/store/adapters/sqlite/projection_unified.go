@@ -118,13 +118,11 @@ func (s *sqliteStore) InitializeProjectionState(projectionStart, horizonEnd, sco
 }
 
 // MarkProjectionDirty sets the coarse dirty flag and bumps revision in one
-// statement. Every authoritative write invalidates the whole window.
+// shared statement pair. Every authoritative write invalidates the whole
+// window.
 func (s *sqliteStore) MarkProjectionDirty() (types.ProjectionState, error) {
-	if _, err := s.GetProjectionState(); err != nil {
+	if err := markProjectionDirty(s.db); err != nil {
 		return types.ProjectionState{}, err
-	}
-	if _, err := s.db.Exec(`UPDATE projection_states SET revision = revision + 1, dirty = 1 WHERE id = ? AND user_id = :user_id`, defaultProjectionStateID); err != nil {
-		return types.ProjectionState{}, fmt.Errorf("mark projection dirty: %w", err)
 	}
 	return s.GetProjectionState()
 }
