@@ -253,16 +253,18 @@ func (s *sqliteStore) ListMonteCarloStatistics(stateID string) ([]types.MonteCar
 
 func listMonteCarloStatistics(db projectionQueryer, stateID string) ([]types.MonteCarloStatistic, error) {
 	out := []types.MonteCarloStatistic{}
-	rows, err := db.Query(`SELECT projection_state_id, account_id, as_of_at, p10, p25, p50, p75, p90 FROM monte_carlo_statistics WHERE projection_state_id = ? AND user_id = :user_id ORDER BY account_id, as_of_at`, stateID)
+	rows, err := db.Query(`SELECT projection_state_id, account_id, as_of_at, is_historical, p10, p25, p50, p75, p90 FROM monte_carlo_statistics WHERE projection_state_id = ? AND user_id = :user_id ORDER BY account_id, as_of_at`, stateID)
 	if err != nil {
 		return nil, fmt.Errorf("list statistics: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var st types.MonteCarloStatistic
-		if err := rows.Scan(&st.StateID, &st.AccountID, &st.AsOfAt, &st.P10, &st.P25, &st.P50, &st.P75, &st.P90); err != nil {
+		var historical int
+		if err := rows.Scan(&st.StateID, &st.AccountID, &st.AsOfAt, &historical, &st.P10, &st.P25, &st.P50, &st.P75, &st.P90); err != nil {
 			return nil, fmt.Errorf("scan statistic: %w", err)
 		}
+		st.IsHistorical = historical != 0
 		out = append(out, st)
 	}
 	if err := rows.Err(); err != nil {
@@ -273,10 +275,14 @@ func listMonteCarloStatistics(db projectionQueryer, stateID string) ([]types.Mon
 
 func saveMonteCarloStatistics(db projectionExecer, stats []types.MonteCarloStatistic) error {
 	for _, st := range stats {
-		if _, err := db.Exec(`INSERT INTO monte_carlo_statistics (projection_state_id, account_id, as_of_at, p10, p25, p50, p75, p90, user_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, :user_id)
-			ON CONFLICT(user_id, projection_state_id, account_id, as_of_at) DO UPDATE SET p10 = excluded.p10, p25 = excluded.p25, p50 = excluded.p50, p75 = excluded.p75, p90 = excluded.p90`,
-			st.StateID, st.AccountID, st.AsOfAt, st.P10, st.P25, st.P50, st.P75, st.P90); err != nil {
+		historical := 0
+		if st.IsHistorical {
+			historical = 1
+		}
+		if _, err := db.Exec(`INSERT INTO monte_carlo_statistics (projection_state_id, account_id, as_of_at, is_historical, p10, p25, p50, p75, p90, user_id)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)
+			ON CONFLICT(user_id, projection_state_id, account_id, as_of_at) DO UPDATE SET is_historical = excluded.is_historical, p10 = excluded.p10, p25 = excluded.p25, p50 = excluded.p50, p75 = excluded.p75, p90 = excluded.p90`,
+			st.StateID, st.AccountID, st.AsOfAt, historical, st.P10, st.P25, st.P50, st.P75, st.P90); err != nil {
 			return fmt.Errorf("save statistic: %w", err)
 		}
 	}

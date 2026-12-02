@@ -39,9 +39,12 @@ func TestCanonicalEvalJSONStable(t *testing.T) {
 }
 
 func TestSummarizeSamples(t *testing.T) {
-	stat := summarizeSamples("state", "2026-06-01", []float64{100, 200, 300})
+	stat := summarizeSamples("state", "2026-06-01", []float64{100, 200, 300}, false)
 	if stat.StateID != "state" || stat.AsOfAt != midnightRFC3339("2026-06-01") {
 		t.Fatalf("stat identity wrong: %+v", stat)
+	}
+	if stat.IsHistorical {
+		t.Fatalf("projected samples must persist as projected: %+v", stat)
 	}
 	if stat.P10 != 120 || stat.P25 != 150 || stat.P50 != 200 || stat.P75 != 250 || stat.P90 != 280 {
 		t.Fatalf("quantile bands wrong: %+v", stat)
@@ -55,14 +58,17 @@ func TestSummarizeSamplesUsesDomainPercentilesExactly(t *testing.T) {
 		{-731271.5117751976, 694867.4738744653},
 		{9, 1, 5, 3},
 	} {
-		stat := summarizeSamples("state", "2026-06-01", values)
+		stat := summarizeSamples("state", "2026-06-01", values, false)
 		want := domain.ComputePercentiles(values)
 		got := types.PercentileBands{P10: stat.P10, P25: stat.P25, P50: stat.P50, P75: stat.P75, P90: stat.P90}
 		if got != want {
 			t.Fatalf("samples %v: bands = %+v, want %+v", values, got, want)
 		}
 	}
-	stat := summarizeSamples("state", "2026-06-01", []float64{-731271.5117751976, 694867.4738744653})
+	stat := summarizeSamples("state", "2026-06-01", []float64{-731271.5117751976, 694867.4738744653}, true)
+	if !stat.IsHistorical {
+		t.Fatalf("historical flag not persisted: %+v", stat)
+	}
 	if stat.P25 != -374736.7653627819 {
 		t.Fatalf("rounding-sensitive P25 = %v, want domain helper result", stat.P25)
 	}

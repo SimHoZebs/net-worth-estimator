@@ -60,7 +60,7 @@ The authoritative schema is `backend/internal/store/adapters/sqlite/schema.go`. 
 | `projection_states` | One state per user: revision, published revision, coarse dirty flag, frozen window, engine version, last-built trial count and seed, and evaluation fingerprints. |
 | `projection_results` | One assembled deterministic payload per state and revision. |
 | `projection_events` | Projected transaction events per state, revision, date, and sequence. Generated events do not enter the canonical transactions table. |
-| `monte_carlo_statistics` | Per-date P10–P90 bands keyed by state, account (empty for portfolio), and date. |
+| `monte_carlo_statistics` | Per-date P10–P90 bands keyed by state, account (empty for portfolio), and date, with the historical flag decided by the sample accumulator. |
 | `evaluation_outputs` | One user-scoped row per state, kind, and instance; deterministic and probabilistic payloads are stored as the domain's final wire JSON. |
 
 Current balance, historical rows, and the projection baseline use

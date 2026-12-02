@@ -35,8 +35,9 @@ func StochasticProjection(
 }
 
 // StochasticNetWorthSamples runs the full Monte Carlo projection and
-// returns the result plus a copy of the per-date sorted net worth samples.
-// The builder persists statistics from the samples; readers serve bands.
+// returns the result, a copy of the per-date sorted net worth samples, and
+// the accumulator's per-date historical flags. The builder persists the
+// flags with the statistics so readers never recompute the boundary.
 func StochasticNetWorthSamples(
 	ctx context.Context,
 	model *types.FinancialModel,
@@ -44,24 +45,25 @@ func StochasticNetWorthSamples(
 	overrides types.ModelOverrides,
 	config types.StochasticConfig,
 	onProgress StochasticProgressCallback,
-) (*types.StochasticProjectionResult, map[string][]float64, error) {
+) (*types.StochasticProjectionResult, map[string][]float64, map[string]bool, error) {
 	session, err := newStochasticSession(model, settings, overrides, config, onProgress)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := runStochasticSession(ctx, session); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	result, err := session.result()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	samples := exportStochasticSamples(session)
-	return result, samples, nil
+	samples, historical := exportStochasticSamples(session)
+	return result, samples, historical, nil
 }
 
-func exportStochasticSamples(session *stochasticSession) map[string][]float64 {
+func exportStochasticSamples(session *stochasticSession) (map[string][]float64, map[string]bool) {
 	samples := make(map[string][]float64, len(session.sortedValuesByDate))
+	historical := make(map[string]bool, len(session.sortedValuesByDate))
 	for date, values := range session.sortedValuesByDate {
 		if session.isHistoricalByDate[date] {
 			continue
@@ -69,8 +71,11 @@ func exportStochasticSamples(session *stochasticSession) map[string][]float64 {
 		copied := make([]float64, len(values))
 		copy(copied, values)
 		samples[date] = copied
+		// The accumulator marks a date projected when any row on it was
+		// projected, so the same-day row stays projected here.
+		historical[date] = session.isHistoricalByDate[date]
 	}
-	return samples
+	return samples, historical
 }
 
 // runUnsampledSession runs the no-volatility fast path: Monte Carlo stays

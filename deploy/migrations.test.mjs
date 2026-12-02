@@ -328,6 +328,30 @@ test("partial retired Monte Carlo columns fail before backup with the original u
   assert.deepEqual(await backups(directory), []);
 });
 
+test("flagless range statistics gain the historical flag and rebuild", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-mc-historical-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `ALTER TABLE monte_carlo_statistics DROP COLUMN is_historical;
+    INSERT INTO monte_carlo_statistics(user_id,projection_state_id,account_id,as_of_at,p10,p25,p50,p75,p90)
+      VALUES ('${owner}','default','','2026-06-01T00:00:00Z',90,95,100,105,110);`);
+
+  const result = await migrate(db);
+  assert.match(result.stdout, /Provisioned the range statistics historical flag/);
+
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='is_historical';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM monte_carlo_statistics;"), "0");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+
+  const completedHash = await sha256File(db);
+  const saved = await backups(directory);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), completedHash);
+  assert.deepEqual(await backups(directory), saved);
+});
+
 test("candidate analysis-column drop failure retains the original and verified backup", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-input-json-failure-"));
   t.after(() => rm(directory, { recursive: true, force: true }));

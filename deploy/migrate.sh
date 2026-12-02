@@ -43,10 +43,13 @@
 #  15. The unread analysis_runs.input_json snapshot column is dropped.
 #  16. Retired Monte Carlo summary columns are dropped, retaining as_of_at
 #      and the P10-P90 bands.
-#  17. The category sidecars, their indexes, and the four invalidation triggers
+#  17. Range statistics gain the persisted historical flag decided by the
+#      sample accumulator. Existing rows predate the flag and cannot be
+#      backfilled offline, so they are cleared for rebuild on the candidate.
+#  18. The category sidecars, their indexes, and the four invalidation triggers
 #      are provisioned when absent and verified to match the application schema
 #      exactly. Rows a legacy runtime already self-healed are kept unchanged.
-#  18. Gmail credentials and email receipts are provisioned when absent and
+#  19. Gmail credentials and email receipts are provisioned when absent and
 #      verified to match the application schema exactly. Rows a legacy runtime
 #      already self-healed are kept unchanged.
 #      setupdb then validates the complete candidate without upgrades.
@@ -859,6 +862,9 @@ if [ "$analysis" = 8 ]; then
 fi
 sharing=$(sharing_count "$db") || fail "Cannot inspect sharing schema; refusing to guess."
 projection=$(projection_state "$db") || fail "Cannot inspect unified projection schema; refusing to guess."
+mc_hist=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='is_historical';") \
+  || fail "Cannot inspect range statistics schema; refusing to guess."
+case "$mc_hist" in 0|1) ;; *) fail "Partial range statistics schema. Refusing automatic repair." ;; esac
 transaction_audit=$(sqlite3 -readonly "$db" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='transaction_id_migrations';") \
   || fail "Cannot inspect transaction-ID audit table."
 institution_count=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('account_links') WHERE name='institution';") \
@@ -989,7 +995,7 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
 # candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = current ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ]; then
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = current ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ]; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -1991,6 +1997,11 @@ tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type=
   || fail "Cannot list backup tables; refusing to publish."
 for table in $tables; do
   case "$table" in *[!a-z0-9_]*) fail "Unsupported application table name." ;; esac
+  # Derived range rows without the historical flag are cleared when the
+  # column is provisioned below, so the byte-identical check cannot apply.
+  if [ "$table" = monte_carlo_statistics ] && [ "$mc_hist" = 0 ]; then
+    continue
+  fi
   if [ "$table" = monte_carlo_statistics ] && [ "$mc_summary" = 5 ]; then
     verify_monte_carlo_retained || fail "Candidate changed retained Monte Carlo rows. Original unchanged; backup retained at $backup. Keep the API stopped."
   else
@@ -2336,6 +2347,7 @@ CREATE TABLE IF NOT EXISTS monte_carlo_statistics (
 	projection_state_id TEXT NOT NULL,
 	account_id TEXT NOT NULL,
 	as_of_at TEXT NOT NULL,
+	is_historical INTEGER NOT NULL DEFAULT 0,
 	p10 REAL NOT NULL DEFAULT 0,
 	p25 REAL NOT NULL DEFAULT 0,
 	p50 REAL NOT NULL DEFAULT 0,
@@ -2440,6 +2452,33 @@ test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM pragma_table_info('
   || fail "Candidate analysis_promotions merchant_key column is missing. Original unchanged; backup retained at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM analysis_promotions WHERE merchant_key IS NULL;")" = 0 \
   || fail "Candidate promotions carry a NULL merchant key. Original unchanged; backup retained at $backup. Keep the API stopped."
+
+# Provision the range statistics historical flag additively on the candidate.
+# Fresh databases already carry it from setupdb; existing deployments gain
+# it here, and their derived rows are cleared because existing rows predate
+# the flag and cannot be backfilled offline. The next range request rebuilds
+# them with the accumulator's boundary decision. This runs after the
+# preserved-table checks above and before the prune tool opens the
+# candidate, which validates current schema.
+hist_count=$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='is_historical';") \
+  || fail "Cannot inspect range statistics historical flag. Original unchanged; backup retained at $backup. Keep the API stopped."
+case "$hist_count" in
+  0)
+    sqlite3 "$candidate" "ALTER TABLE monte_carlo_statistics ADD COLUMN is_historical INTEGER NOT NULL DEFAULT 0;" \
+      || fail "Cannot add range statistics historical flag. Original unchanged; backup retained at $backup. Keep the API stopped."
+    sqlite3 "$candidate" "DELETE FROM monte_carlo_statistics;" \
+      || fail "Cannot clear flagless range statistics. Original unchanged; backup retained at $backup. Keep the API stopped."
+    info "Provisioned the range statistics historical flag and cleared derived rows for rebuild on the candidate."
+    ;;
+  1) ;;
+  *) fail "Unexpected range statistics historical flag count. Original unchanged; backup retained at $backup. Keep the API stopped." ;;
+esac
+test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='is_historical';")" = 1 \
+  || fail "Candidate range statistics historical flag is missing. Original unchanged; backup retained at $backup. Keep the API stopped."
+if [ "$mc_hist" = 0 ]; then
+  test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM monte_carlo_statistics;")" = 0 \
+    || fail "Candidate kept flagless range statistics. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
 
 # Prune historical forward no-op bank checkpoints on the candidate. The
 # runtime sync path already skips these rows; this removes rows that predate
@@ -2549,6 +2588,8 @@ test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM accounts WHERE display_bas
   || fail "Published database carries an unknown display basis. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('analysis_promotions') WHERE name='merchant_key';")" = 1 \
   || fail "Published database is missing the analysis_promotions merchant_key column. Recover from the verified backup at $backup. Keep the API stopped."
+test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='is_historical';")" = 1 \
+  || fail "Published database is missing the range statistics historical flag. Recover from the verified backup at $backup. Keep the API stopped."
 check_recurrence "$db" || fail "Published database failed schedule recurrence verification. Recover from the verified backup at $backup. Keep the API stopped."
 check_posted_times "$db" || fail "Published database failed settled bank posted-time verification. Recover from the verified backup at $backup. Keep the API stopped."
 check_integrity "$db" || fail "Published database failed integrity check. Recover from the verified backup at $backup. Keep the API stopped."

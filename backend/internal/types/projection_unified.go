@@ -26,16 +26,19 @@ type ProjectionState struct {
 
 // MonteCarloStatistic is one per-account (or portfolio, with empty AccountID)
 // band summary at one projection date. Statistics are keyed by projection
-// state and date, not by a partitioned slice.
+// state and date, not by a partitioned slice. IsHistorical records the
+// sample accumulator's boundary decision: a date with any projected row
+// counts as projected even when recorded history covers the same day.
 type MonteCarloStatistic struct {
-	StateID   string  `json:"stateId"`
-	AccountID string  `json:"accountId"`
-	AsOfAt    string  `json:"asOfAt"`
-	P10       float64 `json:"p10"`
-	P25       float64 `json:"p25"`
-	P50       float64 `json:"p50"`
-	P75       float64 `json:"p75"`
-	P90       float64 `json:"p90"`
+	StateID      string  `json:"stateId"`
+	AccountID    string  `json:"accountId"`
+	AsOfAt       string  `json:"asOfAt"`
+	IsHistorical bool    `json:"isHistorical"`
+	P10          float64 `json:"p10"`
+	P25          float64 `json:"p25"`
+	P50          float64 `json:"p50"`
+	P75          float64 `json:"p75"`
+	P90          float64 `json:"p90"`
 }
 
 // EvaluationOutput is one evaluation result stored in its final wire shape.

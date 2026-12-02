@@ -203,6 +203,7 @@ func upgrade(path string, dryRun bool) (result, error) {
 			projection_state_id TEXT NOT NULL,
 			account_id TEXT NOT NULL,
 			as_of_at TEXT NOT NULL,
+			is_historical INTEGER NOT NULL DEFAULT 0,
 			p10 REAL NOT NULL DEFAULT 0,
 			p25 REAL NOT NULL DEFAULT 0,
 			p50 REAL NOT NULL DEFAULT 0,
@@ -460,7 +461,7 @@ func verifyCurrentShape(db queryer) error {
 		}
 	}
 	stats := tables["monte_carlo_statistics"]
-	if !contains(stats, "projection_state_id") || contains(stats, "projection_slice_id") {
+	if !contains(stats, "projection_state_id") || contains(stats, "projection_slice_id") || !contains(stats, "is_historical") {
 		return fmt.Errorf("monte_carlo_statistics shape is wrong")
 	}
 	return nil

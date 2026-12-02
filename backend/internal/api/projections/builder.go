@@ -424,7 +424,7 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	// parameters of its last build, and a request with different
 	// parameters rebuilds and replaces it instead of failing.
 	effective := domain.NormalizeStochasticConfig(config)
-	result, samples, err := domain.StochasticNetWorthSamples(context.Background(), model, settings, types.ModelOverrides{}, effective, nil)
+	result, samples, historical, err := domain.StochasticNetWorthSamples(context.Background(), model, settings, types.ModelOverrides{}, effective, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -437,7 +437,7 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	if err != nil {
 		return nil, err
 	}
-	statistics, err := netWorthStatistics(state.ID, samples, state.ProjectionStart, result.Bands)
+	statistics, err := netWorthStatistics(state.ID, samples, historical, state.ProjectionStart, result.Bands)
 	if err != nil {
 		return nil, err
 	}
@@ -455,15 +455,17 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	return result, nil
 }
 
-// netWorthStatistics prepares portfolio bands and verifies that every
-// projected result date has exactly one portfolio summary before publication.
-func netWorthStatistics(stateID string, samples map[string][]float64, projectionStart string, bands []types.StochasticBandRow) ([]types.MonteCarloStatistic, error) {
+// netWorthStatistics prepares portfolio bands from the persisted samples
+// and verifies that the persisted date set exactly matches the projected
+// result dates. The historical flag comes from the sample accumulator, so
+// the same-day row counts as projected.
+func netWorthStatistics(stateID string, samples map[string][]float64, historical map[string]bool, projectionStart string, bands []types.StochasticBandRow) ([]types.MonteCarloStatistic, error) {
 	statistics := []types.MonteCarloStatistic{}
 	for date, values := range samples {
 		if date < projectionStart {
 			continue
 		}
-		statistics = append(statistics, summarizeSamples(stateID, date, values))
+		statistics = append(statistics, summarizeSamples(stateID, date, values, historical[date]))
 	}
 	dates := make([]string, 0, len(bands))
 	for _, band := range bands {
@@ -471,8 +473,8 @@ func netWorthStatistics(stateID string, samples map[string][]float64, projection
 			dates = append(dates, string(band.Date))
 		}
 	}
-	if !statisticsCoverDates(statistics, dates) {
-		return nil, fmt.Errorf("stochastic statistics do not cover every projected date")
+	if !statisticsMatchDates(statistics, dates) {
+		return nil, fmt.Errorf("stochastic statistics do not exactly cover every projected date")
 	}
 	sort.Slice(statistics, func(i, j int) bool {
 		if statistics[i].AsOfAt != statistics[j].AsOfAt {
@@ -483,14 +485,21 @@ func netWorthStatistics(stateID string, samples map[string][]float64, projection
 	return statistics, nil
 }
 
-func statisticsCoverDates(statistics []types.MonteCarloStatistic, dates []string) bool {
+func statisticsMatchDates(statistics []types.MonteCarloStatistic, dates []string) bool {
+	want := map[string]bool{}
+	for _, date := range dates {
+		want[date] = true
+	}
 	covered := map[string]bool{}
 	for _, stat := range statistics {
 		if stat.AccountID == "" && len(stat.AsOfAt) >= 10 {
 			covered[stat.AsOfAt[:10]] = true
 		}
 	}
-	for _, date := range dates {
+	if len(covered) != len(want) {
+		return false
+	}
+	for date := range want {
 		if !covered[date] {
 			return false
 		}
@@ -498,16 +507,17 @@ func statisticsCoverDates(statistics []types.MonteCarloStatistic, dates []string
 	return true
 }
 
-func summarizeSamples(stateID, date string, values []float64) types.MonteCarloStatistic {
+func summarizeSamples(stateID, date string, values []float64, isHistorical bool) types.MonteCarloStatistic {
 	bands := domain.ComputePercentiles(values)
 	return types.MonteCarloStatistic{
-		StateID: stateID,
-		AsOfAt:  midnightRFC3339(date),
-		P10:     bands.P10,
-		P25:     bands.P25,
-		P50:     bands.P50,
-		P75:     bands.P75,
-		P90:     bands.P90,
+		StateID:      stateID,
+		AsOfAt:       midnightRFC3339(date),
+		IsHistorical: isHistorical,
+		P10:          bands.P10,
+		P25:          bands.P25,
+		P50:          bands.P50,
+		P75:          bands.P75,
+		P90:          bands.P90,
 	}
 }
 
@@ -545,7 +555,7 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 		return nil, false, nil
 	}
 	all := snapshot.Statistics
-	if len(all) == 0 || !statisticsCoverDates(all, snapshot.ProjectionDates) {
+	if len(all) == 0 || !statisticsMatchDates(all, snapshot.ProjectionDates) {
 		return nil, false, nil
 	}
 	byDate := map[string][]types.MonteCarloStatistic{}
@@ -567,15 +577,19 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 	if err != nil {
 		return nil, false, err
 	}
-	// A date counts as historical when history already covers it: sample
-	// accumulation marks the first row seen per date, and recorded history is
-	// applied before projected dates simulate.
-	historical := map[string]bool{}
-	for _, row := range history {
-		historical[string(row.Date)] = true
+	// The persisted statistics own the boundary: a date with a stored row
+	// is served from that row with its persisted flag, and the same-day
+	// row counts as projected. History rows survive only where no stored
+	// row exists.
+	persisted := map[string]bool{}
+	for date := range byDate {
+		persisted[date] = true
 	}
 	bands := make([]types.StochasticBandRow, 0, len(history)+len(byDate))
 	for _, row := range history {
+		if persisted[string(row.Date)] {
+			continue
+		}
 		balance := domain.RoundSampleValue(row.NetWorth)
 		bands = append(bands, types.StochasticBandRow{
 			Date:         row.Date,
@@ -598,7 +612,7 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 		}
 		bands = append(bands, types.StochasticBandRow{
 			Date:         types.IsoDate(date),
-			IsHistorical: historical[date],
+			IsHistorical: portfolio.IsHistorical,
 			NetWorth: types.PercentileBands{
 				P10: portfolio.P10, P25: portfolio.P25, P50: portfolio.P50,
 				P75: portfolio.P75, P90: portfolio.P90,
