@@ -18,6 +18,11 @@ Completed, superseded, and rejected records are not retained here.
 
 - [INT-04 — Match email receipt evidence to existing transactions](./INT-04.md) (Backlog)
 
+### Safe Spending
+
+- [PAY-01 — Anchor Safe Spending on the paycheck ledger](./PAY-01.md) (Backlog; after the Safe Spending audit stack lands)
+- [PAY-02 — Plan purchases against the paycheck ledger](./PAY-02.md) (Backlog; blocked by PAY-01)
+
 ### Quality & delivery
 
 - [QA-02 — Add multi-user security and concurrency test coverage](./QA-02.md) (Backlog)
