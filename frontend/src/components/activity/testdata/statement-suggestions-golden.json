@@ -1,0 +1,54 @@
+{
+	"matches": [
+		{
+			"read": {
+				"statement": {
+					"id": "2026-10-19~card",
+					"accountId": "card",
+					"closingDate": "2026-10-19",
+					"dueDate": "2026-11-10",
+					"balance": 1000,
+					"kind": "closed",
+					"currency": "USD"
+				},
+				"allocations": [
+					{
+						"id": "alloc-0",
+						"statementId": "2026-10-19~card",
+						"transactionId": "pay-0",
+						"amount": 724.45,
+						"state": "confirmed",
+						"evidence": "",
+						"createdAt": 0,
+						"updatedAt": 0
+					}
+				],
+				"allocated": 724.45,
+				"remaining": 275.55
+			},
+			"payment": {
+				"transactionId": "pay-1",
+				"name": "Card payment",
+				"amount": 275.55,
+				"postedDate": "2026-10-25",
+				"currency": "USD",
+				"dayGapToDue": -16,
+				"evidence": [
+					{
+						"code": "posted-after-close",
+						"reason": "Payment posted on or after the derived statement close."
+					},
+					{
+						"code": "currency-match",
+						"reason": "Payment currency matches the statement currency."
+					},
+					{
+						"code": "amount-exact",
+						"reason": "Payment amount equals the amount still owed on the statement."
+					}
+				]
+			}
+		}
+	],
+	"transactionId": "pay-1"
+}
