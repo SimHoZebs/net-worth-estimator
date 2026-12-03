@@ -83,6 +83,7 @@ import type {
 	RevokeAccountSessionParams,
 	SafeSpendingBody,
 	SafeSpendingOutputBody,
+	SafeSpendingPreviewInputBody,
 	SafeSpendingSummary,
 	ScanSummary,
 	ScheduleAmendBody,
@@ -367,6 +368,11 @@ export const routes = {
 		json: true,
 	},
 	getSafeSpendingSummary: { path: "/v1/safe-spending-summary", method: "GET" },
+	previewSafeSpendingSummary: {
+		path: "/v1/safe-spending-summary/preview",
+		method: "POST",
+		json: true,
+	},
 	listSchedules: { path: "/v1/schedules", method: "GET", query: true },
 	createSchedule: { path: "/v1/schedules", method: "POST", json: true },
 	deleteSchedule: { path: "/v1/schedules/{id}", method: "DELETE" },
@@ -722,6 +728,10 @@ export type setSafeSpendingSettingsResponseSuccess = Envelope<
 	200
 >;
 export type getSafeSpendingSummaryResponseSuccess = Envelope<
+	SafeSpendingSummary,
+	200
+>;
+export type previewSafeSpendingSummaryResponseSuccess = Envelope<
 	SafeSpendingSummary,
 	200
 >;
@@ -1273,6 +1283,15 @@ export const getSafeSpendingSummary = (options?: Options) =>
 	request<getSafeSpendingSummaryResponseSuccess>(
 		"getSafeSpendingSummary",
 		options,
+	);
+export const previewSafeSpendingSummary = (
+	safeSpendingPreviewInputBody: NonReadonly<SafeSpendingPreviewInputBody>,
+	options?: Options,
+) =>
+	request<previewSafeSpendingSummaryResponseSuccess>(
+		"previewSafeSpendingSummary",
+		options,
+		{ body: JSON.stringify(safeSpendingPreviewInputBody) },
 	);
 export const listSchedules = (
 	params?: ListSchedulesParams,

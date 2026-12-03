@@ -48,6 +48,7 @@ function purchaseRow(
 		earliestDate: "2026-03-01",
 		enabled: true,
 		priority: 0,
+		setAsidePerPaycheck: null,
 		...overrides,
 	};
 }
@@ -248,6 +249,7 @@ describe("planned purchase rows to display purchases", () => {
 			startDate: "2026-03-01",
 			enabled: true,
 			readOnly: false,
+			setAsidePerPaycheck: null,
 		});
 	});
 
@@ -342,6 +344,7 @@ describe("display visibility helpers over saved rows", () => {
 			startDate: "2026-03-01",
 			enabled: true,
 			readOnly: false,
+			setAsidePerPaycheck: null,
 		},
 		{
 			id: "payoff",
@@ -351,6 +354,7 @@ describe("display visibility helpers over saved rows", () => {
 			startDate: "2026-03-01",
 			enabled: true,
 			readOnly: false,
+			setAsidePerPaycheck: null,
 		},
 	];
 

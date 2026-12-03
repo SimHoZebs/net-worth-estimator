@@ -17,7 +17,13 @@ type statementSlice struct {
 	close  string
 	kind   string
 	payoff string
+	// amount is the billed balance at close (closed) or charges so far plus
+	// scheduled charges (open/scheduled); payments never reduce it. Used for
+	// paycheck left. nil leaves it unknown.
 	amount *float64
+	// outstanding is the remainder still owed after payments; used for the
+	// cash check and timeline. nil leaves it unknown.
+	outstanding *float64
 }
 
 // buildLedgerStatements prices every tracked card's closes through the
@@ -68,18 +74,25 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 		// settles oldest first across the whole horizon. Payoff bucketing
 		// would strand a payment dated after a close's own payoff on a
 		// later close.
-		rows, _ := cardstatements.CardStatementRows(cardstatements.LedgerInput{
+		ledgerInput := cardstatements.LedgerInput{
 			Evidence: st,
 			Model:    st.model,
 			CardID:   scope.card.ID,
 			Tracked:  tracked,
 			Closes:   scope.kept,
 			Payoffs:  []string{payoffs[len(payoffs)-1]},
-		})
+		}
+		rows, _ := cardstatements.CardStatementRows(ledgerInput)
 		if rows == nil || len(rows) < len(scope.kept) {
 			padded := make([]*float64, len(scope.kept))
 			copy(padded, rows)
 			rows = padded
+		}
+		billed := cardstatements.CardStatementBilledRows(ledgerInput)
+		if billed == nil || len(billed) < len(scope.kept) {
+			padded := make([]*float64, len(scope.kept))
+			copy(padded, billed)
+			billed = padded
 		}
 		pricedOpen := false
 		scope.priced = scope.priced[:0]
@@ -101,13 +114,28 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 					reason(&st.s.Reasons, ReasonStatementEstimateUnavailable)
 				}
 			}
+			// A closed statement uses its billed balance at close; an
+			// open or scheduled statement uses charges so far plus
+			// scheduled charges. Payments never reduce amount; the
+			// still-owed remainder is carried in outstanding.
+			amount := billed[i]
+			if kind == "closed" {
+				if b := cardstatements.ClosedStatementBalance(st, scope.card.ID, close.Date); b != nil {
+					amount = b
+				}
+			} else {
+				// open/scheduled: charges so far plus scheduled; for
+				// no-payment opens amount == outstanding.
+				amount = rows[i]
+			}
 			scope.priced = append(scope.priced, statementSlice{
-				cardID: scope.card.ID,
-				start:  nextIsoDay(cardstatements.LastClosingBefore(scope.day, close.Date)),
-				close:  close.Date,
-				kind:   kind,
-				payoff: cardstatements.NextClosingAfter(payoffDay, close.Date),
-				amount: rows[i],
+				cardID:      scope.card.ID,
+				start:       nextIsoDay(cardstatements.LastClosingBefore(scope.day, close.Date)),
+				close:       close.Date,
+				kind:        kind,
+				payoff:      cardstatements.NextClosingAfter(payoffDay, close.Date),
+				amount:      amount,
+				outstanding: rows[i],
 			})
 		}
 	}
@@ -166,7 +194,7 @@ func publishedPayoffs(ledger []paydayForecast, statements []statementSlice, cash
 	live := map[string]bool{}
 	for _, slice := range statements {
 		if owner := latestPaycheckOnOrBefore(dates, slice.payoff); owner != "" {
-			if slice.kind != "closed" || slice.amount == nil || *slice.amount != 0 {
+			if slice.kind != "closed" || slice.outstanding == nil || *slice.outstanding != 0 {
 				live[owner] = true
 			}
 		}

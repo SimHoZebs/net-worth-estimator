@@ -1,11 +1,11 @@
-import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
+import { ChevronRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
-import { SegmentedBar } from "@/components/SegmentedBar.tsx";
-import { exactMoney } from "@/domain/format.ts";
+import { buttonVariants } from "@/components/ui/control-styles.ts";
 import type { Account } from "@/domain/model.ts";
 import { amountText } from "./amountText.ts";
-import { BudgetAmount, budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
-import { buildPaycheckBudgetGraph } from "./paycheckBudgetGraph.ts";
+import { budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
+import { PaycheckSection } from "./PaycheckSection.tsx";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 import { SafeSpendingPayday } from "./SafeSpendingPayday.tsx";
 
@@ -13,111 +13,6 @@ function cashEvidenceText(summary: SafeSpendingSummary): string {
 	if (summary.reasons?.includes("cash-baseline-missing"))
 		return "Cash balance missing";
 	return labels.unavailable;
-}
-
-function statementLabel(
-	statement: NonNullable<
-		NonNullable<SafeSpendingPaycheck["statements"]>[number]
-	>,
-	accounts: Account[],
-): string {
-	const name =
-		accounts.find((account) => account.id === statement.cardAccountId)?.name ??
-		statement.cardAccountId;
-	return statement.kind === "open" ? `${name} so far` : name;
-}
-
-function PaycheckSection({
-	paycheck,
-	accounts,
-	cardOrder,
-}: {
-	paycheck: SafeSpendingPaycheck;
-	accounts: Account[];
-	/** Effective card order, so each card keeps its segment look in every paycheck section. */
-	cardOrder: readonly string[];
-}) {
-	const dateLabel = budgetDate(paycheck.date) ?? paycheck.date;
-	const heading = `${dateLabel} paycheck`;
-	const rank = (cardAccountId: string) => {
-		const index = cardOrder.indexOf(cardAccountId);
-		return index === -1 ? cardOrder.length : index;
-	};
-	// Array sort is stable: cards outside the effective order keep the
-	// backend order after the ordered ones.
-	const statements = [...(paycheck.statements ?? [])].sort(
-		(first, second) => rank(first.cardAccountId) - rank(second.cardAccountId),
-	);
-	const graph = buildPaycheckBudgetGraph({
-		amount: paycheck.amount,
-		statements: statements.map((statement) => ({
-			label: statementLabel(statement, accounts),
-			amount: statement.amount,
-		})),
-		billsTotal: paycheck.billsTotal,
-		savingsGoal: paycheck.savingsGoal,
-		left: paycheck.left,
-	});
-	return (
-		<section aria-label={heading} className="grid gap-2">
-			<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-				<h3 className="m-0 text-sm font-semibold">{heading}</h3>
-				<p className="m-0 text-xs text-muted-foreground">
-					<BudgetAmount
-						value={paycheck.amount}
-						testId={`paycheck-amount-${paycheck.date}`}
-					/>
-				</p>
-			</div>
-			<dl className="m-0 grid text-sm">
-				<BudgetMetric
-					primary
-					label={labels.leftForCardSpending}
-					value={paycheck.left}
-					testId={`paycheck-left-${paycheck.date}`}
-					describeShortfall={(amount) => `Over by ${amount}`}
-				/>
-			</dl>
-			{graph ? (
-				<div
-					className="grid gap-2"
-					data-testid={`paycheck-graph-${paycheck.date}`}
-				>
-					<SegmentedBar
-						caption="Paycheck breakdown"
-						captionClassName="sr-only"
-						formatAmount={exactMoney}
-						ariaLabel={`${heading} ${exactMoney(graph.headline)}. ${graph.segments.map((segment) => `${segment.label} ${exactMoney(segment.amount)}`).join(". ")}.`}
-						segments={graph.segments}
-					/>
-				</div>
-			) : (
-				<dl className="m-0 grid gap-2 text-sm">
-					{statements.map((statement) => (
-						<BudgetMetric
-							key={statement.cardAccountId}
-							label={statementLabel(statement, accounts)}
-							value={statement.amount}
-							testId={`paycheck-statement-${statement.cardAccountId}`}
-							describeShortfall={(amount) => `Over by ${amount}`}
-						/>
-					))}
-					<BudgetMetric
-						label={labels.bills}
-						value={paycheck.billsTotal}
-						testId={`paycheck-bills-${paycheck.date}`}
-						describeShortfall={(amount) => `Over by ${amount}`}
-					/>
-					<BudgetMetric
-						label={labels.savingsGoal}
-						value={paycheck.savingsGoal}
-						testId={`paycheck-goal-${paycheck.date}`}
-						describeShortfall={(amount) => `Over by ${amount}`}
-					/>
-				</dl>
-			)}
-		</section>
-	);
 }
 
 export function SafeSpendingBudget({
@@ -131,6 +26,10 @@ export function SafeSpendingBudget({
 	const nextPaycheckLabel = budgetDate(cash.nextPaycheck);
 	const paychecks = (summary.paychecks ?? []).slice(0, 2);
 	const cardOrder = summary.effectiveCardAccountIds ?? [];
+	// A small link to the Planned purchases page when any purchase draws on a shown paycheck.
+	const hasPurchaseDraws = paychecks.some(
+		(paycheck) => (paycheck.purchases?.length ?? 0) > 0,
+	);
 	return (
 		<div className="grid min-w-0 gap-4">
 			<section aria-label={labels.spareCash} className="grid gap-2">
@@ -165,12 +64,24 @@ export function SafeSpendingBudget({
 					)}{" "}
 					{amountText(cash.dueBeforeNextPaycheck)}
 				</p>
-				{forecastCashRoom != null && forecastCashRoom < 0 && (
-					<p className="m-0 text-xs font-medium text-danger-text">
-						{labels.shortBy} {amountText(-forecastCashRoom, labels.unavailable)}{" "}
-						before a scheduled payment
-					</p>
-				)}
+				{forecastCashRoom != null &&
+					forecastCashRoom < 0 &&
+					(cash.spare == null || forecastCashRoom < cash.spare) && (
+						<p className="m-0 text-xs font-medium text-danger-text">
+							{cash.spare == null ? (
+								<>
+									{labels.shortBy}{" "}
+									{amountText(-forecastCashRoom, labels.unavailable)} before a
+									scheduled payment
+								</>
+							) : (
+								<>
+									Drops to −{amountText(-forecastCashRoom, labels.unavailable)}{" "}
+									before a later payment
+								</>
+							)}
+						</p>
+					)}
 			</section>
 			{paychecks.map((paycheck) => (
 				<PaycheckSection
@@ -178,8 +89,18 @@ export function SafeSpendingBudget({
 					paycheck={paycheck}
 					accounts={accounts}
 					cardOrder={cardOrder}
+					purchaseMode="aggregate"
 				/>
 			))}
+			{hasPurchaseDraws && (
+				<Link
+					to="/purchases"
+					className={`${buttonVariants({ variant: "link" })} justify-start gap-1 p-0 text-sm`}
+				>
+					{labels.plannedPurchases}
+					<ChevronRight size={14} aria-hidden="true" />
+				</Link>
+			)}
 			<SafeSpendingPayday summary={summary} />
 		</div>
 	);

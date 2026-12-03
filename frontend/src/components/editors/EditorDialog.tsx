@@ -110,6 +110,7 @@ export function EditorDialog({
 	submitDisabled,
 	onSubmit,
 	children,
+	preview,
 }: {
 	title: string;
 	onClose: () => void;
@@ -121,6 +122,11 @@ export function EditorDialog({
 	submitDisabled?: boolean;
 	onSubmit: () => void;
 	children: ReactNode;
+	/**
+	 * Prominent slot rendered inside the scrolling body, directly after the
+	 * last form field, with a stable footprint; above the footer actions.
+	 */
+	preview?: ReactNode;
 }) {
 	const guard = useDiscardGuard({ dirty, busy });
 	return (
@@ -147,6 +153,7 @@ export function EditorDialog({
 					<DialogBody className="flex flex-col gap-4 max-sm:px-4 max-sm:pb-4">
 						{children}
 						{error ? <FieldError>{error}</FieldError> : null}
+						{preview ?? null}
 					</DialogBody>
 					<EditorActionBar
 						onCancel={() => guard.requestClose(onClose)}

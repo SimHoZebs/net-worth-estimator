@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { PlannedPurchaseSummary } from "@/api/generated/model/plannedPurchaseSummary.ts";
 import type { PlannedPurchase } from "../../domain/model.ts";
 import type { PurchaseReorder, PurchaseViewItem } from "./purchase.types.ts";
 import { PurchaseRow } from "./PurchaseRow.tsx";
@@ -13,6 +14,21 @@ function purchase(overrides: Partial<PlannedPurchase> = {}): PlannedPurchase {
 		startDate: "2026-03-01",
 		enabled: true,
 		readOnly: false,
+		setAsidePerPaycheck: null,
+		...overrides,
+	};
+}
+
+function placement(
+	overrides: Partial<PlannedPurchaseSummary> = {},
+): PlannedPurchaseSummary {
+	return {
+		purchaseId: "laptop",
+		status: "placed",
+		buyDate: "2026-03-10",
+		paycheckDate: "2026-03-10",
+		savedByHorizon: null,
+		reason: null,
 		...overrides,
 	};
 }
@@ -22,7 +38,7 @@ function viewItem(overrides: Partial<PurchaseViewItem> = {}): PurchaseViewItem {
 		purchase: purchase(),
 		priority: 1,
 		accountName: "Checking",
-		outcome: { kind: "scheduled", date: "2026-03-10" },
+		placement: placement(),
 		...overrides,
 	};
 }
@@ -31,14 +47,21 @@ function renderRow({
 	item,
 	reorder,
 	onInspect = vi.fn(),
+	setAside,
 }: {
 	item: PurchaseViewItem;
 	reorder?: PurchaseReorder;
 	onInspect?: (purchase: PlannedPurchase) => void;
+	setAside?: { amount: number; index: number; total: number };
 }) {
 	return render(
 		<ol>
-			<PurchaseRow item={item} onInspect={onInspect} reorder={reorder} />
+			<PurchaseRow
+				item={item}
+				onInspect={onInspect}
+				reorder={reorder}
+				setAside={setAside}
+			/>
 		</ol>,
 	);
 }
@@ -142,5 +165,13 @@ describe("purchase row reorder contract", () => {
 		fireEvent.click(up);
 		fireEvent.click(down);
 		expect(onMove).not.toHaveBeenCalled();
+	});
+
+	it("shows Saving $X · N of M for a set-aside draw", () => {
+		renderRow({
+			item: viewItem({ purchase: purchase({ amount: 2400 }) }),
+			setAside: { amount: 800, index: 2, total: 3 },
+		});
+		expect(screen.getByText("Saving $800 · 2 of 3")).toBeTruthy();
 	});
 });

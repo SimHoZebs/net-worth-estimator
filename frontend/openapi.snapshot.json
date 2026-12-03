@@ -1992,12 +1992,6 @@
 						},
 						"type": ["array", "null"]
 					},
-					"plannedPurchases": {
-						"items": {
-							"$ref": "#/components/schemas/EvaluationResultEnvelope"
-						},
-						"type": ["array", "null"]
-					},
 					"transactionFulfillment": {
 						"items": {
 							"$ref": "#/components/schemas/EvaluationResultEnvelope"
@@ -2064,12 +2058,6 @@
 						"type": ["array", "null"]
 					},
 					"netWorthThreshold": {
-						"items": {
-							"$ref": "#/components/schemas/EvaluationInstanceInterface"
-						},
-						"type": ["array", "null"]
-					},
-					"plannedPurchases": {
 						"items": {
 							"$ref": "#/components/schemas/EvaluationInstanceInterface"
 						},
@@ -4025,6 +4013,10 @@
 					"priority": {
 						"format": "int64",
 						"type": "integer"
+					},
+					"setAsidePerPaycheck": {
+						"format": "double",
+						"type": ["number", "null"]
 					}
 				},
 				"required": [
@@ -4033,7 +4025,8 @@
 					"cost",
 					"earliestDate",
 					"enabled",
-					"priority"
+					"priority",
+					"setAsidePerPaycheck"
 				],
 				"type": "object"
 			},
@@ -4078,6 +4071,10 @@
 						"format": "int64",
 						"minimum": 0,
 						"type": "integer"
+					},
+					"setAsidePerPaycheck": {
+						"format": "double",
+						"type": "number"
 					}
 				},
 				"required": [
@@ -4086,6 +4083,58 @@
 					"cost",
 					"earliestDate",
 					"enabled"
+				],
+				"type": "object"
+			},
+			"PlannedPurchaseDraw": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"format": "double",
+						"type": "number"
+					},
+					"kind": {
+						"enum": ["buy", "set-aside"],
+						"type": "string"
+					},
+					"purchaseId": {
+						"type": "string"
+					}
+				},
+				"required": ["purchaseId", "amount", "kind"],
+				"type": "object"
+			},
+			"PlannedPurchaseSummary": {
+				"additionalProperties": false,
+				"properties": {
+					"buyDate": {
+						"type": ["string", "null"]
+					},
+					"paycheckDate": {
+						"type": ["string", "null"]
+					},
+					"purchaseId": {
+						"type": "string"
+					},
+					"reason": {
+						"type": ["string", "null"]
+					},
+					"savedByHorizon": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"status": {
+						"enum": ["placed", "saving", "unplaced", "excluded"],
+						"type": "string"
+					}
+				},
+				"required": [
+					"purchaseId",
+					"status",
+					"buyDate",
+					"paycheckDate",
+					"savedByHorizon",
+					"reason"
 				],
 				"type": "object"
 			},
@@ -5277,6 +5326,16 @@
 						"description": "Inclusive UTC end date of the paycheck period, the day before the next paycheck",
 						"type": "string"
 					},
+					"purchases": {
+						"items": {
+							"$ref": "#/components/schemas/PlannedPurchaseDraw"
+						},
+						"type": ["array", "null"]
+					},
+					"purchasesTotal": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
 					"received": {
 						"description": "Whether the paycheck date is on or before the cash cut",
 						"type": "boolean"
@@ -5301,7 +5360,9 @@
 					"billsTotal",
 					"billIds",
 					"savingsGoal",
-					"left"
+					"left",
+					"purchases",
+					"purchasesTotal"
 				],
 				"type": "object"
 			},
@@ -5322,6 +5383,10 @@
 						"enum": ["closed", "open", "scheduled"],
 						"type": "string"
 					},
+					"outstanding": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
 					"payoffDate": {
 						"type": "string"
 					},
@@ -5336,8 +5401,28 @@
 					"close",
 					"payoffDate",
 					"amount",
-					"kind"
+					"kind",
+					"outstanding"
 				],
+				"type": "object"
+			},
+			"SafeSpendingPreviewInputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/SafeSpendingPreviewInputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"purchase": {
+						"$ref": "#/components/schemas/PlannedPurchaseBody"
+					}
+				},
+				"required": ["purchase"],
 				"type": "object"
 			},
 			"SafeSpendingSettings": {
@@ -5459,6 +5544,12 @@
 						"description": "Inclusive UTC start date of the window for bills, Paid, Still to pay and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming",
 						"type": "string"
 					},
+					"plannedPurchases": {
+						"items": {
+							"$ref": "#/components/schemas/PlannedPurchaseSummary"
+						},
+						"type": ["array", "null"]
+					},
 					"reasons": {
 						"items": {
 							"type": "string"
@@ -5488,7 +5579,8 @@
 					"forecastCashRoom",
 					"effectiveCashAccountIds",
 					"effectiveCardAccountIds",
-					"effectiveBillScheduleIds"
+					"effectiveBillScheduleIds",
+					"plannedPurchases"
 				],
 				"type": "object"
 			},
@@ -11126,6 +11218,51 @@
 					}
 				},
 				"summary": "Read Safe Spending, the paycheck ledger with left per paycheck and spare cash"
+			}
+		},
+		"/v1/safe-spending-summary/preview": {
+			"post": {
+				"operationId": "preview-safe-spending-summary",
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SafeSpendingPreviewInputBody"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SafeSpendingSummary"
+								}
+							}
+						},
+						"description": "OK",
+						"headers": {
+							"Cache-Control": {
+								"schema": {
+									"type": "string"
+								}
+							}
+						}
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Compute Safe Spending as if one draft planned purchase were saved; read-only"
 			}
 		},
 		"/v1/schedules": {

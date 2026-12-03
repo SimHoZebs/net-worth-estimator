@@ -31,8 +31,4 @@ func TestEvaluationTablesWireContract(t *testing.T) {
 	if configs.ByType("unknown") != nil {
 		t.Fatal("configs.ByType(unknown) = non-nil, want nil")
 	}
-	if configs.PlannedPurchases[0].InstanceID != EvaluationTypePlannedPurchases ||
-		results.PlannedPurchases[0].InstanceID != EvaluationTypePlannedPurchases {
-		t.Fatal("table writes did not reach typed fields")
-	}
 }

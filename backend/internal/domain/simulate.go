@@ -20,12 +20,12 @@ func inf() float64 { return math.Inf(1) }
 
 // Simulate runs the pure kernel over a prepared request.
 func Simulate(request types.SimulationRequest) (types.SimulationRun, error) {
-	return simulateScheduled(request, nil, nil)
+	return simulateScheduled(request)
 }
 
-// simulateScheduled executes established payments and accepted purchases.
-// Only the purchase evaluation supplies purchases and candidate dates.
-func simulateScheduled(request types.SimulationRequest, purchases []scheduledPurchase, candidateDates []string) (types.SimulationRun, error) {
+// simulateScheduled executes established payments. Planned purchases are
+// model data and play no part in projection.
+func simulateScheduled(request types.SimulationRequest) (types.SimulationRun, error) {
 	if err := requireResimulationAllowed("simulateScheduled"); err != nil {
 		return types.SimulationRun{}, err
 	}
@@ -44,14 +44,6 @@ func simulateScheduled(request types.SimulationRequest, purchases []scheduledPur
 		return types.SimulationRun{}, err
 	}
 	eventDates := resolved.ByDate
-	for _, date := range candidateDates {
-		if _, exists := eventDates[date]; !exists {
-			eventDates[date] = nil
-		}
-	}
-	if err := appendScheduledPurchases(eventDates, purchases); err != nil {
-		return types.SimulationRun{}, err
-	}
 
 	dates := make([]string, 0, len(eventDates))
 	for date := range eventDates {
@@ -68,7 +60,7 @@ func simulateScheduled(request types.SimulationRequest, purchases []scheduledPur
 		sortOccurrences(sorted)
 		allSuppressed := len(sorted) > 0
 		for _, occurrence := range sorted {
-			if cut > 0 && occurrence.Purchase == nil {
+			if cut > 0 {
 				instant, err := EffectiveOccurrenceInstant(occurrence, date)
 				if err != nil {
 					return types.SimulationRun{}, err

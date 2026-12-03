@@ -40,7 +40,7 @@ func TestEvaluationRegistryClassifiesShippedDefinitions(t *testing.T) {
 			t.Fatalf("missing shipped definition for %s", entry)
 		}
 		switch entry {
-		case types.EvaluationTypePlannedPurchases, types.EvaluationTypeFinancialIndependence, types.EvaluationTypeWhatIf:
+		case types.EvaluationTypeFinancialIndependence, types.EvaluationTypeWhatIf:
 			if !definition.IsSimulator() {
 				t.Fatalf("%s must be an explicit simulator", entry)
 			}
@@ -204,28 +204,20 @@ func TestUnifiedSetPreservesGlobalOrder(t *testing.T) {
 	tables.NetWorthThreshold = []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "t", Name: "T", Enabled: true, Config: map[string]any{"target": 50.0}},
 	}
-	tables.PlannedPurchases = purchaseEvaluation()
-	tables.PlannedPurchases = append(tables.PlannedPurchases, types.EvaluationInstance[types.JsonValue]{
-		InstanceID: "purchases-disabled", Name: "Disabled", Enabled: false, Config: map[string]any{},
-	})
-
 	set := NewEvaluationRuntimeSet(&tables, evaluationRegistryInstance)
 	// One set holds every evaluator; classification is by subtype at
 	// registration, not by a runtime split.
-	if len(set.runtimes) != 3 {
-		t.Fatalf("unified set must hold all 3 runtimes, got %d", len(set.runtimes))
+	if len(set.runtimes) != 1 {
+		t.Fatalf("unified set must hold all 1 runtimes, got %d", len(set.runtimes))
 	}
 	simulators := 0
 	for _, runtime := range set.runtimes {
 		if runtime.definition != nil && runtime.definition.IsSimulator() {
 			simulators++
-			if runtime.instanceID != "purchases" {
-				t.Fatalf("only the enabled purchase may be a simulator, got %q", runtime.instanceID)
-			}
 		}
 	}
-	if simulators != 1 {
-		t.Fatalf("unified set must classify exactly 1 simulator by subtype, got %d", simulators)
+	if simulators != 0 {
+		t.Fatalf("unified set must classify exactly 0 simulator by subtype, got %d", simulators)
 	}
 
 	ctx := &EvaluationContext{Path: path, Model: &path.EffectiveModel, DetailLevel: "detailed"}
@@ -234,20 +226,6 @@ func TestUnifiedSetPreservesGlobalOrder(t *testing.T) {
 
 	if len(collection.Evaluations.NetWorthThreshold) != 1 {
 		t.Fatalf("result must carry the threshold eval, got %+v", collection.Evaluations.NetWorthThreshold)
-	}
-	purchases := collection.Evaluations.PlannedPurchases
-	if len(purchases) != 2 {
-		t.Fatalf("result must carry both purchase evals, got %+v", purchases)
-	}
-	if purchases[0].InstanceID != "purchases" || purchases[1].InstanceID != "purchases-disabled" {
-		t.Fatalf("result must preserve global table order, got %q then %q",
-			purchases[0].InstanceID, purchases[1].InstanceID)
-	}
-	if purchases[1].Status != types.StatusIndeterminate {
-		t.Fatalf("disabled purchase must stay indeterminate, got %q", purchases[1].Status)
-	}
-	if purchases[1].Deterministic != nil {
-		t.Fatalf("disabled purchase must not run, got %+v", purchases[1].Deterministic)
 	}
 }
 

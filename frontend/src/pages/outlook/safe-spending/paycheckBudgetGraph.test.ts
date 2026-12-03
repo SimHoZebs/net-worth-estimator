@@ -66,6 +66,83 @@ describe("paycheck budget graph model", () => {
 		]);
 	});
 
+	it("adds purchase segments with a distinct tone, integer cents, and stays additive", () => {
+		const graph = buildPaycheckBudgetGraph({
+			...november,
+			amount: november.amount + 700,
+			left: november.left,
+			purchasesTotal: 700,
+			purchases: [
+				{ label: "Headphones", amount: 350 },
+				{ label: "Laptop set aside", amount: 350 },
+			],
+		});
+		expect(graph).not.toBeNull();
+		const purchases = graph!.segments.filter((s) => s.tone === "rose");
+		expect(purchases.map((s) => [s.label, s.amount])).toEqual([
+			["Headphones", 350],
+			["Laptop set aside", 350],
+		]);
+		// left segment still last, statements/bills/goal unchanged
+		expect(graph!.segments.at(-1)!.label).toBe(labels.left);
+		const sum = graph!.segments.reduce((t, s) => t + s.amount, 0);
+		expect(Math.round(sum * 100)).toBe(
+			Math.round((november.amount + 700) * 100),
+		);
+		// distinct tone vs statements/bills/goal/left
+		const tones = new Set(graph!.segments.map((s) => s.tone));
+		expect(tones.has("rose")).toBe(true);
+	});
+
+	it("aggregates purchasesTotal into one segment", () => {
+		const graph = buildPaycheckBudgetGraph({
+			...november,
+			amount: november.amount + 800,
+			purchasesTotal: 800,
+			purchases: [{ label: labels.plannedPurchases, amount: 800 }],
+		});
+		expect(graph!.segments.filter((s) => s.tone === "rose")).toHaveLength(1);
+		expect(graph!.segments.find((s) => s.tone === "rose")!.label).toBe(
+			labels.plannedPurchases,
+		);
+	});
+
+	it("withholds the graph when a purchase part is unknown or inconsistent", () => {
+		expect(
+			buildPaycheckBudgetGraph({
+				...november,
+				amount: november.amount + 700,
+				purchasesTotal: 700,
+				purchases: [{ label: "Headphones", amount: null }],
+			}),
+		).toBeNull();
+		// purchasesTotal null -> unknown, never zero
+		expect(
+			buildPaycheckBudgetGraph({
+				...november,
+				purchasesTotal: null,
+				purchases: [{ label: "Headphones", amount: 700 }],
+			}),
+		).toBeNull();
+		// purchase parts must add to purchasesTotal
+		expect(
+			buildPaycheckBudgetGraph({
+				...november,
+				amount: november.amount + 700,
+				purchasesTotal: 700,
+				purchases: [{ label: "Headphones", amount: 100 }],
+			}),
+		).toBeNull();
+		// left must be net of purchasesTotal for additivity
+		expect(
+			buildPaycheckBudgetGraph({
+				...november,
+				purchasesTotal: 700,
+				purchases: [{ label: "Headphones", amount: 700 }],
+			}),
+		).toBeNull();
+	});
+
 	it("withholds the graph for missing, overdrawn, negative or inconsistent amounts", () => {
 		expect(buildPaycheckBudgetGraph({ ...november, left: null })).toBeNull();
 		expect(

@@ -104,6 +104,7 @@ export function fixtureModel(
 			earliestDate: row.startDate,
 			priority,
 			enabled: row.enabled,
+			setAsidePerPaycheck: row.setAsidePerPaycheck,
 		})),
 		paymentTerms: data.paymentTerms ?? [],
 		evaluations: {

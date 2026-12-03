@@ -1005,7 +1005,7 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
 # candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -2634,6 +2634,33 @@ if [ "$mc_hist" = 0 ]; then
     || fail "Candidate kept flagless range statistics. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
 
+# Provision the planned-purchases set-aside column additively on the
+# candidate. Fresh databases already carry it from setupdb; existing
+# deployments gain it here with no row rewrites; a nullable column keeps
+# every preexisting purchase unchanged (null means buy from one paycheck).
+set_aside_count=$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';") \
+  || fail "Cannot inspect planned_purchases set_aside_per_paycheck column. Original unchanged; backup retained at $backup. Keep the API stopped."
+case "$set_aside_count" in
+  0)
+    sqlite3 "$candidate" "ALTER TABLE planned_purchases ADD COLUMN set_aside_per_paycheck REAL;" \
+      || fail "Cannot add planned_purchases set_aside_per_paycheck column. Original unchanged; backup retained at $backup. Keep the API stopped."
+    ;;
+  1) ;;
+  *) fail "Unexpected planned_purchases set_aside_per_paycheck count. Original unchanged; backup retained at $backup. Keep the API stopped." ;;
+esac
+test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';")" = 1 \
+  || fail "Candidate planned_purchases set_aside_per_paycheck column is missing. Original unchanged; backup retained at $backup. Keep the API stopped."
+
+# Retire the removed plannedPurchases projection evaluation. Stored rows of
+# type plannedPurchases (pinned rows cascade) are deleted on the candidate;
+# production has none, but Compose and dev might. Postcondition reads zero.
+if ! sqlite3 "$candidate" "PRAGMA foreign_keys=ON; DELETE FROM evaluations WHERE type = 'plannedPurchases';" > "$backup/retire-planned-purchases-evaluations.log" 2>&1; then
+  printf 'migrate: plannedPurchases evaluation retirement failed: %s\n' "$(cat "$backup/retire-planned-purchases-evaluations.log")" >&2
+  fail "Candidate plannedPurchases evaluation retirement failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM evaluations WHERE type = 'plannedPurchases';")" = 0 \
+  || fail "Candidate still carries plannedPurchases evaluation rows. Original unchanged; backup retained at $backup. Keep the API stopped."
+
 # Prune historical forward no-op bank checkpoints on the candidate. The
 # runtime sync path already skips these rows; this removes rows that predate
 # that guard. Owner rows, first observations, and changed available balances
@@ -2742,6 +2769,10 @@ test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM accounts WHERE display_bas
   || fail "Published database carries an unknown display basis. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('analysis_promotions') WHERE name='merchant_key';")" = 1 \
   || fail "Published database is missing the analysis_promotions merchant_key column. Recover from the verified backup at $backup. Keep the API stopped."
+test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';")" = 1 \
+  || fail "Published database is missing the planned_purchases set_aside_per_paycheck column. Recover from the verified backup at $backup. Keep the API stopped."
+test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type = 'plannedPurchases';")" = 0 \
+  || fail "Published database still carries plannedPurchases evaluation rows. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='is_historical';")" = 1 \
   || fail "Published database is missing the range statistics historical flag. Recover from the verified backup at $backup. Keep the API stopped."
 check_recurrence "$db" || fail "Published database failed schedule recurrence verification. Recover from the verified backup at $backup. Keep the API stopped."

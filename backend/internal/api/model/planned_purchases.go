@@ -17,13 +17,16 @@ type plannedPurchaseBody struct {
 	EarliestDate     string  `json:"earliestDate" format:"date"`
 	Enabled          bool    `json:"enabled"`
 	Priority         *int    `json:"priority,omitempty" minimum:"0"`
+	// SetAsidePerPaycheck is optional; null means buy from one paycheck.
+	// When set it must be finite with 0 < S <= cost.
+	SetAsidePerPaycheck *float64 `json:"setAsidePerPaycheck,omitempty"`
 }
 
 func (b plannedPurchaseBody) purchase(id string) types.PlannedPurchase {
 	if id == "" && b.ID != nil {
 		id = *b.ID
 	}
-	p := types.PlannedPurchase{ID: id, Name: b.Name, FundingAccountID: b.FundingAccountID, Cost: b.Cost, EarliestDate: b.EarliestDate, Enabled: b.Enabled}
+	p := types.PlannedPurchase{ID: id, Name: b.Name, FundingAccountID: b.FundingAccountID, Cost: b.Cost, EarliestDate: b.EarliestDate, Enabled: b.Enabled, SetAsidePerPaycheck: b.SetAsidePerPaycheck}
 	if b.Priority != nil {
 		p.Priority = *b.Priority
 	}

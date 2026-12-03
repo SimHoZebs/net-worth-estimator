@@ -31,12 +31,14 @@ func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []
 			periodEnd = previousIsoDay(ledger[i+1].date)
 		}
 		paycheck := types.SafeSpendingPaycheck{
-			Date:        forecast.date,
-			PeriodEnd:   periodEnd,
-			Received:    forecast.date <= s.CashAsOf,
-			Statements:  []types.SafeSpendingPaycheckStatement{},
-			BillIDs:     []string{},
-			SavingsGoal: st.settings.SavingsTarget,
+			Date:           forecast.date,
+			PeriodEnd:      periodEnd,
+			Received:       forecast.date <= s.CashAsOf,
+			Statements:     []types.SafeSpendingPaycheckStatement{},
+			BillIDs:        []string{},
+			SavingsGoal:    st.settings.SavingsTarget,
+			Purchases:      []types.PlannedPurchaseDraw{},
+			PurchasesTotal: money(0),
 		}
 		if forecast.income == nil {
 			reason(&s.Reasons, ReasonIncomeUnavailable)
@@ -100,6 +102,7 @@ func assignStatements(st *cutState, statements []statementSlice) {
 			PayoffDate:    slice.payoff,
 			Amount:        slice.amount,
 			Kind:          slice.kind,
+			Outstanding:   slice.outstanding,
 		})
 	}
 }
@@ -152,26 +155,36 @@ func assignBills(st *cutState) {
 func deriveLeft(st *cutState) {
 	s := st.s
 	for i := range s.Paychecks {
-		paycheck := &s.Paychecks[i]
-		if paycheck.Amount == nil || paycheck.BillsTotal == nil {
-			paycheck.Left = nil
-			continue
-		}
-		total := *paycheck.Amount - *paycheck.BillsTotal - paycheck.SavingsGoal
-		known := true
-		for _, statement := range paycheck.Statements {
-			if statement.Amount == nil || *statement.Amount < 0 {
-				known = false
-				break
-			}
-			total -= *statement.Amount
-		}
-		if !known {
-			paycheck.Left = nil
-			continue
-		}
-		paycheck.Left = money(total)
+		recomputeLeft(&s.Paychecks[i])
 	}
+}
+
+// recomputeLeft prices one paycheck's left from scratch, subtracting
+// planned-purchase draws. Unknown inputs leave left null, never zero.
+func recomputeLeft(paycheck *types.SafeSpendingPaycheck) {
+	if paycheck.Amount == nil || paycheck.BillsTotal == nil {
+		paycheck.Left = nil
+		return
+	}
+	total := *paycheck.Amount - *paycheck.BillsTotal - paycheck.SavingsGoal
+	for _, statement := range paycheck.Statements {
+		if statement.Amount == nil || *statement.Amount < 0 {
+			paycheck.Left = nil
+			return
+		}
+		total -= *statement.Amount
+	}
+	paycheck.PurchasesTotal = money(sumPurchaseDraws(paycheck.Purchases))
+	total -= *paycheck.PurchasesTotal
+	paycheck.Left = money(total)
+}
+
+func sumPurchaseDraws(draws []types.PlannedPurchaseDraw) float64 {
+	total := 0.0
+	for _, draw := range draws {
+		total += draw.Amount
+	}
+	return total
 }
 
 // compactCardRepayments removes the scheduled repayments owned by one tracked

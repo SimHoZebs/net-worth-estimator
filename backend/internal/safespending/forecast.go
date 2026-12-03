@@ -55,7 +55,7 @@ func (f cashFlow) checkpoint(opening *float64, through string) (balance, low *fl
 // then. Overdue bills are due immediately. A card payoff counts while its
 // statement still carries an outstanding remainder. Any unknown due leaves
 // spare unknown with its reason already recorded, never an invented zero.
-func computeCashCheck(st *cutState, statements []statementSlice, forecasts []paydayForecast) {
+func computeCashCheck(st *cutState, statements []statementSlice, forecasts []paydayForecast, extra []timelineEvent) {
 	s := st.s
 	next := s.NextPaycheck
 	if next == nil {
@@ -88,6 +88,14 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 	}
 	due := 0.0
 	known := true
+	// Placed purchases debit cash before the next paycheck exactly like
+	// bills: a placed cash purchase dated before it, and a card purchase
+	// whose payoff falls before it. Set-asides are not cash movements.
+	for _, event := range extra {
+		if event.date < *next {
+			due += event.amount
+		}
+	}
 	for _, bill := range s.Bills {
 		if bill.Date >= *next {
 			continue
@@ -106,11 +114,15 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 		if slice.payoff >= *next {
 			continue
 		}
-		if slice.amount == nil {
+		owed := slice.outstanding
+		if owed == nil {
+			owed = slice.amount
+		}
+		if owed == nil {
 			known = false
 			continue
 		}
-		due += *slice.amount
+		due += *owed
 	}
 	if known {
 		s.Cash.DueBeforeNextPaycheck = money(due)
@@ -133,7 +145,22 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 // reports its lowest point. Every bill debits once at its date, scheduled
 // income adds, and every priced statement debits at its payoff date, so the
 // scheduled card charges inside future statements land at their payoff.
-func computeTimeline(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string) {
+func computeTimeline(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string, extra []timelineEvent) {
+	s := st.s
+	flow := baseCashFlow(st, forecasts, statements, horizon)
+	for _, event := range extra {
+		flow.at(event.date).outgoing += event.amount
+	}
+	endBalance, fullMinimum := flow.checkpoint(s.Cash.Available, horizon)
+	if endBalance != nil || fullMinimum != nil && *fullMinimum < 0 {
+		s.ForecastCashRoom = fullMinimum
+	}
+}
+
+// baseCashFlow builds the dated cash timeline without planned-purchase
+// draws: every bill once at its date, scheduled income, every priced
+// statement at its payoff. Unknown amounts mark the day unknown.
+func baseCashFlow(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string) cashFlow {
 	s := st.s
 	flow := cashFlow{}
 	for _, bill := range s.Bills {
@@ -164,16 +191,17 @@ func computeTimeline(st *cutState, forecasts []paydayForecast, statements []stat
 			continue
 		}
 		day := flow.at(max(s.CashAsOf, slice.payoff))
-		if slice.amount == nil {
+		owed := slice.outstanding
+		if owed == nil {
+			owed = slice.amount
+		}
+		if owed == nil {
 			day.debtUnknown = true
 			continue
 		}
-		day.outgoing += *slice.amount
+		day.outgoing += *owed
 	}
-	endBalance, fullMinimum := flow.checkpoint(s.Cash.Available, horizon)
-	if endBalance != nil || fullMinimum != nil && *fullMinimum < 0 {
-		s.ForecastCashRoom = fullMinimum
-	}
+	return flow
 }
 
 func sortedBillsThrough(bills []types.SafeSpendingBill, date string) int {

@@ -84,13 +84,12 @@ type (
 )
 
 type EvaluationTables struct {
-	FinancialIndependence  []FIEvaluation                  `json:"financialIndependence"`
-	NetWorthThreshold      []ThresholdEvaluation           `json:"netWorthThreshold"`
-	AccountBalance         []BalanceEvaluation             `json:"accountBalance"`
-	TransactionFulfillment []FulfillmentEvaluation         `json:"transactionFulfillment"`
-	CycleFulfillment       []CycleEvaluation               `json:"cycleFulfillment"`
-	PlannedPurchases       []EvaluationInstance[JsonValue] `json:"plannedPurchases,omitempty"`
-	WhatIf                 []WhatIfEvaluation              `json:"whatIf,omitempty"`
+	FinancialIndependence  []FIEvaluation          `json:"financialIndependence"`
+	NetWorthThreshold      []ThresholdEvaluation   `json:"netWorthThreshold"`
+	AccountBalance         []BalanceEvaluation     `json:"accountBalance"`
+	TransactionFulfillment []FulfillmentEvaluation `json:"transactionFulfillment"`
+	CycleFulfillment       []CycleEvaluation       `json:"cycleFulfillment"`
+	WhatIf                 []WhatIfEvaluation      `json:"whatIf,omitempty"`
 }
 
 func EmptyEvaluationTables() EvaluationTables {

@@ -48,7 +48,6 @@ import {
 } from "./projectionSource.ts";
 import { useScopedRows } from "./useScopedRows.ts";
 import { useUserScope } from "./useUserScope.ts";
-import { purchaseEvaluationResult } from "./purchaseEvaluation.ts";
 
 /**
  * Shared projection defaults. Production callers pass explicit years/ranges;
@@ -363,10 +362,6 @@ export function projectionResultToLocal(
 		outflows: result.totals.externalOutflowAmount,
 		transfers: result.totals.internalTransferAmount,
 		startDateHasCheckpoint: startCheckpoint,
-		plannedPurchases: purchaseEvaluationResult(
-			result.evaluations,
-			model?.evaluations,
-		),
 	};
 }
 
@@ -476,7 +471,6 @@ function useProjectionSource(enabled: boolean): {
 			startDate: todayIso(),
 			transactions: transactionsData.transactions,
 			schedules: schedulesData.schedules,
-			plannedPurchases: purchasesData.plannedPurchases,
 			checkpoints: checkpointsData.checkpoints,
 			evaluations: normalizedEvaluations(summaryData.evaluations),
 		};

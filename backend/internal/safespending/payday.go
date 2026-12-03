@@ -68,11 +68,19 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		// rows: the ledger, cash check and timeline below read direct bills.
 		compactCardRepayments(st)
 		buildPaycheckLedger(st, forecasts[first:], statements, horizon)
-		computeCashCheck(st, statements, forecasts)
-		computeTimeline(st, forecasts, statements, horizon)
+		// Planned purchases are draws on the paycheck ledger; placement reads
+		// the base timeline and reapplies accepted draws.
+		base := baseCashFlow(st, forecasts, statements, horizon)
+		purchaseEvents := applyPurchases(st, statements, base, horizon)
+		computeCashCheck(st, statements, forecasts, purchaseEvents)
+		computeTimeline(st, forecasts, statements, horizon, purchaseEvents)
 		// Later bills are timeline inputs, not the first period's ledger.
 		st.s.Bills = st.s.Bills[:sortedBillsThrough(st.s.Bills, st.periodEnd)]
 		computePaymentProgress(st)
+	} else {
+		// No ledger paychecks: no placement, but every queued purchase is
+		// reported. Planned purchases remain model data; nothing is invented.
+		applyPurchases(st, nil, baseCashFlow(st, nil, nil, horizon), horizon)
 	}
 	st.sortReasons()
 	return *st.s

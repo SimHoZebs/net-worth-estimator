@@ -236,7 +236,6 @@ type EvaluationInstanceTables = {
 	accountBalance: EvaluationInstance[];
 	transactionFulfillment: EvaluationInstance[];
 	cycleFulfillment?: EvaluationInstance[];
-	plannedPurchases?: EvaluationInstance[];
 	whatIf?: EvaluationInstance[];
 };
 
@@ -348,7 +347,6 @@ type ResultEnvelopeTables = {
 	accountBalance: EvaluationResultEnvelope[];
 	transactionFulfillment: EvaluationResultEnvelope[];
 	cycleFulfillment?: EvaluationResultEnvelope[];
-	plannedPurchases?: EvaluationResultEnvelope[];
 	whatIf?: EvaluationResultEnvelope[];
 };
 
@@ -524,6 +522,7 @@ function toGeneratedPlannedPurchase(
 		priority: purchase.priority,
 		// null means "no funding account"; generated omits the field.
 		fundingAccountId: purchase.fundingAccountId ?? undefined,
+		setAsidePerPaycheck: purchase.setAsidePerPaycheck ?? null,
 	};
 }
 
@@ -560,7 +559,6 @@ export function toGeneratedEvaluationTables(
 			toGeneratedEvaluationInstance,
 		),
 		cycleFulfillment: optionalInstances(tables.cycleFulfillment),
-		plannedPurchases: optionalInstances(tables.plannedPurchases),
 		whatIf: optionalInstances(tables.whatIf),
 	};
 }
@@ -814,7 +812,6 @@ export function normalizeEvaluationResultTables(
 	if (!isRecord(value))
 		throw new Error("The server returned no evaluation result tables.");
 	const cycleFulfillment = nullableEnvelopes(value.cycleFulfillment);
-	const plannedPurchases = nullableEnvelopes(value.plannedPurchases);
 	const whatIf = nullableEnvelopes(value.whatIf);
 	return {
 		financialIndependence: requiredEnvelopes(value, "financialIndependence"),
@@ -822,7 +819,6 @@ export function normalizeEvaluationResultTables(
 		accountBalance: requiredEnvelopes(value, "accountBalance"),
 		transactionFulfillment: requiredEnvelopes(value, "transactionFulfillment"),
 		...(cycleFulfillment === undefined ? {} : { cycleFulfillment }),
-		...(plannedPurchases === undefined ? {} : { plannedPurchases }),
 		...(whatIf === undefined ? {} : { whatIf }),
 	};
 }

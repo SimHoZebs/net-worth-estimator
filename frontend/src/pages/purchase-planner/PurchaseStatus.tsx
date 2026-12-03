@@ -1,53 +1,106 @@
 import {
-	CalendarClock,
 	CalendarDays,
 	CircleHelp,
-	Clock3,
 	PauseCircle,
+	PiggyBank,
+	Clock3,
 } from "lucide-react";
-import { dateLabel } from "../../domain/format.ts";
+import { dateLabel, money, monthDay } from "../../domain/format.ts";
 import type { PurchaseViewItem } from "./purchase.types.ts";
+import {
+	purchaseReasonLabel,
+	maxPositiveLeft,
+	BEYOND_LEDGER_SECOND_LINE_PREFIX,
+} from "./purchaseReasons.ts";
 
+/** Placement status line for one purchase; the engine is authoritative. */
 export function PurchaseStatus({
 	item,
 	compact = false,
+	/** Set-aside progress override, e.g. "Saving $800 · 2 of 3" on a paycheck. */
+	setAside,
+	/** Largest positive `left` among published paychecks, for `beyond-ledger`. */
+	maxLeft,
+	/** Paychecks source when `maxLeft` isn't passed. */
+	paychecks,
 }: {
 	item: PurchaseViewItem;
 	compact?: boolean;
+	setAside?: { amount: number; index: number; total: number };
+	maxLeft?: number | null;
+	paychecks?: readonly { left: number | null | undefined }[] | null;
 }) {
-	const { outcome } = item;
-	let icon = <Clock3 size={14} aria-hidden="true" />;
-	let label = "Calculating date";
+	const placement = item.placement;
+	let icon = placement ? (
+		<Clock3 size={14} aria-hidden="true" />
+	) : (
+		<CircleHelp size={14} aria-hidden="true" />
+	);
+	let label = "";
+	let secondLine = "";
 	let tone = "text-muted-foreground";
 
-	switch (outcome.kind) {
-		case "scheduled":
-			icon = <CalendarDays size={14} aria-hidden="true" />;
-			label = `${dateLabel(outcome.date, true)} · Auto`;
-			tone = "text-success-text";
-			break;
-		case "not-scheduled":
-			icon = <CircleHelp size={14} aria-hidden="true" />;
-			label = "No date in projection";
-			tone = "text-warning-text";
-			break;
-		case "excluded":
-			icon = <PauseCircle size={14} aria-hidden="true" />;
-			label = "Excluded";
-			break;
-		case "pending":
-			icon = <CalendarClock size={14} aria-hidden="true" />;
-			label = "Calculating date";
-			break;
+	if (!item.purchase.enabled || placement?.status === "excluded") {
+		icon = <PauseCircle size={14} aria-hidden="true" />;
+		label = "Excluded";
+	} else if (setAside) {
+		icon = <PiggyBank size={14} aria-hidden="true" />;
+		label = `Saving ${money(setAside.amount)} · ${setAside.index} of ${setAside.total}`;
+		tone = "text-success-text";
+	} else if (placement?.status === "saving") {
+		icon = <PiggyBank size={14} aria-hidden="true" />;
+		label = placement.paycheckDate
+			? `Saving · covered by the ${dateLabel(placement.paycheckDate, true)} paycheck`
+			: "Saving";
+		tone = "text-success-text";
+	} else if (placement?.status === "placed") {
+		icon = <CalendarDays size={14} aria-hidden="true" />;
+		label = placement.buyDate ? dateLabel(placement.buyDate, true) : "Placed";
+		tone = "text-success-text";
+	} else if (placement?.status === "unplaced") {
+		icon = <CircleHelp size={14} aria-hidden="true" />;
+		label = purchaseReasonLabel(placement.reason, item.blockerName ?? null);
+		if (
+			placement.reason === "beyond-ledger" &&
+			placement.savedByHorizon != null
+		) {
+			const last = item.lastPaycheckDate;
+			label += `. Saved ${money(placement.savedByHorizon)} by ${
+				last ? monthDay(last) : "the last paycheck"
+			}`;
+		}
+		// `beyond-ledger` on a buy-from-one-paycheck purchase: capacity line.
+		const largest = maxLeft ?? maxPositiveLeft(paychecks) ?? null;
+		if (
+			placement.reason === "beyond-ledger" &&
+			item.purchase.setAsidePerPaycheck == null &&
+			largest != null
+		) {
+			secondLine = `${BEYOND_LEDGER_SECOND_LINE_PREFIX} ${money(largest)}`;
+		}
+		tone = "text-warning-text";
+	} else if (placement) {
+		label = placement.status;
+	} else {
+		// no matching `plannedPurchases` entry in a loaded summary: Unplaced/Unavailable
+		label = purchaseReasonLabel("unknown");
+		tone = "text-warning-text";
 	}
 
 	return (
 		<span
-			className={`inline-flex min-w-0 items-center gap-2 text-xs ${tone}`}
-			title={label}
+			className={`inline-flex min-w-0 items-start gap-2 text-xs ${tone}`}
+			title={secondLine ? `${label}. ${secondLine}` : label}
 		>
 			{icon}
-			<span className={compact ? "truncate" : "break-words"}>{label}</span>
+			<span
+				className={`flex min-w-0 flex-col gap-0.5 ${compact ? "truncate" : "break-words"}`}
+			>
+				<span>{label}</span>
+				{secondLine && (
+					<span className="text-muted-foreground">{secondLine}</span>
+				)}
+			</span>
 		</span>
 	);
 }

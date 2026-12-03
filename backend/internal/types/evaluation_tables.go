@@ -14,7 +14,6 @@ func (t *EvaluationTables) Tables() []EvaluationTable[EvaluationInstance[JsonVal
 		{EvaluationTypeAccountBalance, &t.AccountBalance},
 		{EvaluationTypeTransactionFulfillment, &t.TransactionFulfillment},
 		{EvaluationTypeCycleFulfillment, &t.CycleFulfillment},
-		{EvaluationTypePlannedPurchases, &t.PlannedPurchases},
 		{EvaluationTypeWhatIf, &t.WhatIf},
 	}
 }
@@ -35,7 +34,6 @@ func (t *EvaluationResultTables) Tables() []EvaluationTable[EvaluationResultEnve
 		{EvaluationTypeAccountBalance, &t.AccountBalance},
 		{EvaluationTypeTransactionFulfillment, &t.TransactionFulfillment},
 		{EvaluationTypeCycleFulfillment, &t.CycleFulfillment},
-		{EvaluationTypePlannedPurchases, &t.PlannedPurchases},
 		{EvaluationTypeWhatIf, &t.WhatIf},
 	}
 }

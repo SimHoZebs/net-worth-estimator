@@ -19,12 +19,17 @@ type SafeSpendingSummary struct {
 	EffectiveCashAccountIDs  []string               `json:"effectiveCashAccountIds" doc:"Cash account ids the server used; the single source for activity filtering"`
 	EffectiveCardAccountIDs  []string               `json:"effectiveCardAccountIds" doc:"Tracked card ids the server used; the single source for activity filtering"`
 	EffectiveBillScheduleIDs []string               `json:"effectiveBillScheduleIds" doc:"Bill schedule ids the server used"`
+	// PlannedPurchases is every queued purchase in queue order with its
+	// placement on the paycheck ledger. Disabled purchases are excluded.
+	PlannedPurchases []PlannedPurchaseSummary `json:"plannedPurchases"`
 }
 
 // SafeSpendingCash is the cash check: spendable cash now, plus a ledger
 // paycheck dated exactly today that is not already in cash, minus the direct
-// bills and card payoffs dated before the next paycheck. Spare is signed:
-// a negative spare means cash is short.
+// bills and card payoffs dated before the next paycheck. Placed purchases
+// count in due/spare: a placed cash purchase dated before the next paycheck,
+// and a card purchase whose payoff falls before it; set-asides are not cash
+// movements. Spare is signed: a negative spare means cash is short.
 type SafeSpendingCash struct {
 	Available             *float64 `json:"available"`
 	PaycheckToday         *float64 `json:"paycheckToday"`
@@ -47,6 +52,10 @@ type SafeSpendingPaycheck struct {
 	BillIDs     []string                        `json:"billIds"`
 	SavingsGoal float64                         `json:"savingsGoal"`
 	Left        *float64                        `json:"left"`
+	// Purchases are the planned-purchase draws on this paycheck, in queue
+	// order; PurchasesTotal is their sum. Left subtracts PurchasesTotal.
+	Purchases      []PlannedPurchaseDraw `json:"purchases"`
+	PurchasesTotal *float64              `json:"purchasesTotal"`
 }
 
 // SafeSpendingPaycheckStatement is one card statement paid by a paycheck. The
@@ -61,6 +70,10 @@ type SafeSpendingPaycheckStatement struct {
 	PayoffDate    string   `json:"payoffDate"`
 	Amount        *float64 `json:"amount"`
 	Kind          string   `json:"kind" enum:"closed,open,scheduled"`
+	// Outstanding is the remainder still owed after payments; used for the
+	// cash check and timeline. Amount is the billed or so-far amount used
+	// for left; payments never reduce amount. Null when unknown.
+	Outstanding *float64 `json:"outstanding"`
 }
 
 type SafeSpendingBill struct {
@@ -73,4 +86,27 @@ type SafeSpendingBill struct {
 	Date          string   `json:"date"`
 	Amount        *float64 `json:"amount"`
 	Status        string   `json:"status" enum:"paid,unpaid,pending,unknown"`
+}
+
+// PlannedPurchaseDraw is one planned-purchase amount applied to a paycheck.
+// kind "buy" is a whole-purchase draw; kind "set-aside" is a save-over-time
+// reservation. Both reduce left; purchasesTotal is their sum.
+type PlannedPurchaseDraw struct {
+	PurchaseID string  `json:"purchaseId"`
+	Amount     float64 `json:"amount"`
+	Kind       string  `json:"kind" enum:"buy,set-aside"`
+}
+
+// PlannedPurchaseSummary is one queued purchase's placement on the paycheck
+// ledger. status placed = buy from one paycheck; saving = save over time,
+// covered by its covering paycheck; unplaced = cannot be placed (reason);
+// excluded = disabled. Not placed means no invented date; unknown never
+// becomes zero.
+type PlannedPurchaseSummary struct {
+	PurchaseID     string   `json:"purchaseId"`
+	Status         string   `json:"status" enum:"placed,saving,unplaced,excluded"`
+	BuyDate        *string  `json:"buyDate"`
+	PaycheckDate   *string  `json:"paycheckDate"`
+	SavedByHorizon *float64 `json:"savedByHorizon"`
+	Reason         *string  `json:"reason"`
 }

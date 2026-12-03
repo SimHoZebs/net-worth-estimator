@@ -239,9 +239,6 @@ func allEvaluationKinds() types.EvaluationTables {
 		InstanceID: types.EvaluationTypeCycleFulfillment, Name: "Cycle", Enabled: true,
 		Config: map[string]any{"accountIds": []any{"checking"}, "statementDay": 15.0, "budget": 1000.0},
 	}}
-	tables.PlannedPurchases = []types.EvaluationInstance[types.JsonValue]{{
-		InstanceID: types.EvaluationTypePlannedPurchases, Name: "Purchases", Enabled: true, Config: map[string]any{},
-	}}
 	tables.WhatIf = []types.WhatIfEvaluation{{
 		InstanceID: types.EvaluationTypeWhatIf, Name: "What-if", Enabled: true, Config: map[string]any{},
 	}}
@@ -297,7 +294,7 @@ func TestStochasticSavedRangeRoundTripsEveryEvaluationKind(t *testing.T) {
 	for _, result := range []*types.StochasticProjectionResult{first, second} {
 		if len(result.Evaluations.FinancialIndependence) != 1 || len(result.Evaluations.NetWorthThreshold) != 1 ||
 			len(result.Evaluations.AccountBalance) != 1 || len(result.Evaluations.TransactionFulfillment) != 1 ||
-			len(result.Evaluations.CycleFulfillment) != 1 || len(result.Evaluations.PlannedPurchases) != 1 ||
+			len(result.Evaluations.CycleFulfillment) != 1 ||
 			len(result.Evaluations.WhatIf) != 1 {
 			t.Fatalf("evaluation kind missing from response: %+v", result.Evaluations)
 		}

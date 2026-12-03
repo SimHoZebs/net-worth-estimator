@@ -76,7 +76,7 @@ func TestLatePricedPendingChargeLandsInLaterStatement(t *testing.T) {
 		left float64
 	}{
 		{"2026-11-30", -250},
-		{"2026-12-30", 400},
+		{"2026-12-30", -100},
 	} {
 		assertMoney(t, paycheckByDate(t, base, tc.date).Left, tc.left)
 		assertMoney(t, paycheckByDate(t, s, tc.date).Left, tc.left)

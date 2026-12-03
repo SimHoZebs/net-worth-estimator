@@ -93,5 +93,6 @@ export function plannedPurchaseRowToDisplay(
 		startDate: row.earliestDate,
 		enabled: row.enabled,
 		readOnly: false,
+		setAsidePerPaycheck: row.setAsidePerPaycheck,
 	};
 }

@@ -3,22 +3,31 @@ import { Button } from "@/components/ui/button.tsx";
 import { cn } from "@/lib/utils.ts";
 import { money } from "../../domain/format.ts";
 import type { PlannedPurchase } from "../../domain/model.ts";
-import type { PurchaseReorder, PurchaseViewItem } from "./purchase.types.ts";
+import type {
+	PurchaseReorder,
+	PurchaseSetAsideProgress,
+	PurchaseViewItem,
+} from "./purchase.types.ts";
 import { PurchaseStatus } from "./PurchaseStatus.tsx";
 
 /**
- * Priority-queue row geometry for the planned-purchase list:
- * static grid row (index | text | amount | actions), name opens the
- * inspector, status reads as secondary text under the name.
+ * Queue-row geometry: name opens the inspector, status reads as secondary
+ * text under the name, amount and funding account on the right.
  */
 export function PurchaseRow({
 	item,
 	onInspect,
 	reorder,
+	setAside,
+	maxLeft,
 }: {
 	item: PurchaseViewItem;
 	onInspect: (purchase: PlannedPurchase) => void;
 	reorder?: PurchaseReorder;
+	/** Paycheck-card context: "Saving $800 · 2 of 3" for a set-aside draw. */
+	setAside?: PurchaseSetAsideProgress;
+	/** Largest positive `left` among published paychecks, for `beyond-ledger`. */
+	maxLeft?: number | null;
 }) {
 	const disabledMove = reorder?.locked || item.purchase.readOnly;
 	return (
@@ -45,7 +54,7 @@ export function PurchaseRow({
 						{item.purchase.name}
 					</strong>
 				</Button>
-				<PurchaseStatus item={item} />
+				<PurchaseStatus item={item} setAside={setAside} maxLeft={maxLeft} />
 			</div>
 			<div className="flex min-w-0 flex-col items-end gap-1 text-right">
 				<strong className="text-sm tabular-nums">

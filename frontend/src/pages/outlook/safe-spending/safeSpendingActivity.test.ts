@@ -44,10 +44,13 @@ function openPaycheck(
 			payoffDate: "2026-11-30",
 			amount: 10,
 			kind: "open" as const,
+			outstanding: 10,
 		})),
 		billsTotal: 0,
 		billIds: [],
 		savingsGoal: 0,
+		purchases: [],
+		purchasesTotal: 0,
 		left: 990,
 	};
 }

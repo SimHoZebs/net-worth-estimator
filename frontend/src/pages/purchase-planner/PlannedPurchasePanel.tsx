@@ -9,17 +9,13 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import type { PlannedPurchase } from "../../domain/model.ts";
-import { horizonDate } from "../../domain/result.ts";
 import {
 	moveSavedPurchase,
 	removeSavedPurchase,
 } from "../../state/purchaseWrites.ts";
-import { PURCHASE_EVALUATIONS } from "../../state/purchaseEvaluation.ts";
-import {
-	DEFAULT_PROJECTION_YEARS,
-	useRemoteProjection,
-} from "../../state/useRemoteProjection.ts";
+import { useSafeSpendingSummary } from "../../state/useSafeSpendingSummary.ts";
 import { useUserReadOnly } from "../../state/useUserScope.ts";
 import {
 	useSavedAccounts,
@@ -31,40 +27,37 @@ import { toPurchaseViewItems } from "./purchase.adapter.ts";
 import { PurchasePlanner } from "./PurchasePlanner.tsx";
 
 /**
- * Planned-purchase panel over saved account and purchase rows. Each save
- * writes targeted row operations and refreshes authoritative state; the form
- * only closes after the server persisted the change.
+ * Planned-purchase panel over saved account and purchase rows plus the
+ * served Safe Spending summary; no projection request. Each save writes
+ * targeted row operations and refreshes authoritative state; the form only
+ * closes after the server persisted the change.
  */
 export function PlannedPurchasePanel() {
 	const accounts = useSavedAccounts();
 	const purchases = useSavedPurchases();
 	const startDate = useSavedStartDate();
-	const projection = useRemoteProjection({
-		years: DEFAULT_PROJECTION_YEARS,
-		ranges: false,
-		evaluations: PURCHASE_EVALUATIONS,
-	});
-	const base = projection.base instanceof Error ? null : projection.base;
-	const current = base !== null && !projection.loading && !projection.baseError;
-	const schedule = current ? (base?.plannedPurchases ?? null) : null;
+	const summary = useSafeSpendingSummary();
 	const blocked = useUserReadOnly();
 	const locked = blocked;
 	const [editor, setEditor] = useState<{ item: PlannedPurchase | null } | null>(
 		null,
 	);
 	const [remove, setRemove] = useState<PlannedPurchase | null>(null);
+	const [removeMode, setRemoveMode] = useState<"remove" | "bought">("remove");
 	const [removing, setRemoving] = useState(false);
 	const [announcement, setAnnouncement] = useState("");
-	// Keep saved rows visible while their dates are calculated.
+
+	const safeSummary = summary.data ?? null;
+	const paychecks = safeSummary?.paychecks ?? [];
+	const lastPaycheckDate = paychecks.at(-1)?.date ?? null;
+	// Keep saved rows visible while their placement is calculated.
 	const savedPending = !accounts || !purchases || !startDate;
 	const items = toPurchaseViewItems({
 		purchases: purchases ?? [],
 		accounts: accounts ?? [],
-		schedule,
+		placements: safeSummary?.plannedPurchases ?? null,
+		lastPaycheckDate,
 	});
-	const end = startDate
-		? horizonDate({ start: startDate, years: DEFAULT_PROJECTION_YEARS })
-		: "";
 
 	const moveItem = (purchase: PlannedPurchase, direction: -1 | 1) => {
 		if (locked || purchase.readOnly || !purchases) return;
@@ -92,19 +85,36 @@ export function PlannedPurchasePanel() {
 		? (purchases ?? []).findIndex((item) => item.id === editor.item!.id)
 		: (purchases ?? []).length;
 
+	const loading = savedPending || (summary.isPending && !safeSummary);
+
 	return (
 		<>
+			{summary.isError && !summary.isPending ? (
+				<RetryAlert
+					message="The Safe Spending summary could not be loaded."
+					onRetry={() => void summary.refetch()}
+					retryLabel="Retry"
+					alertLabel="Safe Spending summary error"
+					className="mb-4"
+				/>
+			) : null}
 			<PurchasePlanner
-				data={
-					savedPending
-						? { status: "loading" }
-						: { status: "ready", items, projectionEnd: end }
-				}
+				data={loading ? { status: "loading" } : { status: "ready", items }}
 				locked={locked || savedPending}
+				accounts={accounts ?? []}
+				summary={safeSummary}
+				lastPaycheckDate={lastPaycheckDate}
 				onAdd={() => setEditor({ item: null })}
 				onEdit={(purchase) => setEditor({ item: purchase })}
-				onRemove={setRemove}
+				onRemove={(purchase) => {
+					setRemoveMode("remove");
+					setRemove(purchase);
+				}}
 				onMove={moveItem}
+				onBought={(purchase) => {
+					setRemoveMode("bought");
+					setRemove(purchase);
+				}}
 			/>
 			<p className="sr-only" role="status">
 				{announcement}
@@ -133,21 +143,31 @@ export function PlannedPurchasePanel() {
 							<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
 								Planned purchases
 							</p>
-							<AlertDialogTitle>Remove {remove.name}?</AlertDialogTitle>
+							<AlertDialogTitle>
+								{removeMode === "bought"
+									? `Mark ${remove.name} as bought?`
+									: `Remove ${remove.name}?`}
+							</AlertDialogTitle>
 							<AlertDialogDescription>
-								Removes the purchase and saves immediately.
+								{removeMode === "bought"
+									? "Removes the purchase because the real charge now counts."
+									: "Removes the purchase and saves immediately."}
 							</AlertDialogDescription>
 						</AlertDialogHeader>
 						<AlertDialogFooter>
 							<AlertDialogCancel disabled={removing}>
-								Keep item
+								{removeMode === "bought" ? "Cancel" : "Keep item"}
 							</AlertDialogCancel>
 							<AlertDialogAction
 								variant="destructive"
 								disabled={removing}
 								onClick={() => void confirmRemove()}
 							>
-								{removing ? "Removing…" : "Remove and save"}
+								{removing
+									? "Removing…"
+									: removeMode === "bought"
+										? "Bought it"
+										: "Remove and save"}
 							</AlertDialogAction>
 						</AlertDialogFooter>
 					</AlertDialogContent>

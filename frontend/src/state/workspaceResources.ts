@@ -100,6 +100,7 @@ function normalizePurchase(
 		earliestDate: row.earliestDate,
 		enabled: row.enabled,
 		priority: row.priority,
+		setAsidePerPaycheck: row.setAsidePerPaycheck ?? null,
 	};
 }
 
@@ -614,7 +615,6 @@ export function evalSummaryOptions(scope = getUserScope()) {
 						accountBalance: normalize(tables.accountBalance),
 						transactionFulfillment: normalize(tables.transactionFulfillment),
 						cycleFulfillment: normalize(tables.cycleFulfillment),
-						plannedPurchases: normalize(tables.plannedPurchases),
 					},
 					revision: result.revision ?? null,
 				};

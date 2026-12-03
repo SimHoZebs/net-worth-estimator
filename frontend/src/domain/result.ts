@@ -98,11 +98,6 @@ export interface Projection {
 	outflows: number;
 	transfers: number;
 	startDateHasCheckpoint?: boolean;
-	plannedPurchases?: PurchaseSchedule | null;
-}
-
-export interface PurchaseSchedule {
-	purchases: { purchaseId: string; date: string | null; amount: number }[];
 }
 export interface FinancialIndependenceRanges {
 	financialIndependence: Record<string, FinancialIndependenceRange>;

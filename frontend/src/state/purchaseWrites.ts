@@ -1,4 +1,5 @@
 import type { BackendPlannedPurchase } from "@/api/contracts.ts";
+import type { PlannedPurchaseBody } from "@/api/generated/model/plannedPurchaseBody.ts";
 import { ApiHttpError } from "@/api/http.ts";
 import { UserScopeError } from "@/api/scopedRequest.ts";
 import {
@@ -10,7 +11,8 @@ import {
 import { getUserScope } from "@/auth/resourceScope.ts";
 import type { PlannedPurchase } from "@/domain/model.ts";
 import { movePurchase } from "@/domain/purchases.ts";
-import { fetchScopedQuery } from "@/state/scopedState.ts";
+import { fetchScopedQuery, userResourceKey } from "@/state/scopedState.ts";
+import { serverQueryClient } from "@/state/serverQuery.ts";
 import { purchasesOptions } from "@/state/workspaceResources.ts";
 import { performSave } from "./workspaceWrites.ts";
 
@@ -31,6 +33,7 @@ export function purchaseRow(
 		earliestDate: purchase.startDate,
 		enabled: purchase.enabled,
 		priority,
+		setAsidePerPaycheck: purchase.setAsidePerPaycheck,
 	};
 }
 
@@ -106,12 +109,28 @@ export function movePurchaseOperations(
 	return { operations, next };
 }
 
+/** Backend row -> API body. A null set-aside is omitted; omission clears it. */
+function purchaseBody(value: BackendPlannedPurchase): PlannedPurchaseBody {
+	return {
+		id: value.id,
+		name: value.name,
+		fundingAccountId: value.fundingAccountId,
+		cost: value.cost,
+		earliestDate: value.earliestDate,
+		enabled: value.enabled,
+		priority: value.priority,
+		...(value.setAsidePerPaycheck != null
+			? { setAsidePerPaycheck: value.setAsidePerPaycheck }
+			: {}),
+	};
+}
+
 function runOperation(operation: PurchaseOperation): Promise<unknown> {
 	switch (operation.action) {
 		case "create":
-			return createPlannedPurchase(operation.value);
+			return createPlannedPurchase(purchaseBody(operation.value));
 		case "update":
-			return updatePlannedPurchase(operation.id, operation.value);
+			return updatePlannedPurchase(operation.id, purchaseBody(operation.value));
 		case "delete":
 			return deletePlannedPurchase(operation.id);
 		case "move":
@@ -154,6 +173,19 @@ export async function refreshPurchases(): Promise<void> {
 	// A reload failure propagates: performSave reports "saved but not
 	// reloaded" instead of claiming success on stale data.
 	await fetchScopedQuery(purchasesOptions(scope), true);
+	// Planned purchases are draws on the paycheck ledger; the model revision
+	// moved, so re-read saved rows and the Safe Spending summary.
+	const cache = serverQueryClient();
+	await cache.invalidateQueries({
+		queryKey: userResourceKey("balances", scope),
+	});
+	await cache.invalidateQueries({
+		queryKey: userResourceKey("transactions", scope),
+	});
+	await cache.invalidateQueries({ queryKey: userResourceKey("rules", scope) });
+	await cache.invalidateQueries({
+		queryKey: userResourceKey("safe-spending-summary", scope),
+	});
 }
 
 /**

@@ -18,6 +18,15 @@ export interface PaycheckBudgetGraph {
 	segments: PaycheckBudgetSegment[];
 }
 
+/** Purchase draws share a tone distinct from statements, Bills, Savings
+ * goal and Left. */
+export const PURCHASE_TONE: TextureTone = "rose";
+
+export interface PurchaseSegmentInput {
+	label: string;
+	amount: number | null | undefined;
+}
+
 /** Card statements share the sage tone, which the Bills, Savings goal and
  * Left segments never use, and differ by pattern in card order so each card
  * keeps its look wherever it appears. */
@@ -36,9 +45,9 @@ const toCents = (value: number | null | undefined): number | null =>
 		: null;
 
 /**
- * amount = statements + bills + savings goal + left. A graph is only honest
- * when every part is known, nonnegative and additive, so anything else falls
- * back to the signed amount rows.
+ * amount = statements + bills + savings goal + purchases + left. A graph is
+ * only honest when every part is known, nonnegative and additive, so anything
+ * else falls back to the signed amount rows.
  */
 export function buildPaycheckBudgetGraph({
 	amount,
@@ -46,39 +55,59 @@ export function buildPaycheckBudgetGraph({
 	billsTotal,
 	savingsGoal,
 	left,
+	purchasesTotal = 0,
+	purchases = [],
 }: {
 	amount: number | null | undefined;
 	statements: { label: string; amount: number | null | undefined }[];
 	billsTotal: number | null | undefined;
 	savingsGoal: number | null | undefined;
 	left: number | null | undefined;
+	/** Planned-purchase draws total; must equal the sum of `purchases`. */
+	purchasesTotal?: number | null | undefined;
+	/** Planned-purchase segments: one aggregate, or one per purchase draw. */
+	purchases?: PurchaseSegmentInput[];
 }): PaycheckBudgetGraph | null {
 	const total = toCents(amount);
 	const bills = toCents(billsTotal);
 	const goal = toCents(savingsGoal);
 	const remainder = toCents(left);
+	const purchaseTotal = toCents(purchasesTotal ?? 0);
 	const parts = statements.map((statement) => toCents(statement.amount));
+	const purchaseParts = purchases.map((purchase) => toCents(purchase.amount));
 	if (
 		total == null ||
 		bills == null ||
 		goal == null ||
 		remainder == null ||
-		parts.some((part) => part == null)
+		purchaseTotal == null ||
+		parts.some((part) => part == null) ||
+		purchaseParts.some((part) => part == null)
 	) {
 		return null;
 	}
 	const cents = parts as number[];
+	const purchaseCents = purchaseParts as number[];
 	if (
 		total <= 0 ||
 		bills < 0 ||
 		goal < 0 ||
 		remainder < 0 ||
-		cents.some((part) => part < 0)
+		purchaseTotal < 0 ||
+		cents.some((part) => part < 0) ||
+		purchaseCents.some((part) => part < 0)
 	)
+		return null;
+	// Every purchase segment known and additive against the served total.
+	if (purchaseCents.reduce((sum, part) => sum + part, 0) !== purchaseTotal)
 		return null;
 	if (
 		total !==
-		cents.reduce((sum, part) => sum + part, 0) + bills + goal + remainder
+		cents.reduce((sum, part) => sum + part, 0) +
+			bills +
+			goal +
+			purchaseTotal +
+			remainder
 	)
 		return null;
 
@@ -108,6 +137,16 @@ export function buildPaycheckBudgetGraph({
 			tone: "blue",
 			pattern: "dots",
 		});
+	}
+	for (const [index, purchase] of purchases.entries()) {
+		if (purchaseCents[index]! > 0) {
+			segments.push({
+				label: purchase.label,
+				amount: purchaseCents[index]! / 100,
+				tone: PURCHASE_TONE,
+				pattern: "hatch",
+			});
+		}
 	}
 	if (remainder > 0) {
 		segments.push({

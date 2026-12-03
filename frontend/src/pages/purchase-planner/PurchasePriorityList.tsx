@@ -7,17 +7,19 @@ export function PurchasePriorityList({
 	locked,
 	onInspect,
 	onMove,
+	maxLeft,
 }: {
 	items: PurchaseViewItem[];
 	locked?: boolean;
 	onInspect: (item: PlannedPurchase) => void;
 	onMove?: (item: PlannedPurchase, direction: -1 | 1) => void;
+	maxLeft?: number | null;
 }) {
 	return (
 		<section aria-label="Purchase priority">
 			<p className="mb-2 text-xs text-muted-foreground">
-				Higher priorities are considered first. Move an item to recalculate
-				purchase dates.
+				Higher priorities are considered first. Move an item to recalculate what
+				each paycheck can cover.
 			</p>
 			<ol
 				className="m-0 list-none p-0"
@@ -29,6 +31,7 @@ export function PurchasePriorityList({
 						key={item.purchase.id}
 						item={item}
 						onInspect={onInspect}
+						maxLeft={maxLeft}
 						reorder={
 							onMove
 								? {

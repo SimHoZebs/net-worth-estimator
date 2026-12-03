@@ -17,18 +17,19 @@ const plannedPurchaseSchema = `CREATE TABLE IF NOT EXISTS planned_purchases (
 	earliest_date TEXT NOT NULL,
 	priority INTEGER NOT NULL CHECK (priority >= 0),
 	enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+	set_aside_per_paycheck REAL,
 	PRIMARY KEY(user_id, id),
 	FOREIGN KEY(user_id, funding_account_id) REFERENCES accounts(user_id, id) DEFERRABLE INITIALLY DEFERRED
 )`
 
 func insertPlannedPurchase(tx *userTx, position int, purchase types.PlannedPurchase) error {
-	_, err := tx.Exec(`INSERT INTO planned_purchases(id, position, name, funding_account_id, cost, earliest_date, priority, enabled, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, :user_id)`,
-		purchase.ID, position, purchase.Name, nullable(purchase.FundingAccountID), purchase.Cost, purchase.EarliestDate, purchase.Priority, boolToInt(purchase.Enabled))
+	_, err := tx.Exec(`INSERT INTO planned_purchases(id, position, name, funding_account_id, cost, earliest_date, priority, enabled, set_aside_per_paycheck, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)`,
+		purchase.ID, position, purchase.Name, nullable(purchase.FundingAccountID), purchase.Cost, purchase.EarliestDate, purchase.Priority, boolToInt(purchase.Enabled), nullable(purchase.SetAsidePerPaycheck))
 	return err
 }
 
 func loadPlannedPurchases(q queryer) ([]types.PlannedPurchase, error) {
-	rows, err := q.Query(`SELECT id, name, funding_account_id, cost, earliest_date, priority, enabled FROM planned_purchases WHERE user_id = :user_id ORDER BY priority, position`)
+	rows, err := q.Query(`SELECT id, name, funding_account_id, cost, earliest_date, priority, enabled, set_aside_per_paycheck FROM planned_purchases WHERE user_id = :user_id ORDER BY priority, position`)
 	if err != nil {
 		return nil, err
 	}
@@ -37,9 +38,11 @@ func loadPlannedPurchases(q queryer) ([]types.PlannedPurchase, error) {
 	for rows.Next() {
 		var p types.PlannedPurchase
 		var account string
-		if err := rows.Scan(&p.ID, &p.Name, &account, &p.Cost, &p.EarliestDate, &p.Priority, &p.Enabled); err != nil {
+		var setAside *float64
+		if err := rows.Scan(&p.ID, &p.Name, &account, &p.Cost, &p.EarliestDate, &p.Priority, &p.Enabled, &setAside); err != nil {
 			return nil, err
 		}
+		p.SetAsidePerPaycheck = setAside
 		p.FundingAccountID = &account
 		purchases = append(purchases, p)
 	}
@@ -78,8 +81,8 @@ func (s *sqliteStore) CreatePlannedPurchase(p types.PlannedPurchase) (types.Plan
 
 func (s *sqliteStore) UpdatePlannedPurchase(p types.PlannedPurchase) (types.PlannedPurchase, error) {
 	err := withRowTx(s.db, func(tx *userTx) error {
-		result, err := tx.Exec(`UPDATE planned_purchases SET name = ?, funding_account_id = ?, cost = ?, earliest_date = ?, priority = ?, enabled = ? WHERE id = ? AND user_id = :user_id`,
-			p.Name, nullable(p.FundingAccountID), p.Cost, p.EarliestDate, p.Priority, boolToInt(p.Enabled), p.ID)
+		result, err := tx.Exec(`UPDATE planned_purchases SET name = ?, funding_account_id = ?, cost = ?, earliest_date = ?, priority = ?, enabled = ?, set_aside_per_paycheck = ? WHERE id = ? AND user_id = :user_id`,
+			p.Name, nullable(p.FundingAccountID), p.Cost, p.EarliestDate, p.Priority, boolToInt(p.Enabled), nullable(p.SetAsidePerPaycheck), p.ID)
 		if err != nil {
 			return err
 		}

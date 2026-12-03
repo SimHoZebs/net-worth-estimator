@@ -11,4 +11,7 @@ type PlannedPurchase struct {
 	EarliestDate     IsoDate `json:"earliestDate"`
 	Enabled          bool    `json:"enabled"`
 	Priority         int     `json:"priority"`
+	// SetAsidePerPaycheck is the optional "save over time" per-paycheck
+	// amount. Null means buy from one paycheck. When set, 0 < S <= Cost.
+	SetAsidePerPaycheck *float64 `json:"setAsidePerPaycheck"`
 }

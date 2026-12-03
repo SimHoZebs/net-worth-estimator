@@ -24,7 +24,6 @@ type DatedTransactionOccurrence struct {
 	Transaction *types.Transaction
 	Index       int
 	Rule        *types.Schedule
-	Purchase    *types.PlannedPurchase // Set only by the isolated purchase simulation.
 	DocPath     []any
 }
 
@@ -51,19 +50,6 @@ func CompareTransactionChronology(a, b *types.Transaction) int {
 // execution order, and index as deterministic tie-breakers. Negative means a
 // sorts first; zero means every ordered field ties (callers break it stably).
 func compareDatedTransactionOccurrences(a, b DatedTransactionOccurrence) int {
-	aPurchase, bPurchase := a.Purchase, b.Purchase
-	if (aPurchase != nil) != (bPurchase != nil) {
-		if aPurchase == nil {
-			return -1
-		}
-		return 1
-	}
-	if aPurchase != nil {
-		if aPurchase.Priority != bPurchase.Priority {
-			return cmp.Compare(aPurchase.Priority, bPurchase.Priority)
-		}
-		return cmp.Compare(a.Index, b.Index)
-	}
 	aRule, bRule := a.Rule != nil, b.Rule != nil
 	if aRule != bRule {
 		if !aRule {
@@ -720,7 +706,8 @@ func RuleCapsByID(model *types.FinancialModel) map[string]float64 {
 }
 
 // TransactionIDs returns every transaction identity in a model: manual transaction
-// IDs, rule IDs, and planned-purchase IDs.
+// IDs, rule IDs, and planned-purchase IDs. Purchase IDs are not
+// injected into projection; reserved only for ID-collision validation.
 func TransactionIDs(model *types.FinancialModel) map[string]bool {
 	ids := make(map[string]bool, len(model.Transactions)+len(model.Schedules)+len(model.PlannedPurchases))
 	for index := range model.Transactions {
@@ -729,6 +716,8 @@ func TransactionIDs(model *types.FinancialModel) map[string]bool {
 	for index := range model.Schedules {
 		ids[model.Schedules[index].ID] = true
 	}
+	// Purchase IDs share the namespace for ID-collision validation; purchases
+	// are not injected into projection.
 	for index := range model.PlannedPurchases {
 		ids[model.PlannedPurchases[index].ID] = true
 	}

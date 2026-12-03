@@ -62,6 +62,30 @@ describe("safe spending paycheck budget", () => {
 		expect(html).toContain('data-tone="sage" data-pattern="hatch"');
 	});
 
+	it("suffixes a fully paid closed statement with 'paid', keeping amount as billed", () => {
+		const first = summaryFixture().paychecks![0]!;
+		const html = renderToStaticMarkup(
+			<SafeSpendingBudget
+				summary={summaryFixture({
+					paychecks: [
+						{
+							...first,
+							statements: first.statements!.map((s) => ({
+								...s,
+								outstanding: 0,
+							})),
+						},
+					],
+				})}
+				accounts={accounts}
+			/>,
+		);
+		// amount unchanged; paid suffix like "so far"
+		expect(html).toContain("Card A paid");
+		expect(html).toContain("Card B so far");
+		expect(html).not.toContain("Card B paid");
+	});
+
 	it("orders statement segments by the effective card order", () => {
 		const first = summaryFixture().paychecks![0]!;
 		const html = renderToStaticMarkup(
@@ -100,8 +124,9 @@ describe("safe spending paycheck budget", () => {
 			forecastCashRoom: -50,
 		});
 		expect(html).toContain('data-testid="spare-cash">Short by $99.08');
-		expect(html).toContain("Short by $50.00 before a scheduled payment");
-		expect(html).not.toContain("−$");
+		// timeline low (-50) is above spare (-99.08): no duplicate note
+		expect(html).not.toContain("Drops to");
+		expect(html).not.toContain("before a later payment");
 	});
 
 	it("shows unknown cash without a zero and names a missing baseline", () => {
@@ -219,11 +244,63 @@ describe("safe spending paycheck budget", () => {
 		);
 	});
 
-	it("keeps the dated guard independent of the paycheck amounts", () => {
+	it("shows Drops to when spare is known and the timeline low is a lower negative", () => {
+		// spare 300.92, low -20: one "Drops to" note, not a repeated Short by
 		const html = render({ forecastCashRoom: -20 });
-		expect(html).toContain("Short by $20.00 before a scheduled payment");
-		expect(render({ forecastCashRoom: 300.92 })).not.toContain(
-			"before a scheduled payment",
-		);
+		expect(html).toContain("Drops to −$20.00 before a later payment");
+		expect(html).not.toContain("Short by $20.00 before a scheduled payment");
+	});
+
+	it("shows Short by when spare is unknown and the timeline low is negative", () => {
+		const html = render({
+			cash: {
+				...summaryFixture().cash!,
+				available: null,
+				spare: null,
+			},
+			forecastCashRoom: -80,
+		});
+		expect(html).toContain('data-testid="spare-cash">Unavailable');
+		expect(html).toContain("Short by $80.00 before a scheduled payment");
+		expect(html).not.toContain("Drops to");
+	});
+
+	it("hides the timeline note for a positive low below spare cash", () => {
+		// spare 300.92, low 100: not a shortfall, so no danger note
+		const html = render({ forecastCashRoom: 100 });
+		expect(html).not.toContain("Drops to");
+		expect(html).not.toContain("before a later payment");
+		expect(html).not.toContain("before a scheduled payment");
+	});
+
+	it("hides the timeline note when the low equals spare cash; shows only the headline", () => {
+		const equal = render({
+			cash: {
+				spare: -100,
+				available: 100,
+				paycheckToday: null,
+				nextPaycheck: null,
+				dueBeforeNextPaycheck: 200,
+			},
+			forecastCashRoom: -100,
+		});
+		expect(equal).toContain('data-testid="spare-cash">Short by $100.00');
+		expect(equal).not.toContain("Drops to");
+		expect(equal).not.toContain("before a later payment");
+		expect((equal.match(/Short by \$100\.00/g) ?? []).length).toBe(1);
+	});
+
+	it("shows Drops to when the timeline low is below spare cash", () => {
+		const html = render({
+			cash: {
+				spare: 300,
+				available: 300,
+				paycheckToday: null,
+				nextPaycheck: null,
+				dueBeforeNextPaycheck: 0,
+			},
+			forecastCashRoom: -50,
+		});
+		expect(html).toContain("Drops to −$50.00 before a later payment");
 	});
 });

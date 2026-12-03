@@ -225,11 +225,10 @@ func collectHistoryEvents(model *types.FinancialModel, earliestDay, projectionSt
 // newHistoryRuntime binds one chronological history runtime over the model.
 func newHistoryRuntime(model *types.FinancialModel, projectionStartDate string) *TransitionRuntime {
 	return CreateTransitionRuntime(types.SimulationInputs{
-		Accounts:         model.Accounts,
-		Transactions:     model.Transactions,
-		Schedules:        model.Schedules,
-		PaymentTerms:     model.PaymentTerms,
-		PlannedPurchases: model.PlannedPurchases,
+		Accounts:     model.Accounts,
+		Transactions: model.Transactions,
+		Schedules:    model.Schedules,
+		PaymentTerms: model.PaymentTerms,
 	}, SimulationState{
 		Balances:                         InitAccountBalances(model.Accounts),
 		LatestRealizedTransactionAmounts: map[string]float64{},
@@ -578,11 +577,10 @@ func PrepareSimulationRequest(model *types.FinancialModel, settings *types.Proje
 		HistoricalSnapshots: position.snapshots,
 		Request: types.SimulationRequest{
 			Model: types.SimulationInputs{
-				Accounts:         effectiveModel.Accounts,
-				Transactions:     effectiveModel.Transactions,
-				Schedules:        effectiveModel.Schedules,
-				PaymentTerms:     effectiveModel.PaymentTerms,
-				PlannedPurchases: effectiveModel.PlannedPurchases,
+				Accounts:     effectiveModel.Accounts,
+				Transactions: effectiveModel.Transactions,
+				Schedules:    effectiveModel.Schedules,
+				PaymentTerms: effectiveModel.PaymentTerms,
 			},
 			InitialState:           *position.state,
 			StartDate:              settings.FallbackProjectionStartDate,

@@ -200,7 +200,7 @@ test("safe spending separates spare cash, paycheck left, and payment progress", 
 		"Still to pay · $4,054.65",
 	);
 	await expect(
-		card.getByText("Short by $20.00 before a scheduled payment"),
+		card.getByText("Drops to −$20.00 before a later payment"),
 	).toBeVisible();
 	await expect(card.getByTestId("cash-on-hand")).toHaveCount(0);
 

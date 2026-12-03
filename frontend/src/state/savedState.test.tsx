@@ -200,6 +200,7 @@ describe("saved rows", () => {
 			earliestDate: "2026-02-01",
 			priority: 1,
 			enabled: true,
+			setAsidePerPaycheck: null,
 		};
 		const chair: BackendPlannedPurchase = {
 			...laptop,
@@ -226,6 +227,7 @@ describe("saved rows", () => {
 				startDate: "2026-02-01",
 				enabled: true,
 				readOnly: false,
+				setAsidePerPaycheck: null,
 			},
 			{
 				id: "laptop",
@@ -235,6 +237,7 @@ describe("saved rows", () => {
 				startDate: "2026-02-01",
 				enabled: true,
 				readOnly: false,
+				setAsidePerPaycheck: null,
 			},
 		]);
 	});
@@ -251,6 +254,7 @@ describe("saved rows", () => {
 					earliestDate: "2026-03-01",
 					enabled: true,
 					priority: 0,
+					setAsidePerPaycheck: null,
 				},
 			],
 		});
@@ -268,6 +272,7 @@ describe("saved rows", () => {
 				startDate: "2026-03-01",
 				enabled: true,
 				readOnly: false,
+				setAsidePerPaycheck: null,
 			},
 		]);
 	});

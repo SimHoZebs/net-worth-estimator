@@ -35,7 +35,6 @@ type EvaluationResultTables struct {
 	AccountBalance         []EvaluationResultEnvelope `json:"accountBalance"`
 	TransactionFulfillment []EvaluationResultEnvelope `json:"transactionFulfillment"`
 	CycleFulfillment       []EvaluationResultEnvelope `json:"cycleFulfillment"`
-	PlannedPurchases       []EvaluationResultEnvelope `json:"plannedPurchases,omitempty"`
 	WhatIf                 []EvaluationResultEnvelope `json:"whatIf,omitempty"`
 }
 

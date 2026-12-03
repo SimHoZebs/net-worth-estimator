@@ -48,7 +48,6 @@ const state = vi.hoisted(() => ({
 			accountBalance: never[];
 			transactionFulfillment: never[];
 			cycleFulfillment: never[];
-			plannedPurchases: never[];
 		};
 	} | null,
 	pins: null as string[] | null,
@@ -211,7 +210,6 @@ beforeEach(() => {
 			accountBalance: [],
 			transactionFulfillment: [],
 			cycleFulfillment: [],
-			plannedPurchases: [],
 		},
 	};
 	state.pins = ["financial-independence", pinned.id];

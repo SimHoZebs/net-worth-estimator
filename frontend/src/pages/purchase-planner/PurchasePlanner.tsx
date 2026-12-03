@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import {
 	Empty,
-	EmptyDescription,
 	EmptyHeader,
 	EmptyMedia,
 	EmptyTitle,
@@ -15,33 +14,93 @@ import {
 	TabsTrigger,
 	TabsContent,
 } from "@/components/ui/tabs.tsx";
-import { money } from "../../domain/format.ts";
+import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
+import { PaycheckSection } from "@/pages/outlook/safe-spending/PaycheckSection.tsx";
+import type { Account, PlannedPurchase } from "../../domain/model.ts";
+import { buildPurchasePlannerModel } from "./purchase.adapter.ts";
 import type {
 	PurchasePlannerActions,
 	PurchasePlannerData,
 	PurchaseViewItem,
+	PaycheckCard,
 } from "./purchase.types.ts";
+import { maxPositiveLeft } from "./purchaseReasons.ts";
 import { PurchaseInspector } from "./PurchaseInspector.tsx";
 import { PurchasePriorityList } from "./PurchasePriorityList.tsx";
-import { PurchaseScheduleView } from "./PurchaseScheduleView.tsx";
+import { PurchaseRow } from "./PurchaseRow.tsx";
+
+export const PURCHASES_EMPTY_MESSAGE =
+	"Add a purchase to see which paycheck can cover it and what it leaves you";
+
+function PaycheckCardView({
+	card,
+	accounts,
+	cardOrder,
+	onInspect,
+}: {
+	card: PaycheckCard;
+	accounts: Account[];
+	cardOrder: readonly string[];
+	onInspect: (purchase: PlannedPurchase) => void;
+}) {
+	const { paycheck } = card;
+	const purchaseName = (purchaseId: string): string =>
+		card.draws.find((draw) => draw.purchaseId === purchaseId)?.name ??
+		purchaseId;
+	return (
+		<PaycheckSection
+			paycheck={paycheck}
+			accounts={accounts}
+			cardOrder={cardOrder}
+			purchaseMode="individual"
+			purchaseName={purchaseName}
+		>
+			{card.draws.length > 0 && (
+				<ol
+					className="m-0 list-none border-t border-border p-0"
+					// oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari removes list semantics for list-style:none.
+					role="list"
+					aria-label={`Purchases on the ${paycheck.date} paycheck`}
+				>
+					{card.draws.map((draw) => (
+						<PurchaseRow
+							key={`${paycheck.date}:${draw.purchaseId}`}
+							item={draw.item}
+							onInspect={onInspect}
+							setAside={draw.setAside}
+						/>
+					))}
+				</ol>
+			)}
+		</PaycheckSection>
+	);
+}
 
 export function PurchasePlanner({
 	data,
 	locked = false,
+	accounts = [],
+	cardOrder = [],
+	lastPaycheckDate = null,
+	summary = null,
 	...actions
 }: {
 	data: PurchasePlannerData;
 	locked?: boolean;
+	accounts?: Account[];
+	cardOrder?: readonly string[];
+	lastPaycheckDate?: string | null;
+	/** Served Safe Spending summary for paycheck cards; null when unavailable. */
+	summary?: SafeSpendingSummary | null;
 } & PurchasePlannerActions) {
 	const [selectedId, setSelectedId] = useState<string | null>(null);
-	const { items, projectionEnd } =
-		data.status === "ready" ? data : { items: [], projectionEnd: "" };
+	const { items } =
+		data.status === "ready" ? data : { items: [] as PurchaseViewItem[] };
 	const selected =
 		items.find((item) => item.purchase.id === selectedId) ?? null;
-	const included = items.filter((item) => item.purchase.enabled);
-	const dated = included.filter((item) => item.outcome.kind === "scheduled");
-	const pending = included.some((item) => item.outcome.kind === "pending");
-	const total = included.reduce((sum, item) => sum + item.purchase.amount, 0);
+	const selectedIndex = selected
+		? items.findIndex((item) => item.purchase.id === selected.purchase.id)
+		: -1;
 	const inspect = (purchase: PurchaseViewItem["purchase"]) =>
 		setSelectedId(purchase.id);
 	const edit = () => {
@@ -54,6 +113,14 @@ export function PurchasePlanner({
 		setSelectedId(null);
 		actions.onRemove?.(selected.purchase);
 	};
+	const bought = () => {
+		if (!selected) return;
+		setSelectedId(null);
+		actions.onBought?.(selected.purchase);
+	};
+
+	const model = buildPurchasePlannerModel({ summary, items });
+	const maxLeft = maxPositiveLeft(summary?.paychecks);
 
 	return (
 		<section
@@ -101,69 +168,110 @@ export function PurchasePlanner({
 						<EmptyMedia variant="icon">
 							<ShoppingBag aria-hidden="true" />
 						</EmptyMedia>
-						<EmptyTitle>No planned purchases</EmptyTitle>
-						<EmptyDescription>
-							Add a purchase to find its earliest financially safe date.
-						</EmptyDescription>
+						<EmptyTitle>{PURCHASES_EMPTY_MESSAGE}</EmptyTitle>
 					</EmptyHeader>
 				</Empty>
 			) : (
-				<>
-					<div className="mb-4 flex flex-wrap items-baseline gap-x-5 gap-y-2 border-y border-input py-4 text-sm">
-						<strong className="text-2xl tabular-nums text-foreground">
-							{money(total)}
-						</strong>
-						<span className="text-muted-foreground">
-							{included.length} included
-						</span>
-						<span className="text-success-text">
-							{pending ? "Calculating dates…" : `${dated.length} dated`}
-						</span>
-						{!pending && (
-							<span className="text-muted-foreground">
-								{included.length - dated.length} not yet dated
-							</span>
+				<Tabs defaultValue="paychecks">
+					<TabsList
+						variant="line"
+						scrollable
+						aria-label="Planned purchase views"
+						className="mb-4 gap-6 max-sm:gap-5"
+					>
+						<TabsTrigger value="paychecks" className="flex-none">
+							Paychecks
+						</TabsTrigger>
+						<TabsTrigger value="priority" className="flex-none">
+							Priority
+						</TabsTrigger>
+					</TabsList>
+					<TabsContent value="paychecks" className="space-y-5">
+						{model.paychecks.map((card) => (
+							<PaycheckCardView
+								key={card.paycheck.date}
+								card={card}
+								accounts={accounts}
+								cardOrder={
+									cardOrder.length
+										? cardOrder
+										: (summary?.effectiveCardAccountIds ?? [])
+								}
+								onInspect={inspect}
+							/>
+						))}
+						{model.unplaced.length > 0 && (
+							<section aria-label="Unplaced" className="space-y-2">
+								<h3 className="m-0 text-sm font-semibold">Unplaced</h3>
+								<ol
+									className="m-0 list-none p-0"
+									// oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari removes list semantics for list-style:none.
+									role="list"
+								>
+									{model.unplaced.map((item) => (
+										<PurchaseRow
+											key={item.purchase.id}
+											item={item}
+											onInspect={inspect}
+											maxLeft={maxLeft}
+										/>
+									))}
+								</ol>
+							</section>
 						)}
-					</div>
-					<Tabs defaultValue="priority">
-						<TabsList
-							variant="line"
-							scrollable
-							aria-label="Planned purchase views"
-							className="mb-4 gap-6 max-sm:gap-5"
-						>
-							<TabsTrigger value="priority" className="flex-none">
-								Priority
-							</TabsTrigger>
-							<TabsTrigger value="schedule" className="flex-none">
-								Schedule
-							</TabsTrigger>
-						</TabsList>
-						<TabsContent value="priority">
-							<PurchasePriorityList
-								items={items}
-								onInspect={inspect}
-								onMove={actions.onMove}
-								locked={locked}
-							/>
-						</TabsContent>
-						<TabsContent value="schedule">
-							<PurchaseScheduleView
-								items={items}
-								onInspect={inspect}
-								projectionEnd={projectionEnd}
-							/>
-						</TabsContent>
-					</Tabs>
-				</>
+						{model.excluded.length > 0 && (
+							<section aria-label="Excluded" className="space-y-2">
+								<h3 className="m-0 text-sm font-semibold text-muted-foreground">
+									Excluded
+								</h3>
+								<ol
+									className="m-0 list-none p-0"
+									// oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari removes list semantics for list-style:none.
+									role="list"
+								>
+									{model.excluded.map((item) => (
+										<PurchaseRow
+											key={item.purchase.id}
+											item={item}
+											onInspect={inspect}
+										/>
+									))}
+								</ol>
+							</section>
+						)}
+					</TabsContent>
+					<TabsContent value="priority">
+						<PurchasePriorityList
+							items={items}
+							onInspect={inspect}
+							onMove={actions.onMove}
+							locked={locked}
+							maxLeft={maxLeft}
+						/>
+					</TabsContent>
+				</Tabs>
 			)}
 			{selected && (
 				<PurchaseInspector
-					item={selected}
+					item={
+						selected.lastPaycheckDate != null
+							? selected
+							: { ...selected, lastPaycheckDate }
+					}
 					locked={locked}
 					onClose={() => setSelectedId(null)}
 					onEdit={actions.onEdit ? edit : undefined}
 					onRemove={actions.onRemove ? remove : undefined}
+					onBought={actions.onBought ? bought : undefined}
+					onMove={
+						actions.onMove
+							? (direction) => actions.onMove?.(selected.purchase, direction)
+							: undefined
+					}
+					canMoveUp={selectedIndex > 0}
+					canMoveDown={selectedIndex >= 0 && selectedIndex < items.length - 1}
+					lastPaycheckDate={lastPaycheckDate ?? model.lastPaycheckDate}
+					maxLeft={maxLeft}
 				/>
 			)}
 		</section>

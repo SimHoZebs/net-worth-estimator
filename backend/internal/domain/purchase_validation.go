@@ -39,6 +39,12 @@ func validatePurchases(issues *[]types.ModelValidationIssue, model *types.Financ
 		if !IsValidIsoDate(p.EarliestDate) {
 			addIssue(issues, types.SeverityError, "purchase.date.invalid", "Planned purchase earliestDate must be a YYYY-MM-DD calendar date.", append(base, "earliestDate")...)
 		}
+		if p.SetAsidePerPaycheck != nil {
+			s := *p.SetAsidePerPaycheck
+			if math.IsNaN(s) || math.IsInf(s, 0) || s <= 0 || s > p.Cost {
+				addIssue(issues, types.SeverityError, "purchase.setAside.invalid", "setAsidePerPaycheck must be null or finite with 0 < setAsidePerPaycheck <= cost.", append(base, "setAsidePerPaycheck")...)
+			}
+		}
 		purchases[p.ID] = true
 	}
 	// Established payments cannot depend on an optional, unscheduled purchase.

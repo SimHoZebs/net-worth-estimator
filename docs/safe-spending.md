@@ -16,8 +16,11 @@ verbatim.
   before the next paycheck. It is separate from left and is never added to
   it.
 - **Short by** is the dated cash guard: the lowest projected cash before a
-  scheduled payment. The dated cash timeline surfaces only as Short by; it is
-  the only place a shortage appears, never the paycheck amounts.
+  scheduled payment. The card shows it only when that low is below zero and
+  either spare cash is unknown or the low falls below spare cash. With spare
+  cash known it reads "Drops to −$X before a later payment"; with spare cash
+  unknown it reads "Short by $X before a scheduled payment". A shortage
+  appears only in spare cash and this note, never in the paycheck amounts.
 - **Paid** and **still to pay** split the non-card **bills** in the first
   ledger period.
 
@@ -39,8 +42,11 @@ the Paid / Still to pay split, the cash check and the timeline.
 
 Each card statement is paid by the latest paycheck on or before its payoff
 date, which is the configured **card payoff day** after its close. A closed
-statement carries its billed balance. The open statement carries recorded
-spending so far. A later statement starts at the scheduled card charges dated
+statement carries its billed balance at close. The open statement carries
+recorded spending so far. A scheduled statement carries charges so far plus
+scheduled charges. Payments never reduce a paycheck's `statements[].amount`;
+each statement also exposes `outstanding`, the remainder still owed after
+payments, which is what the cash check and timeline debit. A later statement starts at the scheduled card charges dated
 inside it: occurrences of enabled schedules whose source account is a tracked
 card, dated after the cash cut and inside that statement window, resolved
 through the existing amount context. The open statement's own scheduled
@@ -59,8 +65,18 @@ Corollary: the monthly savings goal applies once per paycheck (`savingsGoal`
 on each paycheck, `savingsTarget` in settings). It moves money between the
 displayed amounts without changing observed cash or any other total.
 
-Left is the paycheck minus its statements, bills and savings goal, in cents,
-for every published paycheck. A paycheck, statement or bill whose amount is
+Left is the paycheck minus its statements' billed amounts, bills and savings
+goal, in cents, for every published paycheck. A closed statement counts its
+billed balance at close whether or not it has been paid; paying a card does
+not raise left. (`outstanding`, not `amount`, drives cash.) Planned purchases are draws on the paycheck
+ledger (see [purchase-queue](purchase-queue.md)): each published paycheck
+carries `purchases` (`{ purchaseId, amount, kind }`, `kind` `buy` or
+`set-aside`) and `purchasesTotal`, and left subtracts them:
+left = amount − statements − bills − goal − purchasesTotal. The top-level
+`plannedPurchases` lists every queued purchase in queue order with its
+placement (`placed`, `saving`, `unplaced`, `excluded`), `buyDate`,
+`paycheckDate`, `savedByHorizon` and `reason`. A planned-purchase draw never
+moves observed cash; it shifts left and the dated timeline. A paycheck, statement or bill whose amount is
 unknown leaves the dependent left null with a reason, never a zero. A
 statement whose payoff predates the ledger has no funding paycheck and stays
 out of the published paychecks, though the cash check still covers its payoff
@@ -78,7 +94,10 @@ its period still drives the bills, the cash check and the payment progress.
 Spare cash is spendable cash now, plus a ledger paycheck dated exactly today
 that is not already in cash, minus the unpaid and pending-uncovered direct
 bills dated before the next paycheck, overdue included, minus the card payoffs
-dated before the next paycheck that are not yet paid. A paycheck dated exactly
+dated before the next paycheck that are not yet paid. Placed purchases debit
+cash in that window exactly like bills: a placed cash purchase dated before
+the next paycheck, and a card purchase whose payoff falls before it, reduce
+`dueBeforeNextPaycheck` and spare; set-asides are not cash movements. A paycheck dated exactly
 today counts as arriving today, the way the dated timeline credits it: income
 arriving today joins cash before today's payments. A paycheck already settled
 or held by an exact claim is already in cash and is not counted again. A

@@ -24,7 +24,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -35,7 +37,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -46,7 +50,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -57,7 +63,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -68,7 +76,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -79,7 +89,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -90,7 +102,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -101,7 +115,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -112,7 +128,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -123,7 +141,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -134,7 +154,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -145,7 +167,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
@@ -188,7 +212,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -199,7 +225,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -210,7 +238,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -221,7 +251,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -232,7 +264,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -243,7 +277,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -254,7 +290,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -265,7 +303,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -276,7 +316,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -287,7 +329,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -298,7 +342,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -309,7 +355,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
@@ -350,7 +398,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -361,7 +411,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -372,7 +424,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -383,7 +437,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -394,7 +450,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -405,7 +463,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -416,7 +476,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -427,7 +489,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -438,7 +502,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -449,7 +515,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -460,7 +528,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -471,7 +541,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
@@ -512,7 +584,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -523,7 +597,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -534,7 +610,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -545,7 +623,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -556,7 +636,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -567,7 +649,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -578,7 +662,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -589,7 +675,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -600,7 +688,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -611,7 +701,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -622,7 +714,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -633,7 +727,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
@@ -674,7 +770,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -685,7 +783,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -696,7 +796,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -707,7 +809,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -718,7 +822,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -729,7 +835,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -740,7 +848,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -751,7 +861,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -762,7 +874,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -773,7 +887,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -784,7 +900,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -795,7 +913,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
@@ -836,7 +956,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -847,7 +969,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -858,7 +982,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -869,7 +995,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -880,7 +1008,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -891,7 +1021,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -902,7 +1034,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -913,7 +1047,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -924,7 +1060,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -935,7 +1073,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -946,7 +1086,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -957,7 +1099,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
@@ -998,7 +1142,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -1009,7 +1155,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -1020,7 +1168,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -1031,7 +1181,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -1042,7 +1194,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -1053,7 +1207,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -1064,7 +1220,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -1075,7 +1233,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -1086,7 +1246,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -1097,7 +1259,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-12-30",
@@ -1108,7 +1272,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-01-30",
@@ -1119,7 +1285,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-01-30",
@@ -1160,7 +1328,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -1171,7 +1341,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -1182,7 +1354,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -1193,7 +1367,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -1204,7 +1380,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -1215,7 +1393,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -1226,7 +1406,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -1237,7 +1419,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -1248,7 +1432,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-12-30",
@@ -1259,7 +1445,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-01-30",
@@ -1270,7 +1458,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-02-28",
@@ -1311,7 +1501,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-04-30",
@@ -1322,7 +1514,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-05-30",
@@ -1333,7 +1527,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-06-30",
@@ -1344,7 +1540,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-07-30",
@@ -1355,7 +1553,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-08-30",
@@ -1366,7 +1566,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-09-30",
@@ -1377,7 +1579,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-10-30",
@@ -1388,7 +1592,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-11-30",
@@ -1399,7 +1605,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-12-30",
@@ -1410,7 +1618,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2029-01-30",
@@ -1421,7 +1631,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2029-02-28",
@@ -1432,7 +1644,9 @@
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2028-02-29",

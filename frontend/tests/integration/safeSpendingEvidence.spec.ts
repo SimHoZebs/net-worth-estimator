@@ -474,9 +474,7 @@ async function seedFallbackNumeric(
 				// The unknown card carries no checkpoint at all, so its close
 				// stays unknown under nearest-observation pricing; a checkpoint
 				// after the close would now price it by reverse replay.
-				checkpoints: [
-					...baseline.checkpoints,
-				],
+				checkpoints: [...baseline.checkpoints],
 			},
 		},
 	});

@@ -30,7 +30,6 @@ type ProjectionNaming = {
 	accounts?: { id: string; name: string }[];
 	transactions?: { id: string; name: string }[];
 	schedules?: { id: string; name: string }[];
-	plannedPurchases?: { id: string; name: string }[];
 };
 
 function mapOutcome(raw: Record<string, unknown>): IndependenceOutcome | null {
@@ -173,11 +172,9 @@ function mapAnalysis(
 			candidate.outcome?.kind === "evaluated",
 	);
 	const transactions = new Map(
-		[
-			...(model?.transactions ?? []),
-			...(model?.schedules ?? []),
-			...(model?.plannedPurchases ?? []),
-		].map((item) => [item.id, item.name]),
+		[...(model?.transactions ?? []), ...(model?.schedules ?? [])].map(
+			(item) => [item.id, item.name],
+		),
 	);
 	const years = finite(config.evaluationYears);
 	const confidence = finite(config.requiredConfidence);

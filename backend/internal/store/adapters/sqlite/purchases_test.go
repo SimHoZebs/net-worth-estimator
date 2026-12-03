@@ -8,23 +8,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-func TestPurchaseEvaluationPersistsThroughRowAndModelWrites(t *testing.T) {
-	database := openTestStore(t)
-	item := EvaluationUpdate{Type: types.EvaluationTypePlannedPurchases, InstanceID: "purchases", Name: "Purchases", Enabled: true, Config: map[string]any{}}
-	if _, err := database.CreateEvaluation(item); err != nil {
-		t.Fatal(err)
-	}
-	model, err := database.LoadModel()
-	if err != nil || len(model.Evaluations.PlannedPurchases) != 1 {
-		t.Fatalf("model: %+v %v", model, err)
-	}
-	before := model.Evaluations
-	loaded, err := database.ImportModel(model)
-	if err != nil || !reflect.DeepEqual(before, loaded.Evaluations) {
-		t.Fatalf("model replacement lost evaluation: %+v %v", loaded, err)
-	}
-}
-
 func TestStandalonePurchasePersistsAcrossRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "purchases.db")
 	database, err := Open(path)

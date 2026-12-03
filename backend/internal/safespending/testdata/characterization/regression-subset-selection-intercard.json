@@ -27,13 +27,16 @@
                 "close": "2026-11-19",
                 "payoffDate": "2026-11-30",
                 "amount": 50,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 50
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 350
+            "left": 350,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -47,13 +50,16 @@
                 "close": "2026-12-19",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -67,13 +73,16 @@
                 "close": "2027-01-19",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -87,13 +96,16 @@
                 "close": "2027-02-19",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -107,13 +119,16 @@
                 "close": "2027-03-19",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -127,13 +142,16 @@
                 "close": "2027-04-19",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -147,13 +165,16 @@
                 "close": "2027-05-19",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -167,13 +188,16 @@
                 "close": "2027-06-19",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -187,13 +211,16 @@
                 "close": "2027-07-19",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -207,13 +234,16 @@
                 "close": "2027-08-19",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -227,13 +257,16 @@
                 "close": "2027-09-19",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -247,13 +280,16 @@
                 "close": "2027-10-19",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-15",
@@ -350,13 +386,16 @@
                 "close": "2026-11-19",
                 "payoffDate": "2026-11-30",
                 "amount": 50,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 50
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 350
+            "left": 350,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -370,13 +409,16 @@
                 "close": "2026-12-19",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -390,13 +432,16 @@
                 "close": "2027-01-19",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -410,13 +455,16 @@
                 "close": "2027-02-19",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -430,13 +478,16 @@
                 "close": "2027-03-19",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -450,13 +501,16 @@
                 "close": "2027-04-19",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -470,13 +524,16 @@
                 "close": "2027-05-19",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -490,13 +547,16 @@
                 "close": "2027-06-19",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -510,13 +570,16 @@
                 "close": "2027-07-19",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -530,13 +593,16 @@
                 "close": "2027-08-19",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -550,13 +616,16 @@
                 "close": "2027-09-19",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -570,13 +639,16 @@
                 "close": "2027-10-19",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-18",
@@ -673,13 +745,16 @@
                 "close": "2026-11-19",
                 "payoffDate": "2026-11-30",
                 "amount": 550,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 550
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": -150
+            "left": -150,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -693,13 +768,16 @@
                 "close": "2026-12-19",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -713,13 +791,16 @@
                 "close": "2027-01-19",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -733,13 +814,16 @@
                 "close": "2027-02-19",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -753,13 +837,16 @@
                 "close": "2027-03-19",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -773,13 +860,16 @@
                 "close": "2027-04-19",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -793,13 +883,16 @@
                 "close": "2027-05-19",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -813,13 +906,16 @@
                 "close": "2027-06-19",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -833,13 +929,16 @@
                 "close": "2027-07-19",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -853,13 +952,16 @@
                 "close": "2027-08-19",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -873,13 +975,16 @@
                 "close": "2027-09-19",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -893,13 +998,16 @@
                 "close": "2027-10-19",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-19",
@@ -1014,13 +1122,16 @@
                 "close": "2026-11-19",
                 "payoffDate": "2026-11-30",
                 "amount": 550,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 550
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": -150
+            "left": -150,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -1034,13 +1145,16 @@
                 "close": "2026-12-19",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -1054,13 +1168,16 @@
                 "close": "2027-01-19",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -1074,13 +1191,16 @@
                 "close": "2027-02-19",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -1094,13 +1214,16 @@
                 "close": "2027-03-19",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -1114,13 +1237,16 @@
                 "close": "2027-04-19",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -1134,13 +1260,16 @@
                 "close": "2027-05-19",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -1154,13 +1283,16 @@
                 "close": "2027-06-19",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -1174,13 +1306,16 @@
                 "close": "2027-07-19",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -1194,13 +1329,16 @@
                 "close": "2027-08-19",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -1214,13 +1352,16 @@
                 "close": "2027-09-19",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -1234,13 +1375,16 @@
                 "close": "2027-10-19",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-20",
@@ -1355,13 +1499,16 @@
                 "close": "2026-11-19",
                 "payoffDate": "2026-11-30",
                 "amount": 550,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 550
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": -150
+            "left": -150,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -1375,13 +1522,16 @@
                 "close": "2026-12-19",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -1395,13 +1545,16 @@
                 "close": "2027-01-19",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -1415,13 +1568,16 @@
                 "close": "2027-02-19",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -1435,13 +1591,16 @@
                 "close": "2027-03-19",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -1455,13 +1614,16 @@
                 "close": "2027-04-19",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -1475,13 +1637,16 @@
                 "close": "2027-05-19",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -1495,13 +1660,16 @@
                 "close": "2027-06-19",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -1515,13 +1683,16 @@
                 "close": "2027-07-19",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -1535,13 +1706,16 @@
                 "close": "2027-08-19",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -1555,13 +1729,16 @@
                 "close": "2027-09-19",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -1575,13 +1752,16 @@
                 "close": "2027-10-19",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -1595,13 +1775,16 @@
                 "close": "2027-11-19",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
@@ -1704,13 +1887,16 @@
                 "close": "2026-11-19",
                 "payoffDate": "2026-11-30",
                 "amount": 550,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 550
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": -150
+            "left": -150,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -1724,13 +1910,16 @@
                 "close": "2026-12-19",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -1744,13 +1933,16 @@
                 "close": "2027-01-19",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -1764,13 +1956,16 @@
                 "close": "2027-02-19",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -1784,13 +1979,16 @@
                 "close": "2027-03-19",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -1804,13 +2002,16 @@
                 "close": "2027-04-19",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -1824,13 +2025,16 @@
                 "close": "2027-05-19",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -1844,13 +2048,16 @@
                 "close": "2027-06-19",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -1864,13 +2071,16 @@
                 "close": "2027-07-19",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -1884,13 +2094,16 @@
                 "close": "2027-08-19",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -1904,13 +2117,16 @@
                 "close": "2027-09-19",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -1924,13 +2140,16 @@
                 "close": "2027-10-19",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -1944,13 +2163,16 @@
                 "close": "2027-11-19",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
@@ -2053,13 +2275,16 @@
                 "close": "2027-01-19",
                 "payoffDate": "2027-01-30",
                 "amount": 550,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 550
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": -150
+            "left": -150,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -2073,13 +2298,16 @@
                 "close": "2027-02-19",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -2093,13 +2321,16 @@
                 "close": "2027-03-19",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -2113,13 +2344,16 @@
                 "close": "2027-04-19",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -2133,13 +2367,16 @@
                 "close": "2027-05-19",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -2153,13 +2390,16 @@
                 "close": "2027-06-19",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -2173,13 +2413,16 @@
                 "close": "2027-07-19",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -2193,13 +2436,16 @@
                 "close": "2027-08-19",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -2213,13 +2459,16 @@
                 "close": "2027-09-19",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -2233,13 +2482,16 @@
                 "close": "2027-10-19",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -2253,13 +2505,16 @@
                 "close": "2027-11-19",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-12-30",
@@ -2273,13 +2528,16 @@
                 "close": "2027-12-19",
                 "payoffDate": "2027-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-01-30",
@@ -2293,13 +2551,16 @@
                 "close": "2028-01-19",
                 "payoffDate": "2028-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-01-30",
@@ -2438,13 +2699,16 @@
                 "close": "2027-02-19",
                 "payoffDate": "2027-02-28",
                 "amount": 550,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 550
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": -150
+            "left": -150,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -2458,13 +2722,16 @@
                 "close": "2027-03-19",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -2478,13 +2745,16 @@
                 "close": "2027-04-19",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -2498,13 +2768,16 @@
                 "close": "2027-05-19",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -2518,13 +2791,16 @@
                 "close": "2027-06-19",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -2538,13 +2814,16 @@
                 "close": "2027-07-19",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -2558,13 +2837,16 @@
                 "close": "2027-08-19",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -2578,13 +2860,16 @@
                 "close": "2027-09-19",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -2598,13 +2883,16 @@
                 "close": "2027-10-19",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -2618,13 +2906,16 @@
                 "close": "2027-11-19",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-12-30",
@@ -2638,13 +2929,16 @@
                 "close": "2027-12-19",
                 "payoffDate": "2027-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-01-30",
@@ -2658,13 +2952,16 @@
                 "close": "2028-01-19",
                 "payoffDate": "2028-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-02-28",
@@ -2821,13 +3118,16 @@
                 "close": "2028-02-19",
                 "payoffDate": "2028-02-29",
                 "amount": 550,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 550
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": -150
+            "left": -150,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-03-30",
@@ -2841,13 +3141,16 @@
                 "close": "2028-03-19",
                 "payoffDate": "2028-03-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-04-30",
@@ -2861,13 +3164,16 @@
                 "close": "2028-04-19",
                 "payoffDate": "2028-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-05-30",
@@ -2881,13 +3187,16 @@
                 "close": "2028-05-19",
                 "payoffDate": "2028-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-06-30",
@@ -2901,13 +3210,16 @@
                 "close": "2028-06-19",
                 "payoffDate": "2028-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-07-30",
@@ -2921,13 +3233,16 @@
                 "close": "2028-07-19",
                 "payoffDate": "2028-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-08-30",
@@ -2941,13 +3256,16 @@
                 "close": "2028-08-19",
                 "payoffDate": "2028-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-09-30",
@@ -2961,13 +3279,16 @@
                 "close": "2028-09-19",
                 "payoffDate": "2028-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-10-30",
@@ -2981,13 +3302,16 @@
                 "close": "2028-10-19",
                 "payoffDate": "2028-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-11-30",
@@ -3001,13 +3325,16 @@
                 "close": "2028-11-19",
                 "payoffDate": "2028-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-12-30",
@@ -3021,13 +3348,16 @@
                 "close": "2028-12-19",
                 "payoffDate": "2028-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2029-01-30",
@@ -3041,13 +3371,16 @@
                 "close": "2029-01-19",
                 "payoffDate": "2029-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2029-02-28",
@@ -3061,13 +3394,16 @@
                 "close": "2029-02-19",
                 "payoffDate": "2029-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 400
+            "left": 400,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2028-02-29",

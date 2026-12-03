@@ -2407,3 +2407,55 @@ sha256sum /app/migrate.sh
   const expected = createHash("sha256").update(await readFile(migrateScript)).digest("hex");
   assert.equal(stdout.trim().split(/\s+/)[0], expected);
 });
+
+test("planned_purchases gains set_aside_per_paycheck and keeps rows", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-set-aside-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';"), "1");
+  await sqlite(db, "ALTER TABLE planned_purchases DROP COLUMN set_aside_per_paycheck;");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';"), "0");
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','cash',0,'Cash','cash',1);`);
+  await sqlite(db, `INSERT INTO planned_purchases(user_id,id,position,name,funding_account_id,cost,earliest_date,priority,enabled) VALUES
+    ('${owner}','01900000-0000-7000-8000-0000000000a1',0,'Laptop','cash',2400.5,'2026-11-26',0,1);`);
+  const baseBefore = await rows(db, "SELECT user_id,id,position,name,funding_account_id,cost,earliest_date,priority,enabled FROM planned_purchases ORDER BY id;");
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';"), "1");
+  assert.equal(await rows(db, "SELECT user_id,id,position,name,funding_account_id,cost,earliest_date,priority,enabled,set_aside_per_paycheck FROM planned_purchases ORDER BY id;"),
+    `${owner}|01900000-0000-7000-8000-0000000000a1|0|Laptop|cash|2400.5|2026-11-26|0|1|`);
+  assert.equal(await rows(db, "SELECT user_id,id,position,name,funding_account_id,cost,earliest_date,priority,enabled FROM planned_purchases ORDER BY id;"), baseBefore);
+  assert.equal((await backups(directory)).length, 1);
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("stored plannedPurchases evaluation rows are deleted (pinned cascade); rerun is a no-op", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-retire-planned-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `INSERT INTO evaluations(user_id,type,instance_id,position,name,enabled,config_json) VALUES
+    ('${owner}','plannedPurchases','purchases',0,'Purchases',1,'{}'),
+    ('${owner}','netWorthThreshold','t',0,'T',1,'{}');`);
+  await sqlite(db, `INSERT INTO pinned_evaluations(user_id,instance_id,position) VALUES ('${owner}','purchases',0);`);
+  const otherBefore = await rows(db, "SELECT user_id,type,instance_id,position,name,enabled,config_json FROM evaluations WHERE type!='plannedPurchases' ORDER BY instance_id;");
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pinned_evaluations;"), "0");
+  assert.equal(await rows(db, "SELECT user_id,type,instance_id,position,name,enabled,config_json FROM evaluations WHERE type!='plannedPurchases' ORDER BY instance_id;"), otherBefore);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});

@@ -27,7 +27,8 @@
                 "close": "2026-10-05",
                 "payoffDate": "2026-10-30",
                 "amount": null,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -35,13 +36,16 @@
                 "close": "2026-10-25",
                 "payoffDate": "2026-10-30",
                 "amount": null,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": null
+            "left": null,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-11-30",
@@ -55,7 +59,8 @@
                 "close": "2026-11-05",
                 "payoffDate": "2026-11-30",
                 "amount": 0,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -63,13 +68,16 @@
                 "close": "2026-11-25",
                 "payoffDate": "2026-11-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -83,7 +91,8 @@
                 "close": "2026-12-05",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -91,13 +100,16 @@
                 "close": "2026-12-25",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -111,7 +123,8 @@
                 "close": "2027-01-05",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -119,13 +132,16 @@
                 "close": "2027-01-25",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -139,7 +155,8 @@
                 "close": "2027-02-05",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -147,13 +164,16 @@
                 "close": "2027-02-25",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -167,7 +187,8 @@
                 "close": "2027-03-05",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -175,13 +196,16 @@
                 "close": "2027-03-25",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -195,7 +219,8 @@
                 "close": "2027-04-05",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -203,13 +228,16 @@
                 "close": "2027-04-25",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -223,7 +251,8 @@
                 "close": "2027-05-05",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -231,13 +260,16 @@
                 "close": "2027-05-25",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -251,7 +283,8 @@
                 "close": "2027-06-05",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -259,13 +292,16 @@
                 "close": "2027-06-25",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -279,7 +315,8 @@
                 "close": "2027-07-05",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -287,13 +324,16 @@
                 "close": "2027-07-25",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -307,7 +347,8 @@
                 "close": "2027-08-05",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -315,13 +356,16 @@
                 "close": "2027-08-25",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -335,7 +379,8 @@
                 "close": "2027-09-05",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -343,13 +388,16 @@
                 "close": "2027-09-25",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -363,7 +411,8 @@
                 "close": "2027-10-05",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -371,13 +420,16 @@
                 "close": "2027-10-25",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
@@ -446,7 +498,8 @@
                 "close": "2026-10-05",
                 "payoffDate": "2026-10-30",
                 "amount": null,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -454,13 +507,16 @@
                 "close": "2026-10-25",
                 "payoffDate": "2026-10-30",
                 "amount": null,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": null
+            "left": null,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-11-30",
@@ -474,7 +530,8 @@
                 "close": "2026-11-05",
                 "payoffDate": "2026-11-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -482,13 +539,16 @@
                 "close": "2026-11-25",
                 "payoffDate": "2026-11-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -502,7 +562,8 @@
                 "close": "2026-12-05",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -510,13 +571,16 @@
                 "close": "2026-12-25",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -530,7 +594,8 @@
                 "close": "2027-01-05",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -538,13 +603,16 @@
                 "close": "2027-01-25",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -558,7 +626,8 @@
                 "close": "2027-02-05",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -566,13 +635,16 @@
                 "close": "2027-02-25",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -586,7 +658,8 @@
                 "close": "2027-03-05",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -594,13 +667,16 @@
                 "close": "2027-03-25",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -614,7 +690,8 @@
                 "close": "2027-04-05",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -622,13 +699,16 @@
                 "close": "2027-04-25",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -642,7 +722,8 @@
                 "close": "2027-05-05",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -650,13 +731,16 @@
                 "close": "2027-05-25",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -670,7 +754,8 @@
                 "close": "2027-06-05",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -678,13 +763,16 @@
                 "close": "2027-06-25",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -698,7 +786,8 @@
                 "close": "2027-07-05",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -706,13 +795,16 @@
                 "close": "2027-07-25",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -726,7 +818,8 @@
                 "close": "2027-08-05",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -734,13 +827,16 @@
                 "close": "2027-08-25",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -754,7 +850,8 @@
                 "close": "2027-09-05",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -762,13 +859,16 @@
                 "close": "2027-09-25",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -782,7 +882,8 @@
                 "close": "2027-10-05",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -790,13 +891,16 @@
                 "close": "2027-10-25",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
@@ -865,7 +969,8 @@
                 "close": "2026-10-05",
                 "payoffDate": "2026-10-30",
                 "amount": null,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -873,13 +978,16 @@
                 "close": "2026-10-25",
                 "payoffDate": "2026-10-30",
                 "amount": null,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": null
+            "left": null,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-11-30",
@@ -893,7 +1001,8 @@
                 "close": "2026-11-05",
                 "payoffDate": "2026-11-30",
                 "amount": 0,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -901,13 +1010,16 @@
                 "close": "2026-11-25",
                 "payoffDate": "2026-11-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -921,7 +1033,8 @@
                 "close": "2026-12-05",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -929,13 +1042,16 @@
                 "close": "2026-12-25",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -949,7 +1065,8 @@
                 "close": "2027-01-05",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -957,13 +1074,16 @@
                 "close": "2027-01-25",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -977,7 +1097,8 @@
                 "close": "2027-02-05",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -985,13 +1106,16 @@
                 "close": "2027-02-25",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -1005,7 +1129,8 @@
                 "close": "2027-03-05",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1013,13 +1138,16 @@
                 "close": "2027-03-25",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -1033,7 +1161,8 @@
                 "close": "2027-04-05",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1041,13 +1170,16 @@
                 "close": "2027-04-25",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -1061,7 +1193,8 @@
                 "close": "2027-05-05",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1069,13 +1202,16 @@
                 "close": "2027-05-25",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -1089,7 +1225,8 @@
                 "close": "2027-06-05",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1097,13 +1234,16 @@
                 "close": "2027-06-25",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -1117,7 +1257,8 @@
                 "close": "2027-07-05",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1125,13 +1266,16 @@
                 "close": "2027-07-25",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -1145,7 +1289,8 @@
                 "close": "2027-08-05",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1153,13 +1298,16 @@
                 "close": "2027-08-25",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -1173,7 +1321,8 @@
                 "close": "2027-09-05",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1181,13 +1330,16 @@
                 "close": "2027-09-25",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -1201,7 +1353,8 @@
                 "close": "2027-10-05",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1209,13 +1362,16 @@
                 "close": "2027-10-25",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
@@ -1293,7 +1449,8 @@
                 "close": "2026-10-05",
                 "payoffDate": "2026-10-30",
                 "amount": null,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1301,13 +1458,16 @@
                 "close": "2026-10-25",
                 "payoffDate": "2026-10-30",
                 "amount": null,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": null
+            "left": null,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-11-30",
@@ -1321,7 +1481,8 @@
                 "close": "2026-11-05",
                 "payoffDate": "2026-11-30",
                 "amount": 0,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1329,13 +1490,16 @@
                 "close": "2026-11-25",
                 "payoffDate": "2026-11-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -1349,7 +1513,8 @@
                 "close": "2026-12-05",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1357,13 +1522,16 @@
                 "close": "2026-12-25",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -1377,7 +1545,8 @@
                 "close": "2027-01-05",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1385,13 +1554,16 @@
                 "close": "2027-01-25",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -1405,7 +1577,8 @@
                 "close": "2027-02-05",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1413,13 +1586,16 @@
                 "close": "2027-02-25",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -1433,7 +1609,8 @@
                 "close": "2027-03-05",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1441,13 +1618,16 @@
                 "close": "2027-03-25",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -1461,7 +1641,8 @@
                 "close": "2027-04-05",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1469,13 +1650,16 @@
                 "close": "2027-04-25",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -1489,7 +1673,8 @@
                 "close": "2027-05-05",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1497,13 +1682,16 @@
                 "close": "2027-05-25",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -1517,7 +1705,8 @@
                 "close": "2027-06-05",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1525,13 +1714,16 @@
                 "close": "2027-06-25",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -1545,7 +1737,8 @@
                 "close": "2027-07-05",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1553,13 +1746,16 @@
                 "close": "2027-07-25",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -1573,7 +1769,8 @@
                 "close": "2027-08-05",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1581,13 +1778,16 @@
                 "close": "2027-08-25",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -1601,7 +1801,8 @@
                 "close": "2027-09-05",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1609,13 +1810,16 @@
                 "close": "2027-09-25",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -1629,7 +1833,8 @@
                 "close": "2027-10-05",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1637,13 +1842,16 @@
                 "close": "2027-10-25",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
@@ -1712,7 +1920,8 @@
                 "close": "2026-11-05",
                 "payoffDate": "2026-11-30",
                 "amount": 100,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 100
               },
               {
                 "cardAccountId": "amex",
@@ -1720,13 +1929,16 @@
                 "close": "2026-11-25",
                 "payoffDate": "2026-11-30",
                 "amount": 200,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 200
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 3700
+            "left": 3700,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -1740,7 +1952,8 @@
                 "close": "2026-12-05",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1748,13 +1961,16 @@
                 "close": "2026-12-25",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -1768,7 +1984,8 @@
                 "close": "2027-01-05",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1776,13 +1993,16 @@
                 "close": "2027-01-25",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -1796,7 +2016,8 @@
                 "close": "2027-02-05",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1804,13 +2025,16 @@
                 "close": "2027-02-25",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -1824,7 +2048,8 @@
                 "close": "2027-03-05",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1832,13 +2057,16 @@
                 "close": "2027-03-25",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -1852,7 +2080,8 @@
                 "close": "2027-04-05",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1860,13 +2089,16 @@
                 "close": "2027-04-25",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -1880,7 +2112,8 @@
                 "close": "2027-05-05",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1888,13 +2121,16 @@
                 "close": "2027-05-25",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -1908,7 +2144,8 @@
                 "close": "2027-06-05",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1916,13 +2153,16 @@
                 "close": "2027-06-25",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -1936,7 +2176,8 @@
                 "close": "2027-07-05",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1944,13 +2185,16 @@
                 "close": "2027-07-25",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -1964,7 +2208,8 @@
                 "close": "2027-08-05",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -1972,13 +2217,16 @@
                 "close": "2027-08-25",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -1992,7 +2240,8 @@
                 "close": "2027-09-05",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2000,13 +2249,16 @@
                 "close": "2027-09-25",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -2020,7 +2272,8 @@
                 "close": "2027-10-05",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2028,13 +2281,16 @@
                 "close": "2027-10-25",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -2048,7 +2304,8 @@
                 "close": "2027-11-05",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2056,13 +2313,16 @@
                 "close": "2027-11-25",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
@@ -2137,7 +2397,8 @@
                 "close": "2026-11-05",
                 "payoffDate": "2026-11-30",
                 "amount": 100,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 100
               },
               {
                 "cardAccountId": "amex",
@@ -2145,13 +2406,16 @@
                 "close": "2026-11-25",
                 "payoffDate": "2026-11-30",
                 "amount": 200,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 200
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 3700
+            "left": 3700,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2026-12-30",
@@ -2165,7 +2429,8 @@
                 "close": "2026-12-05",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2173,13 +2438,16 @@
                 "close": "2026-12-25",
                 "payoffDate": "2026-12-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-01-30",
@@ -2193,7 +2461,8 @@
                 "close": "2027-01-05",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2201,13 +2470,16 @@
                 "close": "2027-01-25",
                 "payoffDate": "2027-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -2221,7 +2493,8 @@
                 "close": "2027-02-05",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2229,13 +2502,16 @@
                 "close": "2027-02-25",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -2249,7 +2525,8 @@
                 "close": "2027-03-05",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2257,13 +2534,16 @@
                 "close": "2027-03-25",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -2277,7 +2557,8 @@
                 "close": "2027-04-05",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2285,13 +2566,16 @@
                 "close": "2027-04-25",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -2305,7 +2589,8 @@
                 "close": "2027-05-05",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2313,13 +2598,16 @@
                 "close": "2027-05-25",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -2333,7 +2621,8 @@
                 "close": "2027-06-05",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2341,13 +2630,16 @@
                 "close": "2027-06-25",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -2361,7 +2653,8 @@
                 "close": "2027-07-05",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2369,13 +2662,16 @@
                 "close": "2027-07-25",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -2389,7 +2685,8 @@
                 "close": "2027-08-05",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2397,13 +2694,16 @@
                 "close": "2027-08-25",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -2417,7 +2717,8 @@
                 "close": "2027-09-05",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2425,13 +2726,16 @@
                 "close": "2027-09-25",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -2445,7 +2749,8 @@
                 "close": "2027-10-05",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2453,13 +2758,16 @@
                 "close": "2027-10-25",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -2473,7 +2781,8 @@
                 "close": "2027-11-05",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2481,13 +2790,16 @@
                 "close": "2027-11-25",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
@@ -2562,7 +2874,8 @@
                 "close": "2027-01-05",
                 "payoffDate": "2027-01-30",
                 "amount": 100,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 100
               },
               {
                 "cardAccountId": "amex",
@@ -2570,13 +2883,16 @@
                 "close": "2027-01-25",
                 "payoffDate": "2027-01-30",
                 "amount": 200,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 200
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 3700
+            "left": 3700,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-02-28",
@@ -2590,7 +2906,8 @@
                 "close": "2027-02-05",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2598,13 +2915,16 @@
                 "close": "2027-02-25",
                 "payoffDate": "2027-02-28",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -2618,7 +2938,8 @@
                 "close": "2027-03-05",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2626,13 +2947,16 @@
                 "close": "2027-03-25",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -2646,7 +2970,8 @@
                 "close": "2027-04-05",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2654,13 +2979,16 @@
                 "close": "2027-04-25",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -2674,7 +3002,8 @@
                 "close": "2027-05-05",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2682,13 +3011,16 @@
                 "close": "2027-05-25",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -2702,7 +3034,8 @@
                 "close": "2027-06-05",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2710,13 +3043,16 @@
                 "close": "2027-06-25",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -2730,7 +3066,8 @@
                 "close": "2027-07-05",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2738,13 +3075,16 @@
                 "close": "2027-07-25",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -2758,7 +3098,8 @@
                 "close": "2027-08-05",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2766,13 +3107,16 @@
                 "close": "2027-08-25",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -2786,7 +3130,8 @@
                 "close": "2027-09-05",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2794,13 +3139,16 @@
                 "close": "2027-09-25",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -2814,7 +3162,8 @@
                 "close": "2027-10-05",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2822,13 +3171,16 @@
                 "close": "2027-10-25",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -2842,7 +3194,8 @@
                 "close": "2027-11-05",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2850,13 +3203,16 @@
                 "close": "2027-11-25",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-12-30",
@@ -2870,7 +3226,8 @@
                 "close": "2027-12-05",
                 "payoffDate": "2027-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2878,13 +3235,16 @@
                 "close": "2027-12-25",
                 "payoffDate": "2027-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-01-30",
@@ -2898,7 +3258,8 @@
                 "close": "2028-01-05",
                 "payoffDate": "2028-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -2906,13 +3267,16 @@
                 "close": "2028-01-25",
                 "payoffDate": "2028-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-01-30",
@@ -3023,7 +3387,8 @@
                 "close": "2027-02-05",
                 "payoffDate": "2027-02-28",
                 "amount": 100,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 100
               },
               {
                 "cardAccountId": "amex",
@@ -3031,13 +3396,16 @@
                 "close": "2027-02-25",
                 "payoffDate": "2027-02-28",
                 "amount": 200,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 200
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 3700
+            "left": 3700,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-03-30",
@@ -3051,7 +3419,8 @@
                 "close": "2027-03-05",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3059,13 +3428,16 @@
                 "close": "2027-03-25",
                 "payoffDate": "2027-03-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-04-30",
@@ -3079,7 +3451,8 @@
                 "close": "2027-04-05",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3087,13 +3460,16 @@
                 "close": "2027-04-25",
                 "payoffDate": "2027-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-05-30",
@@ -3107,7 +3483,8 @@
                 "close": "2027-05-05",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3115,13 +3492,16 @@
                 "close": "2027-05-25",
                 "payoffDate": "2027-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-06-30",
@@ -3135,7 +3515,8 @@
                 "close": "2027-06-05",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3143,13 +3524,16 @@
                 "close": "2027-06-25",
                 "payoffDate": "2027-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-07-30",
@@ -3163,7 +3547,8 @@
                 "close": "2027-07-05",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3171,13 +3556,16 @@
                 "close": "2027-07-25",
                 "payoffDate": "2027-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-08-30",
@@ -3191,7 +3579,8 @@
                 "close": "2027-08-05",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3199,13 +3588,16 @@
                 "close": "2027-08-25",
                 "payoffDate": "2027-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-09-30",
@@ -3219,7 +3611,8 @@
                 "close": "2027-09-05",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3227,13 +3620,16 @@
                 "close": "2027-09-25",
                 "payoffDate": "2027-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-10-30",
@@ -3247,7 +3643,8 @@
                 "close": "2027-10-05",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3255,13 +3652,16 @@
                 "close": "2027-10-25",
                 "payoffDate": "2027-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-11-30",
@@ -3275,7 +3675,8 @@
                 "close": "2027-11-05",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3283,13 +3684,16 @@
                 "close": "2027-11-25",
                 "payoffDate": "2027-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2027-12-30",
@@ -3303,7 +3707,8 @@
                 "close": "2027-12-05",
                 "payoffDate": "2027-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3311,13 +3716,16 @@
                 "close": "2027-12-25",
                 "payoffDate": "2027-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-01-30",
@@ -3331,7 +3739,8 @@
                 "close": "2028-01-05",
                 "payoffDate": "2028-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3339,13 +3748,16 @@
                 "close": "2028-01-25",
                 "payoffDate": "2028-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-02-28",
@@ -3474,7 +3886,8 @@
                 "close": "2028-02-05",
                 "payoffDate": "2028-02-29",
                 "amount": 100,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 100
               },
               {
                 "cardAccountId": "amex",
@@ -3482,13 +3895,16 @@
                 "close": "2028-02-25",
                 "payoffDate": "2028-02-29",
                 "amount": 200,
-                "kind": "closed"
+                "kind": "closed",
+                "outstanding": 200
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 3700
+            "left": 3700,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-03-30",
@@ -3502,7 +3918,8 @@
                 "close": "2028-03-05",
                 "payoffDate": "2028-03-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3510,13 +3927,16 @@
                 "close": "2028-03-25",
                 "payoffDate": "2028-03-30",
                 "amount": 0,
-                "kind": "open"
+                "kind": "open",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-04-30",
@@ -3530,7 +3950,8 @@
                 "close": "2028-04-05",
                 "payoffDate": "2028-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3538,13 +3959,16 @@
                 "close": "2028-04-25",
                 "payoffDate": "2028-04-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-05-30",
@@ -3558,7 +3982,8 @@
                 "close": "2028-05-05",
                 "payoffDate": "2028-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3566,13 +3991,16 @@
                 "close": "2028-05-25",
                 "payoffDate": "2028-05-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-06-30",
@@ -3586,7 +4014,8 @@
                 "close": "2028-06-05",
                 "payoffDate": "2028-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3594,13 +4023,16 @@
                 "close": "2028-06-25",
                 "payoffDate": "2028-06-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-07-30",
@@ -3614,7 +4046,8 @@
                 "close": "2028-07-05",
                 "payoffDate": "2028-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3622,13 +4055,16 @@
                 "close": "2028-07-25",
                 "payoffDate": "2028-07-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-08-30",
@@ -3642,7 +4078,8 @@
                 "close": "2028-08-05",
                 "payoffDate": "2028-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3650,13 +4087,16 @@
                 "close": "2028-08-25",
                 "payoffDate": "2028-08-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-09-30",
@@ -3670,7 +4110,8 @@
                 "close": "2028-09-05",
                 "payoffDate": "2028-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3678,13 +4119,16 @@
                 "close": "2028-09-25",
                 "payoffDate": "2028-09-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-10-30",
@@ -3698,7 +4142,8 @@
                 "close": "2028-10-05",
                 "payoffDate": "2028-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3706,13 +4151,16 @@
                 "close": "2028-10-25",
                 "payoffDate": "2028-10-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-11-30",
@@ -3726,7 +4174,8 @@
                 "close": "2028-11-05",
                 "payoffDate": "2028-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3734,13 +4183,16 @@
                 "close": "2028-11-25",
                 "payoffDate": "2028-11-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2028-12-30",
@@ -3754,7 +4206,8 @@
                 "close": "2028-12-05",
                 "payoffDate": "2028-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3762,13 +4215,16 @@
                 "close": "2028-12-25",
                 "payoffDate": "2028-12-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2029-01-30",
@@ -3782,7 +4238,8 @@
                 "close": "2029-01-05",
                 "payoffDate": "2029-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3790,13 +4247,16 @@
                 "close": "2029-01-25",
                 "payoffDate": "2029-01-30",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           },
           {
             "date": "2029-02-28",
@@ -3810,7 +4270,8 @@
                 "close": "2029-02-05",
                 "payoffDate": "2029-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               },
               {
                 "cardAccountId": "amex",
@@ -3818,13 +4279,16 @@
                 "close": "2029-02-25",
                 "payoffDate": "2029-02-28",
                 "amount": 0,
-                "kind": "scheduled"
+                "kind": "scheduled",
+                "outstanding": 0
               }
             ],
             "billsTotal": 0,
             "billIds": [],
             "savingsGoal": 0,
-            "left": 4000
+            "left": 4000,
+            "purchases": [],
+            "purchasesTotal": 0
           }
         ],
         "periodStart": "2028-02-29",

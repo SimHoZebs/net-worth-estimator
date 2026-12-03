@@ -61,7 +61,7 @@ type cutState struct {
 
 func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) *cutState {
 	day := domain.FormatIsoDate(time.Unix(cut, 0))
-	s := types.SafeSpendingSummary{CashAsOf: day, Reasons: []string{}, Bills: []types.SafeSpendingBill{}, Paychecks: []types.SafeSpendingPaycheck{}}
+	s := types.SafeSpendingSummary{CashAsOf: day, Reasons: []string{}, Bills: []types.SafeSpendingBill{}, Paychecks: []types.SafeSpendingPaycheck{}, PlannedPurchases: []types.PlannedPurchaseSummary{}}
 	st := &cutState{s: &s, model: model, settings: settings, latest: pickCheckpoints(model, cut), selected: map[string]bool{}, balances: map[string]float64{}, cut: cut, uncovered: map[string]*float64{}}
 	st.claims = claimState(model, cut)
 	st.applyConfirmedFacts()

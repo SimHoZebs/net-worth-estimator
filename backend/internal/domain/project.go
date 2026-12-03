@@ -15,7 +15,6 @@ func init() {
 	evaluationRegistryInstance.Register(accountBalanceDefinition)
 	evaluationRegistryInstance.Register(transactionFulfillmentDefinition)
 	evaluationRegistryInstance.Register(cycleFulfillmentDefinition)
-	evaluationRegistryInstance.Register(plannedPurchasesDefinition)
 	evaluationRegistryInstance.Register(whatIfDefinition)
 }
 

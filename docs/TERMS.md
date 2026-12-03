@@ -68,7 +68,7 @@ Use **evaluation**. The three roles below are distinct and stay distinct:
 
 Use **Funding gaps** for the default transaction-funding evaluation and its outlook summary. Use **Funding gap** for one inspector item and **No projected funding gaps** for a clear result. Keep custom evaluation names. `transactionFulfillment` remains the engine's storage and API identifier; the stored default name "Transaction fulfillment" displays as "Funding gaps" without a data rewrite.
 
-`EvaluationTypeOrder` in `backend/internal/types/model.go` fixes the display order of the evaluation tables: financial independence, net-worth threshold, account balance, Funding gaps, cycle fulfillment, planned purchases, what-if. `EvaluationRegistry` in `backend/internal/domain/evaluation_runtime.go` owns the registered definitions; cycle fulfillment is shipped (`cycleFulfillmentDefinition` in `backend/internal/domain/evaluation_cycle.go`).
+`EvaluationTypeOrder` in `backend/internal/types/model.go` fixes the display order of the evaluation tables: financial independence, net-worth threshold, account balance, Funding gaps, cycle fulfillment, what-if. `EvaluationRegistry` in `backend/internal/domain/evaluation_runtime.go` owns the registered definitions; cycle fulfillment is shipped (`cycleFulfillmentDefinition` in `backend/internal/domain/evaluation_cycle.go`).
 
 ## F. Income evidence
 
@@ -130,15 +130,22 @@ calculation authority; the quoted labels are the exact interface strings.
   latest received paycheck through the income horizon (`paychecks`).
   A received paycheck is one dated on or before the cash cut.
 - **Left for card spending** is the paycheck minus the card statements it
-  pays, the direct bills in its period and the savings goal (`left`). It is
-  signed and null when any input is unknown. Only paychecks with a live
+  pays (each statement's billed amount at close, or charges so far plus
+  scheduled charges; payments never reduce it), the direct bills in its
+  period and the savings goal, minus `purchasesTotal`, in cents (`left`,
+  `statements[].amount`, `statements[].outstanding` for the remainder still
+  owed used by the cash check and timeline). It is signed and null when any
+  input is unknown. Only paychecks with a live
   statement feeding them are published; a received paycheck that no live
   statement feeds is omitted. Displayed as "Left for card spending".
   **Over by** is a negative left, the amount the statements already
   overspend the paycheck. Displayed as "Over by".
 - **Spare cash** is cash now, plus a ledger paycheck dated exactly today that
   is not already in cash, minus the direct bills and card payoffs dated
-  before the next paycheck (`cash.spare`). It is signed and never added to
+  before the next paycheck (`cash.spare`). Placed purchases count in the
+  amount due (`cash.dueBeforeNextPaycheck`): a placed cash purchase dated
+  before the next paycheck, and a card purchase whose payoff falls before it;
+  set-asides are not cash movements. It is signed and never added to
   left. Displayed as "Spare cash".
 - **Today's paycheck** is a ledger paycheck dated exactly today that is not
   already in cash (`cash.paycheckToday`). Displayed as "Today's paycheck".
@@ -155,7 +162,11 @@ calculation authority; the quoted labels are the exact interface strings.
   counts as spendable cash. Displayed as "Cash accounts".
 - A **bill** is a scheduled payment the card tracks. Displayed as "Bills".
 - **Short by** is the dated cash guard (`forecastCashRoom`): the lowest
-  projected cash before a scheduled payment. Displayed as "Short by".
+  projected cash before a scheduled payment. Displayed as "Short by" on a
+  negative Spare cash headline and, when spare cash is unknown, as "Short by
+  $X before a scheduled payment". When spare cash is known and the timeline
+  low is lower and negative, it is displayed as "Drops to −$X before a later
+  payment".
 - **Paid** is non-card cash bills already paid in the received paycheck period,
   ending the day before the next paycheck (`paidThisPeriod`). Displayed as
   "Paid". **Still to pay** is the remainder (`stillToPayThisPeriod`).

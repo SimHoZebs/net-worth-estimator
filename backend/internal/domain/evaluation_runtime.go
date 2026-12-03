@@ -578,9 +578,6 @@ func (s *EvaluationRuntimeSet) Result() types.EvaluationResultCollection {
 			AccountBalance:         []types.EvaluationResultEnvelope{},
 			TransactionFulfillment: []types.EvaluationResultEnvelope{},
 			CycleFulfillment:       []types.EvaluationResultEnvelope{},
-			// PlannedPurchases stays nil when empty: Result() appends per
-			// registered instance, and nil-vs-empty matters to DeepEqual
-			// callers that strip the table before comparing baselines.
 		},
 	}
 	for _, table := range collection.Evaluations.Tables() {

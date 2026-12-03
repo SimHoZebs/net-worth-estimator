@@ -23,11 +23,6 @@ export type TransactionNaming = {
 		sourceAccountId: string | null;
 		destinations: string[] | null;
 	}[];
-	plannedPurchases?: {
-		id: string;
-		name: string;
-		fundingAccountId?: string | null;
-	}[];
 	checkpoints?: { observedAt: number }[];
 };
 
@@ -51,14 +46,6 @@ function transactionSourceIndex(
 				name: item.name,
 				sourceAccountId: item.sourceAccountId,
 				destinations: item.destinations,
-			});
-	}
-	for (const item of model.plannedPurchases ?? []) {
-		if (!index.has(item.id))
-			index.set(item.id, {
-				name: item.name,
-				sourceAccountId: item.fundingAccountId ?? null,
-				destinations: null,
 			});
 	}
 	return index;

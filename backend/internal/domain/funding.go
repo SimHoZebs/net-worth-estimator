@@ -343,8 +343,8 @@ func fundingGapOpeningBalance(path *types.ProjectionPath, accountID string, wind
 }
 
 // fundingSourceIndex carries the display identity of every transaction,
-// schedule, and planned purchase, mirroring the client model index with
-// manual transactions winning ties.
+// schedule, mirroring the client model index with manual transactions
+// winning ties.
 type fundingSourceIndex struct {
 	name            string
 	sourceAccountID *string
@@ -361,11 +361,6 @@ func fundingSourcesOf(model *types.FinancialModel) map[string]fundingSourceIndex
 	for _, schedule := range model.Schedules {
 		if _, exists := out[schedule.ID]; !exists {
 			out[schedule.ID] = fundingSourceIndex{name: schedule.Name, sourceAccountID: schedule.SourceAccountID, destinations: schedule.Destinations}
-		}
-	}
-	for _, purchase := range model.PlannedPurchases {
-		if _, exists := out[purchase.ID]; !exists {
-			out[purchase.ID] = fundingSourceIndex{name: purchase.Name, sourceAccountID: purchase.FundingAccountID}
 		}
 	}
 	return out

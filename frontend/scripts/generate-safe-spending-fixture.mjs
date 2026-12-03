@@ -57,11 +57,18 @@ function statementLiteral(statement) {
 		"payoffDate",
 		"amount",
 		"kind",
+		"outstanding",
 	];
 	const lines = fields.map(
 		(field) => `${field}: ${literal(statement[field])},`,
 	);
 	return `{\n${indent(lines.join("\n"), 1)}\n}`;
+}
+
+function purchaseDrawLiteral(draw) {
+	const fields = ["purchaseId", "amount", "kind"];
+	const lines = fields.map((field) => `${field}: ${literal(draw[field])},`);
+	return `{${lines.join("")}}`;
 }
 
 function paycheckLiteral(paycheck) {
@@ -80,6 +87,8 @@ ${indent(statements, 2)}
 \tbillIds: ${JSON.stringify(paycheck.billIds ?? [])},
 \tsavingsGoal: ${literal(paycheck.savingsGoal)},
 \tleft: ${literal(paycheck.left)},
+\tpurchases: [${(paycheck.purchases ?? []).map(purchaseDrawLiteral).join(",")}],
+\tpurchasesTotal: ${literal(paycheck.purchasesTotal ?? 0)},
 }`;
 }
 
@@ -123,6 +132,7 @@ export function summaryFixture(
 		effectiveCashAccountIds: ${JSON.stringify(summary.effectiveCashAccountIds ?? [])},
 		effectiveCardAccountIds: ${JSON.stringify(summary.effectiveCardAccountIds ?? [])},
 		effectiveBillScheduleIds: ${JSON.stringify(summary.effectiveBillScheduleIds ?? [])},
+		plannedPurchases: ${JSON.stringify(summary.plannedPurchases ?? [])},
 		...overrides,
 	};
 }

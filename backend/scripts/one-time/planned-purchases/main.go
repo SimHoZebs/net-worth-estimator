@@ -30,6 +30,7 @@ const purchaseSchema = `CREATE TABLE planned_purchases (
 	earliest_date TEXT NOT NULL,
 	priority INTEGER NOT NULL CHECK (priority >= 0),
 	enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+	set_aside_per_paycheck REAL,
 	PRIMARY KEY(user_id, id),
 	FOREIGN KEY(user_id, funding_account_id) REFERENCES accounts(user_id, id) DEFERRABLE INITIALLY DEFERRED
 )`
@@ -215,7 +216,7 @@ func convert(tx *sql.Tx) (int, error) {
 		if err == nil && kind != "transaction" {
 			return 0, fmt.Errorf("purchase %s has a conflicting identity kind", p.id)
 		}
-		if _, err := tx.Exec(`INSERT INTO planned_purchases(user_id, id, position, name, funding_account_id, cost, earliest_date, priority, enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, p.user, p.id, p.position, p.name, p.account, p.cost, p.date, p.priority, p.enabled); err != nil {
+		if _, err := tx.Exec(`INSERT INTO planned_purchases(user_id, id, position, name, funding_account_id, cost, earliest_date, priority, enabled, set_aside_per_paycheck) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`, p.user, p.id, p.position, p.name, p.account, p.cost, p.date, p.priority, p.enabled); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(`UPDATE entity_ids SET kind = 'planned-purchase' WHERE id = ? AND user_id = ?`, p.id, p.user); err != nil {

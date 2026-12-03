@@ -112,9 +112,6 @@ func TestAssembleEvaluationsRoundTrip(t *testing.T) {
 	if string(encoded) != `{"medianReachedDate":"2027-01-01","p10ReachedDate":"2027-01-01","p90ReachedDate":"2027-01-01","probability":0.75}` {
 		t.Fatalf("probabilistic mismatch: %s", encoded)
 	}
-	if len(assembled.PlannedPurchases) != 0 {
-		t.Fatalf("empty tables must stay empty, got %+v", assembled.PlannedPurchases)
-	}
 }
 
 func TestOutputsSatisfy(t *testing.T) {

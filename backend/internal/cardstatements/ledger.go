@@ -51,6 +51,35 @@ func CardStatementRows(in LedgerInput) ([]*float64, bool) {
 	return newStatementLedger(in).price()
 }
 
+// CardStatementBilledRows returns each close's billed amount (balance at
+// close plus scheduled charges), before any payment reduces it. nil leaves a
+// close unknown. Payments never reduce the billed amount.
+func CardStatementBilledRows(in LedgerInput) []*float64 {
+	l := newStatementLedger(in)
+	if !l.prepare() || !l.collect() {
+		return make([]*float64, len(in.Closes))
+	}
+	closes := in.Closes
+	for _, activity := range l.activities {
+		if index := periodOf(closes, activity.date); index > 0 {
+			l.bases[index] += activity.charge
+		}
+	}
+	rows := make([]*float64, len(closes))
+	for i := range rows {
+		known := true
+		if i < len(l.basesKnown) {
+			known = l.basesKnown[i]
+		}
+		if !known {
+			rows[i] = nil
+			continue
+		}
+		rows[i] = evidence.Money(max(0, l.bases[i]))
+	}
+	return rows
+}
+
 // statementLedger collects a card's dated activity and allocates it over
 // closes and payoffs.
 type statementLedger struct {

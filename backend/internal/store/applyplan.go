@@ -339,7 +339,6 @@ func importEvaluationTables(model *types.FinancialModel) []importEvaluationTable
 		{kind: types.EvaluationTypeAccountBalance, rows: evaluations.AccountBalance},
 		{kind: types.EvaluationTypeTransactionFulfillment, rows: evaluations.TransactionFulfillment},
 		{kind: types.EvaluationTypeCycleFulfillment, rows: evaluations.CycleFulfillment},
-		{kind: types.EvaluationTypePlannedPurchases, rows: evaluations.PlannedPurchases},
 		{kind: types.EvaluationTypeWhatIf, rows: evaluations.WhatIf},
 	}
 }

@@ -20,7 +20,6 @@ const (
 	EvaluationTypeAccountBalance         = "accountBalance"
 	EvaluationTypeTransactionFulfillment = "transactionFulfillment"
 	EvaluationTypeCycleFulfillment       = "cycleFulfillment"
-	EvaluationTypePlannedPurchases       = "plannedPurchases"
 	EvaluationTypeWhatIf                 = "whatIf"
 )
 
@@ -32,7 +31,6 @@ var EvaluationTypeOrder = []string{
 	EvaluationTypeAccountBalance,
 	EvaluationTypeTransactionFulfillment,
 	EvaluationTypeCycleFulfillment,
-	EvaluationTypePlannedPurchases,
 	EvaluationTypeWhatIf,
 }
 

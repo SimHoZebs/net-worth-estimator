@@ -1,7 +1,4 @@
-import type {
-	BackendPlannedPurchase,
-	EvaluationTables,
-} from "../api/contracts.ts";
+import type { EvaluationTables } from "../api/contracts.ts";
 import { isoDateFromEpochSeconds, todayIso } from "../domain/format.ts";
 
 /** Narrow saved-row slices needed to map a projection result for display. */
@@ -21,17 +18,12 @@ export interface ProjectionRows {
 		destinations: string[] | null;
 		startDate: string;
 	}[];
-	plannedPurchases?: Pick<
-		BackendPlannedPurchase,
-		"id" | "name" | "fundingAccountId"
-	>[];
 }
 
 /** Production projection identity and display inputs, assembled from row queries. */
 export interface ProjectionSource extends ProjectionRows {
 	modelKey: string;
 	startDate: string;
-	plannedPurchases: BackendPlannedPurchase[];
 }
 
 /** Fill optional evaluation tables so the projection contract is complete. */
@@ -45,7 +37,6 @@ export function normalizedEvaluations(
 		accountBalance: evaluations?.accountBalance ?? [],
 		transactionFulfillment: evaluations?.transactionFulfillment ?? [],
 		cycleFulfillment: evaluations?.cycleFulfillment ?? [],
-		plannedPurchases: evaluations?.plannedPurchases ?? [],
 	};
 }
 

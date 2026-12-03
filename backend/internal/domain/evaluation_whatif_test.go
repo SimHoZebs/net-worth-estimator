@@ -7,6 +7,18 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+func establishedTransaction(t *testing.T, id, date, amount string, inflow bool) types.Transaction {
+	source := "cash"
+	transaction := types.Transaction{ID: id, Name: id, SourceAccountID: &source, Enabled: true,
+		PostedTime: mustMidnightUnix(t, date), TransactionTime: mustMidnightUnix(t, date),
+		Amount: types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": amount}}}
+	if inflow {
+		transaction.SourceAccountID = nil
+		transaction.Destinations = []string{"cash"}
+	}
+	return transaction
+}
+
 func TestWhatIfDetectsBranchFundingGap(t *testing.T) {
 	floor := 0.0
 	model := &types.FinancialModel{

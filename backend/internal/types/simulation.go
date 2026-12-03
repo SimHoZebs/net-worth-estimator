@@ -4,11 +4,10 @@ package types
 
 // SimulationInputs contains the executable rows for a prepared simulation.
 type SimulationInputs struct {
-	Accounts         []Account         `json:"accounts"`
-	Transactions     []Transaction     `json:"transactions"`
-	Schedules        []Schedule        `json:"schedules"`
-	PaymentTerms     []PaymentTerms    `json:"paymentTerms,omitempty"`
-	PlannedPurchases []PlannedPurchase `json:"plannedPurchases,omitempty"`
+	Accounts     []Account      `json:"accounts"`
+	Transactions []Transaction  `json:"transactions"`
+	Schedules    []Schedule     `json:"schedules"`
+	PaymentTerms []PaymentTerms `json:"paymentTerms,omitempty"`
 }
 
 type SimulationState struct {
