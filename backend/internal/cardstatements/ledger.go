@@ -209,9 +209,11 @@ func (l *statementLedger) claimedCardChargeAmount(tx types.Transaction) *float64
 	return nil
 }
 
-// recordedLeg classifies a posted movement. Both ends must be tracked cards so
-// that an internal transfer is never mistaken for cash settling a purchase.
-// Multi-destination rows are rejected by the caller because no share is known.
+// recordedLeg classifies a posted movement between tracked cards. Both ends
+// must be tracked so that an internal transfer is never mistaken for cash
+// settling a purchase; a single-destination credit from outside the tracked
+// cards is classified by cardCredit. Multi-destination rows are rejected by
+// the caller because no share is known.
 func recordedLeg(tx types.Transaction, cardID string, tracked map[string]bool) transferLeg {
 	if tx.SourceAccountID == nil || len(tx.Destinations) != 1 {
 		return legNone
@@ -274,11 +276,11 @@ func (l *statementLedger) collectRecorded(claims claimSet) bool {
 			continue
 		}
 		leg := recordedLeg(tx, cardID, l.in.Tracked)
-		isPayment := leg == legPayment || (leg == legNone && cashPaymentToCard(model, tx, cardID))
+		isPayment := leg == legPayment || (leg == legNone && cardCredit(tx, cardID, l.in.Tracked))
 		// A split incoming transfer can be a payment without a known
 		// allocation; it may change the oldest statement rather than just
 		// the open one.
-		if len(tx.Destinations) > 1 && contains(tx.Destinations, cardID) && tx.SourceAccountID != nil {
+		if len(tx.Destinations) > 1 && contains(tx.Destinations, cardID) {
 			return false
 		}
 		period := periodOf(l.in.Closes, date)
@@ -539,19 +541,18 @@ func periodOf(closes []StatementClose, date string) int {
 	return -1
 }
 
-// cashPaymentToCard identifies a settlement by a cash account, selected or
-// not. An external refund has no source account and adjusts the open statement
-// instead. Split routing is rejected by the caller because no share is known.
-func cashPaymentToCard(model *types.FinancialModel, tx types.Transaction, cardID string) bool {
-	if tx.SourceAccountID == nil || !contains(tx.Destinations, cardID) {
+// cardCredit reports whether a movement is a single-destination credit to the
+// card from outside a tracked-card transfer. A credit with no source account
+// is a bank payment or a merchant refund, and a credit from a non-card source
+// is a payment too; both allocate oldest unpaid statement first, exactly like
+// a payment from a cash account. A transfer between two tracked cards already
+// carries its payment leg, and split routing is rejected by the caller because
+// no share is known.
+func cardCredit(tx types.Transaction, cardID string, tracked map[string]bool) bool {
+	if len(tx.Destinations) != 1 || tx.Destinations[0] != cardID {
 		return false
 	}
-	for _, account := range model.Accounts {
-		if account.ID == *tx.SourceAccountID {
-			return account.Kind == types.AccountKindCash || account.Kind == types.AccountKindInvestment
-		}
-	}
-	return false
+	return tx.SourceAccountID == nil || !tracked[*tx.SourceAccountID]
 }
 
 func scheduledPaymentTo(scheduleID *string, model *types.FinancialModel, cardID string) (applies, allocated bool) {

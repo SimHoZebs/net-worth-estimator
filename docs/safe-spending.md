@@ -61,6 +61,17 @@ exact posted or pending claim keeps its row. A scheduled
 repayment owned by exactly one tracked card is already represented by the
 card section, so it never counts as a direct bill.
 
+A card credit is applied to the oldest unpaid statement first, whether it is a
+payment from a cash account, a bank payment with no source account, or a
+merchant refund. Any excess carries forward to the next statement and never
+back. A statement's billed amount at close does not change when a later credit
+posts; only its outstanding remainder falls. A credit in an open period with
+no older unpaid statement reduces what that open period owes. A transfer
+between two tracked cards keeps its charge and payment legs, a split credit
+with more than one destination leaves the outstanding remainder of every
+statement on that card unknown while billed amounts stay known, and a
+pending credit keeps the conservative gate.
+
 Corollary: the monthly savings goal applies once per paycheck (`savingsGoal`
 on each paycheck, `savingsTarget` in settings). It moves money between the
 displayed amounts without changing observed cash or any other total.

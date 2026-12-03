@@ -110,11 +110,24 @@ between, never zero and never a guess from a closing day or a current balance.
 Payment terms supply the **due date**; a card without terms has no known due
 date.
 
-A **card payment** is a movement to a credit card. When both sides are present,
-the linked transfer is one payment. **Apply payment** records which statement a
-posted card payment covers. The **remaining statement balance** is the billed
-amount less payments applied to it. A statement is **paid in full** when that
-amount reaches zero. A suggestion alone does not apply the payment.
+A **card payment** is a movement to a credit card. A payment from a cash or
+investment account, a bank payment with no source account, a merchant refund,
+and a transfer from another card are all **card credits**. Every card credit to
+a tracked card is applied to the oldest unpaid statement first, the way the
+card issuer applies it; any excess carries forward to the next statement and
+never back. A transfer between two tracked cards keeps its charge leg on the
+source card and its payment leg on the destination card. A split credit with
+more than one destination has no per-card share and leaves the outstanding
+remainder of every statement on that card unknown; billed amounts at close
+stay known. A pending credit is not confirmed and keeps the conservative
+gate. A statement's **billed amount** at close does not change when a later
+credit posts; only its **outstanding remainder**, which Safe Spending uses for
+the cash check, falls. **Apply payment**
+records which statement a posted card payment covers. The **remaining statement
+balance** is the billed amount less payments applied to it, so an unapplied
+credit leaves it unchanged. A statement is
+**paid in full** when that amount reaches zero. A suggestion alone does not
+apply the payment.
 
 ## I. Safe spending
 

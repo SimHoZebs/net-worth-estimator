@@ -190,6 +190,30 @@ func cardPayment(id, cash, card string, amount float64, at int64, amounts map[st
 	return tx
 }
 
+func noSourceCredit(id, card string, amount float64, at int64, amounts map[string]float64) types.Transaction {
+	tx := types.Transaction{
+		ID:              id,
+		Destinations:    []string{card},
+		Amount:          types.TransactionAmountResolution{},
+		PostedTime:      at,
+		TransactionTime: at,
+		Enabled:         true,
+		Source:          "banksync",
+	}
+	amounts[id] = amount
+	return tx
+}
+
+func assertCardAmount(t *testing.T, got *float64, want float64, label string) {
+	t.Helper()
+	if got == nil {
+		t.Fatalf("%s = nil, want %.2f", label, want)
+	}
+	if *got != want {
+		t.Fatalf("%s = %.2f, want %.2f", label, *got, want)
+	}
+}
+
 func TestClosedPricesFromPreviousCloseObservation(t *testing.T) {
 	// A $0 balance observed exactly at the Oct 19 close plus a posted $2,615.01
 	// charge on Nov 17 is an exact $2,615.01 Nov 19 statement.
@@ -546,6 +570,267 @@ func TestForwardAndReverseAgree(t *testing.T) {
 	if *forwardGot != 100 {
 		t.Fatalf("agreed balance = %v, want 100", *forwardGot)
 	}
+}
+
+func TestNoSourcePaymentSettlesBilledCloseBeforeOpenCharges(t *testing.T) {
+	// Production shape: a $2,727.53 November close, a $2,727.53 bank
+	// payment with no source account, and $1,422.04 of new charges. The
+	// payment settles the closed statement oldest first. The billed close
+	// stays 2,727.53 and the open estimate is the new charges only.
+	closeObs := mustClose(t, "2026-11-19")
+	payAt := mustStamp(t, "2026-11-29T12:00:00Z")
+	chargeAt := mustStamp(t, "2026-12-02T12:00:00Z")
+	cut := mustClose(t, "2026-12-03")
+	amounts := map[string]float64{"charge": 1422.04}
+	model := &types.FinancialModel{
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+	}
+	model.Transactions = []types.Transaction{
+		noSourceCredit("payment", "card", 2727.53, payAt, amounts),
+		cardTx("charge", "card", chargeAt),
+	}
+	ev := &fakeEvidence{
+		cut:          cut,
+		cashAsOf:     "2026-12-03",
+		checkpoints:  []types.Checkpoint{{AccountID: "card", Balance: -2727.53, ObservedAt: closeObs}},
+		transactions: model.Transactions,
+		amounts:      amounts,
+		unresolved:   map[string]bool{},
+	}
+	in := LedgerInput{
+		Evidence: ev,
+		Model:    model,
+		CardID:   "card",
+		Tracked:  map[string]bool{"card": true},
+		Closes:   []StatementClose{{Date: "2026-11-19", Closed: true}, {Date: "2026-12-19"}},
+		Payoffs:  []string{"2026-12-01", "2027-01-01"},
+	}
+	rows, exact := CardStatementRows(in)
+	if !exact {
+		t.Fatal("exact = false, want true")
+	}
+	if len(rows) != 2 {
+		t.Fatalf("rows = %d, want 2", len(rows))
+	}
+	assertCardAmount(t, rows[0], 0, "closed outstanding")
+	assertCardAmount(t, rows[1], 1422.04, "open estimate")
+	billed := CardStatementBilledRows(in)
+	assertCardAmount(t, billed[0], 2727.53, "billed close")
+	assertCardAmount(t, billed[1], 1422.04, "open charges")
+}
+
+func TestNoSourceCreditLeavesPartialCloseOutstanding(t *testing.T) {
+	// A $300.37 close with a $275.55 no-source credit leaves 24.82
+	// outstanding while the billed amount stays 300.37.
+	closeObs := mustClose(t, "2026-11-19")
+	creditAt := mustStamp(t, "2026-11-29T12:00:00Z")
+	cut := mustClose(t, "2026-12-03")
+	amounts := map[string]float64{}
+	model := &types.FinancialModel{
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+	}
+	model.Transactions = []types.Transaction{
+		noSourceCredit("credit", "card", 275.55, creditAt, amounts),
+	}
+	ev := &fakeEvidence{
+		cut:          cut,
+		cashAsOf:     "2026-12-03",
+		checkpoints:  []types.Checkpoint{{AccountID: "card", Balance: -300.37, ObservedAt: closeObs}},
+		transactions: model.Transactions,
+		amounts:      amounts,
+		unresolved:   map[string]bool{},
+	}
+	in := LedgerInput{
+		Evidence: ev,
+		Model:    model,
+		CardID:   "card",
+		Tracked:  map[string]bool{"card": true},
+		Closes:   []StatementClose{{Date: "2026-11-19", Closed: true}, {Date: "2026-12-19"}},
+		Payoffs:  []string{"2026-12-01", "2027-01-01"},
+	}
+	rows, exact := CardStatementRows(in)
+	if !exact {
+		t.Fatal("exact = false, want true")
+	}
+	assertCardAmount(t, rows[0], 24.82, "closed outstanding")
+	assertCardAmount(t, rows[1], 0, "open estimate")
+	billed := CardStatementBilledRows(in)
+	assertCardAmount(t, billed[0], 300.37, "billed close")
+}
+
+func TestMerchantRefundReducesOpenWhenNoOlderStatementIsUnpaid(t *testing.T) {
+	// A $0 November close has no unpaid older statement, so a $30
+	// no-source merchant refund carries forward and reduces the $100 open
+	// period to 70.
+	closeObs := mustClose(t, "2026-11-19")
+	refundAt := mustStamp(t, "2026-11-29T12:00:00Z")
+	chargeAt := mustStamp(t, "2026-12-02T12:00:00Z")
+	cut := mustClose(t, "2026-12-03")
+	amounts := map[string]float64{"charge": 100}
+	model := &types.FinancialModel{
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+	}
+	model.Transactions = []types.Transaction{
+		noSourceCredit("refund", "card", 30, refundAt, amounts),
+		cardTx("charge", "card", chargeAt),
+	}
+	ev := &fakeEvidence{
+		cut:          cut,
+		cashAsOf:     "2026-12-03",
+		checkpoints:  []types.Checkpoint{{AccountID: "card", Balance: 0, ObservedAt: closeObs}},
+		transactions: model.Transactions,
+		amounts:      amounts,
+		unresolved:   map[string]bool{},
+	}
+	in := LedgerInput{
+		Evidence: ev,
+		Model:    model,
+		CardID:   "card",
+		Tracked:  map[string]bool{"card": true},
+		Closes:   []StatementClose{{Date: "2026-11-19", Closed: true}, {Date: "2026-12-19"}},
+		Payoffs:  []string{"2026-12-01", "2027-01-01"},
+	}
+	rows, exact := CardStatementRows(in)
+	if !exact {
+		t.Fatal("exact = false, want true")
+	}
+	assertCardAmount(t, rows[0], 0, "closed outstanding")
+	assertCardAmount(t, rows[1], 70, "open estimate")
+}
+
+func TestRefundLargerThanOldestStatementCarriesToTheNext(t *testing.T) {
+	// A $150 no-source refund settles the $100 November close and carries
+	// the remaining $50 into the $80 open period, leaving 30.
+	closeObs := mustClose(t, "2026-11-19")
+	refundAt := mustStamp(t, "2026-11-29T12:00:00Z")
+	chargeAt := mustStamp(t, "2026-12-02T12:00:00Z")
+	cut := mustClose(t, "2026-12-03")
+	amounts := map[string]float64{"charge": 80}
+	model := &types.FinancialModel{
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+	}
+	model.Transactions = []types.Transaction{
+		noSourceCredit("refund", "card", 150, refundAt, amounts),
+		cardTx("charge", "card", chargeAt),
+	}
+	ev := &fakeEvidence{
+		cut:          cut,
+		cashAsOf:     "2026-12-03",
+		checkpoints:  []types.Checkpoint{{AccountID: "card", Balance: -100, ObservedAt: closeObs}},
+		transactions: model.Transactions,
+		amounts:      amounts,
+		unresolved:   map[string]bool{},
+	}
+	in := LedgerInput{
+		Evidence: ev,
+		Model:    model,
+		CardID:   "card",
+		Tracked:  map[string]bool{"card": true},
+		Closes:   []StatementClose{{Date: "2026-11-19", Closed: true}, {Date: "2026-12-19"}},
+		Payoffs:  []string{"2026-12-01", "2027-01-01"},
+	}
+	rows, exact := CardStatementRows(in)
+	if !exact {
+		t.Fatal("exact = false, want true")
+	}
+	assertCardAmount(t, rows[0], 0, "closed outstanding")
+	assertCardAmount(t, rows[1], 30, "open estimate")
+	billed := CardStatementBilledRows(in)
+	assertCardAmount(t, billed[0], 100, "billed close")
+	assertCardAmount(t, billed[1], 80, "open charges")
+}
+
+func TestPendingNoSourceCreditKeepsTheGate(t *testing.T) {
+	// A pending credit is not confirmed cash, so the statement rows stay
+	// unknown rather than settling the oldest statement.
+	closeObs := mustClose(t, "2026-11-19")
+	creditAt := mustStamp(t, "2026-11-29T12:00:00Z")
+	cut := mustClose(t, "2026-12-03")
+	amounts := map[string]float64{}
+	model := &types.FinancialModel{
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+	}
+	pending := noSourceCredit("pending-credit", "card", 50, creditAt, amounts)
+	pending.Pending = true
+	model.Transactions = []types.Transaction{pending}
+	ev := &fakeEvidence{
+		cut:          cut,
+		cashAsOf:     "2026-12-03",
+		checkpoints:  []types.Checkpoint{{AccountID: "card", Balance: -100, ObservedAt: closeObs}},
+		transactions: model.Transactions,
+		amounts:      amounts,
+		unresolved:   map[string]bool{},
+	}
+	in := LedgerInput{
+		Evidence: ev,
+		Model:    model,
+		CardID:   "card",
+		Tracked:  map[string]bool{"card": true},
+		Closes:   []StatementClose{{Date: "2026-11-19", Closed: true}, {Date: "2026-12-19"}},
+		Payoffs:  []string{"2026-12-01", "2027-01-01"},
+	}
+	rows, exact := CardStatementRows(in)
+	if rows != nil {
+		t.Fatalf("pending credit produced rows %v, want nil", rows)
+	}
+	if exact {
+		t.Fatal("exact = true with a pending credit, want false")
+	}
+}
+
+func TestCardToCardTransferKeepsExistingLegs(t *testing.T) {
+	// A transfer from tracked card A to tracked card B charges A and pays B.
+	// The payment settles B's oldest statement first, while both billed
+	// closes stay unchanged.
+	closeObs := mustClose(t, "2026-11-19")
+	transferAt := mustStamp(t, "2026-11-25T12:00:00Z")
+	chargeAt := mustStamp(t, "2026-12-02T12:00:00Z")
+	cut := mustClose(t, "2026-12-03")
+	amounts := map[string]float64{"charge": 20}
+	src := "card-a"
+	model := &types.FinancialModel{
+		Accounts: []types.Account{
+			{ID: "card-a", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
+			{ID: "card-b", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
+		},
+	}
+	model.Transactions = []types.Transaction{
+		{
+			ID: "transfer", SourceAccountID: &src, Destinations: []string{"card-b"},
+			Amount: types.TransactionAmountResolution{}, PostedTime: transferAt, TransactionTime: transferAt,
+			Enabled: true, Source: "banksync",
+		},
+		cardTx("charge", "card-b", chargeAt),
+	}
+	amounts["transfer"] = 40
+	ev := &fakeEvidence{
+		cut:      cut,
+		cashAsOf: "2026-12-03",
+		checkpoints: []types.Checkpoint{
+			{AccountID: "card-a", Balance: -100, ObservedAt: closeObs},
+			{AccountID: "card-b", Balance: -100, ObservedAt: closeObs},
+		},
+		transactions: model.Transactions,
+		amounts:      amounts,
+		unresolved:   map[string]bool{},
+	}
+	closes := []StatementClose{{Date: "2026-11-19", Closed: true}, {Date: "2026-12-19"}}
+	payoffs := []string{"2026-12-01", "2027-01-01"}
+	tracked := map[string]bool{"card-a": true, "card-b": true}
+	aRows, aExact := CardStatementRows(LedgerInput{Evidence: ev, Model: model, CardID: "card-a", Tracked: tracked, Closes: closes, Payoffs: payoffs})
+	if !aExact {
+		t.Fatal("card A exact = false, want true")
+	}
+	assertCardAmount(t, aRows[0], 100, "card A billed close")
+	assertCardAmount(t, aRows[1], 40, "card A open charge")
+	bRows, bExact := CardStatementRows(LedgerInput{Evidence: ev, Model: model, CardID: "card-b", Tracked: tracked, Closes: closes, Payoffs: payoffs})
+	if !bExact {
+		t.Fatal("card B exact = false, want true")
+	}
+	assertCardAmount(t, bRows[0], 60, "card B closed outstanding")
+	assertCardAmount(t, bRows[1], 20, "card B open estimate")
+	bBilled := CardStatementBilledRows(LedgerInput{Evidence: ev, Model: model, CardID: "card-b", Tracked: tracked, Closes: closes, Payoffs: payoffs})
+	assertCardAmount(t, bBilled[0], 100, "card B billed close")
 }
 
 func ptr(s string) *string { return &s }

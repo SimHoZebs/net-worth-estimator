@@ -264,7 +264,11 @@ func TestStatementEstimateIncludesRecordedActivityAndDedupesClaims(t *testing.T)
 	model.Transactions = []types.Transaction{purchase, claimed, refund}
 	model.Schedules = append(model.Schedules, scheduled)
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 100)
+	// The $25 no-source credit is a payment, so it settles the older $500
+	// October close instead of reducing the open estimate. The estimate is
+	// the $75 purchase plus the $50 claimed charge; the scheduled $50
+	// occurrence is deduped by the claim.
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 125)
 	for _, bill := range summary.Bills {
 		if bill.ScheduleID != nil && *bill.ScheduleID == "scheduled-charge" {
 			t.Fatalf("card charge entered cash bills %+v", bill)
@@ -272,8 +276,15 @@ func TestStatementEstimateIncludesRecordedActivityAndDedupesClaims(t *testing.T)
 	}
 }
 
-func TestRefundBeforeChargeInUnorderedRowsGivesSameNet(t *testing.T) {
+func TestNoSourceCreditAppliesOldest(t *testing.T) {
 	model, settings := paydayFixture(t)
+	for i := range model.Schedules {
+		if model.Schedules[i].ID == "salary" {
+			// Start the income in October so the ledger has a received
+			// paycheck and the October 19 close maps to the October 30 paycheck.
+			model.Schedules[i].StartDate = "2026-10-30"
+		}
+	}
 	charge := payment("late-purchase", 75, "2026-11-10T10:00:00Z")
 	charge.SourceAccountID = ptr("card-a")
 	charge.Destinations = nil
@@ -281,8 +292,41 @@ func TestRefundBeforeChargeInUnorderedRowsGivesSameNet(t *testing.T) {
 	refund.SourceAccountID = nil
 	refund.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{refund, charge}
-	_ = BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
+	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	// The $25 no-source credit settles the older $500 October close oldest
+	// first, so the open estimate keeps the full $75 purchase and the close
+	// carries the $475 remainder.
+	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 75)
+	received := paycheckByDate(t, summary, "2026-10-30")
+	closed := statementInPaycheck(t, received, "card-a", "2026-10-19")
+	assertMoney(t, closed.Amount, 500)
+	assertMoney(t, closed.Outstanding, 475)
+}
+
+func TestNoSourceCreditReducesCashButNotBilledLeft(t *testing.T) {
+	// A $300.37 November close, a $275.55 bank payment with no source
+	// account, and $100 of new charges. The November 30 paycheck keeps the
+	// billed $300.37 in left, while the cash check and spare debit only the
+	// $24.82 still outstanding.
+	summary := newScenario(t).
+		at("2026-12-03T12:00:00Z").
+		cash("main", 900).
+		card("visa", 19, 300.37).
+		observedAt("visa", "2026-11-19T20:00:00Z").
+		paycheck("salary", 400, 30, "main").
+		postedPayment("", "visa", "2026-11-29", 275.55).
+		cardCharge("visa", "2026-12-02", 100).
+		build()
+	received := paycheckByDate(t, summary, "2026-11-30")
+	closed := statementInPaycheck(t, received, "visa", "2026-11-19")
+	assertMoney(t, closed.Amount, 300.37)
+	assertMoney(t, closed.Outstanding, 24.82)
+	// Left subtracts the billed amount, not the outstanding remainder.
+	assertMoney(t, received.Left, 99.63)
+	// The cash check debits the reduced outstanding, not the billed amount.
+	assertMoney(t, summary.Cash.DueBeforeNextPaycheck, 24.82)
+	assertMoney(t, summary.Cash.Spare, 875.18)
+	assertMoney(t, summary.ForecastCashRoom, 875.18)
 }
 
 func TestExcessPlannedPaymentCarriesToNewerStatement(t *testing.T) {
