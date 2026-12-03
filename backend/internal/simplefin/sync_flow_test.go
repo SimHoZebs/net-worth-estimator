@@ -10,8 +10,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// flowTransaction builds adapter-shaped sync transactions: settled rows participate
-// (enabled), pending seeds stay disabled, exactly as the translation emits them.
+// Settled rows participate (enabled); pending seeds stay disabled, exactly as the translation emits them.
 func flowTransaction(id, name, account, amount string, pending bool, day string) store.SyncTransaction {
 	stamp, err := time.ParseInLocation("2006-01-02", day, time.UTC)
 	if err != nil {
@@ -351,7 +350,6 @@ func TestSyncFlowAmbiguousSettleVoidsAndInsertsBoth(t *testing.T) {
 func TestSyncFlowPreservesOwnerDisabledSettledBankRow(t *testing.T) {
 	database := openRunnerStore(t)
 	seedRunnerAccounts(t, database)
-	// Settle one posted charge through the normal path.
 	first := applyFlow(t, database, nil,
 		[]store.SyncTransaction{flowTransaction("post-a", "Corner Store", "prime_card", "42.10", false, "2026-08-03")})
 	if first.SettledInserted != 1 {
@@ -362,8 +360,8 @@ func TestSyncFlowPreservesOwnerDisabledSettledBankRow(t *testing.T) {
 	for rowID := range rows {
 		id = rowID
 	}
-	// The owner explicitly excludes the settled row. UpdateTransaction persists
-	// Enabled for settled bank rows while keeping their provenance.
+	// The owner explicitly excludes the settled row; UpdateTransaction
+	// persists Enabled while keeping provenance.
 	disabled := rows[id]
 	disabled.Enabled = false
 	updated, err := database.UpdateTransaction(disabled)
@@ -371,8 +369,7 @@ func TestSyncFlowPreservesOwnerDisabledSettledBankRow(t *testing.T) {
 		t.Fatalf("owner disable = %+v, err %v", updated, err)
 	}
 	// A repeat of the identical feed is a stable no-op: the recorded key
-	// is never reprocessed, so the explicit exclusion is not reactivated
-	// and no duplicate appears.
+	// is never reprocessed, so the explicit exclusion is not reactivated.
 	second := applyFlow(t, database, nil,
 		[]store.SyncTransaction{flowTransaction("post-a", "Corner Store", "prime_card", "42.10", false, "2026-08-03")})
 	if second.SettledInserted != 0 || second.SettledConverted != 0 || second.PendingUpdated != 0 {
@@ -456,12 +453,11 @@ func applyProviderFeed(t *testing.T, database store.Store, set *AccountSet, now 
 	return summary, model
 }
 
-// First sync against a blank model provisions the account and imports the
-// checkpoint and the settled transaction together. Provisioning runs
-// before translation, so the snapshot is final when rows are emitted and
-// the first sync drops nothing as unmapped. 09:00 observation 1000,
-// settled -100 posted 11:00; the 12:00 position is 900 on the first sync,
-// not only the second.
+// First sync against a blank model provisions the account and imports
+// the checkpoint and settled transaction together; provisioning runs
+// before translation so nothing is dropped as unmapped. 09:00 observation
+// 1000, settled -100 posted 11:00; the 12:00 position is 900 on the
+// first sync, not only the second.
 func TestFirstSyncImportsCheckpointAndSettledTogether(t *testing.T) {
 	database := openRunnerStore(t)
 	if err := database.InitializeModel(); err != nil {

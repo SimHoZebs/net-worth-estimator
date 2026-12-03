@@ -22,8 +22,7 @@ var merchantPrefixes = map[string]bool{
 	"TST":     true,
 }
 
-// merchantTokenAliases expand common bank abbreviations so one descriptor
-// can meet another from the same merchant.
+// merchantTokenAliases expands common bank abbreviations so one descriptor can meet another.
 var merchantTokenAliases = map[string]string{
 	"AMZN":     "AMAZON",
 	"MKTP":     "MARKETPLACE",
@@ -31,9 +30,8 @@ var merchantTokenAliases = map[string]string{
 	"MKTPLACE": "MARKETPLACE",
 }
 
-// merchantNoise carries bank lifecycle or card-network meaning instead of
-// merchant identity. A hold descriptor adds these around the merchant name;
-// a posted descriptor usually drops them.
+// merchantNoise carries bank lifecycle or card-network meaning, not merchant
+// identity; holds add it around the name, posted descriptors usually drop it.
 var merchantNoise = map[string]bool{
 	"ACH":           true,
 	"AMEX":          true,
@@ -64,8 +62,7 @@ var merchantNoise = map[string]bool{
 }
 
 // merchantKey reduces a bank descriptor to at most two leading tokens that
-// identify the merchant. Tokens with digits are store numbers, dates, or
-// references, never merchant identity.
+// identify the merchant; tokens with digits are never merchant identity.
 func merchantKey(name string) []string {
 	tokens := strings.FieldsFunc(strings.ToUpper(name), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
@@ -96,21 +93,18 @@ func namesContainNormalized(left, right string) bool {
 	return strings.Contains(left, right) || strings.Contains(right, left)
 }
 
-// merchantNamesContain is the strict containment rule. Settled-to-settled
-// deduplication keeps it: a descriptor change can be a genuine second
-// charge, so only a name that contains the other may suppress.
+// Strict containment rule for settled-to-settled dedup: a descriptor
+// change can be a genuine second charge.
 func merchantNamesContain(a, b string) bool {
 	left := strings.ToUpper(strings.TrimSpace(a))
 	right := strings.ToUpper(strings.TrimSpace(b))
 	return left != "" && right != "" && namesContainNormalized(left, right)
 }
 
-// merchantNamesMatch reports whether two bank descriptors name the same
-// merchant. Exact containment covers unchanged descriptors. The merchant key
-// covers descriptors that change between authorization and transaction, such as
-// "LYFT *TEMP AUTH HOLD" and "LYFT *STANDARD": both reduce to LYFT after the
-// hold noise is removed. A longer key must agree on every token the shorter
-// key carries, so "BISTRO UPTOWN" never joins "BISTRO DOWNTOWN".
+// merchantNamesMatch reports whether two descriptors name the same merchant:
+// exact containment, or merchant keys agreeing on every token of the shorter
+// key, so "LYFT *TEMP AUTH HOLD" meets "LYFT *STANDARD" but "BISTRO UPTOWN"
+// never joins "BISTRO DOWNTOWN".
 func merchantNamesMatch(a, b string) bool {
 	left := strings.ToUpper(strings.TrimSpace(a))
 	right := strings.ToUpper(strings.TrimSpace(b))

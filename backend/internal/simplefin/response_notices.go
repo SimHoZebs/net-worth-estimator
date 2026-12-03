@@ -8,7 +8,7 @@ import (
 )
 
 // isRangeNotice recognizes Bridge API notices verified to accompany usable
-// account data. Other API errors still fail the fetch.
+// account data; other API errors still fail the fetch.
 func (e ProtocolError) isRangeNotice() bool {
 	if e.Code != "gen.api" {
 		return false

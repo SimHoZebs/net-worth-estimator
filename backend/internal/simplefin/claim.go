@@ -12,9 +12,8 @@ import (
 	"time"
 )
 
-// ClaimUsedError reports that a setup token was rejected: it is invalid,
-// expired, or already claimed. The token may be compromised, so callers
-// surface this distinctly and never retry the same token.
+// ClaimUsedError reports a rejected setup token (invalid, expired, already
+// claimed); it may be compromised, so callers never retry the same token.
 type ClaimUsedError struct {
 	Host string
 }
@@ -26,8 +25,8 @@ func (e *ClaimUsedError) Error() string {
 	return "simplefin setup token was rejected; it may have been used already"
 }
 
-// DecodeSetupToken decodes a pasted SimpleFIN setup token into the claim URL.
-// The token is base64 of an https URL. Only the host is kept for errors.
+// DecodeSetupToken decodes a pasted token (base64 of an https URL).
+// Only the host is kept for errors.
 func DecodeSetupToken(token string) (*url.URL, error) {
 	trimmed := strings.TrimSpace(token)
 	if trimmed == "" {
@@ -38,7 +37,6 @@ func DecodeSetupToken(token string) (*url.URL, error) {
 	raw := strings.TrimSpace(trimmed)
 	decoded, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil {
-		// Try without padding, then raw URL encoding.
 		if padded := raw + strings.Repeat("=", (4-len(raw)%4)%4); padded != raw {
 			if retry, retryErr := base64.StdEncoding.DecodeString(padded); retryErr == nil {
 				decoded = retry
@@ -74,8 +72,7 @@ func DecodeSetupToken(token string) (*url.URL, error) {
 	return claimURL, nil
 }
 
-// ParseAccessURL validates a directly pasted Bridge Access URL. It must be
-// an https URL with a host.
+// ParseAccessURL validates a pasted Bridge Access URL: https with a host.
 func ParseAccessURL(accessURL string) (*url.URL, error) {
 	trimmed := strings.TrimSpace(accessURL)
 	if trimmed == "" {
@@ -91,7 +88,7 @@ func ParseAccessURL(accessURL string) (*url.URL, error) {
 	return parsed, nil
 }
 
-// BridgeHost returns the host of an access URL for display, never the secret.
+// BridgeHost returns the URL host for display, never the secret.
 func BridgeHost(accessURL string) string {
 	parsed, err := url.Parse(strings.TrimSpace(accessURL))
 	if err != nil {
@@ -100,10 +97,10 @@ func BridgeHost(accessURL string) string {
 	return parsed.Host
 }
 
-// ClaimAccessURL exchanges a decoded claim URL for a Bridge Access URL with
-// a single POST. The response body is the Access URL text. Errors carry only
-// the Bridge host: transport errors are unwrapped from *url.Error so the
-// single-use claim path never reaches logs or API responses.
+// ClaimAccessURL exchanges a claim URL for a Bridge Access URL with a
+// single POST. Errors carry only the Bridge host: transport errors are
+// unwrapped from *url.Error so the single-use claim path never reaches
+// logs or API responses.
 func ClaimAccessURL(ctx context.Context, httpClient *http.Client, claimURL *url.URL) (string, error) {
 	client := httpClient
 	if client == nil {
@@ -135,8 +132,7 @@ func ClaimAccessURL(ctx context.Context, httpClient *http.Client, claimURL *url.
 	return accessURL, nil
 }
 
-// redactClaimError unwraps *url.Error so the single-use claim path never
-// reaches logs or API responses; only the host is reported by callers.
+// redactClaimError unwraps *url.Error so claim URLs never reach logs.
 func redactClaimError(err error) error {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) && urlErr.Err != nil {

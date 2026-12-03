@@ -10,7 +10,7 @@ import (
 )
 
 // SettleCandidate is one settled bank row that could be the posted version
-// of a hold, with the evidence used to rank it.
+// of a hold, with evidence used to rank it.
 type SettleCandidate struct {
 	Transaction       types.Transaction
 	Cents             int64
@@ -26,9 +26,7 @@ func absInt64(value int64) int64 {
 	return value
 }
 
-// settleCandidate scores one candidate against a vanished or pending hold.
-// It uses the same widened merchant key and merchant profile as the
-// pending-to-posted convert.
+// Uses the same widened merchant key and merchant profile as the pending-to-posted convert.
 func settleCandidate(voidRow types.Transaction, candidate types.Transaction) (SettleCandidate, bool) {
 	profile := profileForTransaction(voidRow)
 	staleCents, candidateCents, ok := settleJoinKeysWith(
@@ -51,9 +49,8 @@ func settleCandidate(voidRow types.Transaction, candidate types.Transaction) (Se
 }
 
 // SettleHoldEligible reports whether the row can receive settlement
-// candidates: a vanished hold, or a live pending hold whose merchant profile
-// never auto-converts, so the owner resolves it by hand. Pending holds in
-// auto-converting profiles convert on their own and need no picker.
+// candidates: a vanished hold, or a live pending hold in a profile that
+// never auto-converts; auto-converting holds need no picker.
 func SettleHoldEligible(transaction types.Transaction) bool {
 	if transaction.Source != store.SourceBankSync {
 		return false
@@ -65,10 +62,8 @@ func SettleHoldEligible(transaction types.Transaction) bool {
 }
 
 // SettleCandidates returns settled bank rows that could be the posted
-// version of a vanished hold, or of a live pending hold in a profile that
-// never auto-converts. The result is ordered by date closeness, then
-// amount closeness, so the first row is the suggested posted charge. The
-// caller still decides whether the pair is unique enough to convert.
+// version of a vanished or live manual hold, ordered by date closeness
+// then amount closeness; the caller decides whether the pair is unique.
 func SettleCandidates(hold store.BankRow, bank []store.BankRow) []SettleCandidate {
 	voidRow := hold.Transaction
 	if !SettleHoldEligible(voidRow) || !hasSimpleFINKey(hold) {
@@ -107,8 +102,7 @@ func SettleCandidates(hold store.BankRow, bank []store.BankRow) []SettleCandidat
 }
 
 // SettleCandidateDate returns the occurred date shown by the activity list.
-// Settlement matching uses the posted instant, while display and occurrence
-// claims keep the transaction's occurred date.
+// Settlement matching uses the posted instant; occurrence claims keep occurred.
 func SettleCandidateDate(candidate SettleCandidate) string {
 	stamp := candidate.Transaction.TransactionTime
 	if stamp <= 0 {

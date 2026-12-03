@@ -12,9 +12,8 @@ import (
 //go:embed profiles.json
 var profileData []byte
 
-// settleProfile is the settlement behavior class for one merchant. The
-// manifest is data, not a script: every field is a bounded policy knob the
-// matcher already understands.
+// settleProfile is the settlement behavior class for one merchant; the
+// manifest is data, not a script.
 type settleProfile struct {
 	WindowDays  int     `json:"windowDays"`
 	AmountMode  string  `json:"amountMode"`
@@ -105,8 +104,7 @@ func validateProfiles(set settleProfileSet) error {
 	return nil
 }
 
-// profileForTransaction picks the behavior class from the merchant key. An
-// unknown merchant gets the conservative default, never a guessed class.
+// Unknown merchants get the conservative default, never a guessed class.
 func profileForTransaction(transaction types.Transaction) settleProfile {
 	for _, token := range merchantKey(transaction.Name) {
 		if name, ok := settleProfiles.Merchants[token]; ok {

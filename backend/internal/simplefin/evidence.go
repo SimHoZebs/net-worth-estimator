@@ -6,14 +6,13 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// accountTypeMetadata is the allowlisted fact metadata key that carries the
-// bridge's own account type hint. It is a source assertion, no more authoritative
-// than the descriptor, and analysis never writes the declared account kind.
+// accountTypeMetadata is the allowlisted fact key carrying the bridge's own
+// account type hint; a source assertion that analysis never writes into the
+// declared account kind.
 const accountTypeMetadata = "account_type"
 
-// transactionFacts retains source text before display truncation. Optional
-// enrichment fields are allowlisted and remain source assertions, not facts
-// established by our own classifier.
+// Retains source text before display truncation; optional enrichment fields
+// are allowlisted source assertions, not facts established by our classifier.
 func transactionFacts(transaction Transaction, currency, accountType string) *types.TransactionFacts {
 	facts := &types.TransactionFacts{
 		Description: transaction.Description, Payee: transaction.Payee, Memo: transaction.Memo,
@@ -38,9 +37,9 @@ func transactionFacts(transaction Transaction, currency, accountType string) *ty
 	return facts
 }
 
-// accountTypeHint decodes the bridge's optional free-form account type. An
-// absent, malformed, or oversized value stays unknown rather than becoming a
-// signal. Other extra fields are never copied into stored facts.
+// accountTypeHint decodes the bridge's optional free-form account type; an
+// absent, malformed, or oversized value stays unknown. Other extra fields are
+// never copied into stored facts.
 func accountTypeHint(account Account) string {
 	raw := account.Extra["type"]
 	var value string

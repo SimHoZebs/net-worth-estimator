@@ -20,19 +20,16 @@ const (
 	// SkipProviderError counts rows omitted because the Bridge reported a
 	// connection- or account-scoped error for them.
 	SkipProviderError SkipReason = "provider-error"
-	// SkipStaleLink counts bridge accounts whose link points at a
-	// deleted model account. Nothing is written for them; the link
-	// stays for relinking.
+	// SkipStaleLink counts bridge accounts whose link points at a deleted
+	// model account. Nothing is written for them; the link stays for relinking.
 	SkipStaleLink SkipReason = "linked-account-missing"
 )
 
-// Checkpoint is a balance observation for one model account.
-// BridgeID carries the canonical source account key; AccountID is empty when
-// the bridge account has no resolved model account (the runner drops those
-// before apply). AvailableBalance is the Bridge's available balance when it
-// reported one, kept separate from the posted balance. ObservedAt is the
-// required exact Unix instant; a missing bridge balance-date falls back to
-// arrival time.
+// Checkpoint is a balance observation for one model account. BridgeID
+// carries the canonical source account key; AccountID is empty when the
+// bridge account has no resolved model account (the runner drops those
+// before apply). ObservedAt is the exact Unix instant; a missing
+// balance-date falls back to arrival time.
 type Checkpoint struct {
 	AccountID        string
 	BridgeID         string
@@ -41,10 +38,9 @@ type Checkpoint struct {
 	ObservedAt       int64
 }
 
-// Translation is one sync run's output before applying. Pending holds pending
-// authorizations; Settled holds posted charges. The reconciler voids a
-// vanished pending hold and inserts unmatched posted charges as new rows;
-// void rows never suppress an insert.
+// Translation is one sync run's output before applying. The reconciler
+// voids a vanished pending hold and inserts unmatched posted charges as
+// new rows; void rows never suppress an insert.
 type Translation struct {
 	Checkpoints []Checkpoint
 	Pending     []store.SyncTransaction
@@ -61,8 +57,8 @@ func parseBalance(raw string) (float64, error) {
 	return balance.Value, nil
 }
 
-// parseAvailableBalance keeps an absent or invalid available balance as
-// unknown. It never fails the account's posted balance observation.
+// An absent or invalid available balance stays unknown; it never fails
+// the account's posted balance observation.
 func parseAvailableBalance(raw *string) *float64 {
 	if raw == nil {
 		return nil
@@ -74,8 +70,7 @@ func parseAvailableBalance(raw *string) *float64 {
 	return &value
 }
 
-// absDecimal returns the absolute arithmetic-compatible decimal spelling
-// without float formatting.
+// Absolute arithmetic-compatible decimal spelling without float formatting.
 func absDecimal(raw string) (string, error) {
 	amount, err := domain.ParseNumericAmount(raw)
 	if err != nil {
@@ -87,9 +82,8 @@ func absDecimal(raw string) (string, error) {
 	return strings.TrimPrefix(amount.Literal, "-"), nil
 }
 
-// checkpointInstant preserves the bridge balance-date instant: the exact
-// Unix time the balance became that amount. A missing balance-date falls
-// back to the arrival time, which is the earliest the balance is known.
+// Preserves the bridge balance-date instant. A missing balance-date falls
+// back to arrival time, the earliest the balance is known.
 func checkpointInstant(balanceDate int64, now time.Time) int64 {
 	if balanceDate > 0 {
 		return balanceDate
@@ -109,11 +103,11 @@ func truncateLabel(description string) string {
 	return name
 }
 
-// Translate converts an account set into checkpoints plus bank mirror rows.
-// Every mapped USD account contributes its transactions: pending ones seed
-// pending rows, posted ones become settled candidates. Charges, payments,
-// and refunds all mirror; only unmapped accounts, non-USD rows, and invalid
-// amounts are skipped, as are checking flows outside mapped accounts.
+// Translate converts an account set into checkpoints plus bank mirror
+// rows. Every mapped USD account contributes its transactions: pending
+// ones seed pending rows, posted ones become settled candidates. Charges,
+// payments, and refunds all mirror; unmapped accounts, non-USD rows, and
+// invalid amounts are skipped.
 func Translate(set *AccountSet, resolved map[string]string, now time.Time) (*Translation, error) {
 	translation := &Translation{Skipped: map[SkipReason]int{}}
 	seenCheckpoints := map[string]struct{}{}

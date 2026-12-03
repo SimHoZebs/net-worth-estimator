@@ -30,8 +30,6 @@ func openRunnerStoreAt(t *testing.T, path string) store.Store {
 	return database
 }
 
-// seedRunnerAccounts creates the model accounts a sync targets plus the
-// links the removed env map used to provide.
 func seedRunnerAccounts(t *testing.T, database store.Store) {
 	t.Helper()
 	for _, account := range []types.Account{
@@ -319,8 +317,6 @@ func TestTriggerBacksOffAfterBridgeRateLimit(t *testing.T) {
 	if err := runner.Trigger(context.Background()); err == nil {
 		t.Fatal("expected blackout to refuse second trigger without a fetch")
 	} else if _, ok := err.(*TooSoonError); !ok {
-		// errors.As unwraps huma-style wrappers; direct type assert keeps
-		// this unit test independent of the API mapping.
 		var tooSoon *TooSoonError
 		if !errors.As(err, &tooSoon) {
 			t.Fatalf("blackout error = %T, want TooSoonError", err)

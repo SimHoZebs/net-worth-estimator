@@ -24,20 +24,16 @@ func TestDecodeSetupTokenRoundTrip(t *testing.T) {
 }
 
 func TestDecodeSetupTokenRejects(t *testing.T) {
-	// Non-base64.
 	if _, err := DecodeSetupToken("not-base64!!!"); err == nil {
 		t.Fatal("expected base64 error")
 	}
-	// Valid base64 but non-https URL.
 	httpToken := base64.StdEncoding.EncodeToString([]byte("http://bridge.example/claim/x"))
 	if _, err := DecodeSetupToken(httpToken); err == nil {
 		t.Fatal("expected https error")
 	}
-	// Empty.
 	if _, err := DecodeSetupToken("  "); err == nil {
 		t.Fatal("expected empty error")
 	}
-	// URL with embedded credentials.
 	credToken := base64.StdEncoding.EncodeToString([]byte("https://user:pass@bridge.example/claim/x"))
 	if _, err := DecodeSetupToken(credToken); err == nil {
 		t.Fatal("expected userinfo error")

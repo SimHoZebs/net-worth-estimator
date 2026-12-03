@@ -31,17 +31,16 @@ const ProtocolVersion = "2"
 const accountKeyPrefix = "sf2"
 
 // AccountKey is the canonical SimpleFIN account identity. Account IDs are
-// only unique within a connection, so the connection ID is part of the key.
-// Raw URL-safe base64 keeps the value safe in API paths and free of the dot
-// separator.
+// unique only within a connection, so the connection ID is part of the key;
+// raw URL-safe base64 keeps the value safe in API paths, free of dots.
 func AccountKey(connID, accountID string) string {
 	return accountKeyPrefix + "." +
 		base64.RawURLEncoding.EncodeToString([]byte(connID)) + "." +
 		base64.RawURLEncoding.EncodeToString([]byte(accountID))
 }
 
-// ParseAccountKey decodes a canonical account key. A bare v1 account ID is
-// not a valid key, which lets the sync fail closed on an unmigrated store.
+// A bare v1 account ID is not a valid key; the sync fails closed on an
+// unmigrated store.
 func ParseAccountKey(key string) (connID, accountID string, ok bool) {
 	parts := strings.Split(key, ".")
 	if len(parts) != 3 || parts[0] != accountKeyPrefix || parts[1] == "" || parts[2] == "" {
@@ -58,8 +57,7 @@ func ParseAccountKey(key string) (connID, accountID string, ok bool) {
 	return string(conn), string(account), true
 }
 
-// Transaction mirrors the SimpleFIN protocol transaction object. Only the
-// fields the sync consumes are modeled.
+// Only the fields the sync consumes are modeled.
 type Transaction struct {
 	ID           string                     `json:"id"`
 	Posted       int64                      `json:"posted"`
@@ -72,9 +70,8 @@ type Transaction struct {
 	Extra        map[string]json.RawMessage `json:"extra"`
 }
 
-// Connection mirrors the v2 top-level connection object. One connection is
-// one login link to an institution. Two logins to the same bank share
-// organization fields but carry distinct connection IDs.
+// One connection is one login link to an institution. Two logins to the
+// same bank share organization fields but carry distinct connection IDs.
 type Connection struct {
 	ConnID  string `json:"conn_id"`
 	Name    string `json:"name"`
@@ -84,9 +81,8 @@ type Connection struct {
 	SfinURL string `json:"sfin_url"`
 }
 
-// Account mirrors the SimpleFIN protocol account object. Extra preserves
-// the bridge's optional free-form object so account-type hints survive
-// decoding instead of being dropped as an unknown field.
+// Extra preserves the bridge's optional free-form object so account-type
+// hints survive decoding instead of being dropped as an unknown field.
 type Account struct {
 	ID               string                     `json:"id"`
 	ConnID           string                     `json:"conn_id"`
@@ -100,16 +96,14 @@ type Account struct {
 	Extra            map[string]json.RawMessage `json:"extra"`
 }
 
-// AccountSet mirrors the top-level GET /accounts response. errlist and
-// connections are required v2 markers; the deprecated errors list is not
-// read.
+// errlist and connections are required v2 markers; the deprecated errors
+// list is not read.
 type AccountSet struct {
 	ErrList     []ProtocolError `json:"errlist"`
 	Connections []Connection    `json:"connections"`
 	Accounts    []Account       `json:"accounts"`
 }
 
-// ProtocolError mirrors one entry of the SimpleFIN errlist array.
 type ProtocolError struct {
 	Code      string `json:"code"`
 	Msg       string `json:"msg"`
@@ -117,7 +111,6 @@ type ProtocolError struct {
 	AccountID string `json:"account_id"`
 }
 
-// IsPending reports whether the transaction has not yet posted.
 func (t Transaction) IsPending() bool {
 	if t.Pending != nil {
 		return *t.Pending
@@ -125,7 +118,6 @@ func (t Transaction) IsPending() bool {
 	return t.Posted == 0
 }
 
-// ParseAmount parses the decimal amount string.
 func (t Transaction) ParseAmount() (float64, error) {
 	amount, err := domain.ParseNumericAmount(t.Amount)
 	if err != nil {
@@ -134,8 +126,7 @@ func (t Transaction) ParseAmount() (float64, error) {
 	return amount.Value, nil
 }
 
-// AuthError reports a Bridge or connection authentication failure. The user
-// must reconnect or reauthenticate the named connection.
+// The user must reconnect or reauthenticate the named connection.
 type AuthError struct {
 	Host    string
 	Message string
@@ -148,7 +139,7 @@ func (e *AuthError) Error() string {
 	return fmt.Sprintf("simplefin authentication failed at %s; reconnect the key", e.Host)
 }
 
-// PaymentRequiredError reports an HTTP 402 from the Bridge.
+// HTTP 402 from the Bridge.
 type PaymentRequiredError struct {
 	Host    string
 	Message string
@@ -161,8 +152,8 @@ func (e *PaymentRequiredError) Error() string {
 	return fmt.Sprintf("simplefin payment is required at %s", e.Host)
 }
 
-// ProtocolErrorsError reports errors that make the whole snapshot unsafe to
-// apply. Connection and account scoped errors are excluded instead.
+// Reports errors that make the whole snapshot unsafe to apply; scoped
+// errors are excluded instead.
 type ProtocolErrorsError struct {
 	Host   string
 	Errors []ProtocolError
@@ -184,10 +175,10 @@ func (e *ProtocolErrorsError) Error() string {
 	return fmt.Sprintf("simplefin protocol error from %s: %s", e.Host, message)
 }
 
-// RateLimitedError reports that the Bridge refused a fetch for quota
-// reasons: HTTP 429, or a 200/4xx body carrying a rate-limit message in
-// errlist. Callers must back off instead of retrying immediately so one
-// frontend burst cannot cost the Access Token.
+// The Bridge refused a fetch for quota reasons: HTTP 429, or a 200/4xx
+// body carrying a rate-limit message in errlist. Callers must back off
+// instead of retrying immediately so one frontend burst cannot cost the
+// Access Token.
 type RateLimitedError struct {
 	RetryAfter time.Duration
 	Message    string
@@ -219,8 +210,7 @@ func (e ProtocolError) isRateLimit() bool {
 	return isRateLimitMessage(e.Msg) || isRateLimitMessage(e.Code)
 }
 
-// rateLimitMessage returns the first Bridge rate-limit message in errlist,
-// or "" when absent. v2 has no deprecated errors list.
+// v2 has no deprecated errors list.
 func (s *AccountSet) rateLimitMessage() string {
 	if s == nil {
 		return ""
@@ -243,7 +233,6 @@ type Exclusions struct {
 	Accounts    map[string]struct{}
 }
 
-// Excluded reports whether one bridge account must be skipped.
 func (x Exclusions) Excluded(connID, accountID string) bool {
 	if _, ok := x.Connections[connID]; ok {
 		return true
@@ -252,7 +241,6 @@ func (x Exclusions) Excluded(connID, accountID string) bool {
 	return ok
 }
 
-// Exclusions derives the connection- and account-scoped exclusions.
 func (s *AccountSet) Exclusions() Exclusions {
 	out := Exclusions{Connections: map[string]struct{}{}, Accounts: map[string]struct{}{}}
 	if s == nil {
@@ -279,9 +267,9 @@ func (s *AccountSet) Exclusions() Exclusions {
 	return out
 }
 
-// classifyProtocolErrors returns a whole-run error for fatal general errors,
-// authentication failures, and ambiguous scoped errors. Verified range
-// notices remain visible without blocking data. Scoped errors remain for Exclusions.
+// Returns a whole-run error for fatal general errors, authentication
+// failures, and ambiguous scoped errors. Verified range notices remain
+// visible without blocking data; scoped errors remain for Exclusions.
 func (s *AccountSet) classifyProtocolErrors(host string) error {
 	if s == nil {
 		return nil
@@ -377,17 +365,16 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("simplefin fetch from %s: status %d", e.Host, e.StatusCode)
 }
 
-// Client fetches SimpleFIN account sets. The access URL is a secret. Protocol
-// errors carry only the host, but transport errors can wrap the request URL;
-// callers must redact those errors before external logging or API responses.
+// The access URL is a secret. Protocol errors carry only the host, but
+// transport errors can wrap the request URL; callers must redact those
+// errors before external logging or API responses.
 type Client struct {
 	AccessURL  string
 	HTTPClient *http.Client
 }
 
 // Fetch retrieves accounts with transactions in [start, end), including
-// pending transactions. It requests protocol version 2 and validates the
-// response contract before returning it.
+// pending transactions, and validates the protocol v2 response contract.
 func (c *Client) Fetch(ctx context.Context, start, end time.Time) (*AccountSet, error) {
 	endpoint, err := url.Parse(strings.TrimRight(c.AccessURL, "/") + "/accounts")
 	if err != nil {
@@ -493,7 +480,6 @@ func decodeAccountSet(host string, body []byte) (*AccountSet, error) {
 	return &set, nil
 }
 
-// decodeErrorAccountSet reads the structured error list from a non-200 body.
 // Error responses are not required to carry the success-response markers.
 func decodeErrorAccountSet(body []byte) (*AccountSet, error) {
 	var fields map[string]json.RawMessage
@@ -510,8 +496,7 @@ func decodeErrorAccountSet(body []byte) (*AccountSet, error) {
 	return &set, nil
 }
 
-// jsonArray reports whether a required protocol marker is a JSON array. A
-// null or object value is not a usable v2 marker.
+// A null or object value is not a usable v2 marker.
 func jsonArray(raw json.RawMessage) bool {
 	trimmed := bytes.TrimSpace(raw)
 	return len(trimmed) > 0 && trimmed[0] == '['

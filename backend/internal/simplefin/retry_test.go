@@ -206,10 +206,7 @@ func TestQuotaUsageCountsBridgeHits(t *testing.T) {
 	if used, _ := runner.QuotaUsage(); used != 3 {
 		t.Fatalf("quota after failed sync = %d, want 3", used)
 	}
-	// Local refusals never reach the Bridge and must not count. Arm the
-	// manual interval, then trigger twice: first succeeds without a fetch
-	// only if... instead use a fresh runner with a counting fetch and a
-	// throttled second trigger.
+	// Local refusals never reach the Bridge and must not count.
 	throttled := NewRunner(database, Config{}, nil)
 	calls := 0
 	throttled.fetch = func(context.Context, time.Time, time.Time) (*AccountSet, error) {

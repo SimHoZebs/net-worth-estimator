@@ -181,9 +181,7 @@ func TestSettleCandidateUsesPostedInstantButDisplaysOccurredDate(t *testing.T) {
 }
 
 func TestSettleCandidatesServesManualPendingHolds(t *testing.T) {
-	// MARRIOTT maps to the lodging profile: one-to-many capture, so it never
-	// auto-converts and the owner resolves pending holds by hand. LYFT maps
-	// to the tipped profile, which auto-converts on its own.
+	// MARRIOTT maps to lodging (never auto-converts); LYFT maps to tipped (auto-converts).
 	manualHold := reconcileBankRow("hold", "MARRIOTT HOTEL", "prime_card", "120.00", true, false, pendingKey("prime_card", "auth"))
 	manualPosted := reconcileBankRow("posted", "MARRIOTT HOTEL", "prime_card", "135.00", false, false, pendingKey("prime_card", "post"))
 	autoHold := reconcileBankRow("auto-hold", "LYFT *TEMP AUTH HOLD", "prime_card", "74.94", true, false, pendingKey("prime_card", "auto-auth"))
@@ -210,9 +208,7 @@ func TestSettleCandidatesServesManualPendingHolds(t *testing.T) {
 }
 
 func TestFloorProfileAcceptsAuthAsFloor(t *testing.T) {
-	// A tiny fuel authorization posts at a much larger amount and still
-	// settles the hold in place. A posted amount below the auth's tolerance
-	// must not settle it.
+	// A tiny fuel authorization posts at a much larger amount and still settles; below the auth's tolerance must not.
 	tests := []struct {
 		name        string
 		authAmount  string

@@ -11,12 +11,10 @@ import (
 // (3x60s fetch timeouts plus 2x30s waits). Stays under the 24/day quota.
 const DefaultFetchMaxAttempts = 3
 
-// DefaultFetchRetryDelay is the wait between transient fetch attempts.
 const DefaultFetchRetryDelay = 30 * time.Second
 
-// Config wires the sync throttling. The Bridge credential and card set live
-// in the database per plan (see store.SyncCredential), never here and never
-// in the environment.
+// Config wires sync throttling; the Bridge credential and card set live in
+// the database per plan (see store.SyncCredential), never here or in the environment.
 type Config struct {
 	// MinTriggerInterval spaces successful manual trigger runs. Zero means
 	// DefaultMinTriggerInterval, matching the Bridge daily-update quota.
@@ -28,15 +26,13 @@ type Config struct {
 	// FetchMaxAttempts bounds transient fetch retries (timeouts, 5xx).
 	// Zero means DefaultFetchMaxAttempts. One means no retry.
 	FetchMaxAttempts int
-	// FetchRetryDelay waits between transient fetch attempts. Zero means
-	// DefaultFetchRetryDelay.
+	// FetchRetryDelay waits between transient fetch attempts. Zero means DefaultFetchRetryDelay.
 	FetchRetryDelay time.Duration
 }
 
-// ParsePositiveDuration parses a Go duration string (e.g. "6h", "90m") for
-// sync throttling. Empty means fallback; invalid or non-positive values are
-// an error so operators notice a typo instead of silently hammering the
-// Bridge.
+// ParsePositiveDuration parses a Go duration string (e.g. "6h", "90m").
+// Empty means fallback; invalid or non-positive values error so operators
+// notice a typo instead of silently hammering the Bridge.
 func ParsePositiveDuration(value string, fallback time.Duration) (time.Duration, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {

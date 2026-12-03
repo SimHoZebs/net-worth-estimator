@@ -13,7 +13,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
-// rateLimitedCause unwraps err to a Bridge RateLimitedError, if any.
 func rateLimitedCause(err error) *RateLimitedError {
 	var rateLimited *RateLimitedError
 	if err == nil || !errors.As(err, &rateLimited) {
@@ -23,17 +22,16 @@ func rateLimitedCause(err error) *RateLimitedError {
 }
 
 // MinTriggerInterval is the default spacing for successful manual trigger
-// runs. The Bridge expects 24 requests or fewer per day with quotas
-// replenished throughout the day; scheduled runs every 6 hours plus one
-// manual run per 6 hours stay well under that quota while keeping balances
-// fresh. Override per runner with Config.MinTriggerInterval.
+// runs. The Bridge allows 24 requests or fewer per day, replenished
+// throughout; scheduled runs every 6 hours plus one manual run per 6 hours
+// stay well under quota. Override with Config.MinTriggerInterval.
 const MinTriggerInterval = 6 * time.Hour
 
-// DefaultRateLimitCooldown is the default Bridge-fetch blackout after the
-// Bridge reports quota exhaustion. Override with Config.RateLimitCooldown.
+// DefaultRateLimitCooldown is the default Bridge-fetch blackout after
+// quota exhaustion. Override with Config.RateLimitCooldown.
 const DefaultRateLimitCooldown = time.Hour
 
-// ErrTooSoon reports a trigger refused by the interval guard.
+// A trigger refused by the interval guard or rate-limit blackout.
 type TooSoonError struct {
 	RetryAfter time.Duration
 }
@@ -42,14 +40,12 @@ func (e *TooSoonError) Error() string {
 	return fmt.Sprintf("sync ran recently; retry after %s", e.RetryAfter.Round(time.Minute))
 }
 
-// InProgressError reports a trigger refused because a sync is running.
 type InProgressError struct{}
 
 func (e *InProgressError) Error() string {
 	return "sync already in progress"
 }
 
-// NotConfiguredError reports a sync attempt with no Bridge credential.
 // The runner is always constructed; configuration is per-plan data.
 type NotConfiguredError struct{}
 
@@ -57,12 +53,10 @@ func (e *NotConfiguredError) Error() string {
 	return "simplefin sync is not configured"
 }
 
-// CredentialProvider resolves the current per-plan Bridge credential from
-// the database. Connecting, rotating, or disconnecting a key takes effect on
-// the next run with no restart.
+// Connecting, rotating, or disconnecting a key takes effect on the next
+// run with no restart.
 type CredentialProvider func() string
 
-// Store is the scoped persistence one SimpleFIN runner reads and writes.
 type Store interface {
 	ingest.Store
 	SetLastSyncTime(string) error
@@ -70,8 +64,7 @@ type Store interface {
 	ClearSyncError() error
 }
 
-// Runner orchestrates fetch, map, and apply. The zero value is unusable;
-// construct with NewRunner.
+// The zero value is unusable; construct with NewRunner.
 type Runner struct {
 	store      Store
 	config     Config
@@ -82,24 +75,20 @@ type Runner struct {
 
 	mu sync.Mutex
 	// lastTrigger stamps the last successful manual trigger; scheduler runs
-	// do not stamp it so scheduled runs plus one manual run per interval
-	// stays under the Bridge 24/day quota.
+	// do not stamp it so scheduled + one manual run per interval stays
+	// under the Bridge 24/day quota.
 	lastTrigger time.Time
-	// limitedUntil blocks Bridge fetches after the Bridge reports quota
-	// exhaustion, so a frontend burst degrades to local 429s instead of
-	// further Bridge hits.
+	// limitedUntil blocks Bridge fetches after quota exhaustion, so a
+	// frontend burst degrades to local 429s instead of further Bridge hits.
 	limitedUntil time.Time
 	inFlight     bool
 
 	sleep func(ctx context.Context, d time.Duration) error
-	// fetchAttempts logs each Bridge hit (UTC) for the 24-hour quota
-	// display. Guarded by mu with the other throttle state; pruned on
-	// record and read so a long run stays bounded.
+	// fetchAttempts logs each Bridge hit (UTC) for the 24-hour quota display.
+	// Guarded by mu; pruned on record and read so a long run stays bounded.
 	fetchAttempts []time.Time
 }
 
-// effectiveTriggerInterval returns the configured manual-trigger spacing,
-// defaulting to MinTriggerInterval.
 func (r *Runner) effectiveTriggerInterval() time.Duration {
 	if r.config.MinTriggerInterval > 0 {
 		return r.config.MinTriggerInterval
@@ -107,8 +96,6 @@ func (r *Runner) effectiveTriggerInterval() time.Duration {
 	return MinTriggerInterval
 }
 
-// effectiveRateLimitCooldown returns the configured post-429 blackout,
-// defaulting to DefaultRateLimitCooldown.
 func (r *Runner) effectiveRateLimitCooldown() time.Duration {
 	if r.config.RateLimitCooldown > 0 {
 		return r.config.RateLimitCooldown
@@ -116,8 +103,7 @@ func (r *Runner) effectiveRateLimitCooldown() time.Duration {
 	return DefaultRateLimitCooldown
 }
 
-// rateLimitWait resolves how long to black out Bridge fetches: the Bridge
-// Retry-After when present, otherwise the configured cooldown.
+// The Bridge Retry-After when present, otherwise the configured cooldown.
 func (r *Runner) rateLimitWait(rateLimited *RateLimitedError) time.Duration {
 	if rateLimited != nil && rateLimited.RetryAfter > 0 {
 		return rateLimited.RetryAfter
@@ -125,9 +111,8 @@ func (r *Runner) rateLimitWait(rateLimited *RateLimitedError) time.Duration {
 	return r.effectiveRateLimitCooldown()
 }
 
-// NewRunner builds a runner. client may be nil only when Fetch is stubbed.
-// When client is non-nil the provider resolves its AccessURL so status and
-// fetch never disagree.
+// client may be nil only when Fetch is stubbed. When client is non-nil
+// the provider resolves its AccessURL so status and fetch never disagree.
 func NewRunner(database Store, config Config, client *Client) *Runner {
 	var provider CredentialProvider
 	if client != nil {
@@ -149,16 +134,14 @@ func NewRunner(database Store, config Config, client *Client) *Runner {
 	return runner
 }
 
-// NewRunnerWithProvider builds a runner whose Bridge credential resolves per
-// run from the provider (database credential).
 func NewRunnerWithProvider(database Store, config Config, provider CredentialProvider, httpClient *http.Client) *Runner {
 	runner := &Runner{store: database, config: config, credential: provider, httpClient: httpClient, now: time.Now, sleep: sleepContext}
 	runner.fetch = runner.fetchWithCredential
 	return runner
 }
 
-// fetchWithCredential resolves the current access URL at call time so a
-// newly connected key takes effect without a restart.
+// Resolves the current access URL at call time so a newly connected key
+// takes effect without a restart.
 func (r *Runner) fetchWithCredential(ctx context.Context, start, end time.Time) (*AccountSet, error) {
 	accessURL := r.resolveCredential()
 	if accessURL == "" {
@@ -167,8 +150,6 @@ func (r *Runner) fetchWithCredential(ctx context.Context, start, end time.Time) 
 	return (&Client{AccessURL: accessURL, HTTPClient: r.httpClient}).Fetch(ctx, start, end)
 }
 
-// resolveCredential returns the current access URL from the provider, or
-// empty when no provider is set.
 func (r *Runner) resolveCredential() string {
 	if r.credential != nil {
 		return r.credential()
@@ -176,7 +157,6 @@ func (r *Runner) resolveCredential() string {
 	return ""
 }
 
-// IsConfigured reports whether a Bridge credential is available.
 func (r *Runner) IsConfigured() bool {
 	if r == nil {
 		return false
@@ -185,7 +165,6 @@ func (r *Runner) IsConfigured() bool {
 	return accessURL != "" && r.store != nil
 }
 
-// BridgeHost reports the host of the current access URL for display.
 func (r *Runner) BridgeHost() string {
 	if r == nil {
 		return ""
@@ -194,12 +173,10 @@ func (r *Runner) BridgeHost() string {
 	return BridgeHost(accessURL)
 }
 
-// Sync runs fetch, link resolution, provisioning, map, and apply.
-// Scheduler and first-live-run flows call it directly; manual triggers go
-// through Trigger for interval guarding. Sync shares the singleflight guard
-// with Trigger so a scheduled run and a manual trigger never hit the Bridge
-// concurrently, and it honors the post-429 blackout without touching the
-// Bridge.
+// Scheduler and first-live-run flows call Sync directly; manual triggers
+// go through Trigger for interval guarding. Sync shares the singleflight
+// guard with Trigger so a scheduled run and a manual trigger never hit
+// the Bridge concurrently, and honors the post-429 blackout.
 func (r *Runner) Sync(ctx context.Context) error {
 	r.mu.Lock()
 	if r.inFlight {
@@ -228,9 +205,7 @@ func (r *Runner) Sync(ctx context.Context) error {
 	return err
 }
 
-// fetchAndApply runs one Bridge fetch through the provider-neutral ingest
-// orchestrator with no guard checks. Callers own singleflight and blackout
-// handling.
+// No guard checks; callers own singleflight and blackout handling.
 func (r *Runner) fetchAndApply(ctx context.Context) error {
 	out, err := ingest.Sync(ctx, r.store, bridgeAdapter{runner: r}, r.now())
 	if err != nil {
@@ -239,8 +214,8 @@ func (r *Runner) fetchAndApply(ctx context.Context) error {
 		slog.WarnContext(ctx, "simplefin sync failed", "code", condition.Code)
 		return err
 	}
-	// Stamp successful runs so /v1/status can report the last
-	// sync time. Failed runs return above unstamped and stay retryable.
+	// Stamp successful runs so /v1/status can report last sync time;
+	// failed runs return above unstamped and stay retryable.
 	if err := r.store.SetLastSyncTime(r.now().UTC().Format(time.RFC3339)); err != nil {
 		return fmt.Errorf("record sync time: %w", err)
 	}
@@ -282,10 +257,10 @@ func (r *Runner) fetchAndApply(ctx context.Context) error {
 }
 
 // Trigger runs fetchAndApply unless a sync is in flight, a trigger ran
-// within the configured interval, or the Bridge rate-limit blackout is
-// active. The success guard stamps only successful runs so a generic failed
-// attempt stays retryable; upstream 429s instead arm the blackout and return
-// TooSoon so the frontend backs off without another Bridge hit.
+// within the configured interval, or the rate-limit blackout is active.
+// Only successful runs are stamped; failed attempts stay retryable, except
+// upstream 429s which arm the blackout and return TooSoon so the frontend
+// backs off without another Bridge hit.
 func (r *Runner) Trigger(ctx context.Context) error {
 	r.mu.Lock()
 	if r.inFlight {
@@ -335,9 +310,8 @@ func (r *Runner) recordSyncError(item store.SyncError) {
 	_ = r.store.SetSyncError(item)
 }
 
-// syncErrorFromError maps a fetch failure to a stored condition. Unknown
-// transport failures stay generic so a wrapped request URL never reaches the
-// status payload.
+// Unknown transport failures stay generic so a wrapped request URL never
+// reaches the status payload.
 func syncErrorFromError(err error, now time.Time) store.SyncError {
 	observedAt := now.UTC().Format(time.RFC3339)
 	if err == nil {

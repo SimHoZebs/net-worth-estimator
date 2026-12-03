@@ -132,13 +132,11 @@ func TestReconcileConvertsVanishedPendingToSettled(t *testing.T) {
 func TestReconcileVoidsWithoutMatchAndHoldsAmbiguous(t *testing.T) {
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "Corner Store", "prime_card", "42.10", true, false,
 		pendingKey("prime_card", "old-auth"))}
-	// No candidates: void.
 	directives := Reconcile(nil, nil, bank, map[string]bool{"prime_card": true})
 	_, converts, voids := directivesByAction(directives)
 	if converts != 0 || len(voids) != 1 || voids[0] != "uuid-pending" {
 		t.Fatalf("no-match = %+v", directives)
 	}
-	// Two matching candidates: void the pending row, insert both as new.
 	candidates := []store.SyncTransaction{
 		reconcileTransaction("Corner Store", "prime_card", "42.10", false, 1785715200),
 		reconcileTransaction("Corner Store (2)", "prime_card", "42.10", false, 1785801600),
@@ -154,8 +152,7 @@ func TestReconcileSkipsRecordedCandidatesAndInsertsBesideLivePending(t *testing.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "Corner Store", "prime_card", "42.10", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	// Same charge still pending and now posted under a new bank key: the
-	// pending seed refreshes and the posted charge inserts beside it. The
-	// hold voids once it vanishes from the feed.
+	// pending seed refreshes and the posted charge inserts beside it.
 	stillPending := reconcileTransaction("Corner Store", "prime_card", "42.10", true, 1785628800)
 	stillPending.TransactionID = "old-auth"
 	pending := []store.SyncTransaction{stillPending}
@@ -170,8 +167,7 @@ func TestReconcileSkipsRecordedCandidatesAndInsertsBesideLivePending(t *testing.
 		pendingKey("prime_card", "Corner Store"))
 	directives = Reconcile(nil, settled, append(bank, recorded), map[string]bool{"prime_card": true})
 	upserts, converts, voids = directivesByAction(directives)
-	// The vanished pending row converts via the candidate... except the
-	// candidate key is recorded, so it must be skipped: void instead.
+	// Candidate key recorded: skipped, void instead.
 	if upserts != 0 || converts != 0 || len(voids) != 1 {
 		t.Fatalf("recorded = %+v", directives)
 	}
@@ -191,8 +187,6 @@ func TestReconcileConvertsSameKeyPendingToSettled(t *testing.T) {
 }
 
 func TestReconcileConvertsVanishedClaimedPendingHold(t *testing.T) {
-	// A claimed pending hold that vanished from the feed still joins a posted
-	// charge under a new id instead of inserting beside it.
 	row := reconcileBankRow("uuid-claimed", "Corner Store", "prime_card", "42.10", true, false,
 		pendingKey("prime_card", "old-auth"))
 	row.Transaction.Enabled = true
@@ -210,8 +204,6 @@ func TestReconcileConvertsVanishedClaimedPendingHold(t *testing.T) {
 }
 
 func TestReconcileHoldsOneCandidateMatchingTwoHolds(t *testing.T) {
-	// One posted charge matching two vanished holds is ambiguous: void
-	// both and insert, for the owner to resolve by hand.
 	bank := []store.BankRow{
 		reconcileBankRow("uuid-first", "Corner Store", "prime_card", "42.10", true, false,
 			pendingKey("prime_card", "old-first")),
@@ -227,8 +219,6 @@ func TestReconcileHoldsOneCandidateMatchingTwoHolds(t *testing.T) {
 }
 
 func TestReconcileIgnoresLiveClaimedRowAsConvertTarget(t *testing.T) {
-	// A claimed pending hold whose key is still in the feed stays live: the
-	// posted charge under a new key inserts beside it instead of converting it.
 	row := reconcileBankRow("uuid-claimed", "Corner Store", "prime_card", "42.10", true, false,
 		pendingKey("prime_card", "old-auth"))
 	row.Transaction.Enabled = true
@@ -255,8 +245,6 @@ func TestReconcileIgnoresUncoveredAccounts(t *testing.T) {
 }
 
 func TestReconcileConvertsTipAdjustedAuth(t *testing.T) {
-	// A restaurant auth posts higher with the tip: the hold takes the
-	// posted values under its own id.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "Bistro", "prime_card", "50.00", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	settled := []store.SyncTransaction{reconcileTransaction("Bistro", "prime_card", "58.00", false, 1785715200)}
@@ -268,8 +256,6 @@ func TestReconcileConvertsTipAdjustedAuth(t *testing.T) {
 }
 
 func TestReconcileConvertsAuthBelowFinal(t *testing.T) {
-	// An Instacart estimate posts lower than authorized: the hold takes
-	// the final values under its own id.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "Instacart", "prime_card", "100.00", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	settled := []store.SyncTransaction{reconcileTransaction("Instacart", "prime_card", "92.00", false, 1785715200)}
@@ -281,9 +267,6 @@ func TestReconcileConvertsAuthBelowFinal(t *testing.T) {
 }
 
 func TestReconcileConvertsRenamedAuthDescriptor(t *testing.T) {
-	// A rideshare authorization describes the hold; the posted charge
-	// carries a different product descriptor. The shared merchant still
-	// settles the hold in place.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "LYFT *TEMP AUTH HOLD", "prime_card", "74.94", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	settled := []store.SyncTransaction{reconcileTransaction("LYFT *STANDARD 10-30", "prime_card", "81.22", false, 1785715200)}
@@ -295,7 +278,6 @@ func TestReconcileConvertsRenamedAuthDescriptor(t *testing.T) {
 }
 
 func TestReconcileRejectsDifferentMerchantBranches(t *testing.T) {
-	// The same first token is not enough when the branch token differs.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "BISTRO UPTOWN", "prime_card", "50.00", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	settled := []store.SyncTransaction{reconcileTransaction("BISTRO DOWNTOWN", "prime_card", "58.00", false, 1785715200)}
@@ -307,8 +289,6 @@ func TestReconcileRejectsDifferentMerchantBranches(t *testing.T) {
 }
 
 func TestReconcileRejectsBeyondTolerance(t *testing.T) {
-	// +60% is not a tip: the auth voids and the posted charge inserts
-	// as its own row, exactly like an unmatched charge.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "Bistro", "prime_card", "50.00", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	settled := []store.SyncTransaction{reconcileTransaction("Bistro", "prime_card", "80.00", false, 1785715200)}
@@ -320,7 +300,7 @@ func TestReconcileRejectsBeyondTolerance(t *testing.T) {
 }
 
 func TestReconcileSettledDedupKeepsDifferentStoreNumbers(t *testing.T) {
-	// The hold-to-posted merchant key ignores store numbers. Settled-to-
+	// The hold-to-posted merchant key ignores store numbers; settled-to-
 	// settled dedup must not: two exact-amount charges at different
 	// stores are distinct.
 	bank := []store.BankRow{reconcileBankRow("uuid-settled", "CORNER STORE 1234", "prime_card", "10.00", false, false,
@@ -334,7 +314,6 @@ func TestReconcileSettledDedupKeepsDifferentStoreNumbers(t *testing.T) {
 }
 
 func TestReconcileHoldsAmbiguousTipMatches(t *testing.T) {
-	// Two near-amount candidates: no conversion, both insert, auth voids.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "Bistro", "prime_card", "50.00", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	candidates := []store.SyncTransaction{
@@ -349,8 +328,7 @@ func TestReconcileHoldsAmbiguousTipMatches(t *testing.T) {
 }
 
 func TestReconcileNeverConvertsZeroAmountAuth(t *testing.T) {
-	// Card-check auths carry no amount to adjust: they vanish even when
-	// a zero or tiny charge posts nearby.
+	// Card-check auths carry no amount to adjust; they vanish even when a zero or tiny charge posts nearby.
 	for _, amount := range []string{"0.00", "2.00"} {
 		bank := []store.BankRow{reconcileBankRow("uuid-pending", "Bistro", "prime_card", "0.00", true, false,
 			pendingKey("prime_card", "old-auth"))}
@@ -379,8 +357,6 @@ func reconcileInflowTransaction(name, account, amount string, txTime int64) stor
 }
 
 func TestReconcileRejectsDirectionMismatch(t *testing.T) {
-	// An outflow auth never joins an inflow transaction, even at the exact
-	// amount and merchant.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "Refund Desk", "prime_card", "42.10", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	settled := []store.SyncTransaction{reconcileInflowTransaction("Refund Desk", "prime_card", "42.10", 1785715200)}
@@ -392,8 +368,7 @@ func TestReconcileRejectsDirectionMismatch(t *testing.T) {
 }
 
 func TestReconcileSettledDedupStaysExact(t *testing.T) {
-	// A near-amount repeat at the same merchant is a genuine second
-	// charge and must insert; only an exact repeat is already imported.
+	// A near-amount repeat at the same merchant is a genuine second charge; only an exact repeat is already imported.
 	bank := []store.BankRow{reconcileBankRow("uuid-settled", "Bistro", "prime_card", "50.00", false, false,
 		pendingKey("prime_card", "old-post"))}
 	near := []store.SyncTransaction{reconcileTransaction("Bistro", "prime_card", "52.00", false, 1785715200)}
@@ -549,8 +524,7 @@ func TestReconcileSameKeyClaimedSettlementIsOneTime(t *testing.T) {
 }
 
 func TestReconcileSuggestsButDoesNotConvertLodging(t *testing.T) {
-	// Lodging uses a longer window but never auto-converts: the hold voids
-	// and the posted charge inserts for the owner to resolve.
+	// Lodging uses a longer window but never auto-converts; the hold voids and the posted charge inserts for manual resolution.
 	bank := []store.BankRow{reconcileBankRow("uuid-pending", "MARRIOTT HOTEL", "prime_card", "300.00", true, false,
 		pendingKey("prime_card", "old-auth"))}
 	bank[0].Transaction.TransactionTime -= 9 * 86400
@@ -565,15 +539,12 @@ func TestReconcileSuggestsButDoesNotConvertLodging(t *testing.T) {
 // Duplicate-suppressed and uncovered-account rows are untouched by the
 // settled-correction path (finding 008 D2-N1).
 func TestSettledCorrectionLeavesDuplicateSuppressedAndUncoveredRowsUntouched(t *testing.T) {
-	// A second exact-duplicate settled row in the same account suppresses
-	// correction of the recorded row.
 	recorded := reconcileBankRow("recorded", "Corner Store", "prime_card", "42.10", false, false, store.BankKey{Provider: store.ProviderSimpleFIN, AccountID: "prime_card", TransactionID: "txn1"})
 	recorded.Transaction.PostedTime = 1785715200
 	recorded.Transaction.TransactionTime = 1785715200
 	candidate := reconcileTransaction("Corner Store", "prime_card", "99.99", false, 1785715200)
 	candidate.TransactionID = "txn1"
 	candidate.Facts = &types.TransactionFacts{Description: "Corner Store", Amount: "-99.99", Currency: "USD", PostedTime: 1785715200}
-	// Exact duplicate of an existing separate settled row -> suppressed.
 	dup := reconcileTransaction("Corner Store", "prime_card", "42.10", false, 1785715200)
 	dup.TransactionID = "txn2"
 	dup.Facts = &types.TransactionFacts{Description: "Corner Store", Amount: "-42.10", Currency: "USD", PostedTime: 1785715200}
@@ -598,7 +569,6 @@ func TestSettledCorrectionSkipsUncoveredAccount(t *testing.T) {
 	candidate := reconcileTransaction("Corner Store", "prime_card", "99.99", false, 1785715200)
 	candidate.TransactionID = "txn1"
 	candidate.Facts = &types.TransactionFacts{Description: "Corner Store", Amount: "-99.99", Currency: "USD", PostedTime: 1785715200}
-	// Account not covered -> no correction, no observe-suppression of it.
 	directives := Reconcile(nil, []store.SyncTransaction{candidate}, []store.BankRow{row}, map[string]bool{})
 	for _, d := range directives {
 		if d.Upsert != nil {

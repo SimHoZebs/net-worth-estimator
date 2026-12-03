@@ -10,12 +10,10 @@ import (
 )
 
 // BridgeDailyQuota is the SimpleFIN daily-update allowance the sync stays
-// under: 24 Bridge requests or fewer per day, quotas replenished throughout
-// the day. The status endpoint reports usage against this limit.
+// under: 24 Bridge requests or fewer per day, quotas replenished throughout the day.
 const BridgeDailyQuota = 24
 
-// effectiveFetchMaxAttempts returns the configured transient-fetch retry
-// budget, defaulting to DefaultFetchMaxAttempts. Only 1 means no retry.
+// Only 1 means no retry.
 func (r *Runner) effectiveFetchMaxAttempts() int {
 	if r.config.FetchMaxAttempts > 0 {
 		return r.config.FetchMaxAttempts
@@ -23,8 +21,6 @@ func (r *Runner) effectiveFetchMaxAttempts() int {
 	return DefaultFetchMaxAttempts
 }
 
-// effectiveFetchRetryDelay returns the wait between transient fetch
-// attempts, defaulting to DefaultFetchRetryDelay.
 func (r *Runner) effectiveFetchRetryDelay() time.Duration {
 	if r.config.FetchRetryDelay > 0 {
 		return r.config.FetchRetryDelay
@@ -32,8 +28,7 @@ func (r *Runner) effectiveFetchRetryDelay() time.Duration {
 	return DefaultFetchRetryDelay
 }
 
-// sleepContext waits for d or until ctx ends, so retries never outlive the
-// caller.
+// Waits for d or until ctx ends so retries never outlive the caller.
 func sleepContext(ctx context.Context, d time.Duration) error {
 	if d <= 0 {
 		select {
@@ -53,10 +48,9 @@ func sleepContext(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// isTransientFetchError reports whether a fetch failure is worth one more
-// Bridge hit: timeouts and 5xx only. Quota (RateLimited), auth/4xx
-// (StatusError below 500), missing credential, and caller cancellation are
-// permanent for this attempt and must not retry.
+// Worth one more Bridge hit: timeouts and 5xx only. Quota (RateLimited),
+// auth/4xx (StatusError below 500), missing credential, and caller
+// cancellation are permanent for this attempt and must not retry.
 func isTransientFetchError(ctx context.Context, err error) bool {
 	if err == nil {
 		return false
@@ -96,8 +90,7 @@ func isTransientFetchError(ctx context.Context, err error) bool {
 	return false
 }
 
-// sleepCtx waits between attempts using the injected sleeper, falling back
-// to sleepContext for zero-value runners.
+// Falls back to sleepContext for zero-value runners.
 func (r *Runner) sleepCtx(ctx context.Context, d time.Duration) error {
 	if r.sleep != nil {
 		return r.sleep(ctx, d)
@@ -106,11 +99,10 @@ func (r *Runner) sleepCtx(ctx context.Context, d time.Duration) error {
 }
 
 // QuotaUsage reports Bridge hits in the trailing 24 hours against
-// BridgeDailyQuota. Nil-safe: a nil runner (sample plans, unconfigured
-// server) reports zero usage. Local refusals (interval guard, blackout,
-// in-flight, missing credential) never reach the Bridge and are not
-// counted; each attempted fetch that leaves the host counts, including
-// retries.
+// BridgeDailyQuota; a nil runner reports zero usage. Local refusals
+// (interval guard, blackout, in-flight, missing credential) never reach
+// the Bridge and are not counted; each attempted fetch that leaves the
+// host counts, including retries.
 func (r *Runner) QuotaUsage() (used, limit int) {
 	if r == nil {
 		return 0, 0
@@ -128,8 +120,7 @@ func (r *Runner) QuotaUsage() (used, limit int) {
 	return len(r.fetchAttempts), BridgeDailyQuota
 }
 
-// recordBridgeHit logs one Bridge fetch attempt (UTC), pruning entries
-// older than 24 hours.
+// Records in UTC, pruning entries older than 24 hours.
 func (r *Runner) recordBridgeHit(at time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -145,9 +136,9 @@ func (r *Runner) recordBridgeHit(at time.Time) {
 	r.fetchAttempts = kept
 }
 
-// fetchWithRetry runs one Bridge fetch, retrying transient failures (timeout,
-// 5xx) until the attempt budget is spent. Permanent failures return at once.
-// The wait respects ctx so a canceled trigger or shutdown stops the retry.
+// Retries transient failures (timeout, 5xx) until the attempt budget is
+// spent; permanent failures return at once. The wait respects ctx so a
+// canceled trigger or shutdown stops the retry.
 func (r *Runner) fetchWithRetry(ctx context.Context, start, end time.Time) (*AccountSet, error) {
 	attempts := r.effectiveFetchMaxAttempts()
 	if attempts < 1 {

@@ -502,9 +502,7 @@ func TestTranslatePendingOccurredTimeFallsBackToArrival(t *testing.T) {
 	}
 }
 
-// TestTranslatePreservesSettledOccurredTime keeps a purchase authorized at
-// 08:00 and posted at 11:00 on its purchase instant while recording when the
-// movement affected the account.
+// A purchase authorized at 08:00 and posted at 11:00 keeps its purchase instant.
 func TestTranslatePreservesSettledOccurredTime(t *testing.T) {
 	set := &AccountSet{Accounts: []Account{{
 		ID: "bridge-prime", ConnID: testConnID, Name: "Prime", Currency: "USD",

@@ -9,16 +9,15 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
-// bridgeAdapter is the SimpleFIN TransactionProvider adapter. Native fetch
-// shapes stay in this package; the ingest orchestrator owns provisioning,
-// apply, and dirty marking for every provider.
+// bridgeAdapter is the SimpleFIN TransactionProvider adapter; native fetch
+// shapes stay in this package, ingest owns provisioning/apply/dirty marking.
 type bridgeAdapter struct {
 	runner *Runner
 }
 
 var _ ingest.Adapter = bridgeAdapter{}
 
-// Notices reports non-fatal range notices and scoped errors. Fatal general
+// Notices reports non-fatal range notices and scoped errors; fatal general
 // errors already failed the fetch.
 func (a bridgeAdapter) Notices(native any) []ingest.Notice {
 	set, ok := native.(*AccountSet)
@@ -58,10 +57,8 @@ func (a bridgeAdapter) Provisions(native any) []store.SyncProvision {
 		return nil
 	}
 	exclusions := set.Exclusions()
-	// One connection is one login link to an institution. Map each
-	// connection to the bank organization name the bridge reported,
-	// falling back to the connection login name when no organization
-	// name is present.
+	// One connection is one login link; map it to the bank org name the
+	// bridge reported, falling back to the connection login name.
 	institutions := make(map[string]string, len(set.Connections))
 	for _, connection := range set.Connections {
 		name := strings.TrimSpace(connection.OrgName)

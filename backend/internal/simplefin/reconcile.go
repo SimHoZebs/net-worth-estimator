@@ -12,9 +12,8 @@ import (
 // Hold settlement uses the merchant profile's window instead.
 const settleMatchWindowSeconds = 7 * 24 * 3600
 
-// reconciliationInstant is the instant a bank movement affected the account.
-// Settlement matching uses the posted date when the bridge supplies one and
-// falls back to the occurred date when no posted date is available.
+// Settlement matching uses the posted date when the bridge supplies one,
+// else the occurred date.
 func reconciliationInstant(transaction types.Transaction) int64 {
 	if transaction.PostedTime > 0 {
 		return transaction.PostedTime
@@ -22,8 +21,6 @@ func reconciliationInstant(transaction types.Transaction) int64 {
 	return transaction.TransactionTime
 }
 
-// preserveOccurredTime keeps the hold's original occurred date when a
-// lifecycle update carries the bank's later posted values.
 func preserveOccurredTime(candidate, stored types.Transaction) types.Transaction {
 	if stored.TransactionTime > 0 {
 		candidate.TransactionTime = stored.TransactionTime
@@ -46,23 +43,18 @@ func transactionAmountCents(transaction types.Transaction) (int64, bool) {
 	return int64(math.Round(amount.Value * 100)), true
 }
 
-// rowOutflow reports whether a bank transaction moves money out of its mirror
-// account. Bank rows never carry both sides, so the source leg alone
-// distinguishes an outflow authorization from an inflow one.
+// Bank rows never carry both sides; the source leg alone marks an outflow.
 func rowOutflow(transaction types.Transaction) bool {
 	return transaction.SourceAccountID != nil
 }
 
-// settleStrictJoinKeys keeps the containment rule for settled-to-settled
-// deduplication. The wider merchant key is only for hold-to-posted
-// settlement: two posted charges at the same chain but different store
-// numbers can be genuine separate charges.
+// Settled-to-settled dedup uses strict containment, not the wider merchant
+// key: two posted charges at the same chain but different store numbers can
+// be genuine separate charges.
 func settleStrictJoinKeys(stale types.Transaction, candidate types.Transaction) (staleCents, candidateCents int64, ok bool) {
 	return settleJoinKeysWith(stale, candidate, settleMatchWindowSeconds, merchantNamesContain)
 }
 
-// settleJoinKeysWith checks the account, direction, positive amounts, window,
-// and the injected name rule. It returns both amounts in cents.
 func settleJoinKeysWith(stale types.Transaction, candidate types.Transaction, windowSeconds int64, namesMatch func(string, string) bool) (staleCents, candidateCents int64, ok bool) {
 	staleAccount, ok := rowAccount(stale)
 	if !ok {
@@ -98,15 +90,6 @@ func settleMatch(stale types.Transaction, candidate types.Transaction) bool {
 	return ok && staleCents == candidateCents
 }
 
-// settleMatchTolerant applies the merchant profile's amount policy. Exact
-// matches always qualify. Near matches still require a unique candidate,
-// enforced by the caller's ambiguity guard.
-func settleMatchTolerant(stale types.Transaction, candidate types.Transaction) bool {
-	_, ok := settleCandidate(stale, candidate)
-	return ok
-}
-
-// rowAccount returns the model account a bank transaction touches.
 func rowAccount(transaction types.Transaction) (string, bool) {
 	if transaction.SourceAccountID != nil {
 		return *transaction.SourceAccountID, true
@@ -117,9 +100,8 @@ func rowAccount(transaction types.Transaction) (string, bool) {
 	return "", false
 }
 
-// settledGroupKey buckets settled rows by the same join prefix settleJoinKeys
-// filters on: mirror account plus outflow direction. Amount, time window,
-// and name checks still run per candidate inside the bucket.
+// Buckets by account + outflow direction; amount, window, and name checks
+// still run per candidate inside the bucket.
 func settledGroupKey(account string, outflow bool) string {
 	if outflow {
 		return account + "\x001"
@@ -141,29 +123,18 @@ func hasSimpleFINKey(row store.BankRow) bool {
 }
 
 func candidateKey(item store.SyncTransaction) store.BankKey {
-	// The provider identity is SimpleFIN knowledge: pending authorizations
-	// and posted charges from this bridge share one key namespace, which is
-	// what lets a posted charge convert the pending row it settles.
+	// Pending authorizations and posted charges share one key namespace;
+	// a posted charge converts the pending row it settles.
 	return bankKey(store.ProviderSimpleFIN, item.ProviderAccountID, item.TransactionID)
 }
 
 // Reconcile translates one mapped snapshot plus loaded bank rows into store
-// directives. Pending items upsert by key; vanished pending rows void in
-// place; unmatched posted charges insert as new rows. A posted charge that
-// settles a vanished hold updates that hold in place (same UUID, keys
-// rotated, occurrence claim kept) instead of voiding beside a new row: the
-// hold becomes the posted charge. Claimed pending holds stay pending until the
-// bank posts; the same-key posted charge then settles the same row. Only this
-// provider's rows and keys participate; other providers' bank rows are invisible
-// to it. Covered limits stale handling to resolved accounts so unlinked
-// accounts' rows are never touched. A same-key settled re-delivery that is not
-// an exact duplicate flows as a correction upsert; the store compares the
-// incoming bank values against the last bank-delivered facts and applies only
-// changed bank-owned fields, so unchanged repeats stay no-ops and owner-owned
-// fields never move. Only a claimed row can convert a different-key posting.
-// Keys that point only at pending or void rows never suppress a settled
-// candidate. The settled-to-settled duplicate check stays exact so near-amount
-// repeats never suppress a genuine second charge.
+// directives: pending items upsert by key; vanished pending rows void in
+// place; unmatched posted charges insert as new rows; a posted charge
+// settling a vanished hold converts it in place; changed same-key settled
+// re-deliveries emit correction upserts; facts emit Observe directives.
+// Only this provider's rows and keys participate, uncovered accounts are
+// untouched, and the settled-to-settled duplicate check stays exact.
 func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, covered map[string]bool) []store.BankDirective {
 	byKey := map[store.BankKey]string{}
 	byID := map[string]store.BankRow{}
@@ -181,8 +152,7 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 	}
 	var directives []store.BankDirective
 	seen := map[string]bool{}
-	// Pending upserts are intentionally ungated by coverage: the translation
-	// emits them only for resolved accounts.
+	// Pending upserts are ungated by coverage; translation emits only resolved accounts.
 	for _, item := range pending {
 		transaction := item.Transaction
 		if id, ok := byKey[candidateKey(item)]; ok {
@@ -231,9 +201,8 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 		if row.Transaction.Pending || row.Transaction.Void {
 			continue
 		}
-		// Claimed occurrences never suppress: a settlement matching one
-		// joins it through the convert below instead of dropping as an
-		// already-imported repeat.
+		// Claimed occurrences never suppress: a matching settlement joins
+		// through convert instead of dropping as an already-imported repeat.
 		if row.Transaction.Claim != nil {
 			continue
 		}
@@ -245,11 +214,8 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 		settledByAccount[key] = append(settledByAccount[key], row)
 	}
 	duplicateSuppressed := func(candidate store.SyncTransaction) bool {
-		// A candidate matching an existing settled bank row is already
-		// imported. The check stays exact: a near-amount repeat at the
-		// same merchant is a genuine second charge, not a repost.
-		// Void rows never suppress: the void record stays and the
-		// posted charge inserts as its own row.
+		// Exact check only: a near-amount repeat at the same merchant is a
+		// genuine second charge, not a repost. Void rows never suppress.
 		account, ok := rowAccount(candidate.Transaction)
 		if !ok {
 			return false
@@ -262,19 +228,11 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 		}
 		return false
 	}
-	// A posted charge that settles a vanished hold converts that hold in
-	// place: the hold keeps its UUID (and any occurrence claim on it) and
-	// takes the posted values with the posted key. Eligible holds are
-	// vanished pending rows (including claimed pending holds, which stay
-	// pending until the bank posts), matched by the same merchant-profile
-	// join the candidate endpoint uses. Settled rows are never conversion
-	// targets for a different-key charge, even when claimed. The join
-	// needs a unique pair: several candidates for one hold, or several
-	// holds for one candidate, fall back to void-plus-insert for the owner
-	// to resolve by hand. Zero-amount auths never join, direction
-	// mismatches never join, and uncovered accounts never convert.
-	// Same-key settles keep flowing through the upsert below, which
-	// resolves by key to the same row.
+	// A posted charge settling a pending hold not in the feed converts it
+	// in place (same UUID, occurrence claim kept) instead of
+	// void-plus-insert. Needs a unique 1:1 pair on an auto-converting
+	// covered profile; ambiguous pairs void-plus-insert. Settled rows are
+	// never conversion targets.
 	feedKeys := map[store.BankKey]bool{}
 	for _, item := range pending {
 		feedKeys[candidateKey(item)] = true
@@ -328,7 +286,7 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 			if !profileForTransaction(targets[ti].transaction).AutoConvert {
 				continue
 			}
-			if settleMatchTolerant(targets[ti].transaction, candidate.Transaction) {
+			if _, ok := settleCandidate(targets[ti].transaction, candidate.Transaction); ok {
 				matches[ci] = append(matches[ci], ti)
 				targetHits[ti]++
 			}
@@ -354,9 +312,7 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 		convertedCandidate[ci] = true
 		convertedTarget[target.id] = true
 	}
-	// Settled candidates that reuse a hold's id convert that hold instead of
-	// leaving a void without a charge. Collect them before voiding so a
-	// converting hold never voids first.
+	// Collect converting holds before voiding so a converting hold never voids first.
 	willConvert := map[store.BankKey]bool{}
 	for _, candidate := range settled {
 		if recordedSettled(candidate) || !coveredAccount(candidate) || duplicateSuppressed(candidate) {
@@ -375,8 +331,7 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 		}
 		return false
 	}
-	// Vanished holds void in place, unless a posted charge converted the
-	// hold above: the hold then carries the posted values under its own id.
+	// Vanished holds void in place unless a posted charge converted them above.
 	for _, entry := range stale {
 		row := byID[entry.id]
 		if account, ok := rowAccount(row.Transaction); !ok || !covered[account] {
@@ -393,10 +348,7 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 		if convertedCandidate[ci] {
 			continue
 		}
-		if recordedSettled(candidate) || !coveredAccount(candidate) {
-			continue
-		}
-		if duplicateSuppressed(candidate) {
+		if recordedSettled(candidate) || !coveredAccount(candidate) || duplicateSuppressed(candidate) {
 			continue
 		}
 		transaction := candidate.Transaction
@@ -409,12 +361,9 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 			Upsert: &store.BankUpsert{Transaction: transaction, Keys: []store.BankKey{candidateKey(candidate)}, Facts: candidate.Facts},
 		})
 	}
-	// Same-key settled re-deliveries that are already imported still flow as
-	// correction upserts when their bank-owned values differ from the stored
-	// row. The store compares the incoming bank values against the last
-	// bank-delivered facts and applies only changed bank-owned fields,
-	// preserving owner-owned fields. Exact duplicates and unchanged repeats
-	// stay suppressed here; only the Observe below refreshes facts.
+	// Same-key settled re-deliveries that are already imported still emit
+	// correction upserts; the store applies only changed bank-owned fields.
+	// Exact duplicates and unchanged repeats stay suppressed.
 	for _, candidate := range settled {
 		if !recordedSettled(candidate) || !coveredAccount(candidate) {
 			continue
@@ -449,8 +398,8 @@ func Reconcile(pending, settled []store.SyncTransaction, bank []store.BankRow, c
 			Upsert: &store.BankUpsert{Transaction: transaction, Keys: []store.BankKey{candidateKey(candidate)}, Facts: candidate.Facts},
 		})
 	}
-	// Evidence refreshes also apply to known settled keys, independently of the
-	// transaction directives. This preserves metadata without overwriting owner edits.
+	// Evidence refreshes apply to known keys independently of transaction
+	// directives; metadata is preserved without overwriting owner edits.
 	for _, items := range [][]store.SyncTransaction{pending, settled} {
 		for _, item := range items {
 			if item.Facts != nil {
