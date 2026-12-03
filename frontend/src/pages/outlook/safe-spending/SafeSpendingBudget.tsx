@@ -1,13 +1,14 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { buttonVariants } from "@/components/ui/control-styles.ts";
+import { cn } from "@/lib/utils.ts";
 import type { Account } from "@/domain/model.ts";
 import { amountText } from "./amountText.ts";
 import { budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
 import { PaycheckSection } from "./PaycheckSection.tsx";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
-import { SafeSpendingPayday } from "./SafeSpendingPayday.tsx";
 
 function cashEvidenceText(summary: SafeSpendingSummary): string {
 	if (summary.reasons?.includes("cash-baseline-missing"))
@@ -24,12 +25,29 @@ export function SafeSpendingBudget({
 }) {
 	const { cash, forecastCashRoom } = summary;
 	const nextPaycheckLabel = budgetDate(cash.nextPaycheck);
-	const paychecks = (summary.paychecks ?? []).slice(0, 2);
+	const paychecks = summary.paychecks ?? [];
 	const cardOrder = summary.effectiveCardAccountIds ?? [];
-	// A small link to the Planned purchases page when any purchase draws on a shown paycheck.
-	const hasPurchaseDraws = paychecks.some(
-		(paycheck) => (paycheck.purchases?.length ?? 0) > 0,
+	// The card shows one paycheck at a time: the first not yet received, or
+	// the last published one when all are received. The selection tracks the
+	// paycheck date, so a refetch keeps the same paycheck when it still
+	// exists and otherwise falls back to the default.
+	const defaultDate =
+		paychecks.find((paycheck) => !paycheck.received)?.date ??
+		paychecks.at(-1)?.date ??
+		null;
+	const [selectedDate, setSelectedDate] = useState<string | null>(null);
+	const activeDate =
+		selectedDate != null &&
+		paychecks.some((paycheck) => paycheck.date === selectedDate)
+			? selectedDate
+			: defaultDate;
+	const activeIndex = paychecks.findIndex(
+		(paycheck) => paycheck.date === activeDate,
 	);
+	const selected = activeIndex >= 0 ? paychecks[activeIndex]! : null;
+	// A small link to the Planned purchases page when the shown paycheck
+	// carries purchase draws.
+	const hasPurchaseDraws = (selected?.purchases?.length ?? 0) > 0;
 	return (
 		<div className="grid min-w-0 gap-4">
 			<section aria-label={labels.spareCash} className="grid gap-2">
@@ -83,25 +101,33 @@ export function SafeSpendingBudget({
 						</p>
 					)}
 			</section>
-			{paychecks.map((paycheck) => (
+			{selected != null && (
 				<PaycheckSection
-					key={paycheck.date}
-					paycheck={paycheck}
+					paycheck={selected}
 					accounts={accounts}
 					cardOrder={cardOrder}
 					purchaseMode="aggregate"
+					navigation={{
+						onPrevious: () => setSelectedDate(paychecks[activeIndex - 1]!.date),
+						onNext: () => setSelectedDate(paychecks[activeIndex + 1]!.date),
+						previousDisabled: activeIndex <= 0,
+						nextDisabled:
+							activeIndex < 0 || activeIndex >= paychecks.length - 1,
+					}}
 				/>
-			))}
+			)}
 			{hasPurchaseDraws && (
 				<Link
 					to="/purchases"
-					className={`${buttonVariants({ variant: "link" })} justify-start gap-1 p-0 text-sm`}
+					className={cn(
+						buttonVariants({ variant: "link" }),
+						"justify-start gap-1 p-0 text-sm",
+					)}
 				>
 					{labels.plannedPurchases}
 					<ChevronRight size={14} aria-hidden="true" />
 				</Link>
 			)}
-			<SafeSpendingPayday summary={summary} />
 		</div>
 	);
 }

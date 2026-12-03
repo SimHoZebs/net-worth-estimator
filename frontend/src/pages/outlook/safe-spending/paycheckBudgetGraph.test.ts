@@ -6,15 +6,16 @@ const november = {
 	amount: 7449.65,
 	statements: [
 		{ label: "Card A", amount: 275.55 },
-		{ label: "Card B so far", amount: 2615.01 },
+		{ label: "Card B", amount: 2615.01 },
 	],
-	billsTotal: 3963.57,
+	billsPaid: 0,
+	billsScheduled: 3963.57,
 	savingsGoal: 500,
 	left: 95.52,
 };
 
 describe("paycheck budget graph model", () => {
-	it("splits the cent-exact November paycheck into statements, bills, goal and left", () => {
+	it("splits the cent-exact November paycheck into statements, scheduled bills, goal and left", () => {
 		const graph = buildPaycheckBudgetGraph(november);
 		expect(graph).not.toBeNull();
 		expect(graph!.headline).toBe(7449.65);
@@ -27,8 +28,8 @@ describe("paycheck budget graph model", () => {
 			]),
 		).toEqual([
 			["Card A", 275.55, "sage", "solid"],
-			["Card B so far", 2615.01, "sage", "hatch"],
-			[labels.bills, 3963.57, "tan", "stripes"],
+			["Card B", 2615.01, "sage", "hatch"],
+			[labels.billsScheduled, 3963.57, "tan", "stripes"],
 			[labels.savingsGoal, 500, "blue", "dots"],
 			[labels.left, 95.52, "plum", "solid"],
 		]);
@@ -39,17 +40,65 @@ describe("paycheck budget graph model", () => {
 		expect(Math.round(sum * 100)).toBe(Math.round(november.amount * 100));
 	});
 
+	it("splits bills into paid and scheduled segments with distinct textures", () => {
+		const graph = buildPaycheckBudgetGraph({
+			...november,
+			billsPaid: 1000,
+			billsScheduled: 2963.57,
+		});
+		expect(graph).not.toBeNull();
+		expect(
+			graph!.segments.map((segment) => [
+				segment.label,
+				segment.amount,
+				segment.tone,
+				segment.pattern,
+			]),
+		).toEqual([
+			["Card A", 275.55, "sage", "solid"],
+			["Card B", 2615.01, "sage", "hatch"],
+			[labels.billsPaid, 1000, "tan", "solid"],
+			[labels.billsScheduled, 2963.57, "tan", "stripes"],
+			[labels.savingsGoal, 500, "blue", "dots"],
+			[labels.left, 95.52, "plum", "solid"],
+		]);
+	});
+
+	it("draws an overdrawn paycheck as its obligations with a paycheck boundary", () => {
+		const graph = buildPaycheckBudgetGraph({
+			...november,
+			amount: 7000,
+			left: 7000 - 275.55 - 2615.01 - 3963.57 - 500,
+		});
+		expect(graph).not.toBeNull();
+		// total width is the obligations, with no Left segment
+		expect(graph!.headline).toBeCloseTo(275.55 + 2615.01 + 3963.57 + 500, 10);
+		expect(graph!.segments.map((segment) => segment.label)).toEqual([
+			"Card A",
+			"Card B",
+			labels.billsScheduled,
+			labels.savingsGoal,
+		]);
+		expect(graph!.segments.map((segment) => segment.label)).not.toContain(
+			labels.left,
+		);
+		// the boundary marks the paycheck amount in integer cents
+		expect(graph!.boundary?.label).toBe("Paycheck");
+		expect(Math.round(graph!.boundary!.amount * 100)).toBe(700000);
+	});
+
 	it("omits zero components but keeps a known left", () => {
 		const graph = buildPaycheckBudgetGraph({
 			...november,
 			savingsGoal: 0,
-			billsTotal: 0,
+			billsPaid: 0,
+			billsScheduled: 0,
 			left: 4559.09,
 			amount: 275.55 + 2615.01 + 4559.09,
 		});
 		expect(graph!.segments.map((segment) => segment.label)).toEqual([
 			"Card A",
-			"Card B so far",
+			"Card B",
 			labels.left,
 		]);
 
@@ -60,8 +109,8 @@ describe("paycheck budget graph model", () => {
 		});
 		expect(fullyAllocated!.segments.map((segment) => segment.label)).toEqual([
 			"Card A",
-			"Card B so far",
-			labels.bills,
+			"Card B",
+			labels.billsScheduled,
 			labels.savingsGoal,
 		]);
 	});
@@ -143,21 +192,22 @@ describe("paycheck budget graph model", () => {
 		).toBeNull();
 	});
 
-	it("withholds the graph for missing, overdrawn, negative or inconsistent amounts", () => {
+	it("withholds the graph for missing, negative or inconsistent amounts", () => {
 		expect(buildPaycheckBudgetGraph({ ...november, left: null })).toBeNull();
 		expect(
 			buildPaycheckBudgetGraph({
 				...november,
 				statements: [
 					{ label: "Card A", amount: 275.55 },
-					{ label: "Card B so far", amount: null },
+					{ label: "Card B", amount: null },
 				],
 			}),
 		).toBeNull();
 		expect(buildPaycheckBudgetGraph({ ...november, left: -10 })).toBeNull();
 		expect(
-			buildPaycheckBudgetGraph({ ...november, billsTotal: -1 }),
+			buildPaycheckBudgetGraph({ ...november, billsScheduled: -1 }),
 		).toBeNull();
+		expect(buildPaycheckBudgetGraph({ ...november, billsPaid: -1 })).toBeNull();
 		expect(buildPaycheckBudgetGraph({ ...november, amount: 0 })).toBeNull();
 		expect(buildPaycheckBudgetGraph({ ...november, left: 100 })).toBeNull();
 	});

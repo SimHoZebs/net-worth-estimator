@@ -184,7 +184,7 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 // live statement feeding it — an open or scheduled statement of any amount,
 // or a closed one that still carries a remainder. A received paycheck that
 // no live statement feeds is omitted; its period still drives the bills,
-// the cash check and the payment progress.
+// the cash check and the dated timeline.
 func publishedPayoffs(ledger []paydayForecast, statements []statementSlice, cashAsOf string) map[string]bool {
 	published := map[string]bool{}
 	dates := make([]string, 0, len(ledger))

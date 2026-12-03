@@ -47,11 +47,14 @@ function openPaycheck(
 			outstanding: 10,
 		})),
 		billsTotal: 0,
+		billsPaid: null,
+		billsScheduled: null,
 		billIds: [],
 		savingsGoal: 0,
 		purchases: [],
 		purchasesTotal: 0,
 		left: 990,
+		cashLow: null,
 	};
 }
 

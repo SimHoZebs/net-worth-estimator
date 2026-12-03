@@ -220,7 +220,6 @@ func TestPendingClaimAfterPostedOnlyCheckpointDebitsOnce(t *testing.T) {
 	// Posted-only snapshot 1000, pending -100 replayed once, no reserved
 	// remainder; a single 100 debit total.
 	assertMoney(t, s.Cash.Available, 900)
-	assertMoney(t, s.PaidThisPeriod, 0)
 	if len(s.Bills) != 1 || s.Bills[0].Status != "pending" {
 		t.Fatalf("bill %+v", s.Bills)
 	}

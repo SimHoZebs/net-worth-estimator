@@ -76,7 +76,7 @@ func statementInPaycheck(t *testing.T, paycheck types.SafeSpendingPaycheck, card
 // has no live statement feeding it, so only the upcoming left is published:
 // left(11-30) = $4,000 - $0 statements - $0 bills - $0 goal = $4,000.
 // cash: available $1,000, due $0, spare $1,000.
-// bills = []; paidThisPeriod = $0; stillToPayThisPeriod = $0.
+// bills = [].
 // timeline low = $1,000 (cash only, then only inflows).
 func TestSituationMidCycleBaseline(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").build()
@@ -97,8 +97,6 @@ func TestSituationMidCycleBaseline(t *testing.T) {
 	if s.NextPaycheck == nil || *s.NextPaycheck != "2026-11-30" {
 		t.Fatalf("nextPaycheck %v", s.NextPaycheck)
 	}
-	assertMoney(t, s.PaidThisPeriod, 0)
-	assertMoney(t, s.StillToPayThisPeriod, 0)
 	assertMoney(t, s.ForecastCashRoom, 1000)
 	if len(s.Bills) != 0 {
 		t.Fatalf("bills %+v", s.Bills)
@@ -161,7 +159,7 @@ func TestSituationPaycheckPostedEarly(t *testing.T) {
 // visible. $1,000 cash; $3,000 monthly salary starting 2026-12-14.
 //
 // periodStart = 2026-12-01; nextPaycheck = 2026-12-14.
-// bills = [mid 2026-12-05 $100]; stillToPayThisPeriod = $100.
+// bills = [mid 2026-12-05 $100 unpaid].
 // cash due = $100, spare = $1,000 - $100 = $900.
 // timeline low = $900 (the bill debits 12-05 before the 12-14 inflow).
 func TestSituationNoReceivedPaycheckKeepsPrePaycheckBill(t *testing.T) {
@@ -193,7 +191,6 @@ func TestSituationNoReceivedPaycheckKeepsPrePaycheckBill(t *testing.T) {
 	if len(s.Bills) != 1 || s.Bills[0].Date != "2026-12-05" {
 		t.Fatalf("bills %+v", s.Bills)
 	}
-	assertMoney(t, s.StillToPayThisPeriod, 100)
 	assertMoney(t, s.Cash.DueBeforeNextPaycheck, 100)
 	assertMoney(t, s.Cash.Spare, 900)
 	assertMoney(t, s.ForecastCashRoom, 900)
@@ -326,7 +323,7 @@ func TestSituationPartialCardPayment(t *testing.T) {
 // rent@2026-11-20. bill status paid; not deducted twice. cash = $1,000 -
 // $250 = $750. The rent falls inside the received period, so the received
 // bills total is $250 and left(10-30) = $4,000 - $250 = $3,750.
-// paidThisPeriod = $250; stillToPayThisPeriod = $0. Spare = $750 - $0 = $750.
+// The rent settled before the cut, so nothing is due: spare = $750.
 func TestSituationBillPaid(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").
 		observedAt("main", "2026-11-14T20:00:00Z").
@@ -337,8 +334,6 @@ func TestSituationBillPaid(t *testing.T) {
 	}
 	assertMoney(t, s.Bills[0].Amount, 250)
 	assertMoney(t, s.Cash.Available, 750)
-	assertMoney(t, s.PaidThisPeriod, 250)
-	assertMoney(t, s.StillToPayThisPeriod, 0)
 	assertMoney(t, s.Cash.Spare, 750)
 	// The received paycheck has no live statement feeding it, so only the
 	// upcoming left is published.
@@ -350,8 +345,7 @@ func TestSituationBillPaid(t *testing.T) {
 // TestSituationBillPending: rent 2026-11-20 $250 + pending $250 payment
 // claiming rent@2026-11-20. status pending (not paid); pending counts once
 // for cash: cash = $1,000 - $250 = $750; reserves only remaining after hold:
-// max(0, $250 - $250) = $0. paidThisPeriod = $0; stillToPay = $250 (amount,
-// still outstanding display). billsTotal = $250; left = $3,750; spare $750.
+// max(0, $250 - $250) = $0. billsTotal = $250; left = $3,750; spare $750.
 func TestSituationBillPending(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").
 		observedAt("main", "2026-11-14T20:00:00Z").
@@ -362,8 +356,6 @@ func TestSituationBillPending(t *testing.T) {
 	}
 	assertMoney(t, s.Bills[0].Amount, 250)
 	assertMoney(t, s.Cash.Available, 750)
-	assertMoney(t, s.PaidThisPeriod, 0)
-	assertMoney(t, s.StillToPayThisPeriod, 250)
 	assertMoney(t, s.Cash.Spare, 750)
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.BillsTotal, 0)
@@ -373,7 +365,7 @@ func TestSituationBillPending(t *testing.T) {
 // TestSituationBillOverdueInReceivedPeriod: rent dated 2026-11-05 (already due
 // at cut 2026-11-17), unpaid. The rent falls inside the received period
 // 2026-10-30..2026-11-29 and stays reserved. cash = $1,000.
-// stillToPay = $250; paid = $0. billsTotal = $250, so left(10-30) =
+// billsTotal = $250, so left(10-30) =
 // $4,000 - $250 = $3,750. Spare = $1,000 - $250 = $750.
 func TestSituationBillOverdueInReceivedPeriod(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").
@@ -384,8 +376,6 @@ func TestSituationBillOverdueInReceivedPeriod(t *testing.T) {
 	}
 	assertMoney(t, s.Bills[0].Amount, 250)
 	assertMoney(t, s.Cash.Available, 1000)
-	assertMoney(t, s.StillToPayThisPeriod, 250)
-	assertMoney(t, s.PaidThisPeriod, 0)
 	assertMoney(t, s.Cash.Spare, 750)
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.BillsTotal, 0)
@@ -393,7 +383,7 @@ func TestSituationBillOverdueInReceivedPeriod(t *testing.T) {
 }
 
 // TestSituationBillUnknownAmount: rent 2026-11-20 with unresolvable amount.
-// Row stays, status unknown, amount null; stillToPay = null (not zero);
+// Row stays, status unknown, amount null;
 // obligation-amount-unavailable reason. The live October card statement keeps
 // the received paycheck published, but its bills total is unknown, so its
 // left is null. Known totals survive: cash = $1,000; the upcoming paycheck
@@ -410,9 +400,6 @@ func TestSituationBillUnknownAmount(t *testing.T) {
 	if s.Bills[0].Amount != nil {
 		t.Fatalf("unknown amount invented %v", *s.Bills[0].Amount)
 	}
-	if s.StillToPayThisPeriod != nil {
-		t.Fatalf("unknown bill unpaid total not null %v", *s.StillToPayThisPeriod)
-	}
 
 	if !hasReason(s, ReasonObligationAmountUnavailable) {
 		t.Fatalf("missing obligation-amount-unavailable %+v", s.Reasons)
@@ -421,6 +408,9 @@ func TestSituationBillUnknownAmount(t *testing.T) {
 	received := paycheckByDate(t, s, "2026-10-30")
 	if received.Left != nil {
 		t.Fatalf("unknown bill left a precise left %v", *received.Left)
+	}
+	if received.BillsTotal != nil || received.BillsPaid != nil || received.BillsScheduled != nil {
+		t.Fatalf("unknown bill left a precise split %+v", received)
 	}
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.Left, 4000)
@@ -463,9 +453,6 @@ func TestSituationNoIncomeConfigured(t *testing.T) {
 	}
 	if len(s.Bills) != 0 {
 		t.Fatalf("bills without a payment window %+v", s.Bills)
-	}
-	if s.PaidThisPeriod != nil || s.StillToPayThisPeriod != nil {
-		t.Fatalf("payment progress without a period %+v", s)
 	}
 	if s.NextPaycheck != nil || s.Cash.NextPaycheck != nil {
 		t.Fatalf("next paycheck %+v %+v", s.NextPaycheck, s.Cash.NextPaycheck)
@@ -583,7 +570,7 @@ func TestSituationCashFallbackSelectsFirstEnabledCash(t *testing.T) {
 //
 // The received Oct 30 paycheck is omitted: its only in-scope statement is
 // the settled Oct 19 close, so no live statement feeds it. Its period still
-// drives the bills, the cash check and the payment progress.
+// drives the bills, the cash check and the dated timeline.
 //
 // Upcoming paycheck 2026-11-30 ($7,449.65 scheduled):
 //
@@ -599,7 +586,6 @@ func TestSituationCashFallbackSelectsFirstEnabledCash(t *testing.T) {
 // $300.92.
 //
 // Bills list covers through the received period end 2026-11-29: rent only.
-// paidThisPeriod = $0; stillToPayThisPeriod = $91.08.
 //
 // Timeline low: $392 cash falls to $300.92 at the 11-21 rent, then the 11-30
 // paycheck arrives before any later debit, so the low is $300.92.
@@ -662,7 +648,5 @@ func TestSituationNovember17Example(t *testing.T) {
 	if len(s.Bills) != 1 || s.Bills[0].Status != "unpaid" || s.Bills[0].Date != "2026-11-21" {
 		t.Fatalf("received-period bills %+v", s.Bills)
 	}
-	assertMoney(t, s.PaidThisPeriod, 0)
-	assertMoney(t, s.StillToPayThisPeriod, 91.08)
 	assertMoney(t, s.ForecastCashRoom, 300.92)
 }

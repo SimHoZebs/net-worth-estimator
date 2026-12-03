@@ -1,6 +1,7 @@
 package safespending
 
 import (
+	"math"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -155,7 +156,6 @@ func TestLedgerOverdueBillNeedsLinkedEvidence(t *testing.T) {
 	if len(unlinked.Bills) != 0 {
 		t.Fatalf("unlinked overdue bill entered the ledger %+v", unlinked.Bills)
 	}
-	assertMoney(t, unlinked.StillToPayThisPeriod, 0)
 
 	linked := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").
 		observedAt("main", "2026-11-14T20:00:00Z").
@@ -164,7 +164,6 @@ func TestLedgerOverdueBillNeedsLinkedEvidence(t *testing.T) {
 	if len(linked.Bills) != 1 || linked.Bills[0].Status != "pending" {
 		t.Fatalf("linked overdue bill missing %+v", linked.Bills)
 	}
-	assertMoney(t, linked.StillToPayThisPeriod, 120)
 	assertMoney(t, linked.Cash.Spare, 880)
 }
 
@@ -274,8 +273,276 @@ func TestLedgerNovember25PricesClosedNovemberStatements(t *testing.T) {
 	assertMoney(t, december.Left, 6529.65)
 }
 
+// The November 25 cut pins each published paycheck's cash low on the same
+// dated timeline that reports the overall guard. Cash available is 300.92
+// (392 posted minus the settled 91.08 rent). The Nov 30 window starts at the
+// cash cut: the 11-30 salary +7,449.65 lands before the 2,890.56 card payoffs
+// (275.55 + 2,615.01) leaving 4,860.01, then the 12-01 housing bill −3,963.57
+// leaves 896.44, so the low stays the 300.92 opening. The Dec 30 window
+// enters at that 896.44: the 12-30 salary lands before the 420.00 card
+// payoffs (180 + 240) leaving 7,926.09, so the low is the entering 896.44.
+// The 2026-12-05 cut with a paid bill inside the upcoming period pins the
+// per-paycheck paid/scheduled split. Cash available = 392 posted - 91.08
+// settled rent - 50.00 settled dues = 250.92. Dues $50 settles 12-04 by
+// posted payment for its 12-03 occurrence, so the Nov 30 paycheck counts it
+// paid while the unpaid housing $3,963.57 stays scheduled: billsPaid $50 +
+// billsScheduled $3,963.57 = billsTotal $4,013.57 in cents, and left(11-30) =
+// 7,449.65 - 2,890.56 - 4,013.57 - 500 = 45.52. The settled Nov 21 rent
+// buckets paid by the same status rule, but its Oct 30 period has no live
+// statement and stays omitted. The Jan 10 dues fall in the Dec 30 period
+// unpaid, so December is all scheduled: billsPaid $0 + billsScheduled $70 =
+// billsTotal $70.
+func TestLedgerBillsPaidAndScheduledSplit(t *testing.T) {
+	const main = "main"
+	sc := newScenario(t).
+		at("2026-12-05").
+		cashPostedOnly(main, 392).
+		card("card-a", 17, 275.55).
+		card("card-b", 19, 0).
+		observedAt(main, "2026-11-14T20:00:00Z").
+		observedAt("card-a", "2026-11-17T23:59:59Z").
+		observedAt("card-b", "2026-10-19T23:59:59Z").
+		paycheck("salary", 7449.65, 30, main).
+		billOnce("rent", "2026-11-21", 91.08, main).
+		billOnce("housing", "2026-12-01", 3963.57, main).
+		billOnce("dues", "2026-12-03", 50, main).
+		billOnce("jan-dues", "2027-01-10", 70, main).
+		transaction(types.Transaction{ID: "card-b-spending", Name: "card-b-spending", SourceAccountID: ptr("card-b"), Amount: fixed(2615.01), PostedTime: stamp("2026-11-17T12:00:00Z"), TransactionTime: stamp("2026-11-17T12:00:00Z"), Enabled: true, Source: "banksync"}).
+		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
+		postedPayment(main, "", "2026-12-04T12:00:00Z", 50, claim("dues", "2026-12-03")).
+		cardCharge("card-a", "2026-11-22", 180).
+		cardCharge("card-b", "2026-11-23", 240).
+		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+	s := sc.build()
+	november := paycheckByDate(t, s, "2026-11-30")
+	assertMoney(t, november.BillsPaid, 50)
+	assertMoney(t, november.BillsScheduled, 3963.57)
+	assertMoney(t, november.BillsTotal, 4013.57)
+	assertBillsSplit(t, november)
+	assertMoney(t, november.Left, 45.52)
+	december := paycheckByDate(t, s, "2026-12-30")
+	assertMoney(t, december.BillsPaid, 0)
+	assertMoney(t, december.BillsScheduled, 70)
+	assertMoney(t, december.BillsTotal, 70)
+	assertBillsSplit(t, december)
+}
+
+// assertBillsSplit pins the split invariant in cents: paid + scheduled
+// equals the total exactly.
+func assertBillsSplit(t *testing.T, paycheck types.SafeSpendingPaycheck) {
+	t.Helper()
+	if paycheck.BillsPaid == nil || paycheck.BillsScheduled == nil || paycheck.BillsTotal == nil {
+		t.Fatalf("paycheck %s bills split unknown", paycheck.Date)
+	}
+	paid := int(math.Round(*paycheck.BillsPaid * 100))
+	scheduled := int(math.Round(*paycheck.BillsScheduled * 100))
+	total := int(math.Round(*paycheck.BillsTotal * 100))
+	if paid+scheduled != total {
+		t.Fatalf("paycheck %s split %d + %d != %d", paycheck.Date, paid, scheduled, total)
+	}
+}
+
+// A pending hold counts as paid: its money is held, not spendable. Dues $60
+// with a $60 pending hold on its Dec 10 occurrence lands in the Nov 30 paid
+// bucket at its full amount while the unpaid housing stays scheduled.
+func TestLedgerPendingBillCountsAsPaid(t *testing.T) {
+	const main = "main"
+	sc := newScenario(t).
+		at("2026-12-05").
+		cashPostedOnly(main, 392).
+		card("card-a", 17, 275.55).
+		card("card-b", 19, 0).
+		observedAt(main, "2026-11-14T20:00:00Z").
+		observedAt("card-a", "2026-11-17T23:59:59Z").
+		observedAt("card-b", "2026-10-19T23:59:59Z").
+		paycheck("salary", 7449.65, 30, main).
+		billOnce("rent", "2026-11-21", 91.08, main).
+		billOnce("housing", "2026-12-01", 3963.57, main).
+		billOnce("dues", "2026-12-10", 60, main).
+		transaction(types.Transaction{ID: "card-b-spending", Name: "card-b-spending", SourceAccountID: ptr("card-b"), Amount: fixed(2615.01), PostedTime: stamp("2026-11-17T12:00:00Z"), TransactionTime: stamp("2026-11-17T12:00:00Z"), Enabled: true, Source: "banksync"}).
+		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
+		pendingPayment(main, "", "2026-12-04T12:00:00Z", 60, claim("dues", "2026-12-10")).
+		cardCharge("card-a", "2026-11-22", 180).
+		cardCharge("card-b", "2026-11-23", 240).
+		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+	s := sc.build()
+	november := paycheckByDate(t, s, "2026-11-30")
+	assertMoney(t, november.BillsPaid, 60)
+	assertMoney(t, november.BillsScheduled, 3963.57)
+	assertMoney(t, november.BillsTotal, 4023.57)
+	assertBillsSplit(t, november)
+}
+
+func TestLedgerNovember25PaycheckCashLows(t *testing.T) {
+	const main = "main"
+	sc := newScenario(t).
+		at("2026-11-25").
+		cashPostedOnly(main, 392).
+		card("card-a", 17, 275.55).
+		card("card-b", 19, 0).
+		observedAt(main, "2026-11-14T20:00:00Z").
+		observedAt("card-a", "2026-11-17T23:59:59Z").
+		observedAt("card-b", "2026-10-19T23:59:59Z").
+		paycheck("salary", 7449.65, 30, main).
+		billOnce("rent", "2026-11-21", 91.08, main).
+		billOnce("housing", "2026-12-01", 3963.57, main).
+		transaction(types.Transaction{ID: "card-b-spending", Name: "card-b-spending", SourceAccountID: ptr("card-b"), Amount: fixed(2615.01), PostedTime: stamp("2026-11-17T12:00:00Z"), TransactionTime: stamp("2026-11-17T12:00:00Z"), Enabled: true, Source: "banksync"}).
+		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
+		cardCharge("card-a", "2026-11-22", 180).
+		cardCharge("card-b", "2026-11-23", 240).
+		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+	s := sc.build()
+	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 300.92)
+	assertMoney(t, paycheckByDate(t, s, "2026-12-30").CashLow, 896.44)
+	// The per-period windows partition the dated timeline from the cash cut
+	// through the horizon, so with every period known the minimum of the
+	// lows equals the overall guard.
+	if s.ForecastCashRoom == nil {
+		t.Fatalf("guard unknown in %+v", s.Reasons)
+	}
+	low := *paycheckByDate(t, s, "2026-11-30").CashLow
+	for _, paycheck := range s.Paychecks {
+		if paycheck.CashLow == nil {
+			t.Fatalf("paycheck %s cash low unknown", paycheck.Date)
+		}
+		low = min(low, *paycheck.CashLow)
+	}
+	if low != *s.ForecastCashRoom {
+		t.Fatalf("minimum of cash lows %.2f != guard %.2f", low, *s.ForecastCashRoom)
+	}
+}
+
+// An unpriced bill unknowns every dated balance from its date on. The
+// 2027-01-10 bill falls inside the Dec 30 period (2026-12-30..2027-01-29),
+// so December's low and every later period's low go unknown while November's
+// window, which ends before it, stays fully priced.
+
+// paydayCutClaimedBase is the November 25 shape cut on payday 2026-11-30 with
+// the salary occurrence claimed by a recorded deposit. The claim funds the
+// paycheck's left at its recorded actual while dropping the inflow from the
+// future-only cash timeline, so the Nov 30 window dips on dated checkpoints
+// instead of bottoming at the opening:
+//
+//	cash available = 392 posted - 91.08 settled rent + 7,449.65 claimed salary
+//	  = 7,750.57.
+//	Nov 30 window [11-30..12-29]: 11-30 payoffs -2,890.56 leave 4,860.01,
+//	  then the 12-01 housing bill -3,963.57 leaves 896.44, the low.
+//	Dec 30 window [12-30..01-29] enters at 896.44: the 12-30 salary lands
+//	  before the 420.00 card payoffs, leaving 7,926.09.
+func paydayCutClaimedBase(t *testing.T) *scenario {
+	t.Helper()
+	const main = "main"
+	sc := newScenario(t).
+		at("2026-11-30").
+		cashPostedOnly(main, 392).
+		card("card-a", 17, 275.55).
+		card("card-b", 19, 0).
+		observedAt(main, "2026-11-14T20:00:00Z").
+		observedAt("card-a", "2026-11-17T23:59:59Z").
+		observedAt("card-b", "2026-10-19T23:59:59Z").
+		paycheck("salary", 7449.65, 30, main).
+		billOnce("rent", "2026-11-21", 91.08, main).
+		billOnce("housing", "2026-12-01", 3963.57, main).
+		transaction(types.Transaction{ID: "card-b-spending", Name: "card-b-spending", SourceAccountID: ptr("card-b"), Amount: fixed(2615.01), PostedTime: stamp("2026-11-17T12:00:00Z"), TransactionTime: stamp("2026-11-17T12:00:00Z"), Enabled: true, Source: "banksync"}).
+		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
+		cardCharge("card-a", "2026-11-22", 180).
+		cardCharge("card-b", "2026-11-23", 240).
+		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+	salary := payment("salary-deposit", 7449.65, "2026-11-30T12:00:00Z")
+	salary.SourceAccountID = nil
+	salary.Destinations = []string{main}
+	salary.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
+	sc.addTransaction(salary)
+	return sc
+}
+
+// A placed cash buy debits the dated timeline on its buy date, so the owning
+// period's low falls by exactly the cost: the 50.00 buy lands 11-30, the
+// 12-01 checkpoint that already set the low drops from 896.44 to 846.44.
+func TestLedgerPlacedCashBuyLowersItsPeriodCashLow(t *testing.T) {
+	base := paydayCutClaimedBase(t).build()
+	assertMoney(t, paycheckByDate(t, base, "2026-11-30").CashLow, 896.44)
+
+	sc := paydayCutClaimedBase(t)
+	sc.model.PlannedPurchases = []types.PlannedPurchase{{ID: "gift", Name: "gift", FundingAccountID: ptr("main"), Cost: 50, EarliestDate: "2026-11-30", Enabled: true, Priority: 0}}
+	s := sc.build()
+	bought := findPurchase(s, "gift")
+	if bought.Status != purchaseStatusPlaced {
+		t.Fatalf("gift %+v", bought)
+	}
+	if bought.BuyDate == nil || *bought.BuyDate != "2026-11-30" || bought.PaycheckDate == nil || *bought.PaycheckDate != "2026-11-30" {
+		t.Fatalf("gift placement %+v", bought)
+	}
+	november := paycheckByDate(t, s, "2026-11-30")
+	assertMoney(t, november.PurchasesTotal, 50)
+	assertMoney(t, november.CashLow, 846.44)
+}
+
+// Save-over-time draws reduce left on the paychecks that set money aside but
+// never enter the dated timeline: only the covering buy debits it. The 800.00
+// set-asides land on Dec 30 and later paychecks (Nov 30 cannot spare 800.00
+// from 95.52), so the November and December lows stay exactly where the
+// no-purchase baseline put them while December's left carries its draw.
+func TestLedgerSetAsideLeavesSettingAsidePeriodsCashLowUnchanged(t *testing.T) {
+	sc := paydayCutClaimedBase(t)
+	sc.model.PlannedPurchases = []types.PlannedPurchase{{ID: "laptop", Name: "laptop", FundingAccountID: ptr("main"), Cost: 2400, EarliestDate: "2026-11-30", Enabled: true, Priority: 0, SetAsidePerPaycheck: ptr(800.0)}}
+	s := sc.build()
+	saving := findPurchase(s, "laptop")
+	if saving.Status != purchaseStatusSaving && saving.Status != purchaseStatusPlaced {
+		t.Fatalf("laptop %+v", saving)
+	}
+	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 896.44)
+	assertMoney(t, paycheckByDate(t, s, "2026-12-30").CashLow, 896.44)
+	december := paycheckByDate(t, s, "2026-12-30")
+	if got := purchaseOn(s, "laptop", purchaseKindSetAside); got != 2400 {
+		t.Fatalf("set-asides total %v", got)
+	}
+	if len(december.Purchases) != 1 || december.Purchases[0].Amount != 800 || december.Purchases[0].Kind != purchaseKindSetAside {
+		t.Fatalf("december purchases %+v", december.Purchases)
+	}
+	assertMoney(t, december.Left, 5729.65)
+}
+
+func TestLedgerUnknownBillNullsCashLowFromItsPeriodOn(t *testing.T) {
+	const main = "main"
+	sc := newScenario(t).
+		at("2026-11-25").
+		cashPostedOnly(main, 392).
+		card("card-a", 17, 275.55).
+		card("card-b", 19, 0).
+		observedAt(main, "2026-11-14T20:00:00Z").
+		observedAt("card-a", "2026-11-17T23:59:59Z").
+		observedAt("card-b", "2026-10-19T23:59:59Z").
+		paycheck("salary", 7449.65, 30, main).
+		billOnce("rent", "2026-11-21", 91.08, main).
+		billOnce("housing", "2026-12-01", 3963.57, main).
+		billUnknownAmount("mystery", "2027-01-10", main).
+		transaction(types.Transaction{ID: "card-b-spending", Name: "card-b-spending", SourceAccountID: ptr("card-b"), Amount: fixed(2615.01), PostedTime: stamp("2026-11-17T12:00:00Z"), TransactionTime: stamp("2026-11-17T12:00:00Z"), Enabled: true, Source: "banksync"}).
+		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
+		cardCharge("card-a", "2026-11-22", 180).
+		cardCharge("card-b", "2026-11-23", 240).
+		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+	s := sc.build()
+	// An unpriced event unknowns every balance from its date on, so every
+	// paycheck whose window reaches it loses its low while earlier windows
+	// stay known.
+	for _, paycheck := range s.Paychecks {
+		if paycheck.PeriodEnd < "2027-01-10" {
+			if paycheck.CashLow == nil {
+				t.Fatalf("paycheck %s cash low unknown, want known", paycheck.Date)
+			}
+			continue
+		}
+		if paycheck.CashLow != nil {
+			t.Fatalf("paycheck %s cash low %.2f, want unknown", paycheck.Date, *paycheck.CashLow)
+		}
+	}
+	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 300.92)
+}
+
 // A card with no balance observation at all leaves the left of the paycheck
-// its statements map to null, naming the missing balance.
+// its statements map to null, naming the missing balance. The bill split
+// stays known: only the unknown statement blocks the totals.
 func TestLedgerCardWithoutObservationLeavesLeftNull(t *testing.T) {
 	sc := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main")
 	sc.model.Accounts = append(sc.model.Accounts, types.Account{ID: "ghost", Name: "Ghost", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
@@ -288,6 +555,9 @@ func TestLedgerCardWithoutObservationLeavesLeftNull(t *testing.T) {
 	if received.Left != nil {
 		t.Fatalf("unknown statement left a precise left %+v", received.Left)
 	}
+	assertMoney(t, received.BillsTotal, 0)
+	assertMoney(t, received.BillsPaid, 0)
+	assertMoney(t, received.BillsScheduled, 0)
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.Left, 4000)
 }

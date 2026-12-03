@@ -10,8 +10,12 @@ verbatim.
   period** runs from its paycheck through the day before the next paycheck.
 - **Left for card spending** is the paycheck minus the card statements it
   pays, the direct bills in its period and the savings goal. This is how much
-  more the cards feeding this paycheck can take. It is signed: a negative
-  left means those statements already overspend the paycheck.
+  more the cards feeding this paycheck can take. Under the label the card
+  shows three signed numbers. **From income** is the paycheck minus its
+  statements, bills and planned purchases, which is left plus the savings
+  goal back. **After savings goal** is the served left. **With cash** is the
+  lowest projected cash within that paycheck's period. A negative value keeps
+  the danger tone with a minus sign; an unknown value reads "Unavailable".
 - **Spare cash** is cash now minus the direct bills and card payoffs dated
   before the next paycheck. It is separate from left and is never added to
   it.
@@ -21,8 +25,12 @@ verbatim.
   cash known it reads "Drops to −$X before a later payment"; with spare cash
   unknown it reads "Short by $X before a scheduled payment". A shortage
   appears only in spare cash and this note, never in the paycheck amounts.
-- **Paid** and **still to pay** split the non-card **bills** in the first
-  ledger period.
+- Each paycheck splits its in-period direct **bills** into **Bills paid**
+  and **Bills scheduled**.
+- The card shows one paycheck at a time, starting with the first one not
+  yet received, or the last published one when all are received. Previous
+  and Next buttons step through every published paycheck with the same row
+  and bar, and the Planned purchases link follows the shown paycheck.
 
 The card reads the saved plan through one ledger per paycheck period. Each
 paycheck carries its statements, direct bills, goal and left, so the
@@ -38,7 +46,7 @@ paycheck on or before the cash cut, marked received, and runs through the
 12-month income horizon. When no received paycheck exists in evidence it
 starts at the first upcoming one instead; the bills window still starts at
 the cash cut then, so a bill due before that paycheck stays in the bills,
-the Paid / Still to pay split, the cash check and the timeline.
+the cash check and the timeline.
 
 Each card statement is paid by the latest paycheck on or before its payoff
 date, which is the configured **card payoff day** after its close. A closed
@@ -98,7 +106,7 @@ published left omits a statement that funds it. Only
 paychecks with a live statement feeding them are published — an open or
 scheduled statement of any amount, or a closed one that still carries a
 remainder. A received paycheck that no live statement feeds is omitted, while
-its period still drives the bills, the cash check and the payment progress.
+its period still drives the bills, the cash check and the dated timeline.
 
 ## Cash check
 
@@ -125,7 +133,12 @@ projected cash as Short by (`forecastCashRoom` in
 `backend/internal/safespending/obligations.go`). Overdue bills are due
 immediately; income on a date arrives before that date's planned payments but
 never finances an earlier payment. The timeline includes the scheduled card
-charges inside future statements at their payoff.
+charges inside future statements at their payoff. Each published paycheck
+also carries its own window low as With cash (`cashLow`): the first
+published paycheck's window starts at the cash cut using the cash available
+now, and every later paycheck's window starts on its paycheck date from the
+carried balance, so the minimum of the known lows is the reported guard when
+every period is known.
 
 Corollaries, each pinned where it is computed:
 
@@ -196,9 +209,10 @@ computed:
   bank evidence, as owned by the cardstatements package, so no billed balance
   close date or due date is recorded by hand.
 - A posted settlement that happens inside the first ledger period bars its
-  exact occurrence even when that occurrence came due earlier, so the bar
-  never resurfaces a paid bill. An unlinked older occurrence stays outside
-  the forecast: a missing link says nothing about whether the bill was paid.
+  exact occurrence even when that occurrence came due earlier, so a paid
+  bill never resurfaces in the served bills. An unlinked older occurrence
+  stays outside the forecast: a missing link says nothing about whether
+  the bill was paid.
 - A pending transaction may claim an occurrence without sharing its route;
   only a hold on the same cash movement stands in for the bill in the
   forecast, and the cash baseline independently checks whether it covers
@@ -246,7 +260,7 @@ there, not here, so the doc cannot drift from the pins. In brief: the Oct 30
 received paycheck has no live statement feeding it — its only in-scope
 statement is the settled Oct 19 close — so it is omitted from the published
 ledger, while its period still drives the bills, the cash check and the
-payment progress. The Nov 30 paycheck of $7,449.65 carries the $275.55
+dated timeline. The Nov 30 paycheck of $7,449.65 carries the $275.55
 card-a and $2,615.01 card-b statements plus the $3,963.57 housing bill,
 leaving $95.52 after the $500 goal. The $91.08 rent falls inside the received
 period. Cash of $392 covers the $91.08 due before the Nov 30 paycheck,

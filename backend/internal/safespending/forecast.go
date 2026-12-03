@@ -155,6 +155,94 @@ func computeTimeline(st *cutState, forecasts []paydayForecast, statements []stat
 	if endBalance != nil || fullMinimum != nil && *fullMinimum < 0 {
 		s.ForecastCashRoom = fullMinimum
 	}
+	computePaycheckCashLows(st, flow)
+}
+
+// computePaycheckCashLows records each published paycheck's lowest projected
+// cash within its own period, on the same dated timeline that reports
+// forecastCashRoom. The first published paycheck's window starts at the cash
+// cut using the cash available now, so the union of the per-period windows
+// covers every dated checkpoint and the minimum of the known lows equals the
+// overall guard; every later paycheck's window starts on its paycheck date
+// from the carried balance. Savings goals never enter: they move money
+// between displayed amounts without moving observed cash. Set-asides never
+// enter either: only the accepted placed-purchase debits in extra count.
+// Any unpriced event on or before a period's end leaves that period and every
+// later one unknown.
+func computePaycheckCashLows(st *cutState, flow cashFlow) {
+	s := st.s
+	if s.Cash.Available == nil {
+		return
+	}
+	dates := make([]string, 0, len(flow))
+	for date := range flow {
+		dates = append(dates, date)
+	}
+	sort.Strings(dates)
+	// Replay the timeline once, remembering the running balance and the
+	// lowest point after each date plus whether any event so far is
+	// unpriced. Income on a date arrives before that date's payments, but
+	// never finances an earlier payment: same order as checkpoint.
+	balances := make([]float64, 0, len(dates))
+	tainted := make([]bool, 0, len(dates))
+	cash := *s.Cash.Available
+	unknown := false
+	for _, date := range dates {
+		day := flow[date]
+		if day.incomeUnknown || day.debtUnknown {
+			unknown = true
+		} else {
+			cash += day.income - day.outgoing
+		}
+		balances = append(balances, cash)
+		tainted = append(tainted, unknown)
+	}
+	for i := range s.Paychecks {
+		paycheck := &s.Paychecks[i]
+		start := s.CashAsOf
+		if i > 0 {
+			start = paycheck.Date
+		}
+		if taintedThrough(dates, tainted, paycheck.PeriodEnd) {
+			continue
+		}
+		low := enteringBalance(s.Cash.Available, dates, balances, start)
+		for j, date := range dates {
+			if date < start || date > paycheck.PeriodEnd {
+				continue
+			}
+			low = min(low, balances[j])
+		}
+		paycheck.CashLow = money(low)
+	}
+}
+
+// taintedThrough reports whether any dated event on or before through is
+// unpriced, in which case every balance from that date on is unknown.
+func taintedThrough(dates []string, tainted []bool, through string) bool {
+	for j, date := range dates {
+		if date > through {
+			break
+		}
+		if tainted[j] {
+			return true
+		}
+	}
+	return false
+}
+
+// enteringBalance is the projected cash just before start: the cash available
+// now when no dated event precedes it, else the running balance after the
+// latest earlier date.
+func enteringBalance(opening *float64, dates []string, balances []float64, start string) float64 {
+	low := *opening
+	for j, date := range dates {
+		if date >= start {
+			break
+		}
+		low = balances[j]
+	}
+	return low
 }
 
 // baseCashFlow builds the dated cash timeline without planned-purchase

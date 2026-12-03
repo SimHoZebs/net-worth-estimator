@@ -11,10 +11,8 @@ type SafeSpendingSummary struct {
 	Cash                     SafeSpendingCash       `json:"cash"`
 	Paychecks                []SafeSpendingPaycheck `json:"paychecks"`
 	Bills                    []SafeSpendingBill     `json:"bills"`
-	PeriodStart              string                 `json:"periodStart" doc:"Inclusive UTC start date of the window for bills, Paid, Still to pay and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming"`
+	PeriodStart              string                 `json:"periodStart" doc:"Inclusive UTC start date of the window for bills and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming"`
 	NextPaycheck             *string                `json:"nextPaycheck" doc:"Date of the next paycheck after the cash cut, bounding the first ledger period"`
-	PaidThisPeriod           *float64               `json:"paidThisPeriod" doc:"Non-card cash bills already paid in the first ledger period"`
-	StillToPayThisPeriod     *float64               `json:"stillToPayThisPeriod" doc:"Non-card cash bills still unpaid in the first ledger period; does not depend on statement estimate availability"`
 	ForecastCashRoom         *float64               `json:"forecastCashRoom" doc:"Lowest projected cash balance; signed"`
 	EffectiveCashAccountIDs  []string               `json:"effectiveCashAccountIds" doc:"Cash account ids the server used; the single source for activity filtering"`
 	EffectiveCardAccountIDs  []string               `json:"effectiveCardAccountIds" doc:"Tracked card ids the server used; the single source for activity filtering"`
@@ -43,15 +41,27 @@ type SafeSpendingCash struct {
 // statements, direct bills and savings goal: how much more the cards feeding
 // this paycheck can take. It is signed and null when any input is unknown.
 type SafeSpendingPaycheck struct {
-	Date        string                          `json:"date"`
-	PeriodEnd   string                          `json:"periodEnd" doc:"Inclusive UTC end date of the paycheck period, the day before the next paycheck"`
-	Amount      *float64                        `json:"amount"`
-	Received    bool                            `json:"received" doc:"Whether the paycheck date is on or before the cash cut"`
-	Statements  []SafeSpendingPaycheckStatement `json:"statements"`
-	BillsTotal  *float64                        `json:"billsTotal"`
-	BillIDs     []string                        `json:"billIds"`
-	SavingsGoal float64                         `json:"savingsGoal"`
-	Left        *float64                        `json:"left"`
+	Date       string                          `json:"date"`
+	PeriodEnd  string                          `json:"periodEnd" doc:"Inclusive UTC end date of the paycheck period, the day before the next paycheck"`
+	Amount     *float64                        `json:"amount"`
+	Received   bool                            `json:"received" doc:"Whether the paycheck date is on or before the cash cut"`
+	Statements []SafeSpendingPaycheckStatement `json:"statements"`
+	BillsTotal *float64                        `json:"billsTotal"`
+	// BillsPaid is the in-period direct bills already paid or held (status
+	// paid or pending), BillsScheduled the unpaid remainder. When known,
+	// they sum to BillsTotal in cents.
+	BillsPaid      *float64 `json:"billsPaid" doc:"In-period direct bills already paid or held"`
+	BillsScheduled *float64 `json:"billsScheduled" doc:"In-period direct bills still unpaid"`
+	BillIDs        []string `json:"billIds"`
+	SavingsGoal    float64  `json:"savingsGoal"`
+	Left           *float64 `json:"left"`
+	// CashLow is the lowest projected cash balance within this paycheck's
+	// period on the same dated timeline that reports forecastCashRoom. The
+	// first published paycheck's window starts at the cash cut using the
+	// cash available now; every later paycheck's window starts on its
+	// paycheck date from the carried balance. Null when cash is unknown
+	// or any event in the window is unpriced.
+	CashLow *float64 `json:"cashLow" doc:"Lowest projected cash balance within this paycheck period"`
 	// Purchases are the planned-purchase draws on this paycheck, in queue
 	// order; PurchasesTotal is their sum. Left subtracts PurchasesTotal.
 	Purchases      []PlannedPurchaseDraw `json:"purchases"`

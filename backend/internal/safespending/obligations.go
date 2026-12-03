@@ -127,8 +127,9 @@ func buildObligations(st *cutState, model *types.FinancialModel, settings *types
 	periodEnd := st.periodEnd
 	// A posted settlement that happens inside the first ledger period bars
 	// its exact occurrence even when that occurrence came due in an earlier
-	// period. Keeping the row prevents a payment the bar already knows about
-	// from resurfacing as an unpaid bill. An unlinked occurrence from an
+	// period. Keeping the row prevents a payment the cash check already
+	// knows about from resurfacing as an unpaid bill. An unlinked occurrence
+	// from an
 	// earlier period stays outside the forecast: a missing link says nothing
 	// about whether the bill was paid.
 	barred := map[types.TransactionClaim]bool{}

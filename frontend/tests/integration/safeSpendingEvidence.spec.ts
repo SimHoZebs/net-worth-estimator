@@ -522,7 +522,6 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		const summary = await response.json();
 		expect(summary.reasons ?? []).toEqual([]);
 		expect(summary.cash.available).toBe(EVIDENCE_AVAILABLE_BALANCE);
-		expect(summary.stillToPayThisPeriod).toBe(0);
 		expect(summary.bills).toEqual([]);
 		expect(summary.paychecks?.[0]?.left).not.toBeNull();
 		expect(summary.cash.spare).not.toBeNull();
@@ -547,7 +546,6 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		await expect(
 			card.getByRole("region", { name: "Spare cash" }),
 		).toBeVisible();
-		await expect(card.getByRole("region", { name: "Bills" })).toBeVisible();
 		await card
 			.getByRole("button", {
 				name: /^(?:Transactions this period|\d+ transactions? this period)$/,
@@ -733,7 +731,6 @@ test("the dated allowance and recorded transactions come from the server", async
 		expect(Array.isArray(summary.bills)).toBe(true);
 		expect(Array.isArray(summary.paychecks)).toBe(true);
 		expect(summary.paychecks?.[0]?.left).not.toBeNull();
-		expect(summary.stillToPayThisPeriod).not.toBeNull();
 		expect(summary.forecastCashRoom).not.toBeNull();
 
 		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
@@ -749,7 +746,6 @@ test("the dated allowance and recorded transactions come from the server", async
 		await expect(
 			card.getByRole("region", { name: "Spare cash" }),
 		).toBeVisible();
-		await expect(card.getByRole("region", { name: "Bills" })).toBeVisible();
 		// Secondary detail lives in the drawer, not in the preview.
 		await expect(card.getByRole("region", { name: "Cash checks" })).toHaveCount(
 			0,
@@ -1127,7 +1123,6 @@ test("a linked transaction confirms its bill and keeps a numeric allowance", asy
 		expect(bill.transactionId).not.toBeNull();
 		expect(summary.cash.available).not.toBeNull();
 		expect(summary.cash.spare).not.toBeNull();
-		expect(summary.paidThisPeriod).not.toBeNull();
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");
@@ -1167,7 +1162,6 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 		expect(summary.paychecks?.[0]?.left).toBeNull();
 		expect(summary.periodStart).toBe(today);
 		expect(summary.cash.available).not.toBeNull();
-		expect(summary.stillToPayThisPeriod).not.toBeNull();
 		expect(summary.reasons).toContain("statement-balance-unavailable");
 
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
@@ -1179,14 +1173,21 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 			card.getByText("Left for card spending").first(),
 		).toBeVisible();
 		const paycheckRegions = card.getByRole("region", { name: /paycheck/ });
+		const previousButton = card.getByRole("button", {
+			name: "Previous paycheck",
+		});
+		while (await previousButton.isEnabled()) {
+			await previousButton.click();
+		}
 		const firstPaycheck = paycheckRegions.first();
 		await expect(firstPaycheck.getByTestId(/paycheck-left-/)).toHaveText(
 			"Unavailable",
 		);
 		await expect(firstPaycheck.getByTestId(/paycheck-graph-/)).toHaveCount(0);
-		await expect(
-			paycheckRegions.nth(1).getByTestId(/paycheck-graph-/),
-		).toHaveCount(1);
+		// stepping to the next paycheck graphs it while the unknown one
+		// stays behind
+		await card.getByRole("button", { name: "Next paycheck" }).click();
+		await expect(firstPaycheck.getByTestId(/paycheck-graph-/)).toHaveCount(1);
 		await card
 			.getByRole("button", {
 				name: /^(?:Transactions this period|\d+ transactions? this period)$/,

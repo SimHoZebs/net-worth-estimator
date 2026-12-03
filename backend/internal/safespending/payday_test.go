@@ -153,10 +153,8 @@ func TestCardPaymentReducesCashAndPayoffOnce(t *testing.T) {
 	model.Transactions = []types.Transaction{settlement}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, summary.Cash.Available, 700)
-	assertMoney(t, summary.PaidThisPeriod, 0)
 	// The card repayment nets the statements instead of entering the bills;
 	// the rent between the cut and the first paycheck stays in the window.
-	assertMoney(t, summary.StillToPayThisPeriod, 250)
 	if len(summary.Bills) != 1 || summary.Bills[0].Date != "2026-11-20" {
 		t.Fatalf("card repayment entered the bill detail: %+v", summary.Bills)
 	}
@@ -799,9 +797,6 @@ func TestNoIncomeKeepsCashButNoLedger(t *testing.T) {
 	if len(summary.Bills) != 0 {
 		t.Fatalf("bills without a payment window %+v", summary.Bills)
 	}
-	if summary.PaidThisPeriod != nil || summary.StillToPayThisPeriod != nil {
-		t.Fatalf("payment progress without a period %+v", summary)
-	}
 	if !slices.Contains(summary.Reasons, ReasonPaydayUnavailable) {
 		t.Fatalf("missing reason %+v", summary.Reasons)
 	}
@@ -886,7 +881,6 @@ func TestRealPendingClaimCountsOnceLikePosted(t *testing.T) {
 			if len(summary.Bills) != 1 || summary.Bills[0].Status != "pending" {
 				t.Fatalf("pending claim lost its evidence %+v", summary.Bills)
 			}
-			assertMoney(t, summary.PaidThisPeriod, 0)
 			// A pending authorization counts like a posted one, once. Before
 			// the checkpoint it is already covered; after it, it replays onto
 			// cash. No gap inspection or exactness gate applies.
@@ -918,8 +912,6 @@ func TestPendingBillCashCoverageWithoutGapInference(t *testing.T) {
 		if s.Cash.Available == nil {
 			t.Fatalf("pending movement treated as unknown cash: %+v", s)
 		}
-		assertMoney(t, s.PaidThisPeriod, 0)
-		assertMoney(t, s.StillToPayThisPeriod, 250)
 	}
 }
 

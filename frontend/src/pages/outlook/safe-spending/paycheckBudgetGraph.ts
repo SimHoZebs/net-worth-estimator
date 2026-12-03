@@ -13,10 +13,17 @@ export interface PaycheckBudgetSegment {
 }
 
 export interface PaycheckBudgetGraph {
-	/** The paycheck: the full width of the bar. */
+	/** The paycheck: the full width of the bar. For an overdrawn paycheck
+	 * this is the obligations total, with the paycheck amount as boundary. */
 	headline: number;
 	segments: PaycheckBudgetSegment[];
+	/** Present only for an overdrawn paycheck: a marker at the paycheck
+	 * amount inside the obligations bar. */
+	boundary?: { amount: number; label: string };
 }
+
+/** The legend label for the paycheck-amount boundary marker. */
+export const PAYCHECK_BOUNDARY_LABEL = "Paycheck";
 
 /** Purchase draws share a tone distinct from statements, Bills, Savings
  * goal and Left. */
@@ -45,14 +52,18 @@ const toCents = (value: number | null | undefined): number | null =>
 		: null;
 
 /**
- * amount = statements + bills + savings goal + purchases + left. A graph is
- * only honest when every part is known, nonnegative and additive, so anything
- * else falls back to the signed amount rows.
+ * amount = statements + bills paid + bills scheduled + savings goal +
+ * purchases + left. A graph is only honest when every part is known,
+ * nonnegative (except a negative left) and additive, so anything else falls
+ * back to the signed amount rows. An overdrawn paycheck still draws: its
+ * total width is the obligations without the left segment, with the paycheck
+ * amount as a boundary marker.
  */
 export function buildPaycheckBudgetGraph({
 	amount,
 	statements,
-	billsTotal,
+	billsPaid,
+	billsScheduled,
 	savingsGoal,
 	left,
 	purchasesTotal = 0,
@@ -60,7 +71,8 @@ export function buildPaycheckBudgetGraph({
 }: {
 	amount: number | null | undefined;
 	statements: { label: string; amount: number | null | undefined }[];
-	billsTotal: number | null | undefined;
+	billsPaid: number | null | undefined;
+	billsScheduled: number | null | undefined;
 	savingsGoal: number | null | undefined;
 	left: number | null | undefined;
 	/** Planned-purchase draws total; must equal the sum of `purchases`. */
@@ -69,7 +81,8 @@ export function buildPaycheckBudgetGraph({
 	purchases?: PurchaseSegmentInput[];
 }): PaycheckBudgetGraph | null {
 	const total = toCents(amount);
-	const bills = toCents(billsTotal);
+	const paid = toCents(billsPaid);
+	const scheduled = toCents(billsScheduled);
 	const goal = toCents(savingsGoal);
 	const remainder = toCents(left);
 	const purchaseTotal = toCents(purchasesTotal ?? 0);
@@ -77,7 +90,8 @@ export function buildPaycheckBudgetGraph({
 	const purchaseParts = purchases.map((purchase) => toCents(purchase.amount));
 	if (
 		total == null ||
-		bills == null ||
+		paid == null ||
+		scheduled == null ||
 		goal == null ||
 		remainder == null ||
 		purchaseTotal == null ||
@@ -88,11 +102,14 @@ export function buildPaycheckBudgetGraph({
 	}
 	const cents = parts as number[];
 	const purchaseCents = purchaseParts as number[];
+	// Every part except a negative left must be nonnegative: a negative
+	// left means the obligations exceed the paycheck, which draws with a
+	// boundary instead of falling back.
 	if (
 		total <= 0 ||
-		bills < 0 ||
+		paid < 0 ||
+		scheduled < 0 ||
 		goal < 0 ||
-		remainder < 0 ||
 		purchaseTotal < 0 ||
 		cents.some((part) => part < 0) ||
 		purchaseCents.some((part) => part < 0)
@@ -104,7 +121,8 @@ export function buildPaycheckBudgetGraph({
 	if (
 		total !==
 		cents.reduce((sum, part) => sum + part, 0) +
-			bills +
+			paid +
+			scheduled +
 			goal +
 			purchaseTotal +
 			remainder
@@ -122,10 +140,18 @@ export function buildPaycheckBudgetGraph({
 			});
 		}
 	}
-	if (bills > 0) {
+	if (paid > 0) {
 		segments.push({
-			label: labels.bills,
-			amount: bills / 100,
+			label: labels.billsPaid,
+			amount: paid / 100,
+			tone: "tan",
+			pattern: "solid",
+		});
+	}
+	if (scheduled > 0) {
+		segments.push({
+			label: labels.billsScheduled,
+			amount: scheduled / 100,
 			tone: "tan",
 			pattern: "stripes",
 		});
@@ -157,8 +183,23 @@ export function buildPaycheckBudgetGraph({
 		});
 	}
 	if (segments.length === 0) return null;
+	if (remainder >= 0) {
+		return {
+			headline: total / 100,
+			segments,
+		};
+	}
+	// Overdrawn: the bar spans the obligations with no Left segment, and
+	// the paycheck amount marks where the money ran out.
+	const obligations =
+		cents.reduce((sum, part) => sum + part, 0) +
+		paid +
+		scheduled +
+		goal +
+		purchaseTotal;
 	return {
-		headline: total / 100,
+		headline: obligations / 100,
 		segments,
+		boundary: { amount: total / 100, label: PAYCHECK_BOUNDARY_LABEL },
 	};
 }

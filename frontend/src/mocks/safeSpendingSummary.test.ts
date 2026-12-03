@@ -12,7 +12,8 @@ describe("safe spending summary fixture", () => {
 		expect(summary.cash.spare).toBe(300.92);
 		expect(summary.cash.available).toBe(392);
 		expect(summary.cash.dueBeforeNextPaycheck).toBe(91.08);
-		expect(summary.paidThisPeriod).toBe(0);
-		expect(summary.stillToPayThisPeriod).toBe(91.08);
+		expect(summary.paychecks?.[0]?.billsPaid).toBe(0);
+		expect(summary.paychecks?.[0]?.billsScheduled).toBe(3963.57);
+		expect(summary.paychecks?.[0]?.billsTotal).toBe(3963.57);
 	});
 });

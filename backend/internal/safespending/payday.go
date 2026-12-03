@@ -74,9 +74,9 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		purchaseEvents := applyPurchases(st, statements, base, horizon)
 		computeCashCheck(st, statements, forecasts, purchaseEvents)
 		computeTimeline(st, forecasts, statements, horizon, purchaseEvents)
-		// Later bills are timeline inputs, not the first period's ledger.
+		// Later bills stay timeline inputs; only the received period's bills
+		// are served.
 		st.s.Bills = st.s.Bills[:sortedBillsThrough(st.s.Bills, st.periodEnd)]
-		computePaymentProgress(st)
 	} else {
 		// No ledger paychecks: no placement, but every queued purchase is
 		// reported. Planned purchases remain model data; nothing is invented.

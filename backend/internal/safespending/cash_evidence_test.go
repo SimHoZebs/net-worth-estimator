@@ -25,7 +25,6 @@ func TestExactObservationCut(t *testing.T) {
 	// 1608.05 + 200 observed, minus 13 after the checkpoint, plus 50 external
 	// income; the transfer moves 100 between selected accounts.
 	assertMoney(t, s.Cash.Available, 1845.05)
-	assertMoney(t, s.StillToPayThisPeriod, 0)
 }
 
 func TestCashAtStartNeverUsesFutureBaseline(t *testing.T) {
@@ -61,7 +60,6 @@ func TestMissingAvailableBalanceFallsBackToPostedBalance(t *testing.T) {
 		t.Fatalf("posted fallback wrongly flagged %+v", s)
 	}
 	assertMoney(t, s.Cash.Available, 1608.05)
-	assertMoney(t, s.StillToPayThisPeriod, 0)
 	m.Schedules = []types.Schedule{bill("utility", "2026-11-15", 15)}
 	settlement := payment("after", 13, "2026-11-15T10:00:00Z")
 	settlement.Claim = &types.TransactionClaim{ScheduleID: "utility", OccurrenceDate: "2026-11-15"}
@@ -69,8 +67,6 @@ func TestMissingAvailableBalanceFallsBackToPostedBalance(t *testing.T) {
 	s = BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
 	// 1608.05 posted snapshot minus the 13 settlement after it.
 	assertMoney(t, s.Cash.Available, 1595.05)
-	assertMoney(t, s.StillToPayThisPeriod, 0)
-	assertMoney(t, s.PaidThisPeriod, 13)
 	if len(s.Bills) != 1 || s.Bills[0].Status != "paid" {
 		t.Fatalf("settlement %+v", s)
 	}
@@ -105,7 +101,6 @@ func TestPendingAfterBaselineCountsOnceLikeSettledHold(t *testing.T) {
 		}
 		// 1244.43 available minus the 100 movement after the checkpoint.
 		assertMoney(t, s.Cash.Available, 1144.43)
-		assertMoney(t, s.StillToPayThisPeriod, 0)
 	}
 }
 
@@ -219,7 +214,6 @@ func TestExplicitFactualCutExcludesPreauthoredFutureTodayObservationsAndMovement
 	// 200 observed at 09:00 plus 20 confirmed income at 10:00; the 500 at
 	// 13:00 and the movement at 14:00 are after this cut.
 	assertMoney(t, s.Cash.Available, 220)
-	assertMoney(t, s.StillToPayThisPeriod, 0)
 }
 
 func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *testing.T) {
@@ -244,7 +238,7 @@ func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *test
 			m.Transactions = []types.Transaction{unknown, laterKnown}
 			s := BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
 			assertMoney(t, s.Cash.Available, 1244.43)
-			if statusOf(s) != "uncertain" || s.StillToPayThisPeriod != nil || !slices.Contains(s.Reasons, ReasonObligationAmountUnavailable) || len(s.Bills) != 2 {
+			if statusOf(s) != "uncertain" || !slices.Contains(s.Reasons, ReasonObligationAmountUnavailable) || len(s.Bills) != 2 {
 				t.Fatalf("stale provider evidence presented as known %+v", s)
 			}
 			for _, row := range s.Bills {
@@ -258,7 +252,6 @@ func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *test
 			// An unrelated conditional bill still has precise checking evidence.
 			s = BuildAtCut(m, withPayday(m, &types.SafeSpendingSettings{BillScheduleIDs: []string{"independent"}}), mustDayClose(t, "2026-11-15"))
 			assertMoney(t, s.Cash.Available, 1244.43)
-			assertMoney(t, s.StillToPayThisPeriod, 30)
 			if statusOf(s) != "available" {
 				t.Fatalf("unrelated bill globally poisoned %+v", s)
 			}
@@ -267,7 +260,6 @@ func TestUnknownPostedMovementInvalidatesOnlyAffectedBalanceDependencies(t *test
 			m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "debt", Balance: -2500, ObservedAt: stamp("2026-11-15T11:00:00Z")})
 			s = BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
 			assertMoney(t, s.Cash.Available, 1244.43)
-			assertMoney(t, s.StillToPayThisPeriod, 80)
 			if statusOf(s) != "available" {
 				t.Fatalf("later observation did not restore dependency %+v", s)
 			}
@@ -299,7 +291,7 @@ func TestUnknownNewerClaimInvalidatesLatestAmountEvenWhenBalanceObservationCover
 			}
 			s := BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
 			assertMoney(t, s.Cash.Available, 1244.43)
-			if statusOf(s) != "uncertain" || s.StillToPayThisPeriod != nil || len(s.Bills) != 1 || s.Bills[0].Amount != nil || !slices.Contains(s.Reasons, ReasonObligationAmountUnavailable) {
+			if statusOf(s) != "uncertain" || len(s.Bills) != 1 || s.Bills[0].Amount != nil || !slices.Contains(s.Reasons, ReasonObligationAmountUnavailable) {
 				t.Fatalf("stale October amount survived unknown November claim %+v", s)
 			}
 			// A later independently known claim restores latest amount evidence;
@@ -310,7 +302,6 @@ func TestUnknownNewerClaimInvalidatesLatestAmountEvenWhenBalanceObservationCover
 			m.Transactions = append(m.Transactions, known)
 			s = BuildAtCut(m, withPayday(m, nil), mustDayClose(t, "2026-11-15"))
 			assertMoney(t, s.Cash.Available, 1244.43)
-			assertMoney(t, s.StillToPayThisPeriod, 150)
 			if statusOf(s) != "available" {
 				t.Fatalf("known later claim failed to restore latest amount %+v", s)
 			}
@@ -327,7 +318,6 @@ func TestCashCheckpointFollowsEffectiveDisplayBasis(t *testing.T) {
 			t.Fatalf("posted preference status %q reasons %v", statusOf(s), s.Reasons)
 		}
 		assertMoney(t, s.Cash.Available, 1608.05)
-		assertMoney(t, s.StillToPayThisPeriod, 0)
 
 		// Explicit posted uses the applied posted figure, so a confirmed
 		// movement after the checkpoint moves cash without changing the
@@ -406,7 +396,6 @@ func TestPostedBasisPricedHoldStaysNumericAndCountsOnce(t *testing.T) {
 			// The bill is still unsettled, so the full amount is unpaid; the
 			// covered hold leaves 60 uncovered in the dated cash timeline,
 			// so the guard falls from 1568.05 to 1508.05.
-			assertMoney(t, s.StillToPayThisPeriod, 100)
 			assertMoney(t, s.ForecastCashRoom, 1508.05)
 			if len(s.Bills) != 1 || s.Bills[0].Status != "pending" {
 				t.Fatalf("hold bill %+v", s.Bills)

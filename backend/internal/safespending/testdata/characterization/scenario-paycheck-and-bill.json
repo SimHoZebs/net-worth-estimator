@@ -22,11 +22,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2026-12-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -37,11 +40,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -52,11 +58,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-02-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -67,11 +76,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-03-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -82,11 +94,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -97,11 +112,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -112,11 +130,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -127,11 +148,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -142,11 +166,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -157,11 +184,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -172,11 +202,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -187,17 +220,18 @@
             "received": false,
             "statements": [],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 7449.65,
+            "cashLow": null,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
         "nextPaycheck": "2026-11-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -246,11 +280,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2026-12-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 300.92,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -261,11 +298,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 7659.49,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -276,11 +316,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-02-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 15018.06,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -291,11 +334,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-03-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 22376.63,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -306,11 +352,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 29735.2,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -321,11 +370,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 37093.77,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -336,11 +388,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 44452.34,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -351,11 +406,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 51810.91,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -366,11 +424,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 59169.48,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -381,11 +442,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 66528.05,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -396,11 +460,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 73886.62,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -411,17 +478,18 @@
             "received": false,
             "statements": [],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 7449.65,
+            "cashLow": 81245.19,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
         "nextPaycheck": "2026-11-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
         "effectiveCashAccountIds": [
           "main"
@@ -468,11 +536,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2026-12-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 300.92,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -483,11 +554,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 7659.49,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -498,11 +572,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-02-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 15018.06,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -513,11 +590,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-03-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 22376.63,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -528,11 +608,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 29735.2,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -543,11 +626,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 37093.77,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -558,11 +644,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 44452.34,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -573,11 +662,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 51810.91,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -588,11 +680,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 59169.48,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -603,11 +698,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 66528.05,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -618,11 +716,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 73886.62,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -633,17 +734,18 @@
             "received": false,
             "statements": [],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 7449.65,
+            "cashLow": 81245.19,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
         "nextPaycheck": "2026-11-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
         "effectiveCashAccountIds": [
           "main"
@@ -690,11 +792,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2026-12-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 300.92,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -705,11 +810,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 7659.49,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -720,11 +828,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-02-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 15018.06,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -735,11 +846,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-03-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 22376.63,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -750,11 +864,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 29735.2,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -765,11 +882,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 37093.77,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -780,11 +900,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 44452.34,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -795,11 +918,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 51810.91,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -810,11 +936,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 59169.48,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -825,11 +954,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 66528.05,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -840,11 +972,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 73886.62,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -855,17 +990,18 @@
             "received": false,
             "statements": [],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 7449.65,
+            "cashLow": 81245.19,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-10-30",
         "nextPaycheck": "2026-11-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
         "effectiveCashAccountIds": [
           "main"
@@ -912,11 +1048,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 392,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -927,11 +1066,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-02-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 15109.14,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -942,11 +1084,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-03-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 22467.71,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -957,11 +1102,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 29826.28,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -972,11 +1120,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 37184.85,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -987,11 +1138,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 44543.42,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1002,11 +1156,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 51901.99,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1017,11 +1174,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 59260.56,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1032,11 +1192,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 66619.13,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1047,11 +1210,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 73977.7,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1062,11 +1228,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-11-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 81336.27,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1077,17 +1246,18 @@
             "received": false,
             "statements": [],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 7449.65,
+            "cashLow": 88694.84,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
         "nextPaycheck": "2026-12-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 392,
         "effectiveCashAccountIds": [
           "main"
@@ -1134,11 +1304,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 300.92,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1149,11 +1322,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-02-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 7659.49,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1164,11 +1340,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-03-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 15018.06,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1179,11 +1358,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 22376.63,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1194,11 +1376,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 29735.2,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1209,11 +1394,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 37093.77,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1224,11 +1412,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 44452.34,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1239,11 +1430,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 51810.91,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1254,11 +1448,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 59169.48,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1269,11 +1466,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 66528.05,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1284,11 +1484,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-11-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 73886.62,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1299,17 +1502,18 @@
             "received": false,
             "statements": [],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 7449.65,
+            "cashLow": 81245.19,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
         "nextPaycheck": "2026-12-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
         "effectiveCashAccountIds": [
           "main"
@@ -1356,11 +1560,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-03-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 300.92,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1371,11 +1578,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 7659.49,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1386,11 +1596,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 15018.06,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1401,11 +1614,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 22376.63,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1416,11 +1632,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 29735.2,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1431,11 +1650,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 37093.77,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1446,11 +1668,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 44452.34,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1461,11 +1686,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 51810.91,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1476,11 +1704,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-11-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 59169.48,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1491,11 +1722,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-12-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 66528.05,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1506,11 +1740,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 73886.62,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1521,17 +1758,18 @@
             "received": false,
             "statements": [],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 7449.65,
+            "cashLow": 81245.19,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-01-30",
         "nextPaycheck": "2027-02-28",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 300.92,
         "effectiveCashAccountIds": [
           "main"
@@ -1578,11 +1816,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 392,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1593,11 +1834,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 15109.14,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1608,11 +1852,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 22467.71,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1623,11 +1870,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 29826.28,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1638,11 +1888,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 37184.85,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1653,11 +1906,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 44543.42,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1668,11 +1924,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 51901.99,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1683,11 +1942,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-11-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 59260.56,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1698,11 +1960,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2027-12-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 66619.13,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1713,11 +1978,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 73977.7,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1728,19 +1996,20 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-02-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 81336.27,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-02-28",
         "nextPaycheck": "2027-03-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 392,
         "effectiveCashAccountIds": [
           "main"
@@ -1787,11 +2056,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-04-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 392,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1802,11 +2074,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-05-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 15109.14,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1817,11 +2092,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-06-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 22467.71,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1832,11 +2110,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-07-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 29826.28,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1847,11 +2128,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-08-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 37184.85,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1862,11 +2146,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-09-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 44543.42,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1877,11 +2164,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-10-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 51901.99,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1892,11 +2182,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-11-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 59260.56,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1907,11 +2200,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2028-12-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 66619.13,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1922,11 +2218,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2029-01-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 73977.7,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1937,11 +2236,14 @@
             "received": false,
             "statements": [],
             "billsTotal": 91.08,
+            "billsPaid": 0,
+            "billsScheduled": 91.08,
             "billIds": [
               "schedule:rent:2029-02-21"
             ],
             "savingsGoal": 0,
             "left": 7358.57,
+            "cashLow": 81336.27,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1952,17 +2254,18 @@
             "received": false,
             "statements": [],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 7449.65,
+            "cashLow": 88694.84,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2028-02-29",
         "nextPaycheck": "2028-03-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 91.08,
         "forecastCashRoom": 392,
         "effectiveCashAccountIds": [
           "main"

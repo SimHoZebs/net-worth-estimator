@@ -17,8 +17,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -61,8 +59,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -104,8 +100,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -156,8 +150,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -208,8 +200,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -260,8 +250,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -312,8 +300,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -382,8 +368,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"
@@ -461,8 +445,6 @@
         "paychecks": [],
         "periodStart": "",
         "nextPaycheck": null,
-        "paidThisPeriod": null,
-        "stillToPayThisPeriod": null,
         "forecastCashRoom": null,
         "effectiveCashAccountIds": [
           "main"

@@ -151,8 +151,25 @@ calculation authority; the quoted labels are the exact interface strings.
   input is unknown. Only paychecks with a live
   statement feeding them are published; a received paycheck that no live
   statement feeds is omitted. Displayed as "Left for card spending".
-  **Over by** is a negative left, the amount the statements already
-  overspend the paycheck. Displayed as "Over by".
+- **From income** is the paycheck minus the card statements it pays, the
+  direct bills in its period and the planned purchases, which is left plus
+  the savings goal back. It shows whether the paycheck alone covered its
+  statements and bills. It is signed and null when left is unknown.
+  Displayed as "From income".
+- **After savings goal** is the served `left`: From income minus the
+  per-paycheck savings goal. It is signed and null when any input is
+  unknown. Displayed as "After savings goal".
+- **With cash** is the lowest projected cash balance within that paycheck's
+  period (`cashLow`), on the same dated timeline that reports the overall
+  guard. The first published paycheck's window starts at the cash cut using
+  the cash available now, so a dip between the cut and an upcoming first
+  paycheck counts in that paycheck's With cash; every later paycheck's window
+  starts on its paycheck date from the carried balance. Savings goals never
+  enter it, and set-asides never enter it; only the placed-purchase debits
+  count. It is signed and null when cash is unknown or any event in the
+  window is unpriced. Displayed as "With cash".
+  A negative value keeps the danger tone with a minus sign; zero and
+  positive values keep the normal tone; an unknown value reads "Unavailable".
 - **Spare cash** is cash now, plus a ledger paycheck dated exactly today that
   is not already in cash, minus the direct bills and card payoffs dated
   before the next paycheck (`cash.spare`). Placed purchases count in the
@@ -169,21 +186,20 @@ calculation authority; the quoted labels are the exact interface strings.
   open statement start. Displayed as "Spending on open statements".
 - **Cash payments this period** is the drawer cash rows from `periodStart`.
   Displayed as "Cash payments this period".
-- An open statement carries the suffix **so far**, marking its amount as
-  recorded spending to date rather than a billed total.
 - A **cash account** is a selected non-debt account whose balance evidence
   counts as spendable cash. Displayed as "Cash accounts".
-- A **bill** is a scheduled payment the card tracks. Displayed as "Bills".
+- A **bill** is a scheduled payment the card tracks, shown per paycheck as
+  **Bills paid** and **Bills scheduled**.
+- **Bills paid** are the in-period direct bills already paid or held, with
+  status paid or pending (`billsPaid` on each paycheck). **Bills scheduled**
+  are the unpaid remainder (`billsScheduled`). When known they sum to the
+  period's bills in cents. Displayed as "Bills paid" and "Bills scheduled".
 - **Short by** is the dated cash guard (`forecastCashRoom`): the lowest
   projected cash before a scheduled payment. Displayed as "Short by" on a
   negative Spare cash headline and, when spare cash is unknown, as "Short by
   $X before a scheduled payment". When spare cash is known and the timeline
   low is lower and negative, it is displayed as "Drops to −$X before a later
   payment".
-- **Paid** is non-card cash bills already paid in the received paycheck period,
-  ending the day before the next paycheck (`paidThisPeriod`). Displayed as
-  "Paid". **Still to pay** is the remainder (`stillToPayThisPeriod`).
-  Displayed as "Still to pay".
 - A **card payoff day** is the configured day of month whose close the card
   payoff covers. Displayed as "card payoff day".
 

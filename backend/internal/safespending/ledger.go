@@ -14,7 +14,7 @@ import (
 // paychecks but still feed the cash check. Only paychecks with a live
 // statement feeding them, and every upcoming paycheck, are published: a
 // received paycheck that no live statement feeds is omitted, while its period
-// still drives the bills, the cash check and the payment progress.
+// still drives the bills, the cash check and the dated timeline.
 func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string) {
 	s := st.s
 	s.Paychecks = []types.SafeSpendingPaycheck{}
@@ -109,17 +109,21 @@ func assignStatements(st *cutState, statements []statementSlice) {
 
 // assignBills totals the direct bills dated inside each paycheck period. A
 // period without bills totals zero; a period with any unpriced bill stays
-// unknown. Bills dated before the ledger stay display-only: only in-period
-// occurrences fund a period.
+// unknown, nulling the total and both splits. A bill with status paid or
+// pending counts as paid, because its money has already left cash or is
+// held; any other known bill counts as scheduled.
 func assignBills(st *cutState) {
 	s := st.s
 	if len(s.Paychecks) == 0 {
 		return
 	}
 	ledgerStart := s.Paychecks[0].Date
-	totals := make([]float64, len(s.Paychecks))
+	paid := make([]float64, len(s.Paychecks))
+	scheduled := make([]float64, len(s.Paychecks))
 	unknown := make([]bool, len(s.Paychecks))
 	for _, bill := range s.Bills {
+		// Bills dated before the ledger stay display-only: only in-period
+		// occurrences fund a period.
 		if bill.Date < ledgerStart {
 			continue
 		}
@@ -138,14 +142,22 @@ func assignBills(st *cutState) {
 			unknown[owner] = true
 			continue
 		}
-		totals[owner] += *bill.Amount
+		if bill.Status == "paid" || bill.Status == "pending" {
+			paid[owner] += *bill.Amount
+		} else {
+			scheduled[owner] += *bill.Amount
+		}
 	}
 	for i := range s.Paychecks {
 		if unknown[i] {
 			s.Paychecks[i].BillsTotal = nil
+			s.Paychecks[i].BillsPaid = nil
+			s.Paychecks[i].BillsScheduled = nil
 			continue
 		}
-		s.Paychecks[i].BillsTotal = money(totals[i])
+		s.Paychecks[i].BillsPaid = money(paid[i])
+		s.Paychecks[i].BillsScheduled = money(scheduled[i])
+		s.Paychecks[i].BillsTotal = money(paid[i] + scheduled[i])
 	}
 }
 

@@ -155,6 +155,9 @@ func TestSituationUnpricedNextPeriodBillLeavesLeftAndGuardUnknown(t *testing.T) 
 	if december.Left != nil {
 		t.Fatal("unpriced bill should still prevent an exact period total")
 	}
+	if december.BillsTotal != nil || december.BillsPaid != nil || december.BillsScheduled != nil {
+		t.Fatal("unpriced bill should null the total and both splits")
+	}
 }
 
 // A statement closing on the payoff day belongs to the following payoff: the
@@ -207,7 +210,6 @@ func TestPaidAndUnpaidKeepOccurrenceAndActualDates(t *testing.T) {
 	// bills window starts at the cut: the in-window rent stays inside while
 	// the pre-cut arrears with no claim stays outside.
 	before := BuildAtCut(model, settings, stamp(paydayCut))
-	assertMoney(t, before.StillToPayThisPeriod, 250)
 	if len(before.Bills) != 1 || before.Bills[0].Date != "2026-11-20" {
 		t.Fatalf("overdue ledger %+v", before.Bills)
 	}
@@ -221,8 +223,6 @@ func TestPaidAndUnpaidKeepOccurrenceAndActualDates(t *testing.T) {
 	hold.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 	model.Transactions = []types.Transaction{actual, hold}
 	after := BuildAtCut(model, settings, mustDayClose(t, "2026-12-05"))
-	assertMoney(t, after.PaidThisPeriod, 80)
-	assertMoney(t, after.StillToPayThisPeriod, 250)
 	if len(after.Bills) != 2 || after.Bills[0].Date != lateBill.StartDate ||
 		after.Bills[0].ActualDate == nil || *after.Bills[0].ActualDate != "2026-12-05" ||
 		after.Bills[1].Status != "pending" || after.Bills[1].ActualDate != nil {

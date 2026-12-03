@@ -84,9 +84,12 @@ function paycheckLiteral(paycheck) {
 ${indent(statements, 2)}
 \t],
 \tbillsTotal: ${literal(paycheck.billsTotal)},
+\tbillsPaid: ${literal(paycheck.billsPaid)},
+\tbillsScheduled: ${literal(paycheck.billsScheduled)},
 \tbillIds: ${JSON.stringify(paycheck.billIds ?? [])},
 \tsavingsGoal: ${literal(paycheck.savingsGoal)},
 \tleft: ${literal(paycheck.left)},
+\tcashLow: ${literal(paycheck.cashLow)},
 \tpurchases: [${(paycheck.purchases ?? []).map(purchaseDrawLiteral).join(",")}],
 \tpurchasesTotal: ${literal(paycheck.purchasesTotal ?? 0)},
 }`;
@@ -126,8 +129,6 @@ export function summaryFixture(
 		],
 		periodStart: ${literal(summary.periodStart)},
 		nextPaycheck: ${literal(summary.nextPaycheck)},
-		paidThisPeriod: ${literal(summary.paidThisPeriod)},
-		stillToPayThisPeriod: ${literal(summary.stillToPayThisPeriod)},
 		forecastCashRoom: ${literal(summary.forecastCashRoom)},
 		effectiveCashAccountIds: ${JSON.stringify(summary.effectiveCashAccountIds ?? [])},
 		effectiveCardAccountIds: ${JSON.stringify(summary.effectiveCardAccountIds ?? [])},

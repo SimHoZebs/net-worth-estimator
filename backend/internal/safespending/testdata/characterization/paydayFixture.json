@@ -41,9 +41,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 0,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -73,9 +76,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -105,9 +111,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 800,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -137,9 +146,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1200,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -169,9 +181,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1600,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -201,9 +216,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2000,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -233,9 +251,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -265,9 +286,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2800,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -297,9 +321,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3200,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -329,9 +356,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3600,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -361,9 +391,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4000,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -393,17 +426,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4400,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-15",
         "nextPaycheck": "2026-11-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 250,
         "forecastCashRoom": 0,
         "effectiveCashAccountIds": [
           "checking"
@@ -509,9 +543,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 0,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -541,9 +578,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -573,9 +613,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 800,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -605,9 +648,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1200,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -637,9 +683,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1600,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -669,9 +718,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2000,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -701,9 +753,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -733,9 +788,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2800,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -765,9 +823,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3200,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -797,9 +858,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3600,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -829,9 +893,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4000,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -861,17 +928,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4400,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-18",
         "nextPaycheck": "2026-11-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 250,
         "forecastCashRoom": 0,
         "effectiveCashAccountIds": [
           "checking"
@@ -977,9 +1045,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
+            "cashLow": 400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1009,9 +1080,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1041,9 +1115,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 800,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1073,9 +1150,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1200,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1105,9 +1185,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1600,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1137,9 +1220,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2000,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1169,9 +1255,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1201,9 +1290,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2800,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1233,9 +1325,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3200,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1265,9 +1360,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3600,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1297,9 +1395,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4000,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1329,17 +1430,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4400,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-19",
         "nextPaycheck": "2026-11-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 250,
         "forecastCashRoom": 400,
         "effectiveCashAccountIds": [
           "checking"
@@ -1463,9 +1565,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
+            "cashLow": 400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1495,9 +1600,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1527,9 +1635,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 800,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1559,9 +1670,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1200,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1591,9 +1705,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1600,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1623,9 +1740,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2000,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1655,9 +1775,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2400,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1687,9 +1810,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2800,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1719,9 +1845,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3200,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1751,9 +1880,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3600,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1783,9 +1915,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4000,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1815,17 +1950,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4400,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-20",
         "nextPaycheck": "2026-11-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 250,
         "forecastCashRoom": 400,
         "effectiveCashAccountIds": [
           "checking"
@@ -1949,9 +2085,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1981,9 +2120,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2013,9 +2155,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2045,9 +2190,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2077,9 +2225,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2109,9 +2260,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2141,9 +2295,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2173,9 +2330,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2205,9 +2365,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2237,9 +2400,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2269,9 +2435,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2301,9 +2470,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2333,17 +2505,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 5050,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
         "nextPaycheck": "2026-12-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 0,
         "forecastCashRoom": 650,
         "effectiveCashAccountIds": [
           "checking"
@@ -2455,9 +2628,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
+            "cashLow": 250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2487,9 +2663,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2519,9 +2698,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2551,9 +2733,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2583,9 +2768,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2615,9 +2803,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2647,9 +2838,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2679,9 +2873,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2711,9 +2908,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2743,9 +2943,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2775,9 +2978,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2807,9 +3013,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2839,17 +3048,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4650,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2026-11-30",
         "nextPaycheck": "2026-12-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 0,
         "forecastCashRoom": 250,
         "effectiveCashAccountIds": [
           "checking"
@@ -2961,9 +3171,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
+            "cashLow": 250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2993,9 +3206,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3025,9 +3241,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3057,9 +3276,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3089,9 +3311,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3121,9 +3346,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3153,9 +3381,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3185,9 +3416,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3217,9 +3451,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3249,9 +3486,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3281,9 +3521,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3313,9 +3556,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3345,17 +3591,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4650,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-01-30",
         "nextPaycheck": "2027-02-28",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 0,
         "forecastCashRoom": 250,
         "effectiveCashAccountIds": [
           "checking"
@@ -3503,9 +3750,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3535,9 +3785,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3567,9 +3820,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3599,9 +3855,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3631,9 +3890,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3663,9 +3925,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3695,9 +3960,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3727,9 +3995,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3759,9 +4030,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3791,9 +4065,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3823,9 +4100,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3855,17 +4135,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4650,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-02-28",
         "nextPaycheck": "2027-03-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 0,
         "forecastCashRoom": 650,
         "effectiveCashAccountIds": [
           "checking"
@@ -4031,9 +4312,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4063,9 +4347,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4095,9 +4382,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4127,9 +4417,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4159,9 +4452,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 1850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4191,9 +4487,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4223,9 +4522,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 2650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4255,9 +4557,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4287,9 +4592,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3450,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4319,9 +4627,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 3850,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4351,9 +4662,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4250,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4383,9 +4697,12 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 4650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4415,17 +4732,18 @@
               }
             ],
             "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
             "billIds": [],
             "savingsGoal": 0,
             "left": 400,
+            "cashLow": 5050,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2028-02-29",
         "nextPaycheck": "2028-03-30",
-        "paidThisPeriod": 0,
-        "stillToPayThisPeriod": 0,
         "forecastCashRoom": 650,
         "effectiveCashAccountIds": [
           "checking"

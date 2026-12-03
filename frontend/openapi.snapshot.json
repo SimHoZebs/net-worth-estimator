@@ -5311,7 +5311,22 @@
 						},
 						"type": ["array", "null"]
 					},
+					"billsPaid": {
+						"description": "In-period direct bills already paid or held",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"billsScheduled": {
+						"description": "In-period direct bills still unpaid",
+						"format": "double",
+						"type": ["number", "null"]
+					},
 					"billsTotal": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"cashLow": {
+						"description": "Lowest projected cash balance within this paycheck period",
 						"format": "double",
 						"type": ["number", "null"]
 					},
@@ -5358,9 +5373,12 @@
 					"received",
 					"statements",
 					"billsTotal",
+					"billsPaid",
+					"billsScheduled",
 					"billIds",
 					"savingsGoal",
 					"left",
+					"cashLow",
 					"purchases",
 					"purchasesTotal"
 				],
@@ -5529,11 +5547,6 @@
 						"description": "Date of the next paycheck after the cash cut, bounding the first ledger period",
 						"type": ["string", "null"]
 					},
-					"paidThisPeriod": {
-						"description": "Non-card cash bills already paid in the first ledger period",
-						"format": "double",
-						"type": ["number", "null"]
-					},
 					"paychecks": {
 						"items": {
 							"$ref": "#/components/schemas/SafeSpendingPaycheck"
@@ -5541,7 +5554,7 @@
 						"type": ["array", "null"]
 					},
 					"periodStart": {
-						"description": "Inclusive UTC start date of the window for bills, Paid, Still to pay and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming",
+						"description": "Inclusive UTC start date of the window for bills and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming",
 						"type": "string"
 					},
 					"plannedPurchases": {
@@ -5558,11 +5571,6 @@
 					},
 					"revision": {
 						"type": "string"
-					},
-					"stillToPayThisPeriod": {
-						"description": "Non-card cash bills still unpaid in the first ledger period; does not depend on statement estimate availability",
-						"format": "double",
-						"type": ["number", "null"]
 					}
 				},
 				"required": [
@@ -5574,8 +5582,6 @@
 					"bills",
 					"periodStart",
 					"nextPaycheck",
-					"paidThisPeriod",
-					"stillToPayThisPeriod",
 					"forecastCashRoom",
 					"effectiveCashAccountIds",
 					"effectiveCardAccountIds",

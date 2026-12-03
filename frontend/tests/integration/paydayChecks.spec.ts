@@ -31,9 +31,12 @@ const novemberPaycheck = {
 		},
 	],
 	billsTotal: 3963.57,
+	billsPaid: 0,
+	billsScheduled: 3963.57,
 	billIds: ["housing"],
 	savingsGoal: 500,
 	left: 95.52,
+	cashLow: 300.92,
 };
 
 const decemberPaycheck = {
@@ -60,16 +63,17 @@ const decemberPaycheck = {
 		},
 	],
 	billsTotal: 0,
+	billsPaid: 0,
+	billsScheduled: 0,
 	billIds: [],
 	savingsGoal: 500,
 	left: 6949.65,
+	cashLow: 896.44,
 };
 
 const ledger = {
 	periodStart: "2026-10-30",
 	nextPaycheck: "2026-11-30",
-	paidThisPeriod: 175,
-	stillToPayThisPeriod: 4054.65,
 	forecastCashRoom: -20,
 	effectiveCashAccountIds: ["checking"],
 	effectiveCardAccountIds: [],
@@ -142,7 +146,7 @@ function countSettingsPuts(page: Page) {
 	return () => count;
 }
 
-test("safe spending separates spare cash, paycheck left, and payment progress", async ({
+test("safe spending separates spare cash and paycheck left", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 });
@@ -164,7 +168,15 @@ test("safe spending separates spare cash, paycheck left, and payment progress", 
 		"$95.52",
 	);
 	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toBeVisible();
+	await card.getByRole("button", { name: "Next paycheck" }).click();
+	await expect(
+		card.getByRole("heading", { name: "Dec 30 paycheck", exact: true }),
+	).toBeVisible();
 	await expect(card.getByTestId("paycheck-graph-2026-12-30")).toBeVisible();
+	await card.getByRole("button", { name: "Previous paycheck" }).click();
+	await expect(
+		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
+	).toBeVisible();
 	await expect(
 		card.getByRole("img", {
 			name: /Nov 30 paycheck \$7,449\.65.*Left \$95\.52\./,
@@ -186,32 +198,10 @@ test("safe spending separates spare cash, paycheck left, and payment progress", 
 	expect(await card.getByText("Cycle budget").count()).toBe(0);
 	expect(await card.getByText("Next cycle spending").count()).toBe(0);
 	await expect(
-		card.getByRole("heading", { name: "Bills before the Nov 30 paycheck" }),
-	).toBeVisible();
-	await expect(
-		card.getByRole("img", {
-			name: "Payment progress: Paid $175.00. Still to pay $4,054.65.",
-		}),
-	).toBeVisible();
-	await expect(card.getByTestId("paid-this-period")).toHaveText(
-		"Paid · $175.00",
-	);
-	await expect(card.getByTestId("still-to-pay-this-period")).toHaveText(
-		"Still to pay · $4,054.65",
-	);
-	await expect(
 		card.getByText("Drops to −$20.00 before a later payment"),
 	).toBeVisible();
 	await expect(card.getByTestId("cash-on-hand")).toHaveCount(0);
 
-	const paymentDetails = card
-		.locator("summary")
-		.filter({ hasText: "Payment details" });
-	await expect(card.getByText("Synthetic rent")).toHaveCount(0);
-	await paymentDetails.focus();
-	await page.keyboard.press("Enter");
-	await expect(card.getByText("No bill details")).toBeVisible();
-	await expect(card.getByText("Synthetic rent")).toHaveCount(0);
 	expect(await card.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(
 		await card.evaluate((node) => node.clientWidth),
 	);
@@ -254,6 +244,8 @@ test("an unknown paycheck amount stays unknown without hiding payment details", 
 					amount: null,
 				})),
 				billsTotal: null,
+				billsPaid: null,
+				billsScheduled: null,
 				left: null,
 			},
 		],
@@ -271,12 +263,6 @@ test("an unknown paycheck amount stays unknown without hiding payment details", 
 	);
 	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toHaveCount(0);
 	await expect(card.getByTestId("spare-cash")).toHaveText("$300.92");
-	await expect(
-		card.getByRole("img", { name: /^Payment progress: / }),
-	).toBeVisible();
-	await expect(
-		card.getByRole("heading", { name: "Bills before the Nov 30 paycheck" }),
-	).toBeVisible();
 	await card
 		.getByRole("button", { name: "0 transactions this period" })
 		.click();
@@ -304,11 +290,11 @@ test("missing and negative amounts leave independently known evidence visible", 
 		paychecks: [
 			{
 				...novemberPaycheck,
-				amount: 7339.65,
+				amount: 7244.13,
 				left: -110,
+				cashLow: null,
 			},
 		],
-		stillToPayThisPeriod: null,
 		forecastCashRoom: -80,
 	});
 	await page.goto("/outlook");
@@ -316,17 +302,24 @@ test("missing and negative amounts leave independently known evidence visible", 
 	await expect(card.getByTestId("spare-cash")).toHaveText(
 		"Cash balance missing",
 	);
-	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
-		"Over by $110.00",
+	await expect(card.getByTestId("paycheck-from-income-2026-11-30")).toHaveText(
+		"$390.00",
 	);
-	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toHaveCount(0);
-	await expect(card.getByTestId("paid-this-period")).toHaveText("$175.00");
-	await expect(card.getByTestId("still-to-pay-this-period")).toHaveText(
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+		"−$110.00",
+	);
+	await expect(card.getByTestId("paycheck-cash-low-2026-11-30")).toHaveText(
 		"Unavailable",
 	);
+	// an overdrawn paycheck still draws its obligations with the paycheck
+	// amount as a boundary marker
+	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toBeVisible();
+	await expect(card.getByText("Paycheck · $7,244.13")).toBeVisible();
 	await expect(
-		card.getByRole("img", { name: /^Payment progress: / }),
-	).toHaveCount(0);
+		card.getByRole("img", {
+			name: /Nov 30 paycheck \$7,354\.13.*Paycheck \$7,244\.13\./,
+		}),
+	).toBeVisible();
 	await expect(
 		card.getByText("Short by $80.00 before a scheduled payment"),
 	).toBeVisible();

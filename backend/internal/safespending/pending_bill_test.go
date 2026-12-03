@@ -36,7 +36,6 @@ func TestUnclaimedCoveredHoldDoesNotClearBill(t *testing.T) {
 	// The pending movement is already covered by the checkpoint; no gap
 	// inference links it to the scheduled bill, so the bill stays reserved.
 	assertMoney(t, s.Cash.Available, 900)
-	assertMoney(t, s.PaidThisPeriod, 0)
 	if len(s.Bills) != 1 || s.Bills[0].Status != "unpaid" {
 		t.Fatalf("covered hold cleared the bill %+v", s.Bills)
 	}
@@ -54,5 +53,4 @@ func TestPartiallyCoveredPendingBillReservesRemainingEstimate(t *testing.T) {
 	s := BuildAtCut(model, settings, stamp(paydayCut))
 	assertMoney(t, s.Cash.Available, 900)
 	assertMoney(t, s.Bills[0].Amount, 250)
-	assertMoney(t, s.StillToPayThisPeriod, 250)
 }

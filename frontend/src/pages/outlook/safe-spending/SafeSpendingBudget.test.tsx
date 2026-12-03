@@ -20,7 +20,7 @@ const render = (overrides: Partial<SafeSpendingSummary> = {}) =>
 	);
 
 describe("safe spending paycheck budget", () => {
-	it("renders the November fixture cash check and the first two paychecks", () => {
+	it("renders the November fixture cash check and the first paycheck", () => {
 		const html = render();
 		expect(html).toContain("Spare cash");
 		expect(html).toContain('data-testid="spare-cash">$300.92');
@@ -35,11 +35,13 @@ describe("safe spending paycheck budget", () => {
 		expect(html).toContain('data-testid="paycheck-left-2026-11-30">$95.52');
 		expect(html).toContain('data-testid="paycheck-graph-2026-11-30"');
 		expect(html).toContain("Card A · $275.55");
-		expect(html).toContain("Card B so far · $2,615.01");
-		expect(html).toContain("Bills · $3,963.57");
+		expect(html).toContain("Card B · $2,615.01");
+		expect(html).toContain("Bills scheduled · $3,963.57");
 		expect(html).toContain("Savings goal · $500.00");
 		expect(html).toContain("Left · $95.52");
-		expect(html).toContain("Dec 30 paycheck");
+		// the card shows one paycheck at a time; later paychecks wait for
+		// the next button
+		expect(html).not.toContain("Dec 30 paycheck");
 		expect(html).not.toContain("Jan 30 paycheck");
 		expect(html).not.toContain("—");
 	});
@@ -47,13 +49,13 @@ describe("safe spending paycheck budget", () => {
 	it("describes the paycheck bar with exact values and draws every share", () => {
 		const html = render();
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,449.65. Card A $275.55. Card B so far $2,615.01. Bills $3,963.57. Savings goal $500.00. Left $95.52."',
+			'aria-label="Nov 30 paycheck $7,449.65. Card A $275.55. Card B $2,615.01. Bills scheduled $3,963.57. Savings goal $500.00. Left $95.52."',
 		);
 		const widths = [...html.matchAll(/--segment-width:([0-9.]+)%/g)].map(
 			(match) => Number(match[1]),
 		);
-		// Five November shares, two December shares, and the bills progress bar.
-		expect(widths).toHaveLength(8);
+		// Five November shares; later paychecks wait for the next button.
+		expect(widths).toHaveLength(5);
 		const november = widths.slice(0, 5);
 		expect(november[0]).toBeCloseTo((275.55 / 7449.65) * 100, 6);
 		expect(november[4]).toBeCloseTo((95.52 / 7449.65) * 100, 6);
@@ -80,9 +82,9 @@ describe("safe spending paycheck budget", () => {
 				accounts={accounts}
 			/>,
 		);
-		// amount unchanged; paid suffix like "so far"
+		// amount unchanged; the open statement keeps its bare name
 		expect(html).toContain("Card A paid");
-		expect(html).toContain("Card B so far");
+		expect(html).toContain("Card B · $2,615.01");
 		expect(html).not.toContain("Card B paid");
 	});
 
@@ -100,7 +102,7 @@ describe("safe spending paycheck budget", () => {
 			/>,
 		);
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,449.65. Card B so far $2,615.01. Card A $275.55. Bills $3,963.57. Savings goal $500.00. Left $95.52."',
+			'aria-label="Nov 30 paycheck $7,449.65. Card B $2,615.01. Card A $275.55. Bills scheduled $3,963.57. Savings goal $500.00. Left $95.52."',
 		);
 	});
 
@@ -109,7 +111,7 @@ describe("safe spending paycheck budget", () => {
 			<SafeSpendingBudget summary={summaryFixture()} accounts={[]} />,
 		);
 		expect(html).toContain("card-a · $275.55");
-		expect(html).toContain("card-b so far · $2,615.01");
+		expect(html).toContain("card-b · $2,615.01");
 	});
 
 	it("shows a negative spare as short with the danger note kept separate", () => {
@@ -176,24 +178,138 @@ describe("safe spending paycheck budget", () => {
 		expect(html).toContain("Due before the next paycheck $91.08");
 	});
 
-	it("shows an overdrawn left without the bar and keeps the sibling rows", () => {
+	it("draws the obligations bar with a paycheck boundary for an overdrawn left", () => {
 		const html = render({
 			paychecks: [
 				{
 					...summaryFixture().paychecks![0]!,
 					left: -110,
-					amount: 7339.65,
+					amount: 7244.13,
 				},
 			],
 		});
-		expect(html).not.toContain('data-testid="paycheck-graph-2026-11-30"');
 		expect(html).toContain(
-			'data-testid="paycheck-left-2026-11-30">Over by $110.00',
+			'data-testid="paycheck-from-income-2026-11-30">$390.00',
 		);
-		expect(html).toContain('data-testid="paycheck-statement-card-a">$275.55');
-		expect(html).toContain('data-testid="paycheck-statement-card-b">$2,615.01');
-		expect(html).toContain('data-testid="paycheck-bills-2026-11-30"');
-		expect(html).toContain('data-testid="paycheck-goal-2026-11-30">$500.00');
+		expect(html).toContain(
+			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-11-30">−$110.00',
+		);
+		expect(html).toContain(
+			'data-testid="paycheck-cash-low-2026-11-30">$300.92',
+		);
+		// the bar spans the $7,354.13 obligations with no Left segment, and
+		// the legend marks the $7,244.13 paycheck amount
+		expect(html).toContain('data-testid="paycheck-graph-2026-11-30"');
+		expect(html).toContain("data-boundary-marker");
+		expect(html).toContain("Paycheck · $7,244.13");
+		expect(html).toContain(
+			'aria-label="Nov 30 paycheck $7,354.13. Card A $275.55. Card B $2,615.01. Bills scheduled $3,963.57. Savings goal $500.00. Paycheck $7,244.13."',
+		);
+		expect(html).not.toContain('data-testid="paycheck-statement-card-a"');
+	});
+
+	it("reads the three-number row with signed values for a short paycheck", () => {
+		const html = render({
+			paychecks: [
+				{
+					...summaryFixture().paychecks![0]!,
+					left: -774.32,
+					savingsGoal: 725,
+					cashLow: 211.3,
+				},
+			],
+		});
+		expect(html).toContain("From income");
+		expect(html).toContain("After savings goal");
+		expect(html).toContain("With cash");
+		expect(html).toContain(
+			'class="tabular-nums text-danger-text" data-testid="paycheck-from-income-2026-11-30">−$49.32',
+		);
+		expect(html).toContain(
+			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-11-30">−$774.32',
+		);
+		expect(html).toContain(
+			'data-testid="paycheck-cash-low-2026-11-30">$211.30',
+		);
+	});
+
+	it("reads the three-number row without a danger tone when all are positive", () => {
+		const html = render();
+		expect(html).toContain(
+			'data-testid="paycheck-from-income-2026-11-30">$595.52',
+		);
+		expect(html).toContain('data-testid="paycheck-left-2026-11-30">$95.52');
+		expect(html).toContain(
+			'data-testid="paycheck-cash-low-2026-11-30">$300.92',
+		);
+		expect(html).not.toContain("text-danger-text");
+	});
+
+	it("names the three-number row from its caption", () => {
+		const html = render({
+			paychecks: [
+				{
+					...summaryFixture().paychecks![0]!,
+					left: -774.32,
+					savingsGoal: 725,
+					cashLow: 211.3,
+				},
+			],
+		});
+		const labelledby = html.match(/aria-labelledby="([^"]+)"/);
+		expect(labelledby).not.toBeNull();
+		const id = labelledby![1]!;
+		expect(html).toContain(`id="${id}"`);
+		// the labelled element is the "Left for card spending" caption
+		const captionAt = html.indexOf(`id="${id}"`);
+		expect(html.slice(captionAt, captionAt + 200)).toContain(
+			"Left for card spending",
+		);
+	});
+
+	it("pairs each header with its value in one subgrid wrapper", () => {
+		const html = render({
+			paychecks: [
+				{
+					...summaryFixture().paychecks![0]!,
+					left: -774.32,
+					savingsGoal: 725,
+					cashLow: 211.3,
+				},
+			],
+		});
+		const pairs: [string, string][] = [
+			["From income", "paycheck-from-income-2026-11-30"],
+			["After savings goal", "paycheck-left-2026-11-30"],
+			["With cash", "paycheck-cash-low-2026-11-30"],
+		];
+		for (const [header, testId] of pairs) {
+			const start = html.indexOf(header);
+			const end = html.indexOf(testId);
+			expect(start).toBeGreaterThan(-1);
+			expect(end).toBeGreaterThan(start);
+			// The dt is followed by its own dd with no wrapper boundary
+			// or sibling header between them.
+			const between = html.slice(start, end);
+			expect(between).toContain("<dd");
+			expect(between).not.toContain("</div>");
+			expect(between).not.toContain("<dt");
+		}
+	});
+
+	it("reads Unavailable for an unknown cash low", () => {
+		const html = render({
+			paychecks: [
+				{
+					...summaryFixture().paychecks![0]!,
+					cashLow: null,
+				},
+			],
+		});
+		expect(html).toContain(
+			'data-testid="paycheck-cash-low-2026-11-30">Unavailable',
+		);
+		expect(html).not.toContain("−$");
 	});
 
 	it("shows unknown statement and bill amounts without inventing zeros", () => {
@@ -207,6 +323,8 @@ describe("safe spending paycheck budget", () => {
 						{ ...first.statements![1]!, amount: null },
 					],
 					billsTotal: null,
+					billsPaid: null,
+					billsScheduled: null,
 					left: null,
 				},
 			],
@@ -215,12 +333,18 @@ describe("safe spending paycheck budget", () => {
 		expect(html).toContain(
 			'data-testid="paycheck-left-2026-11-30">Unavailable',
 		);
+		expect(html).toContain(
+			'data-testid="paycheck-from-income-2026-11-30">Unavailable',
+		);
 		expect(html).toContain("Card A</dt>");
 		expect(html).toContain(
 			'data-testid="paycheck-statement-card-a">Unavailable',
 		);
 		expect(html).toContain(
-			'data-testid="paycheck-bills-2026-11-30">Unavailable',
+			'data-testid="paycheck-bills-paid-2026-11-30">Unavailable',
+		);
+		expect(html).toContain(
+			'data-testid="paycheck-bills-scheduled-2026-11-30">Unavailable',
 		);
 	});
 

@@ -28,12 +28,3 @@ export function activePeriodCaption({
 	if (!isIsoDate(start) || !isIsoDate(end)) return undefined;
 	return `${dateLabel(start, true)} – ${dateLabel(end, true)}`;
 }
-
-export interface ObligationRow {
-	id: string;
-	name: string;
-	date: string;
-	amount: number | null;
-	/** Status wording for estimated statement rows. */
-	detail: string | null;
-}
