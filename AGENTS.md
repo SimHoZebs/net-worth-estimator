@@ -76,6 +76,25 @@ gh run watch "$run" --exit-status --interval 10
 - After the landing push, resolve the `main` run for the new SHA and watch it. Squash or rebase mints a different commit from the one you tested. If the landed run is red for a new reason, fix it immediately. A documentation-only landing is green with skipped test jobs and no downstream release, which is the expected result.
 - For a code release, resolve `northflank-release.yml` and `vercel-release.yml` run IDs for the exact landed SHA with the same bounded lookup as `Tests`. Watch them concurrently with one bounded `gh run watch "$run" --exit-status --interval 10` per run. The Northflank workflow waits for pinned images, so skip a separate image-workflow watch.
 - Use the completed deployment jobs as the release record. Northflank’s `Verify exact Northflank release` job verifies the rollout, migration success, and public `/readyz` returning exactly `ok`; record the `waypoint-release` run ID from its log. Vercel’s successful `deploy` job verifies production readiness; record the ready deployment ID from its log. Report skipped or disabled deployments as not requested.
+- The shipping session owns its release health. After the release jobs finish, start this watcher as a background shell command with a 6-hour timeout. It runs `deploy/watchdog/incident.mjs` every 5 minutes without a model. It exits quietly once the deployment is healthy at the landed SHA, or with the report after two consecutive incidents, and the session wakes on exit to fix forward with the `deployment-watchdog` skill. The machine cron runs the same check for releases no session watches and posts incidents into the `nwe deployment incidents` OpenCode session without starting a model.
+
+```bash
+sha="$(git rev-parse HEAD)"; misses=0
+report="$HOME/.local/share/opencode/scratch/release-watch-$sha.txt"
+for _ in $(seq 72); do
+  if node deploy/watchdog/incident.mjs > "$report" 2>&1; then
+    misses=$((misses + 1)); [ "$misses" -ge 2 ] && { cat "$report"; exit 1; }
+  else
+    misses=0
+    # Settled: healthy at this SHA with no open window or skipped checks.
+    grep -q "^DEPLOYMENT HEALTHY at $sha" "$report" \
+      && ! grep -qE '^(Notes|Checks that could not run):' "$report" && exit 0
+  fi
+  sleep 300
+done
+cat "$report"; exit 1
+```
+
 - Query production directly only to diagnose a failure or missing verification, record the hash of a migration backup produced by the release, or verify live behavior specific to the change. Inspect a failed stage and retry the same reviewed target before declaring the release complete. See `docs/release-gates.md` for the release contract.
 - Dispatch `End-to-end tests` for changes to auth, images, migrations, or the proxy. Otherwise, it runs nightly, on dispatch, and on pull requests carrying the `e2e` label.
 - For frontend interaction changes, capture and share one WebM recording per affected workflow. For static visual changes, screenshots are sufficient. Pace recordings at one interaction every three seconds.
