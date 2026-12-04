@@ -83,11 +83,11 @@ export function TransactionTable({
  */
 export function TransactionGroupHeader({ children }: { children: ReactNode }) {
 	return (
-		<TableRow className="bg-muted/40 hover:bg-muted/40">
+		<TableRow className="bg-muted/20 hover:bg-muted/20">
 			<TableHead
 				colSpan={2}
 				scope="colgroup"
-				className="px-0 py-2 text-xs font-semibold text-muted-foreground"
+				className="px-0 py-1 text-xs font-semibold text-muted-foreground"
 			>
 				{children}
 			</TableHead>
