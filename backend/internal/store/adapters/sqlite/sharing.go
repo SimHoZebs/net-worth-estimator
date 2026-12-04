@@ -945,7 +945,7 @@ func clearSharingForUser(tx *userTx) error {
 	// touching the user go before the replacement marker below, so the
 	// only surviving row is the policies-cleared marker itself (which
 	// names no transaction and never surfaces in per-transaction reads).
-	if _, err := tx.Exec(`DELETE FROM sharing_audit WHERE actor_user_id = :user_id OR owner_user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_audit WHERE :user_id IN (actor_user_id, owner_user_id)`); err != nil {
 		return fmt.Errorf("clear sharing audit: %w", err)
 	}
 	if err := clearSharingPoliciesForUser(tx); err != nil {
@@ -957,7 +957,7 @@ func clearSharingForUser(tx *userTx) error {
 	if err := auditSharingScoped(tx, tx.userID, "policies-cleared", "", "", "", "", `{"reason":"model-rows-replaced"}`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM sharing_copies WHERE recipient_user_id = :user_id OR source_owner_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_copies WHERE :user_id IN (recipient_user_id, source_owner_id)`); err != nil {
 		return fmt.Errorf("clear sharing copies: %w", err)
 	}
 	// Inbox state is recipient-owned: clearing the model resets the

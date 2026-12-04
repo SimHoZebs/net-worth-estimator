@@ -344,3 +344,72 @@ func TestDeterministicProjectionRollsBackOnFailure(t *testing.T) {
 		t.Fatalf("failed write changed fingerprint: %q", current.DetEvaluationsJSON)
 	}
 }
+
+// TestInitializeProjectionStateEngineVersionBinding pins the scoped
+// :user_id-last binding of the engine-version update. A saved projection
+// state with an old engine version must be updated, revision bumped, and
+// dirty marked when InitializeProjectionState applies a new version, and
+// must not advance the revision when the requested version is equal.
+func TestInitializeProjectionStateEngineVersionBinding(t *testing.T) {
+	d := openSharedTestDatabase(t)
+	s := privateTestPlan(t, d, "engine-version-binding")
+
+	saved, err := s.SaveProjectionState(types.ProjectionState{ID: "default", EngineVersion: "v2", Revision: 5, Dirty: false, CalendarTimezone: "UTC"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.EngineVersion != "v2" || saved.Revision != 5 || saved.Dirty {
+		t.Fatalf("seed state = %+v", saved)
+	}
+
+	updated, err := s.InitializeProjectionState("", "", "", "v3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.EngineVersion != "v3" {
+		t.Fatalf("old engine version not updated: %+v", updated)
+	}
+	if updated.Revision != saved.Revision+1 {
+		t.Fatalf("revision not bumped on version change: %d -> %d", saved.Revision, updated.Revision)
+	}
+	if !updated.Dirty {
+		t.Fatalf("engine version change must mark dirty: %+v", updated)
+	}
+
+	// Equal version must not bump revision.
+	before, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := s.InitializeProjectionState("", "", "", "v3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.EngineVersion != "v3" || again.Revision != before.Revision {
+		t.Fatalf("equal engine version advanced revision: %d -> %d", before.Revision, again.Revision)
+	}
+}
+
+// TestInitializeProjectionStateEngineVersionUserIDCollision guards the
+// parameter binding itself: a user whose ID equals the current engine
+// version must not break the engine_version comparison or the user scope.
+func TestInitializeProjectionStateEngineVersionUserIDCollision(t *testing.T) {
+	d := openSharedTestDatabase(t)
+	// Engine version defaults to "v2"; name the user "v2".
+	s := privateTestPlan(t, d, "v2")
+
+	before, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.EngineVersion != "v2" {
+		t.Fatalf("unexpected engine version %q", before.EngineVersion)
+	}
+	updated, err := s.InitializeProjectionState("", "", "", "v3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.EngineVersion != "v3" || updated.Revision != before.Revision+1 || !updated.Dirty {
+		t.Fatalf("user ID equal to engine version broke binding: %+v", updated)
+	}
+}

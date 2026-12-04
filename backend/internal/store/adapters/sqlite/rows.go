@@ -254,10 +254,14 @@ func upsertCheckpointTx(tx *userTx, checkpoint types.Checkpoint) error {
 	if err != nil {
 		return err
 	}
+	id, err := nextCheckpointIDTx(tx)
+	if err != nil {
+		return err
+	}
 	result, err := tx.Exec(
-		`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, user_id, id) VALUES (?,?,?,?,?,?, :user_id, (SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = :user_id))
+		`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, :user_id)
 		 ON CONFLICT(user_id, model_account_id, observed_at) DO UPDATE SET balance = excluded.balance, source = excluded.source, provider = ''`,
-		position, checkpoint.AccountID, checkpoint.Balance, SourceUser, "", checkpoint.ObservedAt,
+		position, checkpoint.AccountID, checkpoint.Balance, SourceUser, "", checkpoint.ObservedAt, id,
 	)
 	if err != nil {
 		return fmt.Errorf("save checkpoint %s %d: %w", checkpoint.AccountID, checkpoint.ObservedAt, err)

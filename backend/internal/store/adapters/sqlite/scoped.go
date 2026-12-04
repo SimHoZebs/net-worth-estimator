@@ -15,6 +15,11 @@ import (
 // auto-appended :user_id argument binds to the LAST placeholder. Keep
 // :user_id (or any :named placeholder) textually last in every statement;
 // a ? after it silently binds the wrong values with no error.
+//
+// CI guard: TestScopedUserIDPlaceholderOrdering (scoped_user_id_test.go)
+// parses every non-test .go file in this package with go/ast and fails on
+// any string literal or + concatenation containing :user_id that has a ?
+// or other named placeholder after the first :user_id occurrence.
 type userDB struct {
 	*sql.DB
 	userID string

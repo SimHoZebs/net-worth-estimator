@@ -28,11 +28,11 @@ func (s *sqliteStore) ImportModel(model *types.FinancialModel) (*types.Financial
 		kind  string
 		query string
 	}{
-		{"account", `INSERT INTO entity_ids (id, kind, user_id) SELECT id, 'account', :user_id FROM accounts WHERE user_id = :user_id`},
-		{"transaction", `INSERT INTO entity_ids (id, kind, user_id) SELECT id, 'transaction', :user_id FROM transactions WHERE user_id = :user_id`},
-		{"planned-purchase", `INSERT INTO entity_ids (id, kind, user_id) SELECT id, 'planned-purchase', :user_id FROM planned_purchases WHERE user_id = :user_id`},
-		{"rule", `INSERT INTO entity_ids (id, kind, user_id) SELECT id, 'rule', :user_id FROM recurrence_rules WHERE user_id = :user_id`},
-		{"evaluation", `INSERT INTO entity_ids (id, kind, user_id) SELECT instance_id, 'evaluation', :user_id FROM evaluations WHERE user_id = :user_id`},
+		{"account", `INSERT INTO entity_ids (id, kind, user_id) SELECT id, 'account', user_id FROM accounts WHERE user_id = :user_id`},
+		{"transaction", `INSERT INTO entity_ids (id, kind, user_id) SELECT id, 'transaction', user_id FROM transactions WHERE user_id = :user_id`},
+		{"planned-purchase", `INSERT INTO entity_ids (id, kind, user_id) SELECT id, 'planned-purchase', user_id FROM planned_purchases WHERE user_id = :user_id`},
+		{"rule", `INSERT INTO entity_ids (id, kind, user_id) SELECT id, 'rule', user_id FROM recurrence_rules WHERE user_id = :user_id`},
+		{"evaluation", `INSERT INTO entity_ids (id, kind, user_id) SELECT instance_id, 'evaluation', user_id FROM evaluations WHERE user_id = :user_id`},
 	} {
 		if _, err := tx.Exec(seed.query); err != nil {
 			return nil, fmt.Errorf("import seed entity ids %s: %w", seed.kind, err)

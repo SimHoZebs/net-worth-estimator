@@ -142,7 +142,7 @@ func (s *sqliteStore) CompleteAnalysis(run types.AnalysisRun, findings []types.A
 	}
 	// Keep a bounded recent run log. Runs still referenced by findings survive.
 	if _, err := tx.Exec(`DELETE FROM analysis_runs WHERE user_id = :user_id AND state != 'running'
-		AND id NOT IN (SELECT id FROM analysis_runs WHERE user_id = :user_id ORDER BY started_at DESC, id DESC LIMIT 128)
+		AND id NOT IN (SELECT recent.id FROM analysis_runs recent WHERE recent.user_id = analysis_runs.user_id ORDER BY recent.started_at DESC, recent.id DESC LIMIT 128)
 		AND NOT EXISTS(SELECT 1 FROM analysis_findings f WHERE f.user_id = analysis_runs.user_id AND f.run_id = analysis_runs.id)
 		AND NOT EXISTS(SELECT 1 FROM analysis_feedback f WHERE f.user_id = analysis_runs.user_id AND f.run_id = analysis_runs.id)`); err != nil {
 		return err

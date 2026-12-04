@@ -103,7 +103,7 @@ func (s *sqliteStore) InitializeProjectionState(projectionStart, horizonEnd, sco
 		return types.ProjectionState{}, err
 	}
 	if engineVersion != "" && state.EngineVersion != engineVersion {
-		if _, err := s.db.Exec(`UPDATE projection_states SET engine_version = ?, revision = revision + 1, dirty = 1 WHERE id = ? AND user_id = :user_id AND engine_version <> ?`,
+		if _, err := s.db.Exec(`UPDATE projection_states SET engine_version = ?, revision = revision + 1, dirty = 1 WHERE id = ? AND engine_version <> ? AND user_id = :user_id`,
 			engineVersion, state.ID, engineVersion); err != nil {
 			return types.ProjectionState{}, fmt.Errorf("initialize projection engine: %w", err)
 		}

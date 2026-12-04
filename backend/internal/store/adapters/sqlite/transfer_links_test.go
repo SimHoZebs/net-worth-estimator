@@ -484,3 +484,121 @@ func TestTransferPairCoexistsWithIndependentClaims(t *testing.T) {
 		t.Fatalf("acceptance leaked: %+v err=%v", feedback, err)
 	}
 }
+
+// TestConfirmTransferPairRelinkDeletesOldLinkAndMembers pins the scoped
+// :user_id-last binding of the replace DELETE. Relinking a transaction that
+// is leg_b of an active link to a new peer must remove the old transfer link
+// (not just links where the transaction is leg_a) and leave no orphan
+// analysis_transfer_link_members rows; member rows track exactly the new
+// link's two legs.
+func TestConfirmTransferPairRelinkDeletesOldLinkAndMembers(t *testing.T) {
+	s := openSQLiteStore(t)
+	stamp := time.Date(2026, time.March, 10, 12, 0, 0, 0, time.UTC).Unix()
+	checking := seedTransferLinkLeg(t, s, "CREDIT CARD PAYMENT", "checking", "bridge-checking", "out-1", "-500.00", "USD", false, stamp)
+	loan := seedTransferLinkLeg(t, s, "PAYMENT RECEIVED", "loan", "bridge-loan", "in-1", "500.00", "USD", true, stamp)
+
+	byTransaction := completeTransferPairAnalysis(t, s, []types.AnalysisDetection{
+		transferPairDetection(checking, loan, "outflow", []string{loan}),
+		transferPairDetection(loan, checking, "inflow", []string{checking}),
+	})
+	first := confirmTransferPair(t, s, byTransaction[checking], loan)
+	oldLegA, oldLegB := first.LegA, first.LegB
+
+	// Seed the new peer with opposite sign to the leg being relinked so the
+	// replacement pair validates; relink `leg` (the leg_b of the old link).
+	leg := oldLegB
+	inflow := leg == checking
+	facts := "-500.00"
+	if inflow {
+		facts = "500.00"
+	}
+	other := seedTransferLinkLeg(t, s, "OTHER LEG", "savings", "bridge-savings", "other-1", facts, "USD", inflow, stamp)
+
+	// Second analysis claim (fresh version so it is claimable).
+	run, _, claimed, err := s.ClaimAnalysis("transfer", "transfer-v2-relink")
+	if err != nil || !claimed {
+		t.Fatalf("claim relink run: claimed=%v err=%v", claimed, err)
+	}
+	if err := s.CompleteAnalysis(run, []types.AnalysisDetection{
+		transferPairDetection(leg, other, "outflow", []string{other}),
+		transferPairDetection(other, leg, "inflow", []string{leg}),
+	}, ""); err != nil {
+		t.Fatal(err)
+	}
+	findings, err := s.ListAnalysisFindings(types.AnalysisFindingFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var relinkFinding types.AnalysisFinding
+	for _, f := range findings {
+		if f.TransactionID == leg && f.RunID == run.ID {
+			relinkFinding = f
+		}
+	}
+	if relinkFinding.ID == "" {
+		t.Fatalf("no relink finding for %s in %+v", leg, findings)
+	}
+
+	if _, err := s.ConfirmTransferPair(relinkFinding.ID, other, "verified-owner"); err != nil {
+		t.Fatalf("relink: %v", err)
+	}
+
+	links, err := s.ListTransferLinks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 1 {
+		t.Fatalf("old link not replaced; links=%+v", links)
+	}
+	wantA, wantB := sortedTransferLegs(leg, other)
+	if links[0].LegA != wantA || links[0].LegB != wantB {
+		t.Fatalf("wrong replacement link=%+v want %s/%s", links[0], wantA, wantB)
+	}
+	// The old pair must be gone.
+	for _, link := range links {
+		if link.LegA == oldLegA && link.LegB == oldLegB {
+			t.Fatalf("old link survived relink: %+v", link)
+		}
+	}
+
+	// Member rows: exactly the two legs of the new link, no orphans.
+	memberRows, err := s.db.Query(`SELECT transaction_id, leg_a, leg_b FROM analysis_transfer_link_members WHERE user_id = :user_id ORDER BY transaction_id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer memberRows.Close()
+	type member struct{ tx, a, b string }
+	var members []member
+	for memberRows.Next() {
+		var m member
+		if err := memberRows.Scan(&m.tx, &m.a, &m.b); err != nil {
+			t.Fatal(err)
+		}
+		members = append(members, m)
+	}
+	if err := memberRows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(members) != 2 {
+		t.Fatalf("member rows=%+v want exactly 2 for the new link", members)
+	}
+	seenLegs := map[string]bool{}
+	for _, m := range members {
+		if m.a != wantA || m.b != wantB {
+			t.Fatalf("member %+v does not reference new link %s/%s", m, wantA, wantB)
+		}
+		seenLegs[m.tx] = true
+	}
+	if !seenLegs[wantA] || !seenLegs[wantB] {
+		t.Fatalf("members missing a leg: %+v", members)
+	}
+
+	// No orphan members: every member references an existing link.
+	var orphans int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM analysis_transfer_link_members m WHERE m.user_id = :user_id AND NOT EXISTS (SELECT 1 FROM analysis_transfer_links l WHERE l.user_id = m.user_id AND l.leg_a = m.leg_a AND l.leg_b = m.leg_b)`).Scan(&orphans); err != nil {
+		t.Fatal(err)
+	}
+	if orphans != 0 {
+		t.Fatalf("orphan member rows=%d", orphans)
+	}
+}

@@ -222,7 +222,7 @@ func (s *sqliteStore) ConfirmTransferPair(findingID, peerTransactionID, actor st
 	} else if err != sql.ErrNoRows {
 		return link, err
 	}
-	if _, err := tx.Exec(`DELETE FROM analysis_transfer_links WHERE user_id = :user_id AND (leg_a = ? OR leg_b = ? OR leg_a = ? OR leg_b = ?)`, detection.TransactionID, detection.TransactionID, peerTransactionID, peerTransactionID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_transfer_links WHERE (leg_a = ? OR leg_b = ? OR leg_a = ? OR leg_b = ?) AND user_id = :user_id`, detection.TransactionID, detection.TransactionID, peerTransactionID, peerTransactionID); err != nil {
 		return link, err
 	}
 	now := time.Now().Unix()

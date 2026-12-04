@@ -12,6 +12,18 @@ import (
 // 0 when empty. One position-management helper shared by the sync apply and
 // model re-merge paths. Transaction display order lives in transaction_sim, so a
 // "transactions" request resolves to that satellite.
+// nextCheckpointIDTx returns the next per-user checkpoints.id; checkpoints
+// keys on (user_id, id), so ids are assigned per user inside the caller's
+// transaction. It runs as its own SELECT so the insert keeps :user_id
+// textually last.
+func nextCheckpointIDTx(tx *userTx) (int64, error) {
+	var next int64
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = :user_id`).Scan(&next); err != nil {
+		return 0, fmt.Errorf("next checkpoint id: %w", err)
+	}
+	return next, nil
+}
+
 func nextTablePosition(tx *userTx, table string) (int, error) {
 	if table == "transactions" {
 		table = "transaction_sim"
@@ -56,9 +68,13 @@ func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []synced
 			untouchedSyncKeys[key] = struct{}{}
 			continue
 		}
+		id, err := nextCheckpointIDTx(tx)
+		if err != nil {
+			return 0, fmt.Errorf("insert checkpoint: %w", err)
+		}
 		if _, err := tx.Exec(
-			`INSERT INTO checkpoints (position, model_account_id, balance, source, observed_at, user_id, id) VALUES (?,?,?,?,?, :user_id, (SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = :user_id))`,
-			position, checkpoint.AccountID, checkpoint.Balance, SourceUser, checkpoint.ObservedAt,
+			`INSERT INTO checkpoints (position, model_account_id, balance, source, observed_at, id, user_id) VALUES (?,?,?,?,?,?, :user_id)`,
+			position, checkpoint.AccountID, checkpoint.Balance, SourceUser, checkpoint.ObservedAt, id,
 		); err != nil {
 			return 0, fmt.Errorf("insert checkpoint: %w", err)
 		}
@@ -74,9 +90,13 @@ func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []synced
 				continue
 			}
 		}
+		id, err := nextCheckpointIDTx(tx)
+		if err != nil {
+			return 0, fmt.Errorf("re-merge synced checkpoint: %w", err)
+		}
 		if _, err := tx.Exec(
-			`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, user_id, id) VALUES (?,?,?,?,?,?, :user_id, (SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = :user_id))`,
-			position, checkpoint.AccountID, checkpoint.Balance, checkpoint.Source, checkpoint.Provider, checkpoint.ObservedAt,
+			`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, :user_id)`,
+			position, checkpoint.AccountID, checkpoint.Balance, checkpoint.Source, checkpoint.Provider, checkpoint.ObservedAt, id,
 		); err != nil {
 			return 0, fmt.Errorf("re-merge synced checkpoint: %w", err)
 		}
@@ -363,9 +383,13 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 			summary.CheckpointsUpdated++
 			continue
 		}
+		id, err := nextCheckpointIDTx(tx)
+		if err != nil {
+			return summary, fmt.Errorf("sync insert checkpoint: %w", err)
+		}
 		result, err = tx.Exec(
-			`INSERT OR IGNORE INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, user_id, id) VALUES (?,?,?,?,?,?, :user_id, (SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = :user_id))`,
-			nextPosition, checkpoint.AccountID, checkpoint.Balance, checkpoint.Source, checkpoint.Provider, checkpoint.ObservedAt,
+			`INSERT OR IGNORE INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, :user_id)`,
+			nextPosition, checkpoint.AccountID, checkpoint.Balance, checkpoint.Source, checkpoint.Provider, checkpoint.ObservedAt, id,
 		)
 		if err != nil {
 			return summary, fmt.Errorf("sync insert checkpoint: %w", err)
