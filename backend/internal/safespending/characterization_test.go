@@ -225,7 +225,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		// (a1) Unpriced hold + exact claim, dated inside the open statement.
 		// The claimed schedule occurrence prices the estimate.
 		m := baseModel()
-		m.Accounts = append(m.Accounts, types.Account{ID: "card-a", Name: "Card A", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
+		m.Accounts = append(m.Accounts, types.Account{ID: "card-a", Name: "Card A", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)})
 		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: mustDayClose(t, "2026-10-19")})
 		sched := bill("charge-schedule", "2026-11-12", 50)
 		sched.SourceAccountID = ptr("card-a")
@@ -240,7 +240,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		// the 30th, cut on the close day, hold posted that noon): the priced
 		// authorization reserves once as outside-horizon carry.
 		m, _ := paydayFixture(t)
-		m.Accounts[1].StatementClosingDay = 30
+		m.Accounts[1].StatementClosingDay = intDay(30)
 		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: mustDayClose(t, "2026-11-19")})
 		sched := bill("claim-schedule", "2026-11-30", 35)
 		sched.SourceAccountID = ptr("card-a")
@@ -277,7 +277,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 		// (c) Scheduled card-autopay bill (cash to card) due inside the
 		// open-estimate horizon.
 		m := baseModel()
-		m.Accounts = append(m.Accounts, types.Account{ID: "card-a", Name: "Card A", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
+		m.Accounts = append(m.Accounts, types.Account{ID: "card-a", Name: "Card A", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)})
 		m.Checkpoints = append(m.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -100, ObservedAt: mustDayClose(t, "2026-10-19")})
 		purchase := payment("new-charge", 80, "2026-11-10T10:00:00Z")
 		purchase.SourceAccountID = ptr("card-a")
@@ -299,10 +299,14 @@ func makeFixture(name string, model *types.FinancialModel, settings *types.SafeS
 		settings = &types.SafeSpendingSettings{}
 	}
 	payoffDay := calendarDay(settings.CardPayoffDay, types.DefaultSafeSpendingPaydayDay)
-	closingDay := cardstatements.DefaultClosingDay
+	// No card means no statements; the closing day only shapes the test
+	// cut grid, so fall back to day 19 for grid placement.
+	closingDay := 19
 	for _, a := range model.Accounts {
 		if a.Enabled && a.Kind == types.AccountKindCreditCard {
-			closingDay = cardstatements.ClosingDay(a)
+			if day, known := cardstatements.ClosingDay(a); known {
+				closingDay = day
+			}
 			break
 		}
 	}
@@ -385,3 +389,5 @@ func renderDiff(want, got string) string {
 	}
 	return b.String()
 }
+
+func intDay(v int) *int { return &v }

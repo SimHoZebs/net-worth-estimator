@@ -67,8 +67,8 @@ func TestSafeSpendingPackSeedsSettings(t *testing.T) {
 	for _, account := range model.Accounts {
 		if account.ID == "loan" {
 			found = true
-			if account.StatementClosingDay != 19 {
-				t.Fatalf("statement closing day = %d, want 19", account.StatementClosingDay)
+			if account.StatementClosingDay == nil || *account.StatementClosingDay != 19 {
+				t.Fatalf("statement closing day = %v, want 19", account.StatementClosingDay)
 			}
 		}
 	}

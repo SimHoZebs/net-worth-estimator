@@ -139,7 +139,7 @@ func TestLinkedLoanNameEditPreservesExactRuleAmounts(t *testing.T) {
 	}
 }
 
-func TestLoanEditsPreserveStatementClosingDay(t *testing.T) {
+func TestLoanEditsClearStatementClosingDay(t *testing.T) {
 	st := openAPIStore(t)
 	if _, err := st.CreateAccount(types.Account{ID: "checking", Name: "Checking", Kind: "cash", Enabled: true}); err != nil {
 		t.Fatal(err)
@@ -153,13 +153,7 @@ func TestLoanEditsPreserveStatementClosingDay(t *testing.T) {
 	if len(model.Accounts) != 3 {
 		t.Fatalf("accounts = %d, want checking and two loan components", len(model.Accounts))
 	}
-	for i, day := range []int{27, 31} {
-		model.Accounts[i+1].StatementClosingDay = day
-	}
-	if _, err := st.ImportModel(model); err != nil {
-		t.Fatal(err)
-	}
-	before, _ := st.LoadModel()
+	// Loan components are not cards; they carry no closing day.
 	var body map[string]any
 	if err := json.Unmarshal([]byte(loanBody), &body); err != nil {
 		t.Fatal(err)
@@ -172,12 +166,12 @@ func TestLoanEditsPreserveStatementClosingDay(t *testing.T) {
 	}
 	after, _ := st.LoadModel()
 	for i := 1; i < 3; i++ {
-		if after.Accounts[i].StatementClosingDay != before.Accounts[i].StatementClosingDay {
-			t.Fatalf("component %d closing day = %d, want %d", i, after.Accounts[i].StatementClosingDay, before.Accounts[i].StatementClosingDay)
+		if after.Accounts[i].StatementClosingDay != nil {
+			t.Fatalf("component %d closing day = %d, want null", i, *after.Accounts[i].StatementClosingDay)
 		}
 	}
 
-	legacy, err := st.CreateAccount(types.Account{Name: "Legacy card", Kind: types.AccountKindDebt, Enabled: true, StatementClosingDay: 28})
+	legacy, err := st.CreateAccount(types.Account{Name: "Legacy card", Kind: types.AccountKindDebt, Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,8 +182,8 @@ func TestLoanEditsPreserveStatementClosingDay(t *testing.T) {
 	}
 	after, _ = st.LoadModel()
 	for _, account := range after.Accounts {
-		if account.ID == legacy.ID && account.StatementClosingDay != 28 {
-			t.Fatalf("adoption reset closing day to %d, want 28", account.StatementClosingDay)
+		if account.ID == legacy.ID && account.StatementClosingDay != nil {
+			t.Fatalf("adoption set closing day to %d, want null", *account.StatementClosingDay)
 		}
 	}
 }
@@ -441,3 +435,5 @@ func TestLoanUpdateMissingAndComponentConflicts(t *testing.T) {
 		t.Fatalf("component update status = %d, want 409: %s", conflict.Code, conflict.Body.String())
 	}
 }
+
+func intDay(v int) *int { return &v }

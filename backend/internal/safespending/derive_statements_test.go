@@ -12,7 +12,7 @@ func deriveStatements(model *types.FinancialModel, settings *types.SafeSpendingS
 }
 
 func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
-	card := types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 31}
+	card := types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(31)}
 	model := &types.FinancialModel{
 		Accounts: []types.Account{card},
 		Checkpoints: []types.Checkpoint{
@@ -74,7 +74,7 @@ func TestDeriveStatementsFromCheckpointsAndTerms(t *testing.T) {
 }
 
 func TestDeriveStatementsMarksUnknownAndNullDueDate(t *testing.T) {
-	card := types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}
+	card := types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}
 	model := &types.FinancialModel{Accounts: []types.Account{card}}
 	// A split routing in the open period leaves the estimate unknown under
 	// nearest-observation pricing; an open period with no activity prices 0.
@@ -100,7 +100,7 @@ func TestDeriveStatementsMarksUnknownAndNullDueDate(t *testing.T) {
 func TestDeriveStatementsSkipsNonCardAccounts(t *testing.T) {
 	model := &types.FinancialModel{Accounts: []types.Account{
 		{ID: "cash", Kind: types.AccountKindCash, Enabled: true},
-		{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
+		{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)},
 	}}
 	statements := deriveStatements(model, nil, mustDayClose(t, "2026-11-20"))
 	for _, statement := range statements {

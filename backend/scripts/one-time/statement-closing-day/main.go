@@ -8,7 +8,7 @@
 // as "statementDay" (a cycle START day, 1..28) plus "statementDaySet". A
 // statement closes on the day before its cycle starts, so that value moves
 // back by one day (day 1 wraps to 31, the month end), with a cycle start of 20
-// giving the default closing day 19.
+// mapping to closing day 19.
 //
 // The optional payment_terms.statement_day was labelled only "Statement day"
 // in the old card editor and was never consumed as a cycle anchor anywhere in
@@ -355,8 +355,12 @@ func readSettings(db *sql.DB, userID string) (string, bool, error) {
 }
 
 func verifyConverted(db *sql.DB) error {
+	// NULL is a valid closing day (unknown), including after the
+	// statement-closing-day-nullable-v1 superseding conversion; only a
+	// stored non-NULL value outside 1..31 is invalid. Converted sources
+	// carrying the superseding marker are verify-only.
 	var bad int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM accounts WHERE statement_closing_day IS NULL OR statement_closing_day < 1 OR statement_closing_day > 31`).Scan(&bad); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM accounts WHERE statement_closing_day IS NOT NULL AND (statement_closing_day < 1 OR statement_closing_day > 31)`).Scan(&bad); err != nil {
 		return err
 	}
 	if bad != 0 {
@@ -380,7 +384,7 @@ func verifyConverted(db *sql.DB) error {
 
 func verifyCandidate(tx *sql.Tx) error {
 	var bad int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM accounts WHERE statement_closing_day IS NULL OR statement_closing_day < 1 OR statement_closing_day > 31`).Scan(&bad); err != nil {
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM accounts WHERE statement_closing_day IS NOT NULL AND (statement_closing_day < 1 OR statement_closing_day > 31)`).Scan(&bad); err != nil {
 		return err
 	}
 	if bad != 0 {

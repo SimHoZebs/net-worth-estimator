@@ -11,7 +11,7 @@ export interface AccountEditValues {
 	minBalance: number;
 	maxBalance: number | null;
 	noCeiling: boolean;
-	statementClosingDay: number;
+	statementClosingDay: number | null;
 }
 
 /**
@@ -43,7 +43,12 @@ export function accountUpdateBody({
 		kind: values.kind,
 		enabled: values.enabled,
 		displayBasis: values.displayBasis,
-		statementClosingDay: values.statementClosingDay,
+		// Only a credit card carries a closing day; an unknown day sends
+		// explicit null to clear back to unknown. Non-card kinds never send
+		// a closing day.
+		...(values.kind === "credit_card"
+			? { statementClosingDay: values.statementClosingDay }
+			: {}),
 		...(minEdited
 			? { minBalance: values.minBalance }
 			: rawMin != null

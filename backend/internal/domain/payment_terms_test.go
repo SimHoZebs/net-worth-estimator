@@ -92,7 +92,8 @@ func TestValidatePaymentTermsRejectsBadRows(t *testing.T) {
 
 func TestValidateAccountAcceptsMonthEndClosingDay(t *testing.T) {
 	model := termsModel()
-	model.Accounts[0].StatementClosingDay = 31
+	model.Accounts[0].Kind = types.AccountKindCreditCard
+	model.Accounts[0].StatementClosingDay = intDay(31)
 	for _, issue := range ValidateFinancialModel(model) {
 		if issue.Code == "account.statementClosingDay.invalid" {
 			t.Fatalf("day 31 must be a valid month-end closing day: %+v", issue)
@@ -103,7 +104,8 @@ func TestValidateAccountAcceptsMonthEndClosingDay(t *testing.T) {
 func TestValidateAccountRejectsBadClosingDay(t *testing.T) {
 	for _, day := range []int{-1, 32, 99} {
 		model := termsModel()
-		model.Accounts[0].StatementClosingDay = day
+		model.Accounts[0].Kind = types.AccountKindCreditCard
+		model.Accounts[0].StatementClosingDay = intDay(day)
 		if !termsCodes(ValidateFinancialModel(model))["account.statementClosingDay.invalid"] {
 			t.Fatalf("closing day %d must be rejected", day)
 		}
@@ -156,6 +158,39 @@ func TestValidatePaymentTermsCoverageWarnsWithoutPaymentShell(t *testing.T) {
 	for _, issue := range ValidateFinancialModel(model) {
 		if issue.Code == "terms.payment.missing" {
 			t.Fatalf("payment shell should satisfy coverage: %+v", issue)
+		}
+	}
+}
+
+func intDay(v int) *int { return &v }
+
+func TestValidateAccountRejectsClosingDayOnNonCard(t *testing.T) {
+	for _, kind := range []types.AccountKind{types.AccountKindCash, types.AccountKindInvestment, types.AccountKindDebt, types.AccountKindProperty} {
+		model := termsModel()
+		model.Accounts[0].Kind = kind
+		model.Accounts[0].StatementClosingDay = intDay(19)
+		if !termsCodes(ValidateFinancialModel(model))["account.statementClosingDay.notCard"] {
+			t.Fatalf("kind %s with a closing day must be rejected, got %+v", kind, ValidateFinancialModel(model))
+		}
+	}
+}
+
+func TestValidateAccountAllowsUnknownClosingDayOnCard(t *testing.T) {
+	model := termsModel()
+	model.Accounts[0].Kind = types.AccountKindCreditCard
+	model.Accounts[0].StatementClosingDay = nil
+	if termsCodes(ValidateFinancialModel(model))["account.statementClosingDay.invalid"] || termsCodes(ValidateFinancialModel(model))["account.statementClosingDay.notCard"] {
+		t.Fatalf("unknown closing day on a card must be valid: %+v", ValidateFinancialModel(model))
+	}
+}
+
+func TestValidateAccountAllowsNoClosingDayOnNonCard(t *testing.T) {
+	model := termsModel()
+	model.Accounts[0].Kind = types.AccountKindCash
+	model.Accounts[0].StatementClosingDay = nil
+	for _, issue := range ValidateFinancialModel(model) {
+		if issue.Code == "account.statementClosingDay.invalid" || issue.Code == "account.statementClosingDay.notCard" {
+			t.Fatalf("non-card without a closing day must be valid: %+v", issue)
 		}
 	}
 }

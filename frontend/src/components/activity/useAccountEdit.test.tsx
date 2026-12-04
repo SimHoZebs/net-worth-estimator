@@ -42,7 +42,7 @@ function account(balance = 100): Account {
 		observedBalance: 100,
 		availableBalance: null,
 		displayBasis: "available",
-		statementClosingDay: 19,
+		statementClosingDay: null,
 	};
 }
 
@@ -317,5 +317,45 @@ describe("authoritative balance editing", () => {
 			observedAt: Math.floor(Date.parse(`${selected}Z`) / 1000),
 		});
 		expect(getAccountBalances()?.accounts[0]?.balance).toBe(100);
+	});
+});
+
+function card(statementClosingDay: number | null): Account {
+	return {
+		...account(0),
+		id: "card",
+		name: "Card",
+		kind: "credit_card",
+		statementClosingDay,
+	};
+}
+
+describe("closing day editor", () => {
+	it("unknown shows empty draft and clears back to unknown", async () => {
+		const server = serverWith();
+		const acc = card(19);
+		server.model.accounts = [{ ...acc, statementClosingDay: 19 }];
+		server.model.checkpoints = [
+			{ AccountId: "card", Balance: 0, observedAt: checkpointInstant },
+		];
+		const { result } = renderHook(() => useAccountEdit(acc, false), {
+			wrapper: ServerQueryWrapper,
+		});
+		// starts with stored day
+		expect(result.current.draft.statementClosingDay).toBe("19");
+		act(() => result.current.update({ statementClosingDay: "" }, "closingDay"));
+		expect(result.current.draft.statementClosingDay).toBe("");
+	});
+	it("unknown stored value shows empty", () => {
+		const server = serverWith();
+		const acc = card(null);
+		server.model.accounts = [{ ...acc, statementClosingDay: null }];
+		server.model.checkpoints = [
+			{ AccountId: "card", Balance: 0, observedAt: checkpointInstant },
+		];
+		const { result } = renderHook(() => useAccountEdit(acc, false), {
+			wrapper: ServerQueryWrapper,
+		});
+		expect(result.current.draft.statementClosingDay).toBe("");
 	});
 });

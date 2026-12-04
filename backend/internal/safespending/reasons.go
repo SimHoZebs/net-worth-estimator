@@ -15,4 +15,9 @@ const (
 	ReasonIncomeUnavailable            = "income-unavailable"
 	ReasonStatementBalanceUnavailable  = "statement-balance-unavailable"
 	ReasonStatementEstimateUnavailable = "statement-estimate-unavailable"
+	// ReasonCardClosingDayUnknown names a tracked card with no statement
+	// closing day; it is emitted with the card's name appended, e.g.
+	// "card-closing-day-unknown: Visa". No statement cadence can be
+	// derived, so dependent lefts stay null and cash stays conservative.
+	ReasonCardClosingDayUnknown = "card-closing-day-unknown"
 )

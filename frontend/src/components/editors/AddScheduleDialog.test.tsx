@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 			color: null,
 			minBalance: null,
 			maxBalance: null,
-			statementClosingDay: 0,
+			statementClosingDay: null,
 		},
 		{
 			id: "brokerage",
@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
 			color: null,
 			minBalance: null,
 			maxBalance: null,
-			statementClosingDay: 0,
+			statementClosingDay: null,
 		},
 		{
 			id: "card",
@@ -37,7 +37,7 @@ const mocks = vi.hoisted(() => ({
 			color: null,
 			minBalance: null,
 			maxBalance: null,
-			statementClosingDay: 0,
+			statementClosingDay: null,
 		},
 	],
 	schedules: [

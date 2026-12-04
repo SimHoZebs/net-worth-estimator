@@ -19,6 +19,7 @@ const TOOLS = [
   ["simplefin-v2-keys", "./scripts/one-time/simplefin-v2-keys"],
   ["prune-noop-checkpoints", "./scripts/one-time/noop-checkpoints"],
   ["upgrade-statement-closing-day", "./scripts/one-time/statement-closing-day"],
+  ["upgrade-statement-closing-day-nullable", "./scripts/one-time/statement-closing-day-nullable"],
   ["retire-provisional-postings", "./scripts/one-time/retire-provisional-postings"],
   ["repair-claimed-posted-time", "./scripts/one-time/repair-claimed-posted-time"],
   ["projection-cache-flat", "./scripts/one-time/projection-cache-flat"],

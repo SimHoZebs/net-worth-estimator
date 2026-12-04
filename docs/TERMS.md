@@ -99,7 +99,12 @@ A **credit card** is an account kind that contributes to debts, not available
 cash. The account kind does not establish which purchases have been imported.
 
 A **statement** is derived for each close in a card's history from its
-**statement closing day** and recorded bank evidence. The **statement balance**
+**statement closing day** and recorded bank evidence. The statement closing
+day is a credit-card-only account property, an integer day 1..31 (day 31 means
+the last day of a shorter month); it may be **unknown**, in which case no
+statement is derived for that card and no close date is fabricated. Only a
+credit card may carry a statement closing day; a non-card account always has
+none. The **statement balance**
 is the balance at the close derived from the nearest bank observation and the
 recorded activity between them. Posted activity after the latest observation
 at or before the close is applied forward through the close, and posted

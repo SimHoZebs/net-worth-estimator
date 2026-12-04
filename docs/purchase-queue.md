@@ -102,7 +102,9 @@ accepted draws applied. Disabled purchases are `excluded`.
 
 **Unknown inputs.** If a candidate paycheck's left or the timeline is unknown,
 the purchase is unplaced with reason **Unavailable** (and it blocks the queue).
-Unknown never becomes zero.
+Unknown never becomes zero. A card purchase on a tracked card whose statement
+closing day is unknown is unplaced with reason `unknown`, never placed with
+invented funding; no statement window is fabricated for that card.
 
 **Past the ledger horizon.** Unplaced with reason **Doesn't fit in the next 12
 months**. No invented date.

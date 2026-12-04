@@ -215,3 +215,22 @@ func TestUpgradeRejectsInvalidCycleStart(t *testing.T) {
 		})
 	}
 }
+
+func TestVerifyConvertedAcceptsNullableSupersededShape(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "app.db")
+	db, err := sqlite.SetupDatabase(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedUser(t, db, "alice")
+	// seedUser creates card-a..card-no-terms; make one a card with NULL.
+	if _, err := db.SQL().Exec(`UPDATE accounts SET kind='credit_card', statement_closing_day=NULL WHERE user_id='alice' AND id='card-a'`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	// a card with NULL (unknown) closing day and NULL on a non-card are valid
+	// on an already-converted, nullable source; verify-only accepts it.
+	if _, err := upgrade(path); err != nil {
+		t.Fatalf("verify-only on nullable shape failed: %v", err)
+	}
+}

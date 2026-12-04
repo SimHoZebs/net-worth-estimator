@@ -57,6 +57,10 @@ type cutState struct {
 	// It is the internal cash-ledger debit for a priced pending claim and
 	// never enters the served bill rows.
 	uncovered map[string]*float64
+	// unknownClosingDay is set when a tracked card carries no statement
+	// closing day: nothing can prove which paychecks its obligations fund,
+	// so dependent lefts and the cash check stay conservative, never zero.
+	unknownClosingDay bool
 }
 
 func cashEvidence(model *types.FinancialModel, settings *types.SafeSpendingSettings, cut int64) *cutState {

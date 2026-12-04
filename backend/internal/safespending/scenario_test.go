@@ -131,7 +131,7 @@ func (s *scenario) observedAt(accountID string, observedAt string) *scenario {
 }
 
 // card adds an enabled credit card closing on closingDay (1..31; 31 means the
-// last day of a shorter month; production defaults a missing day to 19). owed
+// last day of a shorter month; production leaves a missing day unknown). owed
 // is the amount currently owed, recorded as a negative card balance checkpoint
 // at the default observed time; omit it for a zero balance.
 func (s *scenario) card(id string, closingDay int, owed ...float64) *scenario {
@@ -139,7 +139,7 @@ func (s *scenario) card(id string, closingDay int, owed ...float64) *scenario {
 	if len(owed) > 0 {
 		balance = -owed[0]
 	}
-	s.model.Accounts = append(s.model.Accounts, types.Account{ID: id, Name: id, Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: closingDay})
+	s.model.Accounts = append(s.model.Accounts, types.Account{ID: id, Name: id, Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(closingDay)})
 	s.cardIDs = append(s.cardIDs, id)
 	s.requestCheckpoint(checkpointRequest{accountID: id, balance: balance, hasCheckpoint: true})
 	return s

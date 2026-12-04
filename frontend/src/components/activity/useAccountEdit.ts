@@ -44,7 +44,6 @@ export type AccountEditField =
 // Optional minimum/due terms are separate from the authoritative closing day.
 // Their empty inputs only prefill the form; terms are written only when a terms
 // field is edited, and can be removed without touching the closing day.
-const DEFAULT_STATEMENT_CLOSING_DAY = 19;
 
 function parseDay(raw: string): number | null {
 	const value = parseDisplayNumber(raw);
@@ -104,9 +103,10 @@ export function useAccountEdit(
 				? ""
 				: String(terms.minimumPercent * 100),
 		dueDay: terms ? String(terms.dueDay) : "",
-		statementClosingDay: String(
-			account.statementClosingDay || DEFAULT_STATEMENT_CLOSING_DAY,
-		),
+		statementClosingDay:
+			account.statementClosingDay == null
+				? ""
+				: String(account.statementClosingDay),
 	};
 	const [observedAt, setObservedAt] = useState<string | null>(null);
 	const editor = useInlineEditor<typeof source>({
@@ -204,8 +204,11 @@ export function useAccountEdit(
 				(draft.displayBasis ?? "available") !==
 				(account.displayBasis ?? "available");
 			const closingChanged =
+				draft.kind === "credit_card" &&
 				(draft.statementClosingDay ?? "") !==
-				String(account.statementClosingDay || DEFAULT_STATEMENT_CLOSING_DAY);
+					(account.statementClosingDay == null
+						? ""
+						: String(account.statementClosingDay));
 			if (
 				!kindChanged &&
 				!basisChanged &&
@@ -220,11 +223,12 @@ export function useAccountEdit(
 				return;
 			}
 			const closingDay = closingChanged
-				? parseDay(draft.statementClosingDay)
+				? parseDay(draft.statementClosingDay ?? "")
 				: null;
 			if (
 				closingChanged &&
-				(closingDay === null || closingDay < 1 || closingDay > 31)
+				closingDay !== null &&
+				(closingDay < 1 || closingDay > 31)
 			) {
 				setError("Enter a statement closing day between 1 and 31.");
 				return;
@@ -252,7 +256,7 @@ export function useAccountEdit(
 				},
 				draft.kind,
 				basisChanged ? draft.displayBasis : undefined,
-				closingDay ?? undefined,
+				closingChanged ? (closingDay === null ? null : closingDay) : undefined,
 			);
 			setSaving(false);
 			if (ok) reset();
@@ -294,11 +298,15 @@ export function useAccountEdit(
 			setError("Enter debt as a negative balance.");
 			return;
 		}
-		const statementClosingDay = parseDay(draft.statementClosingDay);
+		// Only a credit card carries a closing day; an empty field means
+		// unknown and clears it. A supplied day must be 1..31.
+		const statementClosingDay =
+			draft.kind === "credit_card"
+				? parseDay(draft.statementClosingDay ?? "")
+				: null;
 		if (
-			statementClosingDay === null ||
-			statementClosingDay < 1 ||
-			statementClosingDay > 31
+			statementClosingDay !== null &&
+			(statementClosingDay < 1 || statementClosingDay > 31)
 		) {
 			setError("Enter a statement closing day between 1 and 31.");
 			return;

@@ -53,7 +53,7 @@ func novemberForecastFixture(t *testing.T) (*types.FinancialModel, *types.SafeSp
 	settings.SavingsTarget = 500
 	model.Checkpoints[0].Balance = 392
 	model.Checkpoints[0].AvailableBalance = nil
-	model.Accounts[1].StatementClosingDay = 17
+	model.Accounts[1].StatementClosingDay = intDay(17)
 	model.Checkpoints[1].ObservedAt = mustDayClose(t, "2026-11-17")
 	model.Checkpoints[1].Balance = -275.55
 	model.Checkpoints[2].Balance = 0

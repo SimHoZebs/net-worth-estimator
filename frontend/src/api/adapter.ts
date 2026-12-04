@@ -60,7 +60,7 @@ export function balanceRowToDisplay(row: AccountBalanceRow): Account {
 		observedBalance: row.observedBalance ?? null,
 		availableBalance: row.availableBalance ?? null,
 		displayBasis: displayBasisOf(row.displayBasis),
-		statementClosingDay: row.statementClosingDay || 19,
+		statementClosingDay: row.statementClosingDay ?? null,
 		balanceCheck: row.hasCheckpoint,
 		source: row.syncOwned
 			? "Synced balance check"

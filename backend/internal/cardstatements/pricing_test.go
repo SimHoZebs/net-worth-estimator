@@ -300,7 +300,7 @@ func TestUnknownOlderDoesNotBlankUnrelatedNewer(t *testing.T) {
 	knownAt := mustStamp(t, "2026-12-10T12:00:00Z")
 	cut := mustClose(t, "2026-12-19")
 	model := &types.FinancialModel{
-		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}},
 		Transactions: []types.Transaction{
 			cardTx("unknown-charge", "card", unresolvedAt),
 			cardTx("known-charge", "card", knownAt),
@@ -351,7 +351,7 @@ func TestOpeningUnknownLeavesUnrelatedNewerPriced(t *testing.T) {
 	chargeAt := mustStamp(t, "2026-11-10T12:00:00Z")
 	cut := mustClose(t, "2026-11-19")
 	model := &types.FinancialModel{
-		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}},
 		Transactions: []types.Transaction{
 			cardTx("charge", "card", chargeAt),
 		},
@@ -394,7 +394,7 @@ func TestEstimateOpenCyclePricedWhenLastClosedUnknown(t *testing.T) {
 	// the open period holds only known activity and no payments.
 	chargeAt := mustStamp(t, "2026-11-10T12:00:00Z")
 	model := &types.FinancialModel{
-		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}},
 		Transactions: []types.Transaction{
 			cardTx("charge", "card", chargeAt),
 		},
@@ -424,7 +424,7 @@ func TestKnownCarryIntoUnknownPoisonsNewer(t *testing.T) {
 	model := &types.FinancialModel{
 		Accounts: []types.Account{
 			{ID: "cash", Kind: types.AccountKindCash, Enabled: true},
-			{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
+			{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)},
 		},
 	}
 	payment := cardPayment("pay", "cash", "card", 100, payAt, amounts)
@@ -477,7 +477,7 @@ func TestConsumedPaymentDoesNotPoisonNewer(t *testing.T) {
 	model := &types.FinancialModel{
 		Accounts: []types.Account{
 			{ID: "cash", Kind: types.AccountKindCash, Enabled: true},
-			{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
+			{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)},
 		},
 	}
 	payment := cardPayment("pay", "cash", "card", 100, payAt, amounts)
@@ -583,7 +583,7 @@ func TestNoSourcePaymentSettlesBilledCloseBeforeOpenCharges(t *testing.T) {
 	cut := mustClose(t, "2026-12-03")
 	amounts := map[string]float64{"charge": 1422.04}
 	model := &types.FinancialModel{
-		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}},
 	}
 	model.Transactions = []types.Transaction{
 		noSourceCredit("payment", "card", 2727.53, payAt, amounts),
@@ -627,7 +627,7 @@ func TestNoSourceCreditLeavesPartialCloseOutstanding(t *testing.T) {
 	cut := mustClose(t, "2026-12-03")
 	amounts := map[string]float64{}
 	model := &types.FinancialModel{
-		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}},
 	}
 	model.Transactions = []types.Transaction{
 		noSourceCredit("credit", "card", 275.55, creditAt, amounts),
@@ -668,7 +668,7 @@ func TestMerchantRefundReducesOpenWhenNoOlderStatementIsUnpaid(t *testing.T) {
 	cut := mustClose(t, "2026-12-03")
 	amounts := map[string]float64{"charge": 100}
 	model := &types.FinancialModel{
-		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}},
 	}
 	model.Transactions = []types.Transaction{
 		noSourceCredit("refund", "card", 30, refundAt, amounts),
@@ -707,7 +707,7 @@ func TestRefundLargerThanOldestStatementCarriesToTheNext(t *testing.T) {
 	cut := mustClose(t, "2026-12-03")
 	amounts := map[string]float64{"charge": 80}
 	model := &types.FinancialModel{
-		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}},
 	}
 	model.Transactions = []types.Transaction{
 		noSourceCredit("refund", "card", 150, refundAt, amounts),
@@ -748,7 +748,7 @@ func TestPendingNoSourceCreditKeepsTheGate(t *testing.T) {
 	cut := mustClose(t, "2026-12-03")
 	amounts := map[string]float64{}
 	model := &types.FinancialModel{
-		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19}},
+		Accounts: []types.Account{{ID: "card", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)}},
 	}
 	pending := noSourceCredit("pending-credit", "card", 50, creditAt, amounts)
 	pending.Pending = true
@@ -790,8 +790,8 @@ func TestCardToCardTransferKeepsExistingLegs(t *testing.T) {
 	src := "card-a"
 	model := &types.FinancialModel{
 		Accounts: []types.Account{
-			{ID: "card-a", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
-			{ID: "card-b", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19},
+			{ID: "card-a", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)},
+			{ID: "card-b", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)},
 		},
 	}
 	model.Transactions = []types.Transaction{
@@ -834,3 +834,5 @@ func TestCardToCardTransferKeepsExistingLegs(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+func intDay(v int) *int { return &v }

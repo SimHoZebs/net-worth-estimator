@@ -64,7 +64,7 @@ async function seedEvidence(api: APIRequestContext, billADate = "2026-11-20") {
 		enabled: true,
 		minBalance: account.kind === "cash" ? 0 : null,
 		maxBalance: account.kind === "debt" ? 0 : null,
-		statementClosingDay: 19,
+		statementClosingDay: account.kind === "credit_card" ? 19 : null,
 		color: "#2f6f4f",
 		display: {
 			name: account.name,
@@ -230,7 +230,7 @@ async function seedTrackedCard(api: APIRequestContext, payday: string) {
 		enabled: true,
 		minBalance: 0,
 		maxBalance: null,
-		statementClosingDay: 19,
+		statementClosingDay: kind === "credit_card" ? 19 : null,
 		color: "#2f6f4f",
 		display: {
 			name,
@@ -327,7 +327,7 @@ async function seedConfirmedBill(
 		enabled: true,
 		minBalance: 0,
 		maxBalance: null,
-		statementClosingDay: 19,
+		statementClosingDay: null,
 		color: "#2f6f4f",
 		display: {
 			name: "Synthetic checking",
@@ -428,7 +428,7 @@ async function seedFallbackNumeric(
 		enabled: true,
 		minBalance: 0,
 		maxBalance: null,
-		statementClosingDay: 19,
+		statementClosingDay: null,
 		color: "#2f6f4f",
 		display: {
 			name,
@@ -468,6 +468,7 @@ async function seedFallbackNumeric(
 					{
 						...account("evidence-unknown-card", "Synthetic unknown card"),
 						kind: "credit_card",
+						statementClosingDay: 19,
 					},
 				],
 				schedules: [...baseline.schedules, bill, salary],

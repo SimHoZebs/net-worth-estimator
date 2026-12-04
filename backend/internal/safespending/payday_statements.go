@@ -44,7 +44,17 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 	}
 	scopes := make([]cardScope, 0, len(cards))
 	for _, card := range cards {
-		day := cardstatements.ClosingDay(card)
+		day, known := cardstatements.ClosingDay(card)
+		if !known {
+			// A tracked card with no statement closing day produces no
+			// statements: nothing can prove which paychecks it funds, so
+			// every dependent left stays null with a reason naming the
+			// card, the cash check stays conservative, and no card
+			// purchase is placed with invented funding. Never a zero.
+			st.unknownClosingDay = true
+			reason(&st.s.Reasons, ReasonCardClosingDayUnknown+": "+card.Name)
+			continue
+		}
 		// StatementCloses marks the latest billed close closed and enumerates
 		// the open and future closes; the day-close nuance bills a close on
 		// today's date once end-of-day evidence exists.

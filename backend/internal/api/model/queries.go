@@ -88,8 +88,9 @@ type accountBalanceRow struct {
 	// DisplayBasis selects the owner-facing current balance: available
 	// (the default) or posted. It never changes the modeled balance.
 	DisplayBasis types.DisplayBasis `json:"displayBasis,omitempty"`
-	// StatementClosingDay is the account's authoritative closing day.
-	StatementClosingDay int `json:"statementClosingDay"`
+	// StatementClosingDay is the account's authoritative closing day,
+	// 1..31; null when unknown. Only credit cards can carry a value.
+	StatementClosingDay *int `json:"statementClosingDay"`
 	// RecognizedBusinessKey is a curated catalog key computed from the sync
 	// link and the owner's account name. It is read-only response metadata:
 	// it is not stored on the account, never affects its kind, and is absent

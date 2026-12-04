@@ -49,7 +49,7 @@ export function fixtureModel(
 				minBalance,
 				maxBalance,
 				color,
-				statementClosingDay: 19,
+				statementClosingDay: null,
 			}),
 		),
 		checkpoints: data.accounts.map((account) => ({

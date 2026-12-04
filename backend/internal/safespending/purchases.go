@@ -168,6 +168,9 @@ func applyPurchases(st *cutState, statements []statementSlice, base cashFlow, ho
 			accumulated := 0.0
 			local := []purchaseDraw{}
 			outcome := types.PlannedPurchaseSummary{PurchaseID: p.ID}
+			// Defensive symmetry with buy-from-one-paycheck: a tracked card
+			// with no closing day makes nothing provable.
+			sawUnknown := st.unknownClosingDay
 			for i := startIdx; i >= 0 && i < len(dates); i++ {
 				pkDate := dates[i]
 				setAside := S
@@ -178,6 +181,7 @@ func applyPurchases(st *cutState, statements []statementSlice, base cashFlow, ho
 				if !known {
 					outcome.Status = purchaseStatusUnplaced
 					outcome.Reason = strptr(reasonUnknown)
+					sawUnknown = true
 					break
 				}
 				if left-setAside < -purchaseLeftEpsilon {
@@ -215,12 +219,15 @@ func applyPurchases(st *cutState, statements []statementSlice, base cashFlow, ho
 				}
 			}
 			if !placed {
-				if outcome.Status != purchaseStatusUnplaced {
+				if sawUnknown {
+					outcome.Status = purchaseStatusUnplaced
+					outcome.Reason = strptr(reasonUnknown)
+				} else if outcome.Status != purchaseStatusUnplaced {
 					// coverage not reached within the ledger.
 					outcome.Status = purchaseStatusUnplaced
 					outcome.Reason = strptr(reasonBeyondLedger)
 				}
-				if outcome.Reason != nil && *outcome.Reason == reasonBeyondLedger {
+				if !sawUnknown && outcome.Reason != nil && *outcome.Reason == reasonBeyondLedger {
 					if accumulated <= purchaseMoneyEpsilon {
 						// No paycheck from the start through the horizon
 						// can spare S.
@@ -244,7 +251,9 @@ func applyPurchases(st *cutState, statements []statementSlice, base cashFlow, ho
 			// Buy from one paycheck.
 			outcome := types.PlannedPurchaseSummary{PurchaseID: p.ID}
 			candidates := candidateDates(st, statements, funding, accountID, earliest, horizon, dates)
-			sawUnknown := false
+			// A tracked card with no closing day cannot prove statement
+			// windows or funding: nothing is placed on invented funding.
+			sawUnknown := st.unknownClosingDay
 			sawCashShort := false
 			for _, d := range candidates {
 				if d > horizon {
@@ -307,7 +316,7 @@ func applyPurchases(st *cutState, statements []statementSlice, base cashFlow, ho
 
 	// Recompute left with all accepted draws applied, in place.
 	for i := range s.Paychecks {
-		recomputeLeft(&s.Paychecks[i])
+		recomputeLeft(&s.Paychecks[i], st.unknownClosingDay)
 	}
 	return acceptedEvents
 }

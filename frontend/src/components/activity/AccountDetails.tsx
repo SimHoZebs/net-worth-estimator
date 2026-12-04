@@ -431,6 +431,7 @@ export function AccountDetails({
 						min="1"
 						max="31"
 						step="1"
+						placeholder="Unknown"
 						className="w-48"
 						value={draft.statementClosingDay}
 						readOnly={ownerLocked}

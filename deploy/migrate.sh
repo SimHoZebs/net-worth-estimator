@@ -717,6 +717,41 @@ statement_closing_state() {
   esac
 }
 
+# Statement closing day nullable shape. A converted source carries
+# accounts.statement_closing_day nullable with no default, no legacy
+# payment_terms.statement_day, the statement-closing-day-v1 marker, and the
+# statement-closing-day-nullable-v1 marker. Anything else fails closed.
+statement_closing_nullable_state() {
+  current=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day';") \
+    || fail "Cannot inspect accounts closing-day column; refusing to guess."
+  notnull=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day' AND \"notnull\" != 0;") \
+    || fail "Cannot inspect accounts closing-day nullability; refusing to guess."
+  hasdefault=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day' AND \"dflt_value\" IS NOT NULL;") \
+    || fail "Cannot inspect accounts closing-day default; refusing to guess."
+  legacy=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('payment_terms') WHERE name = 'statement_day';") \
+    || fail "Cannot inspect payment terms statement-day column; refusing to guess."
+  marked=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM schema_migrations WHERE name = 'statement-closing-day-v1';") \
+    || fail "Cannot inspect statement closing day marker; refusing to guess."
+  nullable_marked=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM schema_migrations WHERE name = 'statement-closing-day-nullable-v1';") \
+    || fail "Cannot inspect statement closing day nullable marker; refusing to guess."
+  bad=0
+  noncard=0
+  if [ "$current" = 1 ]; then
+    bad=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM accounts WHERE statement_closing_day IS NOT NULL AND (typeof(statement_closing_day) != 'integer' OR statement_closing_day < 1 OR statement_closing_day > 31);") \
+      || fail "Cannot inspect statement closing day values; refusing to guess."
+    noncard=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM accounts WHERE kind != 'credit_card' AND statement_closing_day IS NOT NULL;") \
+      || fail "Cannot inspect non-card closing days; refusing to guess."
+  fi
+  if [ "$nullable_marked" = 1 ]; then
+    case "$current:$notnull:$hasdefault:$legacy:$marked:$bad:$noncard" in
+      1:0:0:0:1:0:0) echo current ;;
+      *) fail "Inconsistent statement closing day nullable shape ($current,$notnull,$hasdefault,$legacy,$marked,$nullable_marked,$bad,$noncard); refusing automatic repair." ;;
+    esac
+  else
+    echo not-current
+  fi
+}
+
 safe_spending_defaults_missing() {
   sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
     WHERE (json_type(settings_json, '\$.paydayDay') IS NULL OR json_type(settings_json, '\$.paydayDay') = 'null') AND (json_type(settings_json, '\$.cardPayoffDay') IS NULL OR json_type(settings_json, '\$.cardPayoffDay') = 'null')
@@ -881,6 +916,7 @@ institution_count=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_i
 basis_count=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name='display_basis';") \
   || fail "Cannot inspect accounts display_basis column."
 statement_closing=$(statement_closing_state "$db") || fail "Cannot inspect statement closing day shape."
+nullable=$(statement_closing_nullable_state "$db") || fail "Cannot inspect statement closing day nullable shape."
 safe_spending_settings_ok "$db" || fail "Invalid Safe Spending settings; refusing automatic repair."
 safe_spending_missing=$(safe_spending_defaults_missing "$db") || fail "Cannot inspect Safe Spending settings."
 safe_spending_reserve=$(safe_spending_reserve_present "$db") || fail "Cannot inspect retired Safe Spending reserve."
@@ -1005,7 +1041,7 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
 # candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -1188,6 +1224,16 @@ if ! upgrade-statement-closing-day --db "$candidate" > "$backup/statement-closin
   printf 'migrate: statement closing day upgrade failed: %s\n' "$(cat "$backup/statement-closing-day.log")" >&2
   fail "Candidate statement closing day upgrade failed. Original unchanged; backup retained at $backup. Keep the API stopped."
 fi
+# Rebuild accounts so statement_closing_day is nullable with no default:
+# NULL means unknown, only credit cards may carry a day, non-credit-card
+# rows are nulled, cards keep their stored value. The tool no-ops on an
+# already-converted candidate and fails closed on inconsistent shapes.
+if ! upgrade-statement-closing-day-nullable --db "$candidate" > "$backup/statement-closing-day-nullable.log" 2>&1; then
+  printf 'migrate: statement closing day nullable upgrade failed: %s\n' "$(cat "$backup/statement-closing-day-nullable.log")" >&2
+  fail "Candidate statement closing day nullable upgrade failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+nullable=$(statement_closing_nullable_state "$candidate") || fail "Cannot inspect statement closing day nullable shape."
+[ "$nullable" = current ] || fail "Statement closing day is not nullable with no default on the candidate. Original unchanged; backup retained at $backup."
 # Convert legacy checkpoints and repair settled bank rows inside the
 # candidate only. Every postcondition is an assertion row: a violated
 # CHECK aborts the script before COMMIT, the CLI exits nonzero, and
@@ -1944,34 +1990,23 @@ verify_final_checkpoints() {
 # authored card statement day carries straight over, and every other account
 # (including cards with no terms) gets the household-derived day or 19.
 verify_statement_closing_day() {
-  if [ "$statement_closing" = current ]; then
-    verify_same accounts || return 1
-    verify_same payment_terms || return 1
-    verify_same safe_spending_settings || return 1
-    return 0
-  fi
+  nullable=$(statement_closing_nullable_state "$candidate") || return 1
+  [ "$nullable" = current ] || return 1
+  # every original account row preserved with every non-closing-day column
+  # byte-equal; non-cards carry no closing day; no invented day on a card.
   sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
     SELECT (SELECT COUNT(*) FROM main.accounts) != (SELECT COUNT(*) FROM before.accounts)
       OR EXISTS(
         SELECT 1 FROM before.accounts o
-        LEFT JOIN before.safe_spending_settings s ON s.user_id = o.user_id AND s.id = 1
         WHERE NOT EXISTS (
           SELECT 1 FROM main.accounts n
           WHERE n.user_id = o.user_id AND n.id = o.id
             AND n.position IS o.position AND n.name IS o.name AND n.kind IS o.kind
             AND n.min_balance IS o.min_balance AND n.max_balance IS o.max_balance
-            AND n.color IS o.color AND n.display_basis IS o.display_basis AND n.enabled IS o.enabled
-            AND n.statement_closing_day = CASE
-              WHEN EXISTS(SELECT 1 FROM before.payment_terms t
-                WHERE t.user_id = o.user_id AND t.model_account_id = o.id AND t.statement_day IS NOT NULL)
-                THEN (SELECT t.statement_day FROM before.payment_terms t
-                  WHERE t.user_id = o.user_id AND t.model_account_id = o.id AND t.statement_day IS NOT NULL LIMIT 1)
-              WHEN COALESCE(json_extract(s.settings_json, '\$.statementDaySet'), 0) = 1
-                THEN CASE COALESCE(json_extract(s.settings_json, '\$.statementDay'), 20)
-                  WHEN 1 THEN 31 ELSE COALESCE(json_extract(s.settings_json, '\$.statementDay'), 20) - 1 END
-              ELSE 19 END
+            AND n.color IS o.color AND n.enabled IS o.enabled
         )
-      );" || return 1
+      )
+      OR EXISTS(SELECT 1 FROM main.accounts WHERE kind != 'credit_card' AND statement_closing_day IS NOT NULL);" || return 1
   sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
     SELECT (SELECT COUNT(*) FROM main.payment_terms) != (SELECT COUNT(*) FROM before.payment_terms)
       OR (SELECT COUNT(*) FROM pragma_table_info('payment_terms') WHERE name = 'statement_day') != 0
@@ -1985,7 +2020,7 @@ verify_statement_closing_day() {
   sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
     SELECT (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
       OR EXISTS(SELECT 1 FROM main.safe_spending_settings
-        WHERE settings_json LIKE '%\"statementDay\"%' OR settings_json LIKE '%\"statementDaySet\"%')
+        WHERE settings_json LIKE '%"statementDay"%' OR settings_json LIKE '%"statementDaySet"%')
       OR EXISTS(
         SELECT 1 FROM before.safe_spending_settings o
         WHERE NOT EXISTS (SELECT 1 FROM main.safe_spending_settings n

@@ -188,13 +188,19 @@ func assignBills(st *cutState) {
 func deriveLeft(st *cutState) {
 	s := st.s
 	for i := range s.Paychecks {
-		recomputeLeft(&s.Paychecks[i])
+		recomputeLeft(&s.Paychecks[i], st.unknownClosingDay)
 	}
 }
 
 // recomputeLeft prices one paycheck's left from scratch, subtracting
-// planned-purchase draws. Unknown inputs leave left null, never zero.
-func recomputeLeft(paycheck *types.SafeSpendingPaycheck) {
+// planned-purchase draws. Unknown inputs leave left null, never zero. A
+// tracked card with no closing day makes no paycheck provably funded, so
+// left stays null too.
+func recomputeLeft(paycheck *types.SafeSpendingPaycheck, unknownClosingDay bool) {
+	if unknownClosingDay {
+		paycheck.Left = nil
+		return
+	}
 	if paycheck.Amount == nil || paycheck.BillsTotal == nil {
 		paycheck.Left = nil
 		return

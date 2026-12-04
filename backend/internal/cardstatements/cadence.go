@@ -12,14 +12,18 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// DefaultClosingDay is the statement closing day used when a card has no
-// authored closing day. The card editor persists 1..31; 19 is its default.
-const DefaultClosingDay = 19
-
-// ClosingDay returns the card's authored closing day, falling back to the
-// default when the value is outside 1..31.
-func ClosingDay(account types.Account) int {
-	return clampDay(account.StatementClosingDay, DefaultClosingDay)
+// ClosingDay returns the card's authored closing day and whether it is
+// known. known is false when the card carries no closing day (nil); no
+// fallback day is invented.
+func ClosingDay(account types.Account) (day int, known bool) {
+	if account.StatementClosingDay == nil {
+		return 0, false
+	}
+	day = *account.StatementClosingDay
+	if day < 1 || day > 31 {
+		return 0, false
+	}
+	return day, true
 }
 
 func clampDay(value, fallback int) int {

@@ -39,7 +39,7 @@ export async function persistSyncedAccountKind(
 	},
 	kind: AccountKind,
 	displayBasis?: "available" | "posted",
-	statementClosingDay?: number,
+	statementClosingDay?: number | null,
 ): Promise<boolean> {
 	const row = getAccountBalances()?.accounts.find(
 		(row) => row.id === account.id,
@@ -61,7 +61,9 @@ export async function persistSyncedAccountKind(
 				kind,
 				enabled: account.enabled,
 				...(displayBasis === undefined ? {} : { displayBasis }),
-				...(statementClosingDay === undefined ? {} : { statementClosingDay }),
+				...(statementClosingDay === undefined || kind !== "credit_card"
+					? {}
+					: { statementClosingDay }),
 				...(minBalance === undefined ? {} : { minBalance }),
 				...(maxBalance === undefined ? {} : { maxBalance }),
 				...(color === undefined ? {} : { color }),

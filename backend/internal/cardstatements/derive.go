@@ -47,7 +47,12 @@ func DeriveStatements(model *types.FinancialModel, settings *types.SafeSpendingS
 
 	derived := []types.DerivedStatement{}
 	for _, card := range cards {
-		day := ClosingDay(card)
+		day, known := ClosingDay(card)
+		if !known {
+			// A card with no closing day has no statement cadence: no
+			// closes are derived and no close date is ever fabricated.
+			continue
+		}
 		lastClosed := LastClosingBefore(day, today)
 		if dayClose {
 			lastClosed = LastClosingBefore(day, shiftIsoDay(today, 1))

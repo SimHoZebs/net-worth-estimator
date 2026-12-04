@@ -151,7 +151,10 @@ function editStub(account: Account) {
 			minimumFixed: "",
 			minimumPercent: "",
 			dueDay: "",
-			statementClosingDay: String(account.statementClosingDay ?? 19),
+			statementClosingDay:
+				account.statementClosingDay == null
+					? ""
+					: String(account.statementClosingDay),
 		},
 		formId: "account-form",
 		activeField: null,

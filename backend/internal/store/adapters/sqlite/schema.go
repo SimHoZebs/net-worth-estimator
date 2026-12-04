@@ -274,7 +274,7 @@ func schemaStatements() []string {
 			max_balance REAL,
 			color TEXT,
 			display_basis TEXT NOT NULL DEFAULT 'available',
-			statement_closing_day INTEGER NOT NULL DEFAULT 19,
+			statement_closing_day INTEGER,
 			enabled INTEGER NOT NULL,
 			PRIMARY KEY (user_id, id)
 		)`,
@@ -457,6 +457,7 @@ func schemaStatements() []string {
 		receiptSchema,
 		`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('receipt-evidence-v1')`,
 		`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('statement-closing-day-v1')`,
+		`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('statement-closing-day-nullable-v1')`,
 		`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('derived-card-statements-v1')`,
 		`CREATE TABLE IF NOT EXISTS provider_connections (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -687,6 +688,30 @@ var requiredSchemaIndexes = derivedSchemaRequirements.indexes
 var requiredSchemaTriggers = derivedSchemaRequirements.triggers
 
 func validateSchemaObjects(db queryer) error {
+	// The current shape stores unknown closing days as NULL; the column is
+	// nullable with no default and the superseding marker is provisioned.
+	// A NOT NULL or DEFAULT 19 shape is rejected.
+	var marked int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE name = 'statement-closing-day-nullable-v1'`).Scan(&marked); err != nil {
+		return err
+	}
+	if marked != 1 {
+		return fmt.Errorf("%w: missing statement-closing-day-nullable-v1 marker", ErrSetupRequired)
+	}
+	var notNull int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day' AND "notnull" != 0`).Scan(&notNull); err != nil {
+		return err
+	}
+	if notNull != 0 {
+		return fmt.Errorf("%w: accounts.statement_closing_day must be nullable", ErrSetupRequired)
+	}
+	var hasDefault int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day' AND "dflt_value" IS NOT NULL`).Scan(&hasDefault); err != nil {
+		return err
+	}
+	if hasDefault != 0 {
+		return fmt.Errorf("%w: accounts.statement_closing_day must have no default", ErrSetupRequired)
+	}
 	for table, columns := range requiredSchemaColumns {
 		var count int
 		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&count); err != nil {

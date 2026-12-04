@@ -552,7 +552,7 @@ test("legacy schedule frequencies convert to recurrences", async (t) => {
   assert.equal(await sha256File(db), hashAfter);
 });
 
-test("retired cycle start becomes each account's closing day", async (t) => {
+test("retired cycle start becomes each card's closing day", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-closing-day-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { db, owner } = await fullBase(directory);
@@ -560,7 +560,8 @@ test("retired cycle start becomes each account's closing day", async (t) => {
   await sqlite(db, `ALTER TABLE accounts DROP COLUMN statement_closing_day;
     ALTER TABLE payment_terms ADD COLUMN statement_day INTEGER;
     DELETE FROM schema_migrations WHERE name = 'statement-closing-day-v1';
-    INSERT INTO accounts(user_id, id, position, name, kind, enabled) VALUES ('${owner}','card-a',0,'A','debt',1),('${owner}','card-b',1,'B','debt',1),('${owner}','card-c',2,'C','debt',1),('${owner}','card-no-terms',3,'D','debt',1);
+    DELETE FROM schema_migrations WHERE name = 'statement-closing-day-nullable-v1';
+    INSERT INTO accounts(user_id, id, position, name, kind, enabled) VALUES ('${owner}','card-a',0,'A','credit_card',1),('${owner}','card-b',1,'B','credit_card',1),('${owner}','card-c',2,'C','credit_card',1),('${owner}','card-no-terms',3,'D','credit_card',1),('${owner}','checking',4,'E','cash',1);
     INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"statementDay":22,"statementDaySet":true,"reserve":100}');
     INSERT INTO payment_terms(user_id, model_account_id, position, minimum_fixed, due_day, statement_day) VALUES
       ('${owner}','card-a',0,25,10,NULL),('${owner}','card-b',1,25,10,15),('${owner}','card-c',2,25,10,1);`);
@@ -570,8 +571,11 @@ test("retired cycle start becomes each account's closing day", async (t) => {
   assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('payment_terms') WHERE name='statement_day';"), "0");
-  assert.equal(await rows(db, "SELECT id || ':' || statement_closing_day FROM accounts ORDER BY id;"),
-    "card-a:21\ncard-b:15\ncard-c:1\ncard-no-terms:21");
+  assert.equal(await rows(db, "SELECT id || ':' || COALESCE(statement_closing_day, '') FROM accounts ORDER BY id;"),
+    "card-a:21\ncard-b:15\ncard-c:1\ncard-no-terms:21\nchecking:");
+  // non-credit-card accounts carry no closing day; column nullable with no default
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM accounts WHERE kind != 'credit_card' AND statement_closing_day IS NOT NULL;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name='statement_closing_day' AND \"notnull\"=0 AND \"dflt_value\" IS NULL;"), "1");
   const settings = await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}' AND id = 1;`);
   assert.doesNotMatch(settings, /statementDay/);
   assert.doesNotMatch(settings, /"reserve"/);
@@ -2352,6 +2356,7 @@ set -eu
 test "$(id -u)" = 10001
 test -x /app/migrate.sh
 test -x /app/upgrade-statement-closing-day
+test -x /app/upgrade-statement-closing-day-nullable
 if /app/migrate.sh 2>/dev/null; then exit 1; fi
 test ! -e "$NET_WORTH_ESTIMATOR_DB"
 export NET_WORTH_ESTIMATOR_DB='/tmp/analysis fixture.db'

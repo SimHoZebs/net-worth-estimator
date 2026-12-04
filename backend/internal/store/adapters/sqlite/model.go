@@ -206,7 +206,7 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 		color := nullable(account.Color)
 		if _, err := tx.Exec(
 			`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?, :user_id)`,
-			account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), closingDayForStore(account.StatementClosingDay), boolToInt(account.Enabled),
+			account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), boolToInt(account.Enabled),
 		); err != nil {
 			return fmt.Errorf("insert account %s: %w", account.ID, err)
 		}
@@ -569,8 +569,13 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		var color sql.NullString
 		var basis string
 		var enabled int64
-		if err := accountRows.Scan(&account.ID, &account.Name, &kind, &minBalance, &maxBalance, &color, &basis, &account.StatementClosingDay, &enabled); err != nil {
+		var closingDay sql.NullInt64
+		if err := accountRows.Scan(&account.ID, &account.Name, &kind, &minBalance, &maxBalance, &color, &basis, &closingDay, &enabled); err != nil {
 			return nil, err
+		}
+		if closingDay.Valid {
+			value := int(closingDay.Int64)
+			account.StatementClosingDay = &value
 		}
 		account.Kind = types.AccountKind(kind)
 		account.DisplayBasis = types.NormalizeDisplayBasis(types.DisplayBasis(basis))
@@ -770,15 +775,6 @@ func boolToInt(value bool) int {
 		return 1
 	}
 	return 0
-}
-
-// closingDayForStore maps the zero value of a hand-built Account to the
-// default closing day. The API applies the same default before a write.
-func closingDayForStore(day int) int {
-	if day == 0 {
-		return 19
-	}
-	return day
 }
 
 // nullable maps a pointer to a SQL nullable argument: nil becomes NULL.

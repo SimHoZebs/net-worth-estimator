@@ -54,7 +54,7 @@
 					},
 					"statementClosingDay": {
 						"format": "int64",
-						"type": "integer"
+						"type": ["integer", "null"]
 					}
 				},
 				"required": [
@@ -146,7 +146,7 @@
 					},
 					"statementClosingDay": {
 						"format": "int64",
-						"type": "integer"
+						"type": ["integer", "null"]
 					},
 					"syncOwned": {
 						"type": "boolean"
@@ -248,10 +248,9 @@
 						"type": "string"
 					},
 					"statementClosingDay": {
-						"format": "int64",
 						"maximum": 31,
 						"minimum": 1,
-						"type": "integer"
+						"type": ["integer", "null"]
 					}
 				},
 				"required": ["name", "kind", "enabled"],

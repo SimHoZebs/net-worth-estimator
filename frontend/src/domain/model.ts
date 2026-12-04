@@ -59,8 +59,9 @@ export interface Account {
 	// posted is the posted observation.
 	displayBasis: AccountDisplayBasis;
 	// Authoritative statement closing day, independent of payment terms.
-	// Day 31 means the last day of a shorter month.
-	statementClosingDay?: number;
+	// Day 31 means the last day of a shorter month. null (or absent) means
+	// unknown; only credit cards can carry a value.
+	statementClosingDay?: number | null;
 }
 
 /** Display transaction adapted from a saved transaction or schedule row. */

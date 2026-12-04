@@ -116,8 +116,10 @@ type Account struct {
 	DisplayBasis DisplayBasis `json:"displayBasis,omitempty" enum:"available,posted"`
 	// StatementClosingDay is the authoritative day this card's statement
 	// closes, 1..31, independent of optional payment terms. Day 31 means the
-	// last day of a shorter month. It defaults to 19.
-	StatementClosingDay int `json:"statementClosingDay"`
+	// last day of a shorter month. nil means the closing day is unknown and
+	// no statement cadence can be derived. Only credit_card accounts may
+	// carry a value.
+	StatementClosingDay *int `json:"statementClosingDay"`
 }
 
 func (a *Account) MinBalanceValue() float64 {

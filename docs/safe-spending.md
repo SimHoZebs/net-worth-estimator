@@ -171,7 +171,8 @@ sheet.
 ## Dates
 
 Each paycheck period runs from its paycheck date through the day before the
-next paycheck. Each card closes on its own statement closing day and the
+next paycheck. Each card closes on its own statement closing day, when known,
+and the
 payoff covers the statements whose payoff date maps to one paycheck. The
 first ledger period starts with the latest received paycheck, or with the
 first upcoming paycheck when none has been received; in that case the
@@ -210,7 +211,13 @@ computed:
 
 - Statements are derived from each card's closing-day cadence plus recorded
   bank evidence, as owned by the cardstatements package, so no billed balance
-  close date or due date is recorded by hand.
+  close date or due date is recorded by hand. A tracked card whose statement
+  closing day is unknown produces no statements and cannot prove which
+  paychecks it funds: every dependent paycheck `left` is null with a
+  `card-closing-day-unknown` reason naming the card, the cash check stays
+  conservative (spare is unknown, never a silent zero, and nothing is dropped
+  as zero), and a card purchase on that card is unplaced with reason
+  `unknown`, never placed with invented funding.
 - A posted settlement that happens inside the first ledger period bars its
   exact occurrence even when that occurrence came due earlier, so a paid
   bill never resurfaces in the served bills. An unlinked older occurrence
@@ -242,7 +249,10 @@ a payment and applying it to a statement stay separate decisions.
 The saved settings document carries `cardPayoffDay` for the card payoff day
 defaulting to 30 and `savingsTarget` for the per-paycheck savings goal in
 dollars defaulting to 0. `cardAccountIds` names the tracked cards, where null
-tracks every declared credit card and an empty list tracks none.
+tracks every declared credit card and an empty list tracks none. A tracked
+card with an unknown statement closing day stays tracked; it contributes no
+statements and leaves dependent `left` null with a `card-closing-day-unknown`
+reason naming the card rather than being dropped as zero.
 `cashAccountIds` names the cash accounts: null falls back to the first
 enabled cash account and then the first cash account when no stored id
 survives, while an explicit empty list selects no cash account and the card

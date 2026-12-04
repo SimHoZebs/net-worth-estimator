@@ -93,6 +93,11 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 	}
 	due := 0.0
 	known := true
+	// A tracked card with no statement closing day cannot prove its
+	// obligations are covered: spare stays unknown, never a silent zero.
+	if st.unknownClosingDay {
+		known = false
+	}
 	// Placed purchases debit cash before the next paycheck exactly like
 	// bills: a placed cash purchase dated before it, and a card purchase
 	// whose payoff falls before it. Set-asides are not cash movements.
@@ -334,6 +339,11 @@ func baseCashFlow(st *cutState, forecasts []paydayForecast, statements []stateme
 			continue
 		}
 		day.outgoing += *owed
+	}
+	if st.unknownClosingDay {
+		// A tracked card with no closing day hides obligations of unknown
+		// size and date; nothing is silently dropped as zero.
+		flow.at(s.CashAsOf).debtUnknown = true
 	}
 	return flow
 }

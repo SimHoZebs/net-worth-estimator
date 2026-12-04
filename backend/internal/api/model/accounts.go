@@ -2,7 +2,9 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -23,8 +25,9 @@ type accountBody struct {
 	// (the default) or posted. It never changes the modeled balance.
 	DisplayBasis types.DisplayBasis `json:"displayBasis,omitempty"`
 	// StatementClosingDay is this card's authoritative closing day, 1..31.
-	// Omitted means the default 19.
-	StatementClosingDay *int `json:"statementClosingDay,omitempty" minimum:"1" maximum:"31"`
+	// Omitted keeps the stored day; explicit null clears it back to unknown;
+	// a number sets it. Only credit cards may carry a value.
+	StatementClosingDay closingDayUpdate `json:"statementClosingDay,omitempty"`
 	// Balance with ObservedAt records the opening (create) or moved (update)
 	// balance observation atomically with the account write, so callers
 	// never sequence a second checkpoint request. Omitted balance leaves
@@ -39,13 +42,13 @@ type accountBody struct {
 	Source *string `json:"source,omitempty"`
 }
 
-// defaultStatementClosingDay is the closing day when a caller omits it.
-const defaultStatementClosingDay = 19
-
 func (b accountBody) toAccount(id string) types.Account {
-	closingDay := defaultStatementClosingDay
-	if b.StatementClosingDay != nil {
-		closingDay = *b.StatementClosingDay
+	// A sent value sets the day; an explicit null clears it to unknown; an
+	// omitted field carries no day here (update keeps the stored value).
+	var closingDay *int
+	if b.StatementClosingDay.sent && !b.StatementClosingDay.cleared {
+		day := b.StatementClosingDay.day
+		closingDay = &day
 	}
 	out := types.Account{
 		Name: b.Name, Kind: b.Kind,
@@ -63,6 +66,42 @@ func (b accountBody) toAccount(id string) types.Account {
 	return out
 }
 
+// closingDayUpdate is the tri-state wire shape for statementClosingDay on
+// account writes. sent is false when the field is omitted (update keeps the
+// stored day); sent with cleared is explicit JSON null (clear back to
+// unknown); sent with a number sets a day 1..31.
+type closingDayUpdate struct {
+	sent    bool
+	cleared bool
+	day     int
+}
+
+// UnmarshalJSON records presence. A key that is present calls this method;
+// absent keys leave the zero value untouched.
+func (c *closingDayUpdate) UnmarshalJSON(data []byte) error {
+	c.sent = true
+	if string(data) == "null" {
+		c.cleared = true
+		return nil
+	}
+	var day int
+	if err := json.Unmarshal(data, &day); err != nil {
+		return err
+	}
+	if day < 1 || day > 31 {
+		return fmt.Errorf("statementClosingDay must be between 1 and 31")
+	}
+	c.day = day
+	return nil
+}
+
+// Schema exposes a nullable integer 1..31; omission stays optional.
+func (closingDayUpdate) Schema(_ huma.Registry) *huma.Schema {
+	one := 1.0
+	thirtyOne := 31.0
+	return &huma.Schema{Type: huma.TypeInteger, Nullable: true, Minimum: &one, Maximum: &thirtyOne}
+}
+
 type accountInput struct {
 	Body accountBody `json:"body"`
 }
@@ -72,6 +111,36 @@ type accountOutput struct {
 }
 
 func accountID(account types.Account) string { return account.ID }
+
+// resolveClosingDay applies update semantics for statementClosingDay. An
+// omitted field keeps the stored day for a credit card; an explicit clear
+// (JSON null) resets to unknown; a sent number sets it. Changing a card to
+// another kind clears its day; an account becoming a card starts unknown
+// unless the same write sets a day. A number sent for a non-card kind is
+// left in place so validation rejects it; every non-card otherwise stores
+// NULL.
+func resolveClosingDay(update closingDayUpdate, kind types.AccountKind, stored *types.Account) *int {
+	if kind != types.AccountKindCreditCard {
+		// A number sent for a non-card kind is left in place so validation
+		// rejects it; changing a card to another kind clears its day.
+		if update.sent && !update.cleared {
+			day := update.day
+			return &day
+		}
+		return nil
+	}
+	if update.sent {
+		if update.cleared {
+			return nil
+		}
+		day := update.day
+		return &day
+	}
+	if stored != nil && stored.Kind == types.AccountKindCreditCard {
+		return stored.StatementClosingDay
+	}
+	return nil
+}
 
 // findModelAccount returns the stored account with id, or nil when absent.
 func findModelAccount(model *types.FinancialModel, id string) *types.Account {
@@ -182,8 +251,7 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 		body := input.Body
 		nameOK := body.Name == existing.Name ||
 			(existing.Display != nil && body.Name == existing.Display.Name)
-		closingChanged := body.StatementClosingDay != nil &&
-			*body.StatementClosingDay != existing.StatementClosingDay
+		closingChanged := body.StatementClosingDay.sent
 		if body.Balance != nil || body.MinBalance != nil || body.MaxBalance != nil || body.Color != nil ||
 			!nameOK || body.Kind != existing.Kind || body.Enabled != existing.Enabled || closingChanged {
 			return huma.Error409Conflict("Edit this account through its loan form so principal, interest, and rules stay consistent.")
@@ -203,18 +271,15 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 			model.Accounts = replaceByID(model.Accounts, account.ID, accountID, account)
 		} else {
 			account.Display = types.PassthroughDisplay(account.ID, account.Name)
-			if stored := findModelAccount(model, account.ID); stored != nil {
+			stored := findModelAccount(model, account.ID)
+			if stored != nil {
 				if account.DisplayBasis == "" {
 					account.DisplayBasis = stored.DisplayBasis
-				}
-				// An omitted closing day keeps the stored one, so unrelated
-				// account edits never reset a card's authoritative value.
-				if input.Body.StatementClosingDay == nil {
-					account.StatementClosingDay = stored.StatementClosingDay
 				}
 			} else if account.DisplayBasis == "" {
 				account.DisplayBasis = types.DisplayBasisAvailable
 			}
+			account.StatementClosingDay = resolveClosingDay(input.Body.StatementClosingDay, account.Kind, stored)
 			model.Accounts = replaceByID(model.Accounts, account.ID, accountID, account)
 		}
 		if balance != nil {

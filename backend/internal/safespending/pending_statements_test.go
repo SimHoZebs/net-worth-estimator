@@ -50,7 +50,7 @@ func TestKnownPendingCardChargeForecastsIntoOpenStatement(t *testing.T) {
 func buildBeyondHorizon(t *testing.T, hold *types.Transaction) (types.SafeSpendingSummary, []types.DerivedStatement) {
 	t.Helper()
 	model, settings := paydayFixture(t)
-	model.Accounts[1].StatementClosingDay = 30
+	model.Accounts[1].StatementClosingDay = intDay(30)
 	model.Checkpoints = append(model.Checkpoints,
 		types.Checkpoint{AccountID: "card-a", Balance: -500, ObservedAt: mustDayClose(t, "2026-11-30")},
 		types.Checkpoint{AccountID: "card-b", Balance: -150, ObservedAt: mustDayClose(t, "2026-11-19")})

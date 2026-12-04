@@ -219,7 +219,7 @@ func TestPurchaseSetAsideTooLarge(t *testing.T) {
 func TestPurchaseUnknownLeft(t *testing.T) {
 	sc := newScenario(t).at(situationCut).cash("main", 100000).paycheck("salary", 4000, 30, "main")
 	// a tracked card with no observation leaves its paycheck left unknown.
-	sc.model.Accounts = append(sc.model.Accounts, types.Account{ID: "ghost", Name: "ghost", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
+	sc.model.Accounts = append(sc.model.Accounts, types.Account{ID: "ghost", Name: "ghost", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)})
 	sc.cardIDs = append(sc.cardIDs, "ghost")
 	sc.model.PlannedPurchases = []types.PlannedPurchase{{ID: "p", Name: "p", FundingAccountID: ptr("ghost"), Cost: 10, EarliestDate: "2026-11-26", Enabled: true, Priority: 0}}
 	s := sc.build()

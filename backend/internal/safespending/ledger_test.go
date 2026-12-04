@@ -156,7 +156,7 @@ func TestLedgerUnknownIncomeLeavesLeftNull(t *testing.T) {
 func TestLedgerUnknownStatementLeavesLeftNull(t *testing.T) {
 	sc := newScenario(t).at(situationCut).cash("main", 1000).
 		paycheck("salary", 4000, 30, "main")
-	sc.model.Accounts = append(sc.model.Accounts, types.Account{ID: "ghost", Name: "Ghost", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
+	sc.model.Accounts = append(sc.model.Accounts, types.Account{ID: "ghost", Name: "Ghost", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)})
 	sc.cardIDs = append(sc.cardIDs, "ghost")
 	s := sc.build()
 	if !hasReason(s, ReasonStatementBalanceUnavailable) && !hasReason(s, ReasonStatementEstimateUnavailable) {
@@ -593,7 +593,7 @@ func TestLedgerUnknownBillNullsCashLowFromItsPeriodOn(t *testing.T) {
 // stays known: only the unknown statement blocks the totals.
 func TestLedgerCardWithoutObservationLeavesLeftNull(t *testing.T) {
 	sc := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main")
-	sc.model.Accounts = append(sc.model.Accounts, types.Account{ID: "ghost", Name: "Ghost", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: 19})
+	sc.model.Accounts = append(sc.model.Accounts, types.Account{ID: "ghost", Name: "Ghost", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)})
 	sc.cardIDs = append(sc.cardIDs, "ghost")
 	s := sc.build()
 	if !hasReason(s, ReasonStatementBalanceUnavailable) {
