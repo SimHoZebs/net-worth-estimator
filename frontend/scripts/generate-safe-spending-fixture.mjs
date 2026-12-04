@@ -75,6 +75,7 @@ function paycheckLiteral(paycheck) {
 	const statements = (paycheck.statements ?? [])
 		.map(statementLiteral)
 		.join(",\n");
+	const bills = (paycheck.bills ?? []).map(billLiteral).join(",\n");
 	return `{
 \tdate: ${literal(paycheck.date)},
 \tperiodEnd: ${literal(paycheck.periodEnd)},
@@ -86,7 +87,9 @@ ${indent(statements, 2)}
 \tbillsTotal: ${literal(paycheck.billsTotal)},
 \tbillsPaid: ${literal(paycheck.billsPaid)},
 \tbillsScheduled: ${literal(paycheck.billsScheduled)},
-\tbillIds: ${JSON.stringify(paycheck.billIds ?? [])},
+\tbills: [
+${indent(bills, 2)}
+\t],
 \tsavingsGoal: ${literal(paycheck.savingsGoal)},
 \tleft: ${literal(paycheck.left)},
 \tcashLow: ${literal(paycheck.cashLow)},

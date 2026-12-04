@@ -193,7 +193,9 @@ calculation authority; the quoted labels are the exact interface strings.
 - **Bills paid** are the in-period direct bills already paid or held, with
   status paid or pending (`billsPaid` on each paycheck). **Bills scheduled**
   are the unpaid remainder (`billsScheduled`). When known they sum to the
-  period's bills in cents. Displayed as "Bills paid" and "Bills scheduled".
+  period's bills in cents. Each paycheck carries its bill rows (`bills` on
+  each paycheck) and the card lists them under those two labels. Displayed
+  as "Bills paid" and "Bills scheduled".
 - **Short by** is the dated cash guard (`forecastCashRoom`): the lowest
   projected cash before a scheduled payment. Displayed as "Short by" on a
   negative Spare cash headline and, when spare cash is unknown, as "Short by

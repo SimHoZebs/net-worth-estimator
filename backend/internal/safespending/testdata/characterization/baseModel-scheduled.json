@@ -24,8 +24,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2026-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2026-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -42,8 +52,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -60,8 +80,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -78,8 +108,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -96,8 +136,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -114,8 +164,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -132,8 +192,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -150,8 +220,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -168,8 +248,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -186,8 +276,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -204,8 +304,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -222,8 +332,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -293,8 +413,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2026-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2026-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -311,8 +441,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -329,8 +469,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -347,8 +497,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -365,8 +525,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -383,8 +553,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -401,8 +581,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -419,8 +609,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -437,8 +637,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -455,8 +665,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -473,8 +693,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -491,8 +721,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -551,8 +791,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2026-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2026-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -569,8 +819,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -587,8 +847,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -605,8 +875,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -623,8 +903,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -641,8 +931,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -659,8 +959,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -677,8 +987,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -695,8 +1015,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -713,8 +1043,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -731,8 +1071,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -749,8 +1099,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -809,8 +1169,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2026-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2026-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -827,8 +1197,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -845,8 +1225,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -863,8 +1253,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -881,8 +1281,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -899,8 +1309,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -917,8 +1337,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -935,8 +1365,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -953,8 +1393,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -971,8 +1421,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -989,8 +1449,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1007,8 +1477,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1067,8 +1547,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2026-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2026-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1085,8 +1575,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1103,8 +1603,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1121,8 +1631,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1139,8 +1659,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1157,8 +1687,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1175,8 +1715,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1193,8 +1743,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1211,8 +1771,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1229,8 +1799,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1247,8 +1827,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1265,8 +1855,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1283,7 +1883,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 4000,
             "cashLow": 34844.43,
@@ -1341,8 +1941,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2026-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2026-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1359,8 +1969,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1377,8 +1997,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1395,8 +2025,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1413,8 +2053,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1431,8 +2081,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1449,8 +2109,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1467,8 +2137,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1485,8 +2165,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1503,8 +2193,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1521,8 +2221,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1539,8 +2249,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1557,7 +2277,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 4000,
             "cashLow": 30844.43,
@@ -1615,8 +2335,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2026-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2026-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1633,8 +2363,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1651,8 +2391,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1669,8 +2419,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1687,8 +2447,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1705,8 +2475,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1723,8 +2503,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1741,8 +2531,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1759,8 +2559,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1777,8 +2587,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1795,8 +2615,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1813,8 +2643,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1831,8 +2671,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1849,8 +2699,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1867,7 +2727,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 4000,
             "cashLow": 30844.43,
@@ -1925,8 +2785,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2026-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2026-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1943,8 +2813,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1961,8 +2841,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1979,8 +2869,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -1997,8 +2897,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2015,8 +2925,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2033,8 +2953,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2051,8 +2981,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2069,8 +3009,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2087,8 +3037,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2105,8 +3065,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2123,8 +3093,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2141,8 +3121,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2159,8 +3149,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2177,8 +3177,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2237,8 +3247,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2255,8 +3275,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2273,8 +3303,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2291,8 +3331,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2309,8 +3359,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2327,8 +3387,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2345,8 +3415,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2363,8 +3443,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2381,8 +3471,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2399,8 +3499,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2027-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2027-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2417,8 +3527,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2435,8 +3555,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2453,8 +3583,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-03-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-03-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-03-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2471,8 +3611,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-04-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-04-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-04-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2489,8 +3639,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-05-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-05-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-05-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2507,8 +3667,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-06-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-06-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-06-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2525,8 +3695,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-07-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-07-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-07-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2543,8 +3723,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-08-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-08-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-08-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2561,8 +3751,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-09-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-09-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-09-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2579,8 +3779,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-10-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-10-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-10-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2597,8 +3807,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-11-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-11-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-11-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2615,8 +3835,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2028-12-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-12-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2028-12-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2633,8 +3863,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2029-01-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2029-01-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2029-01-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2651,8 +3891,18 @@
             "billsTotal": 1200,
             "billsPaid": 0,
             "billsScheduled": 1200,
-            "billIds": [
-              "schedule:rent:2029-02-15"
+            "bills": [
+              {
+                "id": "schedule:rent:2029-02-15",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "checking",
+                "name": "rent",
+                "date": "2029-02-15",
+                "amount": 1200,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 2800,
@@ -2669,7 +3919,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 4000,
             "cashLow": 34844.43,

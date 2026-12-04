@@ -638,9 +638,33 @@ func TestSituationNovember17Example(t *testing.T) {
 	}
 	assertMoney(t, openB.Amount, 2615.01)
 	assertMoney(t, upcoming.BillsTotal, 3963.57)
-	if len(upcoming.BillIDs) != 1 || upcoming.BillIDs[0] != "schedule:housing:2026-12-01" {
-		t.Fatalf("upcoming bill ids %+v", upcoming.BillIDs)
+	// Every paycheck carries its in-period direct bill rows, not just ids;
+	// the rows drive the BillsPaid/BillsScheduled split.
+	if len(upcoming.Bills) != 1 {
+		t.Fatalf("upcoming bills %+v", upcoming.Bills)
 	}
+	housing := upcoming.Bills[0]
+	if housing.ID != "schedule:housing:2026-12-01" || housing.Name != "housing" || housing.Status != "unpaid" || housing.Date != "2026-12-01" {
+		t.Fatalf("housing bill %+v", housing)
+	}
+	assertMoney(t, housing.Amount, 3963.57)
+	assertBillsMatchSplit(t, upcoming)
+	// A later, non-received paycheck beyond the served bills window still
+	// carries full rows (name, amount, status); top-level bills only cover
+	// the received period.
+	later := paycheckByDate(t, s, "2027-01-30")
+	if later.Received {
+		t.Fatalf("later paycheck marked received %+v", later)
+	}
+	if len(later.Bills) != 1 {
+		t.Fatalf("later bills %+v", later.Bills)
+	}
+	laterPeriod := later.Bills[0]
+	if laterPeriod.ID != "schedule:later-period:2027-01-30" || laterPeriod.Name != "later-period" || laterPeriod.Status != "unpaid" || laterPeriod.Date != "2027-01-30" {
+		t.Fatalf("later-period bill %+v", laterPeriod)
+	}
+	assertMoney(t, laterPeriod.Amount, 999)
+	assertBillsMatchSplit(t, later)
 	if upcoming.SavingsGoal != 500 {
 		t.Fatalf("savings goal %+v", upcoming)
 	}
@@ -650,4 +674,24 @@ func TestSituationNovember17Example(t *testing.T) {
 		t.Fatalf("received-period bills %+v", s.Bills)
 	}
 	assertMoney(t, s.ForecastCashRoom, 300.92)
+}
+
+// assertBillsMatchSplit checks a paycheck's Bills rows against its
+// BillsPaid/BillsScheduled totals in cents-preserving dollars: paid and
+// pending rows count as paid, every other status counts as scheduled.
+func assertBillsMatchSplit(t *testing.T, paycheck types.SafeSpendingPaycheck) {
+	t.Helper()
+	var paid, scheduled float64
+	for _, bill := range paycheck.Bills {
+		if bill.Amount == nil {
+			t.Fatalf("bill amount unknown in %+v", paycheck.Bills)
+		}
+		if bill.Status == "paid" || bill.Status == "pending" {
+			paid += *bill.Amount
+		} else {
+			scheduled += *bill.Amount
+		}
+	}
+	assertMoney(t, paycheck.BillsPaid, paid)
+	assertMoney(t, paycheck.BillsScheduled, scheduled)
 }

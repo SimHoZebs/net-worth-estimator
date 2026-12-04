@@ -34,7 +34,7 @@ func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []
 			PeriodEnd:      periodEnd,
 			Received:       forecast.date <= s.CashAsOf,
 			Statements:     []types.SafeSpendingPaycheckStatement{},
-			BillIDs:        []string{},
+			Bills:          []types.SafeSpendingBill{},
 			SavingsGoal:    st.settings.SavingsTarget,
 			Purchases:      []types.PlannedPurchaseDraw{},
 			PurchasesTotal: money(0),
@@ -155,9 +155,10 @@ func assignBills(st *cutState) {
 				break
 			}
 		}
-		// Bills are sorted by date, so appending keeps each period's ids in
-		// date order.
-		s.Paychecks[owner].BillIDs = append(s.Paychecks[owner].BillIDs, bill.ID)
+		// Bills are sorted by date, so appending keeps each period's bills
+		// in date order. The rows are the ones driving BillsPaid and
+		// BillsScheduled below.
+		s.Paychecks[owner].Bills = append(s.Paychecks[owner].Bills, bill)
 		if bill.Amount == nil || *bill.Amount < 0 {
 			unknown[owner] = true
 			continue

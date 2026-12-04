@@ -49,7 +49,7 @@ function openPaycheck(
 		billsTotal: 0,
 		billsPaid: null,
 		billsScheduled: null,
-		billIds: [],
+		bills: [],
 		savingsGoal: 0,
 		purchases: [],
 		purchasesTotal: 0,

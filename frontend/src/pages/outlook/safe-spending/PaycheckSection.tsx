@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { exactMoney } from "@/domain/format.ts";
 import type { Account } from "@/domain/model.ts";
 import { BudgetAmount, budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
+import { PaycheckBills } from "./PaycheckBills.tsx";
 import {
 	buildPaycheckBudgetGraph,
 	type PurchaseSegmentInput,
@@ -255,6 +256,7 @@ export function PaycheckSection({
 					)}
 				</dl>
 			)}
+			<PaycheckBills bills={paycheck.bills ?? []} />
 			{children}
 		</section>
 	);

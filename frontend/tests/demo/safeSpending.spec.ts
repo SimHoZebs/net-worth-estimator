@@ -14,7 +14,9 @@ test("seeded account demo", async ({ page }) => {
 		await expect(
 			page.getByRole("region", { name: "Spare cash" }),
 		).toBeVisible();
-		await expect(page.getByRole("region", { name: "Bills" })).toBeVisible();
+		await expect(
+			page.getByRole("list", { name: "Bills scheduled" }),
+		).toBeVisible();
 	}
 	await page
 		.getByRole("button", {

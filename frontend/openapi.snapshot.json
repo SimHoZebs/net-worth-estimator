@@ -5305,9 +5305,10 @@
 						"format": "double",
 						"type": ["number", "null"]
 					},
-					"billIds": {
+					"bills": {
+						"description": "In-period direct bills behind billsPaid/billsScheduled, in date order; never null",
 						"items": {
-							"type": "string"
+							"$ref": "#/components/schemas/SafeSpendingBill"
 						},
 						"type": ["array", "null"]
 					},
@@ -5375,7 +5376,7 @@
 					"billsTotal",
 					"billsPaid",
 					"billsScheduled",
-					"billIds",
+					"bills",
 					"savingsGoal",
 					"left",
 					"cashLow",

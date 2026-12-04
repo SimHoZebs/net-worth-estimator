@@ -13,6 +13,8 @@ export const SAFE_SPENDING_LABELS = {
 	left: "Left",
 	billsPaid: "Bills paid",
 	billsScheduled: "Bills scheduled",
+	/** Marker on a pending bill row. */
+	billPending: "Pending",
 	plannedPurchases: "Planned purchases",
 	/** Suffix on a fully paid closed statement row/legend. */
 	statementPaidSuffix: "paid",

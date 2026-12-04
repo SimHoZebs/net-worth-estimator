@@ -24,7 +24,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -40,7 +40,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -56,7 +56,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -72,7 +72,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -88,7 +88,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -104,7 +104,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -120,7 +120,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -136,7 +136,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -152,7 +152,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -168,7 +168,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -184,7 +184,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -200,8 +200,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -218,8 +228,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -236,8 +256,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -254,8 +284,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -272,8 +312,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -290,8 +340,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -308,8 +368,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -326,8 +396,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -344,8 +424,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -362,8 +452,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -380,8 +480,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -398,8 +508,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -416,7 +536,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -476,7 +596,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -492,7 +612,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -508,7 +628,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -524,7 +644,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -540,7 +660,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -556,7 +676,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -572,7 +692,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -588,7 +708,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -604,7 +724,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -620,7 +740,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -636,7 +756,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -652,8 +772,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -670,8 +800,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -688,8 +828,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -706,8 +856,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -724,8 +884,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -742,8 +912,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -760,8 +940,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -778,8 +968,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -796,8 +996,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -814,8 +1024,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -832,8 +1052,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -850,8 +1080,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -868,7 +1108,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": 81245.19,
@@ -926,7 +1166,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -942,7 +1182,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -958,7 +1198,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -974,7 +1214,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -990,7 +1230,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1006,7 +1246,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1022,7 +1262,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1038,7 +1278,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1054,7 +1294,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1070,7 +1310,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1086,7 +1326,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1102,8 +1342,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1120,8 +1370,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1138,8 +1398,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1156,8 +1426,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1174,8 +1454,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1192,8 +1482,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1210,8 +1510,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1228,8 +1538,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1246,8 +1566,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1264,8 +1594,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1282,8 +1622,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1300,8 +1650,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1318,7 +1678,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": 81245.19,
@@ -1376,7 +1736,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1392,7 +1752,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1408,7 +1768,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1424,7 +1784,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1440,7 +1800,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1456,7 +1816,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1472,7 +1832,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1488,7 +1848,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1504,7 +1864,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1520,7 +1880,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1536,7 +1896,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1552,8 +1912,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1570,8 +1940,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1588,8 +1968,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1606,8 +1996,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1624,8 +2024,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1642,8 +2052,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1660,8 +2080,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1678,8 +2108,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1696,8 +2136,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1714,8 +2164,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1732,8 +2192,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1750,8 +2220,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -1768,7 +2248,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": 81245.19,
@@ -1826,7 +2306,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1842,7 +2322,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1858,7 +2338,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1874,7 +2354,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1890,7 +2370,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1906,7 +2386,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1922,7 +2402,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1938,7 +2418,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1954,7 +2434,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1970,7 +2450,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -1986,7 +2466,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2002,8 +2482,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2020,8 +2510,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2038,8 +2538,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2056,8 +2566,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2074,8 +2594,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2092,8 +2622,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2110,8 +2650,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2128,8 +2678,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2146,8 +2706,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2164,8 +2734,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2182,8 +2762,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2200,8 +2790,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2218,8 +2818,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2236,7 +2846,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": 88694.84,
@@ -2294,7 +2904,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2310,7 +2920,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2326,7 +2936,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2342,7 +2952,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2358,7 +2968,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2374,7 +2984,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2390,7 +3000,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2406,7 +3016,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2422,7 +3032,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2438,7 +3048,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2454,7 +3064,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2470,8 +3080,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2488,8 +3108,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2506,8 +3136,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2524,8 +3164,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2542,8 +3192,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2560,8 +3220,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2578,8 +3248,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2596,8 +3276,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2614,8 +3304,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2632,8 +3332,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2650,8 +3360,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2668,8 +3388,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2686,8 +3416,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2704,7 +3444,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": 81245.19,
@@ -2762,7 +3502,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2778,7 +3518,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2794,7 +3534,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2810,7 +3550,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2826,7 +3566,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2842,7 +3582,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2858,7 +3598,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2874,7 +3614,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2890,7 +3630,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -2906,8 +3646,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2924,8 +3674,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2942,8 +3702,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2960,8 +3730,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2978,8 +3758,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -2996,8 +3786,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3014,8 +3814,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3032,8 +3842,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3050,8 +3870,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3068,8 +3898,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3086,8 +3926,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3104,8 +3954,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3122,8 +3982,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3140,8 +4010,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3158,8 +4038,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3176,7 +4066,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": 81245.19,
@@ -3234,7 +4124,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -3250,7 +4140,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -3266,7 +4156,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -3282,7 +4172,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -3298,7 +4188,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -3314,7 +4204,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -3330,7 +4220,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -3346,7 +4236,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": null,
@@ -3362,8 +4252,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3380,8 +4280,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2026-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2026-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2026-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3398,8 +4308,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3416,8 +4336,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3434,8 +4364,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3452,8 +4392,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3470,8 +4420,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3488,8 +4448,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3506,8 +4476,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3524,8 +4504,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3542,8 +4532,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3560,8 +4560,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3578,8 +4588,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3596,8 +4616,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3614,8 +4644,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3632,8 +4672,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3692,8 +4742,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3710,8 +4770,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3728,8 +4798,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3746,8 +4826,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3764,8 +4854,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3782,8 +4882,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3800,8 +4910,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3818,8 +4938,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3836,8 +4966,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3854,8 +4994,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2027-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2027-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2027-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3872,8 +5022,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3890,8 +5050,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3908,8 +5078,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-03-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-03-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-03-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3926,8 +5106,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-04-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-04-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-04-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3944,8 +5134,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-05-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-05-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-05-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3962,8 +5162,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-06-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-06-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-06-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3980,8 +5190,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-07-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-07-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-07-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -3998,8 +5218,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-08-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-08-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-08-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -4016,8 +5246,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-09-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-09-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-09-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -4034,8 +5274,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-10-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-10-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-10-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -4052,8 +5302,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-11-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-11-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-11-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -4070,8 +5330,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2028-12-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2028-12-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2028-12-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -4088,8 +5358,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2029-01-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2029-01-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2029-01-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -4106,8 +5386,18 @@
             "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
-            "billIds": [
-              "schedule:rent:2029-02-21"
+            "bills": [
+              {
+                "id": "schedule:rent:2029-02-21",
+                "transactionId": null,
+                "actualDate": null,
+                "scheduleId": "rent",
+                "accountId": "main",
+                "name": "rent",
+                "date": "2029-02-21",
+                "amount": 91.08,
+                "status": "unpaid"
+              }
             ],
             "savingsGoal": 0,
             "left": 7358.57,
@@ -4124,7 +5414,7 @@
             "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
-            "billIds": [],
+            "bills": [],
             "savingsGoal": 0,
             "left": 7449.65,
             "cashLow": 88694.84,

@@ -52,9 +52,11 @@ type SafeSpendingPaycheck struct {
 	// they sum to BillsTotal in cents.
 	BillsPaid      *float64 `json:"billsPaid" doc:"In-period direct bills already paid or held"`
 	BillsScheduled *float64 `json:"billsScheduled" doc:"In-period direct bills still unpaid"`
-	BillIDs        []string `json:"billIds"`
-	SavingsGoal    float64  `json:"savingsGoal"`
-	Left           *float64 `json:"left"`
+	// Bills are the in-period direct bills behind BillsPaid/BillsScheduled,
+	// in date order; never null.
+	Bills       []SafeSpendingBill `json:"bills" doc:"In-period direct bills behind billsPaid/billsScheduled, in date order; never null"`
+	SavingsGoal float64            `json:"savingsGoal"`
+	Left        *float64           `json:"left"`
 	// CashLow is the lowest projected cash balance within this paycheck's
 	// period on the same dated timeline that reports forecastCashRoom. The
 	// first published paycheck's window starts at the cash cut using the

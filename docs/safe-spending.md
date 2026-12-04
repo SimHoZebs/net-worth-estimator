@@ -26,7 +26,8 @@ verbatim.
   unknown it reads "Short by $X before a scheduled payment". A shortage
   appears only in spare cash and this note, never in the paycheck amounts.
 - Each paycheck splits its in-period direct **bills** into **Bills paid**
-  and **Bills scheduled**.
+  and **Bills scheduled**. Each paycheck carries its bill rows (`bills` on
+  each paycheck) and the card lists them under those two labels.
 - The card shows one paycheck at a time, starting with the first one not
   yet received, or the last published one when all are received. Previous
   and Next buttons step through every published paycheck with the same row
