@@ -61,7 +61,7 @@ describe("safe spending paycheck budget", () => {
 		expect(november[4]).toBeCloseTo((95.52 / 7449.65) * 100, 6);
 		expect(november.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 6);
 		expect(html).toContain('data-tone="sage" data-pattern="solid"');
-		expect(html).toContain('data-tone="sage" data-pattern="hatch"');
+		expect(html).toContain('data-tone="emerald" data-pattern="hatch"');
 	});
 
 	it("suffixes a fully paid closed statement with 'paid', keeping amount as billed", () => {

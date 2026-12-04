@@ -53,9 +53,16 @@
 			var(--color-violet-500),
 			var(--color-violet-400)
 		);
-		/* Planned-purchase draws: distinct from statements, Bills, Savings
-		   goal and Left. */
 		--chart-series-5: light-dark(var(--color-rose-500), var(--color-rose-400));
+		--chart-series-6: light-dark(
+			var(--color-emerald-600),
+			var(--color-emerald-400)
+		);
+		--chart-series-7: light-dark(
+			var(--color-orange-600),
+			var(--color-orange-400)
+		);
+		--chart-series-8: light-dark(var(--color-cyan-600), var(--color-cyan-400));
 		/* Layer scale. Every overlay surface sits on a documented rung so
 		   open order never depends on an ad-hoc z-index. The div-based
 		   overlays below paint in DOM order, so these rungs decide their
@@ -103,4 +110,7 @@
 	--color-chart-series-3: var(--chart-series-3);
 	--color-chart-series-4: var(--chart-series-4);
 	--color-chart-series-5: var(--chart-series-5);
+	--color-chart-series-6: var(--chart-series-6);
+	--color-chart-series-7: var(--chart-series-7);
+	--color-chart-series-8: var(--chart-series-8);
 }

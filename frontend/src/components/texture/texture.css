@@ -46,6 +46,33 @@
 		);
 		background-size: --spacing(2) --spacing(2);
 	}
+	[data-tone="emerald"][data-pattern="dots"] {
+		background-image: radial-gradient(
+			circle,
+			color-mix(in oklab, var(--chart-series-6) 45%, var(--color-black))
+				--spacing(0.5),
+			transparent --spacing(0.5)
+		);
+		background-size: --spacing(2) --spacing(2);
+	}
+	[data-tone="orange"][data-pattern="dots"] {
+		background-image: radial-gradient(
+			circle,
+			color-mix(in oklab, var(--chart-series-7) 45%, var(--color-black))
+				--spacing(0.5),
+			transparent --spacing(0.5)
+		);
+		background-size: --spacing(2) --spacing(2);
+	}
+	[data-tone="cyan"][data-pattern="dots"] {
+		background-image: radial-gradient(
+			circle,
+			color-mix(in oklab, var(--chart-series-8) 45%, var(--color-black))
+				--spacing(0.5),
+			transparent --spacing(0.5)
+		);
+		background-size: --spacing(2) --spacing(2);
+	}
 	[data-pattern="hatch"] {
 		background-image:
 			repeating-linear-gradient(

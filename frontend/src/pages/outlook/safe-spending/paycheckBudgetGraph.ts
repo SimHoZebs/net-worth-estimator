@@ -25,18 +25,43 @@ export interface PaycheckBudgetGraph {
 /** The legend label for the paycheck-amount boundary marker. */
 export const PAYCHECK_BOUNDARY_LABEL = "Paycheck";
 
-/** Purchase draws share a tone distinct from statements, Bills, Savings
- * goal and Left. */
-export const PURCHASE_TONE: TextureTone = "rose";
+/** Purchase draws cycle through distinct tones in segment order, paired
+ * with a cycling pattern, so repeated purchases stay distinguishable. */
+export const PURCHASE_TONES: TextureTone[] = [
+	"rose",
+	"orange",
+	"cyan",
+	"emerald",
+];
+
+/** Purchase texture cycle, in segment order. */
+const PURCHASE_PATTERNS: TexturePattern[] = [
+	"hatch",
+	"solid",
+	"stripes",
+	"dots",
+];
 
 export interface PurchaseSegmentInput {
 	label: string;
 	amount: number | null | undefined;
 }
 
-/** Card statements share the sage tone, which the Bills, Savings goal and
- * Left segments never use, and differ by pattern in card order so each card
- * keeps its look wherever it appears. */
+/** Card statements cycle through distinct tones in card order, so each
+ * card keeps a stable tone wherever it appears. */
+const STATEMENT_TONES: TextureTone[] = [
+	"sage",
+	"emerald",
+	"cyan",
+	"tan",
+	"orange",
+	"rose",
+	"blue",
+	"plum",
+];
+
+/** Card statements differ by pattern in card order; tone and pattern are
+ * paired so a repeated card keeps its look wherever it appears. */
 const STATEMENT_PATTERNS: TexturePattern[] = [
 	"solid",
 	"hatch",
@@ -135,7 +160,7 @@ export function buildPaycheckBudgetGraph({
 			segments.push({
 				label: statement.label,
 				amount: cents[index]! / 100,
-				tone: "sage",
+				tone: STATEMENT_TONES[index % STATEMENT_TONES.length]!,
 				pattern: STATEMENT_PATTERNS[index % STATEMENT_PATTERNS.length]!,
 			});
 		}
@@ -152,7 +177,9 @@ export function buildPaycheckBudgetGraph({
 		segments.push({
 			label: labels.billsScheduled,
 			amount: scheduled / 100,
-			tone: "tan",
+			// Bills paid keep tan; scheduled bills take their own hue so
+			// paid vs scheduled differ in color, not just pattern.
+			tone: "orange",
 			pattern: "stripes",
 		});
 	}
@@ -169,8 +196,8 @@ export function buildPaycheckBudgetGraph({
 			segments.push({
 				label: purchase.label,
 				amount: purchaseCents[index]! / 100,
-				tone: PURCHASE_TONE,
-				pattern: "hatch",
+				tone: PURCHASE_TONES[index % PURCHASE_TONES.length]!,
+				pattern: PURCHASE_PATTERNS[index % PURCHASE_PATTERNS.length]!,
 			});
 		}
 	}

@@ -28,11 +28,15 @@ describe("paycheck budget graph model", () => {
 			]),
 		).toEqual([
 			["Card A", 275.55, "sage", "solid"],
-			["Card B", 2615.01, "sage", "hatch"],
-			[labels.billsScheduled, 3963.57, "tan", "stripes"],
+			["Card B", 2615.01, "emerald", "hatch"],
+			[labels.billsScheduled, 3963.57, "orange", "stripes"],
 			[labels.savingsGoal, 500, "blue", "dots"],
 			[labels.left, 95.52, "plum", "solid"],
 		]);
+		// the common 2-card + scheduled + goal + left case: every adjacent
+		// segment pair differs in tone
+		const tones = graph!.segments.map((segment) => segment.tone);
+		expect(new Set(tones).size).toBe(tones.length);
 		const sum = graph!.segments.reduce(
 			(total, segment) => total + segment.amount,
 			0,
@@ -56,12 +60,18 @@ describe("paycheck budget graph model", () => {
 			]),
 		).toEqual([
 			["Card A", 275.55, "sage", "solid"],
-			["Card B", 2615.01, "sage", "hatch"],
+			["Card B", 2615.01, "emerald", "hatch"],
 			[labels.billsPaid, 1000, "tan", "solid"],
-			[labels.billsScheduled, 2963.57, "tan", "stripes"],
+			[labels.billsScheduled, 2963.57, "orange", "stripes"],
 			[labels.savingsGoal, 500, "blue", "dots"],
 			[labels.left, 95.52, "plum", "solid"],
 		]);
+		// bills paid vs scheduled differ in tone, not just pattern
+		const paid = graph!.segments.find((s) => s.label === labels.billsPaid)!;
+		const scheduled = graph!.segments.find(
+			(s) => s.label === labels.billsScheduled,
+		)!;
+		expect(paid.tone).not.toBe(scheduled.tone);
 	});
 
 	it("draws an overdrawn paycheck as its obligations with a paycheck boundary", () => {
@@ -115,7 +125,7 @@ describe("paycheck budget graph model", () => {
 		]);
 	});
 
-	it("adds purchase segments with a distinct tone, integer cents, and stays additive", () => {
+	it("adds purchase segments with distinct tones, integer cents, and stays additive", () => {
 		const graph = buildPaycheckBudgetGraph({
 			...november,
 			amount: november.amount + 700,
@@ -127,20 +137,24 @@ describe("paycheck budget graph model", () => {
 			],
 		});
 		expect(graph).not.toBeNull();
-		const purchases = graph!.segments.filter((s) => s.tone === "rose");
+		const purchases = graph!.segments.filter(
+			(s) => s.label === "Headphones" || s.label === "Laptop set aside",
+		);
 		expect(purchases.map((s) => [s.label, s.amount])).toEqual([
 			["Headphones", 350],
 			["Laptop set aside", 350],
 		]);
+		// repeated purchases get distinct tone+pattern per purchase index
+		const combos = purchases.map((s) => `${s.tone}/${s.pattern}`);
+		expect(new Set(combos).size).toBe(purchases.length);
+		const purchaseTones = purchases.map((s) => s.tone);
+		expect(new Set(purchaseTones).size).toBe(purchases.length);
 		// left segment still last, statements/bills/goal unchanged
 		expect(graph!.segments.at(-1)!.label).toBe(labels.left);
 		const sum = graph!.segments.reduce((t, s) => t + s.amount, 0);
 		expect(Math.round(sum * 100)).toBe(
 			Math.round((november.amount + 700) * 100),
 		);
-		// distinct tone vs statements/bills/goal/left
-		const tones = new Set(graph!.segments.map((s) => s.tone));
-		expect(tones.has("rose")).toBe(true);
 	});
 
 	it("aggregates purchasesTotal into one segment", () => {
@@ -150,10 +164,10 @@ describe("paycheck budget graph model", () => {
 			purchasesTotal: 800,
 			purchases: [{ label: labels.plannedPurchases, amount: 800 }],
 		});
-		expect(graph!.segments.filter((s) => s.tone === "rose")).toHaveLength(1);
-		expect(graph!.segments.find((s) => s.tone === "rose")!.label).toBe(
-			labels.plannedPurchases,
+		const aggregate = graph!.segments.filter(
+			(s) => s.label === labels.plannedPurchases,
 		);
+		expect(aggregate).toHaveLength(1);
 	});
 
 	it("withholds the graph when a purchase part is unknown or inconsistent", () => {

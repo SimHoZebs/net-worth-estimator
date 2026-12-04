@@ -9,7 +9,16 @@
 export const TEXTURE_PATTERNS = ["solid", "stripes", "dots", "hatch"] as const;
 export type TexturePattern = (typeof TEXTURE_PATTERNS)[number];
 
-export const TEXTURE_TONES = ["sage", "tan", "blue", "plum", "rose"] as const;
+export const TEXTURE_TONES = [
+	"sage",
+	"tan",
+	"blue",
+	"plum",
+	"rose",
+	"emerald",
+	"orange",
+	"cyan",
+] as const;
 export type TextureTone = (typeof TEXTURE_TONES)[number];
 
 /** Tone to chart token, mirroring the SegmentedBar tone classes. */
@@ -19,6 +28,9 @@ const TONE_TOKENS: Record<TextureTone, string> = {
 	blue: "var(--chart-series-3)",
 	plum: "var(--chart-series-4)",
 	rose: "var(--chart-series-5)",
+	emerald: "var(--chart-series-6)",
+	orange: "var(--chart-series-7)",
+	cyan: "var(--chart-series-8)",
 };
 
 /** Tone to background utility for HTML swatches and segments. */
@@ -28,6 +40,9 @@ export const TONE_BACKGROUNDS: Record<TextureTone, string> = {
 	blue: "bg-chart-series-3",
 	plum: "bg-chart-series-4",
 	rose: "bg-chart-series-5",
+	emerald: "bg-chart-series-6",
+	orange: "bg-chart-series-7",
+	cyan: "bg-chart-series-8",
 };
 
 export function toneToken(tone: TextureTone): string {
