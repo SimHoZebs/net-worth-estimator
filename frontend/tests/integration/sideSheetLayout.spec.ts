@@ -210,6 +210,7 @@ async function clickText(page: Page, text: Locator): Promise<void> {
 async function expectTransactionIconAlignment(
 	row: Locator,
 	viewportWidth: number,
+	expectedButtons = 1,
 ): Promise<void> {
 	const geometry = await row.evaluate((el) => {
 		const name = el.querySelector("th") as HTMLElement;
@@ -246,8 +247,8 @@ async function expectTransactionIconAlignment(
 	});
 	const mobile = viewportWidth < 640;
 	// One open action in the row header; the icon trigger itself is not a
-	// button.
-	expect(geometry.headerButtons).toBe(1);
+	// button. Read-only rows render no action.
+	expect(geometry.headerButtons).toBe(expectedButtons);
 	expect(geometry.headerText).toBe(true);
 	expect(geometry.triggerTag).not.toBe("BUTTON");
 	if (mobile) {
@@ -265,7 +266,11 @@ async function expectTransactionIconAlignment(
 		expect(geometry.triggerGap).toBe(8);
 		expect(geometry.amountPaddingLeft).toBe(8);
 	} else {
-		expect(Math.abs(geometry.iconLeft - geometry.nameLeft)).toBe(28);
+		// 20px cell inset plus the 8px inner inset; the open button's
+		// transparent border reserves one more pixel.
+		expect(
+			Math.abs(geometry.iconLeft - geometry.nameLeft - 28),
+		).toBeLessThanOrEqual(1);
 		expect(geometry.namePaddingLeft).toBe(20);
 		expect(geometry.triggerPaddingLeft).toBe(8);
 		expect(geometry.triggerGap).toBe(12);
@@ -837,7 +842,7 @@ test("read-only transaction row aligns its icon with no date repeats", async ({
 		await page.setViewportSize(viewport);
 		await expect(row).toBeVisible();
 		await expect(row.locator("[data-transaction-icon]")).toBeVisible();
-		await expectTransactionIconAlignment(row, viewport.width);
+		await expectTransactionIconAlignment(row, viewport.width, 0);
 		await expectNoHorizontalOverflow(page);
 	}
 });
