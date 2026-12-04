@@ -1,5 +1,9 @@
+import { Fragment, useMemo } from "react";
 import { TransactionRow } from "../../../components/activity/TransactionRow.tsx";
-import { TransactionTable } from "../../../components/activity/TransactionTable.tsx";
+import {
+	TransactionGroupHeader,
+	TransactionTable,
+} from "../../../components/activity/TransactionTable.tsx";
 import {
 	transactionTransferState,
 	type TransferListState,
@@ -7,6 +11,8 @@ import {
 import type { AccountTransaction } from "../../../domain/accountActivity.ts";
 import type { Transaction } from "../../../domain/model.ts";
 import type { TransactionOrder } from "../../../domain/transactionSort.ts";
+import { dateLabel } from "../../../domain/format.ts";
+import { groupConsecutiveBy } from "../../../domain/transactionGroups.ts";
 import { amountText } from "./amountText.ts";
 
 export function SafeSpendingSectionHeader({
@@ -57,6 +63,10 @@ export function TransactionSectionView({
 	onInspect: (transaction: AccountTransaction) => void;
 	order: TransactionOrder;
 }) {
+	const grouped = useMemo(
+		() => groupConsecutiveBy(transactions, (item) => item.date),
+		[transactions],
+	);
 	if (!transactions.length) {
 		return (
 			<div className="border-t border-border pt-3">
@@ -67,21 +77,28 @@ export function TransactionSectionView({
 	return (
 		<TransactionTable
 			className="border-t-0"
-			caption={`${caption}, ${order === "oldest" ? "oldest first" : "newest first"}`}
+			caption={`${caption}, grouped by date, ${order === "oldest" ? "oldest first" : "newest first"}`}
 		>
-			{transactions.map((transaction) => (
-				<TransactionRow
-					key={transaction.id}
-					transaction={transaction}
-					savedTransaction={
-						savedTransactions.get(transaction.transactionId) ?? null
-					}
-					transfer={transactionTransferState(
-						transferState,
-						transaction.transactionId,
-					)}
-					onEdit={() => onInspect(transaction)}
-				/>
+			{grouped.map((group, index) => (
+				<Fragment key={`${group.key}-${index}`}>
+					<TransactionGroupHeader>
+						<time dateTime={group.key}>{dateLabel(group.key, true)}</time>
+					</TransactionGroupHeader>
+					{group.items.map((transaction) => (
+						<TransactionRow
+							key={transaction.id}
+							transaction={transaction}
+							savedTransaction={
+								savedTransactions.get(transaction.transactionId) ?? null
+							}
+							transfer={transactionTransferState(
+								transferState,
+								transaction.transactionId,
+							)}
+							onEdit={() => onInspect(transaction)}
+						/>
+					))}
+				</Fragment>
 			))}
 		</TransactionTable>
 	);

@@ -5,7 +5,7 @@ import {
 	ArrowUpRight,
 	Users,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { UserScopeError } from "@/api/scopedRequest.ts";
 import { getUserScope, ownerResource } from "@/auth/resourceScope.ts";
@@ -30,7 +30,11 @@ import {
 	SelectValue,
 } from "@/components/ui/select.tsx";
 import { TransactionItemRow } from "../../components/activity/TransactionItem.tsx";
-import { TransactionTable } from "../../components/activity/TransactionTable.tsx";
+import {
+	TransactionGroupHeader,
+	TransactionTable,
+} from "../../components/activity/TransactionTable.tsx";
+import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
 import { transactionAmountStyles } from "../../components/activity/activityStyles.ts";
 import {
 	dateLabel,
@@ -259,79 +263,87 @@ export function SharedFeed({ groupId }: { groupId: string }) {
 			)}
 
 			{items.length > 0 && (
-				<TransactionTable caption="Shared transactions">
-					{items.map((item) => {
-						const key = `${item.ownerUserId}/${item.transaction.id}`;
-						const literal = literalAmountOf(item.transaction.amount);
-						const day = isoDateFromEpochSeconds(
-							item.transaction.transactionTime,
-						);
-						const from = item.transaction.sourceAccountId;
-						const to = item.transaction.destinations;
-						const tone = from
-							? to.length > 0
-								? ("transfer" as const)
-								: ("outflow" as const)
-							: ("inflow" as const);
-						const DirectionIcon =
-							tone === "transfer"
-								? ArrowRightLeft
-								: tone === "inflow"
-									? ArrowDownLeft
-									: ArrowUpRight;
-						const isSaved = saved[key] === true;
-						const busy = saving === key;
-						return (
-							<TransactionItemRow
-								key={key}
-								date={<time dateTime={day}>{dateLabel(day, true)}</time>}
-								icon={<DirectionIcon size={16} aria-hidden="true" />}
-								tone={tone}
-								title={item.transaction.name}
-								slots={{
-									subtitle: (
-										<span>
-											Shared by {item.sourceDisplayName} · {audienceLabel(item)}
-										</span>
-									),
-									mobile: <time dateTime={day}>{dateLabel(day, true)}</time>,
-									badges: isSaved ? (
-										<Badge variant="secondary">Saved</Badge>
-									) : null,
-								}}
-								amount={
-									<>
-										{literal === null ? (
-											<strong
-												className={transactionAmountStyles()}
-												title="Shared amount is calculated"
-											>
-												Varies
-											</strong>
-										) : (
-											<strong
-												className={transactionAmountStyles({
-													positive: tone === "inflow",
-												})}
-											>
-												{tone === "inflow"
-													? `+${exactMoney(literal)}`
-													: tone === "outflow"
-														? `−${exactMoney(literal)}`
-														: exactMoney(literal)}
-											</strong>
-										)}
-										{item.transaction.pending ? (
-											<Badge variant="secondary">Pending</Badge>
-										) : null}
-									</>
-								}
-								actionLabel={`Save a copy of ${item.transaction.name} on ${dateLabel(day, true)}${item.transaction.pending ? "; pending" : ""}${busy ? "; saving" : ""}`}
-								onSelect={() => void onSave(item)}
-								selectDisabled={isSaved || busy}
-							/>
-						);
-					})}
+				<TransactionTable caption="Shared transactions, grouped by date">
+					{groupConsecutiveBy(items, (item) =>
+						isoDateFromEpochSeconds(item.transaction.transactionTime),
+					).map((group, index) => (
+						<Fragment key={`${group.key}-${index}`}>
+							<TransactionGroupHeader>
+								<time dateTime={group.key}>{dateLabel(group.key, true)}</time>
+							</TransactionGroupHeader>
+							{group.items.map((item) => {
+								const key = `${item.ownerUserId}/${item.transaction.id}`;
+								const literal = literalAmountOf(item.transaction.amount);
+								const day = isoDateFromEpochSeconds(
+									item.transaction.transactionTime,
+								);
+								const from = item.transaction.sourceAccountId;
+								const to = item.transaction.destinations;
+								const tone = from
+									? to.length > 0
+										? ("transfer" as const)
+										: ("outflow" as const)
+									: ("inflow" as const);
+								const DirectionIcon =
+									tone === "transfer"
+										? ArrowRightLeft
+										: tone === "inflow"
+											? ArrowDownLeft
+											: ArrowUpRight;
+								const isSaved = saved[key] === true;
+								const busy = saving === key;
+								return (
+									<TransactionItemRow
+										key={key}
+										icon={<DirectionIcon size={16} aria-hidden="true" />}
+										tone={tone}
+										title={item.transaction.name}
+										slots={{
+											subtitle: (
+												<span>
+													Shared by {item.sourceDisplayName} ·{" "}
+													{audienceLabel(item)}
+												</span>
+											),
+											badges: isSaved ? (
+												<Badge variant="secondary">Saved</Badge>
+											) : null,
+										}}
+										amount={
+											<>
+												{literal === null ? (
+													<strong
+														className={transactionAmountStyles()}
+														title="Shared amount is calculated"
+													>
+														Varies
+													</strong>
+												) : (
+													<strong
+														className={transactionAmountStyles({
+															positive: tone === "inflow",
+														})}
+													>
+														{tone === "inflow"
+															? `+${exactMoney(literal)}`
+															: tone === "outflow"
+																? `−${exactMoney(literal)}`
+																: exactMoney(literal)}
+													</strong>
+												)}
+												{item.transaction.pending ? (
+													<Badge variant="secondary">Pending</Badge>
+												) : null}
+											</>
+										}
+										actionLabel={`Save a copy of ${item.transaction.name} on ${dateLabel(day, true)}${item.transaction.pending ? "; pending" : ""}${busy ? "; saving" : ""}`}
+										onSelect={() => void onSave(item)}
+										selectDisabled={isSaved || busy}
+									/>
+								);
+							})}
+						</Fragment>
+					))}
 				</TransactionTable>
 			)}
 

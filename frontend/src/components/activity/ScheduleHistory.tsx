@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { History } from "lucide-react";
 import { releaseOccurrence } from "@/api/generated/endpoints.ts";
 import { scheduleTransaction } from "../../domain/accountActivity.ts";
@@ -7,8 +7,13 @@ import type { Account, Transaction } from "../../domain/model.ts";
 import { refreshTransactions } from "../../state/workspaceResources.ts";
 import { performSave } from "../../state/workspaceWrites.ts";
 import { Badge } from "@/components/ui/badge.tsx";
+import { dateLabel } from "../../domain/format.ts";
+import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
 import { TransactionRow } from "./TransactionRow.tsx";
-import { TransactionTable } from "./TransactionTable.tsx";
+import {
+	TransactionGroupHeader,
+	TransactionTable,
+} from "./TransactionTable.tsx";
 import {
 	transactionTransferState,
 	useTransferPeers,
@@ -56,6 +61,10 @@ export function ScheduleHistory({
 			}),
 		[allTransactions, scheduleId],
 	);
+	const grouped = useMemo(
+		() => groupConsecutiveBy(transactions, (item) => item.startDate),
+		[transactions],
+	);
 	const transferState = useTransferPeers(allTransactions, accounts);
 	const remove = async (transaction: Transaction) => {
 		if (removingId !== null || readOnly) return;
@@ -86,30 +95,40 @@ export function ScheduleHistory({
 					No transactions record an occurrence of this schedule yet.
 				</p>
 			) : (
-				<TransactionTable caption="Transactions that record occurrences of this schedule, newest first.">
-					{transactions.map((transaction) => (
-						<TransactionRow
-							key={transaction.id}
-							transaction={scheduleTransaction({
-								transaction,
-								accounts,
-								startDate,
-								resolved: {
-									amount: transaction.amount,
-									requested: transaction.amount,
-									date: transaction.startDate,
-								},
-							})}
-							savedTransaction={transaction}
-							transfer={transactionTransferState(transferState, transaction.id)}
-							onEdit={onSelect}
-							onRemove={
-								!readOnly && canRemoveOccurrence(transaction)
-									? () => void remove(transaction)
-									: undefined
-							}
-							removing={removingId === transaction.id}
-						/>
+				<TransactionTable caption="Transactions that record occurrences of this schedule, grouped by date, newest first.">
+					{grouped.map((group, index) => (
+						<Fragment key={`${group.key}-${index}`}>
+							<TransactionGroupHeader>
+								<time dateTime={group.key}>{dateLabel(group.key, true)}</time>
+							</TransactionGroupHeader>
+							{group.items.map((transaction) => (
+								<TransactionRow
+									key={transaction.id}
+									transaction={scheduleTransaction({
+										transaction,
+										accounts,
+										startDate,
+										resolved: {
+											amount: transaction.amount,
+											requested: transaction.amount,
+											date: transaction.startDate,
+										},
+									})}
+									savedTransaction={transaction}
+									transfer={transactionTransferState(
+										transferState,
+										transaction.id,
+									)}
+									onEdit={onSelect}
+									onRemove={
+										!readOnly && canRemoveOccurrence(transaction)
+											? () => void remove(transaction)
+											: undefined
+									}
+									removing={removingId === transaction.id}
+								/>
+							))}
+						</Fragment>
 					))}
 				</TransactionTable>
 			)}

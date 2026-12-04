@@ -91,11 +91,6 @@ export function TransactionRow({
 		) : null;
 	return (
 		<TransactionItemRow
-			date={
-				<time dateTime={transaction.date}>
-					{dateLabel(transaction.date, true)}
-				</time>
-			}
 			icon={directionIcon}
 			businessKey={savedTransaction?.recognizedBusinessKey}
 			tone={tone}
@@ -107,11 +102,6 @@ export function TransactionRow({
 					<span>
 						{transaction.direction === "in" ? "From" : "To"} {labelCounterparty}
 					</span>
-				),
-				mobile: (
-					<time dateTime={transaction.date}>
-						{dateLabel(transaction.date, true)}
-					</time>
 				),
 				badges: (transaction.void ||
 					transaction.excluded ||

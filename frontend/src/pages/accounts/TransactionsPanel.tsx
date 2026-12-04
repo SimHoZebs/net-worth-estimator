@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import {
 	Empty,
@@ -9,9 +9,13 @@ import {
 } from "@/components/ui/empty.tsx";
 import { TransactionItemRow } from "../../components/activity/TransactionItem.tsx";
 import { TransactionDetail } from "../../components/activity/TransactionDetail.tsx";
-import { TransactionTable } from "../../components/activity/TransactionTable.tsx";
+import {
+	TransactionGroupHeader,
+	TransactionTable,
+} from "../../components/activity/TransactionTable.tsx";
 import { scheduleTransaction } from "../../domain/accountActivity.ts";
 import { dateLabel, money } from "../../domain/format.ts";
+import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
 import { cn } from "@/lib/utils.ts";
 import {
 	isPendingTransaction,
@@ -38,6 +42,18 @@ export function TransactionsPanel({
 	const cadenceOf = (id: string) => ruleCadence?.get(id) ?? "Recurring";
 	const names = new Map(accounts.map((account) => [account.id, account.name]));
 	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const groups = useMemo(
+		() =>
+			groupConsecutiveBy(transactions, (transaction) =>
+				transaction.kind === "transaction"
+					? `date:${transaction.startDate}`
+					: `cadence:${cadenceOf(transaction.id)}`,
+			),
+		// ruleCadence is a caller-owned map; its identity changes only when
+		// the rule rows change, matching the previous per-row lookup.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[transactions, ruleCadence],
+	);
 	if (!transactions.length)
 		return (
 			<Empty>
@@ -61,82 +77,102 @@ export function TransactionsPanel({
 	return (
 		<>
 			<TransactionTable
-				caption="Transactions with dates and amounts."
+				caption="Transactions grouped by date, recurring schedules grouped by cadence."
 				showHeaders={showHeaders}
 			>
-				{transactions.map((transaction) => {
-					const pending = isPendingTransaction(transaction);
-					// Bank lifecycle states are evidence, never exclusions: a
-					// settled sync row counts as excluded only when the owner
-					// disables it.
-					const excluded =
-						!transaction.enabled &&
-						(transaction.syncOwned !== true ||
-							(!pending && transaction.void !== true));
-					// External endpoints only restate the direction, so the route
-					// names real accounts only. The date lives in its own column.
-					const route = [transaction.fromId, transaction.toId]
-						.map((id) => (id ? names.get(id) : null))
-						.filter((name): name is string => Boolean(name))
-						.join(" → ");
-					const isTransfer = Boolean(transaction.fromId && transaction.toId);
-					const tone = isTransfer
-						? ("transfer" as const)
-						: transaction.fromId
-							? ("outflow" as const)
-							: ("inflow" as const);
-					const DirectionIcon = isTransfer
-						? ArrowRight
-						: transaction.fromId
-							? ArrowUpRight
-							: ArrowDownLeft;
-					const directionIcon = <DirectionIcon size={16} aria-hidden="true" />;
-					const dateText =
-						transaction.kind === "transaction"
-							? dateLabel(transaction.startDate, true)
-							: cadenceOf(transaction.id);
+				{groups.map((group, index) => {
+					const first = group.items[0]!;
+					const isDateGroup = first.kind === "transaction";
 					return (
-						<TransactionItemRow
-							key={transaction.id}
-							dimmed={!transaction.enabled && !pending}
-							date={
-								transaction.kind === "transaction" ? (
-									<time dateTime={transaction.startDate}>{dateText}</time>
+						<Fragment key={`${group.key}-${index}`}>
+							<TransactionGroupHeader>
+								{isDateGroup ? (
+									<time dateTime={first.startDate}>
+										{dateLabel(first.startDate, true)}
+									</time>
 								) : (
-									dateText
-								)
-							}
-							icon={directionIcon}
-							businessKey={transaction.recognizedBusinessKey}
-							tone={tone}
-							title={transaction.name}
-							slots={{
-								subtitle: route ? <span>{route}</span> : undefined,
-								mobile: <span>{dateText}</span>,
-								badges: (transaction.void || excluded) && (
-									<>
-										{transaction.void ? (
-											<Badge variant="secondary">Did not post</Badge>
-										) : (
-											excluded && (
-												<Badge variant="warning">Excluded from account</Badge>
-											)
-										)}
-									</>
-								),
-							}}
-							amount={
-								<>
-									<TransactionAmount
-										transaction={transaction}
-										showDirection={Boolean(transaction.recognizedBusinessKey)}
+									cadenceOf(first.id)
+								)}
+							</TransactionGroupHeader>
+							{group.items.map((transaction) => {
+								const pending = isPendingTransaction(transaction);
+								// Bank lifecycle states are evidence, never exclusions: a
+								// settled sync row counts as excluded only when the owner
+								// disables it.
+								const excluded =
+									!transaction.enabled &&
+									(transaction.syncOwned !== true ||
+										(!pending && transaction.void !== true));
+								// External endpoints only restate the direction, so the
+								// route names real accounts only. Dates and cadences
+								// live in the group headers above the rows.
+								const route = [transaction.fromId, transaction.toId]
+									.map((id) => (id ? names.get(id) : null))
+									.filter((name): name is string => Boolean(name))
+									.join(" → ");
+								const isTransfer = Boolean(
+									transaction.fromId && transaction.toId,
+								);
+								const tone = isTransfer
+									? ("transfer" as const)
+									: transaction.fromId
+										? ("outflow" as const)
+										: ("inflow" as const);
+								const DirectionIcon = isTransfer
+									? ArrowRight
+									: transaction.fromId
+										? ArrowUpRight
+										: ArrowDownLeft;
+								const directionIcon = (
+									<DirectionIcon size={16} aria-hidden="true" />
+								);
+								const dateText =
+									transaction.kind === "transaction"
+										? dateLabel(transaction.startDate, true)
+										: cadenceOf(transaction.id);
+								return (
+									<TransactionItemRow
+										key={transaction.id}
+										dimmed={!transaction.enabled && !pending}
+										icon={directionIcon}
+										businessKey={transaction.recognizedBusinessKey}
+										tone={tone}
+										title={transaction.name}
+										slots={{
+											subtitle: route ? <span>{route}</span> : undefined,
+											badges: (transaction.void || excluded) && (
+												<>
+													{transaction.void ? (
+														<Badge variant="secondary">Did not post</Badge>
+													) : (
+														excluded && (
+															<Badge variant="warning">
+																Excluded from account
+															</Badge>
+														)
+													)}
+												</>
+											),
+										}}
+										amount={
+											<>
+												<TransactionAmount
+													transaction={transaction}
+													showDirection={Boolean(
+														transaction.recognizedBusinessKey,
+													)}
+												/>
+												{pending ? (
+													<Badge variant="secondary">Pending</Badge>
+												) : null}
+											</>
+										}
+										actionLabel={`View ${transaction.name} on ${dateText}`}
+										onSelect={() => setSelectedId(transaction.id)}
 									/>
-									{pending ? <Badge variant="secondary">Pending</Badge> : null}
-								</>
-							}
-							actionLabel={`View ${transaction.name} on ${dateText}`}
-							onSelect={() => setSelectedId(transaction.id)}
-						/>
+								);
+							})}
+						</Fragment>
 					);
 				})}
 			</TransactionTable>

@@ -121,12 +121,8 @@ describe("schedule history derived from the canonical list", () => {
 			name: "Recorded transactions",
 		});
 		const names = within(region)
-			.getAllByRole("row")
-			.map((row) =>
-				within(row)
-					.getByRole("button", { name: /^View / })
-					.getAttribute("aria-label"),
-			);
+			.getAllByRole("button", { name: /^View / })
+			.map((button) => button.getAttribute("aria-label"));
 		expect(names).toEqual([
 			"View newer on Nov 20, 2026",
 			"View older on Nov 5, 2026",

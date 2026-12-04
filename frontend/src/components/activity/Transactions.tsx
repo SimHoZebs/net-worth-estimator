@@ -1,5 +1,5 @@
 import { ArrowRightLeft, ListFilter, Plus } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import {
 	type AccountTransaction,
 	type ActivityFilters,
@@ -19,7 +19,12 @@ import {
 import { TransactionDetail } from "./TransactionDetail.tsx";
 import { TransactionFilters } from "./TransactionFilters.tsx";
 import { TransactionRow } from "./TransactionRow.tsx";
-import { TransactionTable } from "./TransactionTable.tsx";
+import {
+	TransactionGroupHeader,
+	TransactionTable,
+} from "./TransactionTable.tsx";
+import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
+import { dateLabel } from "../../domain/format.ts";
 import { TablePagination } from "../TablePagination.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { TransactionAnalysisProvider } from "../analysis/TransactionAnalysis.tsx";
@@ -84,6 +89,13 @@ export function Transactions({
 	const savedState = useMemo(
 		() => new Map(rows.map((transaction) => [transaction.id, transaction])),
 		[rows],
+	);
+	// Rows arrive sorted, so consecutive dates form each visible section.
+	// Grouping here (after paging) keeps headers aligned with the rows on
+	// the current page; a date split across pages repeats its header.
+	const groupedPageRows = useMemo(
+		() => groupConsecutiveBy(pageRows, (transaction) => transaction.date),
+		[pageRows],
 	);
 	// One cached link query for the list; each row receives its
 	// resolved peer, link membership, and load state explicitly.
@@ -171,28 +183,37 @@ export function Transactions({
 						)}
 					>
 						<TransactionTable
-							caption="Transactions involving this account, separated into recorded facts and projected transactions."
+							caption="Transactions involving this account, grouped by date."
 							showHeaders={showHeaders}
 							scrollId={`${id}-table`}
 						>
-							{pageRows.map((transaction) => (
-								<TransactionRow
-									key={transaction.id}
-									transaction={transaction}
-									savedTransaction={
-										savedState.get(transaction.transactionId) ?? null
-									}
-									transfer={transactionTransferState(
-										transferState,
-										transaction.transactionId,
-									)}
-									onEdit={() => {
-										const savedTransaction = savedState.get(
-											transaction.transactionId,
-										);
-										if (savedTransaction) inspect(transaction);
-									}}
-								/>
+							{groupedPageRows.map((group, index) => (
+								<Fragment key={`${group.key}-${index}`}>
+									<TransactionGroupHeader>
+										<time dateTime={group.key}>
+											{dateLabel(group.key, true)}
+										</time>
+									</TransactionGroupHeader>
+									{group.items.map((transaction) => (
+										<TransactionRow
+											key={transaction.id}
+											transaction={transaction}
+											savedTransaction={
+												savedState.get(transaction.transactionId) ?? null
+											}
+											transfer={transactionTransferState(
+												transferState,
+												transaction.transactionId,
+											)}
+											onEdit={() => {
+												const savedTransaction = savedState.get(
+													transaction.transactionId,
+												);
+												if (savedTransaction) inspect(transaction);
+											}}
+										/>
+									))}
+								</Fragment>
 							))}
 						</TransactionTable>
 					</TransactionAnalysisProvider>

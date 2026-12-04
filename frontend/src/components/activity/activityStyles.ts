@@ -35,9 +35,8 @@ export const transactionCellStyles = cva("py-3", {
 	variants: {
 		column: {
 			// Mobile auto-table sizing: the name cell claims the remainder while
-			// the amount shrink-wraps its nowrap content. Desktop keeps the fixed
-			// date and amount widths so long titles truncate without widening it.
-			date: "w-24 pr-3 pl-0 text-xs whitespace-nowrap text-muted-foreground",
+			// the amount shrink-wraps its nowrap content. Desktop keeps the
+			// fixed amount width so long titles truncate without widening it.
 			name: "w-auto min-w-0 px-5 whitespace-normal max-sm:w-full max-sm:max-w-0 max-sm:px-0",
 			amount:
 				"pr-1 pl-3 text-right whitespace-nowrap tabular-nums sm:w-36 max-sm:pr-0 max-sm:pl-2",

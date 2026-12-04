@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { money } from "../../domain/format.ts";
+import { dateLabel } from "../../domain/format.ts";
 import type { Account, Transaction } from "../../domain/model.ts";
 import type { FailureLedger } from "../../domain/constraintSnapshot.ts";
 import type { TransactionResult } from "../../domain/result.ts";
+import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
 import { AccountEntry } from "../AccountEntry.tsx";
 import { TransactionDetail } from "../activity/TransactionDetail.tsx";
 import { transactionSelectionKey } from "../entrySelection.ts";
 import { TransactionRow } from "../activity/TransactionRow.tsx";
-import { TransactionTable } from "../activity/TransactionTable.tsx";
+import {
+	TransactionGroupHeader,
+	TransactionTable,
+} from "../activity/TransactionTable.tsx";
 import {
 	transactionTransferState,
 	useTransferPeers,
@@ -43,6 +48,10 @@ export function ConstraintSnapshot({
 	// removed saved rule) renders as no selection and closes it.
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const transferState = useTransferPeers(transactions, accounts);
+	const groupedRows = useMemo(
+		() => groupConsecutiveBy(ledger.rows, (row) => row.transaction.date),
+		[ledger.rows],
+	);
 	const selected =
 		selectedId === null
 			? null
@@ -66,18 +75,27 @@ export function ConstraintSnapshot({
 				</h3>
 			)}
 			<TransactionTable caption={ledger.summary} showHeaders={showHeaders}>
-				{ledger.rows.map(({ transaction, savedTransaction, failing }) => (
-					<TransactionRow
-						key={transaction.id}
-						transaction={transaction}
-						savedTransaction={savedTransaction}
-						transfer={transactionTransferState(
-							transferState,
-							transaction.transactionId,
-						)}
-						onEdit={() => setSelectedId(transactionSelectionKey(transaction))}
-						shortfallLabel={failing ? `Shortfall ${money(gap)}` : undefined}
-					/>
+				{groupedRows.map((group, index) => (
+					<Fragment key={`${group.key}-${index}`}>
+						<TransactionGroupHeader>
+							<time dateTime={group.key}>{dateLabel(group.key, true)}</time>
+						</TransactionGroupHeader>
+						{group.items.map(({ transaction, savedTransaction, failing }) => (
+							<TransactionRow
+								key={transaction.id}
+								transaction={transaction}
+								savedTransaction={savedTransaction}
+								transfer={transactionTransferState(
+									transferState,
+									transaction.transactionId,
+								)}
+								onEdit={() =>
+									setSelectedId(transactionSelectionKey(transaction))
+								}
+								shortfallLabel={failing ? `Shortfall ${money(gap)}` : undefined}
+							/>
+						))}
+					</Fragment>
 				))}
 			</TransactionTable>
 			{ledger.overflow > 0 && (

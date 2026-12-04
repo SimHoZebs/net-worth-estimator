@@ -68,8 +68,9 @@ describe("card statements list", () => {
 		).toBeNull();
 		expect(screen.getByRole("table")).toBeTruthy();
 		expect(screen.getByText("Card statement")).toBeTruthy();
-		expect(screen.getAllByText("Oct 19, 2026")).toHaveLength(2);
-		expect(screen.getByText("Due Nov 10, 2026 · $125.55 billed")).toBeTruthy();
+		expect(
+			screen.getByText("Oct 19, 2026 · Due Nov 10, 2026 · $125.55 billed"),
+		).toBeTruthy();
 		expect(screen.getByText("$125.55 remaining")).toBeTruthy();
 		expect(screen.getByText("Open")).toBeTruthy();
 		expect(screen.queryByRole("button")).toBeNull();
@@ -90,7 +91,9 @@ describe("card statements list", () => {
 		);
 		render(<CardStatementsList accountId="card-a" />);
 		expect(
-			screen.getByText("Due date unknown · Billed amount unknown"),
+			screen.getByText(
+				"Oct 19, 2026 · Due date unknown · Billed amount unknown",
+			),
 		).toBeTruthy();
 		expect(screen.getByText("Remaining unknown")).toBeTruthy();
 		expect(screen.getByText("Status unknown")).toBeTruthy();

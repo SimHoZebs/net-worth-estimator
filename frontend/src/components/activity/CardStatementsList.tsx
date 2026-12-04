@@ -16,8 +16,10 @@ import { TransactionTable } from "./TransactionTable.tsx";
  *
  * Ready rows reuse the account activity table and row directly. Statements are
  * derived, read-only records, so the row is rendered statically with no button.
- * The tab already names this panel, so the section keeps only its accessible
- * name and no redundant visible heading.
+ * Each statement is its own date, so grouping would repeat one header per
+ * row; the close date stays in the subtitle instead. The tab already names
+ * this panel, so the section keeps only its accessible name and no
+ * redundant visible heading.
  */
 export function CardStatementsList({ accountId }: { accountId: string }) {
 	const query = useCardStatements(accountId);
@@ -57,22 +59,16 @@ export function CardStatementsList({ accountId }: { accountId: string }) {
 							statement.billedAmount === null || statement.remaining === null
 								? "Remaining unknown"
 								: `${exactMoney(statement.remaining)} remaining`;
-						const subtitleLabel = `${dueLabel} · ${billedLabel}`;
+						const subtitleLabel = `${closeLabel} · ${dueLabel} · ${billedLabel}`;
 						return (
 							<TransactionItemRow
 								key={statement.id}
 								readOnly
-								date={
-									<time dateTime={statement.closingDate}>{closeLabel}</time>
-								}
 								icon={<FileText size={16} aria-hidden="true" />}
 								tone="transfer"
 								title="Card statement"
 								slots={{
 									subtitle: <span title={subtitleLabel}>{subtitleLabel}</span>,
-									mobile: (
-										<time dateTime={statement.closingDate}>{closeLabel}</time>
-									),
 									badges: (
 										<Badge variant="secondary">
 											{statementStatusLabel(statement.status)}

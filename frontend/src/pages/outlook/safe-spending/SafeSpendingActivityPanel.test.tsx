@@ -152,11 +152,12 @@ describe("safe spending transactions panel", () => {
 		expect(screen.getByText("Recorded amounts · Oct 30 – Nov 30")).toBeTruthy();
 		expect(screen.getByText("$80.00")).toBeTruthy();
 		const spendingTable = screen.getByRole("table", {
-			name: "Spending on open statements, newest first",
+			name: "Spending on open statements, grouped by date, newest first",
 		});
 		expect(
 			within(spendingTable)
 				.getAllByRole("row")
+				.filter((row) => within(row).queryByRole("button", { name: /^View / }))
 				.map((row) => row.textContent),
 		).toEqual([
 			expect.stringContaining("newer-cash"),
@@ -167,11 +168,12 @@ describe("safe spending transactions panel", () => {
 		);
 		expect(onOrder).toHaveBeenCalledWith("oldest");
 		const oldestTable = screen.getByRole("table", {
-			name: "Spending on open statements, oldest first",
+			name: "Spending on open statements, grouped by date, oldest first",
 		});
 		expect(
 			within(oldestTable)
 				.getAllByRole("row")
+				.filter((row) => within(row).queryByRole("button", { name: /^View / }))
 				.map((row) => row.textContent),
 		).toEqual([
 			expect.stringContaining("older-card"),

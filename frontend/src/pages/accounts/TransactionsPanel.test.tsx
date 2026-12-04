@@ -197,7 +197,8 @@ describe("transactions panel business logos", () => {
 		const scheduleRow = screen
 			.getByRole("button", { name: "View Schedule on Monthly" })
 			.closest("tr")!;
-		expect(within(scheduleRow).getAllByText("Monthly")).toHaveLength(2);
+		expect(screen.getByText("Monthly")).toBeTruthy();
+		expect(within(scheduleRow).queryByText("Monthly")).toBeNull();
 		expect(within(scheduleRow).getByText("$50")).toBeTruthy();
 		expect(screen.getByText("$20")).toBeTruthy();
 	});
