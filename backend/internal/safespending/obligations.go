@@ -119,7 +119,10 @@ func receivedPeriodEnd(second, horizon string) string {
 
 // Expand selected schedules first so claims enrich the same occurrence identity
 // even when a payment posts outside the period or for a different amount.
-func buildObligations(st *cutState, model *types.FinancialModel, settings *types.SafeSpendingSettings, end string) {
+// historyStart is the earliest published paycheck period; occurrences inside
+// browsable history stay in scope for per-paycheck totals but never widen the
+// cash filters anchored at s.PeriodStart.
+func buildObligations(st *cutState, model *types.FinancialModel, settings *types.SafeSpendingSettings, end string, historyStart string) {
 	s := st.s
 	selected := st.selected
 	ctx := st.ctx
@@ -129,9 +132,8 @@ func buildObligations(st *cutState, model *types.FinancialModel, settings *types
 	// its exact occurrence even when that occurrence came due in an earlier
 	// period. Keeping the row prevents a payment the cash check already
 	// knows about from resurfacing as an unpaid bill. An unlinked occurrence
-	// from an
-	// earlier period stays outside the forecast: a missing link says nothing
-	// about whether the bill was paid.
+	// from before the earliest published period stays outside the forecast:
+	// a missing link says nothing about whether the bill was paid.
 	barred := map[types.TransactionClaim]bool{}
 	for claim, tx := range claims.byClaim {
 		if tx.Pending {
@@ -147,7 +149,10 @@ func buildObligations(st *cutState, model *types.FinancialModel, settings *types
 	for _, rule := range schedules {
 		linked[rule.ID] = true
 	}
-	occurrenceStart := s.PeriodStart
+	// Occurrences inside browsable history join the list so historical
+	// paychecks total their own period's bills; they never move cash
+	// anchored at s.PeriodStart.
+	occurrenceStart := min(s.PeriodStart, historyStart)
 	for claim := range barred {
 		occurrenceStart = min(occurrenceStart, claim.OccurrenceDate)
 	}
@@ -165,10 +170,13 @@ func buildObligations(st *cutState, model *types.FinancialModel, settings *types
 	if err != nil {
 		return
 	}
+	// The unlinked-occurrence filter keeps anything at or after the earliest
+	// published period; only linked or barred rows survive before it.
+	unlinkedFloor := min(s.PeriodStart, historyStart)
 	for date, occurrences := range resolved.ByDate {
 		for _, o := range occurrences {
 			claim := types.TransactionClaim{ScheduleID: o.Rule.ID, OccurrenceDate: date}
-			if date < s.PeriodStart && !barred[claim] && st.claims.byClaim[claim] == nil {
+			if date < unlinkedFloor && !barred[claim] && st.claims.byClaim[claim] == nil {
 				continue
 			}
 			row, hold, cause := billEvidence(o, date, claims.byClaim[claim], selected, ctx)

@@ -35,11 +35,12 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 	cards := cardstatements.Cards(st.model, st.settings)
 	tracked := cardstatements.TrackedCards(cards)
 	type cardScope struct {
-		card    types.Account
-		day     int
-		kept    []cardstatements.StatementClose
-		priced  []statementSlice
-		changed bool
+		card     types.Account
+		day      int
+		kept     []cardstatements.StatementClose
+		origKept int
+		priced   []statementSlice
+		changed  bool
 	}
 	scopes := make([]cardScope, 0, len(cards))
 	for _, card := range cards {
@@ -57,12 +58,16 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 		if len(kept) == 0 {
 			continue
 		}
-		scopes = append(scopes, cardScope{card: card, day: day, kept: kept, changed: true})
+		scopes = append(scopes, cardScope{card: card, day: day, kept: kept, origKept: len(kept), changed: true})
 	}
 	price := func(scope *cardScope) {
+		prepended := len(scope.kept) - scope.origKept
+		orig := scope.kept[prepended:]
+		history := scope.kept[:prepended]
+		origLen := len(orig)
 		payoffs := []string{}
 		seen := map[string]bool{}
-		for _, close := range scope.kept {
+		for _, close := range orig {
 			payoff := cardstatements.NextClosingAfter(payoffDay, close.Date)
 			if !seen[payoff] {
 				seen[payoff] = true
@@ -79,24 +84,24 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 			Model:    st.model,
 			CardID:   scope.card.ID,
 			Tracked:  tracked,
-			Closes:   scope.kept,
+			Closes:   orig,
 			Payoffs:  []string{payoffs[len(payoffs)-1]},
 		}
 		rows, _ := cardstatements.CardStatementRows(ledgerInput)
-		if rows == nil || len(rows) < len(scope.kept) {
-			padded := make([]*float64, len(scope.kept))
+		if rows == nil || len(rows) < origLen {
+			padded := make([]*float64, origLen)
 			copy(padded, rows)
 			rows = padded
 		}
 		billed := cardstatements.CardStatementBilledRows(ledgerInput)
-		if billed == nil || len(billed) < len(scope.kept) {
-			padded := make([]*float64, len(scope.kept))
+		if billed == nil || len(billed) < origLen {
+			padded := make([]*float64, origLen)
 			copy(padded, billed)
 			billed = padded
 		}
 		pricedOpen := false
 		scope.priced = scope.priced[:0]
-		for i, close := range scope.kept {
+		for i, close := range orig {
 			kind := "scheduled"
 			if close.Closed {
 				kind = "closed"
@@ -137,6 +142,27 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 				amount:      amount,
 				outstanding: rows[i],
 			})
+		}
+		// Historical closes added for browsable periods: priced on the
+		// same evidence, a closed statement carries its billed balance at
+		// close; its outstanding is settled to zero when no remainder is
+		// recorded against the funding paycheck, else unknown-is-null.
+		for _, close := range history {
+			var amount *float64
+			if b := cardstatements.ClosedStatementBalance(st, scope.card.ID, close.Date); b != nil {
+				amount = b
+			} else {
+				reason(&st.s.Reasons, ReasonStatementBalanceUnavailable)
+			}
+			scope.priced = append([]statementSlice{{
+				cardID:      scope.card.ID,
+				start:       nextIsoDay(cardstatements.LastClosingBefore(scope.day, close.Date)),
+				close:       close.Date,
+				kind:        "closed",
+				payoff:      cardstatements.NextClosingAfter(payoffDay, close.Date),
+				amount:      amount,
+				outstanding: money(0),
+			}}, scope.priced...)
 		}
 	}
 	// The scope reaches back to every close whose payoff maps to a published
@@ -180,29 +206,15 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 }
 
 // publishedPayoffs maps each ledger paycheck date to whether it is
-// published: every upcoming paycheck, and every received paycheck with a
-// live statement feeding it — an open or scheduled statement of any amount,
-// or a closed one that still carries a remainder. A received paycheck that
-// no live statement feeds is omitted; its period still drives the bills,
-// the cash check and the dated timeline.
-func publishedPayoffs(ledger []paydayForecast, statements []statementSlice, cashAsOf string) map[string]bool {
+// published. Every paycheck in the expansion is published: every upcoming
+// paycheck, and every received paycheck in the 12-month history window —
+// even a settled one with no live statement feeding it — so browsable
+// history steps back through settled periods. Publishing history never
+// moves cash; cash checks stay anchored at the latest received period.
+func publishedPayoffs(ledger []paydayForecast, _ []statementSlice, _ string) map[string]bool {
 	published := map[string]bool{}
-	dates := make([]string, 0, len(ledger))
 	for _, forecast := range ledger {
-		dates = append(dates, forecast.date)
-	}
-	live := map[string]bool{}
-	for _, slice := range statements {
-		if owner := latestPaycheckOnOrBefore(dates, slice.payoff); owner != "" {
-			if slice.kind != "closed" || slice.outstanding == nil || *slice.outstanding != 0 {
-				live[owner] = true
-			}
-		}
-	}
-	for _, forecast := range ledger {
-		if forecast.date > cashAsOf || live[forecast.date] {
-			published[forecast.date] = true
-		}
+		published[forecast.date] = true
 	}
 	return published
 }

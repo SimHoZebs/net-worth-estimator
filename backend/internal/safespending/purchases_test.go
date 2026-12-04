@@ -93,9 +93,9 @@ func TestPurchaseCashPlacedInPeriodAndTimelineShortMovesLater(t *testing.T) {
 	if p.Status != purchaseStatusPlaced {
 		t.Fatalf("cash status %+v", p)
 	}
-	// earliest 11-26 is in received period 10-30..11-29 (not published);
-	// paycheck period containing the candidate is 11-30.
-	if p.PaycheckDate == nil || *p.PaycheckDate != "2026-11-30" {
+	// earliest 11-26 is in received period 10-30..11-29, now published for
+	// browsing; the paycheck period containing the candidate is 10-30.
+	if p.PaycheckDate == nil || *p.PaycheckDate != "2026-10-30" {
 		t.Fatalf("cash paycheckDate %+v", p.PaycheckDate)
 	}
 	// timeline short moves later: $50 cost can't be covered on 11-26 with

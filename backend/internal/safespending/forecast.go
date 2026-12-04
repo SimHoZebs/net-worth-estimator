@@ -55,6 +55,11 @@ func (f cashFlow) checkpoint(opening *float64, through string) (balance, low *fl
 // then. Overdue bills are due immediately. A card payoff counts while its
 // statement still carries an outstanding remainder. Any unknown due leaves
 // spare unknown with its reason already recorded, never an invented zero.
+//
+// Browsable history never inflates cash: bills dated before PeriodStart
+// without a linked or barred claim are skipped, and a statement whose payoff
+// predates PeriodStart counts only while an outstanding remainder is still
+// owed before the next paycheck; settled zero-outstanding has no effect.
 func computeCashCheck(st *cutState, statements []statementSlice, forecasts []paydayForecast, extra []timelineEvent) {
 	s := st.s
 	next := s.NextPaycheck
@@ -100,6 +105,11 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 		if bill.Date >= *next {
 			continue
 		}
+		// Unlinked history outside the received period says nothing about
+		// payment; it stays out of the cash check.
+		if bill.Date < s.PeriodStart && bill.TransactionID == nil {
+			continue
+		}
 		amount, outstanding := st.billCashDebit(bill)
 		if !outstanding {
 			continue
@@ -117,6 +127,12 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 		owed := slice.outstanding
 		if owed == nil {
 			owed = slice.amount
+		}
+		if slice.payoff < s.PeriodStart && (owed == nil || *owed == 0) {
+			// Historical statement: no effect unless an outstanding
+			// remainder is still owed before the next paycheck; a settled
+			// zero-outstanding close is never counted again.
+			continue
 		}
 		if owed == nil {
 			known = false
@@ -160,11 +176,14 @@ func computeTimeline(st *cutState, forecasts []paydayForecast, statements []stat
 
 // computePaycheckCashLows records each published paycheck's lowest projected
 // cash within its own period, on the same dated timeline that reports
-// forecastCashRoom. The first published paycheck's window starts at the cash
-// cut using the cash available now, so the union of the per-period windows
-// covers every dated checkpoint and the minimum of the known lows equals the
-// overall guard; every later paycheck's window starts on its paycheck date
-// from the carried balance. Savings goals never enter: they move money
+// forecastCashRoom. The paycheck covering the cash cut (the latest received
+// period) has its window start at the cash cut using the cash available now,
+// so the union of the per-period windows covers every dated checkpoint and
+// the minimum of the known lows equals the overall guard; every later
+// paycheck's window starts on its paycheck date from the carried balance.
+// Browsable history periods predate the cash cut and are not on the forward
+// timeline, so their cashLow stays null rather than inventing a past low.
+// Savings goals never enter: they move money
 // between displayed amounts without moving observed cash. Set-asides never
 // enter either: only the accepted placed-purchase debits in extra count.
 // Any unpriced event on or before a period's end leaves that period and every
@@ -197,10 +216,18 @@ func computePaycheckCashLows(st *cutState, flow cashFlow) {
 		balances = append(balances, cash)
 		tainted = append(tainted, unknown)
 	}
+	// anchor is the paycheck covering the cash cut; its window starts there.
+	anchor := sort.Search(len(s.Paychecks), func(i int) bool { return s.Paychecks[i].Date >= s.PeriodStart })
 	for i := range s.Paychecks {
 		paycheck := &s.Paychecks[i]
+		if paycheck.Date < s.PeriodStart {
+			// Settled history is not on the forward timeline; its past
+			// low cannot be projected, never invented.
+			paycheck.CashLow = nil
+			continue
+		}
 		start := s.CashAsOf
-		if i > 0 {
+		if i != anchor {
 			start = paycheck.Date
 		}
 		if taintedThrough(dates, tainted, paycheck.PeriodEnd) {
@@ -248,11 +275,19 @@ func enteringBalance(opening *float64, dates []string, balances []float64, start
 // baseCashFlow builds the dated cash timeline without planned-purchase
 // draws: every bill once at its date, scheduled income, every priced
 // statement at its payoff. Unknown amounts mark the day unknown.
+// Browsable history is ignored: unlinked bills before PeriodStart are
+// skipped, and a historical statement contributes only an outstanding
+// remainder due before the next paycheck; settled history has no effect.
 func baseCashFlow(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string) cashFlow {
 	s := st.s
 	flow := cashFlow{}
 	for _, bill := range s.Bills {
 		if bill.Date > horizon {
+			continue
+		}
+		// Unlinked history outside the received period says nothing about
+		// payment; it stays outside the dated timeline.
+		if bill.Date < s.PeriodStart && bill.TransactionID == nil {
 			continue
 		}
 		amount, outstanding := st.billCashDebit(bill)
@@ -278,11 +313,22 @@ func baseCashFlow(st *cutState, forecasts []paydayForecast, statements []stateme
 		if slice.payoff > horizon {
 			continue
 		}
-		day := flow.at(max(s.CashAsOf, slice.payoff))
 		owed := slice.outstanding
 		if owed == nil {
 			owed = slice.amount
 		}
+		if slice.payoff < s.PeriodStart {
+			// Historical statement: no effect unless an outstanding
+			// remainder is still owed before the next paycheck; a
+			// settled zero-outstanding close is never counted again.
+			if owed == nil || *owed == 0 {
+				continue
+			}
+			if next := s.NextPaycheck; next == nil || slice.payoff >= *next {
+				continue
+			}
+		}
+		day := flow.at(max(s.CashAsOf, slice.payoff))
 		if owed == nil {
 			day.debtUnknown = true
 			continue

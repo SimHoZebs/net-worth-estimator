@@ -11,19 +11,18 @@ import (
 // belongs to the period containing its date. Left is the paycheck minus its
 // statements, bills and savings goal, signed, and null when any input is
 // unknown. Statements whose payoff predates the ledger stay out of the
-// paychecks but still feed the cash check. Only paychecks with a live
-// statement feeding them, and every upcoming paycheck, are published: a
-// received paycheck that no live statement feeds is omitted, while its period
-// still drives the bills, the cash check and the dated timeline.
+// paychecks but still feed the cash check. Every paycheck in the expansion
+// is published: upcoming paychecks plus up to 12 months of received history
+// for browsing; every received paycheck is marked received.
 func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string) {
 	s := st.s
 	s.Paychecks = []types.SafeSpendingPaycheck{}
 	if len(forecasts) == 0 {
 		return
 	}
-	// The caller starts the ledger with the latest paycheck on or before
-	// the cash cut, or with the first upcoming one when no received
-	// paycheck exists in evidence.
+	// The caller passes every scheduled paycheck in expansion order: up to
+	// 12 months of received history, the latest received paycheck on or
+	// before the cash cut, and upcoming paychecks through the horizon.
 	ledger := forecasts
 	for i, forecast := range ledger {
 		periodEnd := horizon
@@ -57,6 +56,8 @@ func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []
 			kept = append(kept, paycheck)
 		}
 	}
+	// PeriodStart and the cash check stay anchored to the latest received
+	// paycheck; published history only widens what can be browsed.
 	s.Paychecks = kept
 }
 
@@ -78,7 +79,9 @@ func latestPaycheckOnOrBefore(dates []string, payoff string) string {
 // assignStatements maps each priced statement to the latest ledger paycheck
 // on or before its payoff date. A statement whose payoff predates the ledger
 // has no funding paycheck: it stays out of the paychecks but still feeds the
-// cash check and timeline through the priced slices.
+// cash check and timeline through the priced slices. Historical paychecks
+// are ledger entries too, so a payoff inside a settled period maps to that
+// period.
 func assignStatements(st *cutState, statements []statementSlice) {
 	s := st.s
 	if len(s.Paychecks) == 0 {
@@ -111,19 +114,21 @@ func assignStatements(st *cutState, statements []statementSlice) {
 // period without bills totals zero; a period with any unpriced bill stays
 // unknown, nulling the total and both splits. A bill with status paid or
 // pending counts as paid, because its money has already left cash or is
-// held; any other known bill counts as scheduled.
+// held; any other known bill counts as scheduled. The scope reaches back
+// across every published historical period.
 func assignBills(st *cutState) {
 	s := st.s
 	if len(s.Paychecks) == 0 {
 		return
 	}
+	// Bills dated before the earliest published period stay display-only.
 	ledgerStart := s.Paychecks[0].Date
 	paid := make([]float64, len(s.Paychecks))
 	scheduled := make([]float64, len(s.Paychecks))
 	unknown := make([]bool, len(s.Paychecks))
 	for _, bill := range s.Bills {
-		// Bills dated before the ledger stay display-only: only in-period
-		// occurrences fund a period.
+		// Bills dated before the earliest published period stay
+		// display-only: only in-period occurrences fund a period.
 		if bill.Date < ledgerStart {
 			continue
 		}

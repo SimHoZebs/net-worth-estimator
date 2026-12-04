@@ -102,11 +102,13 @@ out of the published paychecks, though the cash check still covers its payoff
 when it falls due before the next paycheck. For every published paycheck,
 every statement whose payoff maps to it is in scope: the scope reaches back
 to the earliest close whose payoff is on or after the ledger start, so no
-published left omits a statement that funds it. Only
-paychecks with a live statement feeding them are published — an open or
-scheduled statement of any amount, or a closed one that still carries a
-remainder. A received paycheck that no live statement feeds is omitted, while
-its period still drives the bills, the cash check and the dated timeline.
+published left omits a statement that funds it. Every paycheck in the
+expansion is published — every upcoming paycheck, and every received paycheck
+in the 12-month history window, even a settled one with no live statement
+feeding it — so Previous steps back through settled periods. Publishing
+history never moves cash; spare, due, the timeline, and served bills stay
+anchored to the latest received period, and unlinked history stays out of the
+cash forecast.
 
 ## Cash check
 
@@ -257,9 +259,9 @@ empty card distinction are preserved.
 The worked example lives in `TestSituationNovember17Example` in
 `backend/internal/safespending/situations_test.go`. Read the arithmetic
 there, not here, so the doc cannot drift from the pins. In brief: the Oct 30
-received paycheck has no live statement feeding it — its only in-scope
-statement is the settled Oct 19 close — so it is omitted from the published
-ledger, while its period still drives the bills, the cash check and the
+received paycheck is published for browsing even though it has no live
+statement feeding it — its only in-scope statement is the settled Oct 19
+close — while its period still drives the bills, the cash check and the
 dated timeline. The Nov 30 paycheck of $7,449.65 carries the $275.55
 card-a and $2,615.01 card-b statements plus the $3,963.57 housing bill,
 leaving $95.52 after the $500 goal. The $91.08 rent falls inside the received

@@ -7,7 +7,8 @@ import (
 
 // BuildAtCut forecasts from one factual cut on the paycheck ledger: paycheck
 // periods run from each scheduled paycheck through the day before the next,
-// starting with the latest received paycheck.
+// including up to 12 months of received history for browsing, anchored to the
+// latest received paycheck for cash, timeline, and served bills.
 func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSettings, factualCut int64) types.SafeSpendingSummary {
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
@@ -59,15 +60,15 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 			st.s.NextPaycheck = &next
 			st.s.Cash.NextPaycheck = &next
 		}
-		// Unlinked occurrences from an earlier period stay outside the
-		// forecast: only the received period's own occurrences, plus linked
-		// or pending evidence, count.
-		buildObligations(st, model, settings, horizon)
-		statements := buildLedgerStatements(st, payoffDay, horizon, forecasts[first:])
+		// Unlinked occurrences from before the earliest published period
+		// stay outside the forecast: only in-period occurrences, plus
+		// linked or pending evidence, count.
+		buildObligations(st, model, settings, horizon, forecasts[0].date)
+		statements := buildLedgerStatements(st, payoffDay, horizon, forecasts)
 		// Card repayments net the statements above, then leave the served
 		// rows: the ledger, cash check and timeline below read direct bills.
 		compactCardRepayments(st)
-		buildPaycheckLedger(st, forecasts[first:], statements, horizon)
+		buildPaycheckLedger(st, forecasts, statements, horizon)
 		// Planned purchases are draws on the paycheck ledger; placement reads
 		// the base timeline and reapplies accepted draws.
 		base := baseCashFlow(st, forecasts, statements, horizon)
@@ -75,8 +76,11 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		computeCashCheck(st, statements, forecasts, purchaseEvents)
 		computeTimeline(st, forecasts, statements, horizon, purchaseEvents)
 		// Later bills stay timeline inputs; only the received period's bills
-		// are served.
-		st.s.Bills = st.s.Bills[:sortedBillsThrough(st.s.Bills, st.periodEnd)]
+		// are served. Browsable history on the paycheck ledger does not
+		// widen the served bills window: unlinked occurrences from before
+		// the received period stay out; linked or barred rows stay served
+		// exactly as before.
+		st.s.Bills = serveBillsThrough(st.s.Bills, st.s.PeriodStart, st.periodEnd)
 	} else {
 		// No ledger paychecks: no placement, but every queued purchase is
 		// reported. Planned purchases remain model data; nothing is invented.
@@ -84,6 +88,21 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 	}
 	st.sortReasons()
 	return *st.s
+}
+
+// serveBillsThrough returns the served bills window: occurrences from the
+// received period start, plus any linked or barred row dated before it,
+// truncated at periodEnd. Unlinked occurrences from browsable history stay
+// out of the served list.
+func serveBillsThrough(bills []types.SafeSpendingBill, periodStart, periodEnd string) []types.SafeSpendingBill {
+	kept := make([]types.SafeSpendingBill, 0, len(bills))
+	for _, bill := range bills {
+		if bill.Date < periodStart && bill.TransactionID == nil {
+			continue
+		}
+		kept = append(kept, bill)
+	}
+	return kept[:sortedBillsThrough(kept, periodEnd)]
 }
 
 func calendarDay(value, fallback int) int {

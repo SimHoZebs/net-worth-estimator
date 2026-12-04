@@ -34,7 +34,8 @@ describe("safe spending paycheck navigation", () => {
 		expect(
 			screen.queryByRole("heading", { name: "Dec 30 paycheck" }),
 		).toBeNull();
-		expect((previousButton() as HTMLButtonElement).disabled).toBe(true);
+		// Browsable received history exists (Oct 30), so Previous steps back.
+		expect((previousButton() as HTMLButtonElement).disabled).toBe(false);
 		expect((nextButton() as HTMLButtonElement).disabled).toBe(false);
 	});
 
@@ -104,19 +105,20 @@ describe("safe spending paycheck navigation", () => {
 	});
 
 	it("shows the Planned purchases link only for the shown paycheck's draws", () => {
-		const [first, second, ...rest] = summaryFixture().paychecks!;
+		const all = summaryFixture().paychecks!;
+		const november = all.find((paycheck) => paycheck.date === "2026-11-30")!;
+		const december = all.find((paycheck) => paycheck.date === "2026-12-30")!;
 		setup(
 			summaryFixture({
 				paychecks: [
-					first!,
+					november,
 					{
-						...second!,
+						...december,
 						purchases: [
 							{ purchaseId: "plane-ticket", amount: 700, kind: "buy" },
 						],
 						purchasesTotal: 700,
 					},
-					...rest,
 				],
 			}),
 		);
@@ -136,7 +138,6 @@ describe("safe spending paycheck navigation", () => {
 			screen.getByRole("heading", { name: "Dec 30 paycheck" }),
 		).toBeDefined();
 		// same dates, new amounts: the selection survives the refetch
-		const first = summaryFixture().paychecks![0]!;
 		rerender(
 			<SafeSpendingBudget
 				summary={summaryFixture({
@@ -153,9 +154,13 @@ describe("safe spending paycheck navigation", () => {
 			screen.getByRole("heading", { name: "Dec 30 paycheck" }),
 		).toBeDefined();
 		// the selected date leaves the ledger: fall back to the default
+		// (first upcoming, November when history is present).
+		const november = summaryFixture().paychecks!.find(
+			(paycheck) => paycheck.date === "2026-11-30",
+		)!;
 		rerender(
 			<SafeSpendingBudget
-				summary={summaryFixture({ paychecks: [first] })}
+				summary={summaryFixture({ paychecks: [november] })}
 				accounts={accounts}
 			/>,
 		);

@@ -1012,8 +1012,8 @@
           "available": 900,
           "paycheckToday": 400,
           "nextPaycheck": "2026-12-30",
-          "dueBeforeNextPaycheck": 650,
-          "spare": 650
+          "dueBeforeNextPaycheck": 150,
+          "spare": 1150
         },
         "paychecks": [
           {
@@ -1029,7 +1029,7 @@
                 "payoffDate": "2026-11-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 500
+                "outstanding": 0
               },
               {
                 "cardAccountId": "card-b",
@@ -1047,7 +1047,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
-            "cashLow": 650,
+            "cashLow": 900,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1064,7 +1064,7 @@
                 "payoffDate": "2026-12-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": 500
               },
               {
                 "cardAccountId": "card-b",
@@ -1082,7 +1082,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -100,
-            "cashLow": 650,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1474,7 +1474,7 @@
         ],
         "periodStart": "2026-11-30",
         "nextPaycheck": "2026-12-30",
-        "forecastCashRoom": 650,
+        "forecastCashRoom": 900,
         "effectiveCashAccountIds": [
           "checking"
         ],
@@ -1555,8 +1555,8 @@
           "available": 900,
           "paycheckToday": null,
           "nextPaycheck": "2026-12-30",
-          "dueBeforeNextPaycheck": 650,
-          "spare": 250
+          "dueBeforeNextPaycheck": 150,
+          "spare": 750
         },
         "paychecks": [
           {
@@ -1572,7 +1572,7 @@
                 "payoffDate": "2026-11-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 500
+                "outstanding": 0
               },
               {
                 "cardAccountId": "card-b",
@@ -1590,7 +1590,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
-            "cashLow": 250,
+            "cashLow": 750,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1607,7 +1607,7 @@
                 "payoffDate": "2026-12-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": 500
               },
               {
                 "cardAccountId": "card-b",
@@ -1625,7 +1625,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -100,
-            "cashLow": 250,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2017,7 +2017,7 @@
         ],
         "periodStart": "2026-11-30",
         "nextPaycheck": "2026-12-30",
-        "forecastCashRoom": 250,
+        "forecastCashRoom": 650,
         "effectiveCashAccountIds": [
           "checking"
         ],
@@ -2098,8 +2098,8 @@
           "available": 900,
           "paycheckToday": 400,
           "nextPaycheck": "2026-12-30",
-          "dueBeforeNextPaycheck": 650,
-          "spare": 650
+          "dueBeforeNextPaycheck": 150,
+          "spare": 1150
         },
         "paychecks": [
           {
@@ -2115,7 +2115,7 @@
                 "payoffDate": "2026-11-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 500
+                "outstanding": 0
               },
               {
                 "cardAccountId": "card-b",
@@ -2133,7 +2133,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
-            "cashLow": 650,
+            "cashLow": 900,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2150,7 +2150,7 @@
                 "payoffDate": "2026-12-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": 500
               },
               {
                 "cardAccountId": "card-b",
@@ -2168,7 +2168,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -100,
-            "cashLow": 650,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2560,7 +2560,7 @@
         ],
         "periodStart": "2026-11-30",
         "nextPaycheck": "2026-12-30",
-        "forecastCashRoom": 650,
+        "forecastCashRoom": 900,
         "effectiveCashAccountIds": [
           "checking"
         ],
@@ -2641,8 +2641,8 @@
           "available": 900,
           "paycheckToday": null,
           "nextPaycheck": "2026-12-30",
-          "dueBeforeNextPaycheck": 650,
-          "spare": 250
+          "dueBeforeNextPaycheck": 150,
+          "spare": 750
         },
         "paychecks": [
           {
@@ -2658,7 +2658,7 @@
                 "payoffDate": "2026-11-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 500
+                "outstanding": 0
               },
               {
                 "cardAccountId": "card-b",
@@ -2676,7 +2676,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
-            "cashLow": 250,
+            "cashLow": 750,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2693,7 +2693,7 @@
                 "payoffDate": "2026-12-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": 500
               },
               {
                 "cardAccountId": "card-b",
@@ -2711,7 +2711,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -100,
-            "cashLow": 250,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3103,7 +3103,7 @@
         ],
         "periodStart": "2026-11-30",
         "nextPaycheck": "2026-12-30",
-        "forecastCashRoom": 250,
+        "forecastCashRoom": 650,
         "effectiveCashAccountIds": [
           "checking"
         ],
@@ -3184,10 +3184,80 @@
           "available": 900,
           "paycheckToday": null,
           "nextPaycheck": "2027-02-28",
-          "dueBeforeNextPaycheck": 650,
-          "spare": 250
+          "dueBeforeNextPaycheck": 150,
+          "spare": 750
         },
         "paychecks": [
+          {
+            "date": "2026-11-30",
+            "periodEnd": "2026-12-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2026-10-01",
+                "close": "2026-10-30",
+                "payoffDate": "2026-11-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2026-10-20",
+                "close": "2026-11-19",
+                "payoffDate": "2026-11-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2026-12-30",
+            "periodEnd": "2027-01-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2026-10-31",
+                "close": "2026-11-30",
+                "payoffDate": "2026-12-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2026-11-20",
+                "close": "2026-12-19",
+                "payoffDate": "2026-12-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
           {
             "date": "2027-01-30",
             "periodEnd": "2027-02-27",
@@ -3201,7 +3271,7 @@
                 "payoffDate": "2027-01-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 500
+                "outstanding": 0
               },
               {
                 "cardAccountId": "card-b",
@@ -3219,7 +3289,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
-            "cashLow": 250,
+            "cashLow": 750,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3236,7 +3306,7 @@
                 "payoffDate": "2027-02-28",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 35
+                "outstanding": 500
               },
               {
                 "cardAccountId": "card-b",
@@ -3254,7 +3324,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -100,
-            "cashLow": 250,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3289,7 +3359,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 615,
+            "cashLow": 650,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3324,7 +3394,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 945,
+            "cashLow": 980,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3359,7 +3429,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1310,
+            "cashLow": 1345,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3394,7 +3464,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1675,
+            "cashLow": 1710,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3429,7 +3499,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2040,
+            "cashLow": 2075,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3464,7 +3534,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2405,
+            "cashLow": 2440,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3499,7 +3569,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2770,
+            "cashLow": 2805,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3534,7 +3604,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3135,
+            "cashLow": 3170,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3569,7 +3639,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3500,
+            "cashLow": 3535,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3604,7 +3674,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3865,
+            "cashLow": 3900,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3639,14 +3709,14 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4230,
+            "cashLow": 4265,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-01-30",
         "nextPaycheck": "2027-02-28",
-        "forecastCashRoom": 250,
+        "forecastCashRoom": 650,
         "effectiveCashAccountIds": [
           "checking"
         ],
@@ -3763,10 +3833,115 @@
           "available": 900,
           "paycheckToday": 400,
           "nextPaycheck": "2027-03-30",
-          "dueBeforeNextPaycheck": 650,
-          "spare": 650
+          "dueBeforeNextPaycheck": 150,
+          "spare": 1150
         },
         "paychecks": [
+          {
+            "date": "2026-11-30",
+            "periodEnd": "2026-12-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2026-10-01",
+                "close": "2026-10-30",
+                "payoffDate": "2026-11-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2026-10-20",
+                "close": "2026-11-19",
+                "payoffDate": "2026-11-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2026-12-30",
+            "periodEnd": "2027-01-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2026-10-31",
+                "close": "2026-11-30",
+                "payoffDate": "2026-12-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2026-11-20",
+                "close": "2026-12-19",
+                "payoffDate": "2026-12-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-01-30",
+            "periodEnd": "2027-02-27",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2026-12-01",
+                "close": "2026-12-30",
+                "payoffDate": "2027-01-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2026-12-20",
+                "close": "2027-01-19",
+                "payoffDate": "2027-01-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
           {
             "date": "2027-02-28",
             "periodEnd": "2027-03-29",
@@ -3780,7 +3955,7 @@
                 "payoffDate": "2027-02-28",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 500
+                "outstanding": 0
               },
               {
                 "cardAccountId": "card-b",
@@ -3798,7 +3973,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
-            "cashLow": 650,
+            "cashLow": 900,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3815,7 +3990,7 @@
                 "payoffDate": "2027-03-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 35
+                "outstanding": 500
               },
               {
                 "cardAccountId": "card-b",
@@ -3833,7 +4008,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -100,
-            "cashLow": 650,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3868,7 +4043,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 1015,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3903,7 +4078,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1345,
+            "cashLow": 1380,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3938,7 +4113,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1710,
+            "cashLow": 1745,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3973,7 +4148,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2075,
+            "cashLow": 2110,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4008,7 +4183,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2440,
+            "cashLow": 2475,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4043,7 +4218,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2805,
+            "cashLow": 2840,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4078,7 +4253,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3170,
+            "cashLow": 3205,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4113,7 +4288,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3535,
+            "cashLow": 3570,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4148,7 +4323,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3900,
+            "cashLow": 3935,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4183,14 +4358,14 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4265,
+            "cashLow": 4300,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2027-02-28",
         "nextPaycheck": "2027-03-30",
-        "forecastCashRoom": 650,
+        "forecastCashRoom": 900,
         "effectiveCashAccountIds": [
           "checking"
         ],
@@ -4325,10 +4500,430 @@
           "available": 900,
           "paycheckToday": 400,
           "nextPaycheck": "2028-03-30",
-          "dueBeforeNextPaycheck": 650,
-          "spare": 650
+          "dueBeforeNextPaycheck": 150,
+          "spare": 1150
         },
         "paychecks": [
+          {
+            "date": "2027-02-28",
+            "periodEnd": "2027-03-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2026-12-31",
+                "close": "2027-01-30",
+                "payoffDate": "2027-02-28",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-01-20",
+                "close": "2027-02-19",
+                "payoffDate": "2027-02-28",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-03-30",
+            "periodEnd": "2027-04-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-01-31",
+                "close": "2027-02-28",
+                "payoffDate": "2027-03-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-02-20",
+                "close": "2027-03-19",
+                "payoffDate": "2027-03-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-04-30",
+            "periodEnd": "2027-05-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-03-01",
+                "close": "2027-03-30",
+                "payoffDate": "2027-04-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-03-20",
+                "close": "2027-04-19",
+                "payoffDate": "2027-04-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-05-30",
+            "periodEnd": "2027-06-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-03-31",
+                "close": "2027-04-30",
+                "payoffDate": "2027-05-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-04-20",
+                "close": "2027-05-19",
+                "payoffDate": "2027-05-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-06-30",
+            "periodEnd": "2027-07-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-05-01",
+                "close": "2027-05-30",
+                "payoffDate": "2027-06-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-05-20",
+                "close": "2027-06-19",
+                "payoffDate": "2027-06-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-07-30",
+            "periodEnd": "2027-08-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-05-31",
+                "close": "2027-06-30",
+                "payoffDate": "2027-07-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-06-20",
+                "close": "2027-07-19",
+                "payoffDate": "2027-07-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-08-30",
+            "periodEnd": "2027-09-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-07-01",
+                "close": "2027-07-30",
+                "payoffDate": "2027-08-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-07-20",
+                "close": "2027-08-19",
+                "payoffDate": "2027-08-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-09-30",
+            "periodEnd": "2027-10-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-07-31",
+                "close": "2027-08-30",
+                "payoffDate": "2027-09-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-08-20",
+                "close": "2027-09-19",
+                "payoffDate": "2027-09-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-10-30",
+            "periodEnd": "2027-11-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-08-31",
+                "close": "2027-09-30",
+                "payoffDate": "2027-10-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-09-20",
+                "close": "2027-10-19",
+                "payoffDate": "2027-10-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-11-30",
+            "periodEnd": "2027-12-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-10-01",
+                "close": "2027-10-30",
+                "payoffDate": "2027-11-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-10-20",
+                "close": "2027-11-19",
+                "payoffDate": "2027-11-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2027-12-30",
+            "periodEnd": "2028-01-29",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-10-31",
+                "close": "2027-11-30",
+                "payoffDate": "2027-12-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-11-20",
+                "close": "2027-12-19",
+                "payoffDate": "2027-12-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
+          {
+            "date": "2028-01-30",
+            "periodEnd": "2028-02-28",
+            "amount": 400,
+            "received": true,
+            "statements": [
+              {
+                "cardAccountId": "card-a",
+                "start": "2027-12-01",
+                "close": "2027-12-30",
+                "payoffDate": "2028-01-30",
+                "amount": 500,
+                "kind": "closed",
+                "outstanding": 0
+              },
+              {
+                "cardAccountId": "card-b",
+                "start": "2027-12-20",
+                "close": "2028-01-19",
+                "payoffDate": "2028-01-30",
+                "amount": 150,
+                "kind": "closed",
+                "outstanding": 0
+              }
+            ],
+            "billsTotal": 0,
+            "billsPaid": 0,
+            "billsScheduled": 0,
+            "billIds": [],
+            "savingsGoal": 0,
+            "left": -250,
+            "cashLow": null,
+            "purchases": [],
+            "purchasesTotal": 0
+          },
           {
             "date": "2028-02-29",
             "periodEnd": "2028-03-29",
@@ -4342,7 +4937,7 @@
                 "payoffDate": "2028-02-29",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 500
+                "outstanding": 0
               },
               {
                 "cardAccountId": "card-b",
@@ -4360,7 +4955,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -250,
-            "cashLow": 650,
+            "cashLow": 900,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4377,7 +4972,7 @@
                 "payoffDate": "2028-03-30",
                 "amount": 500,
                 "kind": "closed",
-                "outstanding": 35
+                "outstanding": 500
               },
               {
                 "cardAccountId": "card-b",
@@ -4395,7 +4990,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": -100,
-            "cashLow": 650,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4430,7 +5025,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 1015,
+            "cashLow": 1050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4465,7 +5060,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1345,
+            "cashLow": 1380,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4500,7 +5095,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1710,
+            "cashLow": 1745,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4535,7 +5130,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2075,
+            "cashLow": 2110,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4570,7 +5165,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2440,
+            "cashLow": 2475,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4605,7 +5200,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2805,
+            "cashLow": 2840,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4640,7 +5235,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3170,
+            "cashLow": 3205,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4675,7 +5270,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3535,
+            "cashLow": 3570,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4710,7 +5305,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3900,
+            "cashLow": 3935,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4745,7 +5340,7 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4265,
+            "cashLow": 4300,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4780,14 +5375,14 @@
             "billIds": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4630,
+            "cashLow": 4665,
             "purchases": [],
             "purchasesTotal": 0
           }
         ],
         "periodStart": "2028-02-29",
         "nextPaycheck": "2028-03-30",
-        "forecastCashRoom": 650,
+        "forecastCashRoom": 900,
         "effectiveCashAccountIds": [
           "checking"
         ],

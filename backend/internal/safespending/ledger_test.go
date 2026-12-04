@@ -402,6 +402,11 @@ func TestLedgerNovember25PaycheckCashLows(t *testing.T) {
 	}
 	low := *paycheckByDate(t, s, "2026-11-30").CashLow
 	for _, paycheck := range s.Paychecks {
+		// Browsable history predates the cash cut and carries no forward
+		// low; only the received period onward partitions the timeline.
+		if paycheck.Date < s.PeriodStart {
+			continue
+		}
 		if paycheck.CashLow == nil {
 			t.Fatalf("paycheck %s cash low unknown", paycheck.Date)
 		}
@@ -525,8 +530,12 @@ func TestLedgerUnknownBillNullsCashLowFromItsPeriodOn(t *testing.T) {
 	s := sc.build()
 	// An unpriced event unknowns every balance from its date on, so every
 	// paycheck whose window reaches it loses its low while earlier windows
-	// stay known.
+	// stay known. Browsable history predates the cash cut and carries no
+	// forward low, so it stays out of this window check.
 	for _, paycheck := range s.Paychecks {
+		if paycheck.Date < s.PeriodStart {
+			continue
+		}
 		if paycheck.PeriodEnd < "2027-01-10" {
 			if paycheck.CashLow == nil {
 				t.Fatalf("paycheck %s cash low unknown, want known", paycheck.Date)

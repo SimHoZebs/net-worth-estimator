@@ -65,7 +65,9 @@ describe("safe spending paycheck budget", () => {
 	});
 
 	it("suffixes a fully paid closed statement with 'paid', keeping amount as billed", () => {
-		const first = summaryFixture().paychecks![0]!;
+		const first = summaryFixture().paychecks!.find(
+			(paycheck) => paycheck.date === "2026-11-30",
+		)!;
 		const html = renderToStaticMarkup(
 			<SafeSpendingBudget
 				summary={summaryFixture({
@@ -89,7 +91,9 @@ describe("safe spending paycheck budget", () => {
 	});
 
 	it("orders statement segments by the effective card order", () => {
-		const first = summaryFixture().paychecks![0]!;
+		const first = summaryFixture().paychecks!.find(
+			(paycheck) => paycheck.date === "2026-11-30",
+		)!;
 		const html = renderToStaticMarkup(
 			<SafeSpendingBudget
 				summary={summaryFixture({
@@ -182,7 +186,9 @@ describe("safe spending paycheck budget", () => {
 		const html = render({
 			paychecks: [
 				{
-					...summaryFixture().paychecks![0]!,
+					...summaryFixture().paychecks!.find(
+						(paycheck) => paycheck.date === "2026-11-30",
+					)!,
 					left: -110,
 					amount: 7244.13,
 				},
@@ -212,7 +218,9 @@ describe("safe spending paycheck budget", () => {
 		const html = render({
 			paychecks: [
 				{
-					...summaryFixture().paychecks![0]!,
+					...summaryFixture().paychecks!.find(
+						(paycheck) => paycheck.date === "2026-11-30",
+					)!,
 					left: -774.32,
 					savingsGoal: 725,
 					cashLow: 211.3,
@@ -249,7 +257,9 @@ describe("safe spending paycheck budget", () => {
 		const html = render({
 			paychecks: [
 				{
-					...summaryFixture().paychecks![0]!,
+					...summaryFixture().paychecks!.find(
+						(paycheck) => paycheck.date === "2026-11-30",
+					)!,
 					left: -774.32,
 					savingsGoal: 725,
 					cashLow: 211.3,
@@ -271,7 +281,9 @@ describe("safe spending paycheck budget", () => {
 		const html = render({
 			paychecks: [
 				{
-					...summaryFixture().paychecks![0]!,
+					...summaryFixture().paychecks!.find(
+						(paycheck) => paycheck.date === "2026-11-30",
+					)!,
 					left: -774.32,
 					savingsGoal: 725,
 					cashLow: 211.3,
@@ -301,7 +313,9 @@ describe("safe spending paycheck budget", () => {
 		const html = render({
 			paychecks: [
 				{
-					...summaryFixture().paychecks![0]!,
+					...summaryFixture().paychecks!.find(
+						(paycheck) => paycheck.date === "2026-11-30",
+					)!,
 					cashLow: null,
 				},
 			],
@@ -313,7 +327,9 @@ describe("safe spending paycheck budget", () => {
 	});
 
 	it("shows unknown statement and bill amounts without inventing zeros", () => {
-		const first = summaryFixture().paychecks![0]!;
+		const first = summaryFixture().paychecks!.find(
+			(paycheck) => paycheck.date === "2026-11-30",
+		)!;
 		const html = render({
 			paychecks: [
 				{
@@ -349,7 +365,9 @@ describe("safe spending paycheck budget", () => {
 	});
 
 	it("renders a proven zero left as $0.00 and never as a status", () => {
-		const first = summaryFixture().paychecks![0]!;
+		const first = summaryFixture().paychecks!.find(
+			(paycheck) => paycheck.date === "2026-11-30",
+		)!;
 		const html = render({
 			paychecks: [
 				{
