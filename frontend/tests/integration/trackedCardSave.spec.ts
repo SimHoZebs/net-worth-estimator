@@ -136,9 +136,9 @@ test("a derived statement is only paid after applying the transaction, and undo 
 		await page.getByRole("tab", { name: "Statements" }).click();
 		const statements = page.getByRole("region", { name: "Card statements" });
 		await expect(statements.getByText("Card statement").first()).toBeVisible();
-		await expect(statements.getByText("Jan 31, 2026")).toHaveCount(2);
+		await expect(statements.getByText("Jan 31, 2026")).toHaveCount(1);
 		await expect(
-			statements.getByText("Due Feb 20, 2026 · $125.55 billed"),
+			statements.getByText("Jan 31, 2026 · Due Feb 20, 2026 · $125.55 billed"),
 		).toBeVisible();
 		await expect(statements.getByText("$125.55 remaining")).toBeVisible();
 		await expect(statements.getByText("Open", { exact: true })).toBeVisible();

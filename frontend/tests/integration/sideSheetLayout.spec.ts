@@ -187,7 +187,7 @@ async function expectHiddenDetailTitle(
 	).toBe(true);
 }
 
-// The inline date keeps each caller's own element; callers use time or span.
+// Group headers carry the date (a <time> element); data rows carry none.
 const INLINE_DATE = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/;
 
 async function firstTransactionRow(page: Page): Promise<Locator> {
@@ -238,14 +238,16 @@ async function expectTransactionIconAlignment(
 			triggerGap: parseFloat(triggerStyle.columnGap),
 			triggerTag: trigger.tagName,
 			amountPaddingLeft: parseFloat(amountStyle.paddingLeft),
-			// Row header holds no button; the open action is outside it.
-			headerNoButton: !name.querySelector("button"),
+			// The row header holds the single open action wrapping the
+			// icon and title; no other button lives in the header.
+			headerButtons: name.querySelectorAll("button").length,
 			headerText: (name.textContent ?? "").trim().length > 0,
 		};
 	});
 	const mobile = viewportWidth < 640;
-	// No nested button in the row header; the action is a row-level button.
-	expect(geometry.headerNoButton).toBe(true);
+	// One open action in the row header; the icon trigger itself is not a
+	// button.
+	expect(geometry.headerButtons).toBe(1);
 	expect(geometry.headerText).toBe(true);
 	expect(geometry.triggerTag).not.toBe("BUTTON");
 	if (mobile) {
@@ -557,19 +559,24 @@ test("transaction detail sheet uses the canonical right-side shell", async ({
 	await expect(row).toBeFocused();
 });
 
-test("transaction row keeps the date column and icon on desktop", async ({
+test("transaction rows group under a date header with no date column", async ({
 	page,
 }) => {
 	const row = await firstTransactionRow(page);
 	await expect(row.locator("[data-transaction-icon]")).toBeVisible();
-	const dateCell = row.locator("td").first();
-	await expect(dateCell).toBeVisible();
-	await expect(dateCell.getByText(INLINE_DATE)).toBeVisible();
-	await expect(row.locator("th").getByText(INLINE_DATE)).toBeHidden();
+	// The date lives once in the group header above the rows, never in a
+	// per-row date column: each data row holds only the transaction header
+	// and the amount cell.
+	await expect(row.locator("td, th")).toHaveCount(2);
+	await expect(row.locator("td")).toHaveCount(1);
+	await expect(row.locator("td").getByText(INLINE_DATE)).toHaveCount(0);
+	await expect(row.locator("th").getByText(INLINE_DATE)).toHaveCount(0);
+	const header = page.locator('[data-slot="table-body"] tr').first();
+	await expect(header.getByText(INLINE_DATE)).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 });
 
-test("clicking name, date, or amount text opens the transaction; keyboard activation works", async ({
+test("clicking name or amount text opens the transaction; keyboard activation works", async ({
 	page,
 }) => {
 	const sheet = () => page.locator('[data-slot="sheet-content"]').first();
@@ -581,12 +588,10 @@ test("clicking name, date, or amount text opens the transaction; keyboard activa
 	await page.keyboard.press("Escape");
 	await expect(sheet()).not.toBeVisible();
 
-	// Click the date text.
-	row = await firstTransactionRow(page);
-	await clickText(page, row.locator("td").first().getByText(INLINE_DATE));
-	await expect(sheet()).toBeVisible();
-	await page.keyboard.press("Escape");
-	await expect(sheet()).not.toBeVisible();
+	// Click the group header date: headers carry no action, so nothing opens.
+	const header = page.locator('[data-slot="table-body"] tr').first();
+	await expect(header.getByText(INLINE_DATE)).toBeVisible();
+	await expect(header.getByRole("button")).toHaveCount(0);
 
 	// Click the amount text.
 	row = await firstTransactionRow(page);
@@ -595,12 +600,11 @@ test("clicking name, date, or amount text opens the transaction; keyboard activa
 	await page.keyboard.press("Escape");
 	await expect(sheet()).not.toBeVisible();
 
-	// The row header holds no nested control, the open action is the only
-	// button, and no extra cell was added.
+	// The row header holds the single open action and no extra cell was added.
 	row = await firstTransactionRow(page);
-	await expect(row.locator("th button")).toHaveCount(0);
-	await expect(row.locator("td button")).toHaveCount(1);
-	await expect(row.locator("td, th")).toHaveCount(3);
+	await expect(row.locator("th button")).toHaveCount(1);
+	await expect(row.locator("td button")).toHaveCount(0);
+	await expect(row.locator("td, th")).toHaveCount(2);
 
 	// Keyboard activation on the one accessible button still opens it.
 	const open = row.getByRole("button", { name: /^View / });
@@ -610,8 +614,8 @@ test("clicking name, date, or amount text opens the transaction; keyboard activa
 	await page.keyboard.press("Escape");
 	await expect(sheet()).not.toBeVisible();
 
-	// On mobile the same button covers the row directly, so text clicks
-	// still open the transaction with the date column collapsed.
+	// On mobile the same header button covers the row, so text clicks
+	// still open the transaction with no date column at any width.
 	await page.setViewportSize({ width: 390, height: 844 });
 	row = await firstTransactionRow(page);
 	await clickText(page, row.locator("th strong"));
@@ -632,7 +636,9 @@ test("an interactive element inside a cell keeps its own click", async ({
 			const state = window as Window & { innerClicks?: number };
 			state.innerClicks = (state.innerClicks ?? 0) + 1;
 		});
-		th.querySelector("span")?.append(inner);
+		// Sibling of the row open action: interactive descendants lift
+		// above the stretched hit area and keep their own clicks.
+		th.append(inner);
 	});
 
 	await page.getByTestId("injected-action").click();
@@ -698,7 +704,8 @@ test("transaction title truncates only when its container constrains it", async 
 	]);
 	await page.goto("/transactions");
 	await page.getByRole("textbox", { name: "Search transactions" }).fill(title);
-	await expect(page.locator('[data-slot="table-body"] tr')).toHaveCount(1);
+	// The filtered group keeps its date header above the single row.
+	await expect(page.locator('[data-slot="table-body"] tr')).toHaveCount(2);
 	const button = page.getByRole("button", {
 		name: new RegExp(`^View ${title} `),
 	});
@@ -714,12 +721,8 @@ test("transaction title truncates only when its container constrains it", async 
 		await expect(row).toBeVisible();
 		await expectTransactionIconAlignment(row, viewport.width);
 		const geometry = await row.evaluate((el) => {
-			const date = el.querySelector("td") as HTMLElement;
 			const name = el.querySelector("th") as HTMLElement;
 			const icon = name.querySelector("[data-transaction-icon]") as HTMLElement;
-			const inlineDate = name.querySelector(
-				"[data-transaction-mobile]",
-			) as HTMLElement;
 			const title = name.querySelector("strong") as HTMLElement;
 			const titleColumn = title.parentElement as HTMLElement;
 			const amount = el.querySelector("td:last-of-type") as HTMLElement;
@@ -732,10 +735,7 @@ test("transaction title truncates only when its container constrains it", async 
 				'[data-slot="table-container"]',
 			) as HTMLElement;
 			return {
-				dateDisplay: getComputedStyle(date).display,
-				dateWidth: date.getBoundingClientRect().width,
 				iconDisplay: getComputedStyle(icon).display,
-				inlineDateDisplay: getComputedStyle(inlineDate).display,
 				titleWidth: title.getBoundingClientRect().width,
 				titleColumnWidth: titleColumn.getBoundingClientRect().width,
 				titleMaxWidth: titleStyle.maxWidth,
@@ -761,13 +761,7 @@ test("transaction title truncates only when its container constrains it", async 
 			};
 		});
 		const mobile = viewport.width < 640;
-		// The date cell stays as the zero-width host of the row open action;
-		// only its date text and column width disappear on mobile.
-		expect(geometry.dateDisplay).toBe("table-cell");
-		if (mobile) expect(geometry.dateWidth).toBeLessThanOrEqual(1);
-		else expect(geometry.dateWidth).toBeGreaterThan(0);
 		expect(geometry.iconDisplay).not.toBe("none");
-		expect(geometry.inlineDateDisplay).toBe(mobile ? "block" : "none");
 		expect(geometry.titleOverflow).toBe("hidden");
 		expect(geometry.titleTextOverflow).toBe("ellipsis");
 		// Container sizing replaces the retired character and viewport caps, so
@@ -811,7 +805,7 @@ test("transaction title truncates only when its container constrains it", async 
 	}
 });
 
-test("read-only transaction row aligns its icon without a mobile inset", async ({
+test("read-only transaction row aligns its icon with no date repeats", async ({
 	page,
 }) => {
 	const api = await request.newContext();
@@ -831,6 +825,9 @@ test("read-only transaction row aligns its icon without a mobile inset", async (
 	await expect(row.locator('th > [data-slot="button"]')).toHaveCount(0);
 	await expect(row.locator("th button")).toHaveCount(0);
 	await expect(row.locator("th [data-transaction-icon]")).toHaveCount(1);
+	// The close date lives once in the subtitle; no per-row repeat exists
+	// at any width.
+	await expect(row.locator("[data-transaction-mobile]")).toHaveCount(0);
 
 	for (const viewport of [
 		{ width: 390, height: 844 },
@@ -841,9 +838,6 @@ test("read-only transaction row aligns its icon without a mobile inset", async (
 		await expect(row).toBeVisible();
 		await expect(row.locator("[data-transaction-icon]")).toBeVisible();
 		await expectTransactionIconAlignment(row, viewport.width);
-		const inlineDate = row.locator("[data-transaction-mobile]");
-		if (viewport.width < 640) await expect(inlineDate).toBeVisible();
-		else await expect(inlineDate).toBeHidden();
 		await expectNoHorizontalOverflow(page);
 	}
 });
@@ -1622,20 +1616,18 @@ test.describe("side sheet narrow layout", () => {
 		await expectHiddenDetailTitle(sheet, "Transaction details");
 		await expectHeaderRowAligned(sheet, true);
 	});
-	test("transaction row shows the icon and inline date without a date column", async ({
+	test("transaction rows group under a date header with no date column", async ({
 		page,
 	}) => {
 		const row = await firstTransactionRow(page);
 		await expect(row.locator("[data-transaction-icon]")).toBeVisible();
-		// The date cell stays as the zero-width host of the row's open
-		// action; only the date text moves inline into the name cell.
-		const dateCell = row.locator("td").first();
-		await expect(dateCell.getByText(INLINE_DATE)).toBeHidden();
-		const dateCellWidth = await dateCell.evaluate(
-			(el) => el.getBoundingClientRect().width,
-		);
-		expect(dateCellWidth).toBeLessThanOrEqual(1);
-		await expect(row.locator("th").getByText(INLINE_DATE)).toBeVisible();
+		// No date column remains: the data row holds only the transaction
+		// header and the amount cell, and the date lives in the group
+		// header above the rows.
+		await expect(row.locator("td")).toHaveCount(1);
+		await expect(row.locator("th").getByText(INLINE_DATE)).toHaveCount(0);
+		const header = page.locator('[data-slot="table-body"] tr').first();
+		await expect(header.getByText(INLINE_DATE)).toBeVisible();
 		await expectNoHorizontalOverflow(page);
 	});
 	test("transaction detail metadata stays aligned in two columns", async ({
@@ -1740,45 +1732,37 @@ test.describe("side sheet very narrow layout", () => {
 		).toContainText("Student loan");
 		await expectNoHorizontalOverflow(page);
 	});
-	test("recurring mobile cadence stays inside the name cell", async ({
+	test("recurring cadence groups under a header with no cadence column", async ({
 		page,
 	}) => {
 		await page.goto("/transactions");
 		await page.getByRole("tab", { name: /^Recurring/ }).click();
 		const region = page.getByRole("region", {
-			name: "Transactions with dates and amounts.",
+			name: "Transactions grouped by date, recurring schedules grouped by cadence.",
 		});
 		const row = region
 			.getByRole("row")
 			.filter({ has: page.getByRole("button", { name: /^View / }) })
 			.first();
 		await expect(row).toBeVisible();
+		// The cadence lives once in the group header; rows carry no
+		// per-row cadence repeat at any width.
+		await expect(row.locator("[data-transaction-mobile]")).toHaveCount(0);
+		const header = region.locator('[data-slot="table-body"] tr').first();
+		const headerText = (await header.textContent())?.trim() ?? "";
+		expect(headerText).not.toBe("");
+		await expect(header.getByRole("button")).toHaveCount(0);
 		const geometry = await row.evaluate((el) => {
 			const name = el.querySelector("th") as HTMLElement;
 			const amount = el.querySelector("td:last-of-type") as HTMLElement;
-			const meta = name.querySelector(
-				"[data-transaction-mobile]",
-			) as HTMLElement;
 			const nameBox = name.getBoundingClientRect();
 			const amountBox = amount.getBoundingClientRect();
-			const metaBox = meta.getBoundingClientRect();
-			const style = getComputedStyle(meta);
 			return {
-				text: meta.textContent?.trim() ?? "",
-				metaRight: metaBox.right,
 				nameRight: nameBox.right,
 				amountLeft: amountBox.left,
-				overflow: meta.scrollWidth - meta.clientWidth,
-				whiteSpace: style.whiteSpace,
-				overflowWrap: style.overflowWrap,
 			};
 		});
-		expect(geometry.text).not.toBe("");
-		expect(geometry.metaRight).toBeLessThanOrEqual(geometry.nameRight + 1);
-		expect(geometry.metaRight).toBeLessThanOrEqual(geometry.amountLeft + 1);
-		expect(geometry.overflow).toBeLessThanOrEqual(1);
-		expect(geometry.whiteSpace).toBe("normal");
-		expect(geometry.overflowWrap).not.toBe("normal");
+		expect(geometry.nameRight).toBeLessThanOrEqual(geometry.amountLeft + 1);
 		await expectNoHorizontalOverflow(page);
 	});
 });

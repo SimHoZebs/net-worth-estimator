@@ -69,7 +69,7 @@ test("card detail renders Card statements in a Statements tab before Details", a
 		await expect(
 			cardStatements.getByText("Card statement").first(),
 		).toBeVisible();
-		await expect(cardStatements.getByText("Jan 31, 2026")).toHaveCount(2);
+		await expect(cardStatements.getByText("Jan 31, 2026")).toHaveCount(1);
 		await expect(cardStatements.getByText("$125.55 remaining")).toBeVisible();
 		await expect(
 			cardStatements.getByText("Open", { exact: true }),
