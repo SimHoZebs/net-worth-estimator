@@ -30,7 +30,7 @@ func TestPatternActionsRollBackAcceptance(t *testing.T) {
 				if _, err := s.db.Exec(`CREATE TRIGGER fail_pattern_claim BEFORE INSERT ON transaction_claims BEGIN SELECT RAISE(ABORT, 'test failure'); END`); err != nil {
 					t.Fatal(err)
 				}
-				_, err = s.SetPatternTransactionClaims(finding.ID, "verified-subject", []types.TransactionClaimUpdate{{TransactionID: finding.TransactionID, Claim: types.TransactionClaim{ScheduleID: rule.ID, OccurrenceDate: "2026-01-15"}}})
+				_, err = s.SetPatternTransactionClaimsAndSchedule(finding.ID, "verified-subject", []types.TransactionClaimUpdate{{TransactionID: finding.TransactionID, Claim: types.TransactionClaim{ScheduleID: rule.ID, OccurrenceDate: "2026-01-15"}}}, types.PatternScheduleAdjustment{RuleID: rule.ID, ExpectStart: rule.StartDate, OccurrenceIDs: []string{finding.TransactionID}})
 			}
 			if err == nil {
 				t.Fatal("expected persistence failure")
@@ -49,5 +49,30 @@ func TestPatternActionsRollBackAcceptance(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCreatePatternScheduleAppliesMovedStart(t *testing.T) {
+	s := openSQLiteStore(t)
+	finding := seedPatternFindings(t, s, "recurring", "monthly", "GROCER 123", "-30.00", "grocer", "outflow")[0]
+	anchor := confirmFinding(t, s, finding)
+	account := "checking"
+	rule := types.Schedule{ID: uuid.NewString(), Name: "Grocer", SourceAccountID: &account, Amount: types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "30"}, Inputs: map[string]types.AmountInputBinding{}}, Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}, StartDate: "2026-02-15", Enabled: true}
+	created, err := s.CreatePatternSchedule(anchor.ID, "key", "grocer", "verified-subject", rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Earliest recorded payment 2026-01-15 predates start 2026-02-15; start rewinds a monthly period.
+	if string(created.StartDate) != "2026-01-15" {
+		t.Fatalf("created start=%s, want 2026-01-15", created.StartDate)
+	}
+	model, err := s.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, schedule := range model.Schedules {
+		if schedule.ID == created.ID && string(schedule.StartDate) != "2026-01-15" {
+			t.Fatalf("persisted start=%s, want 2026-01-15", schedule.StartDate)
+		}
 	}
 }

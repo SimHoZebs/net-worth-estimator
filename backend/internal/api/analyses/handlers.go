@@ -28,7 +28,7 @@ type handlerStore interface {
 	PreviewPatternToNewSchedule(findingID string) (types.PatternToNewSchedulePreview, error)
 	CreatePatternSchedule(findingID, patternKey, merchantKey, actor string, schedule types.Schedule) (types.Schedule, error)
 	PreviewPatternToExistingSchedule(findingID, ruleID string) (types.PatternToExistingSchedulePreview, error)
-	SetPatternTransactionClaims(findingID, actor string, claims []types.TransactionClaimUpdate) ([]types.Transaction, error)
+	SetPatternTransactionClaimsAndSchedule(findingID, actor string, claims []types.TransactionClaimUpdate, adjustment types.PatternScheduleAdjustment) ([]types.Transaction, error)
 	ConfirmTransferPair(findingID, peerTransactionID, actor string) (types.TransferLink, error)
 	RemoveTransferLinkByLeg(transactionID string) (types.TransferLink, error)
 	ListTransferLinks() ([]types.TransferLink, error)

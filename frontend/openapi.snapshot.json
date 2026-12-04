@@ -3740,6 +3740,9 @@
 					"claimable": {
 						"type": "boolean"
 					},
+					"conflict": {
+						"type": "boolean"
+					},
 					"findingId": {
 						"type": "string"
 					},
@@ -3752,11 +3755,23 @@
 					"reason": {
 						"type": "string"
 					},
+					"scheduleEndDate": {
+						"type": "string"
+					},
+					"scheduleEndDateMoved": {
+						"type": "boolean"
+					},
 					"scheduleId": {
 						"type": "string"
 					},
 					"scheduleName": {
 						"type": "string"
+					},
+					"scheduleStartDate": {
+						"type": "string"
+					},
+					"scheduleStartDateMoved": {
+						"type": "boolean"
 					}
 				},
 				"required": [

@@ -25,7 +25,7 @@ type AnalysisStore interface {
 	PreviewPatternToNewSchedule(findingID string) (types.PatternToNewSchedulePreview, error)
 	// Pattern actions save acceptance and the finance change in one transaction.
 	CreatePatternSchedule(findingID, patternKey, merchantKey, actor string, schedule types.Schedule) (types.Schedule, error)
-	SetPatternTransactionClaims(findingID, actor string, claims []types.TransactionClaimUpdate) ([]types.Transaction, error)
+	SetPatternTransactionClaimsAndSchedule(findingID, actor string, claims []types.TransactionClaimUpdate, adjustment types.PatternScheduleAdjustment) ([]types.Transaction, error)
 	// ListPatternToNewSchedules returns every promotion row for the user, used
 	// to recover the persisted merchant key for auto-claim matching.
 	ListPatternToNewSchedules() ([]types.PatternToNewSchedule, error)

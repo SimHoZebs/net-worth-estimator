@@ -71,12 +71,16 @@ func (s *handler) addPatternToExistingSchedule(ctx context.Context, input *struc
 		return nil, patternToExistingScheduleErrorAs(err, "The forecast addition could not be saved.")
 	}
 	if !preview.Claimable {
-		// The adapter returns no assignments on any Claimable=false path, so
-		// every not-claimable preview is an invalid request: rejected
-		// patterns need review again, disabled schedules need enabling, and
-		// mismatched schedules need a different schedule.
+		// The adapter returns no assignments on any Claimable=false path.
+		// Conflict (another enabled transaction already claims this schedule)
+		// maps to the conflict contract at 409; rejected patterns need review
+		// again, disabled schedules need enabling, and mismatched schedules
+		// need a different schedule, which stay invalid requests at 422.
 		if preview.Reason == "" {
 			return nil, huma.Error422UnprocessableEntity("This pattern cannot be added yet.")
+		}
+		if preview.Conflict {
+			return nil, huma.Error409Conflict(preview.Reason)
 		}
 		return nil, huma.Error422UnprocessableEntity(preview.Reason)
 	}
@@ -94,9 +98,11 @@ func (s *handler) addPatternToExistingSchedule(ctx context.Context, input *struc
 	// preview calls un-claimable. A deleted schedule falls through to finance
 	// validation, which reports the missing schedule as 422.
 	scheduleFound, scheduleEnabled := false, false
+	scheduleIndex := -1
 	for i := range storedModel.Schedules {
 		if storedModel.Schedules[i].ID == preview.ScheduleID {
 			scheduleFound, scheduleEnabled = true, storedModel.Schedules[i].Enabled
+			scheduleIndex = i
 			break
 		}
 	}
@@ -114,6 +120,58 @@ func (s *handler) addPatternToExistingSchedule(ctx context.Context, input *struc
 		}
 		claims = append(claims, types.TransactionClaimUpdate{TransactionID: item.TransactionID, Claim: types.TransactionClaim{ScheduleID: preview.ScheduleID, OccurrenceDate: item.Date}})
 	}
+	// Start-date rewind / end-date extension apply to the schedule in the
+	// same write as the claims. Only moved fields are written; the adjusted
+	// schedule is validated in the candidate model, and inside the write
+	// transaction the rule's current start/end are re-checked against the
+	// preview basis so a concurrent edit is not silently clobbered.
+	var storedSchedule types.Schedule
+	if scheduleIndex >= 0 {
+		storedSchedule = storedModel.Schedules[scheduleIndex]
+	}
+	adjustment := types.PatternScheduleAdjustment{
+		RuleID:        preview.ScheduleID,
+		ExpectStart:   storedSchedule.StartDate,
+		OccurrenceIDs: make([]string, 0, len(claims)),
+	}
+	if storedSchedule.EndDate != nil {
+		end := *storedSchedule.EndDate
+		adjustment.ExpectEnd = &end
+	}
+	if preview.ScheduleStartDateMoved && preview.ScheduleStartDate != "" {
+		start := preview.ScheduleStartDate
+		adjustment.StartDate = &start
+	}
+	if preview.ScheduleEndDateMoved {
+		adjustment.SetEnd = true
+		if preview.ScheduleEndDate != nil {
+			end := *preview.ScheduleEndDate
+			adjustment.EndDate = &end
+		}
+	}
+	for _, item := range claims {
+		adjustment.OccurrenceIDs = append(adjustment.OccurrenceIDs, item.TransactionID)
+	}
+	// Candidate schedule adjusted only on moved fields.
+	applySchedule := func(candidate *types.FinancialModel) {
+		for i := range candidate.Schedules {
+			if candidate.Schedules[i].ID != preview.ScheduleID {
+				continue
+			}
+			if adjustment.StartDate != nil {
+				candidate.Schedules[i].StartDate = *adjustment.StartDate
+			}
+			if adjustment.SetEnd {
+				if adjustment.EndDate != nil {
+					end := *adjustment.EndDate
+					candidate.Schedules[i].EndDate = &end
+				} else {
+					candidate.Schedules[i].EndDate = nil
+				}
+			}
+			return
+		}
+	}
 	actor := ""
 	if s.actor != nil {
 		actor = s.actor(ctx)
@@ -129,8 +187,9 @@ func (s *handler) addPatternToExistingSchedule(ctx context.Context, input *struc
 				candidate.Transactions[index].Claim = &claim
 			}
 		}
+		applySchedule(candidate)
 	}, func() ([]types.Transaction, error) {
-		return s.store.SetPatternTransactionClaims(input.ID, actor, claims)
+		return s.store.SetPatternTransactionClaimsAndSchedule(input.ID, actor, claims, adjustment)
 	})
 	if err != nil {
 		return nil, err

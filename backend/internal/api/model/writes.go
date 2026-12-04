@@ -103,7 +103,7 @@ func runFinanceRowWriteWithStore[T any](st modelReader, mutate func(model *types
 // existing-rule claim set through the ordinary finance write boundary, so
 // linking shares the manual row-write contract: validation, revision, and
 // last-write-wins. The enabled-rule recheck and empty-assignment guard stay
-// in the handler; persistence itself goes through SetPatternTransactionClaims.
+// in the handler; persistence itself goes through SetPatternTransactionClaimsAndSchedule.
 func PersistPatternTransactionClaims(st modelReader, mutate func(model *types.FinancialModel), persist func() ([]types.Transaction, error)) ([]types.Transaction, []types.ModelValidationIssue, bool, string, error) {
 	var baseline []types.ModelValidationIssue
 	return runRowWriteWithValidatorAndPersistError(st, func(model *types.FinancialModel) {

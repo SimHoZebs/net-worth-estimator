@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/analysis"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -57,7 +58,7 @@ func (s *sqliteStore) PreviewPatternToExistingSchedule(findingID, ruleID string)
 		preview.Reason = "Review this pattern again before linking its payments to a forecast schedule."
 		return preview, nil
 	}
-	assignments, err := analysis.BuildPatternToExistingSchedule(analysis.PatternToExistingScheduleInput{
+	result, err := analysis.BuildPatternToExistingSchedule(analysis.PatternToExistingScheduleInput{
 		Anchor: anchor, Transactions: model.Transactions, Facts: facts, Rule: *rule, OccurrenceIDs: occurrenceIDs,
 	})
 	if err != nil {
@@ -67,8 +68,13 @@ func (s *sqliteStore) PreviewPatternToExistingSchedule(findingID, ruleID string)
 			preview.Reason = "That forecast rule is disabled. Enable it before adding payments to it."
 		case errors.Is(err, analysis.ErrRoutingMismatch):
 			preview.Reason = "The recorded payments use different accounts than that forecast rule."
+		case errors.Is(err, analysis.ErrScheduleClaimed):
+			// Conflict: another enabled transaction already claims this rule.
+			// Preview stays non-error; the add endpoint rejects with 409.
+			preview.Reason = analysis.ScheduleClaimedReason
+			preview.Conflict = true
 		case errors.Is(err, analysis.ErrNoScheduleMatch):
-			preview.Reason = "The recorded payments do not fall on that rule's schedule: " + err.Error()
+			preview.Reason = "That schedule cannot match every recorded payment to a distinct occurrence: " + err.Error()
 		case errors.Is(err, analysis.ErrRuleNotFound):
 			return preview, fmt.Errorf("%w: %v", store.ErrPatternToExistingScheduleInvalid, err)
 		case errors.Is(err, analysis.ErrPatternStale):
@@ -82,9 +88,21 @@ func (s *sqliteStore) PreviewPatternToExistingSchedule(findingID, ruleID string)
 		}
 		return preview, nil
 	}
-	preview.Assignments = assignments
+	preview.Assignments = result.Assignments
 	preview.Claimable = true
+	preview.ScheduleStartDate = result.StartDate
+	preview.ScheduleStartDateMoved = domain.CompareIsoDates(result.StartDate, rule.StartDate) != 0
+	preview.ScheduleEndDate = result.EndDate
+	preview.ScheduleEndDateMoved = endDateChanged(rule.EndDate, result.EndDate)
 	return preview, nil
+}
+
+// endDateChanged reports whether linking moves the rule end date.
+func endDateChanged(stored *types.IsoDate, adjusted *string) bool {
+	if stored == nil || adjusted == nil {
+		return stored != nil || adjusted != nil
+	}
+	return *stored != *adjusted
 }
 
 func accountOfPattern(transactions []types.Transaction, ids []string) string {

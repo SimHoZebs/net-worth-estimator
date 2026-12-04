@@ -288,23 +288,41 @@ projection stops double-counting and the recorded rows stay intact.
 - `GET /v1/analysis-findings/{id}/pattern-to-existing-schedule-preview?scheduleId=...`
   maps every occurrence to its nearest unused scheduled date (oldest
   first, skipped months stay skipped) with a plain-language reason when
-  the schedule is disabled, routing differs, or no date falls within
-  tolerance (15% of the nominal interval, at least one day). Preview is
-  available in read-only mode, like new-schedule preview.
+  the schedule is disabled, routing differs, the schedule is already
+  claimed by another source, or no distinct occurrence can match every
+  movement. There is no drift tolerance: picking a schedule means the
+  pattern IS that schedule. The schedule generates through the latest
+  movement plus one recurrence period so a late-drifting last payment
+  still has an occurrence. When a recorded movement predates the rule
+  start, the schedule start moves back whole recurrence periods
+  (preserving the cadence anchor: day-of-month, weekday set, interval)
+  until stepping one more period would make the first occurrence farther
+  from the earliest movement; a rule end date before the latest movement
+  extends whole periods to cover it. Preview exposes the persisted
+  `scheduleStartDate` (with `scheduleStartDateMoved`) and, when changed,
+  `scheduleEndDate` (with `scheduleEndDateMoved`). Preview is available
+  in read-only mode, like new-schedule preview.
 - `POST /v1/analysis-findings/{id}/pattern-to-existing-schedule` with `{scheduleId}`
-  accepts an active, non-dismissed finding and applies all claims and pattern
-  acceptance through the ordinary finance validation boundary in one atomic store write
+  accepts an active, non-dismissed finding and applies all claims, pattern
+  acceptance, and any schedule start/end move through the ordinary finance
+  validation boundary in one atomic store write
   (concurrent additions serialize on a process-wide mutex). Already-correct
-  claims stay put; other enabled transactions' claims on the same dates are
-  never reused (disabled rows claim nothing, so their dates stay free).
+  claims stay put. Conflict — any enabled transaction NOT in this pattern's
+  occurrence IDs already claims this rule — rejects the addition with HTTP
+  409 and a plain-language message; preview reports `claimable: false` with
+  `conflict: true`; disabled rows claim nothing, so their dates stay free.
   Success returns the claimed rows, finance warnings, and the
   model revision. Retries are idempotent.
-- Adding never creates schedules or rewrites amounts, names, or dates. It
-  only sets `claim.scheduleId` plus `claim.occurrenceDate`, exactly as the
+- Adding never creates schedules or rewrites amounts or names. It sets
+  `claim.scheduleId` plus `claim.occurrenceDate`, exactly as the
   manual occurrence link in TransactionDetail does, but for the whole
-  pattern at once with schedule guidance. Clearing a claim stays a manual
-  single-row edit. This action creates no promotion record, so schedules linked
-  this way keep the name-based auto-claim fallback when no promotion exists.
+  pattern at once, and moves the schedule `startDate` (earlier) and
+  `endDate` (later) by whole recurrence periods when required so every
+  claim names a real scheduled occurrence; the same write persists the
+  adjusted schedule row through the ordinary schedule update. Clearing a
+  claim stays a manual single-row edit. This action creates no promotion
+  record, so schedules linked this way keep the name-based auto-claim
+  fallback when no promotion exists.
 
 ## Transfer matching
 

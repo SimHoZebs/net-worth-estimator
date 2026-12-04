@@ -450,17 +450,7 @@ func (s *sqliteStore) UpdateSchedule(rule types.Schedule) (types.Schedule, error
 		return types.Schedule{}, NotFound("")
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		var position int
-		if err := tx.QueryRow(`SELECT position FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, rule.ID).Scan(&position); err != nil {
-			if err == sql.ErrNoRows {
-				return NotFound(rule.ID)
-			}
-			return fmt.Errorf("read rule %s: %w", rule.ID, err)
-		}
-		if _, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, rule.ID); err != nil {
-			return fmt.Errorf("replace rule %s: %w", rule.ID, err)
-		}
-		return insertRule(tx, position, &rule)
+		return replaceRuleTx(tx, &rule)
 	})
 	if err != nil {
 		return types.Schedule{}, err
@@ -469,6 +459,23 @@ func (s *sqliteStore) UpdateSchedule(rule types.Schedule) (types.Schedule, error
 		return types.Schedule{}, err
 	}
 	return rule, nil
+}
+
+// replaceRuleTx replaces one recurrence rule row by ID inside an open
+// transaction, keeping its position. Reused by UpdateSchedule and by
+// pattern-link writes that adjust a rule in the same write as claims.
+func replaceRuleTx(tx *userTx, rule *types.Schedule) error {
+	var position int
+	if err := tx.QueryRow(`SELECT position FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, rule.ID).Scan(&position); err != nil {
+		if err == sql.ErrNoRows {
+			return NotFound(rule.ID)
+		}
+		return fmt.Errorf("read rule %s: %w", rule.ID, err)
+	}
+	if _, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, rule.ID); err != nil {
+		return fmt.Errorf("replace rule %s: %w", rule.ID, err)
+	}
+	return insertRule(tx, position, rule)
 }
 
 // DeleteSchedule removes one recurrence rule.

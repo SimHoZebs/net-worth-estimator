@@ -5,6 +5,7 @@ import {
 	recurrenceFromScheduleLike,
 	recurrenceSentence,
 } from "@/domain/recurrence.ts";
+import { dateLabel } from "@/domain/format.ts";
 import {
 	useAddPatternToExistingSchedule,
 	useCreatePatternToNewSchedule,
@@ -463,6 +464,22 @@ export function ExistingScheduleDialog({
 									</ul>
 								</div>
 							)}
+							{plan.claimable &&
+								plan.scheduleStartDateMoved &&
+								plan.scheduleStartDate && (
+									<p className="m-0 text-sm text-muted-foreground">
+										Linking moves this schedule's start to{" "}
+										{dateLabel(plan.scheduleStartDate, true)}.
+									</p>
+								)}
+							{plan.claimable &&
+								plan.scheduleEndDateMoved &&
+								plan.scheduleEndDate && (
+									<p className="m-0 text-sm text-muted-foreground">
+										Linking moves this schedule's end to{" "}
+										{dateLabel(plan.scheduleEndDate, true)}.
+									</p>
+								)}
 							{!plan.claimable && plan.reason && (
 								<p className="m-0 text-sm text-muted-foreground">
 									{plan.reason}

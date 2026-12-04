@@ -38,10 +38,10 @@ func (s *sqliteStore) CreatePatternSchedule(findingID, patternKey, merchantKey, 
 	// The rule covers its recorded movements through claims, so creation
 	// must claim each recorded movement onto its scheduled
 	// occurrence in the same write as the rule insert. Assignments reuse
-	// the existing-schedule matching (nearest unused occurrence within
-	// 15% of the nominal interval, one-day floor), which validates routing
-	// and schedule fit; the new-schedule preview validation behind it
-	// enforces immutable source amounts and evidence coherence.
+	// the existing-schedule matching (nearest unused occurrence, no drift
+	// tolerance), which validates routing; the new-schedule preview
+	// validation behind it enforces immutable source amounts and evidence
+	// coherence.
 	data, err := s.loadPatternPreviewData(findingID)
 	if err != nil {
 		return types.Schedule{}, err
@@ -60,7 +60,7 @@ func (s *sqliteStore) CreatePatternSchedule(findingID, patternKey, merchantKey, 
 			return types.Schedule{}, fmt.Errorf("%w: %v", store.ErrPatternToNewScheduleInvalid, err)
 		}
 	}
-	assignments, err := analysis.BuildPatternToExistingSchedule(analysis.PatternToExistingScheduleInput{
+	result, err := analysis.BuildPatternToExistingSchedule(analysis.PatternToExistingScheduleInput{
 		Anchor: data.anchor, Transactions: data.model.Transactions, Facts: data.facts, Rule: schedule, OccurrenceIDs: data.occurrenceIDs,
 	})
 	if err != nil {
@@ -71,6 +71,12 @@ func (s *sqliteStore) CreatePatternSchedule(findingID, patternKey, merchantKey, 
 			return types.Schedule{}, fmt.Errorf("%w: %v", store.ErrPatternToNewScheduleInvalid, err)
 		}
 	}
+	assignments := result.Assignments
+	// A recorded movement predating the rule start moves it back whole
+	// recurrence periods; a bounded rule end extends; persist both on the
+	// inserted schedule so claims validate.
+	schedule.StartDate = result.StartDate
+	schedule.EndDate = result.EndDate
 	err = withRowTx(s.db, func(tx *userTx) error {
 		if err := acceptRecurringPattern(tx, findingID, actor); err != nil {
 			return err
