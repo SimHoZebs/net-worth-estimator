@@ -7,13 +7,16 @@ import { summaryFixture } from "./safeSpendingSummary.ts";
 describe("safe spending summary fixture", () => {
 	it("pins the November 17 example paycheck and cash totals", () => {
 		const summary = summaryFixture();
-		expect(summary.paychecks?.[0]?.date).toBe("2026-11-30");
-		expect(summary.paychecks?.[0]?.left).toBe(95.52);
+		const november = summary.paychecks?.find(
+			(paycheck) => paycheck.date === "2026-11-30",
+		);
+		expect(november?.date).toBe("2026-11-30");
+		expect(november?.left).toBe(95.52);
 		expect(summary.cash.spare).toBe(300.92);
 		expect(summary.cash.available).toBe(392);
 		expect(summary.cash.dueBeforeNextPaycheck).toBe(91.08);
-		expect(summary.paychecks?.[0]?.billsPaid).toBe(0);
-		expect(summary.paychecks?.[0]?.billsScheduled).toBe(3963.57);
-		expect(summary.paychecks?.[0]?.billsTotal).toBe(3963.57);
+		expect(november?.billsPaid).toBe(0);
+		expect(november?.billsScheduled).toBe(3963.57);
+		expect(november?.billsTotal).toBe(3963.57);
 	});
 });
