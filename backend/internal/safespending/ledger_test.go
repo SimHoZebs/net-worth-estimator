@@ -7,6 +7,45 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
+// Two closes can map to the same payoff-day occurrence in short months
+// (closing the 28th with payoff the 30th: Feb 28 and Mar 28 both pay off
+// Mar 30). Only one statement per card per payoff funds a paycheck, so a
+// published historical paycheck never double-subtracts the same payoff.
+func TestAssignStatementsDedupesSameCardPayoff(t *testing.T) {
+	amount := money(4000)
+	bills := money(0)
+	left := money(0)
+	_ = left
+	st := &cutState{
+		s: &types.SafeSpendingSummary{
+			Paychecks: []types.SafeSpendingPaycheck{
+				{
+					Date:           "2026-03-01",
+					PeriodEnd:      "2026-03-31",
+					Received:       true,
+					Amount:         amount,
+					BillsTotal:     bills,
+					BillsPaid:      money(0),
+					BillsScheduled: money(0),
+					SavingsGoal:    0,
+					PurchasesTotal: money(0),
+				},
+			},
+		},
+	}
+	slices := []statementSlice{
+		{cardID: "card-a", start: "2026-01-29", close: "2026-02-28", kind: "closed", payoff: "2026-03-30", amount: money(500), outstanding: money(0)},
+		{cardID: "card-a", start: "2026-03-01", close: "2026-03-28", kind: "closed", payoff: "2026-03-30", amount: money(500), outstanding: money(0)},
+	}
+	assignStatements(st, slices)
+	if got := len(st.s.Paychecks[0].Statements); got != 1 {
+		t.Fatalf("statements = %d, want 1 (dedupe same card payoff)", got)
+	}
+	deriveLeft(st)
+	// Same recomputeLeft path applyPurchases uses for draws.
+	assertMoney(t, st.s.Paychecks[0].Left, 3500)
+}
+
 // A statement is paid by the latest paycheck on or before its payoff date: a
 // paycheck that lands the day before the payoff funds that payoff, and the
 // next paycheck does not. Payday on the 29th, payoff day on the 30th: the

@@ -98,6 +98,21 @@ func assignStatements(st *cutState, statements []statementSlice) {
 		if !ok {
 			continue
 		}
+		// Two closes can map to the same payoff-day occurrence in short
+		// months (e.g. closing the 28th with payoff the 30th: Feb 28 and
+		// Mar 28 both pay off Mar 30). Count one statement per card per
+		// payoff so a published historical paycheck never double-subtracts
+		// the same payoff from left.
+		duplicate := false
+		for _, existing := range s.Paychecks[owner].Statements {
+			if existing.CardAccountID == slice.cardID && existing.PayoffDate == slice.payoff {
+				duplicate = true
+				break
+			}
+		}
+		if duplicate {
+			continue
+		}
 		s.Paychecks[owner].Statements = append(s.Paychecks[owner].Statements, types.SafeSpendingPaycheckStatement{
 			CardAccountID: slice.cardID,
 			Start:         slice.start,

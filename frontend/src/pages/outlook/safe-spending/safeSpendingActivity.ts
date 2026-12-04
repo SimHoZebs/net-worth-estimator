@@ -14,7 +14,7 @@ import {
 	type TransactionOrder,
 } from "@/domain/transactionSort.ts";
 
-/** The server-owned first ledger period plus the paycheck ledger that carries
+/** The server-owned received-period start plus the paycheck ledger that carries
  * each tracked card's open statement start. */
 export type ActivityWindow = Pick<
 	SafeSpendingSummary,
@@ -136,7 +136,7 @@ export function openStatementStartByCard(
 }
 
 /**
- * Recorded activity for the server-owned first ledger period. Card spending
+ * Recorded activity for the server-owned received period. Card spending
  * runs from each tracked card's open statement start through the full
  * `cashAsOf` UTC day; cash rows run from `periodStart` through `cashAsOf`.
  * This adapter only selects and groups saved rows for display; it does not
