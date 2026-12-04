@@ -17,8 +17,8 @@ func TestNovemberLedgerSeparatesPeriods(t *testing.T) {
 	if s.PeriodStart != "2026-10-30" || s.NextPaycheck == nil || *s.NextPaycheck != "2026-11-30" {
 		t.Fatalf("unexpected ledger window %s → %v", s.PeriodStart, s.NextPaycheck)
 	}
-	// The received paycheck has no live statement feeding it — card-b's
-	// October close is settled — so only the upcoming lefts are published.
+	// The received paycheck is published for browsing even with no live
+	// statement feeding it — card-b's October close is settled.
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.Amount, 7449.65)
 	assertMoney(t, upcoming.Left, 95.52)

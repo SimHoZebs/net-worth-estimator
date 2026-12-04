@@ -138,8 +138,8 @@ func TestLedgerCashCheckExcludesLaterBills(t *testing.T) {
 		billOnce("housing", "2026-12-01", 3963.57, "main").build()
 	assertMoney(t, s.Cash.DueBeforeNextPaycheck, 91.08)
 	assertMoney(t, s.Cash.Spare, 908.92)
-	// The received paycheck has no live statement feeding it, so only the
-	// upcoming left is published.
+	// The received paycheck is published for browsing even with no live
+	// statement feeding it.
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.BillsTotal, 3963.57)
 	assertMoney(t, upcoming.Left, 36.43)
@@ -172,8 +172,8 @@ func TestLedgerOverdueBillNeedsLinkedEvidence(t *testing.T) {
 func TestLedgerSavingsGoalAppliesPerPaycheck(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").
 		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 }).build()
-	// The received paycheck has no live statement feeding it, so only the
-	// upcoming left is published, reduced by its own goal.
+	// The received paycheck is published for browsing even with no live
+	// statement feeding it, reduced by its own goal.
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	if upcoming.SavingsGoal != 500 {
 		t.Fatalf("savings goal %+v", upcoming)

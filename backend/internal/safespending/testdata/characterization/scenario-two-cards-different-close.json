@@ -28,7 +28,7 @@
                 "payoffDate": "2025-11-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -37,7 +37,7 @@
                 "payoffDate": "2025-11-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -63,7 +63,7 @@
                 "payoffDate": "2025-12-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -72,7 +72,7 @@
                 "payoffDate": "2025-12-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -98,7 +98,7 @@
                 "payoffDate": "2026-01-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -107,7 +107,7 @@
                 "payoffDate": "2026-01-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -133,7 +133,7 @@
                 "payoffDate": "2026-02-28",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -142,7 +142,7 @@
                 "payoffDate": "2026-02-28",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -168,7 +168,7 @@
                 "payoffDate": "2026-03-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -177,7 +177,7 @@
                 "payoffDate": "2026-03-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -203,7 +203,7 @@
                 "payoffDate": "2026-04-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -212,7 +212,7 @@
                 "payoffDate": "2026-04-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -238,7 +238,7 @@
                 "payoffDate": "2026-05-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -247,7 +247,7 @@
                 "payoffDate": "2026-05-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -273,7 +273,7 @@
                 "payoffDate": "2026-06-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -282,7 +282,7 @@
                 "payoffDate": "2026-06-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -308,7 +308,7 @@
                 "payoffDate": "2026-07-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -317,7 +317,7 @@
                 "payoffDate": "2026-07-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -343,7 +343,7 @@
                 "payoffDate": "2026-08-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -352,7 +352,7 @@
                 "payoffDate": "2026-08-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -378,7 +378,7 @@
                 "payoffDate": "2026-09-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -387,7 +387,7 @@
                 "payoffDate": "2026-09-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -413,7 +413,7 @@
                 "payoffDate": "2026-10-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -921,7 +921,7 @@
                 "payoffDate": "2025-11-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -930,7 +930,7 @@
                 "payoffDate": "2025-11-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -956,7 +956,7 @@
                 "payoffDate": "2025-12-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -965,7 +965,7 @@
                 "payoffDate": "2025-12-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -991,7 +991,7 @@
                 "payoffDate": "2026-01-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1000,7 +1000,7 @@
                 "payoffDate": "2026-01-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1026,7 +1026,7 @@
                 "payoffDate": "2026-02-28",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1035,7 +1035,7 @@
                 "payoffDate": "2026-02-28",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1061,7 +1061,7 @@
                 "payoffDate": "2026-03-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1070,7 +1070,7 @@
                 "payoffDate": "2026-03-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1096,7 +1096,7 @@
                 "payoffDate": "2026-04-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1105,7 +1105,7 @@
                 "payoffDate": "2026-04-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1131,7 +1131,7 @@
                 "payoffDate": "2026-05-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1140,7 +1140,7 @@
                 "payoffDate": "2026-05-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1166,7 +1166,7 @@
                 "payoffDate": "2026-06-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1175,7 +1175,7 @@
                 "payoffDate": "2026-06-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1201,7 +1201,7 @@
                 "payoffDate": "2026-07-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1210,7 +1210,7 @@
                 "payoffDate": "2026-07-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1236,7 +1236,7 @@
                 "payoffDate": "2026-08-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1245,7 +1245,7 @@
                 "payoffDate": "2026-08-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1271,7 +1271,7 @@
                 "payoffDate": "2026-09-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1280,7 +1280,7 @@
                 "payoffDate": "2026-09-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1814,7 +1814,7 @@
                 "payoffDate": "2025-11-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1823,7 +1823,7 @@
                 "payoffDate": "2025-11-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1849,7 +1849,7 @@
                 "payoffDate": "2025-12-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1858,7 +1858,7 @@
                 "payoffDate": "2025-12-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1884,7 +1884,7 @@
                 "payoffDate": "2026-01-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1893,7 +1893,7 @@
                 "payoffDate": "2026-01-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1919,7 +1919,7 @@
                 "payoffDate": "2026-02-28",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1928,7 +1928,7 @@
                 "payoffDate": "2026-02-28",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1954,7 +1954,7 @@
                 "payoffDate": "2026-03-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1963,7 +1963,7 @@
                 "payoffDate": "2026-03-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -1989,7 +1989,7 @@
                 "payoffDate": "2026-04-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -1998,7 +1998,7 @@
                 "payoffDate": "2026-04-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2024,7 +2024,7 @@
                 "payoffDate": "2026-05-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2033,7 +2033,7 @@
                 "payoffDate": "2026-05-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2059,7 +2059,7 @@
                 "payoffDate": "2026-06-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2068,7 +2068,7 @@
                 "payoffDate": "2026-06-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2094,7 +2094,7 @@
                 "payoffDate": "2026-07-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2103,7 +2103,7 @@
                 "payoffDate": "2026-07-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2129,7 +2129,7 @@
                 "payoffDate": "2026-08-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2138,7 +2138,7 @@
                 "payoffDate": "2026-08-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2164,7 +2164,7 @@
                 "payoffDate": "2026-09-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2173,7 +2173,7 @@
                 "payoffDate": "2026-09-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2199,7 +2199,7 @@
                 "payoffDate": "2026-10-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2716,7 +2716,7 @@
                 "payoffDate": "2025-11-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2725,7 +2725,7 @@
                 "payoffDate": "2025-11-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2751,7 +2751,7 @@
                 "payoffDate": "2025-12-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2760,7 +2760,7 @@
                 "payoffDate": "2025-12-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2786,7 +2786,7 @@
                 "payoffDate": "2026-01-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2795,7 +2795,7 @@
                 "payoffDate": "2026-01-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2821,7 +2821,7 @@
                 "payoffDate": "2026-02-28",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2830,7 +2830,7 @@
                 "payoffDate": "2026-02-28",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2856,7 +2856,7 @@
                 "payoffDate": "2026-03-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2865,7 +2865,7 @@
                 "payoffDate": "2026-03-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2891,7 +2891,7 @@
                 "payoffDate": "2026-04-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2900,7 +2900,7 @@
                 "payoffDate": "2026-04-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2926,7 +2926,7 @@
                 "payoffDate": "2026-05-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2935,7 +2935,7 @@
                 "payoffDate": "2026-05-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2961,7 +2961,7 @@
                 "payoffDate": "2026-06-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -2970,7 +2970,7 @@
                 "payoffDate": "2026-06-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -2996,7 +2996,7 @@
                 "payoffDate": "2026-07-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -3005,7 +3005,7 @@
                 "payoffDate": "2026-07-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -3031,7 +3031,7 @@
                 "payoffDate": "2026-08-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -3040,7 +3040,7 @@
                 "payoffDate": "2026-08-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -3066,7 +3066,7 @@
                 "payoffDate": "2026-09-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",
@@ -3075,7 +3075,7 @@
                 "payoffDate": "2026-09-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               }
             ],
             "billsTotal": 0,
@@ -3101,7 +3101,7 @@
                 "payoffDate": "2026-10-30",
                 "amount": null,
                 "kind": "closed",
-                "outstanding": 0
+                "outstanding": null
               },
               {
                 "cardAccountId": "amex",

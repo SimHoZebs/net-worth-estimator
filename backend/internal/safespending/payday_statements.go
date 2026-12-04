@@ -143,16 +143,20 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 				outstanding: rows[i],
 			})
 		}
-		// Historical closes added for browsable periods: priced on the
-		// same evidence, a closed statement carries its billed balance at
-		// close; its outstanding is settled to zero when no remainder is
-		// recorded against the funding paycheck, else unknown-is-null.
+		// Historical closes added for browsable periods: a closed statement
+		// carries its billed balance at close; its outstanding is settled to
+		// zero when the billed amount is known, else unknown-is-null so an
+		// unknown history never reads as paid and never taints cash.
 		for _, close := range history {
 			var amount *float64
 			if b := cardstatements.ClosedStatementBalance(st, scope.card.ID, close.Date); b != nil {
 				amount = b
 			} else {
 				reason(&st.s.Reasons, ReasonStatementBalanceUnavailable)
+			}
+			var outstanding *float64
+			if amount != nil {
+				outstanding = money(0)
 			}
 			scope.priced = append([]statementSlice{{
 				cardID:      scope.card.ID,
@@ -161,7 +165,7 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 				kind:        "closed",
 				payoff:      cardstatements.NextClosingAfter(payoffDay, close.Date),
 				amount:      amount,
-				outstanding: money(0),
+				outstanding: outstanding,
 			}}, scope.priced...)
 		}
 	}

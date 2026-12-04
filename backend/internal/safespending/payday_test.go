@@ -359,8 +359,8 @@ func TestExcessPlannedPaymentCarriesToNewerStatement(t *testing.T) {
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 80)
 	// The ledger payoff funds the autopay: the 150 planned payment settles
 	// the 100 billed October close, and the 80 November charge leaves 30
-	// outstanding. The received paycheck has no live statement feeding it,
-	// so only the upcoming left is published.
+	// outstanding. The received paycheck is published for browsing even with
+	// no live statement feeding it.
 	upcoming := paycheckByDate(t, summary, "2026-11-30")
 	assertMoney(t, upcoming.BillsTotal, 0)
 	assertMoney(t, upcoming.Left, 370)

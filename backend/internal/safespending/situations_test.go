@@ -73,7 +73,8 @@ func statementInPaycheck(t *testing.T, paycheck types.SafeSpendingPaycheck, card
 //
 // receivedPaycheck = 2026-10-30 ($4,000 scheduled, unclaimed past).
 // nextPaycheck = 2026-11-30. periodStart = 2026-10-30. The received paycheck
-// has no live statement feeding it, so only the upcoming left is published:
+// is published for browsing even with no live statement feeding it:
+// left(10-30) = $4,000 - $0 statements - $0 bills - $0 goal = $4,000 and
 // left(11-30) = $4,000 - $0 statements - $0 bills - $0 goal = $4,000.
 // cash: available $1,000, due $0, spare $1,000.
 // bills = [].
@@ -335,8 +336,8 @@ func TestSituationBillPaid(t *testing.T) {
 	assertMoney(t, s.Bills[0].Amount, 250)
 	assertMoney(t, s.Cash.Available, 750)
 	assertMoney(t, s.Cash.Spare, 750)
-	// The received paycheck has no live statement feeding it, so only the
-	// upcoming left is published.
+	// The received paycheck is published for browsing even with no live
+	// statement feeding it.
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.BillsTotal, 0)
 	assertMoney(t, upcoming.Left, 4000)
@@ -568,8 +569,8 @@ func TestSituationCashFallbackSelectsFirstEnabledCash(t *testing.T) {
 // Paycheck salary $7,449.65 monthly on 30th. rent $91.08 once 2026-11-21;
 // housing $3,963.57 once 2026-12-01; laterPeriod $999 once 2027-01-30.
 //
-// The received Oct 30 paycheck is omitted: its only in-scope statement is
-// the settled Oct 19 close, so no live statement feeds it. Its period still
+// The received Oct 30 paycheck is published for browsing even though its
+// only in-scope statement is the settled Oct 19 close. Its period still
 // drives the bills, the cash check and the dated timeline.
 //
 // Upcoming paycheck 2026-11-30 ($7,449.65 scheduled):
@@ -620,7 +621,7 @@ func TestSituationNovember17Example(t *testing.T) {
 		t.Fatalf("nextPaycheck %v", s.NextPaycheck)
 	}
 
-	// Omitted received paycheck, as derived above.
+	// Published received paycheck, as derived above.
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	if upcoming.Received || upcoming.PeriodEnd != "2026-12-29" {
 		t.Fatalf("upcoming paycheck %+v", upcoming)
