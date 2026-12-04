@@ -15,7 +15,7 @@ import "./texture/texture.css";
  */
 export type SegmentPattern = TexturePattern;
 
-/** Sage is the single green tone, so adjacent segments stay distinct. */
+/** Callers assign distinct tone-plus-pattern pairings so adjacent segments stay distinct. */
 export type SegmentTone = TextureTone;
 
 const toneClasses: Record<SegmentTone, string> = TONE_BACKGROUNDS;

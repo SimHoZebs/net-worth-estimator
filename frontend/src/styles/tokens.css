@@ -36,10 +36,10 @@
 			color-mix(in oklch, var(--chart-1) 45%, black)
 		);
 		--chart-median: var(--muted-foreground);
-		/* Amber-led series: the lead tone takes the amber slot the emerald
-		   used to hold, the second tone steps deeper/lighter along the amber
-		   ramp, and sky plus violet keep carrying the third and fourth
-		   series so pattern-paired segments stay distinguishable. */
+		/* Chart series tokens backing the texture tones in
+		   components/texture/texture.ts. Keep each light-dark pair
+		   distinguishable in both schemes; filled areas always pair
+		   tone with pattern, never color alone. */
 		--chart-series-1: light-dark(
 			var(--color-amber-600),
 			var(--color-amber-400)

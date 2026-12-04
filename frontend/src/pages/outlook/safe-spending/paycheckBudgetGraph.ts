@@ -177,8 +177,8 @@ export function buildPaycheckBudgetGraph({
 		segments.push({
 			label: labels.billsScheduled,
 			amount: scheduled / 100,
-			// Bills paid keep tan; scheduled bills take their own hue so
-			// paid vs scheduled differ in color, not just pattern.
+			// Bills paid and scheduled take distinct hues so they differ
+			// in color, not just pattern.
 			tone: "orange",
 			pattern: "stripes",
 		});

@@ -50,9 +50,9 @@ export function toneToken(tone: TextureTone): string {
 }
 
 /**
- * Stable series assignment: tones cycle fastest so the first four series
- * stay solid in tone order; patterns change every four series, giving 16
- * distinct tone-plus-pattern combinations before any repeat.
+ * Stable series assignment: tones cycle fastest and patterns change every
+ * full tone cycle, so every tone-plus-pattern combination appears before
+ * any repeat.
  */
 export function seriesTexture(index: number): {
 	tone: TextureTone;
