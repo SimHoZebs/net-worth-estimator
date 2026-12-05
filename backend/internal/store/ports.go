@@ -56,6 +56,10 @@ type ModelStore interface {
 	// DeleteScheduleCreatingTransaction records the one-time transaction that
 	// happened and removes the schedule, atomically.
 	DeleteScheduleCreatingTransaction(scheduleID string, transaction types.Transaction) (types.Transaction, error)
+	// ClosingDaySuggestion reports the detected closing day for one model
+	// account from its current active, non-dismissed, strong closing-day
+	// finding, or false when no single day qualifies.
+	ClosingDaySuggestion(accountID string) (int, bool, error)
 	CreateSchedule(rule types.Schedule) (types.Schedule, error)
 	UpdateSchedule(rule types.Schedule) (types.Schedule, error)
 	DeleteSchedule(id string) error

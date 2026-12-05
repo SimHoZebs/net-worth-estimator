@@ -557,7 +557,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		SourcePath:  sourcePath,
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	accountRows, err := q.Query(`SELECT id, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled FROM accounts WHERE user_id = :user_id ORDER BY position`)
+	accountRows, err := q.Query(`SELECT id, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled FROM accounts WHERE user_id = :user_id ORDER BY position`)
 	if err != nil {
 		return nil, err
 	}
@@ -570,12 +570,17 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		var basis string
 		var enabled int64
 		var closingDay sql.NullInt64
-		if err := accountRows.Scan(&account.ID, &account.Name, &kind, &minBalance, &maxBalance, &color, &basis, &closingDay, &enabled); err != nil {
+		var closingSource sql.NullString
+		if err := accountRows.Scan(&account.ID, &account.Name, &kind, &minBalance, &maxBalance, &color, &basis, &closingDay, &closingSource, &enabled); err != nil {
 			return nil, err
 		}
 		if closingDay.Valid {
 			value := int(closingDay.Int64)
 			account.StatementClosingDay = &value
+		}
+		if closingSource.Valid {
+			value := closingSource.String
+			account.StatementClosingDaySource = &value
 		}
 		account.Kind = types.AccountKind(kind)
 		account.DisplayBasis = types.NormalizeDisplayBasis(types.DisplayBasis(basis))

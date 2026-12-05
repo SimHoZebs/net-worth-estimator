@@ -17,6 +17,10 @@ type modelStore interface {
 	MoveAccount(id, beforeID string) error
 	CreateAccountWithBalance(types.Account, *float64, int64) (types.Account, error)
 	UpdateAccountWithBalance(types.Account, *float64, int64) (types.Account, error)
+	// ClosingDaySuggestion reports the detected closing day for one model
+	// account from its current active, non-dismissed, strong closing-day
+	// finding, or false when no single day qualifies.
+	ClosingDaySuggestion(accountID string) (int, bool, error)
 	SaveLoan(types.LoanBundle, bool) (types.Account, error)
 	CreateTransaction(types.Transaction) (types.Transaction, error)
 	UpdateTransaction(types.Transaction) (types.Transaction, error)

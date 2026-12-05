@@ -26,6 +26,7 @@ export function modelFixture(): FinancialModel {
 				color: null,
 				enabled: true,
 				statementClosingDay: null,
+				statementClosingDaySource: null,
 			},
 			{
 				id: "loan",
@@ -36,6 +37,7 @@ export function modelFixture(): FinancialModel {
 				color: null,
 				enabled: true,
 				statementClosingDay: null,
+				statementClosingDaySource: null,
 			},
 		],
 		checkpoints: [
@@ -92,6 +94,7 @@ export const defaultAccountBalanceFixture: AccountBalanceRow[] = [
 		observedAt: 1769903999,
 		displayBasis: "available",
 		statementClosingDay: null,
+		statementClosingDaySource: null,
 		readOnly: false,
 		syncOwned: false,
 	},
@@ -110,6 +113,7 @@ export const defaultAccountBalanceFixture: AccountBalanceRow[] = [
 		observedAt: 1769903999,
 		displayBasis: "available",
 		statementClosingDay: null,
+		statementClosingDaySource: null,
 		readOnly: false,
 		syncOwned: false,
 	},
@@ -150,6 +154,8 @@ function balanceRowsForModel(
 				displayBasis: account.displayBasis ?? row.displayBasis,
 				statementClosingDay:
 					account.statementClosingDay ?? row.statementClosingDay,
+				statementClosingDaySource:
+					account.statementClosingDaySource ?? row.statementClosingDaySource,
 			},
 		];
 	});
@@ -344,6 +350,7 @@ export function stubTestServer(
 					? body.availableBalance
 					: existing?.availableBalance,
 			statementClosingDay: account.statementClosingDay,
+			statementClosingDaySource: account.statementClosingDaySource ?? null,
 			readOnly:
 				typeof body.readOnly === "boolean"
 					? body.readOnly

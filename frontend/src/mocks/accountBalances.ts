@@ -28,6 +28,7 @@ export function accountBalanceFixtureRow(account: Account): AccountBalanceRow {
 		availableBalance: account.availableBalance ?? undefined,
 		displayBasis: account.displayBasis,
 		statementClosingDay: account.statementClosingDay ?? null,
+		statementClosingDaySource: account.statementClosingDaySource ?? null,
 		readOnly: account.readOnly,
 		syncOwned: account.syncOwned ?? account.readOnly,
 		...(account.institution ? { institution: account.institution } : {}),

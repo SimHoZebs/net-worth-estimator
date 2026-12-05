@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/analysis"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -103,6 +104,7 @@ func (s *sqliteStore) CompleteAnalysis(run types.AnalysisRun, findings []types.A
 	if revision != run.InputRevision {
 		state, problem = "superseded", "inputs-changed"
 	}
+	filled := false
 	if state == "succeeded" {
 		if _, err := tx.Exec(`UPDATE analysis_findings SET status = 'withdrawn', last_checked_at = ? WHERE analysis_type = ? AND user_id = :user_id`, now, run.Type); err != nil {
 			return err
@@ -136,6 +138,13 @@ func (s *sqliteStore) CompleteAnalysis(run types.AnalysisRun, findings []types.A
 				return err
 			}
 		}
+		if run.Type == analysis.ClosingDayType {
+			var err error
+			filled, err = fillDetectedClosingDays(tx, findings)
+			if err != nil {
+				return err
+			}
+		}
 	}
 	if _, err := tx.Exec(`UPDATE analysis_runs SET state = ?, completed_at = ?, problem = ? WHERE id = ? AND user_id = :user_id`, state, now, problem, run.ID); err != nil {
 		return err
@@ -147,7 +156,15 @@ func (s *sqliteStore) CompleteAnalysis(run types.AnalysisRun, findings []types.A
 		AND NOT EXISTS(SELECT 1 FROM analysis_feedback f WHERE f.user_id = analysis_runs.user_id AND f.run_id = analysis_runs.id)`); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if filled {
+		if err := s.markDirty(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *sqliteStore) ListAnalysisRuns() ([]types.AnalysisRun, int64, error) {

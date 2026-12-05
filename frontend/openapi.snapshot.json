@@ -55,6 +55,9 @@
 					"statementClosingDay": {
 						"format": "int64",
 						"type": ["integer", "null"]
+					},
+					"statementClosingDaySource": {
+						"type": ["string", "null"]
 					}
 				},
 				"required": [
@@ -65,7 +68,8 @@
 					"maxBalance",
 					"color",
 					"enabled",
-					"statementClosingDay"
+					"statementClosingDay",
+					"statementClosingDaySource"
 				],
 				"type": "object"
 			},
@@ -148,6 +152,9 @@
 						"format": "int64",
 						"type": ["integer", "null"]
 					},
+					"statementClosingDaySource": {
+						"type": ["string", "null"]
+					},
 					"syncOwned": {
 						"type": "boolean"
 					},
@@ -168,7 +175,8 @@
 					"hasCheckpoint",
 					"syncOwned",
 					"readOnly",
-					"statementClosingDay"
+					"statementClosingDay",
+					"statementClosingDaySource"
 				],
 				"type": "object"
 			},
@@ -767,6 +775,10 @@
 					"accountId": {
 						"type": "string"
 					},
+					"closingDay": {
+						"format": "int64",
+						"type": "integer"
+					},
 					"evidence": {
 						"items": {
 							"$ref": "#/components/schemas/AnalysisEvidence"
@@ -966,6 +978,10 @@
 					},
 					"analyzerVersion": {
 						"type": "string"
+					},
+					"closingDay": {
+						"format": "int64",
+						"type": "integer"
 					},
 					"dismissed": {
 						"type": "boolean"

@@ -91,6 +91,11 @@ type accountBalanceRow struct {
 	// StatementClosingDay is the account's authoritative closing day,
 	// 1..31; null when unknown. Only credit cards can carry a value.
 	StatementClosingDay *int `json:"statementClosingDay"`
+	// StatementClosingDaySource is the provenance of the closing day:
+	// owner when the owner set or cleared it, detected when closing-day
+	// detection filled an unknown day, null when never set. Read-only;
+	// the server sets it on every account write.
+	StatementClosingDaySource *string `json:"statementClosingDaySource"`
 	// RecognizedBusinessKey is a curated catalog key computed from the sync
 	// link and the owner's account name. It is read-only response metadata:
 	// it is not stored on the account, never affects its kind, and is absent
@@ -208,28 +213,29 @@ func (s *handler) listAccountBalances(_ context.Context, input *struct {
 				}
 			}
 			row := accountBalanceRow{
-				Display:             account.Display,
-				ID:                  account.ID,
-				Name:                account.Name,
-				Kind:                account.Kind,
-				Enabled:             account.Enabled,
-				Archived:            isArchivedDebt(terms, account, adjusted.ObservedBalance),
-				Color:               account.Color,
-				MinBalance:          account.MinBalance,
-				MaxBalance:          account.MaxBalance,
-				Balance:             adjusted.Balance,
-				ObservedOn:          observedOn,
-				HasCheckpoint:       hasCheckpoint,
-				SyncOwned:           syncOwned,
-				ReadOnly:            s.readOnly || syncOwned,
-				Institution:         institution,
-				SyncedName:          syncedName,
-				Currency:            currency,
-				ObservedBalance:     adjusted.ObservedBalance,
-				ObservedAt:          adjusted.ObservedAt,
-				AvailableBalance:    adjusted.AvailableBalance,
-				DisplayBasis:        account.DisplayBasis,
-				StatementClosingDay: account.StatementClosingDay,
+				Display:                   account.Display,
+				ID:                        account.ID,
+				Name:                      account.Name,
+				Kind:                      account.Kind,
+				Enabled:                   account.Enabled,
+				Archived:                  isArchivedDebt(terms, account, adjusted.ObservedBalance),
+				Color:                     account.Color,
+				MinBalance:                account.MinBalance,
+				MaxBalance:                account.MaxBalance,
+				Balance:                   adjusted.Balance,
+				ObservedOn:                observedOn,
+				HasCheckpoint:             hasCheckpoint,
+				SyncOwned:                 syncOwned,
+				ReadOnly:                  s.readOnly || syncOwned,
+				Institution:               institution,
+				SyncedName:                syncedName,
+				Currency:                  currency,
+				ObservedBalance:           adjusted.ObservedBalance,
+				ObservedAt:                adjusted.ObservedAt,
+				AvailableBalance:          adjusted.AvailableBalance,
+				DisplayBasis:              account.DisplayBasis,
+				StatementClosingDay:       account.StatementClosingDay,
+				StatementClosingDaySource: account.StatementClosingDaySource,
 			}
 			bridgeInstitution, bridgeName := "", ""
 			if institution != nil {

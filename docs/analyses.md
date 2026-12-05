@@ -128,6 +128,50 @@ auto-changes it, and an account already declared `credit_card` gets no suggestio
   endpoint. Confirm saves through the existing account kind write in the account
   editor; dismiss goes through the existing finding dismiss and feedback writes.
 
+## Closing-day detection
+
+Closing-day detection infers a card's statement closing day from bank
+evidence and fills it when the day is unknown. It is the one Analysis
+that may fill a model field, and only an unknown card day the owner never
+touched.
+
+- A candidate is a declared credit card, or carries a card-kind non-name
+  signal (the bridge card type or debt-like balance), so a result is ready
+  before the owner confirms the kind. A cash account without card signals
+  gets no finding.
+- The detector replays the card's balance at the end of each candidate
+  close from the nearest bank balance observation plus posted settled
+  facts between, the same forward-or-reverse rule as derived statements.
+  Pending and void rows are excluded; a missing or unparseable amount in
+  the replayed span leaves that close unknown instead of guessed.
+- A card credit (an inflow to the card) that is not a refund or reversal
+  matches the cycle whose close is the most recent close of that day
+  strictly before the payment's posted date, at most about 35 days back,
+  when the owed balance at that close is positive and the payment equals
+  it to the cent. Partial and round payments never match. A card debit
+  whose description indicates an interest or finance charge posts on the
+  closing date and votes its posted day-of-month for that cycle, clamped
+  to shorter months the same way closes are.
+- The score for a day is the number of distinct cycles explained by
+  matches or interest charges. The detector publishes a finding only for
+  a single winning day with at least one explained cycle: strong with two
+  or more cycles, moderate with one. A tie stays unpublished as ambiguous.
+- The finding carries the detected day as structured data plus
+  plain-language evidence naming the matched payments or interest charges
+  and their transaction IDs. When the stored day is known and differs, the
+  evidence says so and the finding stays a finding only.
+- Detection fills an unknown day at publish time: for each active strong
+  finding whose account is a declared credit card with no day and no
+  provenance, the publish transaction sets the day and marks it detected.
+  Confirming the card kind fills the same way: an account write that makes
+  an account a credit card without setting a day takes the current active,
+  non-dismissed, strong finding for that account when its provenance is
+  still empty. An explicit day in the same write wins and is owner-set.
+  Fills never overwrite a known day, never write moderate results, never
+  write when the provenance is owner, and never write from dismissed or
+  rejected findings. An owner clear leaves the day empty with owner
+  provenance, which blocks later auto-fill.
+
 ## Recurring first release
 
 Recurring means repeated payments and deposits with an approximately regular

@@ -43,6 +43,7 @@ function account(balance = 100): Account {
 		availableBalance: null,
 		displayBasis: "available",
 		statementClosingDay: null,
+		statementClosingDaySource: null,
 	};
 }
 
@@ -320,13 +321,17 @@ describe("authoritative balance editing", () => {
 	});
 });
 
-function card(statementClosingDay: number | null): Account {
+function card(
+	statementClosingDay: number | null,
+	statementClosingDaySource: string | null = null,
+): Account {
 	return {
 		...account(0),
 		id: "card",
 		name: "Card",
 		kind: "credit_card",
 		statementClosingDay,
+		statementClosingDaySource,
 	};
 }
 
@@ -334,7 +339,9 @@ describe("closing day editor", () => {
 	it("unknown shows empty draft and clears back to unknown", async () => {
 		const server = serverWith();
 		const acc = card(19);
-		server.model.accounts = [{ ...acc, statementClosingDay: 19 }];
+		server.model.accounts = [
+			{ ...acc, statementClosingDay: 19, statementClosingDaySource: "owner" },
+		];
 		server.model.checkpoints = [
 			{ AccountId: "card", Balance: 0, observedAt: checkpointInstant },
 		];
@@ -349,7 +356,9 @@ describe("closing day editor", () => {
 	it("unknown stored value shows empty", () => {
 		const server = serverWith();
 		const acc = card(null);
-		server.model.accounts = [{ ...acc, statementClosingDay: null }];
+		server.model.accounts = [
+			{ ...acc, statementClosingDay: null, statementClosingDaySource: null },
+		];
 		server.model.checkpoints = [
 			{ AccountId: "card", Balance: 0, observedAt: checkpointInstant },
 		];

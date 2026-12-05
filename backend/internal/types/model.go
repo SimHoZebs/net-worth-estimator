@@ -102,6 +102,14 @@ func NormalizeDisplayBasis(b DisplayBasis) DisplayBasis {
 	return b
 }
 
+// Closing-day provenance values. Owner means the owner set or cleared the
+// day through the account editor; detected means closing-day detection
+// filled an unknown day. NULL (nil) means the day was never set.
+const (
+	ClosingDaySourceOwner    = "owner"
+	ClosingDaySourceDetected = "detected"
+)
+
 type Account struct {
 	Display    *AccountDisplay `json:"display,omitempty"`
 	ID         string          `json:"id"`
@@ -120,6 +128,12 @@ type Account struct {
 	// no statement cadence can be derived. Only credit_card accounts may
 	// carry a value.
 	StatementClosingDay *int `json:"statementClosingDay"`
+	// StatementClosingDaySource is the provenance of the closing day: owner
+	// when the owner set or cleared it, detected when closing-day detection
+	// filled an unknown day, nil when never set. It is read-only to clients;
+	// the server sets it on every account write. Only credit_card accounts
+	// may carry a value; detected requires a day.
+	StatementClosingDaySource *string `json:"statementClosingDaySource"`
 }
 
 func (a *Account) MinBalanceValue() float64 {

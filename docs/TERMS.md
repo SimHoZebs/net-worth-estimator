@@ -115,6 +115,14 @@ between, never zero and never a guess from a closing day or a current balance.
 Payment terms supply the **due date**; a card without terms has no known due
 date.
 
+A closing day carries **provenance**: **owner** when the owner set or
+cleared the day, **detected** when closing-day detection filled an unknown
+day, and none when the day was never set. The server sets provenance on
+every account write and never accepts it from a client. An owner clear
+leaves the day empty with owner provenance, which blocks later auto-fill;
+changing a card to another kind clears the day and its provenance. Only a
+credit card may carry provenance, and detected provenance requires a day.
+
 A **card payment** is a movement to a credit card. A payment from a cash or
 investment account, a bank payment with no source account, a merchant refund,
 and a transfer from another card are all **card credits**. Every card credit to

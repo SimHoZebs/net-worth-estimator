@@ -164,6 +164,53 @@ func TestValidatePaymentTermsCoverageWarnsWithoutPaymentShell(t *testing.T) {
 
 func intDay(v int) *int { return &v }
 
+func TestValidateAccountRejectsClosingDaySourceOnNonCard(t *testing.T) {
+	owner := types.ClosingDaySourceOwner
+	for _, kind := range []types.AccountKind{types.AccountKindCash, types.AccountKindInvestment, types.AccountKindDebt, types.AccountKindProperty} {
+		model := termsModel()
+		model.Accounts[0].Kind = kind
+		model.Accounts[0].StatementClosingDaySource = &owner
+		if !termsCodes(ValidateFinancialModel(model))["account.statementClosingDaySource.notCard"] {
+			t.Fatalf("kind %s with provenance must be rejected, got %+v", kind, ValidateFinancialModel(model))
+		}
+	}
+}
+
+func TestValidateAccountRejectsDetectedSourceWithoutDay(t *testing.T) {
+	detected := types.ClosingDaySourceDetected
+	model := termsModel()
+	model.Accounts[0].Kind = types.AccountKindCreditCard
+	model.Accounts[0].StatementClosingDay = nil
+	model.Accounts[0].StatementClosingDaySource = &detected
+	if !termsCodes(ValidateFinancialModel(model))["account.statementClosingDaySource.invalid"] {
+		t.Fatalf("detected provenance without a day must be rejected, got %+v", ValidateFinancialModel(model))
+	}
+}
+
+func TestValidateAccountAcceptsOwnerAndDetectedProvenance(t *testing.T) {
+	owner, detected := types.ClosingDaySourceOwner, types.ClosingDaySourceDetected
+	for _, source := range []*string{&owner, &detected} {
+		model := termsModel()
+		model.Accounts[0].Kind = types.AccountKindCreditCard
+		model.Accounts[0].StatementClosingDay = intDay(19)
+		model.Accounts[0].StatementClosingDaySource = source
+		for _, issue := range ValidateFinancialModel(model) {
+			if issue.Code == "account.statementClosingDaySource.notCard" || issue.Code == "account.statementClosingDaySource.invalid" {
+				t.Fatalf("provenance %s with a day must be valid: %+v", *source, issue)
+			}
+		}
+	}
+	for _, source := range []string{"forged", ""} {
+		model := termsModel()
+		model.Accounts[0].Kind = types.AccountKindCreditCard
+		model.Accounts[0].StatementClosingDay = intDay(19)
+		model.Accounts[0].StatementClosingDaySource = &source
+		if !termsCodes(ValidateFinancialModel(model))["account.statementClosingDaySource.invalid"] {
+			t.Fatalf("provenance %q must be rejected", source)
+		}
+	}
+}
+
 func TestValidateAccountRejectsClosingDayOnNonCard(t *testing.T) {
 	for _, kind := range []types.AccountKind{types.AccountKindCash, types.AccountKindInvestment, types.AccountKindDebt, types.AccountKindProperty} {
 		model := termsModel()

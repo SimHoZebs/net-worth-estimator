@@ -419,29 +419,43 @@ export function AccountDetails({
 	}
 
 	if (draft.kind === "credit_card") {
+		const detectedClosingDay = account.statementClosingDaySource === "detected";
 		rows.push({
 			key: "closing-day",
 			node: (
 				<SettingRow label="Closing day" htmlFor={`${formId}-closing`}>
-					<InputGroupInput
-						id={`${formId}-closing`}
-						aria-label="Statement closing day of the month; day 31 is the last day of a shorter month"
-						name="statementClosingDay"
-						type="number"
-						min="1"
-						max="31"
-						step="1"
-						placeholder="Unknown"
-						className="w-48"
-						value={draft.statementClosingDay}
-						readOnly={ownerLocked}
-						onChange={(event) =>
-							edit.update(
-								{ statementClosingDay: event.target.value },
-								"closingDay",
-							)
-						}
-					/>
+					<span className="flex min-w-0 flex-col items-end gap-1">
+						<InputGroupInput
+							id={`${formId}-closing`}
+							aria-label="Statement closing day of the month; day 31 is the last day of a shorter month"
+							aria-describedby={
+								detectedClosingDay ? `${formId}-closing-hint` : undefined
+							}
+							name="statementClosingDay"
+							type="number"
+							min="1"
+							max="31"
+							step="1"
+							placeholder="Unknown"
+							className="w-48"
+							value={draft.statementClosingDay}
+							readOnly={ownerLocked}
+							onChange={(event) =>
+								edit.update(
+									{ statementClosingDay: event.target.value },
+									"closingDay",
+								)
+							}
+						/>
+						{detectedClosingDay && (
+							<span
+								id={`${formId}-closing-hint`}
+								className="text-xs text-muted-foreground"
+							>
+								Detected from your card payments
+							</span>
+						)}
+					</span>
 				</SettingRow>
 			),
 		});

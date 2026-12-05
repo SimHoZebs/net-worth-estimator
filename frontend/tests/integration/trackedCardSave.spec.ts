@@ -17,6 +17,7 @@ async function seedTrackedCard(api: APIRequestContext) {
 		minBalance: 0,
 		maxBalance: null,
 		statementClosingDay: 19,
+		statementClosingDaySource: "owner",
 		color: "#2f6f4f",
 		display: {
 			name: "Synthetic synced card",

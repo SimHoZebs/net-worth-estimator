@@ -219,8 +219,8 @@ func insertAccountTx(tx *userTx, account *types.Account) error {
 	maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
 	color := nullable(account.Color)
 	if _, err := tx.Exec(
-		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?, :user_id)`,
-		account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), boolToInt(account.Enabled),
+		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, :user_id)`,
+		account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.StatementClosingDaySource), boolToInt(account.Enabled),
 	); err != nil {
 		return fmt.Errorf("insert account %s: %w", account.ID, err)
 	}
@@ -239,8 +239,8 @@ func updateAccountTx(tx *userTx, account *types.Account) error {
 	maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
 	color := nullable(account.Color)
 	if _, err := tx.Exec(
-		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, enabled = ? WHERE id = ? AND user_id = :user_id`,
-		account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), boolToInt(account.Enabled), account.ID,
+		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, enabled = ? WHERE id = ? AND user_id = :user_id`,
+		account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.StatementClosingDaySource), boolToInt(account.Enabled), account.ID,
 	); err != nil {
 		return fmt.Errorf("update account %s: %w", account.ID, err)
 	}
@@ -882,8 +882,8 @@ func EnsureLinkedAccount(tx *userTx, bridgeAccountID, bridgeName, institution, c
 		name = "Synced account"
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?, :user_id)`,
-		id, position, name, string(types.AccountKindCash), types.NoFloor, types.NoCeiling, nil, string(types.DisplayBasisAvailable), nil, 1,
+		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, :user_id)`,
+		id, position, name, string(types.AccountKindCash), types.NoFloor, types.NoCeiling, nil, string(types.DisplayBasisAvailable), nil, nil, 1,
 	); err != nil {
 		return "", false, fmt.Errorf("provision account for %s: %w", bridgeAccountID, err)
 	}

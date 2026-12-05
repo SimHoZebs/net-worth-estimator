@@ -657,6 +657,25 @@ func validateAccountBounds(issues *[]types.ModelValidationIssue, accounts []type
 					[]any{"accounts", index, "statementClosingDay"}...)
 			}
 		}
+		// Closing-day provenance is server-set owner config: owner when the
+		// owner set or cleared the day, detected when detection filled an
+		// unknown day, nil when never set. Only a credit card may carry
+		// it, and detected requires a day.
+		if source := account.StatementClosingDaySource; source != nil {
+			if account.Kind != types.AccountKindCreditCard {
+				addIssue(issues, types.SeverityError, "account.statementClosingDaySource.notCard",
+					fmt.Sprintf("Account '%s' is not a credit card; only a credit card can have closing-day provenance.", account.ID),
+					[]any{"accounts", index, "statementClosingDaySource"}...)
+			} else if *source != types.ClosingDaySourceOwner && *source != types.ClosingDaySourceDetected {
+				addIssue(issues, types.SeverityError, "account.statementClosingDaySource.invalid",
+					fmt.Sprintf("Account '%s' needs closing-day provenance of owner or detected.", account.ID),
+					[]any{"accounts", index, "statementClosingDaySource"}...)
+			} else if *source == types.ClosingDaySourceDetected && account.StatementClosingDay == nil {
+				addIssue(issues, types.SeverityError, "account.statementClosingDaySource.invalid",
+					fmt.Sprintf("Account '%s' cannot carry detected provenance without a statement closing day.", account.ID),
+					[]any{"accounts", index, "statementClosingDaySource"}...)
+			}
+		}
 	}
 }
 

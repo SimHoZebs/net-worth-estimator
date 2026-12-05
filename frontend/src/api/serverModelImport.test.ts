@@ -37,6 +37,7 @@ const account: BackendAccount = {
 	color: null,
 	enabled: true,
 	statementClosingDay: 19,
+	statementClosingDaySource: null,
 };
 
 const model: FinancialModel = {

@@ -24,6 +24,14 @@ type AnalysisTransaction struct {
 	Facts          TransactionFacts `json:"facts"`
 }
 
+// AnalysisCheckpoint is one bank-sync balance observation attached to a
+// bridge account for closing-day replay: the exact instant the balance
+// became that amount plus the posted balance itself.
+type AnalysisCheckpoint struct {
+	ObservedAt int64   `json:"observedAt"`
+	Balance    float64 `json:"balance"`
+}
+
 // AnalysisAccount is the account-level evidence attached to one bridge
 // account that owns analyzed transactions. It carries only signals used to
 // decide whether an account-kind suggestion is worth surfacing. The declared
@@ -47,6 +55,15 @@ type AnalysisAccount struct {
 	// DebtLike reports debt-like balance behavior observed from bank balance
 	// evidence. It is a non-name signal.
 	DebtLike bool `json:"debtLike"`
+	// Checkpoints are the bank-sync balance observations for this bridge
+	// account in no guaranteed order. Closing-day detection replays them.
+	Checkpoints []AnalysisCheckpoint `json:"checkpoints,omitempty"`
+	// ClosingDay is the stored statement closing day of the linked model
+	// account, nil when unknown.
+	ClosingDay *int `json:"closingDay,omitempty"`
+	// ClosingDaySource is the stored provenance of the closing day: owner,
+	// detected, or empty when never set.
+	ClosingDaySource string `json:"closingDaySource,omitempty"`
 }
 
 type AnalysisSnapshot struct {
@@ -68,12 +85,16 @@ type AnalysisDetection struct {
 	// AccountID is optional. Transaction findings leave it empty. Account-kind
 	// suggestions carry the linked model account ID so the existing findings
 	// read can expose the linkage without a second endpoint.
-	AccountID     string                  `json:"accountId,omitempty"`
-	Kind          string                  `json:"kind"`
-	Provider      string                  `json:"provider"`
-	Product       string                  `json:"product"`
-	Role          string                  `json:"role"`
-	Strength      string                  `json:"strength"`
+	AccountID string `json:"accountId,omitempty"`
+	Kind      string `json:"kind"`
+	Provider  string `json:"provider"`
+	Product   string `json:"product"`
+	Role      string `json:"role"`
+	Strength  string `json:"strength"`
+	// ClosingDay carries a detected statement closing day on account-scoped
+	// closing-day findings. It is the structured day behind the prose
+	// evidence, nil on every other kind.
+	ClosingDay    *int                    `json:"closingDay,omitempty"`
 	Evidence      []AnalysisEvidence      `json:"evidence"`
 	JudgmentInput *AnalysisJudgmentInput  `json:"judgmentInput,omitempty"`
 	Judgment      *AnalysisJudgment       `json:"judgment,omitempty"`

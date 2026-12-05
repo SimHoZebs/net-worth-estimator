@@ -62,6 +62,10 @@ export interface Account {
 	// Day 31 means the last day of a shorter month. null (or absent) means
 	// unknown; only credit cards can carry a value.
 	statementClosingDay?: number | null;
+	// Provenance of the closing day: owner when the owner set or cleared it,
+	// detected when detection filled an unknown day, null when never set.
+	// Read-only; the server sets it on every account write.
+	statementClosingDaySource?: string | null;
 }
 
 /** Display transaction adapted from a saved transaction or schedule row. */

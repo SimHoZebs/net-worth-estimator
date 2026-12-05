@@ -33,6 +33,7 @@ function balanceRow(
 		readOnly: false,
 		syncOwned: false,
 		statementClosingDay: 19,
+		statementClosingDaySource: null,
 		...overrides,
 	};
 }

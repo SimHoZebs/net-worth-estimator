@@ -51,6 +51,9 @@
 #  19. Gmail credentials and email receipts are provisioned when absent and
 #      verified to match the application schema exactly. Rows a legacy runtime
 #      already self-healed are kept unchanged.
+#  20. Closing-day provenance is provisioned additively on accounts when
+#      absent, backfilling owner for credit-card rows that already carry a
+#      day, with no other row rewrites.
 #      setupdb then validates the complete candidate without upgrades.
 # The verified candidate is then published over the original database with
 # SQLite's backup API. The original file is never mutated before publication:
@@ -752,6 +755,47 @@ statement_closing_nullable_state() {
   fi
 }
 
+# Closing-day provenance is an owner-set marker: owner when the owner set or
+# cleared the day, detected when detection filled an unknown day, NULL when
+# never set. Fresh targets carry the column from setupdb. Existing targets
+# predate it, so the candidate gains it additively with owner backfilled for
+# every credit-card row that already carries a day: those days predate
+# detection and must never be overwritten. current = the column exists with
+# only owner, detected, or NULL values, no provenance on non-cards, no
+# detected provenance without a day, and every card day carrying provenance.
+# absent = the column is missing and the candidate must add it.
+closing_day_source_state() {
+  # A legacy source that predates the day reconciliation carries no
+  # accounts.statement_closing_day at all: provenance cannot be judged
+  # until the reconciliation recreates the day column on the candidate.
+  day_present=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day';") \
+    || fail "Cannot inspect accounts closing-day column; refusing to guess."
+  case "$day_present" in
+    0) echo absent; return 0 ;;
+    1) ;;
+    *) fail "Partial accounts closing-day schema; refusing automatic repair." ;;
+  esac
+  present=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day_source';") \
+    || fail "Cannot inspect accounts closing-day provenance column; refusing to guess."
+  case "$present" in
+    0) echo absent; return 0 ;;
+    1) ;;
+    *) fail "Partial accounts closing-day provenance schema; refusing automatic repair." ;;
+  esac
+  bad=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM accounts WHERE statement_closing_day_source IS NOT NULL AND statement_closing_day_source NOT IN ('owner','detected');") \
+    || fail "Cannot inspect closing-day provenance values; refusing to guess."
+  noncard=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM accounts WHERE kind != 'credit_card' AND statement_closing_day_source IS NOT NULL;") \
+    || fail "Cannot inspect non-card provenance; refusing to guess."
+  detected_dayless=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM accounts WHERE statement_closing_day_source = 'detected' AND statement_closing_day IS NULL;") \
+    || fail "Cannot inspect detected provenance days; refusing to guess."
+  sourceless=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM accounts WHERE kind = 'credit_card' AND statement_closing_day IS NOT NULL AND statement_closing_day_source IS NULL;") \
+    || fail "Cannot inspect card days without provenance; refusing to guess."
+  case "$bad:$noncard:$detected_dayless:$sourceless" in
+    0:0:0:0) echo current ;;
+    *) fail "Incompatible closing-day provenance shape ($bad,$noncard,$detected_dayless,$sourceless); refusing automatic repair." ;;
+  esac
+}
+
 safe_spending_defaults_missing() {
   sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
     WHERE (json_type(settings_json, '\$.paydayDay') IS NULL OR json_type(settings_json, '\$.paydayDay') = 'null') AND (json_type(settings_json, '\$.cardPayoffDay') IS NULL OR json_type(settings_json, '\$.cardPayoffDay') = 'null')
@@ -917,6 +961,7 @@ basis_count=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('a
   || fail "Cannot inspect accounts display_basis column."
 statement_closing=$(statement_closing_state "$db") || fail "Cannot inspect statement closing day shape."
 nullable=$(statement_closing_nullable_state "$db") || fail "Cannot inspect statement closing day nullable shape."
+closing_day_source=$(closing_day_source_state "$db") || fail "Cannot inspect closing-day provenance shape."
 safe_spending_settings_ok "$db" || fail "Invalid Safe Spending settings; refusing automatic repair."
 safe_spending_missing=$(safe_spending_defaults_missing "$db") || fail "Cannot inspect Safe Spending settings."
 safe_spending_reserve=$(safe_spending_reserve_present "$db") || fail "Cannot inspect retired Safe Spending reserve."
@@ -1041,7 +1086,7 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
 # candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$closing_day_source" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -2686,6 +2731,31 @@ esac
 test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';")" = 1 \
   || fail "Candidate planned_purchases set_aside_per_paycheck column is missing. Original unchanged; backup retained at $backup. Keep the API stopped."
 
+# Provision the closing-day provenance column additively on the candidate.
+# Fresh databases already carry it from setupdb; existing deployments gain it
+# here with one column plus one targeted backfill and no row rewrites.
+# Every credit-card row that already carries a day is marked owner: those
+# days predate detection and must never be overwritten. A nullable column
+# keeps every other row unchanged (NULL means never set).
+source_count=$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name='statement_closing_day_source';") \
+  || fail "Cannot inspect accounts closing-day provenance column. Original unchanged; backup retained at $backup. Keep the API stopped."
+case "$source_count" in
+  0)
+    sqlite3 "$candidate" "ALTER TABLE accounts ADD COLUMN statement_closing_day_source TEXT;" \
+      || fail "Cannot add accounts statement_closing_day_source column. Original unchanged; backup retained at $backup. Keep the API stopped."
+    info "Provisioned the closing-day provenance column on the candidate."
+    ;;
+  1) ;;
+  *) fail "Unexpected accounts statement_closing_day_source count. Original unchanged; backup retained at $backup. Keep the API stopped." ;;
+esac
+# Backfill owner for every credit-card row that already carries a day: those
+# days predate detection and must never be overwritten. The update touches
+# only sourceless rows, so converted and current targets converge idempotently.
+sqlite3 "$candidate" "UPDATE accounts SET statement_closing_day_source = 'owner' WHERE kind = 'credit_card' AND statement_closing_day IS NOT NULL AND statement_closing_day_source IS NULL;" \
+  || fail "Cannot backfill closing-day provenance. Original unchanged; backup retained at $backup. Keep the API stopped."
+test "$(closing_day_source_state "$candidate")" = current \
+  || fail "Candidate closing-day provenance is not current. Original unchanged; backup retained at $backup. Keep the API stopped."
+
 # Retire the removed plannedPurchases projection evaluation. Stored rows of
 # type plannedPurchases (pinned rows cascade) are deleted on the candidate;
 # production has none, but Compose and dev might. Postcondition reads zero.
@@ -2806,6 +2876,8 @@ test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('analysi
   || fail "Published database is missing the analysis_promotions merchant_key column. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';")" = 1 \
   || fail "Published database is missing the planned_purchases set_aside_per_paycheck column. Recover from the verified backup at $backup. Keep the API stopped."
+test "$(closing_day_source_state "$db")" = current \
+  || fail "Published database failed closing-day provenance verification. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type = 'plannedPurchases';")" = 0 \
   || fail "Published database still carries plannedPurchases evaluation rows. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='is_historical';")" = 1 \

@@ -198,6 +198,18 @@ func supersedeClosingDay(manual types.Account) any {
 	return *manual.StatementClosingDay
 }
 
+// supersedeClosingDaySource carries a card's stored closing-day provenance
+// onto the synced replacement; every other kind stores NULL.
+func supersedeClosingDaySource(manual types.Account) any {
+	if manual.Kind != types.AccountKindCreditCard {
+		return nil
+	}
+	if manual.StatementClosingDaySource == nil {
+		return nil
+	}
+	return *manual.StatementClosingDaySource
+}
+
 func supersedeAccountProfile(tx *userTx, manual types.Account, syncedID string) error {
 	var position int
 	if err := tx.QueryRow(`SELECT position FROM accounts WHERE id = ? AND user_id = :user_id`, manual.ID).Scan(&position); err != nil {
@@ -207,8 +219,8 @@ func supersedeAccountProfile(tx *userTx, manual types.Account, syncedID string) 
 		return fmt.Errorf("read account position %s: %w", manual.ID, err)
 	}
 	if _, err := tx.Exec(
-		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, position = ? WHERE id = ? AND user_id = :user_id`,
-		manual.Name, string(manual.Kind), valueOr(manual.MinBalance, types.NoFloor), valueOr(manual.MaxBalance, types.NoCeiling), nullable(manual.Color), string(types.NormalizeDisplayBasis(manual.DisplayBasis)), supersedeClosingDay(manual), position, syncedID,
+		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, position = ? WHERE id = ? AND user_id = :user_id`,
+		manual.Name, string(manual.Kind), valueOr(manual.MinBalance, types.NoFloor), valueOr(manual.MaxBalance, types.NoCeiling), nullable(manual.Color), string(types.NormalizeDisplayBasis(manual.DisplayBasis)), supersedeClosingDay(manual), supersedeClosingDaySource(manual), position, syncedID,
 	); err != nil {
 		return fmt.Errorf("move account profile %s to %s: %w", manual.ID, syncedID, err)
 	}

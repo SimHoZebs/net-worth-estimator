@@ -2441,6 +2441,44 @@ test("planned_purchases gains set_aside_per_paycheck and keeps rows", async (t) 
   assert.equal(await sha256File(db), hashAfter);
 });
 
+test("accounts gain statement_closing_day_source with owner backfill; rerun is a no-op", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-closing-source-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name='statement_closing_day_source';"), "1");
+  await sqlite(db, "ALTER TABLE accounts DROP COLUMN statement_closing_day_source;");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name='statement_closing_day_source';"), "0");
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,statement_closing_day,enabled) VALUES
+    ('${owner}','card-day',0,'Card','credit_card',15,1),
+    ('${owner}','card-unknown',1,'Card Unknown','credit_card',NULL,1),
+    ('${owner}','cash',2,'Cash','cash',NULL,1);`);
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name='statement_closing_day_source';"), "1");
+  assert.equal(await rows(db, "SELECT id,statement_closing_day,statement_closing_day_source FROM accounts ORDER BY id;"),
+    "card-day|15|owner\ncard-unknown||\ncash||");
+  assert.equal((await backups(directory)).length, 1);
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("closing-day provenance rejects a sourced non-card before any backup", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-closing-source-bad-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,statement_closing_day_source,enabled) VALUES
+    ('${owner}','cash',0,'Cash','cash','owner',1);`);
+  const error = await migrateFails(db);
+  assert.match(String(error), /provenance/);
+  assert.equal((await backups(directory)).length, 0);
+});
+
 test("stored plannedPurchases evaluation rows are deleted (pinned cascade); rerun is a no-op", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-retire-planned-"));
   t.after(() => rm(directory, { recursive: true, force: true }));

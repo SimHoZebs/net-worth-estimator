@@ -496,40 +496,60 @@ func rewriteCreateTableName(createSQL, newName string) string {
 
 // normalizeClosingDayColumn rewrites the statement_closing_day column
 // definition to `statement_closing_day INTEGER` (nullable, no default),
-// dropping NOT NULL and DEFAULT.
+// dropping NOT NULL and DEFAULT. The match is on the exact column name:
+// statement_closing_day_source shares the prefix and must never match.
 func normalizeClosingDayColumn(createSQL string) string {
 	lower := strings.ToLower(createSQL)
-	pos := strings.Index(lower, column)
-	if pos < 0 {
-		return createSQL
-	}
-	start := pos + len(column)
-	end := len(createSQL)
-	depth := 0
-	for i := start; i < len(createSQL); i++ {
-		c := createSQL[i]
-		if c == '(' {
-			depth++
-		} else if c == ')' {
-			if depth == 0 {
+	search := 0
+	for {
+		rel := strings.Index(lower[search:], column)
+		if rel < 0 {
+			return createSQL
+		}
+		pos := search + rel
+		if isColumnChar(byteAt(lower, pos-1)) || isColumnChar(byteAt(lower, pos+len(column))) {
+			search = pos + len(column)
+			continue
+		}
+		start := pos + len(column)
+		end := len(createSQL)
+		depth := 0
+		for i := start; i < len(createSQL); i++ {
+			c := createSQL[i]
+			if c == '(' {
+				depth++
+			} else if c == ')' {
+				if depth == 0 {
+					end = i
+					break
+				}
+				depth--
+			} else if c == ',' && depth == 0 {
 				end = i
 				break
 			}
-			depth--
-		} else if c == ',' && depth == 0 {
-			end = i
-			break
 		}
-	}
-	nameStart := pos
-	for nameStart > 0 {
-		prev := createSQL[nameStart-1]
-		if prev == '(' || prev == ',' || prev == ' ' || prev == '\n' || prev == '\t' || prev == '\r' {
-			break
+		nameStart := pos
+		for nameStart > 0 {
+			prev := createSQL[nameStart-1]
+			if prev == '(' || prev == ',' || prev == ' ' || prev == '\n' || prev == '\t' || prev == '\r' {
+				break
+			}
+			nameStart--
 		}
-		nameStart--
+		return createSQL[:nameStart] + quoteIdent(column) + " INTEGER" + createSQL[end:]
 	}
-	return createSQL[:nameStart] + quoteIdent(column) + " INTEGER" + createSQL[end:]
+}
+
+func byteAt(text string, index int) byte {
+	if index < 0 || index >= len(text) {
+		return 0
+	}
+	return text[index]
+}
+
+func isColumnChar(c byte) bool {
+	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 func checkPreserved(before, after []rowSnapshot) error {

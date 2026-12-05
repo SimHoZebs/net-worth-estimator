@@ -275,6 +275,7 @@ func schemaStatements() []string {
 			color TEXT,
 			display_basis TEXT NOT NULL DEFAULT 'available',
 			statement_closing_day INTEGER,
+			statement_closing_day_source TEXT,
 			enabled INTEGER NOT NULL,
 			PRIMARY KEY (user_id, id)
 		)`,
@@ -711,6 +712,20 @@ func validateSchemaObjects(db queryer) error {
 	}
 	if hasDefault != 0 {
 		return fmt.Errorf("%w: accounts.statement_closing_day must have no default", ErrSetupRequired)
+	}
+	var sourceNotNull int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day_source' AND "notnull" != 0`).Scan(&sourceNotNull); err != nil {
+		return err
+	}
+	if sourceNotNull != 0 {
+		return fmt.Errorf("%w: accounts.statement_closing_day_source must be nullable", ErrSetupRequired)
+	}
+	var sourceDefault int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day_source' AND "dflt_value" IS NOT NULL`).Scan(&sourceDefault); err != nil {
+		return err
+	}
+	if sourceDefault != 0 {
+		return fmt.Errorf("%w: accounts.statement_closing_day_source must have no default", ErrSetupRequired)
 	}
 	for table, columns := range requiredSchemaColumns {
 		var count int

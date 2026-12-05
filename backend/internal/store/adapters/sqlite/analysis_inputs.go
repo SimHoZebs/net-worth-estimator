@@ -99,12 +99,14 @@ func loadAnalysisSnapshot(tx *userTx, revision int64) (types.AnalysisSnapshot, e
 // that own the snapshot's transactions. It reads the existing account link,
 // account, and checkpoint tables; it introduces no analysis-owned storage. The
 // bridge type hint rides on the already allowlisted transaction fact metadata.
+// Bank-sync balance checkpoints and the stored closing day ride along so
+// closing-day detection can replay balances without a second load.
 func loadAnalysisAccounts(tx *userTx, bridges map[string]bool, extraTypes map[string]string) ([]types.AnalysisAccount, error) {
 	result := []types.AnalysisAccount{}
 	if len(bridges) == 0 {
 		return result, nil
 	}
-	rows, err := tx.Query(`SELECT l.bridge_account_id, l.model_account_id, l.bridge_name, l.institution, COALESCE(a.kind, '')
+	rows, err := tx.Query(`SELECT l.bridge_account_id, l.model_account_id, l.bridge_name, l.institution, COALESCE(a.kind, ''), a.statement_closing_day, a.statement_closing_day_source
 		FROM account_links l LEFT JOIN accounts a ON a.user_id = l.user_id AND a.id = l.model_account_id
 		WHERE l.user_id = :user_id ORDER BY l.bridge_account_id`)
 	if err != nil {
@@ -112,7 +114,9 @@ func loadAnalysisAccounts(tx *userTx, bridges map[string]bool, extraTypes map[st
 	}
 	for rows.Next() {
 		var account types.AnalysisAccount
-		if err := rows.Scan(&account.AccountID, &account.LinkedID, &account.Name, &account.Institution, &account.Kind); err != nil {
+		var closingDay sql.NullInt64
+		var closingSource sql.NullString
+		if err := rows.Scan(&account.AccountID, &account.LinkedID, &account.Name, &account.Institution, &account.Kind, &closingDay, &closingSource); err != nil {
 			rows.Close()
 			return result, err
 		}
@@ -120,12 +124,45 @@ func loadAnalysisAccounts(tx *userTx, bridges map[string]bool, extraTypes map[st
 			continue
 		}
 		account.ExtraType = extraTypes[account.AccountID]
+		if closingDay.Valid {
+			day := int(closingDay.Int64)
+			account.ClosingDay = &day
+		}
+		if closingSource.Valid {
+			account.ClosingDaySource = closingSource.String
+		}
 		result = append(result, account)
 	}
 	rowErr := rows.Err()
 	rows.Close()
 	if rowErr != nil {
 		return result, rowErr
+	}
+	// Bank-sync balance observations feed the closing-day replay: the
+	// observed instant plus the posted balance at that instant.
+	checkpointRows, err := tx.Query(`SELECT l.bridge_account_id, c.observed_at, c.balance FROM checkpoints c
+		JOIN account_links l ON l.user_id = c.user_id AND l.model_account_id = c.model_account_id
+		WHERE c.user_id = :user_id AND c.source = '` + store.SourceBankSync + `' ORDER BY c.observed_at`)
+	if err != nil {
+		return result, err
+	}
+	checkpoints := map[string][]types.AnalysisCheckpoint{}
+	for checkpointRows.Next() {
+		var bridgeID string
+		var checkpoint types.AnalysisCheckpoint
+		if err := checkpointRows.Scan(&bridgeID, &checkpoint.ObservedAt, &checkpoint.Balance); err != nil {
+			checkpointRows.Close()
+			return result, err
+		}
+		checkpoints[bridgeID] = append(checkpoints[bridgeID], checkpoint)
+	}
+	checkpointErr := checkpointRows.Err()
+	checkpointRows.Close()
+	if checkpointErr != nil {
+		return result, checkpointErr
+	}
+	for i := range result {
+		result[i].Checkpoints = checkpoints[result[i].AccountID]
 	}
 	// A negative posted balance paired with a positive available balance is
 	// the bridge's credit-card shape: an amount owed with remaining credit.

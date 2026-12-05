@@ -142,6 +142,51 @@ func resolveClosingDay(update closingDayUpdate, kind types.AccountKind, stored *
 	return nil
 }
 
+// resolveClosingDaySource applies provenance for an account write. An owner
+// write that sets or clears the day is owner provenance. Changing a card to
+// another kind clears provenance with the day. Any other write keeps the
+// stored provenance, including an explicit owner clear that blocks later
+// auto-fill. Kind confirmation never sets provenance here; it fills through
+// maybeFillClosingDay below.
+func resolveClosingDaySource(update closingDayUpdate, kind types.AccountKind, stored *types.Account) *string {
+	if kind != types.AccountKindCreditCard {
+		return nil
+	}
+	if update.sent {
+		source := types.ClosingDaySourceOwner
+		return &source
+	}
+	if stored != nil && stored.Kind == types.AccountKindCreditCard {
+		return stored.StatementClosingDaySource
+	}
+	return nil
+}
+
+// maybeFillClosingDay fills an unknown card day from the current active,
+// non-dismissed, strong closing-day finding when the owner never touched the
+// day: the account is a credit card with no day and no provenance, and this
+// write sets no day itself. An explicit owner clear (source owner with no
+// day) blocks the fill. It runs before validation so the filled day passes
+// through the ordinary finance write contract.
+func maybeFillClosingDay(st interface {
+	ClosingDaySuggestion(accountID string) (int, bool, error)
+}, account *types.Account, update closingDayUpdate) error {
+	if account.Kind != types.AccountKindCreditCard || account.StatementClosingDay != nil || account.StatementClosingDaySource != nil || update.sent {
+		return nil
+	}
+	day, ok, err := st.ClosingDaySuggestion(account.ID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return nil
+	}
+	account.StatementClosingDay = &day
+	source := types.ClosingDaySourceDetected
+	account.StatementClosingDaySource = &source
+	return nil
+}
+
 // findModelAccount returns the stored account with id, or nil when absent.
 func findModelAccount(model *types.FinancialModel, id string) *types.Account {
 	if model == nil {
@@ -184,6 +229,10 @@ func (s *handler) createAccount(_ context.Context, input *accountInput) (*accoun
 	}
 	if account.DisplayBasis != "" && !account.DisplayBasis.Valid() {
 		return nil, huma.Error422UnprocessableEntity("displayBasis must be available or posted")
+	}
+	account.StatementClosingDaySource = resolveClosingDaySource(input.Body.StatementClosingDay, account.Kind, nil)
+	if err := maybeFillClosingDay(s.store, &account, input.Body.StatementClosingDay); err != nil {
+		return nil, huma.Error500InternalServerError(err.Error())
 	}
 	balance, observedAt, err := accountObservation(input.Body)
 	if err != nil {
@@ -261,6 +310,7 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 		}
 		return nil
 	}
+	var fillErr error
 	row, issues, saved, revision, err := runFinanceRowWriteGuarded(s, guard, func(model *types.FinancialModel) {
 		if existing := findModelAccount(model, input.ID); existing != nil && existing.Display != nil && !types.IsPassthroughDisplay(existing.Display, existing.ID) {
 			// Basis-only: persist stored scalars and the grouped display
@@ -280,6 +330,10 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 				account.DisplayBasis = types.DisplayBasisAvailable
 			}
 			account.StatementClosingDay = resolveClosingDay(input.Body.StatementClosingDay, account.Kind, stored)
+			account.StatementClosingDaySource = resolveClosingDaySource(input.Body.StatementClosingDay, account.Kind, stored)
+			if fillErr = maybeFillClosingDay(s.store, &account, input.Body.StatementClosingDay); fillErr != nil {
+				return
+			}
 			model.Accounts = replaceByID(model.Accounts, account.ID, accountID, account)
 		}
 		if balance != nil {
@@ -289,6 +343,9 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 	}, func() (types.Account, error) {
 		return s.store.UpdateAccountWithBalance(account, balance, observedAt)
 	})
+	if fillErr != nil {
+		return nil, huma.Error500InternalServerError(fillErr.Error())
+	}
 	if err != nil {
 		return nil, err
 	}
