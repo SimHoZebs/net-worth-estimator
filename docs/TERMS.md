@@ -177,7 +177,10 @@ calculation authority; the quoted labels are the exact interface strings.
   guard. The first published paycheck's window starts at the cash cut using
   the cash available now, so a dip between the cut and an upcoming first
   paycheck counts in that paycheck's With cash; every later paycheck's window
-  starts on its paycheck date from the carried balance. Savings goals never
+  starts on its paycheck date once that day's income has landed, so its low
+  is the minimum after each dated checkpoint inside the window and never
+  the pre-paycheck carried balance, and a window with no dated checkpoint
+  keeps the carried balance. Savings goals never
   enter it, and set-asides never enter it; only the placed-purchase debits
   count. It is signed and null when cash is unknown or any event in the
   window is unpriced. Displayed as "With cash".

@@ -139,8 +139,11 @@ never finances an earlier payment. The timeline includes the scheduled card
 charges inside future statements at their payoff. Each published paycheck
 also carries its own window low as With cash (`cashLow`): the first
 published paycheck's window starts at the cash cut using the cash available
-now, and every later paycheck's window starts on its paycheck date from the
-carried balance, so the minimum of the known lows is the reported guard when
+now, and every later paycheck's window starts on its paycheck date once that
+day's income has landed, so its low is the minimum after each dated
+checkpoint inside the window and never the pre-paycheck carried balance; a
+later window with no dated checkpoint has constant cash and keeps the
+carried balance. The minimum of the known lows is the reported guard when
 every period is known.
 
 Corollaries, each pinned where it is computed:

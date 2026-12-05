@@ -42,12 +42,9 @@ function preloadPlots() {
 		void import("./chart/NetWorthTrendPlot.tsx");
 		void import("./chart/AccountLinesPlot.tsx");
 	};
-	if (typeof requestIdleCallback === "function") {
-		const handle = requestIdleCallback(load, { timeout: 2000 });
-		return () => cancelIdleCallback(handle);
-	}
-	const timer = setTimeout(load, 200);
-	return () => clearTimeout(timer);
+	if (typeof requestIdleCallback === "function")
+		requestIdleCallback(load, { timeout: 2000 });
+	else setTimeout(load, 200);
 }
 
 function TrailingWindowControl({

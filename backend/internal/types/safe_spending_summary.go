@@ -64,7 +64,10 @@ type SafeSpendingPaycheck struct {
 	// period on the same dated timeline that reports forecastCashRoom. The
 	// first published paycheck's window starts at the cash cut using the
 	// cash available now; every later paycheck's window starts on its
-	// paycheck date from the carried balance. Null when cash is unknown
+	// paycheck date after that day's income lands, so the low is the
+	// minimum after each dated checkpoint inside the window and never the
+	// pre-paycheck carried balance; a window with no dated checkpoint keeps
+	// the carried balance. Null when cash is unknown
 	// or any event in the window is unpriced.
 	CashLow *float64 `json:"cashLow" doc:"Lowest projected cash balance within this paycheck period"`
 	// Purchases are the planned-purchase draws on this paycheck, in queue

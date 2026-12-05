@@ -314,12 +314,14 @@ func TestLedgerNovember25PricesClosedNovemberStatements(t *testing.T) {
 
 // The November 25 cut pins each published paycheck's cash low on the same
 // dated timeline that reports the overall guard. Cash available is 300.92
-// (392 posted minus the settled 91.08 rent). The Nov 30 window starts at the
-// cash cut: the 11-30 salary +7,449.65 lands before the 2,890.56 card payoffs
-// (275.55 + 2,615.01) leaving 4,860.01, then the 12-01 housing bill −3,963.57
-// leaves 896.44, so the low stays the 300.92 opening. The Dec 30 window
-// enters at that 896.44: the 12-30 salary lands before the 420.00 card
-// payoffs (180 + 240) leaving 7,926.09, so the low is the entering 896.44.
+// (392 posted minus the settled 91.08 rent). The Oct 30 window starts at the
+// cash cut and has no dated checkpoint, so its low stays the 300.92 opening.
+// The Nov 30 window opens after the 11-30 salary +7,449.65 lands before the
+// 2,890.56 card payoffs (275.55 + 2,615.01) leaving 4,860.01, then the 12-01
+// housing bill −3,963.57 leaves 896.44, the low; it does not enter on the
+// carried 300.92. The Dec 30 window opens after the 12-30 salary lands
+// before the 420.00 card payoffs (180 + 240) leaving 7,926.09, the low; it
+// does not enter on the carried 896.44.
 // The 2026-12-05 cut with a paid bill inside the upcoming period pins the
 // per-paycheck paid/scheduled split. Cash available = 392 posted - 91.08
 // settled rent - 50.00 settled dues = 250.92. Dues $50 settles 12-04 by
@@ -431,8 +433,8 @@ func TestLedgerNovember25PaycheckCashLows(t *testing.T) {
 		cardCharge("card-b", "2026-11-23", 240).
 		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
 	s := sc.build()
-	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 300.92)
-	assertMoney(t, paycheckByDate(t, s, "2026-12-30").CashLow, 896.44)
+	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 896.44)
+	assertMoney(t, paycheckByDate(t, s, "2026-12-30").CashLow, 7926.09)
 	// The per-period windows partition the dated timeline from the cash cut
 	// through the horizon, so with every period known the minimum of the
 	// lows equals the overall guard.
@@ -471,8 +473,9 @@ func TestLedgerNovember25PaycheckCashLows(t *testing.T) {
 //	  = 7,750.57.
 //	Nov 30 window [11-30..12-29]: 11-30 payoffs -2,890.56 leave 4,860.01,
 //	  then the 12-01 housing bill -3,963.57 leaves 896.44, the low.
-//	Dec 30 window [12-30..01-29] enters at 896.44: the 12-30 salary lands
-//	  before the 420.00 card payoffs, leaving 7,926.09.
+//	Dec 30 window [12-30..01-29] opens after the 12-30 salary lands: the
+//	  salary +7,449.65 arrives before the 420.00 card payoffs, leaving
+//	  7,926.09, the low; it does not enter on the carried 896.44.
 func paydayCutClaimedBase(t *testing.T) *scenario {
 	t.Helper()
 	const main = "main"
@@ -498,6 +501,43 @@ func paydayCutClaimedBase(t *testing.T) *scenario {
 	salary.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}
 	sc.addTransaction(salary)
 	return sc
+}
+
+// A later paycheck whose carried entering balance is low but whose
+// post-paycheck balances stay high keeps its in-window minimum as With cash:
+// the pre-paycheck carried balance is not a candidate, and income on the
+// paycheck date lands before the period's own obligations. Cash available is
+// 1,000.00; the Nov 30 salary +4,000.00 lands before the Dec 29 dues
+// -4,500.00 leaving 500.00 entering Dec 30; the Dec 30 salary +4,000.00
+// lands before the Jan 5 housing -1,000.00 leaving 3,500.00, the Dec 30
+// low, above both the carried 500.00 and left (4,000.00 - 1,000.00 =
+// 3,000.00, no savings goal). Carried cash is positive and the period's
+// obligations fall in its window, so With cash >= left.
+func TestLedgerLaterPaycheckCashLowNotCappedByCarriedBalance(t *testing.T) {
+	const main = "main"
+	sc := newScenario(t).
+		at("2026-11-30").
+		cash(main, 1000).
+		paycheck("salary", 4000, 30, main).
+		billOnce("dues", "2026-12-29", 4500, main).
+		billOnce("housing", "2027-01-05", 1000, main).
+		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 0 })
+	s := sc.build()
+	november := paycheckByDate(t, s, "2026-11-30")
+	december := paycheckByDate(t, s, "2026-12-30")
+	// Entering Dec 30 is 1,000 + 4,000 - 4,500 = 500; that carried balance
+	// must not cap the later window.
+	if november.PeriodEnd != "2026-12-29" {
+		t.Fatalf("november period end %s", november.PeriodEnd)
+	}
+	assertMoney(t, december.CashLow, 3500)
+	if december.CashLow == nil || *december.CashLow <= 500 {
+		t.Fatalf("cash low %v not above carried entering 500.00", december.CashLow)
+	}
+	assertMoney(t, december.Left, 3000)
+	if december.CashLow == nil || december.Left == nil || *december.CashLow < *december.Left {
+		t.Fatalf("cash low %v below left %v", december.CashLow, december.Left)
+	}
 }
 
 // A placed cash buy debits the dated timeline on its buy date, so the owning
@@ -536,7 +576,7 @@ func TestLedgerSetAsideLeavesSettingAsidePeriodsCashLowUnchanged(t *testing.T) {
 		t.Fatalf("laptop %+v", saving)
 	}
 	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 896.44)
-	assertMoney(t, paycheckByDate(t, s, "2026-12-30").CashLow, 896.44)
+	assertMoney(t, paycheckByDate(t, s, "2026-12-30").CashLow, 7926.09)
 	december := paycheckByDate(t, s, "2026-12-30")
 	if got := purchaseOn(s, "laptop", purchaseKindSetAside); got != 2400 {
 		t.Fatalf("set-asides total %v", got)
@@ -585,7 +625,7 @@ func TestLedgerUnknownBillNullsCashLowFromItsPeriodOn(t *testing.T) {
 			t.Fatalf("paycheck %s cash low %.2f, want unknown", paycheck.Date, *paycheck.CashLow)
 		}
 	}
-	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 300.92)
+	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 896.44)
 }
 
 // A card with no balance observation at all leaves the left of the paycheck

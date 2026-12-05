@@ -81,7 +81,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 400,
+            "cashLow": 765,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -116,7 +116,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 765,
+            "cashLow": 1130,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -151,7 +151,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1130,
+            "cashLow": 1495,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -186,7 +186,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1495,
+            "cashLow": 1860,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -221,7 +221,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1860,
+            "cashLow": 2225,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -256,7 +256,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2225,
+            "cashLow": 2590,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -291,7 +291,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2590,
+            "cashLow": 2955,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -326,7 +326,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2955,
+            "cashLow": 3320,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -361,7 +361,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3320,
+            "cashLow": 3685,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -396,7 +396,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3685,
+            "cashLow": 4050,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -431,7 +431,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4050,
+            "cashLow": 4415,
             "purchases": [],
             "purchasesTotal": 0
           }
@@ -586,7 +586,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 650,
+            "cashLow": 1015,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -621,7 +621,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1015,
+            "cashLow": 1380,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -656,7 +656,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1380,
+            "cashLow": 1745,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -691,7 +691,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1745,
+            "cashLow": 2110,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -726,7 +726,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2110,
+            "cashLow": 2475,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -761,7 +761,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2475,
+            "cashLow": 2840,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -796,7 +796,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2840,
+            "cashLow": 3205,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -831,7 +831,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3205,
+            "cashLow": 3570,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -866,7 +866,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3570,
+            "cashLow": 3935,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -901,7 +901,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3935,
+            "cashLow": 4300,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -936,7 +936,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4300,
+            "cashLow": 4665,
             "purchases": [],
             "purchasesTotal": 0
           }
@@ -1123,7 +1123,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 1050,
+            "cashLow": 1380,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1158,7 +1158,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1380,
+            "cashLow": 1745,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1193,7 +1193,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1745,
+            "cashLow": 2110,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1228,7 +1228,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2110,
+            "cashLow": 2475,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1263,7 +1263,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2475,
+            "cashLow": 2840,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1298,7 +1298,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2840,
+            "cashLow": 3205,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1333,7 +1333,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3205,
+            "cashLow": 3570,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1368,7 +1368,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3570,
+            "cashLow": 3935,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1403,7 +1403,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3935,
+            "cashLow": 4300,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1438,7 +1438,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4300,
+            "cashLow": 4665,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1473,7 +1473,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4665,
+            "cashLow": 5030,
             "purchases": [],
             "purchasesTotal": 0
           }
@@ -1669,7 +1669,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 650,
+            "cashLow": 980,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1704,7 +1704,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 980,
+            "cashLow": 1345,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1739,7 +1739,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1345,
+            "cashLow": 1710,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1774,7 +1774,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1710,
+            "cashLow": 2075,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1809,7 +1809,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2075,
+            "cashLow": 2440,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1844,7 +1844,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2440,
+            "cashLow": 2805,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1879,7 +1879,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2805,
+            "cashLow": 3170,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1914,7 +1914,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3170,
+            "cashLow": 3535,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1949,7 +1949,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3535,
+            "cashLow": 3900,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -1984,7 +1984,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3900,
+            "cashLow": 4265,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2019,7 +2019,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4265,
+            "cashLow": 4630,
             "purchases": [],
             "purchasesTotal": 0
           }
@@ -2215,7 +2215,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 1050,
+            "cashLow": 1380,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2250,7 +2250,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1380,
+            "cashLow": 1745,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2285,7 +2285,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1745,
+            "cashLow": 2110,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2320,7 +2320,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2110,
+            "cashLow": 2475,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2355,7 +2355,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2475,
+            "cashLow": 2840,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2390,7 +2390,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2840,
+            "cashLow": 3205,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2425,7 +2425,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3205,
+            "cashLow": 3570,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2460,7 +2460,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3570,
+            "cashLow": 3935,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2495,7 +2495,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3935,
+            "cashLow": 4300,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2530,7 +2530,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4300,
+            "cashLow": 4665,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2565,7 +2565,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4665,
+            "cashLow": 5030,
             "purchases": [],
             "purchasesTotal": 0
           }
@@ -2761,7 +2761,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 650,
+            "cashLow": 980,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2796,7 +2796,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 980,
+            "cashLow": 1345,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2831,7 +2831,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1345,
+            "cashLow": 1710,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2866,7 +2866,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1710,
+            "cashLow": 2075,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2901,7 +2901,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2075,
+            "cashLow": 2440,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2936,7 +2936,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2440,
+            "cashLow": 2805,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -2971,7 +2971,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2805,
+            "cashLow": 3170,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3006,7 +3006,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3170,
+            "cashLow": 3535,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3041,7 +3041,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3535,
+            "cashLow": 3900,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3076,7 +3076,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3900,
+            "cashLow": 4265,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3111,7 +3111,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4265,
+            "cashLow": 4630,
             "purchases": [],
             "purchasesTotal": 0
           }
@@ -3377,7 +3377,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 650,
+            "cashLow": 980,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3412,7 +3412,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 980,
+            "cashLow": 1345,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3447,7 +3447,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1345,
+            "cashLow": 1710,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3482,7 +3482,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1710,
+            "cashLow": 2075,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3517,7 +3517,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2075,
+            "cashLow": 2440,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3552,7 +3552,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2440,
+            "cashLow": 2805,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3587,7 +3587,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2805,
+            "cashLow": 3170,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3622,7 +3622,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3170,
+            "cashLow": 3535,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3657,7 +3657,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3535,
+            "cashLow": 3900,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3692,7 +3692,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3900,
+            "cashLow": 4265,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -3727,7 +3727,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4265,
+            "cashLow": 4630,
             "purchases": [],
             "purchasesTotal": 0
           }
@@ -4064,7 +4064,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 1050,
+            "cashLow": 1380,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4099,7 +4099,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1380,
+            "cashLow": 1745,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4134,7 +4134,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1745,
+            "cashLow": 2110,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4169,7 +4169,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2110,
+            "cashLow": 2475,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4204,7 +4204,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2475,
+            "cashLow": 2840,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4239,7 +4239,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2840,
+            "cashLow": 3205,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4274,7 +4274,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3205,
+            "cashLow": 3570,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4309,7 +4309,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3570,
+            "cashLow": 3935,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4344,7 +4344,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3935,
+            "cashLow": 4300,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -4379,7 +4379,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4300,
+            "cashLow": 4665,
             "purchases": [],
             "purchasesTotal": 0
           }
@@ -5049,7 +5049,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 330,
-            "cashLow": 1050,
+            "cashLow": 1380,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5084,7 +5084,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1380,
+            "cashLow": 1745,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5119,7 +5119,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 1745,
+            "cashLow": 2110,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5154,7 +5154,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2110,
+            "cashLow": 2475,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5189,7 +5189,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2475,
+            "cashLow": 2840,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5224,7 +5224,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 2840,
+            "cashLow": 3205,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5259,7 +5259,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3205,
+            "cashLow": 3570,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5294,7 +5294,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3570,
+            "cashLow": 3935,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5329,7 +5329,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 3935,
+            "cashLow": 4300,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5364,7 +5364,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4300,
+            "cashLow": 4665,
             "purchases": [],
             "purchasesTotal": 0
           },
@@ -5399,7 +5399,7 @@
             "bills": [],
             "savingsGoal": 0,
             "left": 365,
-            "cashLow": 4665,
+            "cashLow": 5030,
             "purchases": [],
             "purchasesTotal": 0
           }

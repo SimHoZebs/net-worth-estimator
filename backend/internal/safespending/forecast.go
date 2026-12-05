@@ -185,7 +185,11 @@ func computeTimeline(st *cutState, forecasts []paydayForecast, statements []stat
 // period) has its window start at the cash cut using the cash available now,
 // so the union of the per-period windows covers every dated checkpoint and
 // the minimum of the known lows equals the overall guard; every later
-// paycheck's window starts on its paycheck date from the carried balance.
+// paycheck's window starts on its paycheck date after that day's income
+// lands: its low is the minimum of the running balances after each dated
+// checkpoint inside the window, and the pre-paycheck carried balance is not
+// a candidate. A later window with no dated checkpoint has constant cash,
+// so its low is the carried entering balance.
 // Browsable history periods predate the cash cut and are not on the forward
 // timeline, so their cashLow stays null rather than inventing a past low.
 // Savings goals never enter: they move money
@@ -239,12 +243,23 @@ func computePaycheckCashLows(st *cutState, flow cashFlow) {
 			continue
 		}
 		low := enteringBalance(s.Cash.Available, dates, balances, start)
+		inWindow := false
 		for j, date := range dates {
 			if date < start || date > paycheck.PeriodEnd {
 				continue
 			}
-			low = min(low, balances[j])
+			if !inWindow && i != anchor {
+				// A later paycheck's window opens on its paycheck date
+				// after income lands; the pre-paycheck carried balance
+				// is not a candidate.
+				low = balances[j]
+			} else {
+				low = min(low, balances[j])
+			}
+			inWindow = true
 		}
+		// inWindow false: no dated checkpoint inside, cash is constant,
+		// keep the carried entering balance.
 		paycheck.CashLow = money(low)
 	}
 }
@@ -265,7 +280,8 @@ func taintedThrough(dates []string, tainted []bool, through string) bool {
 
 // enteringBalance is the projected cash just before start: the cash available
 // now when no dated event precedes it, else the running balance after the
-// latest earlier date.
+// latest earlier date. It seeds the anchor paycheck's window and is the
+// low for a later window that contains no dated checkpoint.
 func enteringBalance(opening *float64, dates []string, balances []float64, start string) float64 {
 	low := *opening
 	for j, date := range dates {

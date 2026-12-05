@@ -201,7 +201,7 @@ describe("safe spending paycheck budget", () => {
 			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-11-30">−$110.00',
 		);
 		expect(html).toContain(
-			'data-testid="paycheck-cash-low-2026-11-30">$300.92',
+			'data-testid="paycheck-cash-low-2026-11-30">$896.44',
 		);
 		// the bar spans the $7,354.13 obligations with no Left segment, and
 		// the legend marks the $7,244.13 paycheck amount
@@ -248,7 +248,7 @@ describe("safe spending paycheck budget", () => {
 		);
 		expect(html).toContain('data-testid="paycheck-left-2026-11-30">$95.52');
 		expect(html).toContain(
-			'data-testid="paycheck-cash-low-2026-11-30">$300.92',
+			'data-testid="paycheck-cash-low-2026-11-30">$896.44',
 		);
 		expect(html).not.toContain("text-danger-text");
 	});
