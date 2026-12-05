@@ -81,7 +81,11 @@ the QA-03 test files' headers and in section 4 below.
    because their gate job was skipped. Landing and release are distinct.
    An actual Northflank release
    requires its exact `main-<12-char-sha>` workflow run ID, `concluded: true` and
-   `status: success`, a successful migrate step with exit code zero, and public
+   `status: success`, a successful prepare-migration reset, a successful migrate
+   dispatch, successful `wait-migration-1` through `wait-migration-10` steps,
+   plus a successful
+   await-migration verdict (await-migration exit 0, meaning migrate.sh exited 0
+   and wrote ok), and public
    readiness exactly `ok`. The post-dispatch GitHub job verifies those facts
    through the Northflank read API and requires the repository secret
    `NORTHFLANK_API_TOKEN` with Project > Workflows > Runs > Read permission;

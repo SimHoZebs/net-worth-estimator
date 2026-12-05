@@ -2083,13 +2083,23 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
   const steps = workflow.spec.spec.steps;
   assert.deepEqual(steps.map((step) => step.ref), [
     "await-api-writers", "stop-api-writers", "stage-images-and-backup",
-    "deploy-identity-image", "await-api-container", "verify-maintenance", "migrate",
+    "deploy-identity-image", "await-api-container", "verify-maintenance",
+    "prepare-migration", "migrate",
+    "wait-migration-1", "wait-migration-2", "wait-migration-3",
+    "wait-migration-4", "wait-migration-5", "wait-migration-6",
+    "wait-migration-7", "wait-migration-8", "wait-migration-9",
+    "wait-migration-10", "await-migration",
     "clear-maintenance", "start-api",
   ]);
   // Project workflows reject team templates at runtime. Project workflow
   // templates remain allowed, so only the team kind is forbidden.
   assert.ok(steps.every((step) => step.kind !== "RunTemplate" || step.spec.templateType !== "template"));
-  const [awaitWriters, stopApi, stageParallel, deployIdentity, awaitContainer, verifyMaintenance, migrate, clearMaintenance, startApi] = steps;
+  const [awaitWriters, stopApi, stageParallel, deployIdentity, awaitContainer, verifyMaintenance, prepareMigration, migrate, ...rest] = steps;
+  const waits = rest.slice(0, 10);
+  const [awaitMigration, clearMaintenance, startApi] = rest.slice(10);
+  // Northflank template nodes carry no retry settings, so the wait chain is
+  // plain sequential steps and no step may declare settings.
+  assert.ok(steps.every((step) => step.settings === undefined));
   // The identity backup and API image deploy touch different resources
   // (identity addon vs API service), so they run in parallel. The identity
   // image still deploys after the backup completes, preserving restore.
@@ -2110,7 +2120,7 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
   assert.equal(awaitWriters.spec.spec.data.timeoutDuration, 600);
   for (const [step, command] of [
     [stopApi, "/bin/sh -c 'touch /data/waypoint-maintenance'"],
-    [clearMaintenance, "/bin/sh -c 'rm -f /data/waypoint-maintenance'"],
+    [clearMaintenance, "/bin/sh -c 'MARKER=\"${MAINTENANCE_MARKER:-/data/waypoint-maintenance}\"; rm -f \"$MARKER\"; [ ! -e \"$MARKER\" ] || { echo \"maintenance marker still present\" >&2; exit 1; }'"],
   ]) {
     assert.equal(step.kind, "Action");
     assert.equal(step.spec.kind, "Service");
@@ -2136,10 +2146,32 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
   );
   assert.ok(
     steps.findIndex((step) => step.ref === "verify-maintenance") <
+      steps.findIndex((step) => step.ref === "prepare-migration"),
+  );
+  assert.ok(
+    steps.findIndex((step) => step.ref === "prepare-migration") <
       steps.findIndex((step) => step.ref === "migrate"),
   );
   assert.ok(
     steps.findIndex((step) => step.ref === "migrate") <
+      steps.findIndex((step) => step.ref === "wait-migration-1"),
+  );
+  for (let attempt = 1; attempt <= 10; attempt++) {
+    assert.ok(
+      steps.findIndex((step) => step.ref === (attempt === 1 ? "migrate" : `wait-migration-${attempt - 1}`)) <
+        steps.findIndex((step) => step.ref === `wait-migration-${attempt}`),
+    );
+  }
+  assert.ok(
+    steps.findIndex((step) => step.ref === "wait-migration-10") <
+      steps.findIndex((step) => step.ref === "await-migration"),
+  );
+  assert.ok(
+    steps.findIndex((step) => step.ref === "await-migration") <
+      steps.findIndex((step) => step.ref === "clear-maintenance"),
+  );
+  assert.ok(
+    steps.findIndex((step) => step.ref === "clear-maintenance") <
       steps.findIndex((step) => step.ref === "start-api"),
   );
   assert.equal(awaitContainer.kind, "Condition");
@@ -2177,14 +2209,86 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
     assert.equal(step.spec.target.id, target);
     assert.equal(step.spec.target.type, "service");
   }
+  // prepare-migration runs synchronously before the dispatch, so any status
+  // the wait chain later sees was written by this run: it refuses while a
+  // live migration (zombies do not count) is still running and otherwise
+  // clears the previous status, then verifies the reset happened.
+  assert.equal(prepareMigration.kind, "Action");
+  const prepared = prepareMigration.spec.spec;
+  assert.equal(prepared.type, "execute");
+  assert.equal(prepared.condition, "running");
+  assert.equal(prepared.data.serviceId, "nwe-api");
+  assert.equal(prepared.data.options.dispatchOnly, false);
+  assert.equal(prepared.data.user, "10001");
+  assert.equal(prepared.data.group, "10001");
+  assert.match(prepared.data.command, /MIGRATE_STATUS:-\/data\/waypoint-migration\.status/);
+  assert.match(prepared.data.command, /\/proc\/\$1\/stat/);
+  assert.match(prepared.data.command, /already running/);
+  assert.match(prepared.data.command, /rm -f/);
+  assert.match(prepared.data.command, /migration status reset failed/);
   const migration = migrate.spec.spec.data;
   assert.equal(migrate.spec.spec.type, "execute");
   assert.equal(migrate.spec.spec.condition, "running");
   assert.equal(migration.serviceId, "nwe-api");
-  assert.equal(migration.options.dispatchOnly, false);
+  // The migration runs detached so the 15-second execute wall cannot fail a
+  // real conversion; the dispatch returns as soon as the background body is
+  // launched. The inner wrapper is the only status writer, so a fast body can
+  // never be clobbered back to running.
+  assert.equal(migration.options.dispatchOnly, true);
   assert.equal(migration.user, "10001");
   assert.equal(migration.group, "10001");
-  assert.match(migration.command, /test -f.*NET_WORTH_ESTIMATOR_DB.*exec \/app\/migrate\.sh/);
+  assert.match(migration.command, /test -f.*NET_WORTH_ESTIMATOR_DB/);
+  assert.match(migration.command, /MIGRATE_STATUS:-\/data\/waypoint-migration\.status/);
+  assert.match(migration.command, /MIGRATE_LOG:-\/data\/waypoint-migration\.log/);
+  assert.match(migration.command, /MIGRATE_SCRIPT:-\/app\/migrate\.sh/);
+  assert.match(migration.command, /\/proc\/\$1\/stat/);
+  assert.match(migration.command, /setsid/);
+  assert.match(migration.command, /chmod 0600/);
+  assert.match(migration.command, /cannot write migration log/);
+  assert.match(migration.command, /cannot secure migration log/);
+  // A launch failure cannot be detected here (an async list always exits 0),
+  // so it surfaces as a missing or failed status that the wait chain and the
+  // final verdict reject. The dispatch therefore always exits 0 after forking.
+  assert.match(migration.command, /& fi; exit 0'$/);
+  assert.match(migration.command, /tmp\.wrapper\.\$\$/);
+  assert.doesNotMatch(migration.command, /echo "running \$PID/);
+  // Ten short waits plus the final verdict hold the release for about
+  // 11 x 12 seconds without any Northflank retry feature. Each wait exits
+  // zero as soon as ok is seen or when its window ends with running/missing,
+  // and exits nonzero at once on failed. The final await only accepts ok.
+  assert.equal(waits.length, 10);
+  for (const [index, wait] of waits.entries()) {
+    assert.equal(wait.kind, "Action");
+    assert.equal(wait.ref, `wait-migration-${index + 1}`);
+    const waited = wait.spec.spec;
+    assert.equal(waited.type, "execute");
+    assert.equal(waited.condition, "running");
+    assert.equal(waited.data.serviceId, "nwe-api");
+    assert.equal(waited.data.options.dispatchOnly, false);
+    assert.equal(waited.data.user, "10001");
+    assert.equal(waited.data.group, "10001");
+    assert.match(waited.data.command, /MIGRATE_STATUS:-\/data\/waypoint-migration\.status/);
+    assert.match(waited.data.command, /MIGRATE_LOG:-\/data\/waypoint-migration\.log/);
+    assert.match(waited.data.command, /tail -n 50/);
+    assert.match(waited.data.command, /done; exit 0'$/);
+    const pollBound = Number(waited.data.command.match(/"\$i" -lt (\d+)/)?.[1] ?? NaN);
+    assert.ok(Number.isInteger(pollBound) && pollBound >= 1 && pollBound < 15);
+  }
+  assert.ok(waits.every((wait) => wait.spec.spec.data.command === waits[0].spec.spec.data.command));
+  assert.equal(awaitMigration.kind, "Action");
+  assert.equal(awaitMigration.ref, "await-migration");
+  const awaited = awaitMigration.spec.spec;
+  assert.equal(awaited.type, "execute");
+  assert.equal(awaited.condition, "running");
+  assert.equal(awaited.data.serviceId, "nwe-api");
+  assert.equal(awaited.data.options.dispatchOnly, false);
+  assert.equal(awaited.data.user, "10001");
+  assert.equal(awaited.data.group, "10001");
+  assert.match(awaited.data.command, /MIGRATE_STATUS:-\/data\/waypoint-migration\.status/);
+  assert.match(awaited.data.command, /MIGRATE_LOG:-\/data\/waypoint-migration\.log/);
+  assert.match(awaited.data.command, /tail -n 50/);
+  const pollBound = Number(awaited.data.command.match(/"\$i" -lt (\d+)/)?.[1] ?? NaN);
+  assert.ok(Number.isInteger(pollBound) && pollBound >= 1 && pollBound < 15);
   assert.equal(startApi.kind, "Action");
   assert.equal(startApi.spec.kind, "Service");
   assert.equal(startApi.spec.spec.type, "restart");

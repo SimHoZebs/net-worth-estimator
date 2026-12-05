@@ -35,12 +35,12 @@ async function northflankGet(path, { token, apiUrl, fetchImpl, timeoutMs }) {
   }
 }
 
-function findMigrationStep(value, seen = new Set()) {
+function findStep(value, ref, seen = new Set()) {
   if (!value || typeof value !== "object" || seen.has(value)) return null;
   seen.add(value);
-  if (value.ref === "migrate" && value.kind === "Action") return value;
+  if (value.ref === ref && value.kind === "Action") return value;
   for (const child of Object.values(value)) {
-    const found = findMigrationStep(child, seen);
+    const found = findStep(child, ref, seen);
     if (found) return found;
   }
   return null;
@@ -109,14 +109,31 @@ export async function verifyNorthflankRelease({
       );
       const run = detail?.data;
       if (!run) throw new Error(`Northflank returned no run detail for ${selectedRun.id}`);
-      const migration = findMigrationStep(run.spec ?? run);
-      if (!migration) throw new Error(`Northflank run ${selectedRun.id} has no migrate step`);
+      const prepared = findStep(run.spec ?? run, "prepare-migration");
+      if (!prepared) throw new Error(`Northflank run ${selectedRun.id} has no prepare-migration step`);
+      if (prepared.response?.status !== "success") {
+        throw new Error(`Northflank prepare-migration step in run ${selectedRun.id} did not succeed`);
+      }
+      const dispatch = findStep(run.spec ?? run, "migrate");
+      if (!dispatch) throw new Error(`Northflank run ${selectedRun.id} has no migrate step`);
+      if (dispatch.response?.status !== "success") {
+        throw new Error(`Northflank migrate dispatch in run ${selectedRun.id} did not succeed`);
+      }
+      for (let attempt = 1; attempt <= 10; attempt++) {
+        const waited = findStep(run.spec ?? run, `wait-migration-${attempt}`);
+        if (!waited) throw new Error(`Northflank run ${selectedRun.id} has no wait-migration-${attempt} step`);
+        if (waited.response?.status !== "success") {
+          throw new Error(`Northflank wait-migration-${attempt} step in run ${selectedRun.id} did not succeed`);
+        }
+      }
+      const migration = findStep(run.spec ?? run, "await-migration");
+      if (!migration) throw new Error(`Northflank run ${selectedRun.id} has no await-migration step`);
       if (migration.response?.status !== "success") {
-        throw new Error(`Northflank migrate step in run ${selectedRun.id} did not succeed`);
+        throw new Error(`Northflank await-migration step in run ${selectedRun.id} did not succeed`);
       }
       const exitCodes = explicitExitCodes(migration);
       if (exitCodes.some((code) => typeof code !== "number" || !Number.isFinite(code) || code !== 0)) {
-        throw new Error(`Northflank migrate step in run ${selectedRun.id} did not exit 0`);
+        throw new Error(`Northflank await-migration step in run ${selectedRun.id} did not exit 0`);
       }
 
       // The release can conclude before the API finishes booting. Readiness is
@@ -130,7 +147,7 @@ export async function verifyNorthflankRelease({
             signal: AbortSignal.timeout(10000),
           });
           if (response.ok && await response.text() === "ok") {
-            const message = `Northflank run ${selectedRun.id} (${runName}) succeeded; migrate exit 0; public readiness exactly ok.`;
+            const message = `Northflank run ${selectedRun.id} (${runName}) succeeded; await-migration exit 0 (migrate.sh exited 0 and wrote ok); public readiness exactly ok.`;
             return { run: selectedRun, migration, message };
           }
         } catch {

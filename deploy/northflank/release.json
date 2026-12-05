@@ -113,6 +113,24 @@
         },
         {
           "kind": "Action",
+          "ref": "prepare-migration",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; alive() { case \"$1\" in \"\"|*[!0-9]*) return 1;; esac; s=$(cat \"/proc/$1/stat\" 2>/dev/null) || return 1; s=${s##*\\)}; s=${s# }; case \"$s\" in Z*|X*) return 1;; esac; return 0; }; if [ -f \"$STATUS\" ]; then read -r STATE PID REST < \"$STATUS\"; if [ \"$STATE\" = running ] && alive \"$PID\"; then echo \"migration already running as pid $PID\" >&2; exit 1; fi; fi; rm -f \"$STATUS\"; rm -f \"$STATUS\".tmp.*; if [ -e \"$STATUS\" ]; then echo \"migration status reset failed\" >&2; exit 1; fi; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
           "ref": "migrate",
           "spec": {
             "kind": "Service",
@@ -121,7 +139,205 @@
               "condition": "running",
               "data": {
                 "serviceId": "nwe-api",
-                "command": "/bin/sh -c 'test -f \"$NET_WORTH_ESTIMATOR_DB\" && exec /app/migrate.sh'",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; SCRIPT=\"${MIGRATE_SCRIPT:-/app/migrate.sh}\"; alive() { case \"$1\" in \"\"|*[!0-9]*) return 1;; esac; s=$(cat \"/proc/$1/stat\" 2>/dev/null) || return 1; s=${s##*\\)}; s=${s# }; case \"$s\" in Z*|X*) return 1;; esac; return 0; }; if [ -f \"$STATUS\" ]; then read -r STATE PID REST < \"$STATUS\"; if [ \"$STATE\" = running ] && alive \"$PID\"; then echo \"migration already running as pid $PID\" >&2; exit 1; fi; fi; if ! test -f \"$NET_WORTH_ESTIMATOR_DB\"; then EPOCH=$(date +%s); TMP=\"$STATUS.tmp.dispatch.$$\"; echo \"failed 1 $EPOCH\" > \"$TMP\"; mv -f \"$TMP\" \"$STATUS\"; echo \"missing database ${NET_WORTH_ESTIMATOR_DB:-(unset)}\" >&2; exit 1; fi; true > \"$LOG\" || { echo \"cannot write migration log $LOG\" >&2; exit 1; }; chmod 0600 \"$LOG\" || { echo \"cannot secure migration log $LOG\" >&2; exit 1; }; INNER='\\''echo \"running $$ $(date +%s)\" >\"$3.tmp.wrapper.$$\" || exit 1; mv -f \"$3.tmp.wrapper.$$\" \"$3\" || exit 1; \"$1\" >>\"$2\" 2>&1; CODE=$?; EPOCH=$(date +%s); TMP=\"$3.tmp.wrapper.$$\"; if [ \"$CODE\" -eq 0 ]; then echo \"ok $EPOCH\" >\"$TMP\" || exit 1; else echo \"failed $CODE $EPOCH\" >\"$TMP\" || exit 1; fi; mv -f \"$TMP\" \"$3\" || exit 1'\\''; trap \"\" HUP; if command -v setsid >/dev/null 2>&1; then setsid /bin/sh -c \"$INNER\" detached \"$SCRIPT\" \"$LOG\" \"$STATUS\" </dev/null >/dev/null 2>&1 & elif command -v nohup >/dev/null 2>&1; then nohup /bin/sh -c \"$INNER\" detached \"$SCRIPT\" \"$LOG\" \"$STATUS\" </dev/null >/dev/null 2>&1 & else /bin/sh -c \"$INNER\" detached \"$SCRIPT\" \"$LOG\" \"$STATUS\" </dev/null >/dev/null 2>&1 & fi; exit 0'",
+                "options": { "dispatchOnly": true },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-1",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-2",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-3",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-4",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-5",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-6",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-7",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-8",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-9",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "wait-migration-10",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; exit 0'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "await-migration",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'STATUS=\"${MIGRATE_STATUS:-/data/waypoint-migration.status}\"; LOG=\"${MIGRATE_LOG:-/data/waypoint-migration.log}\"; i=0; while [ \"$i\" -lt 12 ]; do if [ -f \"$STATUS\" ]; then read -r STATE CODE REST < \"$STATUS\"; if [ \"$STATE\" = ok ]; then exit 0; fi; if [ \"$STATE\" = failed ]; then echo \"migration failed with exit ${CODE:-unknown}\" >&2; if [ -f \"$LOG\" ]; then tail -n 50 \"$LOG\" >&2; fi; exit 1; fi; fi; sleep 1; i=$((i + 1)); done; echo \"migration did not finish within the wait budget\" >&2; if [ -f \"$STATUS\" ]; then cat \"$STATUS\" >&2; fi; exit 1'",
                 "options": { "dispatchOnly": false },
                 "user": "10001",
                 "group": "10001"
@@ -139,7 +355,7 @@
               "condition": "running",
               "data": {
                 "serviceId": "nwe-api",
-                "command": "/bin/sh -c 'rm -f /data/waypoint-maintenance'",
+                "command": "/bin/sh -c 'MARKER=\"${MAINTENANCE_MARKER:-/data/waypoint-maintenance}\"; rm -f \"$MARKER\"; [ ! -e \"$MARKER\" ] || { echo \"maintenance marker still present\" >&2; exit 1; }'",
                 "options": { "dispatchOnly": false },
                 "user": "10001",
                 "group": "10001"

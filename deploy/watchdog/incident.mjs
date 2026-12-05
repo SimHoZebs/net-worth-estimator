@@ -51,11 +51,18 @@ const readReadiness = async (url, options = {}) => {
   return (await response.text()).trim();
 };
 
+const stepHint = (ref) =>
+  ref === "migrate" ? " (dispatch did not hand off)"
+  : ref === "prepare-migration" ? " (a migration is still running or status could not be reset)"
+  : ref === "await-migration" ? " (failed or did not finish within the budget)"
+  : /^wait-migration-\d+$/.test(ref ?? "") ? " (migration failed)"
+  : "";
+
 const failedStep = (run) => {
   for (const step of run?.spec?.spec?.steps ?? []) {
     const response = step.response ?? {};
     if (response.status && response.status !== "success" && response.status !== "skipped") {
-      return { ref: step.ref, status: response.status, error: response.error ?? null };
+      return { ref: step.ref, status: response.status, error: response.error ?? null, hint: stepHint(step.ref) };
     }
   }
   return null;
@@ -147,7 +154,7 @@ export async function assess({
           );
           const step = failedStep(inspected);
           if (step) {
-            detail = ` step ${step.ref} reported ${step.status}`;
+            detail = ` step ${step.ref} reported ${step.status}${step.hint}`;
             if (step.error?.message) detail += `: ${step.error.message}`;
           }
         } catch (error) {

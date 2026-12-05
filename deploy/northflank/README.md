@@ -78,8 +78,12 @@ manual run. [`release.json`](release.json) owns the argument list.
 
 The dispatch name is `main-<12-char-sha>`, within Northflank's 39-character run-name limit. After dispatch, a separate GitHub job
 reads Northflank through the public REST API and requires that exact run to be
-concluded and successful, its `migrate` step to have succeeded with exit code
-zero, and public `/readyz` to return exactly `ok`. This is read-only. It requires
+concluded and successful, its `prepare-migration` reset to have succeeded, its
+`migrate` dispatch to have succeeded, its `wait-migration-1` through
+`wait-migration-10` steps to have succeeded, its
+`await-migration` step to have succeeded with exit code zero (await-migration
+exit 0, meaning migrate.sh exited 0 and wrote ok), and public `/readyz` to
+return exactly `ok`. This is read-only. It requires
 a repository secret named `NORTHFLANK_API_TOKEN` with
 **Project > Workflows > Runs > Read** permission; this is distinct from the
 expired local Komodo token and no token value belongs in Git. Without that
@@ -108,11 +112,25 @@ and the API container is already settled when the migration attaches to it.
 If the service is not running before a release, restart it before requesting
 the release so the marker execute action has a container to reach.
 
-The workflow runs that migration as an execute action, which Northflank caps
-at 15 seconds with no configurable timeout. A conversion near that wall fails
-the step even when the body would finish, so measure a new conversion before
-its window and recover an overrun with the CLI command below, which has no such
-wall, then request a green release.
+The workflow first resets the migration status with a synchronous
+`prepare-migration` step: it refuses while a previous migration is still running
+under a live non-zombie PID and otherwise removes the status file and verifies
+the removal, so the wait chain can never read a stale verdict from an earlier
+release. It then dispatches that migration as a detached execute action
+(`dispatchOnly: true`), so the 15-second execute cap no longer bounds a real
+conversion: the detached inner wrapper records `running` in
+`/data/waypoint-migration.status`, runs `/app/migrate.sh` with its output in
+`/data/waypoint-migration.log` (mode 0600, overwritten per run), and writes the
+final `ok` or `failed` verdict, all with checked writes. Then `wait-migration-1`
+through `wait-migration-10` each poll the status for about 12 seconds and exit
+zero as soon as they see `ok`, or when the window ends with `running` or a
+missing status; any of them exits nonzero at once on `failed`. The final
+`await-migration` verdict step polls the same way but only accepts `ok`. The
+chain holds the release for about 11 times 12 seconds, roughly a 2.2-minute
+budget, with no Northflank retry feature involved; a genuinely failed migration
+fails the release at the first step that sees `failed`. Measure a new conversion
+against that budget before its window and recover an overrun with the CLI path
+below, then request a green release.
 
 Northflank can still refuse that command with `No running container found`
 when the container was replaced moments earlier. The migration never mutates
@@ -139,14 +157,23 @@ window takes these steps. If verification failed because `/readyz` answered
 it and ensure a marker-aware image boots with the marker before any manual
 migration.
 
-1. Wait until `/readyz` answers `maintenance`. That answer shows the
-   maintenance container is serving. If the migration command is refused again
-   with `No running container found`, wait for that answer and run it again.
-   When nothing serves `/readyz`, the container is not up; restart the service
-   before requesting the release again instead of running the migration.
-2. Run the migration as the API user and require exit zero.
-3. Remove the marker and restart the API. Clearing the marker is the whole
-   switch; the service command stays `python /app/northflank-runtime.py`.
+1. Read the migration status and the log tail to see what the detached body
+   reported.
+2. When the status says `running` with a live non-zombie PID, wait and never
+   start a second `migrate.sh` against the same database. Wait until `/readyz`
+   answers `maintenance`: that answer shows the maintenance container is
+   serving. If the migration command is refused again with `No running
+   container found`, wait for that answer and run it again. When nothing serves
+   `/readyz`, the container is not up; restart the service before requesting
+   the release again instead of running the migration.
+3. Run the migration as the API user and require exit zero. This synchronous
+   path has no execute wall, so a conversion that outgrew the wait budget
+   finishes here; requesting the release again then takes the no-op path.
+4. Request the release again for the same reviewed target. Prepare-migration
+   resets the status, the migration verifies with nothing to do, and the
+   workflow clears maintenance and restarts the API. Do not remove the marker
+   by hand while a migration is running; the marker-removal CLI below stays a
+   recovery of last resort, not a shortcut around a live conversion.
 
 ```bash
 northflank exec service --project net-worth --service nwe-api --user 10001 --group 10001 \
@@ -163,8 +190,10 @@ that fails after the API was stopped still requires a full green release of the
 reviewed target before it is complete.
 
 If the API image cannot boot at all, so no container accepts `exec`, the manual
-service-command patch remains the last-resort path: patch the command to
+service-command patch remains the last-resort path, and only when no migration
+is running: patch the command to
 `rm -f /data/waypoint-maintenance`, restart, then restore
-`python /app/northflank-runtime.py` and restart again. The patch changes only
+`python /app/northflank-runtime.py` and restart again. Never clear the marker
+while a migration is still converting the database. The patch changes only
 the command and leaves credentials, ports, volumes, and identity settings
 untouched.

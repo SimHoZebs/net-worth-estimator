@@ -24,6 +24,15 @@ const failedDetail = {
   spec: { spec: { steps: [
     { ref: "identity-backup", response: { status: "success" } },
     { ref: "migrate", response: { status: "failure", error: { code: 404, message: "No running container found" } } },
+    { ref: "await-migration", response: {} },
+    { ref: "start-api", response: {} },
+  ] } },
+};
+
+const awaitFailedDetail = {
+  spec: { spec: { steps: [
+    { ref: "migrate", response: { status: "success" } },
+    { ref: "await-migration", response: { status: "failure", error: { message: "migration failed with exit 3" } } },
     { ref: "start-api", response: {} },
   ] } },
 };
@@ -59,9 +68,59 @@ test("a failed release reports the failing step and its error", async () => {
   });
   assert.equal(result.problems.length, 1);
   assert.equal(result.problems[0].area, "release");
-  assert.match(result.problems[0].detail, /migrate reported failure: No running container found/);
+  assert.match(result.problems[0].detail, /step migrate reported failure \(dispatch did not hand off\): No running container found/);
   assert.equal(needsAgent(result), true);
   assert.match(report(result), /DEPLOYMENT INCIDENT/);
+});
+
+test("a wait-step failure names the failed migration", async () => {
+  const waitFailed = {
+    spec: { spec: { steps: [
+      { ref: "prepare-migration", response: { status: "success" } },
+      { ref: "migrate", response: { status: "success" } },
+      { ref: "wait-migration-3", response: { status: "failure", error: { message: "migration failed with exit 3" } } },
+      { ref: "await-migration", response: {} },
+      { ref: "start-api", response: {} },
+    ] } },
+  };
+  const result = await assess({
+    run: fakeRun({ runs: [releaseRun({ status: "failure" })], detail: waitFailed }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.match(result.problems[0].detail, /step wait-migration-3 reported failure \(migration failed\): migration failed with exit 3/);
+  assert.equal(needsAgent(result), true);
+});
+
+test("an await-migration failure names the budget verdict", async () => {
+  const result = await assess({
+    run: fakeRun({ runs: [releaseRun({ status: "failure" })], detail: awaitFailedDetail }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.match(result.problems[0].detail, /step await-migration reported failure \(failed or did not finish within the budget\): migration failed with exit 3/);
+  assert.equal(needsAgent(result), true);
+});
+
+test("a prepare-migration failure names the stuck migration or reset problem", async () => {
+  const prepareFailed = {
+    spec: { spec: { steps: [
+      { ref: "prepare-migration", response: { status: "failure", error: { message: "migration already running as pid 42" } } },
+      { ref: "migrate", response: {} },
+      { ref: "await-migration", response: {} },
+      { ref: "start-api", response: {} },
+    ] } },
+  };
+  const result = await assess({
+    run: fakeRun({ runs: [releaseRun({ status: "failure" })], detail: prepareFailed }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.match(result.problems[0].detail, /step prepare-migration reported failure \(a migration is still running or status could not be reset\): migration already running as pid 42/);
+  assert.equal(needsAgent(result), true);
 });
 
 test("a release for an older commit is ignored, because a newer tip supersedes it", async () => {

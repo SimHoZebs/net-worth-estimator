@@ -212,8 +212,12 @@ read-only repository access; its webhook secret can only request workflow runs.
 The dispatch job does not hold a Northflank API credential. A separate
 read-only verification job then uses the repository secret
 `NORTHFLANK_API_TOKEN` (**Project > Workflows > Runs > Read**) to confirm the
-exact `main-<12-char-sha>` run, concluded success, a successful migrate step with
-exit code zero, and public readiness exactly `ok`. The token value never enters
+exact `main-<12-char-sha>` run, concluded success, a successful prepare-migration
+reset, a successful migrate dispatch, successful `wait-migration-1` through
+`wait-migration-10` steps,
+plus a successful await-migration verdict (await-migration exit 0, meaning
+migrate.sh exited 0 and wrote ok), and public readiness
+exactly `ok`. The token value never enters
 Git. This verification is implemented and contract-tested; live Northflank
 verification still requires that repository secret and an actual release run.
 
@@ -222,26 +226,67 @@ terminates the old pod before starting another pod with that volume. The
 maintenance process serves only `/tmp/waypoint-maintenance`, never `/data`.
 The API and scheduler are absent. Its `/readyz` body says `maintenance`, not
 `ok`. The workflow deploys the target image, requires that same `maintenance`
-body from inside the container, and runs `/app/migrate.sh` as
-UID/GID `10001`, with `dispatchOnly: false` so the node awaits that command.
+body from inside the container, dispatches `/app/migrate.sh` detached as
+UID/GID `10001`, and awaits the verdict through the `await-migration` step.
 Northflank caps an execute action at 15 seconds and has no timeout field for
-it, so the await ends at that wall, and a wall failure is a step failure, not a
-migration verdict. Budget a new conversion against it on the target compute
-plan. The no-op verify path on the live database takes 2 seconds, while the
-first schedule-recurrence conversion took 13 seconds at `nf-compute-10`; with
-the exec attach that step hit the wall. The body publishes only at its end and
-keeps its verified backup. Recover an overrun by running the same body through
-`northflank exec service`, which has no wall, requiring exit 0, and then
-requesting the release again; read its failure line before acting on the
-retained backup.
+it, and Northflank template nodes accept no retry settings, so the workflow
+holds the release with a fixed chain of short synchronous steps instead of
+retries. The workflow clears the way with a synchronous `prepare-migration` step
+first: it refuses to start while `/data/waypoint-migration.status`
+shows a migration still running under a live non-zombie PID (liveness reads the
+state field in `/proc/<pid>/stat`, so an unreaped zombie counts as dead),
+otherwise it removes that status file and any `*.tmp.*` leftovers next to it and
+verifies the removal. The workflow awaits this step, so any status the later wait
+steps see was written by this run and never by a previous release. The `migrate`
+step then dispatches the body instead of awaiting it (`dispatchOnly: true`): it
+refuses to start while the status shows a migration still running under a live
+non-zombie PID, otherwise it truncates and secures `/data/waypoint-migration.log`
+(mode 0600) and starts `/app/migrate.sh` fully detached with `setsid` (falling
+back to `nohup`), failing closed when the log or its mode
+cannot be established. A launch failure cannot be caught in the dispatch step
+itself, so it surfaces as a missing or failed status that the wait chain and
+await-migration reject. The detached inner wrapper is the only status writer: it
+writes `running <pid> <epoch>` first, runs the body into the log, then atomically
+replaces the status with `ok <epoch>` on exit 0 or `failed <exitcode> <epoch>`
+otherwise, failing its own exit when a write fails. Then `wait-migration-1`
+through `wait-migration-10` each poll that status for about 12 seconds, well
+under the wall: each exits zero as soon as it sees `ok` or when its window ends
+with `running` or a missing status, and exits nonzero at once on `failed`
+(printing the exit code and the log tail). The final `await-migration` verdict
+step polls the same way but only accepts `ok`; it exits nonzero on `failed`,
+on `running`, or on a missing status. The chain gives a slow conversion about 11
+times 12 seconds, roughly a 2.2-minute budget, while a genuinely failed migration
+fails the release at the first step that sees `failed`. Budget a new conversion
+against that budget on the target compute plan. The no-op verify path on the live
+database takes 2 seconds, while the first schedule-recurrence conversion took 13
+seconds at `nf-compute-10`. The body publishes only at its end and keeps its
+verified backup.
+
+Recover a stranded maintenance window with the one canonical manual path. First
+read `/data/waypoint-migration.status` and the tail of
+`/data/waypoint-migration.log` to see what the detached body reported. When the
+status says `running` with a live non-zombie PID, wait and never start a second
+migrate.sh against the same database. Otherwise run the same body synchronously,
+which has no wall, and require exit 0:
+
+```bash
+northflank exec service --project net-worth --service nwe-api --user 10001 --group 10001 \
+  --shell-cmd 'sh -c' --cmd 'test -f "$NET_WORTH_ESTIMATOR_DB" && exec /app/migrate.sh'
+```
+
+Then request the release again: prepare-migration resets the status, the
+migration takes the no-op path, and the workflow clears maintenance and restarts
+the API. Act on the retained backup only after reading the failure line.
 Only a zero exit removes `/data/waypoint-maintenance` and restarts the service;
 the supervisor then runs `/app/api-boot.sh` to validate the migrated schema
 before the server starts. The workflow waits for the API container to be
 running; the post-dispatch verification then requires public `/readyz` to answer
 exactly `ok` before treating the release as complete. If the service is not running before a release, restart it first
 so the marker action has a container to reach. If the API image cannot boot at
-all, the manual service-command patch remains the last-resort path: patch the
-command to clear the marker, then restore `python /app/northflank-runtime.py`.
+all, the manual service-command patch remains the last-resort path, and only
+when no migration is running: patch the command to clear the marker, then
+restore `python /app/northflank-runtime.py`. Never clear the marker while a
+migration is still converting the database.
 If the verification step failed because the container answered `ok`, that
 target is not in maintenance and may still serve writers. Stop it and ensure a
 marker-aware image boots with the marker before running any migration by hand.

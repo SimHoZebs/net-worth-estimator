@@ -33,7 +33,10 @@ advanced.
      and let the release run.
 3. Fix forward. Reproduce the failing step before and after the change.
 4. Re-run the release for the current `main` tip.
-5. Verify: the `migrate` step exits zero, readiness answers `ok`, and the
+5. Verify: the `prepare-migration` reset exits zero, every `wait-migration-N`
+   step exits zero, the `await-migration` step exits zero (await-migration exit
+   0, meaning migrate.sh exited 0 and wrote ok; the `migrate` dispatch only
+   hands the body off), readiness answers `ok`, and the
    frontend serves the landed commit. Record the run ID and the evidence.
 
 ## No rollback

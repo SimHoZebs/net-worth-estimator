@@ -18,9 +18,12 @@ const exactRun = {
   concluded: true,
   createdAt: "2026-11-29T12:00:01.000Z",
 };
-const migration = { kind: "Action", ref: "migrate", response: { status: "success", attempts: 1 } };
+const prepare = { kind: "Action", ref: "prepare-migration", response: { status: "success", attempts: 1 } };
+const dispatch = { kind: "Action", ref: "migrate", response: { status: "success", attempts: 1 } };
+const waits = Array.from({ length: 10 }, (_, index) => ({ kind: "Action", ref: `wait-migration-${index + 1}`, response: { status: "success", attempts: 1 } }));
+const migration = { kind: "Action", ref: "await-migration", response: { status: "success", attempts: 1 } };
 
-function successfulFetch({ runs = [exactRun], detail = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [migration] } } } }, readiness = "ok", calls = [] } = {}) {
+function successfulFetch({ runs = [exactRun], detail = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...waits, migration] } } } }, readiness = "ok", calls = [] } = {}) {
   return async (url, options = {}) => {
     calls.push({ url: String(url), options });
     const href = String(url);
@@ -43,7 +46,7 @@ test("verifies exact dispatched run, successful migrate, and public readiness ex
     now: () => 1000,
   });
   assert.equal(result.run.id, "run-exact");
-  assert.match(result.message, /migrate exit 0/);
+  assert.match(result.message, /await-migration exit 0 \(migrate\.sh exited 0 and wrote ok\)/);
   assert.ok(calls.some((call) => call.url.includes("/v1/projects/net-worth/workflows/waypoint-release/runs?per_page=100&page=1")));
   assert.ok(calls.some((call) => call.url.includes("/runs/run-exact")));
   assert.ok(calls.every((call) => call.options.method === "GET"));
@@ -71,7 +74,7 @@ test("does not accept another name, an older run, or a non-concluded exact run",
   }
 });
 
-test("rejects unsuccessful run and migrate status", async () => {
+test("rejects unsuccessful run, dispatch, and await-migration status", async () => {
   await assert.rejects(
     verifyNorthflankRelease({
       env: baseEnv,
@@ -81,20 +84,80 @@ test("rejects unsuccessful run and migrate status", async () => {
     }),
     /concluded with status failure/,
   );
-  const detail = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [{ kind: "Action", ref: "migrate", response: { status: "failure" } }] } } } };
+  const failedDispatch = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...waits, { ...migration, response: { status: "failure" } }] } } } };
   await assert.rejects(
     verifyNorthflankRelease({
       env: baseEnv,
-      fetchImpl: successfulFetch({ detail }),
+      fetchImpl: successfulFetch({ detail: failedDispatch }),
       sleep: async () => {},
       now: () => 1000,
     }),
-    /migrate step.*did not succeed/,
+    /await-migration step.*did not succeed/,
+  );
+  const missingAwait = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...waits] } } } };
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: missingAwait }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /has no await-migration step/,
+  );
+  const failedMigrate = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, { ...dispatch, response: { status: "failure" } }, ...waits, migration] } } } };
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: failedMigrate }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /migrate dispatch.*did not succeed/,
+  );
+  const failedPrepare = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [{ ...prepare, response: { status: "failure" } }, dispatch, ...waits, migration] } } } };
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: failedPrepare }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /prepare-migration step.*did not succeed/,
+  );
+  const missingPrepare = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [dispatch, ...waits, migration] } } } };
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: missingPrepare }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /has no prepare-migration step/,
+  );
+  const failedWait = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...waits.slice(0, 4), { ...waits[4], response: { status: "failure" } }, ...waits.slice(5), migration] } } } };
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: failedWait }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /wait-migration-5 step.*did not succeed/,
+  );
+  const missingWait = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...waits.filter((step) => step.ref !== "wait-migration-7"), migration] } } } };
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: baseEnv,
+      fetchImpl: successfulFetch({ detail: missingWait }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /has no wait-migration-7 step/,
   );
 });
 
-test("rejects an explicit nonzero migrate exit code", async () => {
-  const detail = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [{ kind: "Action", ref: "migrate", response: { status: "success", data: { exitCode: 1 } } }] } } } };
+test("rejects an explicit nonzero await-migration exit code", async () => {
+  const detail = { data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps: [prepare, dispatch, ...waits, { ...migration, response: { status: "success", data: { exitCode: 1 } } }] } } } };
   await assert.rejects(
     verifyNorthflankRelease({
       env: baseEnv,
@@ -102,7 +165,7 @@ test("rejects an explicit nonzero migrate exit code", async () => {
       sleep: async () => {},
       now: () => 1000,
     }),
-    /migrate step.*did not exit 0/,
+    /await-migration step.*did not exit 0/,
   );
 });
 

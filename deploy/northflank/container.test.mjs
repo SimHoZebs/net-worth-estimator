@@ -136,6 +136,42 @@ print(after['revision'])
   assert.equal(JSON.parse(await docker("inspect", name))[0].State.ExitCode, 0);
 });
 
+test("Northflank migration dispatches detached and awaits the verdict under the execute wall", () => {
+  const steps = release.spec.spec.steps;
+  const refs = steps.map((step) => step.ref);
+  assert.ok(refs.indexOf("verify-maintenance") < refs.indexOf("prepare-migration"));
+  assert.ok(refs.indexOf("prepare-migration") < refs.indexOf("migrate"));
+  assert.ok(refs.indexOf("migrate") < refs.indexOf("wait-migration-1"));
+  assert.ok(refs.indexOf("wait-migration-10") < refs.indexOf("await-migration"));
+  assert.ok(refs.indexOf("await-migration") < refs.indexOf("clear-maintenance"));
+  // Northflank template nodes allow no retry settings; the wait chain is
+  // plain sequential steps.
+  assert.ok(steps.every((step) => step.settings === undefined));
+  const waits = steps.filter((step) => /^wait-migration-\d+$/.test(step.ref));
+  assert.equal(waits.length, 10);
+  assert.ok(waits.every((wait) => wait.spec.spec.data.command === waits[0].spec.spec.data.command));
+  const prepare = steps.find((step) => step.ref === "prepare-migration");
+  assert.equal(prepare.spec.spec.data.options.dispatchOnly, false);
+  assert.equal(prepare.spec.spec.data.user, "10001");
+  assert.equal(prepare.spec.spec.data.group, "10001");
+  assert.match(prepare.spec.spec.data.command, /rm -f/);
+  const migrate = steps.find((step) => step.ref === "migrate");
+  assert.equal(migrate.spec.spec.data.options.dispatchOnly, true);
+  assert.equal(migrate.spec.spec.data.user, "10001");
+  assert.equal(migrate.spec.spec.data.group, "10001");
+  assert.doesNotMatch(migrate.spec.spec.data.command, /echo "running \$PID/);
+  for (const step of [...waits, steps.find((step) => step.ref === "await-migration")]) {
+    assert.equal(step.kind, "Action");
+    assert.equal(step.spec.spec.data.options.dispatchOnly, false);
+    assert.equal(step.spec.spec.data.user, "10001");
+    assert.equal(step.spec.spec.data.group, "10001");
+    const pollBound = Number(step.spec.spec.data.command.match(/"\$i" -lt (\d+)/)?.[1] ?? NaN);
+    assert.ok(Number.isInteger(pollBound) && pollBound >= 1 && pollBound < 15);
+  }
+  const awaited = steps.find((step) => step.ref === "await-migration");
+  assert.match(awaited.spec.spec.data.command, /did not finish/);
+});
+
 test("Northflank maintenance marker answers readiness without starting ML or API writers", { skip: !image, timeout: 120000 }, async (t) => {
   const name = `nwe-northflank-maintenance-${randomUUID()}`;
   const volume = `${name}-data`;
