@@ -522,6 +522,9 @@
           "housing",
           "later-period"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -1090,6 +1093,9 @@
           "housing",
           "later-period"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [
           "statement-balance-unavailable"
         ],
@@ -1657,6 +1663,9 @@
           "rent",
           "housing",
           "later-period"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -2232,6 +2241,9 @@
           "rent",
           "housing",
           "later-period"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -2842,6 +2854,9 @@
           "rent",
           "housing",
           "later-period"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -3461,6 +3476,9 @@
           "rent",
           "housing",
           "later-period"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -4150,6 +4168,9 @@
           "rent",
           "housing",
           "later-period"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -4875,6 +4896,9 @@
           "rent",
           "housing",
           "later-period"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": []
@@ -5885,6 +5909,9 @@
           "rent",
           "housing",
           "later-period"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": []

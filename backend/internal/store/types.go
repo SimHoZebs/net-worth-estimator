@@ -181,10 +181,11 @@ type SyncApplySummary struct {
 }
 
 // SyncProvision is one bridge account needing link resolution: an
-// existing link is touched, otherwise the account is auto-provisioned
-// with the neutral cash label. The owner configures the real type in
-// the UI; provisioning never infers it from bridge data. Manual
-// bindings are made through SaveAccountLink, never here.
+// existing link is touched, otherwise the account is auto-provisioned.
+// A newly provisioned account's kind is inferred from the bridge data
+// (see accountkind.InferAccountKind); an existing account's kind is
+// never changed, and user edits stay authoritative. Manual bindings
+// are made through SaveAccountLink, never here.
 type SyncProvision struct {
 	BridgeID string
 	Name     string
@@ -192,6 +193,12 @@ type SyncProvision struct {
 	// connection, empty when the bridge reported none.
 	Institution string
 	Currency    string
+	// TypeHint is the bridge's own account type hint when supplied
+	// (for SimpleFIN, account.extra.type); empty when unknown.
+	TypeHint string
+	// Balance is the first observed balance at provision time; nil
+	// when no balance is available or parseable.
+	Balance *float64
 }
 
 // ProjectionEvent is one engine-output transaction event stored outside the

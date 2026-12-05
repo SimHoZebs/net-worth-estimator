@@ -529,6 +529,7 @@ export function summaryFixture(
 		effectiveCashAccountIds: ["checking"],
 		effectiveCardAccountIds: ["card-a", "card-b"],
 		effectiveBillScheduleIds: ["rent", "housing", "later-period"],
+		effectiveIncomeScheduleIds: ["salary"],
 		plannedPurchases: [],
 		...overrides,
 	};

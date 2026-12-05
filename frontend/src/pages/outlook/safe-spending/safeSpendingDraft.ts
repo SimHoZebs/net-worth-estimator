@@ -86,7 +86,7 @@ export function sameSafeSpendingSettings(
 		left.savingsTarget === right.savingsTarget &&
 		sameAccountIds(left.cardAccountIds, right.cardAccountIds) &&
 		sameIdSelection(left.cashAccountIds, right.cashAccountIds) &&
-		sameIds(left.incomeScheduleIds, right.incomeScheduleIds) &&
+		sameAccountIds(left.incomeScheduleIds, right.incomeScheduleIds) &&
 		sameIdSelection(left.billScheduleIds, right.billScheduleIds)
 	);
 }

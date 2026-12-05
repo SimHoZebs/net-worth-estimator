@@ -33,6 +33,7 @@ const (
 	PackUnicode               = "unicode"
 	PackOverlong              = "overlong"
 	PackRecurring             = "recurring"
+	PackPatternReview         = "pattern-review"
 	PackTransfers             = "transfers"
 	PackBackdated             = "backdated"
 	PackCursors               = "cursors"

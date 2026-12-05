@@ -270,17 +270,24 @@ describe("unified persisted prefs", () => {
 		expect(useSafeSpendingSettings.getState().incomeScheduleIds).toEqual([]);
 	});
 
-	it("sanitizes income rule IDs without an automatic fallback", () => {
+	it("sanitizes income rule IDs with automatic null", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
 				incomeScheduleIds: ["salary", 123, "", "salary", "partner"],
 			}).incomeScheduleIds,
 		).toEqual(["salary", "partner"]);
-		for (const incomeScheduleIds of [null, undefined, [], "salary", [123]]) {
+		// null or missing is automatic; an explicit empty list means none.
+		for (const incomeScheduleIds of [null, undefined, "salary"]) {
 			expect(
 				sanitizeSafeSpendingSettings({ incomeScheduleIds }).incomeScheduleIds,
-			).toEqual([]);
+			).toEqual(null);
 		}
+		expect(
+			sanitizeSafeSpendingSettings({ incomeScheduleIds: [] }).incomeScheduleIds,
+		).toEqual([]);
+		expect(
+			sanitizeSafeSpendingSettings({ incomeScheduleIds: [123] }).incomeScheduleIds,
+		).toEqual([]);
 	});
 
 	it("sanitizes safe spending settings with clamping and drops unknown fields", () => {

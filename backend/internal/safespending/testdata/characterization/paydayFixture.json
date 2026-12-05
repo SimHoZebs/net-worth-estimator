@@ -449,6 +449,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -951,6 +954,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -1452,6 +1458,9 @@
         ],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -1972,6 +1981,9 @@
         ],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -2528,6 +2540,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -3070,6 +3085,9 @@
         ],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": []
@@ -3683,6 +3701,9 @@
         ],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": []
@@ -4332,6 +4353,9 @@
         ],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": []
@@ -5349,6 +5373,9 @@
         ],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": []

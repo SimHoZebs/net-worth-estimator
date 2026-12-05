@@ -28,17 +28,18 @@ const characterizationAnchorMonth = "2026-11"
 // uiSummarySnapshot is exactly the UI-read slice of SafeSpendingSummary pinned
 // by the characterization goldens. Bills carry every JSON field.
 type uiSummarySnapshot struct {
-	CashAsOf                 string                       `json:"cashAsOf"`
-	Cash                     types.SafeSpendingCash       `json:"cash"`
-	Paychecks                []types.SafeSpendingPaycheck `json:"paychecks"`
-	PeriodStart              string                       `json:"periodStart"`
-	NextPaycheck             *string                      `json:"nextPaycheck"`
-	ForecastCashRoom         *float64                     `json:"forecastCashRoom"`
-	EffectiveCashAccountIDs  []string                     `json:"effectiveCashAccountIds"`
-	EffectiveCardAccountIDs  []string                     `json:"effectiveCardAccountIds"`
-	EffectiveBillScheduleIDs []string                     `json:"effectiveBillScheduleIds"`
-	Reasons                  []string                     `json:"reasons"`
-	Bills                    []types.SafeSpendingBill     `json:"bills"`
+	CashAsOf                   string                       `json:"cashAsOf"`
+	Cash                       types.SafeSpendingCash       `json:"cash"`
+	Paychecks                  []types.SafeSpendingPaycheck `json:"paychecks"`
+	PeriodStart                string                       `json:"periodStart"`
+	NextPaycheck               *string                      `json:"nextPaycheck"`
+	ForecastCashRoom           *float64                     `json:"forecastCashRoom"`
+	EffectiveCashAccountIDs    []string                     `json:"effectiveCashAccountIds"`
+	EffectiveCardAccountIDs    []string                     `json:"effectiveCardAccountIds"`
+	EffectiveBillScheduleIDs   []string                     `json:"effectiveBillScheduleIds"`
+	EffectiveIncomeScheduleIDs []string                     `json:"effectiveIncomeScheduleIds"`
+	Reasons                    []string                     `json:"reasons"`
+	Bills                      []types.SafeSpendingBill     `json:"bills"`
 }
 
 func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
@@ -47,17 +48,18 @@ func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
 	bills := append([]types.SafeSpendingBill{}, s.Bills...)
 	paychecks := append([]types.SafeSpendingPaycheck{}, s.Paychecks...)
 	return uiSummarySnapshot{
-		CashAsOf:                 s.CashAsOf,
-		Cash:                     s.Cash,
-		Paychecks:                paychecks,
-		PeriodStart:              s.PeriodStart,
-		NextPaycheck:             s.NextPaycheck,
-		ForecastCashRoom:         s.ForecastCashRoom,
-		EffectiveCashAccountIDs:  s.EffectiveCashAccountIDs,
-		EffectiveCardAccountIDs:  s.EffectiveCardAccountIDs,
-		EffectiveBillScheduleIDs: s.EffectiveBillScheduleIDs,
-		Reasons:                  reasons,
-		Bills:                    bills,
+		CashAsOf:                   s.CashAsOf,
+		Cash:                       s.Cash,
+		Paychecks:                  paychecks,
+		PeriodStart:                s.PeriodStart,
+		NextPaycheck:               s.NextPaycheck,
+		ForecastCashRoom:           s.ForecastCashRoom,
+		EffectiveCashAccountIDs:    s.EffectiveCashAccountIDs,
+		EffectiveCardAccountIDs:    s.EffectiveCardAccountIDs,
+		EffectiveBillScheduleIDs:   s.EffectiveBillScheduleIDs,
+		EffectiveIncomeScheduleIDs: s.EffectiveIncomeScheduleIDs,
+		Reasons:                    reasons,
+		Bills:                      bills,
 	}
 }
 

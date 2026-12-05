@@ -48,6 +48,7 @@ old packs in place.
 | unicode | Multi-byte, emoji, combining marks, right-to-left names | Mid-rune truncation, normalization drift, broken feed/total encoding |
 | overlong | 280+ rune names, emoji-heavy names | Silent truncation, column errors, broken review/search |
 | recurring | Monthly template with skipped month, amount drift, early actual | Phantom or missing occurrences corrupt forecasts; drift snapped back to template |
+| pattern-review | Synthetic creatable recurring payment streams (paycheck, rent, utility, subscription) plus one non-creatable row | Creatable patterns missed or a forecast rule invented from a single payment; demo pack `scripts/dev demo --pack pattern-review` |
 | transfers | Legs days apart plus round-amount decoys | Wrong legs paired by amount; mismatched legs inflate inflow and outflow |
 | backdated | Transaction times months before posted times | Reordered history shifts balances, balance checks, and intervals |
 | cursors | Stale sync and mail-scan cursors with newer rows present | Reprocesses duplicate rows or resurrect dead ones |

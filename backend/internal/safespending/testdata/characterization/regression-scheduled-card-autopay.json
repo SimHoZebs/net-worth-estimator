@@ -27,6 +27,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -79,6 +80,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -131,6 +133,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -192,6 +195,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -253,6 +257,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -314,6 +319,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -375,6 +381,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -454,6 +461,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -542,6 +550,7 @@
         "effectiveBillScheduleIds": [
           "card-payment"
         ],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],

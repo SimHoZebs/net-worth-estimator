@@ -29,6 +29,16 @@ func effectiveBillScheduleIDs(model *types.FinancialModel, settings *types.SafeS
 	return ids
 }
 
+// effectiveIncomeScheduleIDs publishes the income schedule set the payday
+// ledger used, in model order.
+func effectiveIncomeScheduleIDs(model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool) []string {
+	ids := []string{}
+	for _, rule := range effectiveIncomes(model.Schedules, selected, settings.IncomeScheduleIDs) {
+		ids = append(ids, rule.ID)
+	}
+	return ids
+}
+
 // sortedSelected publishes the effective account set in a stable order.
 func sortedSelected(selected map[string]bool) []string {
 	ids := make([]string, 0, len(selected))

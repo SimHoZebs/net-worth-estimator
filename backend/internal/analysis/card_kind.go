@@ -3,9 +3,8 @@ package analysis
 import (
 	"context"
 	"sort"
-	"strings"
 
-	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/accountkind"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -19,70 +18,11 @@ type CardKind struct{}
 func (CardKind) Type() string    { return "card-kind" }
 func (CardKind) Version() string { return CardKindVersion }
 
-// cardIssuer follows the BNPL provider catalog pattern: a stable list of
-// recognized identities, not a branch in the detector. Keys are normalized
-// merchant keys, the same normalization bank descriptors use in payment
-// streams. An issuer name is a name signal only and never decides alone.
-type cardIssuer struct {
-	id  string
-	key string
-}
-
-var cardIssuers = []cardIssuer{
-	{id: "chase", key: "chase"},
-	{id: "citi", key: "citi"},
-	{id: "capital-one", key: "capital"},
-	{id: "american-express", key: "amex"},
-	{id: "american-express", key: "american"},
-	{id: "visa", key: "visa"},
-	{id: "mastercard", key: "mastercard"},
-	{id: "discover", key: "discover"},
-	{id: "wells-fargo", key: "wells"},
-	{id: "barclays", key: "barclays"},
-	{id: "synchrony", key: "synchrony"},
-	{id: "ally", key: "ally"},
-}
-
-var cardIssuerByKey = func() map[string]string {
-	byKey := make(map[string]string, len(cardIssuers))
-	for _, issuer := range cardIssuers {
-		if _, exists := byKey[issuer.key]; !exists {
-			byKey[issuer.key] = issuer.id
-		}
-	}
-	return byKey
-}()
-
-// cardExtraTypes are the bridge's own type hints that name a card. They are
-// source-supplied types, not labels we infer, and remain non-name signals.
-var cardExtraTypes = map[string]bool{
-	"card":        true,
-	"credit_card": true,
-	"creditcard":  true,
-	"charge_card": true,
-	"chargecard":  true,
-	"revolving":   true,
-}
-
-func normalizeCardExtraType(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	return strings.NewReplacer("-", "_", " ", "_").Replace(value)
-}
-
 // cardIssuerFor reports the catalog issuer named by the bridge account name or
 // institution. The account name is a name signal, so this result only
 // corroborates a non-name signal.
 func cardIssuerFor(account types.AnalysisAccount) (string, bool) {
-	for _, text := range []string{account.Name, account.Institution} {
-		key := domain.NormalizedMerchantKey(text)
-		if key == "" {
-			continue
-		}
-		if id, ok := cardIssuerByKey[key]; ok {
-			return id, true
-		}
-	}
-	return "", false
+	return accountkind.CardIssuerFor(account.Name, account.Institution)
 }
 
 const cardKindBasisLimit = 50
@@ -123,10 +63,10 @@ func (CardKind) Analyze(ctx context.Context, input types.AnalysisSnapshot) ([]ty
 			return nil, err
 		}
 		transactions := byAccount[account.AccountID]
-		if len(transactions) == 0 || normalizeCardExtraType(account.Kind) == "credit_card" {
+		if len(transactions) == 0 || accountkind.NormalizeCardExtraType(account.Kind) == "credit_card" {
 			continue
 		}
-		bridgeCard := cardExtraTypes[normalizeCardExtraType(account.ExtraType)]
+		bridgeCard := accountkind.CardExtraTypes[accountkind.NormalizeCardExtraType(account.ExtraType)]
 		debtLike := account.DebtLike
 		if !bridgeCard && !debtLike {
 			continue

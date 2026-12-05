@@ -251,8 +251,7 @@ func TestProvisionSyncAccounts(t *testing.T) {
 	}
 	found := false
 	for _, account := range loaded.Accounts {
-		// Provisioning assigns the neutral cash label; the owner
-		// configures the real type in the UI.
+		// Provisioning infers kind; an ambiguous name stays cash.
 		if account.ID == newID && account.Name == "New Card" && account.Kind == types.AccountKindCash {
 			found = true
 		}
@@ -366,5 +365,72 @@ func TestProvisionReportsStaleLinks(t *testing.T) {
 	})
 	if err != nil || resolved["bridge-checking"] != "checking" || len(stale) != 0 {
 		t.Fatalf("relink resolved = %v stale = %v err %v", resolved, stale, err)
+	}
+}
+
+func TestProvisionInfersKindOnlyForNewAccounts(t *testing.T) {
+	store := openTestStore(t)
+	if _, err := store.CreateAccount(types.Account{ID: "seed", Name: "Seed"}); err != nil {
+		t.Fatalf("seed account: %v", err)
+	}
+	resolved, provisioned, _, err := store.ProvisionSyncAccounts([]SyncProvision{
+		{BridgeID: "bridge-card", Name: "Amazon Prime Rewards Visa Signature (4001)", Institution: "Chase Bank", Currency: "USD"},
+		{BridgeID: "bridge-loan", Name: "SoFi Student Loan Refinance (3456)", Institution: "SoFi", Currency: "USD"},
+		{BridgeID: "bridge-ira", Name: "ROTH IRA (4982)", Institution: "Fidelity Investments", Currency: "USD"},
+		{BridgeID: "bridge-checking", Name: "CHASE COLLEGE (9506)", Institution: "Chase Bank", Currency: "USD"},
+	})
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+	if provisioned != 4 {
+		t.Fatalf("provisioned = %d, want 4", provisioned)
+	}
+	loaded, err := store.LoadModel()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	kinds := map[string]types.AccountKind{}
+	for _, account := range loaded.Accounts {
+		kinds[account.ID] = account.Kind
+	}
+	if got := kinds[resolved["bridge-card"]]; got != types.AccountKindCreditCard {
+		t.Fatalf("card kind = %q, want credit_card", got)
+	}
+	if got := kinds[resolved["bridge-loan"]]; got != types.AccountKindDebt {
+		t.Fatalf("loan kind = %q, want debt", got)
+	}
+	if got := kinds[resolved["bridge-ira"]]; got != types.AccountKindInvestment {
+		t.Fatalf("ira kind = %q, want investment", got)
+	}
+	if got := kinds[resolved["bridge-checking"]]; got != types.AccountKindCash {
+		t.Fatalf("checking kind = %q, want cash", got)
+	}
+
+	// An existing account's kind is never changed by re-provisioning, even
+	// when the bridge name later suggests another kind; user edits stay
+	// authoritative.
+	var checking types.Account
+	for _, account := range loaded.Accounts {
+		if account.ID == resolved["bridge-checking"] {
+			checking = account
+		}
+	}
+	checking.Kind = types.AccountKindDebt
+	if _, err := store.UpdateAccount(checking); err != nil {
+		t.Fatalf("set kind: %v", err)
+	}
+	if _, _, _, err := store.ProvisionSyncAccounts([]SyncProvision{
+		{BridgeID: "bridge-checking", Name: "CHASE COLLEGE (9506) Credit Card", Institution: "Chase Bank", Currency: "USD"},
+	}); err != nil {
+		t.Fatalf("re-provision: %v", err)
+	}
+	loaded, err = store.LoadModel()
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	for _, account := range loaded.Accounts {
+		if account.ID == resolved["bridge-checking"] && account.Kind != types.AccountKindDebt {
+			t.Fatalf("existing kind changed: %q", account.Kind)
+		}
 	}
 }

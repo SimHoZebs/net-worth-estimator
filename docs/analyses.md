@@ -315,6 +315,26 @@ remain the evidence, schedules remain the forecast.
 - Confirm and reject corrections apply to every independent claim kind.
   Plan duration stays BNPL-specific and never corrects a recurrence claim.
 
+### Bulk schedule creation
+
+The pattern review queue's **Review** tab adds one **Create N schedules** action
+for many patterns at once. Every review row whose pattern is creatable — active,
+non-dismissed, no active promoted schedule, and `pattern-to-new-schedule-preview`
+reporting `creatable` — gets a checkbox, and each row shows the schedule name,
+amount, cadence, and account its preview would create. Rows with a confident
+payment-purpose suggestion (income, rent, utility, auto-insurance) or established
+repetition start checked; the user can uncheck any row, and nothing is saved
+without that explicit review. The action calls the existing
+`POST /v1/analysis-findings/{id}/pattern-to-new-schedule` once per selected
+finding sequentially, reusing the same request builder and invalidation as the
+single-row dialog. Per-row success, failure, and already-scheduled results render
+inline; a 409 or failure on one row does not stop the rest. A partially failed
+batch can be retried without duplicating schedules because an already-created
+schedule is no longer creatable and the server rejects a second active schedule
+for the same pattern with 409. The same analysis-findings and workspace queries
+are invalidated once at the end of the batch, not per row. The single-row
+dialog behavior is unchanged.
+
 Setup installs `analysis_promotions` alongside the other Analysis tables;
 runtime rejects an incomplete schema. The deployment body provisions the
 record table for sources that predate it and verifies it on candidates. A

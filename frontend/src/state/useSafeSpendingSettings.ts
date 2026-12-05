@@ -67,8 +67,11 @@ const settingsFields: { [K in SettingKey]: SettingsField<K> } = {
 		read: stringIds,
 	},
 	incomeScheduleIds: {
-		default: [] as string[],
-		read: (value: unknown) => [...new Set(stringIds(value) ?? [])],
+		default: null as string[] | null,
+		read: (value: unknown) => {
+			const ids = stringIds(value);
+			return ids === null ? null : [...new Set(ids)];
+		},
 	},
 	billScheduleIds: {
 		default: null as string[] | null,

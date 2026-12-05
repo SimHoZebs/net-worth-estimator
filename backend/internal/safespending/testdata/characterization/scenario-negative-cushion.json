@@ -408,6 +408,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [
           "cash-baseline-missing"
         ],
@@ -822,6 +825,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -1234,6 +1240,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -1646,6 +1655,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -2074,6 +2086,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -2502,6 +2517,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -2930,6 +2948,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -3342,6 +3363,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -3770,6 +3794,9 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },

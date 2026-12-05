@@ -18,12 +18,14 @@ export type SafeSpendingAutomatic = {
 	cards: readonly string[];
 	cash: readonly string[];
 	bills: readonly string[];
+	income: readonly string[];
 };
 
 export const emptySafeSpendingAutomatic: SafeSpendingAutomatic = {
 	cards: [],
 	cash: [],
 	bills: [],
+	income: [],
 };
 
 type SafeSpendingSelectionInput = {
@@ -67,6 +69,12 @@ export function resolveSafeSpendingSelections({
 		incomeScheduleIds,
 		today: displayToday,
 	});
+	const incomeIds = incomeCandidates.map((source) => source.id);
+	const incomeScheduleIdsResolved = resolveStoredIds(
+		incomeScheduleIds,
+		incomeIds,
+		automatic.income,
+	);
 	const billCandidates = buildBillCandidates(schedules, spendingIds);
 	const billIds = billCandidates.map((bill) => bill.id);
 	const trackedBillIds = resolveStoredIds(
@@ -80,6 +88,7 @@ export function resolveSafeSpendingSelections({
 		spendableAccounts,
 		spendingIds,
 		incomeCandidates,
+		incomeScheduleIds: incomeScheduleIdsResolved,
 		billCandidates,
 		trackedBillIds,
 	};
@@ -105,11 +114,10 @@ type SafeSpendingUpdateSettings = SafeSpendingSelectionUpdate;
  * Toggle rules over one resolved selection set.
  *
  * Cards (`trackedIds`) keep their own null-means-all / empty-means-none
- * semantics: `null` tracks every card, `[]` tracks none. Cash accounts and
- * bills toggle against the server-owned automatic set: toggling back to it
- * collapses to null, while an explicit empty list means none. Income sources
- * keep an explicit list because an empty list opts out of all automatic
- * income and never collapses to `null`.
+ * semantics: `null` tracks every card, `[]` tracks none. Cash accounts,
+ * bills, and income sources toggle against the server-owned automatic set:
+ * toggling back to it collapses to null, while an explicit empty list
+ * means none.
  */
 export function safeSpendingSelectionToggles(
 	selections: SafeSpendingSelections,
@@ -117,7 +125,8 @@ export function safeSpendingSelectionToggles(
 	updateSettings: SafeSpendingUpdateSettings,
 	automatic: SafeSpendingAutomatic,
 ) {
-	const { trackedIds, spendableAccounts, billCandidates } = selections;
+	const { trackedIds, spendableAccounts, billCandidates, incomeCandidates } =
+		selections;
 
 	// Cards keep null-means-all / empty-means-none: not `toggleEffectiveId`.
 	const toggleAccount = (accountId: string) => {
@@ -146,15 +155,17 @@ export function safeSpendingSelectionToggles(
 				automatic.bills,
 			),
 		});
-	// An empty explicit list is meaningful for income: it opts out of all
-	// automatic income, so it must not collapse back to the automatic null.
-	// Income schedules have no null-means-all form, so this cannot use
-	// `toggleEffectiveId`.
+	// Income mirrors bills: null means the server-owned automatic set;
+	// toggling back to it collapses to null, while an explicit empty list
+	// means no income.
 	const toggleIncomeSource = (id: string) =>
 		updateSettings({
-			incomeScheduleIds: settings.incomeScheduleIds.includes(id)
-				? settings.incomeScheduleIds.filter((item) => item !== id)
-				: [...settings.incomeScheduleIds, id],
+			incomeScheduleIds: toggleEffectiveId(
+				settings.incomeScheduleIds,
+				incomeCandidates.map((source) => source.id),
+				id,
+				automatic.income,
+			),
 		});
 
 	return {

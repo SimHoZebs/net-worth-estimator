@@ -112,7 +112,7 @@ function FinancialPreferencesProbe() {
 	const settings = useSafeSpendingSettings();
 	return (
 		<p data-testid="financial-preferences">
-			{settings.savingsTarget}:{settings.incomeScheduleIds.join(",")}
+			{settings.savingsTarget}:{(settings.incomeScheduleIds ?? []).join(",")}
 		</p>
 	);
 }

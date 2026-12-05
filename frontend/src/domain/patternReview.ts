@@ -11,6 +11,7 @@ import {
 	frequencyLabel,
 	groupRecurringPatterns,
 	mostCommonTransactionName,
+	recurringActionTarget,
 	recurringPatternKey,
 	type RecurringPattern,
 } from "./recurringPatterns.ts";
@@ -171,3 +172,68 @@ export function reviewChips(row: PatternReviewRow): PatternReviewChip[] {
 	});
 	return chips;
 }
+
+/**
+ * Payment purposes that, when the suggestion is confident, pre-check a row
+ * for bulk schedule creation. Card payment and uncertain candidates stay
+ * unchecked; the user can always toggle.
+ */
+export const CONFIDENT_PAYMENT_PURPOSE_KINDS = new Set([
+	"income",
+	"rent",
+	"utility",
+	"auto-insurance",
+]);
+
+/** A confident payment-purpose suggestion on one finding. */
+export function isConfidentPaymentPurpose(finding: AnalysisFinding): boolean {
+	return (
+		CONFIDENT_PAYMENT_PURPOSE_KINDS.has(finding.kind) &&
+		(finding.strength === "strong" ||
+			finding.judgment?.decision === "supported")
+	);
+}
+
+/** Established repetition: a recurring claim survives on the row. */
+export function hasEstablishedRepetition(row: PatternReviewRow): boolean {
+	return row.repetition.length > 0;
+}
+
+/**
+ * One row starts checked for bulk creation when it carries a confident
+ * payment purpose or established repetition. Creatable is still checked
+ * separately against the server preview.
+ */
+export function isPreselectedForSchedule(row: PatternReviewRow): boolean {
+	return (
+		row.payments.some((pattern) => isConfidentPaymentPurpose(pattern.anchor)) ||
+		hasEstablishedRepetition(row)
+	);
+}
+
+function scheduleEligible(finding: AnalysisFinding): boolean {
+	return (
+		finding.status === "active" &&
+		!finding.dismissed &&
+		finding.review?.decision !== "rejected"
+	);
+}
+
+/**
+ * The single finding a row's schedule action targets, matching the single-row
+ * dialog ordering: an active repetition target first, else an active payment
+ * anchor. Returns undefined when no active, non-dismissed member can mutate.
+ */
+export function patternScheduleTarget(
+	row: PatternReviewRow,
+): AnalysisFinding | undefined {
+	for (const pattern of row.repetition) {
+		const target = recurringActionTarget(pattern);
+		if (target && scheduleEligible(target)) return target;
+	}
+	for (const pattern of row.payments) {
+		if (scheduleEligible(pattern.anchor)) return pattern.anchor;
+	}
+	return undefined;
+}
+

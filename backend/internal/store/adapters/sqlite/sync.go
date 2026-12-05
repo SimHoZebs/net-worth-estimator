@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/accountkind"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -323,7 +324,8 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 			resolved[item.BridgeID] = modelAccountID
 			continue
 		}
-		modelAccountID, created, err := EnsureLinkedAccount(tx, item.BridgeID, item.Name, item.Institution, item.Currency)
+		kind := accountkind.InferAccountKind(item.Name, item.Institution, item.TypeHint, item.Balance)
+		modelAccountID, created, err := EnsureLinkedAccount(tx, item.BridgeID, item.Name, item.Institution, item.Currency, kind)
 		if err != nil {
 			return nil, 0, nil, err
 		}

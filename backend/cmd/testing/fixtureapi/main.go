@@ -159,6 +159,34 @@ func validateBankAccountSeeds(entries []bankAccountSeed, known map[string]bool, 
 	return nil
 }
 
+// packBankTransactions applies a pack's first synthetic bank feed when the
+// caller did not supply explicit bank transactions. `scripts/dev demo` resets
+// with no transactions, so bankFeeds seeds become ApplySync source facts for
+// analysis. Synthetic pack data only; nothing from production.
+func packBankTransactions(pack integrationfixtures.Pack) []simplefin.Transaction {
+	feeds := pack.BankFeeds()
+	if len(feeds) == 0 {
+		return nil
+	}
+	feed := feeds[0]
+	out := make([]simplefin.Transaction, 0, len(feed))
+	for _, row := range feed {
+		transaction := simplefin.Transaction{
+			ID:           row.ID,
+			Posted:       row.Posted,
+			Amount:       row.Amount,
+			Description:  row.Description,
+			TransactedAt: row.TransactedAt,
+		}
+		if row.Pending {
+			pending := true
+			transaction.Pending = &pending
+		}
+		out = append(out, transaction)
+	}
+	return out
+}
+
 // fixtureBankSnapshot folds the legacy single-bridge rows and the
 // multi-bridge entries into one bridge snapshot: one account per bridge, one
 // bridge-to-model map, and the owned-account set covering every mapped model
@@ -322,6 +350,9 @@ func main() {
 		}
 		if err := integrationfixtures.Apply(database, pack); err != nil {
 			return fmt.Errorf("import fixture: %w", err)
+		}
+		if len(bankTransactions) == 0 {
+			bankTransactions = packBankTransactions(pack)
 		}
 		// Bulk seed is additive on top of the pack baseline. The
 		// reset body may override the INTEGRATION_BULK environment so one

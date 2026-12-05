@@ -23,7 +23,7 @@ function stableSettingsFields(settings: SafeSpendingSettings) {
 		settings.savingsTarget,
 		sortedOrNull(settings.cardAccountIds),
 		sortedOrNull(settings.cashAccountIds),
-		[...settings.incomeScheduleIds].sort(),
+		sortedOrNull(settings.incomeScheduleIds),
 		sortedOrNull(settings.billScheduleIds),
 	];
 }

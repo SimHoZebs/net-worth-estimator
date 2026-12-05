@@ -17,6 +17,9 @@ type SafeSpendingSummary struct {
 	EffectiveCashAccountIDs  []string               `json:"effectiveCashAccountIds" doc:"Cash account ids the server used; the single source for activity filtering"`
 	EffectiveCardAccountIDs  []string               `json:"effectiveCardAccountIds" doc:"Tracked card ids the server used; the single source for activity filtering"`
 	EffectiveBillScheduleIDs []string               `json:"effectiveBillScheduleIds" doc:"Bill schedule ids the server used"`
+	// EffectiveIncomeScheduleIDs publishes the income schedule set the
+	// payday ledger used, in model order.
+	EffectiveIncomeScheduleIDs []string `json:"effectiveIncomeScheduleIds" doc:"Income schedule ids the server used"`
 	// PlannedPurchases is every queued purchase in queue order with its
 	// placement on the paycheck ledger. Disabled purchases are excluded.
 	PlannedPurchases []PlannedPurchaseSummary `json:"plannedPurchases"`

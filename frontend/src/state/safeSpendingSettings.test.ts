@@ -40,7 +40,7 @@ describe("sanitizeSafeSpendingSettings", () => {
 			savingsTarget: 250,
 			cardAccountIds: null,
 			cashAccountIds: null,
-			incomeScheduleIds: [],
+			incomeScheduleIds: null,
 			billScheduleIds: null,
 		});
 	});

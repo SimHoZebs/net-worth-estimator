@@ -1,0 +1,151 @@
+{
+ "pack": "pattern-review",
+ "version": 2,
+ "concern": "Synthetic creatable recurring patterns for the pattern-review queue's bulk schedule creation; one non-creatable row.",
+ "breaksIfMishandled": "A detector that ignores source facts misses creatable patterns or invents forecast rules from a single payment.",
+ "seeds": [
+  {
+   "kind": "model",
+   "model": {
+    "accounts": [
+     {
+      "enabled": true,
+      "id": "checking",
+      "kind": "cash",
+      "name": "Checking",
+      "display": {
+       "name": "Checking",
+       "components": [
+        {
+         "accountId": "checking",
+         "role": "primary"
+        }
+       ],
+       "interestScheduleId": "",
+       "paymentScheduleId": ""
+      }
+     }
+    ],
+    "checkpoints": [],
+    "evaluations": {
+     "accountBalance": [],
+     "cycleFulfillment": [],
+     "financialIndependence": [],
+     "netWorthThreshold": [],
+     "transactionFulfillment": [],
+     "whatIf": []
+    },
+    "transactions": []
+   }
+  },
+  {
+   "kind": "bankFeeds",
+   "bankFeeds": [
+    [
+     {
+      "id": "PAYROLL-1",
+      "description": "PAYROLL ACME CORP",
+      "amount": "1000.00",
+      "posted": 1756728000
+     },
+     {
+      "id": "PAYROLL-2",
+      "description": "PAYROLL ACME CORP",
+      "amount": "1000.00",
+      "posted": 1759320000
+     },
+     {
+      "id": "PAYROLL-3",
+      "description": "PAYROLL ACME CORP",
+      "amount": "1000.00",
+      "posted": 1761998400
+     },
+     {
+      "id": "PAYROLL-4",
+      "description": "PAYROLL ACME CORP",
+      "amount": "1000.00",
+      "posted": 1764590400
+     },
+     {
+      "id": "RENT-1",
+      "description": "RENT PAYMENT APT 4B",
+      "amount": "-1200.00",
+      "posted": 1756728000
+     },
+     {
+      "id": "RENT-2",
+      "description": "RENT PAYMENT APT 4B",
+      "amount": "-1200.00",
+      "posted": 1759320000
+     },
+     {
+      "id": "RENT-3",
+      "description": "RENT PAYMENT APT 4B",
+      "amount": "-1200.00",
+      "posted": 1761998400
+     },
+     {
+      "id": "RENT-4",
+      "description": "RENT PAYMENT APT 4B",
+      "amount": "-1200.00",
+      "posted": 1764590400
+     },
+     {
+      "id": "UTIL-1",
+      "description": "CITY POWER ELECTRIC",
+      "amount": "-95.00",
+      "posted": 1756728000
+     },
+     {
+      "id": "UTIL-2",
+      "description": "CITY POWER ELECTRIC",
+      "amount": "-95.00",
+      "posted": 1759320000
+     },
+     {
+      "id": "UTIL-3",
+      "description": "CITY POWER ELECTRIC",
+      "amount": "-95.00",
+      "posted": 1761998400
+     },
+     {
+      "id": "UTIL-4",
+      "description": "CITY POWER ELECTRIC",
+      "amount": "-95.00",
+      "posted": 1764590400
+     },
+     {
+      "id": "SUB-1",
+      "description": "STREAMFLIX SUBSCRIPTION",
+      "amount": "-12.99",
+      "posted": 1756728000
+     },
+     {
+      "id": "SUB-2",
+      "description": "STREAMFLIX SUBSCRIPTION",
+      "amount": "-12.99",
+      "posted": 1759320000
+     },
+     {
+      "id": "SUB-3",
+      "description": "STREAMFLIX SUBSCRIPTION",
+      "amount": "-12.99",
+      "posted": 1761998400
+     },
+     {
+      "id": "SUB-4",
+      "description": "STREAMFLIX SUBSCRIPTION",
+      "amount": "-12.99",
+      "posted": 1764590400
+     },
+     {
+      "id": "ONEOFF-1",
+      "description": "PAYROLL GIG ONE-OFF",
+      "amount": "250.00",
+      "posted": 1765800000
+     }
+    ]
+   ]
+  }
+ ]
+}

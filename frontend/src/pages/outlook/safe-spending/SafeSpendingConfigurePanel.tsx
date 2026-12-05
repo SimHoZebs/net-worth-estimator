@@ -53,8 +53,8 @@ export function SafeSpendingConfigurePanel({
 			toggleBill,
 			toggleAccount,
 			toggleSpendingAccount,
+			incomeScheduleIds,
 		},
-		draft: { incomeScheduleIds },
 	} = draft;
 	return (
 		<form
@@ -150,41 +150,27 @@ export function SafeSpendingConfigurePanel({
 			</FieldSet>
 			<FieldSet>
 				<FieldLegend variant="label">Recurring income sources</FieldLegend>
-				<div className="flex flex-wrap gap-2">
-					{incomeCandidates.map((source) => (
-						<TogglePill
-							key={source.id}
-							name={source.name}
-							detail={
-								literalAmountOf(source.amount) === null
-									? "Calculated amount"
-									: exactMoney(literalAmountOf(source.amount)!)
-							}
-							checked={incomeScheduleIds.includes(source.id)}
-							disabled={disabled}
-							dirty={dirtyIncomeIds.has(source.id)}
-							onToggle={() => toggleIncomeSource(source.id)}
-						/>
-					))}
-					{incomeScheduleIds
-						.filter(
-							(id) => !incomeCandidates.some((source) => source.id === id),
-						)
-						.map((id) => (
+				{incomeCandidates.length ? (
+					<div className="flex flex-wrap gap-2">
+						{incomeCandidates.map((source) => (
 							<TogglePill
-								key={id}
-								name={`Unavailable source (${id})`}
-								detail="Remove selection"
-								checked
+								key={source.id}
+								name={source.name}
+								detail={
+									literalAmountOf(source.amount) === null
+										? "Calculated amount"
+										: exactMoney(literalAmountOf(source.amount)!)
+								}
+								checked={incomeScheduleIds.includes(source.id)}
 								disabled={disabled}
-								dirty={dirtyIncomeIds.has(id)}
-								onToggle={() => toggleIncomeSource(id)}
+								dirty={dirtyIncomeIds.has(source.id)}
+								onToggle={() => toggleIncomeSource(source.id)}
 							/>
 						))}
-				</div>
-				{!incomeScheduleIds.length && (
+					</div>
+				) : (
 					<p className="text-sm leading-relaxed text-muted-foreground">
-						Select a recurring income source.
+						No recurring income sources found for the selected cash accounts.
 					</p>
 				)}
 			</FieldSet>

@@ -1,4 +1,6 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import type { QueryClient } from "@tanstack/react-query";
 import {
 	addPatternToExistingSchedule,
 	confirmTransferPair,
@@ -13,9 +15,11 @@ import {
 	reviewAnalysisFinding,
 } from "@/api/generated/endpoints.ts";
 import type { AnalysisFeedbackInput } from "@/api/generated/model/analysisFeedbackInput.ts";
+import type { CreatePatternToNewScheduleResponse } from "@/api/generated/model/createPatternToNewScheduleResponse.ts";
+import type { PatternToNewSchedulePreview } from "@/api/generated/model/patternToNewSchedulePreview.ts";
 import { ApiNetworkError } from "@/api/http.ts";
 import { UserScopeError } from "@/api/scopedRequest.ts";
-import { getUserScope } from "@/auth/resourceScope.ts";
+import { getUserScope, type UserScope } from "@/auth/resourceScope.ts";
 import { reloadWorkspace } from "./workspaceResources.ts";
 import { financialQueryFilter, serverQueryClient } from "./serverQuery.ts";
 import { useUserScope } from "./useUserScope.ts";
@@ -121,6 +125,40 @@ export function usePatternToNewSchedulePreview(findingId: string | undefined) {
 	);
 }
 
+/**
+ * Shared request builder for pattern-to-new-schedule creation. The single-row
+ * dialog and bulk creation both run this exact scope-checked POST so neither
+ * duplicates request construction. Throws `UserScopeError` when the verified
+ * scope changed; HTTP and validation failures propagate to the caller.
+ */
+export async function createPatternToNewScheduleForFinding(
+	scope: UserScope,
+	id: string,
+): Promise<CreatePatternToNewScheduleResponse> {
+	if (scope !== getUserScope() || scope.status !== "ready")
+		throw new UserScopeError();
+	const result = (await createPatternToNewSchedule(id)).data;
+	if (scope !== getUserScope()) throw new UserScopeError();
+	return result;
+}
+
+/**
+ * Invalidate exactly what a successful pattern-to-new-schedule creation
+ * refreshes: the analysis-findings cache root and the workspace projection.
+ * Single creation calls this per success; bulk creation calls it once at the
+ * end of the batch.
+ */
+export async function invalidatePatternToNewScheduleQueries(
+	cache: QueryClient,
+	scope: UserScope,
+): Promise<void> {
+	if (scope !== getUserScope()) return;
+	await cache.invalidateQueries({
+		queryKey: analysisFindingsKey(scope),
+	});
+	await reloadWorkspace();
+}
+
 export function useCreatePatternToNewSchedule() {
 	const scope = useUserScope();
 	const cache = serverQueryClient();
@@ -128,23 +166,61 @@ export function useCreatePatternToNewSchedule() {
 		{
 			mutationKey: ["pattern-to-new-schedule", scope.key],
 			retry: false,
-			mutationFn: async ({ id }: { id: string }) => {
-				if (scope !== getUserScope() || scope.status !== "ready")
-					throw new UserScopeError();
-				const result = (await createPatternToNewSchedule(id)).data;
-				if (scope !== getUserScope()) throw new UserScopeError();
-				return result;
-			},
+			mutationFn: async ({ id }: { id: string }) =>
+				createPatternToNewScheduleForFinding(scope, id),
 			onSuccess: async () => {
-				if (scope !== getUserScope()) return;
-				await cache.invalidateQueries({
-					queryKey: analysisFindingsKey(scope),
-				});
-				await reloadWorkspace();
+				await invalidatePatternToNewScheduleQueries(cache, scope);
 			},
 		},
 		cache,
 	);
+}
+
+/**
+ * Batch variant of `usePatternToNewSchedulePreview`. Shares the exact query
+ * key, fetch, and scope checks of the single-finding hook so cached previews
+ * are reused and every row reads the server's `creatable` verdict rather than
+ * re-deriving cadence rules on the client. Fetching stays lazy per rendered
+ * finding id; ids that are empty are skipped.
+ */
+export function usePatternToNewSchedulePreviews(findingIds: string[]) {
+	const scope = useUserScope();
+	const idsKey = findingIds.filter(Boolean).join("\u0000");
+	const ids = useMemo(
+		() => (idsKey === "" ? [] : idsKey.split("\u0000")),
+		[idsKey],
+	);
+	const queryOptions = useMemo(
+		() => ({
+			queries: ids.map((findingId) => ({
+				queryKey: [
+					...analysisFindingsKey(scope),
+					"pattern-to-new-schedule-preview",
+					findingId,
+				],
+				enabled: scope.status === "ready",
+				queryFn: async ({ signal }: { signal?: AbortSignal }) => {
+					const result = (
+						await previewPatternToNewSchedule(findingId, { signal })
+					).data;
+					if (scope !== getUserScope()) throw new UserScopeError();
+					return result.preview;
+				},
+				staleTime: 5_000,
+			})),
+		}),
+		[ids, scope],
+	);
+	const results = useQueries(queryOptions, serverQueryClient());
+	const byFindingId = new Map<string, PatternToNewSchedulePreview>();
+	ids.forEach((findingId, index) => {
+		const preview = results[index]?.data;
+		if (preview) byFindingId.set(findingId, preview);
+	});
+	return {
+		byFindingId,
+		isPending: results.some((result) => result.isPending),
+	};
 }
 
 export function usePatternToExistingSchedulePreview(

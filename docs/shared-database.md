@@ -120,6 +120,14 @@ SimpleFIN credentials stay in each user's own rows.
 Other users never inherit those credentials. The global
 read-only switch still blocks editor writes.
 
+A first sync auto-provisions one model account per unknown bridge account.
+The new account's kind is inferred conservatively from the bridge account
+name, institution, the bridge's own type hint, and the first observed
+balance sign (`accountkind.InferAccountKind`; cash, investment, debt, or
+credit card — never property; ambiguity stays cash, today's default).
+Provisioning applies only to new accounts: an existing account's kind is
+never changed, and user edits stay authoritative.
+
 ## Verification
 
 ```bash

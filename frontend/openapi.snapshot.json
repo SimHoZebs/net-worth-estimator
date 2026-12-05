@@ -5624,6 +5624,13 @@
 						},
 						"type": ["array", "null"]
 					},
+					"effectiveIncomeScheduleIds": {
+						"description": "Income schedule ids the server used",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
 					"forecastCashRoom": {
 						"description": "Lowest projected cash balance; signed",
 						"format": "double",
@@ -5672,6 +5679,7 @@
 					"effectiveCashAccountIds",
 					"effectiveCardAccountIds",
 					"effectiveBillScheduleIds",
+					"effectiveIncomeScheduleIds",
 					"plannedPurchases"
 				],
 				"type": "object"

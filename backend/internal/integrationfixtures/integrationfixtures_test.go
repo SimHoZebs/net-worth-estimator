@@ -19,6 +19,7 @@ func TestPackEnvelopes(t *testing.T) {
 		PackPennyZero, PackCurrencies, PackDuplicates, PackLifecycle,
 		PackTimezones, PackUnicode, PackOverlong, PackRecurring,
 		PackTransfers, PackBackdated, PackCursors, PackMissingData,
+		PackPatternReview,
 		PackRevocation, PackInvites, PackExclusions, PackLedger,
 		PackNegativeNetWorth, PackSafeSpending, PackSafeSpendingShortfall, PackBaseline,
 	}

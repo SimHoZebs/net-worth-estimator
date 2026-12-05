@@ -27,6 +27,7 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 	st.s.EffectiveCashAccountIDs = sortedSelected(st.selected)
 	st.s.EffectiveCardAccountIDs = effectiveCardIDs(model, settings)
 	st.s.EffectiveBillScheduleIDs = effectiveBillScheduleIDs(model, st.settings, st.selected)
+	st.s.EffectiveIncomeScheduleIDs = effectiveIncomeScheduleIDs(model, st.settings, st.selected)
 	forecasts, _ := forecastLedgerPaydays(st, today, horizon)
 	if len(forecasts) > 0 {
 		// The ledger starts with the latest paycheck on or before the

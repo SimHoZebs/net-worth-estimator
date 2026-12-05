@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/accountkind"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -202,8 +203,8 @@ func (ClosingDay) Analyze(ctx context.Context, input types.AnalysisSnapshot) ([]
 		if len(transactions) == 0 {
 			continue
 		}
-		if normalizeCardExtraType(account.Kind) != "credit_card" &&
-			!cardExtraTypes[normalizeCardExtraType(account.ExtraType)] && !account.DebtLike {
+		if accountkind.NormalizeCardExtraType(account.Kind) != "credit_card" &&
+			!accountkind.CardExtraTypes[accountkind.NormalizeCardExtraType(account.ExtraType)] && !account.DebtLike {
 			continue
 		}
 		if finding, ok := analyzeClosingDayAccount(ctx, account, transactions); ok {

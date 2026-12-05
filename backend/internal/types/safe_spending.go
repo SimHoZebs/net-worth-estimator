@@ -13,6 +13,6 @@ type SafeSpendingSettings struct {
 	SavingsTarget     float64  `json:"savingsTarget" minimum:"0" default:"0" required:"false"`
 	CardAccountIDs    []string `json:"cardAccountIds" nullable:"true"`
 	CashAccountIDs    []string `json:"cashAccountIds" nullable:"true"`
-	IncomeScheduleIDs []string `json:"incomeScheduleIds"`
+	IncomeScheduleIDs []string `json:"incomeScheduleIds" nullable:"true"`
 	BillScheduleIDs   []string `json:"billScheduleIds" nullable:"true"`
 }

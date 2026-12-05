@@ -136,6 +136,7 @@ export function summaryFixture(
 		effectiveCashAccountIds: ${JSON.stringify(summary.effectiveCashAccountIds ?? [])},
 		effectiveCardAccountIds: ${JSON.stringify(summary.effectiveCardAccountIds ?? [])},
 		effectiveBillScheduleIds: ${JSON.stringify(summary.effectiveBillScheduleIds ?? [])},
+		effectiveIncomeScheduleIds: ${JSON.stringify(summary.effectiveIncomeScheduleIds ?? [])},
 		plannedPurchases: ${JSON.stringify(summary.plannedPurchases ?? [])},
 		...overrides,
 	};

@@ -461,8 +461,8 @@ export type SafeSpendingSettings = Omit<
 > & {
 	cardPayoffDay: number;
 	savingsTarget: number;
-	/** Explicit recurrence rule sources. Empty means no automatic income. */
-	incomeScheduleIds: string[];
+	/** Null means automatic income; an explicit list (empty means none) is authoritative. */
+	incomeScheduleIds: string[] | null;
 };
 
 // Typed adapters from the client view to the generated wire shapes. They are

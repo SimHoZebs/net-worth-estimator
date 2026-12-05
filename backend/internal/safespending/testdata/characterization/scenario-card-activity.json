@@ -25,6 +25,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -67,6 +68,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -108,6 +110,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -158,6 +161,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -208,6 +212,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -258,6 +263,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -308,6 +314,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -376,6 +383,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],
@@ -453,6 +461,7 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
         ],

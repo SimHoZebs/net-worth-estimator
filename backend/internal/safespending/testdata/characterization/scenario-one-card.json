@@ -650,6 +650,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [
           "cash-baseline-missing",
           "statement-balance-unavailable"
@@ -1317,6 +1320,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -1981,6 +1987,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -2654,6 +2663,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -3353,6 +3365,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -4052,6 +4067,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -4751,6 +4769,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -5442,6 +5463,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },
@@ -6168,6 +6192,9 @@
           "visa"
         ],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": []
       },

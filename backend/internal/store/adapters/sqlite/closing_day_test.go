@@ -86,7 +86,7 @@ func TestBankSyncProvisionedAccountStoresNull(t *testing.T) {
 		t.Fatal("scoped store is not *sqliteStore")
 	}
 	if err := withRowTx(st.db, func(tx *userTx) error {
-		_, _, e := EnsureLinkedAccount(tx, "bridge-1", "Bank", "Bank", "USD")
+		_, _, e := EnsureLinkedAccount(tx, "bridge-1", "Bank", "Bank", "USD", types.AccountKindCash)
 		return e
 	}); err != nil {
 		t.Fatalf("EnsureLinkedAccount: %v", err)

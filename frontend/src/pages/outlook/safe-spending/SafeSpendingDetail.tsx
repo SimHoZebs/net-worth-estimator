@@ -84,6 +84,7 @@ export function SafeSpendingDetail({
 						cards: summary.effectiveCardAccountIds ?? [],
 						cash: summary.effectiveCashAccountIds ?? [],
 						bills: summary.effectiveBillScheduleIds ?? [],
+						income: summary.effectiveIncomeScheduleIds ?? [],
 					}
 				: emptySafeSpendingAutomatic,
 		[summary],

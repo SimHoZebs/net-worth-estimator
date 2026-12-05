@@ -45,21 +45,33 @@ func claimState(model *types.FinancialModel, cut int64) claimStateResult {
 
 // incomeRules is the single selection of recurring inflows into selected cash.
 func incomeRules(st *cutState) []types.Schedule {
-	selected := map[string]bool{}
-	for _, id := range st.settings.IncomeScheduleIDs {
-		selected[id] = true
-	}
-	rules := []types.Schedule{}
-	for _, rule := range st.model.Schedules {
-		if !rule.Enabled || !selected[rule.ID] || rule.SourceAccountID != nil {
+	return effectiveIncomes(st.model.Schedules, st.selected, st.settings.IncomeScheduleIDs)
+}
+
+// effectiveIncomes keeps every eligible income schedule when the stored
+// selection is automatic (null); an explicit list is authoritative:
+// choosing no income means no income, and unknown ids select nothing
+// instead of falling back to the full set. Eligible means enabled, no
+// source account, and at least one destination that is a selected cash
+// account.
+func effectiveIncomes(rules []types.Schedule, selected map[string]bool, stored []string) []types.Schedule {
+	all, chosen := []types.Schedule{}, []types.Schedule{}
+	for _, rule := range rules {
+		if !rule.Enabled || rule.SourceAccountID != nil {
 			continue
 		}
-		if !slices.ContainsFunc(rule.Destinations, func(id string) bool { return st.selected[id] }) {
+		if !slices.ContainsFunc(rule.Destinations, func(id string) bool { return selected[id] }) {
 			continue
 		}
-		rules = append(rules, rule)
+		all = append(all, rule)
+		if slices.Contains(stored, rule.ID) {
+			chosen = append(chosen, rule)
+		}
 	}
-	return rules
+	if stored == nil {
+		return all
+	}
+	return chosen
 }
 
 type paydayForecast struct {

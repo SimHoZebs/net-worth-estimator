@@ -257,8 +257,14 @@ reason naming the card rather than being dropped as zero.
 enabled cash account and then the first cash account when no stored id
 survives, while an explicit empty list selects no cash account and the card
 explains it cannot compute without one. `incomeScheduleIds` names the
-paycheck schedules that fund the ledger and `billScheduleIds` names the bill
-schedules, where an explicit empty list likewise selects no bills. Stored
+paycheck schedules that fund the ledger: null resolves to automatic —
+every enabled schedule with no source account whose destinations include a
+selected cash account — while an explicit list (including an empty list,
+which selects no income) is authoritative. `billScheduleIds` names the bill
+schedules with the same null-means-automatic shape, where an explicit empty
+list likewise selects no bills. The served `effectiveIncomeScheduleIds`
+and `effectiveBillScheduleIds` report the schedule ids the server actually
+used. An unsaved settings document resolves to null income. Stored
 documents convert through the offline body in `deploy/migrate.sh` (see
 `deploy/MIGRATIONS.md`); no settings are created for a user without a saved
 document. Deleting a manual account removes it from the stored card and cash

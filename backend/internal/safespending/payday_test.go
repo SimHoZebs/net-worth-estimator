@@ -773,7 +773,9 @@ func TestUnrelatedUnresolvedMovementDoesNotHideStatementPayoff(t *testing.T) {
 
 func TestNoIncomeKeepsCashButNoLedger(t *testing.T) {
 	model, settings := paydayFixture(t)
-	settings.IncomeScheduleIDs = nil
+	// An explicit empty list opts out of all income; null would resolve
+	// to automatic income.
+	settings.IncomeScheduleIDs = []string{}
 	summary := BuildAtCut(model, settings, stamp(paydayCut))
 	if len(summary.Paychecks) != 0 {
 		t.Fatalf("missing payday invented paychecks %+v", summary.Paychecks)
@@ -1015,5 +1017,75 @@ func TestAnnualPaydayKeepsPastDueCurrentCycleBill(t *testing.T) {
 	}
 	if !slices.Equal(dates, []string{"2026-11-10", "2026-11-20"}) {
 		t.Fatalf("annual cycle window %v", dates)
+	}
+}
+
+func TestNullIncomeSelectsEveryEligibleSchedule(t *testing.T) {
+	model, settings := paydayFixture(t)
+	settings.IncomeScheduleIDs = nil
+	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	if len(summary.Paychecks) == 0 {
+		t.Fatalf("null income produced no paychecks %+v", summary.Reasons)
+	}
+	if len(summary.EffectiveIncomeScheduleIDs) != 1 || summary.EffectiveIncomeScheduleIDs[0] != "salary" {
+		t.Fatalf("effective income = %v, want [salary]", summary.EffectiveIncomeScheduleIDs)
+	}
+	if summary.Paychecks[0].Amount == nil || *summary.Paychecks[0].Amount != 400 {
+		t.Fatalf("paycheck amount = %v, want salary 400", summary.Paychecks[0].Amount)
+	}
+}
+
+func TestNullIncomeExcludesSourcedDisabledAndUnselectedDestinations(t *testing.T) {
+	model, settings := paydayFixture(t)
+	settings.IncomeScheduleIDs = nil
+	model.Schedules = append(model.Schedules,
+		// A bill-shaped schedule has a source account and is not income.
+		types.Schedule{ID: "bill2", SourceAccountID: ptr("checking"), Destinations: []string{"checking"}, Amount: fixed(10), Enabled: true, StartDate: "2026-11-20", Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}},
+		// A disabled schedule is not income.
+		types.Schedule{ID: "off", Destinations: []string{"checking"}, Amount: fixed(10), Enabled: false, StartDate: "2026-11-30", Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}},
+		// A schedule paying an account that is not selected cash is not income.
+		types.Schedule{ID: "elsewhere", Destinations: []string{"other"}, Amount: fixed(10), Enabled: true, StartDate: "2026-11-30", Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}},
+	)
+	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	if len(summary.EffectiveIncomeScheduleIDs) != 1 || summary.EffectiveIncomeScheduleIDs[0] != "salary" {
+		t.Fatalf("effective income = %v, want only salary", summary.EffectiveIncomeScheduleIDs)
+	}
+}
+
+func TestExplicitEmptyIncomeSelectsNone(t *testing.T) {
+	model, settings := paydayFixture(t)
+	settings.IncomeScheduleIDs = []string{}
+	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	if len(summary.Paychecks) != 0 {
+		t.Fatalf("explicit empty invented paychecks %+v", summary.Paychecks)
+	}
+	if len(summary.EffectiveIncomeScheduleIDs) != 0 {
+		t.Fatalf("effective income = %v, want none", summary.EffectiveIncomeScheduleIDs)
+	}
+	if !slices.Contains(summary.Reasons, ReasonPaydayUnavailable) {
+		t.Fatalf("missing reason %+v", summary.Reasons)
+	}
+}
+
+func TestExplicitIncomeListIsAuthoritative(t *testing.T) {
+	model, settings := paydayFixture(t)
+	// Unknown ids select nothing instead of falling back to automatic.
+	settings.IncomeScheduleIDs = []string{"nope"}
+	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	if len(summary.EffectiveIncomeScheduleIDs) != 0 || len(summary.Paychecks) != 0 {
+		t.Fatalf("unknown id selected %+v", summary.EffectiveIncomeScheduleIDs)
+	}
+	settings.IncomeScheduleIDs = []string{"salary"}
+	summary = BuildAtCut(model, settings, stamp(paydayCut))
+	if len(summary.EffectiveIncomeScheduleIDs) != 1 || summary.EffectiveIncomeScheduleIDs[0] != "salary" {
+		t.Fatalf("explicit list not honored %v", summary.EffectiveIncomeScheduleIDs)
+	}
+}
+
+func TestUnsavedSettingsResolveNullIncome(t *testing.T) {
+	model, _ := paydayFixture(t)
+	summary := BuildAtCut(model, nil, stamp(paydayCut))
+	if len(summary.EffectiveIncomeScheduleIDs) != 1 || summary.EffectiveIncomeScheduleIDs[0] != "salary" {
+		t.Fatalf("unsaved settings income = %v, want automatic salary", summary.EffectiveIncomeScheduleIDs)
 	}
 }

@@ -23,6 +23,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -53,6 +54,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -83,6 +85,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -113,6 +116,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -143,6 +147,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -173,6 +178,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -203,6 +209,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -233,6 +240,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"
@@ -263,6 +271,7 @@
         ],
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
+        "effectiveIncomeScheduleIds": [],
         "reasons": [
           "cash-baseline-missing",
           "payday-unavailable"

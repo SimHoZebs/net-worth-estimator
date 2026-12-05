@@ -76,6 +76,6 @@ export const defaultSafeSpendingSettings: SafeSpendingSettings = {
 	savingsTarget: 0,
 	cardAccountIds: null,
 	cashAccountIds: null,
-	incomeScheduleIds: [],
+	incomeScheduleIds: null,
 	billScheduleIds: null,
 };

@@ -63,7 +63,6 @@ function numericInputsAreComplete(inputs: SafeSpendingNumericInputs): boolean {
 function dirtyBreakdown(
 	baseline: SafeSpendingSettings,
 	baselineSelections: SafeSpendingSelections,
-	draft: SafeSpendingSettings,
 	draftSelections: SafeSpendingSelections,
 	numericInputs: SafeSpendingNumericInputs,
 ): DirtyBreakdown {
@@ -77,8 +76,8 @@ function dirtyBreakdown(
 		draftSelections.spendingIds,
 	);
 	const incomeIds = changedIds(
-		baseline.incomeScheduleIds,
-		draft.incomeScheduleIds,
+		baselineSelections.incomeScheduleIds,
+		draftSelections.incomeScheduleIds,
 	);
 	const billIds = changedIds(
 		baselineSelections.trackedBillIds,
@@ -88,7 +87,7 @@ function dirtyBreakdown(
 		Object.values(numeric).some(Boolean) ||
 		!sameIds(baselineSelections.trackedIds, draftSelections.trackedIds) ||
 		!sameIds(baselineSelections.spendingIds, draftSelections.spendingIds) ||
-		!sameIds(baseline.incomeScheduleIds, draft.incomeScheduleIds) ||
+		!sameIds(baselineSelections.incomeScheduleIds, draftSelections.incomeScheduleIds) ||
 		!sameIds(baselineSelections.trackedBillIds, draftSelections.trackedBillIds);
 	return { numeric, trackedIds, spendingIds, incomeIds, billIds, dirty };
 }
@@ -171,7 +170,6 @@ export function useSafeSpendingDraft({
 		const breakdown = dirtyBreakdown(
 			settings,
 			baselineSelections,
-			draftSettings,
 			draftSelections,
 			numericInputs,
 		);

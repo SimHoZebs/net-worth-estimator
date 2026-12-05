@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/ingest"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
@@ -82,6 +83,8 @@ func (a bridgeAdapter) Provisions(native any) []store.SyncProvision {
 			Name:        account.Name,
 			Institution: institutions[account.ConnID],
 			Currency:    account.Currency,
+			TypeHint:    accountTypeHint(account),
+			Balance:     accountBalanceSign(account),
 		})
 	}
 	return provisions
@@ -154,4 +157,16 @@ func (a bridgeAdapter) Translate(ctx context.Context, st ingest.TranslationStore
 		skipped[string(reason)] = count
 	}
 	return checkpoints, directives, skipped, nil
+}
+
+// accountBalanceSign reports the first observed balance at provision time;
+// nil when the bridge balance is absent or not parseable. Only the sign
+// matters for kind inference, never the amount.
+func accountBalanceSign(account Account) *float64 {
+	amount, err := domain.ParseNumericAmount(strings.TrimSpace(account.Balance))
+	if err != nil {
+		return nil
+	}
+	value := amount.Value
+	return &value
 }

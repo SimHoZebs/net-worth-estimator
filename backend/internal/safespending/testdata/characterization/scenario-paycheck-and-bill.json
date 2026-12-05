@@ -554,6 +554,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [
           "cash-baseline-missing"
         ],
@@ -1126,6 +1129,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -1696,6 +1702,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -2265,6 +2274,9 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -2864,6 +2876,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -3461,6 +3476,9 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -4084,6 +4102,9 @@
         "effectiveBillScheduleIds": [
           "rent"
         ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [],
         "bills": [
           {
@@ -4701,6 +4722,9 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
@@ -5431,6 +5455,9 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [
           "rent"
+        ],
+        "effectiveIncomeScheduleIds": [
+          "salary"
         ],
         "reasons": [],
         "bills": [
