@@ -2120,7 +2120,7 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
   assert.equal(awaitWriters.spec.spec.data.timeoutDuration, 600);
   for (const [step, command] of [
     [stopApi, "/bin/sh -c 'touch /data/waypoint-maintenance'"],
-    [clearMaintenance, "/bin/sh -c 'MARKER=\"${MAINTENANCE_MARKER:-/data/waypoint-maintenance}\"; rm -f \"$MARKER\"; [ ! -e \"$MARKER\" ] || { echo \"maintenance marker still present\" >&2; exit 1; }'"],
+    [clearMaintenance, "/bin/sh -c 'MARKER=/data/waypoint-maintenance; if [ -n \"$MAINTENANCE_MARKER\" ]; then MARKER=$MAINTENANCE_MARKER; fi; rm -f \"$MARKER\"; if [ -e \"$MARKER\" ]; then echo \"maintenance marker still present\" >&2; exit 1; fi'"],
   ]) {
     assert.equal(step.kind, "Action");
     assert.equal(step.spec.kind, "Service");
@@ -2221,7 +2221,9 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
   assert.equal(prepared.data.options.dispatchOnly, false);
   assert.equal(prepared.data.user, "10001");
   assert.equal(prepared.data.group, "10001");
-  assert.match(prepared.data.command, /MIGRATE_STATUS:-\/data\/waypoint-migration\.status/);
+  assert.match(prepared.data.command, /STATUS=\/data\/waypoint-migration\.status/);
+  assert.match(prepared.data.command, /if \[ -n "\$MIGRATE_STATUS" \]/);
+  assert.match(prepared.data.command, /sed -n "s\/\.\*\)/);
   assert.match(prepared.data.command, /\/proc\/\$1\/stat/);
   assert.match(prepared.data.command, /already running/);
   assert.match(prepared.data.command, /rm -f/);
@@ -2238,9 +2240,12 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
   assert.equal(migration.user, "10001");
   assert.equal(migration.group, "10001");
   assert.match(migration.command, /test -f.*NET_WORTH_ESTIMATOR_DB/);
-  assert.match(migration.command, /MIGRATE_STATUS:-\/data\/waypoint-migration\.status/);
-  assert.match(migration.command, /MIGRATE_LOG:-\/data\/waypoint-migration\.log/);
-  assert.match(migration.command, /MIGRATE_SCRIPT:-\/app\/migrate\.sh/);
+  assert.match(migration.command, /STATUS=\/data\/waypoint-migration\.status/);
+  assert.match(migration.command, /if \[ -n "\$MIGRATE_STATUS" \]/);
+  assert.match(migration.command, /LOG=\/data\/waypoint-migration\.log/);
+  assert.match(migration.command, /if \[ -n "\$MIGRATE_LOG" \]/);
+  assert.match(migration.command, /SCRIPT=\/app\/migrate\.sh/);
+  assert.match(migration.command, /if \[ -n "\$MIGRATE_SCRIPT" \]/);
   assert.match(migration.command, /\/proc\/\$1\/stat/);
   assert.match(migration.command, /setsid/);
   assert.match(migration.command, /chmod 0600/);
@@ -2267,8 +2272,10 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
     assert.equal(waited.data.options.dispatchOnly, false);
     assert.equal(waited.data.user, "10001");
     assert.equal(waited.data.group, "10001");
-    assert.match(waited.data.command, /MIGRATE_STATUS:-\/data\/waypoint-migration\.status/);
-    assert.match(waited.data.command, /MIGRATE_LOG:-\/data\/waypoint-migration\.log/);
+    assert.match(waited.data.command, /STATUS=\/data\/waypoint-migration\.status/);
+    assert.match(waited.data.command, /if \[ -n "\$MIGRATE_STATUS" \]/);
+    assert.match(waited.data.command, /LOG=\/data\/waypoint-migration\.log/);
+    assert.match(waited.data.command, /if \[ -n "\$MIGRATE_LOG" \]/);
     assert.match(waited.data.command, /tail -n 50/);
     assert.match(waited.data.command, /done; exit 0'$/);
     const pollBound = Number(waited.data.command.match(/"\$i" -lt (\d+)/)?.[1] ?? NaN);
@@ -2284,8 +2291,10 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
   assert.equal(awaited.data.options.dispatchOnly, false);
   assert.equal(awaited.data.user, "10001");
   assert.equal(awaited.data.group, "10001");
-  assert.match(awaited.data.command, /MIGRATE_STATUS:-\/data\/waypoint-migration\.status/);
-  assert.match(awaited.data.command, /MIGRATE_LOG:-\/data\/waypoint-migration\.log/);
+  assert.match(awaited.data.command, /STATUS=\/data\/waypoint-migration\.status/);
+  assert.match(awaited.data.command, /if \[ -n "\$MIGRATE_STATUS" \]/);
+  assert.match(awaited.data.command, /LOG=\/data\/waypoint-migration\.log/);
+  assert.match(awaited.data.command, /if \[ -n "\$MIGRATE_LOG" \]/);
   assert.match(awaited.data.command, /tail -n 50/);
   const pollBound = Number(awaited.data.command.match(/"\$i" -lt (\d+)/)?.[1] ?? NaN);
   assert.ok(Number.isInteger(pollBound) && pollBound >= 1 && pollBound < 15);
@@ -2295,6 +2304,44 @@ test("Northflank deploys pinned images and gates API startup on the shared scrip
   assert.equal(startApi.spec.spec.condition, "running");
   assert.equal(startApi.spec.spec.data.serviceId, "nwe-api");
   assert.equal(startApi.spec.spec.data.timeoutDuration, 600);
+});
+
+test("Northflank execute commands avoid template references", async () => {
+  const workflow = await readJSON("./northflank/release.json");
+  const collect = (node, out = []) => {
+    if (Array.isArray(node)) {
+      for (const item of node) collect(item, out);
+    } else if (node && typeof node === "object") {
+      out.push(node);
+      for (const value of Object.values(node)) collect(value, out);
+    }
+    return out;
+  };
+  const nodes = collect(workflow);
+  // Northflank parses any ${...} in an execute command as a template
+  // reference and marks the node invalid when it cannot resolve (e.g. shell
+  // expansions like ${CODE:-unknown}). Execute commands must therefore
+  // spell defaults and parsing with no ${ at all.
+  for (const node of nodes) {
+    if (node?.kind === "Action" && node?.spec?.spec?.type === "execute") {
+      assert.equal(
+        typeof node.spec.spec.data.command,
+        "string",
+        `${node.ref} execute node must carry a command`,
+      );
+      assert.doesNotMatch(
+        node.spec.spec.data.command,
+        /\$\{/,
+        `${node.ref} execute command must not contain \${: Northflank template-reference parsing rejects unresolvable shell expansions`,
+      );
+    }
+  }
+  // The only ${...} shapes allowed anywhere in the release are the declared
+  // workflow argument references.
+  const text = JSON.stringify(workflow);
+  for (const match of text.match(/\$\{[^}]*\}/g) ?? []) {
+    assert.match(match, /^\$\{args\.[A-Z_]+\}$/, `unexpected template reference ${match}`);
+  }
 });
 
 test("Northflank release waits for a green main Tests run and rejects unsafe calls", async () => {
