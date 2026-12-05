@@ -17,11 +17,30 @@ type analysisStatus struct {
 	State           string             `json:"state"`
 	CurrentRevision int64              `json:"currentRevision"`
 	Run             *types.AnalysisRun `json:"run,omitempty"`
+	Changes         *analysisChanges   `json:"changes,omitempty" doc:"Bank facts this Analysis reads anew: changes after its latest succeeded run, through the revision it is reading, will read next, or last read"`
 }
+
+// analysisChanges is the bounded change window one Analysis run picks up.
+type analysisChanges struct {
+	AfterRevision   int64            `json:"afterRevision"`
+	ThroughRevision int64            `json:"throughRevision"`
+	Total           int              `json:"total" doc:"Every change in the window; items holds at most the newest 100"`
+	Items           []analysisChange `json:"items" nullable:"false"`
+}
+
+type analysisChange struct {
+	TransactionID string `json:"transactionId"`
+	Revision      int64  `json:"revision"`
+	Kind          string `json:"kind" enum:"added,facts-changed,amount-corrected,pending-flipped,void-flipped,deleted"`
+}
+
+// analysisChangeLimit bounds each type's listed changes per status read.
+const analysisChangeLimit = 100
 
 type handlerStore interface {
 	LoadModel() (*types.FinancialModel, error)
 	ListAnalysisRuns() ([]types.AnalysisRun, int64, error)
+	ListAnalysisChanges(kind string, throughRevision int64, limit int) (store.AnalysisChangeWindow, error)
 	ListAnalysisFindings(types.AnalysisFindingFilter) ([]types.AnalysisFinding, error)
 	DismissAnalysisFinding(id string, dismissed bool, actor string) error
 	ReviewAnalysisFinding(id string, input types.AnalysisFeedbackInput) (types.AnalysisFeedback, error)
@@ -89,9 +108,33 @@ func (s *handler) listAnalyses(_ context.Context, _ *struct{}) (*struct {
 				status.State = "queued"
 			}
 		}
+		if through := changeRevision(status); through > 0 {
+			window, err := s.store.ListAnalysisChanges(status.Type, through, analysisChangeLimit)
+			if err != nil {
+				return nil, huma.Error500InternalServerError("Analysis status is temporarily unavailable")
+			}
+			status.Changes = &analysisChanges{AfterRevision: window.AfterRevision, ThroughRevision: window.ThroughRevision, Total: window.Total, Items: make([]analysisChange, 0, len(window.Facts))}
+			for _, fact := range window.Facts {
+				status.Changes.Items = append(status.Changes.Items, analysisChange{TransactionID: fact.TransactionID, Revision: fact.Revision, Kind: fact.Kind})
+			}
+		}
 		output.Body.Analyses = append(output.Body.Analyses, status)
 	}
 	return output, nil
+}
+
+// changeRevision names the input revision whose new changes describe what an
+// Analysis is doing: the revision a running run reads, the current revision a
+// queued type will read next, or the revision its finished run read.
+func changeRevision(status analysisStatus) int64 {
+	switch {
+	case status.State == "idle":
+		return 0
+	case status.State == "queued" || status.Run == nil:
+		return status.CurrentRevision
+	default:
+		return status.Run.InputRevision
+	}
 }
 
 type listAnalysisFindingsInput struct {

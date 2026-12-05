@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/judgment"
@@ -103,6 +104,8 @@ func (r *Runner) run(ctx context.Context, scoped store.AnalysisStore, user strin
 	if err != nil || !claimed {
 		return err
 	}
+	started := time.Now()
+	logRunStarted(ctx, scoped, user, run)
 	findings, analyzeErr := analyze(work, definition, input)
 	problem := ""
 	if errors.Is(analyzeErr, judgment.ErrUnavailable) && work.Err() == nil {
@@ -114,12 +117,81 @@ func (r *Runner) run(ctx context.Context, scoped store.AnalysisStore, user strin
 		findings = nil
 	}
 	// Incremental definitions publish per-stream from their stashed outcome.
+	var completeErr error
 	if committer, ok := definition.(interface {
 		CompleteIncremental(types.AnalysisRun, string) error
 	}); ok {
-		return committer.CompleteIncremental(run, problem)
+		completeErr = committer.CompleteIncremental(run, problem)
+	} else {
+		completeErr = scoped.CompleteAnalysis(run, findings, problem)
 	}
-	return scoped.CompleteAnalysis(run, findings, problem)
+	logRunFinished(ctx, scoped, user, run, findings, time.Since(started), completeErr)
+	return completeErr
+}
+
+// analysisLogIDLimit bounds the transaction IDs one run log line carries.
+// Logs name transactions by ID only; descriptions and amounts stay out.
+const analysisLogIDLimit = 20
+
+// logRunStarted records what a claimed run reads anew: the bank facts that
+// changed after the type's latest succeeded run, through its input revision.
+func logRunStarted(ctx context.Context, scoped store.AnalysisStore, user string, run types.AnalysisRun) {
+	attrs := []any{"component", "analysis", "user_id", user, "analysis_type", run.Type, "run_id", run.ID, "input_revision", run.InputRevision}
+	changes, err := scoped.ListAnalysisChanges(run.Type, run.InputRevision, analysisLogIDLimit)
+	if err != nil {
+		attrs = append(attrs, "changes_error", err.Error())
+	} else {
+		ids := make([]string, 0, len(changes.Facts))
+		for _, fact := range changes.Facts {
+			ids = append(ids, fact.TransactionID+":"+fact.Kind)
+		}
+		attrs = append(attrs, "after_revision", changes.AfterRevision, "change_count", changes.Total, "changed_transactions", ids)
+	}
+	slog.InfoContext(ctx, "analysis run started", attrs...)
+}
+
+// logRunFinished records the outcome the store saved, not the runner's
+// intent: completion can supersede a run whose inputs moved, rewrite its
+// problem, or skip a run a model clear removed. Flagged IDs are the run's
+// detections; they are published only when the saved state is succeeded.
+func logRunFinished(ctx context.Context, scoped store.AnalysisStore, user string, run types.AnalysisRun, findings []types.AnalysisDetection, elapsed time.Duration, completeErr error) {
+	flagged := []string{}
+	for _, finding := range findings {
+		if finding.TransactionID != "" && len(flagged) < analysisLogIDLimit {
+			flagged = append(flagged, finding.TransactionID+":"+finding.Kind)
+		}
+	}
+	attrs := []any{"component", "analysis", "user_id", user, "analysis_type", run.Type, "run_id", run.ID, "input_revision", run.InputRevision,
+		"duration_ms", elapsed.Milliseconds(), "finding_count", len(findings), "flagged_transactions", flagged}
+	if completeErr != nil {
+		slog.WarnContext(ctx, "analysis run not published", append(attrs, "error", completeErr.Error())...)
+		return
+	}
+	state, problem := savedRunOutcome(scoped, run)
+	attrs = append(attrs, "state", state)
+	if problem != "" {
+		attrs = append(attrs, "problem", problem)
+	}
+	if state != "succeeded" {
+		slog.WarnContext(ctx, "analysis run not published", attrs...)
+		return
+	}
+	slog.InfoContext(ctx, "analysis run finished", attrs...)
+}
+
+// savedRunOutcome reads the stored state of a completed run. A run that no
+// longer leads its type was removed or replaced before it could publish.
+func savedRunOutcome(scoped store.AnalysisStore, run types.AnalysisRun) (string, string) {
+	runs, _, err := scoped.ListAnalysisRuns()
+	if err != nil {
+		return "unknown", "status-unavailable"
+	}
+	for _, saved := range runs {
+		if saved.ID == run.ID {
+			return saved.State, saved.Problem
+		}
+	}
+	return "removed", "run-not-found"
 }
 
 func analyze(ctx context.Context, definition Definition, input types.AnalysisSnapshot) (findings []types.AnalysisDetection, err error) {

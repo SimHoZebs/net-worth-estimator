@@ -41,6 +41,7 @@ import {
 	useUndismissInboxShare,
 } from "../state/inbox.ts";
 import { notifyError, notifySuccess } from "../state/notifications.ts";
+import { InboxActivity } from "./InboxActivity.tsx";
 
 /** Stored literal figure from a shared amount, or null for recipes. */
 function previewAmount(transaction: Transaction): number | null {
@@ -55,11 +56,14 @@ type InboxAction =
 	| "mark-read"
 	| "mark-unread";
 
-const tabs: Array<{ id: InboxStatus; label: string }> = [
+type InboxView = InboxStatus | "activity";
+
+const tabs: Array<{ id: InboxView; label: string }> = [
 	{ id: "pending", label: "Pending" },
 	{ id: "accepted", label: "Accepted" },
 	{ id: "declined", label: "Declined" },
 	{ id: "canceled", label: "Canceled" },
+	{ id: "activity", label: "Activity" },
 ];
 
 const statusVariant: Record<
@@ -247,6 +251,9 @@ function InboxItemCard({
 }
 
 export function InboxPage() {
+	const [view, setView] = useState<InboxView>("pending");
+	// Activity is live status, not a share list. The share query keeps its
+	// last share tab so switching back is instant.
 	const [filter, setFilter] = useState<InboxStatus>("pending");
 	const [showDismissed, setShowDismissed] = useState(false);
 	const showDismissedId = useId();
@@ -360,31 +367,38 @@ export function InboxPage() {
 			<div>
 				<h2 className="m-0 text-xl">Inbox</h2>
 			</div>
-			{inboxQuery.isError ? (
-				<RetryAlert
-					icon
-					message="Inbox could not be loaded."
-					onRetry={() => void inboxQuery.refetch()}
-				/>
-			) : (
-				<Tabs
-					value={filter}
-					onValueChange={(next) => setFilter(next as InboxStatus)}
-					className="min-w-0"
+			<Tabs
+				value={view}
+				onValueChange={(next) => {
+					const selected = next as InboxView;
+					setView(selected);
+					if (selected !== "activity") setFilter(selected);
+				}}
+				className="min-w-0"
+			>
+				<TabsList
+					variant="line"
+					scrollable
+					aria-label="Inbox status"
+					className="mb-6 gap-6"
 				>
-					<TabsList
-						variant="line"
-						scrollable
-						aria-label="Inbox status"
-						className="mb-6 gap-6"
-					>
-						{tabs.map((tab) => (
-							<TabsTrigger key={tab.id} value={tab.id} className="flex-none">
-								{tab.label}
-							</TabsTrigger>
-						))}
-					</TabsList>
-					<TabsContent value={filter}>
+					{tabs.map((tab) => (
+						<TabsTrigger key={tab.id} value={tab.id} className="flex-none">
+							{tab.label}
+						</TabsTrigger>
+					))}
+				</TabsList>
+				<TabsContent value="activity">
+					<InboxActivity />
+				</TabsContent>
+				<TabsContent value={filter}>
+					{inboxQuery.isError ? (
+						<RetryAlert
+							icon
+							message="Inbox could not be loaded."
+							onRetry={() => void inboxQuery.refetch()}
+						/>
+					) : (
 						<div>
 							<Field orientation="horizontal" className="mb-4">
 								<Checkbox
@@ -436,9 +450,9 @@ export function InboxPage() {
 								</div>
 							)}
 						</div>
-					</TabsContent>
-				</Tabs>
-			)}
+					)}
+				</TabsContent>
+			</Tabs>
 		</section>
 	);
 }

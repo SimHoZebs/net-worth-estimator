@@ -769,6 +769,57 @@
 				"required": ["resolvers", "providers"],
 				"type": "object"
 			},
+			"AnalysisChange": {
+				"additionalProperties": false,
+				"properties": {
+					"kind": {
+						"enum": [
+							"added",
+							"facts-changed",
+							"amount-corrected",
+							"pending-flipped",
+							"void-flipped",
+							"deleted"
+						],
+						"type": "string"
+					},
+					"revision": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"required": ["transactionId", "revision", "kind"],
+				"type": "object"
+			},
+			"AnalysisChanges": {
+				"additionalProperties": false,
+				"properties": {
+					"afterRevision": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"items": {
+						"items": {
+							"$ref": "#/components/schemas/AnalysisChange"
+						},
+						"type": "array"
+					},
+					"throughRevision": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"total": {
+						"description": "Every change in the window; items holds at most the newest 100",
+						"format": "int64",
+						"type": "integer"
+					}
+				},
+				"required": ["afterRevision", "throughRevision", "total", "items"],
+				"type": "object"
+			},
 			"AnalysisDetection": {
 				"additionalProperties": false,
 				"properties": {
@@ -1244,6 +1295,10 @@
 			"AnalysisStatus": {
 				"additionalProperties": false,
 				"properties": {
+					"changes": {
+						"$ref": "#/components/schemas/AnalysisChanges",
+						"description": "Bank facts this Analysis reads anew: changes after its latest succeeded run, through the revision it is reading, will read next, or last read"
+					},
 					"currentRevision": {
 						"format": "int64",
 						"type": "integer"

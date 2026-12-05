@@ -79,6 +79,38 @@ func (s *sqliteStore) ListAnalysisDirtyFacts(sinceRevision int64) ([]store.Analy
 	return out, rows.Err()
 }
 
+// ListAnalysisChanges reads one Analysis type's change window in one
+// transaction so the bound and the facts agree.
+func (s *sqliteStore) ListAnalysisChanges(kind string, throughRevision int64, limit int) (store.AnalysisChangeWindow, error) {
+	window := store.AnalysisChangeWindow{ThroughRevision: throughRevision, Facts: []store.AnalysisDirtyFact{}}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return window, err
+	}
+	defer tx.Rollback()
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(input_revision), 0) FROM analysis_runs WHERE type = ? AND state = 'succeeded' AND input_revision < ? AND user_id = :user_id`, kind, throughRevision).Scan(&window.AfterRevision); err != nil {
+		return window, fmt.Errorf("analysis change bound: %w", err)
+	}
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM analysis_fact_dirty WHERE revision > ? AND revision <= ? AND user_id = :user_id`, window.AfterRevision, throughRevision).Scan(&window.Total); err != nil {
+		return window, fmt.Errorf("count analysis changes: %w", err)
+	}
+	// The limit is an integer literal because the scoped :user_id argument
+	// must bind to the last placeholder.
+	rows, err := tx.Query(fmt.Sprintf(`SELECT transaction_id, revision, kind FROM analysis_fact_dirty WHERE revision > ? AND revision <= ? AND user_id = :user_id ORDER BY revision DESC, transaction_id LIMIT %d`, max(limit, 0)), window.AfterRevision, throughRevision)
+	if err != nil {
+		return window, fmt.Errorf("list analysis changes: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var item store.AnalysisDirtyFact
+		if err := rows.Scan(&item.TransactionID, &item.Revision, &item.Kind); err != nil {
+			return window, err
+		}
+		window.Facts = append(window.Facts, item)
+	}
+	return window, rows.Err()
+}
+
 // ListAnalysisPaymentStreams returns every cached payment stream.
 func (s *sqliteStore) ListAnalysisPaymentStreams() ([]store.AnalysisPaymentStream, error) {
 	rows, err := s.db.Query(`SELECT stream_id, stats_json, member_ids_json, consumed_revision, identity_version FROM analysis_payment_streams WHERE user_id = :user_id ORDER BY stream_id`)

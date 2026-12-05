@@ -422,7 +422,25 @@ match that lists all candidates ranked best-first for review.
 
 ## API and interface
 
-- `GET /v1/analyses` reads execution status without starting work.
+- `GET /v1/analyses` reads execution status without starting work. Each
+  non-idle type also carries `changes`: the bank facts it reads anew. The
+  window starts after the type's latest succeeded run and runs through the
+  revision a running run reads, the current revision a queued type reads
+  next, or the revision a finished run read. It lists at most the newest 100
+  transaction IDs with each change kind and the full `total`. The dirty set
+  keeps only each fact's latest change, so a fact changed again moves to the
+  next window. Payments recomputes per stream from each stream's consumed
+  revision, so its window lists what changed since its last succeeded run
+  rather than exactly the streams it recomputes. The Inbox Activity tab shows
+  these changes with the matching active findings as each type's conclusion,
+  and reports a conclusion as unavailable when the findings read cannot cover
+  every listed transaction.
+- The runner logs `analysis run started` with the change window and up to 20
+  changed transaction IDs. After completion it reads the saved run and logs
+  `analysis run finished` with duration, state, problem, finding count, and up
+  to 20 flagged transaction IDs when the run published, or `analysis run not
+  published` when the store superseded, failed, or removed it. Log lines carry
+  IDs only, never descriptions or amounts.
 - `GET /v1/analysis-findings` reads paginated findings. `transactionIds` accepts up to
   200 comma-separated IDs for batch lookup. `limit` is at most 100. `cursor`
   selects the next page. Responses remain private and uncached.

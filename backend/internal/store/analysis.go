@@ -45,6 +45,11 @@ type AnalysisStore interface {
 	// Rows are durable tombstones (including deletes) ordered by revision.
 	// Consumers advance their per-stream consumed revision instead of deleting.
 	ListAnalysisDirtyFacts(sinceRevision int64) ([]AnalysisDirtyFact, error)
+	// ListAnalysisChanges reports the bank facts one Analysis type picks up
+	// when it reads throughRevision: facts whose latest change falls after
+	// that type's latest succeeded run below throughRevision, newest first,
+	// at most limit, with the full count.
+	ListAnalysisChanges(kind string, throughRevision int64, limit int) (AnalysisChangeWindow, error)
 	// ListAnalysisPaymentStreams returns every cached payment stream for the user.
 	ListAnalysisPaymentStreams() ([]AnalysisPaymentStream, error)
 	// GetAnalysisPaymentStream reads one cached payment stream by ID.
@@ -62,6 +67,18 @@ type AnalysisDirtyFact struct {
 	TransactionID string
 	Revision      int64
 	Kind          string
+}
+
+// AnalysisChangeWindow is the dirty set slice one Analysis run reads anew.
+// AfterRevision is the input revision of the type's latest succeeded run
+// below ThroughRevision, or zero when none survives. The dirty set keeps only
+// each fact's latest change, so a fact changed again after ThroughRevision
+// leaves this window and appears in the next one.
+type AnalysisChangeWindow struct {
+	AfterRevision   int64
+	ThroughRevision int64
+	Total           int
+	Facts           []AnalysisDirtyFact
 }
 
 // AnalysisPaymentStream is one durable payment-stream cache entry. StatsJSON

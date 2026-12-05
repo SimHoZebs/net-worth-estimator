@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
 	markUnread: vi.fn(),
 	notifyError: vi.fn(),
 	notifySuccess: vi.fn(),
+	activity: {} as Record<string, unknown>,
+	findings: {} as Record<string, unknown>,
+	refetchAnalyses: vi.fn(),
 }));
 
 vi.mock("../state/inbox.ts", () => ({
@@ -32,6 +35,24 @@ vi.mock("../state/inbox.ts", () => ({
 	useUndismissInboxShare: () => ({ mutateAsync: mocks.undismiss }),
 	useMarkInboxShareRead: () => ({ mutateAsync: mocks.markRead }),
 	useMarkInboxShareUnread: () => ({ mutateAsync: mocks.markUnread }),
+}));
+vi.mock("../state/analyses.ts", () => ({
+	useAnalysisFindings: () => mocks.findings,
+}));
+vi.mock("../state/workspaceResources.ts", () => ({
+	useTransactionCatalog: () => ({
+		data: {
+			items: [
+				{ id: "klarna-id", name: "Klarna pay in 4" },
+				{ id: "grocer-id", name: "Corner grocer" },
+			],
+		},
+	}),
+}));
+vi.mock("../state/activity.ts", () => ({
+	analysisIsActive: (status: { state: string }) =>
+		status.state === "queued" || status.state === "running",
+	useWorkspaceActivity: () => mocks.activity,
 }));
 vi.mock("../state/notifications.ts", () => ({
 	notifyError: mocks.notifyError,
@@ -55,6 +76,37 @@ function transaction(id: string, name: string): Transaction {
 	};
 }
 
+function run(type: string, state: string, revision: number, problem: string) {
+	return {
+		id: `${type}-run`,
+		type,
+		version: "v1",
+		inputRevision: revision,
+		state,
+		startedAt: 1_700_000_000,
+		completedAt: state === "running" ? 0 : 1_700_000_060,
+		problem,
+	};
+}
+
+function finding(
+	transactionId: string,
+	analysisType: string,
+	extra: Record<string, unknown> = {},
+) {
+	return {
+		transactionId,
+		analysisType,
+		kind: analysisType,
+		provider: "",
+		status: "active",
+		stale: false,
+		dismissed: false,
+		strength: "strong",
+		...extra,
+	};
+}
+
 function share(id: string, name: string): InboxShareItem {
 	return {
 		kind: "share",
@@ -71,6 +123,53 @@ function share(id: string, name: string): InboxShareItem {
 beforeEach(() => {
 	mocks.items = [share("one", "First share"), share("two", "Second share")];
 	mocks.loadError = false;
+	mocks.findings = {
+		data: {
+			nextCursor: "",
+			findings: [
+				finding("klarna-id", "bnpl", { provider: "klarna" }),
+				finding("grocer-id", "recurring"),
+			],
+		},
+		isPending: false,
+		isError: false,
+		refetch: vi.fn(),
+	};
+	mocks.activity = {
+		analyses: {
+			isError: false,
+			isPending: false,
+			refetch: mocks.refetchAnalyses,
+		},
+		statuses: [
+			{
+				type: "bnpl",
+				state: "running",
+				currentRevision: 7,
+				version: "v1",
+				run: run("bnpl", "running", 7, ""),
+			},
+			{
+				type: "transfer",
+				state: "failed",
+				currentRevision: 7,
+				version: "v1",
+				run: run("transfer", "failed", 6, "detector timed out"),
+			},
+			{ type: "recurring", state: "queued", currentRevision: 7, version: "v1" },
+			{
+				type: "card-kind",
+				state: "succeeded",
+				currentRevision: 7,
+				version: "v1",
+				run: run("card-kind", "succeeded", 7, ""),
+			},
+		],
+		activeAnalyses: 2,
+		projectionRunning: true,
+		rangesRunning: true,
+		running: true,
+	};
 	for (const mock of [
 		mocks.refetch,
 		mocks.accept,
@@ -147,5 +246,266 @@ describe("InboxPage lifecycle", () => {
 		);
 		await user.click(screen.getByRole("button", { name: "Retry" }));
 		expect(mocks.refetch).toHaveBeenCalledOnce();
+	});
+});
+
+describe("InboxPage activity", () => {
+	it("shows live Analysis work and what each covers", async () => {
+		const user = userEvent.setup();
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+
+		const analyses = screen.getByRole("list", { name: "Analysis status" });
+		const bnpl = within(analyses).getByRole("listitem", {
+			name: "Buy now, pay later Analysis, Running",
+		});
+		expect(bnpl.textContent).toContain("All saved evidence at revision 7");
+		const transfer = within(analyses).getByRole("listitem", {
+			name: "Transfers Analysis, Failed",
+		});
+		expect(transfer.textContent).toContain(
+			"detector timed out. Automatic retry pending. Account sync is unaffected.",
+		);
+		expect(
+			within(analyses).getByRole("listitem", {
+				name: "Recurring activity Analysis, Queued",
+			}).textContent,
+		).toContain("Waiting to read all saved evidence at revision 7");
+
+		expect(
+			screen.getByRole("heading", { name: "Evaluations" }).nextElementSibling
+				?.textContent,
+		).toContain("while a page that shows them is open");
+		expect(screen.queryByText("Show hidden items")).toBeNull();
+	});
+
+	it("keeps Activity reachable when the share list fails to load", async () => {
+		const user = userEvent.setup();
+		mocks.loadError = true;
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+
+		expect(screen.queryByText("Inbox could not be loaded.")).toBeNull();
+		expect(screen.getByRole("list", { name: "Analysis status" })).toBeTruthy();
+	});
+
+	it("gives an Analysis status failure its own retry", async () => {
+		const user = userEvent.setup();
+		mocks.activity = {
+			...mocks.activity,
+			analyses: {
+				isError: true,
+				isPending: false,
+				refetch: mocks.refetchAnalyses,
+			},
+		};
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(
+			screen.getByRole("button", { name: "Retry analysis status" }),
+		);
+		expect(mocks.refetchAnalyses).toHaveBeenCalledOnce();
+	});
+
+	it("lists the changes each Analysis reads and what it concluded", async () => {
+		const user = userEvent.setup();
+		const changes = {
+			afterRevision: 4,
+			throughRevision: 7,
+			total: 3,
+			items: [
+				{ transactionId: "klarna-id", revision: 7, kind: "added" },
+				{ transactionId: "grocer-id", revision: 6, kind: "amount-corrected" },
+			],
+		};
+		const statuses = mocks.activity.statuses as Array<Record<string, unknown>>;
+		mocks.activity = {
+			...mocks.activity,
+			statuses: [
+				{
+					type: "bnpl",
+					state: "succeeded",
+					currentRevision: 7,
+					version: "v1",
+					run: run("bnpl", "succeeded", 7, ""),
+					changes,
+				},
+				{
+					...statuses[1],
+					changes: { ...changes, total: 1, items: [changes.items[0]] },
+				},
+			],
+		};
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		const bnpl = screen.getByRole("listitem", {
+			name: "Buy now, pay later Analysis, Up to date",
+		});
+		expect(within(bnpl).queryByRole("list")).toBeNull();
+		await user.click(within(bnpl).getByText("3 changed transactions"));
+
+		const list = within(bnpl).getByRole("list", {
+			name: "Buy now, pay later changes",
+		});
+		expect(bnpl.textContent).toContain(
+			"Changes after revision 4 through revision 7 · newest 2 of 3",
+		);
+		const [klarna, grocer] = within(list).getAllByRole("listitem");
+		expect(klarna?.textContent).toContain("Klarna pay in 4 · New");
+		expect(klarna?.textContent).toContain("Likely BNPL · Klarna");
+		// Another type's finding is not this Analysis's conclusion.
+		expect(grocer?.textContent).toContain("Corner grocer · Amount corrected");
+		expect(grocer?.textContent).toContain("Nothing found");
+
+		const transfer = screen.getByRole("listitem", {
+			name: "Transfers Analysis, Failed",
+		});
+		await user.click(within(transfer).getByText("1 changed transaction"));
+		expect(transfer.textContent).toContain("Not concluded");
+	});
+
+	it("says when it cannot vouch that nothing was found", async () => {
+		const user = userEvent.setup();
+		const changes = {
+			afterRevision: 4,
+			throughRevision: 7,
+			total: 2,
+			items: [
+				{ transactionId: "klarna-id", revision: 7, kind: "added" },
+				{ transactionId: "grocer-id", revision: 6, kind: "added" },
+			],
+		};
+		mocks.activity = {
+			...mocks.activity,
+			statuses: [
+				{
+					type: "bnpl",
+					state: "succeeded",
+					currentRevision: 7,
+					version: "v1",
+					run: run("bnpl", "succeeded", 7, ""),
+					changes,
+				},
+			],
+		};
+		mocks.findings = {
+			...mocks.findings,
+			data: {
+				nextCursor: "more",
+				findings: [
+					finding("klarna-id", "bnpl", { provider: "klarna" }),
+					finding("klarna-id", "bnpl", {
+						kind: "bnpl",
+						provider: "affirm",
+						dismissed: true,
+					}),
+				],
+			},
+		};
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("2 changed transactions"));
+		const [klarna, grocer] = within(
+			screen.getByRole("list", { name: "Buy now, pay later changes" }),
+		).getAllByRole("listitem");
+		expect(klarna?.textContent).toContain(
+			"Likely BNPL · Klarna, Likely BNPL · Affirm (hidden)",
+		);
+		expect(grocer?.textContent).toContain("Conclusion unavailable");
+		expect(grocer?.textContent).not.toContain("Nothing found");
+	});
+
+	it("shows loading instead of nothing found while conclusions load", async () => {
+		const user = userEvent.setup();
+		mocks.activity = {
+			...mocks.activity,
+			statuses: [
+				{
+					type: "bnpl",
+					state: "succeeded",
+					currentRevision: 7,
+					version: "v1",
+					run: run("bnpl", "succeeded", 7, ""),
+					changes: {
+						afterRevision: 6,
+						throughRevision: 7,
+						total: 1,
+						items: [{ transactionId: "grocer-id", revision: 7, kind: "added" }],
+					},
+				},
+			],
+		};
+		mocks.findings = {
+			data: undefined,
+			isPending: true,
+			isError: false,
+			refetch: vi.fn(),
+		};
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("1 changed transaction"));
+		expect(screen.getByText("Loading…")).toBeTruthy();
+		expect(screen.queryByText("Nothing found")).toBeNull();
+	});
+
+	it("never shows retained findings after a failed conclusions read", async () => {
+		const user = userEvent.setup();
+		mocks.activity = {
+			...mocks.activity,
+			statuses: [
+				{
+					type: "bnpl",
+					state: "succeeded",
+					currentRevision: 7,
+					version: "v1",
+					run: run("bnpl", "succeeded", 7, ""),
+					changes: {
+						afterRevision: 6,
+						throughRevision: 7,
+						total: 1,
+						items: [{ transactionId: "klarna-id", revision: 7, kind: "added" }],
+					},
+				},
+			],
+		};
+		mocks.findings = { ...mocks.findings, isError: true };
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("1 changed transaction"));
+		expect(screen.getByText("Conclusion unavailable")).toBeTruthy();
+		expect(screen.queryByText(/Likely BNPL/)).toBeNull();
+	});
+
+	it("shows current findings of a failed retry instead of not concluded", async () => {
+		const user = userEvent.setup();
+		mocks.activity = {
+			...mocks.activity,
+			statuses: [
+				{
+					type: "bnpl",
+					state: "failed",
+					currentRevision: 7,
+					version: "v1",
+					run: run("bnpl", "failed", 7, ""),
+					changes: {
+						afterRevision: 6,
+						throughRevision: 7,
+						total: 2,
+						items: [
+							{ transactionId: "klarna-id", revision: 7, kind: "added" },
+							{ transactionId: "grocer-id", revision: 7, kind: "added" },
+						],
+					},
+				},
+			],
+		};
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("2 changed transactions"));
+		const [klarna, grocer] = within(
+			screen.getByRole("list", { name: "Buy now, pay later changes" }),
+		).getAllByRole("listitem");
+		expect(klarna?.textContent).toContain("Likely BNPL · Klarna");
+		expect(grocer?.textContent).toContain("Not concluded");
 	});
 });

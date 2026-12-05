@@ -102,17 +102,15 @@ for (const width of [320, 390]) {
 		// stock centered layout while going full width, so the centered row
 		// overflowed both edges and the first tab started left of the scrollport
 		// with no way to scroll back to it.
-		async function expectEndsReachable(
-			page: Page,
-			listName: string,
-			firstName: string,
-			lastName: string,
-			firstPanelName: string | null = null,
-		) {
+		// The ends are found by position so the check covers whatever tabs the
+		// list holds, never their names or order.
+		async function expectEndsReachable(page: Page, listName: string) {
 			const list = page.getByRole("tablist", { name: listName });
 			await expect(list).toBeVisible();
-			const first = list.getByRole("tab", { name: firstName });
-			const last = list.getByRole("tab", { name: lastName });
+			const tabs = list.getByRole("tab");
+			expect(await tabs.count()).toBeGreaterThan(1);
+			const first = tabs.first();
+			const last = tabs.last();
 			// Fresh list rect per check: panel content swaps can shift layout
 			// widths, and stale rects would assert against a dead scrollport.
 			async function expectContained(tab: Locator) {
@@ -145,33 +143,20 @@ for (const width of [320, 390]) {
 			expect(await list.evaluate((el) => (el as HTMLElement).scrollTop)).toBe(
 				0,
 			);
-			if (firstPanelName !== null) {
-				await expect(
-					page.getByRole("tabpanel", { name: firstPanelName }),
-				).toBeVisible();
-			}
+			// The reselected first tab shows its own panel.
+			const panel = await first.getAttribute("aria-controls");
+			expect(panel).toBeTruthy();
+			await expect(page.locator(`[id="${panel}"]`)).toBeVisible();
 		}
 
 		test("sources tabs keep every tab reachable", async ({ page }) => {
 			await page.goto("/sources");
-			await expectEndsReachable(
-				page,
-				"Configuration sections",
-				"Bank sync",
-				"Account",
-				"Bank sync",
-			);
+			await expectEndsReachable(page, "Configuration sections");
 		});
 
 		test("inbox tabs keep every tab reachable", async ({ page }) => {
 			await page.goto("/inbox");
-			await expectEndsReachable(
-				page,
-				"Inbox status",
-				"Pending",
-				"Canceled",
-				"Pending",
-			);
+			await expectEndsReachable(page, "Inbox status");
 		});
 	});
 }
