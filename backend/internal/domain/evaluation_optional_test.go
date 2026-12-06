@@ -10,40 +10,38 @@ type freeResult struct{ value int }
 
 func (f *freeResult) ToJSON() types.JsonValue { return map[string]any{"value": f.value} }
 
-type probeErr struct{ s string }
-
-func (e *probeErr) Error() string { return e.s }
-
 func TestNilPathIndeterminateForEveryEvaluator(t *testing.T) {
-	required := &Evaluator{
-		Type:        "req",
-		Name:        "req",
-		ParseConfig: func(c any) (any, error) { return map[string]any{}, nil },
-		EvaluatePath: func(ctx *EvaluationContext, cfg any) (PathResult, error) {
-			return nil, &probeErr{s: "must not be called without path"}
-		},
-		Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus { return types.StatusSatisfied },
-	}
-	set := &EvaluationRuntimeSet{runtimes: []*instanceRuntime{{
-		evaluationType: "req",
-		configuredRaw:  map[string]any{},
-		instanceID:     "1",
-		name:           "req",
-		definition:     required,
-	}}}
-	set.EvaluateDeterministic(&EvaluationContext{Path: nil})
-	runtime := set.runtimes[0]
-	if runtime.deterministic != nil {
-		t.Fatal("evaluator must not run without a path")
-	}
-	found := false
-	for _, d := range runtime.diagnostics {
-		if d.Code == "projection-unavailable" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("expected projection-unavailable diagnostic, got %+v", runtime.diagnostics)
+	for _, entry := range types.EvaluationTypeOrder {
+		t.Run(entry, func(t *testing.T) {
+			definition, ok := evaluationRegistryInstance.Get(entry)
+			if !ok {
+				t.Fatalf("missing shipped definition for %s", entry)
+			}
+			set := &EvaluationRuntimeSet{runtimes: []*instanceRuntime{{
+				evaluationType: entry,
+				configuredRaw:  map[string]any{},
+				instanceID:     "1",
+				name:           entry,
+				definition:     definition,
+			}}}
+			set.EvaluateDeterministic(&EvaluationContext{Path: nil})
+			runtime := set.runtimes[0]
+			if runtime.deterministic != nil {
+				t.Fatal("evaluator must not run without a path")
+			}
+			found := false
+			for _, d := range runtime.diagnostics {
+				if d.Code == "projection-unavailable" {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("expected projection-unavailable diagnostic, got %+v", runtime.diagnostics)
+			}
+			if got := runtime.envelope().Status; got != types.StatusIndeterminate {
+				t.Fatalf("skipped evaluation status = %q, want %q", got, types.StatusIndeterminate)
+			}
+		})
 	}
 }
 
@@ -80,6 +78,47 @@ func TestEveryEvaluatorRunsOnEveryPass(t *testing.T) {
 		if set.runtimes[0].deterministic == nil {
 			t.Fatalf("pass %d must run, got %+v", pass, set.runtimes[0].diagnostics)
 		}
+	}
+}
+
+func TestNormalEvaluationEnvelopeUsesDefinitionStatus(t *testing.T) {
+	model := &types.FinancialModel{Evaluations: types.EmptyEvaluationTables()}
+	path := &types.ProjectionPath{EffectiveModel: *model}
+	cases := []struct {
+		name   string
+		status types.EvaluationResultStatus
+	}{
+		{"satisfied", types.StatusSatisfied},
+		{"not-satisfied", types.StatusNotSatisfied},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want := tc.status
+			definition := &Evaluator{
+				Type:        "always",
+				Name:        "always",
+				ParseConfig: func(c any) (any, error) { return map[string]any{}, nil },
+				EvaluatePath: func(ctx *EvaluationContext, cfg any) (PathResult, error) {
+					return &freeResult{value: 7}, nil
+				},
+				Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus { return want },
+			}
+			set := &EvaluationRuntimeSet{runtimes: []*instanceRuntime{{
+				evaluationType: "always",
+				configuredRaw:  map[string]any{},
+				instanceID:     "1",
+				name:           "always",
+				definition:     definition,
+			}}}
+			set.EvaluateDeterministic(&EvaluationContext{Path: path})
+			runtime := set.runtimes[0]
+			if runtime.deterministic == nil {
+				t.Fatalf("evaluator must run with a path, got %+v", runtime.diagnostics)
+			}
+			if got := runtime.envelope().Status; got != want {
+				t.Fatalf("normal evaluation status = %q, want %q", got, want)
+			}
+		})
 	}
 }
 

@@ -309,6 +309,9 @@ type instanceRuntime struct {
 	probabilistic    types.JsonValue
 	accumulator      Accumulator
 	stochasticFailed bool
+	// projectionUnavailable records that deterministic evaluation was
+	// skipped because no timeline exists.
+	projectionUnavailable bool
 }
 
 func (r *instanceRuntime) hasErrors() bool {
@@ -329,6 +332,7 @@ func (r *instanceRuntime) evaluateDeterministic(ctx *EvaluationContext) {
 		return
 	}
 	if ctx.GetTimeline() == nil {
+		r.projectionUnavailable = true
 		r.diagnostics = append(r.diagnostics, types.EvaluationDiagnostic{
 			Code:     "projection-unavailable",
 			Severity: "info",
@@ -336,6 +340,7 @@ func (r *instanceRuntime) evaluateDeterministic(ctx *EvaluationContext) {
 		})
 		return
 	}
+	r.projectionUnavailable = false
 	if r.definition.DiagnoseConfig != nil {
 		r.diagnostics = append(r.diagnostics, r.definition.DiagnoseConfig(ctx, r.configuredRaw)...)
 	}
@@ -393,11 +398,15 @@ func (r *instanceRuntime) finalize() {
 	r.probabilistic = result
 }
 
+// envelope stays indeterminate for an evaluation skipped for a missing
+// timeline instead of asking the definition to judge absent results.
+// Error diagnostics still give warning, and evaluations that ran go
+// through the definition's Status.
 func (r *instanceRuntime) envelope() types.EvaluationResultEnvelope {
 	status := types.StatusIndeterminate
 	if r.hasErrors() {
 		status = types.StatusWarning
-	} else if r.definition != nil {
+	} else if r.definition != nil && !r.projectionUnavailable {
 		status = r.definition.Status(r.deterministic, r.probabilistic)
 	}
 	envelope := types.EvaluationResultEnvelope{
