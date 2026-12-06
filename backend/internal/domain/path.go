@@ -10,19 +10,13 @@ import (
 
 func roundCurrency(value float64) float64 { return math.Round(value) }
 
-func createRow(date string, isHistorical bool, balances map[string]float64, accounts []types.Account, accountImpacts map[string][]types.AccountDelta, externalInflowAmount, externalOutflowAmount, internalTransferAmount float64) types.ProjectionRow {
+func createRow(date string, isHistorical bool, balances map[string]float64, accounts []types.Account, externalInflowAmount, externalOutflowAmount, internalTransferAmount float64) types.ProjectionRow {
 	accountSnapshots := make([]types.AccountSnapshot, 0, len(accounts))
 	for _, account := range accounts {
-		snapshot := types.AccountSnapshot{
+		accountSnapshots = append(accountSnapshots, types.AccountSnapshot{
 			AccountID: account.ID,
-			Date:      date,
 			Balance:   balances[account.ID],
-			Impacts:   []types.AccountDelta{},
-		}
-		if impacts, ok := accountImpacts[account.ID]; ok && impacts != nil {
-			snapshot.Impacts = impacts
-		}
-		accountSnapshots = append(accountSnapshots, snapshot)
+		})
 	}
 	return types.ProjectionRow{
 		Date:                   date,
@@ -41,11 +35,7 @@ func roundRow(row types.ProjectionRow) types.ProjectionRow {
 	row.ExternalOutflowAmount = roundCurrency(row.ExternalOutflowAmount)
 	row.InternalTransferAmount = roundCurrency(row.InternalTransferAmount)
 	for index := range row.AccountSnapshots {
-		snapshot := &row.AccountSnapshots[index]
-		snapshot.Balance = roundCurrency(snapshot.Balance)
-		for impactIndex := range snapshot.Impacts {
-			snapshot.Impacts[impactIndex].Delta = roundCurrency(snapshot.Impacts[impactIndex].Delta)
-		}
+		row.AccountSnapshots[index].Balance = roundCurrency(row.AccountSnapshots[index].Balance)
 	}
 	return row
 }
@@ -116,24 +106,17 @@ func publicTransactionEvents(path *types.ProjectionPath) []types.TransactionEven
 }
 
 type classifiedAttempts struct {
-	accountImpacts         map[string][]types.AccountDelta
 	externalInflowAmount   float64
 	externalOutflowAmount  float64
 	internalTransferAmount float64
 }
 
 func classifyAttempts(attempts []*types.TransactionEvent, transactionsByID map[string]*types.Transaction, links []TransferLinkPair) classifiedAttempts {
-	result := classifiedAttempts{accountImpacts: map[string][]types.AccountDelta{}}
+	var result classifiedAttempts
 	for _, attempt := range attempts {
 		transaction, ok := transactionsByID[attempt.Origin.TransactionID]
 		if !ok {
 			continue
-		}
-		for _, delta := range attempt.AccountDeltas {
-			result.accountImpacts[delta.AccountID] = append(result.accountImpacts[delta.AccountID], types.AccountDelta{
-				TransactionID: transaction.ID,
-				Delta:         delta.Delta,
-			})
 		}
 		switch {
 		case IsExternalInflow(transaction):
@@ -154,9 +137,8 @@ func classifyAttempts(attempts []*types.TransactionEvent, transactionsByID map[s
 // netLinkedAttempts keeps confirmed pairs count-once in row totals: linked
 // actuals that classify as an external outflow plus an external inflow with
 // equal absolute realized amounts move from inflow/outflow into transfer.
-// Per-account impacts stay untouched (they remain the balance truth); only
-// the classification totals shift. Pairs that do not both appear that date
-// as external and opposite stay split, so money is never dropped.
+// Pairs that do not both appear that date as external and opposite stay
+// split, so money is never dropped.
 func netLinkedAttempts(result *classifiedAttempts, attempts []*types.TransactionEvent, transactionsByID map[string]*types.Transaction, links []TransferLinkPair) {
 	plan := PlanTransferNetting(transactionsByID, links)
 	if len(plan) == 0 {
@@ -241,8 +223,7 @@ func buildProjectionPath(prepared *types.PreparedProjection, run *types.Simulati
 	historicalRows := make([]types.ProjectionRow, 0, len(prepared.HistoricalSnapshots))
 	for _, snapshot := range prepared.HistoricalSnapshots {
 		historicalRows = append(historicalRows, createRow(
-			snapshot.Date, true, snapshot.Balances, effectiveModel.Accounts,
-			map[string][]types.AccountDelta{}, 0, 0, 0,
+			snapshot.Date, true, snapshot.Balances, effectiveModel.Accounts, 0, 0, 0,
 		))
 	}
 	projectedRows := make([]types.ProjectionRow, 0, len(run.Snapshots))
@@ -253,7 +234,7 @@ func buildProjectionPath(prepared *types.PreparedProjection, run *types.Simulati
 		}
 		projectedRows = append(projectedRows, createRow(
 			snapshot.Date, false, snapshot.Balances, effectiveModel.Accounts,
-			classified.accountImpacts, classified.externalInflowAmount,
+			classified.externalInflowAmount,
 			classified.externalOutflowAmount, classified.internalTransferAmount,
 		))
 	}
@@ -312,8 +293,7 @@ func HistoricalProjectionRows(model *types.FinancialModel, settings *types.Proje
 	rows := make([]types.ProjectionRow, 0, len(position.snapshots))
 	for _, snapshot := range position.snapshots {
 		rows = append(rows, createRow(
-			snapshot.Date, true, snapshot.Balances, position.model.Accounts,
-			map[string][]types.AccountDelta{}, 0, 0, 0,
+			snapshot.Date, true, snapshot.Balances, position.model.Accounts, 0, 0, 0,
 		))
 	}
 	return rows, position.state.Balances, nil

@@ -63,7 +63,6 @@ export function independenceEnvelope(
 ): EvaluationResultEnvelope {
 	return {
 		instanceId: "financial-independence",
-		name: "Financial independence",
 		status: "not-satisfied",
 		deterministic,
 		probabilistic: null,

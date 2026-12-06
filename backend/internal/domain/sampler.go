@@ -143,13 +143,3 @@ func ComputePercentiles(values []float64) types.PercentileBands {
 	sort.Float64s(sorted)
 	return ComputePercentilesFromSorted(sorted)
 }
-
-func percentilesToJSON(bands types.PercentileBands) map[string]any {
-	return map[string]any{
-		"p10": bands.P10,
-		"p25": bands.P25,
-		"p50": bands.P50,
-		"p75": bands.P75,
-		"p90": bands.P90,
-	}
-}

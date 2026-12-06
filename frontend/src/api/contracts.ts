@@ -27,13 +27,9 @@
  */
 
 import { isRecord } from "../domain/guards.ts";
-import {
-	EvaluationDiagnosticSeverity,
-	EvaluationResultEnvelopeStatus,
-} from "./generated/model/index.ts";
+import { EvaluationDiagnosticSeverity } from "./generated/model/index.ts";
 import type {
 	Account as GeneratedAccount,
-	AccountDelta as GeneratedAccountDelta,
 	AccountDisplayBasis as GeneratedAccountDisplayBasis,
 	AccountKind as GeneratedAccountKind,
 	AccountSnapshot as GeneratedAccountSnapshot,
@@ -44,9 +40,6 @@ import type {
 	CurrentPosition as GeneratedCurrentPosition,
 	DeterministicOutputBody as GeneratedDeterministicOutputBody,
 	EvaluationDiagnostic as GeneratedEvaluationDiagnostic,
-	EvaluationInstanceInterface as GeneratedEvaluationInstance,
-	EvaluationResultEnvelope as GeneratedEvaluationResultEnvelope,
-	EvaluationResultEnvelopeStatus as GeneratedEvaluationResultStatus,
 	EvaluationResultTables as GeneratedEvaluationResultTables,
 	EvaluationTables as GeneratedEvaluationTables,
 	FinancialModel as GeneratedFinancialModel,
@@ -225,7 +218,12 @@ export type CycleFulfillmentConfig = EvaluationConfig;
 
 export type EvaluationInstance<
 	TConfig extends EvaluationConfig = EvaluationConfig,
-> = Omit<GeneratedEvaluationInstance, "config"> & { config: TConfig };
+> = {
+	instanceId: string;
+	name: string;
+	enabled: boolean;
+	config: TConfig;
+};
 
 export type FinancialIndependenceEvaluation =
 	EvaluationInstance<FinancialIndependenceConfig>;
@@ -281,11 +279,7 @@ export type ModelValidationIssue = Omit<
 	path: JsonValue[];
 };
 
-export type AccountDelta = GeneratedAccountDelta;
-
-export type AccountSnapshot = Omit<GeneratedAccountSnapshot, "impacts"> & {
-	impacts: AccountDelta[];
-};
+export type AccountSnapshot = GeneratedAccountSnapshot;
 
 export type ProjectionRow = Omit<GeneratedProjectionRow, "accountSnapshots"> & {
 	accountSnapshots: AccountSnapshot[];
@@ -321,7 +315,18 @@ export type ProjectionTotals = GeneratedProjectionTotals;
 export type ProjectionMilestones = GeneratedProjectionMilestones;
 export type ProjectionSummary = GeneratedProjectionSummary;
 
-export type EvaluationResultStatus = GeneratedEvaluationResultStatus;
+export type EvaluationResultStatus =
+	| "satisfied"
+	| "not-satisfied"
+	| "warning"
+	| "indeterminate";
+
+const EvaluationResultStatusValues = {
+	satisfied: "satisfied",
+	"not-satisfied": "not-satisfied",
+	warning: "warning",
+	indeterminate: "indeterminate",
+} as const;
 
 export type EvaluationDiagnostic = Omit<
 	GeneratedEvaluationDiagnostic,
@@ -331,10 +336,8 @@ export type EvaluationDiagnostic = Omit<
 	relatedTransactionIds?: string[];
 };
 
-export type EvaluationResultEnvelope = Omit<
-	GeneratedEvaluationResultEnvelope,
-	"deterministic" | "probabilistic" | "status" | "diagnostics"
-> & {
+export type EvaluationResultEnvelope = {
+	instanceId: string;
 	status: EvaluationResultStatus;
 	deterministic: EvaluationResultPayload;
 	probabilistic: EvaluationResultPayload;
@@ -522,9 +525,7 @@ function toGeneratedPlannedPurchase(
 	};
 }
 
-function toGeneratedEvaluationInstance(
-	instance: EvaluationInstance,
-): GeneratedEvaluationInstance {
+function toGeneratedEvaluationInstance(instance: EvaluationInstance) {
 	return {
 		instanceId: instance.instanceId,
 		name: instance.name,
@@ -538,7 +539,11 @@ export function toGeneratedEvaluationTables(
 ): GeneratedEvaluationTables {
 	const generated = {} as GeneratedEvaluationTables;
 	for (const kind of EVALUATION_KINDS) {
-		generated[kind] = tables[kind].map(toGeneratedEvaluationInstance);
+		// The generated per-kind item config types describe the same
+		// client-owned JSON config; the runtime parser stays the judge.
+		generated[kind] = tables[kind].map(
+			toGeneratedEvaluationInstance,
+		) as unknown as GeneratedEvaluationTables[typeof kind];
 	}
 	return generated;
 }
@@ -725,7 +730,6 @@ function normalizeDiagnostic(value: unknown): EvaluationDiagnostic {
 			"evaluation diagnostic severity",
 		),
 		message: value.message,
-		date: value.date,
 		// Null related-id tables mean "none reported"; the client omits them.
 		relatedAccountIds: diagnosticIds(value.relatedAccountIds),
 		relatedTransactionIds: diagnosticIds(value.relatedTransactionIds),
@@ -739,7 +743,6 @@ export function normalizeEvaluationResultEnvelope(
 	if (
 		!isRecord(value) ||
 		typeof value.instanceId !== "string" ||
-		typeof value.name !== "string" ||
 		typeof value.status !== "string" ||
 		!Object.hasOwn(value, "deterministic") ||
 		!Object.hasOwn(value, "probabilistic") ||
@@ -752,10 +755,9 @@ export function normalizeEvaluationResultEnvelope(
 		);
 	return {
 		instanceId: value.instanceId,
-		name: value.name,
 		status: generatedEnum(
 			value.status,
-			EvaluationResultEnvelopeStatus,
+			EvaluationResultStatusValues,
 			"evaluation result status",
 		),
 		deterministic: asJsonValue(value.deterministic, "deterministic"),
@@ -833,9 +835,7 @@ export function normalizeProjectionResult(
 				netWorth: row.netWorth,
 				accountSnapshots: (row.accountSnapshots ?? []).map((snapshot) => ({
 					accountId: snapshot.accountId,
-					date: snapshot.date,
 					balance: snapshot.balance,
-					impacts: snapshot.impacts ?? [],
 				})),
 				externalInflowAmount: row.externalInflowAmount,
 				externalOutflowAmount: row.externalOutflowAmount,

@@ -103,7 +103,7 @@ func TestAssembleEvaluationsRoundTrip(t *testing.T) {
 		t.Fatalf("threshold table wrong: %+v", assembled.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
 	got := assembled.Rows[types.EvaluationTypeNetWorthThreshold][0]
-	if got.InstanceID != "t" || got.Name != "T" || got.Status != types.StatusSatisfied {
+	if got.InstanceID != "t" || got.Status != types.StatusSatisfied {
 		t.Fatalf("envelope identity wrong: %+v", got)
 	}
 	encoded, err := json.Marshal(got.Deterministic)
@@ -184,12 +184,12 @@ func TestMarshalJSONPreservesNilAndPropagatesErrors(t *testing.T) {
 func TestEvaluationRowsRejectSerializationFailure(t *testing.T) {
 	tables := types.EvaluationResultTables{Rows: map[string][]types.EvaluationResultEnvelope{
 		types.EvaluationTypeNetWorthThreshold: {{
-			InstanceID: "invalid", Name: "Invalid", Status: types.StatusWarning,
+			InstanceID: "invalid", Status: types.StatusWarning,
 			Diagnostics:   []types.EvaluationDiagnostic{},
 			Deterministic: map[string]any{"target": math.NaN()},
 		}},
 	}}
-	if _, err := evaluationRows("state", "stochastic", tables, 7); err == nil {
+	if _, err := evaluationRows("state", "stochastic", tables, nil, 7); err == nil {
 		t.Fatal("evaluation row serialization failure must propagate")
 	}
 }
@@ -246,7 +246,7 @@ func TestDeterministicWriteAssemblesRowsEventsAndOutputs(t *testing.T) {
 	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
 	result.Evaluations = domain.EvaluateProjectionPath(path, &tables, nil)
 
-	write, err := (&handler{}).deterministicWrite(state, path, result, `{"tables":true}`)
+	write, err := (&handler{}).deterministicWrite(state, path, result, `{"tables":true}`, &tables)
 	if err != nil {
 		t.Fatal(err)
 	}

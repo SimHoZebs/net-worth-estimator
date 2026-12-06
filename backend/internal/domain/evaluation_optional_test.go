@@ -8,8 +8,6 @@ import (
 
 type freeResult struct{ value int }
 
-func (f *freeResult) ToJSON() types.JsonValue { return map[string]any{"value": f.value} }
-
 func TestNilPathIndeterminateForEveryEvaluator(t *testing.T) {
 	for _, entry := range types.EvaluationTypeOrder {
 		t.Run(entry, func(t *testing.T) {
@@ -21,7 +19,6 @@ func TestNilPathIndeterminateForEveryEvaluator(t *testing.T) {
 				evaluationType: entry,
 				configuredRaw:  map[string]any{},
 				instanceID:     "1",
-				name:           entry,
 				definition:     definition,
 			}}}
 			set.EvaluateDeterministic(&EvaluationInputs{Path: nil})
@@ -71,7 +68,6 @@ func TestEveryEvaluatorRunsOnEveryPass(t *testing.T) {
 			evaluationType: "always",
 			configuredRaw:  map[string]any{},
 			instanceID:     "1",
-			name:           "always",
 			definition:     definition,
 		}}}
 		set.EvaluateDeterministic(&EvaluationInputs{Path: path})
@@ -107,7 +103,6 @@ func TestNormalEvaluationEnvelopeUsesDefinitionStatus(t *testing.T) {
 				evaluationType: "always",
 				configuredRaw:  map[string]any{},
 				instanceID:     "1",
-				name:           "always",
 				definition:     definition,
 			}}}
 			set.EvaluateDeterministic(&EvaluationInputs{Path: path})

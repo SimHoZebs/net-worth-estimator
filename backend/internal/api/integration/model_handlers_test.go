@@ -425,7 +425,7 @@ func TestDeterministicResponseIncludesTransactionEvents(t *testing.T) {
 	if event.Date != "2026-02-05" || event.RequestedAmount != 1000 || event.RealizedAmount != 1000 {
 		t.Fatalf("transaction event amounts/date = %+v", event)
 	}
-	if event.Origin.Type != "transaction" || event.Origin.TransactionID != "salary" {
+	if event.Origin.TransactionID != "salary" {
 		t.Fatalf("transaction event origin = %+v", event.Origin)
 	}
 	if len(event.AccountDeltas) != 1 || event.AccountDeltas[0].AccountID != "checking" || event.AccountDeltas[0].Delta != 1000 {

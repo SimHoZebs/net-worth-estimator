@@ -22,15 +22,11 @@ export function projectionResultFixture(): ProjectionResult {
 					accountSnapshots: [
 						{
 							accountId: "cash",
-							date: "2026-01-31",
 							balance: 100,
-							impacts: [],
 						},
 						{
 							accountId: "loan",
-							date: "2026-01-31",
 							balance: -40,
-							impacts: [],
 						},
 					],
 					externalInflowAmount: 0,
@@ -44,15 +40,11 @@ export function projectionResultFixture(): ProjectionResult {
 					accountSnapshots: [
 						{
 							accountId: "cash",
-							date: "2026-02-01",
 							balance: 200,
-							impacts: [],
 						},
 						{
 							accountId: "loan",
-							date: "2026-02-01",
 							balance: -40,
-							impacts: [],
 						},
 					],
 					externalInflowAmount: 100,
@@ -94,7 +86,6 @@ export function projectionResultFixture(): ProjectionResult {
 			netWorthThreshold: [
 				{
 					instanceId: "target",
-					name: "Reach target",
 					status: "satisfied",
 					deterministic: { reached: true, firstReachedDate: "2026-02-01" },
 					probabilistic: null,
@@ -109,7 +100,7 @@ export function projectionResultFixture(): ProjectionResult {
 			{
 				date: "2026-02-01",
 				sequence: 0,
-				origin: { type: "transaction", transactionId: "salary" },
+				origin: { transactionId: "salary" },
 				requestedAmount: 100,
 				realizedAmount: 100,
 				accountDeltas: [{ accountId: "cash", delta: 100 }],
@@ -137,7 +128,6 @@ export function stochasticResultFixture(): StochasticProjectionResult {
 			netWorthThreshold: [
 				{
 					instanceId: "target",
-					name: "Reach target",
 					status: "satisfied",
 					deterministic: { reached: true, firstReachedDate: "2026-02-01" },
 					probabilistic: { probability: 0.75 },
@@ -148,7 +138,6 @@ export function stochasticResultFixture(): StochasticProjectionResult {
 			transactionFulfillment: [
 				{
 					instanceId: "all",
-					name: "All transactions",
 					status: "satisfied",
 					deterministic: { transactionIds: null },
 					probabilistic: { fullFulfillmentProbability: 0.6 },

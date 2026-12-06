@@ -77,7 +77,7 @@ func settledHistoryEvents(model *types.FinancialModel, transactions []types.Tran
 		synthesized = append(synthesized, types.TransactionEvent{
 			Date:            types.IsoDate(day),
 			Sequence:        nextSequence,
-			Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: transaction.ID},
+			Origin:          types.TransactionOrigin{TransactionID: transaction.ID},
 			RequestedAmount: realized,
 			RealizedAmount:  realized,
 		})

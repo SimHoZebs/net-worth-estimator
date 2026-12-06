@@ -36,12 +36,12 @@ func transferNetFixture(payRealized, receiveRealized float64) (*types.FinancialM
 	events := []types.TransactionEvent{
 		{
 			Date: "2026-03-10", Sequence: 0,
-			Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: "pay"},
+			Origin:          types.TransactionOrigin{TransactionID: "pay"},
 			RequestedAmount: 500, RealizedAmount: payRealized,
 		},
 		{
 			Date: "2026-03-12", Sequence: 1,
-			Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: "receive"},
+			Origin:          types.TransactionOrigin{TransactionID: "receive"},
 			RequestedAmount: 500, RealizedAmount: receiveRealized,
 		},
 	}
@@ -173,7 +173,7 @@ func TestFlowGraphPairNettingIsDefensive(t *testing.T) {
 		})
 		events = append(events, types.TransactionEvent{
 			Date: "2026-03-11", Sequence: 2,
-			Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: "second-pay"},
+			Origin:          types.TransactionOrigin{TransactionID: "second-pay"},
 			RequestedAmount: 500, RealizedAmount: 500,
 		})
 		linked, err := BuildFlowGraphWithLinks(model, events, nil, "2026-03-01", "2026-03-31", []TransferLinkPair{{A: "pay", B: "second-pay"}})
@@ -204,7 +204,7 @@ func TestTransferNettingPlanAgreesAcrossRowsAndFlows(t *testing.T) {
 	})
 	events = append(events, types.TransactionEvent{
 		Date: "2026-03-12", Sequence: 2,
-		Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: "groceries"},
+		Origin:          types.TransactionOrigin{TransactionID: "groceries"},
 		RequestedAmount: 100, RealizedAmount: 100,
 	})
 	links := []TransferLinkPair{{A: "pay", B: "receive"}}

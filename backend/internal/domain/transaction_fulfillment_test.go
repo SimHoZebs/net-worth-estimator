@@ -35,7 +35,7 @@ func TestPublicTransactionFulfillmentMatchesEvaluation(t *testing.T) {
 			account := types.Account{ID: source, Name: "Checking", Kind: types.AccountKindCash, MinBalance: &tc.floor, Enabled: true, Display: types.PassthroughDisplay(source, "Checking")}
 			event := types.TransactionEvent{
 				Date: "2026-02-05", Sequence: 1,
-				Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: transaction.ID},
+				Origin:          types.TransactionOrigin{TransactionID: transaction.ID},
 				RequestedAmount: tc.requested, RealizedAmount: tc.realized,
 				AccountDeltas: []transactionAccountDelta{{AccountID: source, Delta: -tc.realized}},
 			}
@@ -133,8 +133,8 @@ func TestPublicTransactionFulfillmentDoesNotDependOnConfiguredEvaluations(t *tes
 			}
 			if mode == "selected subset" {
 				envelope := result.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment][0]
-				deterministic := envelope.Deterministic.(map[string]any)
-				if deterministic["unfulfilledAmount"] != float64(0) {
+				deterministic := envelope.Deterministic.(*types.TransactionFulfillmentPathResult)
+				if deterministic.UnfulfilledAmount != 0 {
 					t.Fatalf("salary-only evaluation = %+v", deterministic)
 				}
 			}

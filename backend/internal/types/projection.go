@@ -2,14 +2,8 @@ package types
 
 // Projection output types: transaction events, path rows, public results.
 
-type AccountDelta struct {
-	TransactionID string  `json:"transactionId"`
-	Delta         float64 `json:"delta"`
-}
-
 // TransactionOrigin has the transaction transaction-origin JSON shape.
 type TransactionOrigin struct {
-	Type          string `json:"type"` // always "transaction"
 	TransactionID string `json:"transactionId"`
 }
 
@@ -81,10 +75,8 @@ type TransactionEvent struct {
 }
 
 type AccountSnapshot struct {
-	AccountID string         `json:"accountId"`
-	Date      IsoDate        `json:"date"`
-	Balance   float64        `json:"balance"`
-	Impacts   []AccountDelta `json:"impacts"`
+	AccountID string  `json:"accountId"`
+	Balance   float64 `json:"balance"`
 }
 
 type ProjectionRow struct {

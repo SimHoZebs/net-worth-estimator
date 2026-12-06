@@ -11,7 +11,7 @@ func cycleEvent(date, transactionID, accountID string, delta float64, sequence i
 	return types.TransactionEvent{
 		Date:            types.IsoDate(date),
 		Sequence:        sequence,
-		Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: transactionID},
+		Origin:          types.TransactionOrigin{TransactionID: transactionID},
 		RequestedAmount: math.Abs(delta),
 		RealizedAmount:  math.Abs(delta),
 		AccountDeltas: []struct {
@@ -273,15 +273,15 @@ func TestCycleFulfillmentFinalizeReportsProbability(t *testing.T) {
 	if err != nil {
 		t.Fatalf("finalize: %v", err)
 	}
-	finalMap, ok := finalized.(map[string]any)
+	result, ok := finalized.(*CycleFulfillmentProbabilisticResult)
 	if !ok {
 		t.Fatalf("finalize returned %T", finalized)
 	}
-	if probability, _ := finalMap["withinBudgetProbability"].(float64); probability != 0.5 {
-		t.Fatalf("probability = %v, want 0.5", probability)
+	if result.WithinBudgetProbability != 0.5 {
+		t.Fatalf("probability = %v, want 0.5", result.WithinBudgetProbability)
 	}
-	if _, present := finalMap["spentPercentiles"]; !present {
-		t.Fatalf("probabilistic result missing spentPercentiles")
+	if result.RunCount != 2 || result.WithinBudgetRunCount != 1 {
+		t.Fatalf("probabilistic result counts wrong: %+v", result)
 	}
 	if status := definition.Status(under, nil); status != types.StatusSatisfied {
 		t.Fatalf("deterministic status = %v", status)

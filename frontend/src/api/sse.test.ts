@@ -70,7 +70,7 @@ describe("incremental POST-SSE parser", () => {
 		expect(onResult).toHaveBeenCalledWith({ result });
 	});
 
-	it("accepts an empty evaluation name from the server contract", async () => {
+	it("accepts an evaluation envelope without a name from the server contract", async () => {
 		const onResult = vi.fn();
 		const emptyNameResult = {
 			...result,
@@ -79,7 +79,6 @@ describe("incremental POST-SSE parser", () => {
 				netWorthThreshold: [
 					{
 						instanceId: "target",
-						name: "",
 						status: "satisfied",
 						deterministic: null,
 						probabilistic: {},
@@ -105,7 +104,6 @@ describe("incremental POST-SSE parser", () => {
 				netWorthThreshold: [
 					{
 						instanceId: "target",
-						name: "",
 						status: "satisfied",
 						deterministic: null,
 						probabilistic: {},

@@ -306,20 +306,6 @@
 				"required": ["deletedId", "issues", "saved", "revision"],
 				"type": "object"
 			},
-			"AccountDelta": {
-				"additionalProperties": false,
-				"properties": {
-					"delta": {
-						"format": "double",
-						"type": "number"
-					},
-					"transactionId": {
-						"type": "string"
-					}
-				},
-				"required": ["transactionId", "delta"],
-				"type": "object"
-			},
 			"AccountDisplay": {
 				"additionalProperties": false,
 				"properties": {
@@ -531,18 +517,9 @@
 					"balance": {
 						"format": "double",
 						"type": "number"
-					},
-					"date": {
-						"type": "string"
-					},
-					"impacts": {
-						"items": {
-							"$ref": "#/components/schemas/AccountDelta"
-						},
-						"type": ["array", "null"]
 					}
 				},
-				"required": ["accountId", "date", "balance", "impacts"],
+				"required": ["accountId", "balance"],
 				"type": "object"
 			},
 			"Add-pattern-to-existing-scheduleRequest": {
@@ -1528,6 +1505,109 @@
 				"required": ["asOfDate", "netWorth", "accounts"],
 				"type": "object"
 			},
+			"CycleFulfillmentPathResult": {
+				"additionalProperties": false,
+				"properties": {
+					"accountIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"budget": {
+						"format": "double",
+						"type": "number"
+					},
+					"cycleEnd": {
+						"type": "string"
+					},
+					"cycleStart": {
+						"type": "string"
+					},
+					"daysLeft": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"daysTotal": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"recordedSpend": {
+						"format": "double",
+						"type": "number"
+					},
+					"remaining": {
+						"format": "double",
+						"type": "number"
+					},
+					"scheduledSpend": {
+						"format": "double",
+						"type": "number"
+					},
+					"shortfall": {
+						"format": "double",
+						"type": "number"
+					},
+					"spent": {
+						"format": "double",
+						"type": "number"
+					},
+					"statementDay": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"windowStart": {
+						"type": "string"
+					},
+					"withinBudget": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"accountIds",
+					"budget",
+					"cycleEnd",
+					"cycleStart",
+					"daysLeft",
+					"daysTotal",
+					"recordedSpend",
+					"remaining",
+					"scheduledSpend",
+					"shortfall",
+					"spent",
+					"statementDay",
+					"windowStart",
+					"withinBudget"
+				],
+				"type": "object"
+			},
+			"CycleFulfillmentProbabilisticResult": {
+				"additionalProperties": false,
+				"properties": {
+					"runCount": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"spentPercentiles": {
+						"$ref": "#/components/schemas/PercentileBands"
+					},
+					"withinBudgetProbability": {
+						"format": "double",
+						"type": "number"
+					},
+					"withinBudgetRunCount": {
+						"format": "int64",
+						"type": "integer"
+					}
+				},
+				"required": [
+					"runCount",
+					"spentPercentiles",
+					"withinBudgetProbability",
+					"withinBudgetRunCount"
+				],
+				"type": "object"
+			},
 			"Delete-amount-presetResponse": {
 				"additionalProperties": false,
 				"properties": {
@@ -1960,9 +2040,6 @@
 					"code": {
 						"type": "string"
 					},
-					"date": {
-						"type": "string"
-					},
 					"message": {
 						"type": "string"
 					},
@@ -1986,85 +2063,276 @@
 				"required": ["code", "severity", "message"],
 				"type": "object"
 			},
-			"EvaluationInstanceInterface": {
-				"additionalProperties": false,
-				"properties": {
-					"config": {},
-					"enabled": {
-						"type": "boolean"
-					},
-					"instanceId": {
-						"type": "string"
-					},
-					"name": {
-						"type": "string"
-					}
-				},
-				"required": ["instanceId", "name", "enabled", "config"],
-				"type": "object"
-			},
-			"EvaluationResultEnvelope": {
-				"additionalProperties": false,
-				"properties": {
-					"deterministic": {},
-					"diagnostics": {
-						"items": {
-							"$ref": "#/components/schemas/EvaluationDiagnostic"
-						},
-						"type": ["array", "null"]
-					},
-					"instanceId": {
-						"type": "string"
-					},
-					"name": {
-						"type": "string"
-					},
-					"probabilistic": {},
-					"status": {
-						"enum": ["satisfied", "not-satisfied", "warning", "indeterminate"],
-						"type": "string"
-					}
-				},
-				"required": [
-					"instanceId",
-					"name",
-					"status",
-					"deterministic",
-					"probabilistic",
-					"diagnostics"
-				],
-				"type": "object"
-			},
 			"EvaluationResultTables": {
 				"additionalProperties": false,
 				"properties": {
 					"accountBalance": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationResultEnvelope"
+							"additionalProperties": false,
+							"properties": {
+								"deterministic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/ReachedDatePathResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"diagnostics": {
+									"items": {
+										"$ref": "#/components/schemas/EvaluationDiagnostic"
+									},
+									"type": ["array", "null"]
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"probabilistic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/ReachedDateProbabilisticResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"status": {
+									"enum": [
+										"satisfied",
+										"not-satisfied",
+										"warning",
+										"indeterminate"
+									],
+									"type": "string"
+								}
+							},
+							"required": [
+								"instanceId",
+								"status",
+								"deterministic",
+								"probabilistic",
+								"diagnostics"
+							],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					},
 					"cycleFulfillment": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationResultEnvelope"
+							"additionalProperties": false,
+							"properties": {
+								"deterministic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/CycleFulfillmentPathResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"diagnostics": {
+									"items": {
+										"$ref": "#/components/schemas/EvaluationDiagnostic"
+									},
+									"type": ["array", "null"]
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"probabilistic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/CycleFulfillmentProbabilisticResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"status": {
+									"enum": [
+										"satisfied",
+										"not-satisfied",
+										"warning",
+										"indeterminate"
+									],
+									"type": "string"
+								}
+							},
+							"required": [
+								"instanceId",
+								"status",
+								"deterministic",
+								"probabilistic",
+								"diagnostics"
+							],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					},
 					"financialIndependence": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationResultEnvelope"
+							"additionalProperties": false,
+							"properties": {
+								"deterministic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/FIAnalysisResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"diagnostics": {
+									"items": {
+										"$ref": "#/components/schemas/EvaluationDiagnostic"
+									},
+									"type": ["array", "null"]
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"probabilistic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/FIProbabilisticResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"status": {
+									"enum": [
+										"satisfied",
+										"not-satisfied",
+										"warning",
+										"indeterminate"
+									],
+									"type": "string"
+								}
+							},
+							"required": [
+								"instanceId",
+								"status",
+								"deterministic",
+								"probabilistic",
+								"diagnostics"
+							],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					},
 					"netWorthThreshold": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationResultEnvelope"
+							"additionalProperties": false,
+							"properties": {
+								"deterministic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/ReachedDatePathResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"diagnostics": {
+									"items": {
+										"$ref": "#/components/schemas/EvaluationDiagnostic"
+									},
+									"type": ["array", "null"]
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"probabilistic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/ReachedDateProbabilisticResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"status": {
+									"enum": [
+										"satisfied",
+										"not-satisfied",
+										"warning",
+										"indeterminate"
+									],
+									"type": "string"
+								}
+							},
+							"required": [
+								"instanceId",
+								"status",
+								"deterministic",
+								"probabilistic",
+								"diagnostics"
+							],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					},
 					"transactionFulfillment": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationResultEnvelope"
+							"additionalProperties": false,
+							"properties": {
+								"deterministic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/TransactionFulfillmentPathResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"diagnostics": {
+									"items": {
+										"$ref": "#/components/schemas/EvaluationDiagnostic"
+									},
+									"type": ["array", "null"]
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"probabilistic": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/TransactionFulfillmentProbabilisticResult"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"status": {
+									"enum": [
+										"satisfied",
+										"not-satisfied",
+										"warning",
+										"indeterminate"
+									],
+									"type": "string"
+								}
+							},
+							"required": [
+								"instanceId",
+								"status",
+								"deterministic",
+								"probabilistic",
+								"diagnostics"
+							],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					}
@@ -2105,31 +2373,210 @@
 				"properties": {
 					"accountBalance": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationInstanceInterface"
+							"additionalProperties": false,
+							"properties": {
+								"config": {
+									"properties": {
+										"accountId": {
+											"type": "string"
+										},
+										"target": {
+											"format": "double",
+											"type": "number"
+										}
+									},
+									"type": "object"
+								},
+								"enabled": {
+									"type": "boolean"
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								}
+							},
+							"required": ["instanceId", "name", "enabled", "config"],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					},
 					"cycleFulfillment": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationInstanceInterface"
+							"additionalProperties": false,
+							"properties": {
+								"config": {
+									"properties": {
+										"accountIds": {
+											"items": {
+												"type": "string"
+											},
+											"type": ["array", "null"]
+										},
+										"budget": {
+											"format": "double",
+											"type": "number"
+										},
+										"statementDay": {
+											"type": "number"
+										}
+									},
+									"type": "object"
+								},
+								"enabled": {
+									"type": "boolean"
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								}
+							},
+							"required": ["instanceId", "name", "enabled", "config"],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					},
 					"financialIndependence": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationInstanceInterface"
+							"additionalProperties": false,
+							"properties": {
+								"config": {
+									"properties": {
+										"annualExpenseGrowthRate": {
+											"format": "double",
+											"type": "number"
+										},
+										"annualExpenseTarget": {
+											"format": "double",
+											"type": "number"
+										},
+										"annualExpenseTargetBasis": {
+											"type": "string"
+										},
+										"continuingTransactionIds": {
+											"items": {
+												"type": "string"
+											},
+											"type": ["array", "null"]
+										},
+										"evaluationYears": {
+											"type": "number"
+										},
+										"minimumNetWorth": {
+											"format": "double",
+											"type": "number"
+										},
+										"principalPolicy": {
+											"type": "string"
+										},
+										"requiredConfidence": {
+											"format": "double",
+											"type": "number"
+										},
+										"sources": {
+											"items": {
+												"properties": {
+													"accountId": {
+														"type": "string"
+													},
+													"included": {
+														"type": "boolean"
+													},
+													"transactionId": {
+														"type": "string"
+													},
+													"type": {
+														"type": "string"
+													},
+													"withdrawalRateOverride": {
+														"format": "double",
+														"type": "number"
+													}
+												},
+												"type": "object"
+											},
+											"type": ["array", "null"]
+										},
+										"withdrawalRate": {
+											"format": "double",
+											"type": "number"
+										}
+									},
+									"type": "object"
+								},
+								"enabled": {
+									"type": "boolean"
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								}
+							},
+							"required": ["instanceId", "name", "enabled", "config"],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					},
 					"netWorthThreshold": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationInstanceInterface"
+							"additionalProperties": false,
+							"properties": {
+								"config": {
+									"properties": {
+										"target": {
+											"format": "double",
+											"type": "number"
+										}
+									},
+									"type": "object"
+								},
+								"enabled": {
+									"type": "boolean"
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								}
+							},
+							"required": ["instanceId", "name", "enabled", "config"],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					},
 					"transactionFulfillment": {
 						"items": {
-							"$ref": "#/components/schemas/EvaluationInstanceInterface"
+							"additionalProperties": false,
+							"properties": {
+								"config": {
+									"properties": {
+										"transactionIds": {
+											"items": {
+												"type": "string"
+											},
+											"type": ["array", "null"]
+										}
+									},
+									"type": "object"
+								},
+								"enabled": {
+									"type": "boolean"
+								},
+								"instanceId": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								}
+							},
+							"required": ["instanceId", "name", "enabled", "config"],
+							"type": "object"
 						},
 						"type": ["array", "null"]
 					}
@@ -2188,6 +2635,352 @@
 					}
 				},
 				"required": ["exclusion"],
+				"type": "object"
+			},
+			"FIAnalysisResult": {
+				"additionalProperties": false,
+				"properties": {
+					"milestones": {
+						"$ref": "#/components/schemas/FIMilestones"
+					},
+					"rows": {
+						"items": {
+							"$ref": "#/components/schemas/FIRow"
+						},
+						"type": ["array", "null"]
+					},
+					"runOutcomes": {
+						"items": {
+							"$ref": "#/components/schemas/FIRunOutcome"
+						},
+						"type": ["array", "null"]
+					}
+				},
+				"required": ["milestones", "rows", "runOutcomes"],
+				"type": "object"
+			},
+			"FIAssetContribution": {
+				"additionalProperties": false,
+				"properties": {
+					"accountId": {
+						"type": "string"
+					},
+					"annualWithdrawalCapacity": {
+						"format": "double",
+						"type": "number"
+					},
+					"balance": {
+						"format": "double",
+						"type": "number"
+					},
+					"withdrawalRate": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": [
+					"accountId",
+					"annualWithdrawalCapacity",
+					"balance",
+					"withdrawalRate"
+				],
+				"type": "object"
+			},
+			"FIBalanceTrajectoryAccount": {
+				"additionalProperties": false,
+				"properties": {
+					"accountId": {
+						"type": "string"
+					},
+					"balance": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": ["accountId", "balance"],
+				"type": "object"
+			},
+			"FIBalanceTrajectoryPoint": {
+				"additionalProperties": false,
+				"properties": {
+					"accounts": {
+						"items": {
+							"$ref": "#/components/schemas/FIBalanceTrajectoryAccount"
+						},
+						"type": ["array", "null"]
+					},
+					"date": {
+						"type": "string"
+					}
+				},
+				"required": ["accounts", "date"],
+				"type": "object"
+			},
+			"FIFirstShortfall": {
+				"additionalProperties": false,
+				"properties": {
+					"constraints": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"date": {
+						"type": "string"
+					},
+					"realizedAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"relatedAccountIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"requestedAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"shortfallAmount": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": [
+					"constraints",
+					"date",
+					"realizedAmount",
+					"relatedAccountIds",
+					"requestedAmount",
+					"shortfallAmount"
+				],
+				"type": "object"
+			},
+			"FIMilestones": {
+				"additionalProperties": false,
+				"properties": {
+					"firstCoverageDate": {
+						"type": ["string", "null"]
+					},
+					"firstSelfSustainingDate": {
+						"type": ["string", "null"]
+					}
+				},
+				"required": ["firstCoverageDate", "firstSelfSustainingDate"],
+				"type": "object"
+			},
+			"FIProbabilisticResult": {
+				"additionalProperties": false,
+				"properties": {
+					"fiCycleSuccessProbability": {
+						"format": "double",
+						"type": "number"
+					},
+					"selfSustainingDate": {
+						"type": ["string", "null"]
+					},
+					"selfSustainingProbability": {
+						"format": "double",
+						"type": ["number", "null"]
+					}
+				},
+				"required": [
+					"fiCycleSuccessProbability",
+					"selfSustainingDate",
+					"selfSustainingProbability"
+				],
+				"type": "object"
+			},
+			"FIRow": {
+				"additionalProperties": false,
+				"properties": {
+					"annualDirectIncome": {
+						"format": "double",
+						"type": "number"
+					},
+					"annualExpenseTarget": {
+						"format": "double",
+						"type": "number"
+					},
+					"annualWithdrawalCapacity": {
+						"format": "double",
+						"type": "number"
+					},
+					"assetContributions": {
+						"items": {
+							"$ref": "#/components/schemas/FIAssetContribution"
+						},
+						"type": ["array", "null"]
+					},
+					"coverageRatio": {
+						"format": "double",
+						"type": "number"
+					},
+					"date": {
+						"type": "string"
+					},
+					"isCovered": {
+						"type": "boolean"
+					},
+					"isEligible": {
+						"type": "boolean"
+					},
+					"minimumNetWorth": {
+						"format": "double",
+						"type": "number"
+					},
+					"minimumNetWorthMet": {
+						"type": "boolean"
+					},
+					"netWorth": {
+						"format": "double",
+						"type": "number"
+					},
+					"selectedAssetBalance": {
+						"format": "double",
+						"type": "number"
+					},
+					"totalAnnualCapacity": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": [
+					"annualDirectIncome",
+					"annualExpenseTarget",
+					"annualWithdrawalCapacity",
+					"assetContributions",
+					"coverageRatio",
+					"date",
+					"isCovered",
+					"isEligible",
+					"minimumNetWorth",
+					"minimumNetWorthMet",
+					"netWorth",
+					"selectedAssetBalance",
+					"totalAnnualCapacity"
+				],
+				"type": "object"
+			},
+			"FIRunOutcome": {
+				"additionalProperties": false,
+				"properties": {
+					"balanceTrajectory": {
+						"anyOf": [
+							{
+								"items": {
+									"$ref": "#/components/schemas/FIBalanceTrajectoryPoint"
+								},
+								"type": "array"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"candidateDate": {
+						"type": "string"
+					},
+					"cycleEstablished": {
+						"type": "boolean"
+					},
+					"endingRealSelectedAssetBalance": {
+						"format": "double",
+						"type": "number"
+					},
+					"endingSelectedAssetBalance": {
+						"format": "double",
+						"type": "number"
+					},
+					"expensesFullyCovered": {
+						"type": "boolean"
+					},
+					"firstShortfallDate": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"hadWithdrawalShortfall": {
+						"type": "boolean"
+					},
+					"initialCoverageMet": {
+						"type": "boolean"
+					},
+					"minimumNetWorthMet": {
+						"type": "boolean"
+					},
+					"principalReplenished": {
+						"type": "boolean"
+					},
+					"simulationAttempted": {
+						"type": "boolean"
+					},
+					"startingRealSelectedAssetBalance": {
+						"format": "double",
+						"type": "number"
+					},
+					"startingSelectedAssetBalance": {
+						"format": "double",
+						"type": "number"
+					},
+					"status": {
+						"type": "string"
+					},
+					"withdrawals": {
+						"$ref": "#/components/schemas/FIWithdrawalSummary"
+					}
+				},
+				"required": [
+					"candidateDate",
+					"cycleEstablished",
+					"initialCoverageMet",
+					"minimumNetWorthMet",
+					"status"
+				],
+				"type": "object"
+			},
+			"FIWithdrawalSummary": {
+				"additionalProperties": false,
+				"properties": {
+					"firstShortfall": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/FIFirstShortfall"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"firstShortfallDate": {
+						"type": ["string", "null"]
+					},
+					"realizedAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"requestedAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"shortfallAmount": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": [
+					"firstShortfall",
+					"firstShortfallDate",
+					"realizedAmount",
+					"requestedAmount",
+					"shortfallAmount"
+				],
 				"type": "object"
 			},
 			"FinancialModel": {
@@ -4017,6 +4810,33 @@
 				"required": ["paymentTerms"],
 				"type": "object"
 			},
+			"PercentileBands": {
+				"additionalProperties": false,
+				"properties": {
+					"p10": {
+						"format": "double",
+						"type": "number"
+					},
+					"p25": {
+						"format": "double",
+						"type": "number"
+					},
+					"p50": {
+						"format": "double",
+						"type": "number"
+					},
+					"p75": {
+						"format": "double",
+						"type": "number"
+					},
+					"p90": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": ["p10", "p25", "p50", "p75", "p90"],
+				"type": "object"
+			},
 			"PinnedEvaluationsInputBody": {
 				"additionalProperties": false,
 				"properties": {
@@ -4772,6 +5592,44 @@
 					}
 				},
 				"required": ["id", "connected", "syncConfigured"],
+				"type": "object"
+			},
+			"ReachedDatePathResult": {
+				"additionalProperties": false,
+				"properties": {
+					"firstReachedDate": {
+						"type": ["string", "null"]
+					},
+					"reached": {
+						"type": "boolean"
+					}
+				},
+				"required": ["firstReachedDate", "reached"],
+				"type": "object"
+			},
+			"ReachedDateProbabilisticResult": {
+				"additionalProperties": false,
+				"properties": {
+					"medianReachedDate": {
+						"type": ["string", "null"]
+					},
+					"p10ReachedDate": {
+						"type": ["string", "null"]
+					},
+					"p90ReachedDate": {
+						"type": ["string", "null"]
+					},
+					"probability": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": [
+					"medianReachedDate",
+					"p10ReachedDate",
+					"p90ReachedDate",
+					"probability"
+				],
 				"type": "object"
 			},
 			"Receipt": {
@@ -7362,6 +8220,70 @@
 				"required": ["unfulfilledAmount"],
 				"type": "object"
 			},
+			"TransactionFulfillmentPathResult": {
+				"additionalProperties": false,
+				"properties": {
+					"completionRate": {
+						"format": "double",
+						"type": "number"
+					},
+					"destinationLimitedAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"firstUnderfulfilledDate": {
+						"type": ["string", "null"]
+					},
+					"realizedAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"requestedAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"unfulfilledAmount": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": [
+					"completionRate",
+					"destinationLimitedAmount",
+					"firstUnderfulfilledDate",
+					"realizedAmount",
+					"requestedAmount",
+					"unfulfilledAmount"
+				],
+				"type": "object"
+			},
+			"TransactionFulfillmentProbabilisticResult": {
+				"additionalProperties": false,
+				"properties": {
+					"fulfilledRunCount": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"fullFulfillmentProbability": {
+						"format": "double",
+						"type": "number"
+					},
+					"runCount": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"unfulfilledAmountPercentiles": {
+						"$ref": "#/components/schemas/PercentileBands"
+					}
+				},
+				"required": [
+					"fulfilledRunCount",
+					"fullFulfillmentProbability",
+					"runCount",
+					"unfulfilledAmountPercentiles"
+				],
+				"type": "object"
+			},
 			"TransactionListOutputBody": {
 				"additionalProperties": false,
 				"properties": {
@@ -7392,12 +8314,9 @@
 				"properties": {
 					"transactionId": {
 						"type": "string"
-					},
-					"type": {
-						"type": "string"
 					}
 				},
-				"required": ["type", "transactionId"],
+				"required": ["transactionId"],
 				"type": "object"
 			},
 			"TransactionRecordBody": {

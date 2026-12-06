@@ -355,7 +355,6 @@ describe("remote projection mapping and SSE", () => {
 		const result = resultWithEvaluations("transactionFulfillment", [
 			{
 				instanceId: "fulfillment",
-				name: "Planned transactions",
 				status: "not-satisfied",
 				deterministic: {
 					firstUnderfulfilledDate: "2026-05-01",
@@ -388,7 +387,6 @@ describe("remote projection mapping and SSE", () => {
 		const result = resultWithEvaluations("transactionFulfillment", [
 			{
 				instanceId: "fulfillment",
-				name: "Planned transactions",
 				status: "satisfied",
 				deterministic: { completionRate: 1 },
 				probabilistic: null,

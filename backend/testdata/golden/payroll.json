@@ -292,7 +292,6 @@
           },
           "diagnostics": [],
           "instanceId": "pf-all",
-          "name": "Transaction fulfillment",
           "probabilistic": null,
           "status": "satisfied"
         }

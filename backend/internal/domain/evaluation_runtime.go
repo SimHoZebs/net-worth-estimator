@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -102,10 +103,10 @@ func (c *PathContext) GetTimeline() *types.EvaluationTimeline {
 	return types.TimelineFromPath(c.Path)
 }
 
-// PathResult is any evaluator-specific deterministic result value.
-type PathResult interface {
-	ToJSON() types.JsonValue
-}
+// PathResult is any evaluator-specific deterministic result value. Each
+// kind returns its typed wire struct; the envelope marshals it directly
+// from its JSON tags.
+type PathResult interface{}
 
 // Accumulator consumes per-sample path results.
 type Accumulator interface{}
@@ -134,17 +135,17 @@ func (a *binaryOutcomeAccumulator) successProbability() float64 {
 }
 
 // binaryOutcomeStatus is the shared status verdict for evaluations whose
-// stochastic payload carries one success probability under probabilityKey.
-// When a probabilistic payload is present the verdict is satisfied only when
-// that probability is exactly 1; otherwise it falls back to the
-// deterministic result through satisfied.
-func binaryOutcomeStatus(deterministic PathResult, probabilistic types.JsonValue, probabilityKey string, satisfied func(PathResult) bool) types.EvaluationResultStatus {
+// stochastic payload carries one success probability, read by probability
+// from the kind's typed probabilistic struct. When a probabilistic payload
+// is present the verdict is satisfied only when that probability is
+// exactly 1; otherwise it falls back to the deterministic result through
+// satisfied.
+func binaryOutcomeStatus(deterministic PathResult, probabilistic types.JsonValue, probabilityOf func(types.JsonValue) (float64, bool), satisfied func(PathResult) bool) types.EvaluationResultStatus {
 	if probabilistic != nil {
-		payload, ok := probabilistic.(map[string]any)
+		probability, ok := probabilityOf(probabilistic)
 		if !ok {
 			return types.StatusNotSatisfied
 		}
-		probability, _ := payload[probabilityKey].(float64)
 		if probability == 1 {
 			return types.StatusSatisfied
 		}
@@ -168,6 +169,16 @@ type Evaluator struct {
 	NeedsPath bool
 
 	ParseConfig func(config any) (any, error)
+
+	// ConfigType, DeterministicType and ProbabilisticType declare the
+	// kind's typed wire shapes. The types package's table codec reads
+	// them (via the init-time registration in project.go) to emit
+	// per-kind OpenAPI schemas; ParseConfig above stays the single
+	// runtime validator, so the schemas describe without re-validating
+	// beyond Huma's structural checks.
+	ConfigType        reflect.Type
+	DeterministicType reflect.Type
+	ProbabilisticType reflect.Type
 
 	// HasReferences declares whether this kind's config can name account,
 	// transaction, or schedule IDs at all. Account delete uses it to limit
@@ -303,7 +314,6 @@ type instanceRuntime struct {
 	evaluationType string
 	configuredRaw  any // parsed config from the definition's ParseConfig hook
 	instanceID     string
-	name           string
 	definition     *Evaluator
 	diagnostics    []types.EvaluationDiagnostic
 
@@ -419,14 +429,13 @@ func (r *instanceRuntime) envelope() types.EvaluationResultEnvelope {
 	}
 	envelope := types.EvaluationResultEnvelope{
 		InstanceID:    r.instanceID,
-		Name:          r.name,
 		Status:        status,
 		Deterministic: nil,
 		Probabilistic: r.probabilistic,
 		Diagnostics:   ensureDiagnosticSlice(r.diagnostics),
 	}
 	if r.deterministic != nil {
-		envelope.Deterministic = r.deterministic.ToJSON()
+		envelope.Deterministic = r.deterministic
 	}
 	return envelope
 }
@@ -439,7 +448,6 @@ type EvaluationRuntimeSet struct {
 type rawInstance struct {
 	evaluationType string
 	instanceID     string
-	name           string
 	enabled        bool
 	rawConfig      any
 }
@@ -451,7 +459,6 @@ func rawInstances(tables *types.EvaluationTables) []rawInstance {
 			instances = append(instances, rawInstance{
 				evaluationType: evaluationType,
 				instanceID:     item.InstanceID,
-				name:           item.Name,
 				enabled:        item.Enabled,
 				rawConfig:      item.Config,
 			})
@@ -481,7 +488,6 @@ func NewEvaluationRuntimeSet(tables *types.EvaluationTables, registry *Evaluatio
 			evaluationType: instance.evaluationType,
 			configuredRaw:  instance.rawConfig,
 			instanceID:     instance.instanceID,
-			name:           instance.name,
 		}
 		if strings.TrimSpace(instance.instanceID) == "" || idCounts[instance.instanceID] > 1 {
 			message := fmt.Sprintf("Evaluation instance ID %q is duplicated.", instance.instanceID)

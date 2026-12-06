@@ -145,7 +145,7 @@ func TestFlowGraphExposesUnmatchedAndCoverageWithoutResetFlows(t *testing.T) {
 	events := []types.TransactionEvent{
 		{
 			Date: "2026-02-15", Sequence: 0,
-			Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: "paycheck"},
+			Origin:          types.TransactionOrigin{TransactionID: "paycheck"},
 			RequestedAmount: 1000, RealizedAmount: 1000,
 			AccountDeltas: []struct {
 				AccountID string  `json:"accountId"`
@@ -154,13 +154,13 @@ func TestFlowGraphExposesUnmatchedAndCoverageWithoutResetFlows(t *testing.T) {
 		},
 		{
 			Date: "2026-04-01", Sequence: 1,
-			Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: "ghost"},
+			Origin:          types.TransactionOrigin{TransactionID: "ghost"},
 			RequestedAmount: 50, RealizedAmount: 50,
 		},
 	}
 	rows := []types.ProjectionRow{{
 		Date: "2026-02-20", IsHistorical: true,
-		AccountSnapshots: []types.AccountSnapshot{{AccountID: "checking", Date: "2026-02-20", Balance: 1100, Impacts: []types.AccountDelta{}}},
+		AccountSnapshots: []types.AccountSnapshot{{AccountID: "checking", Balance: 1100}},
 	}}
 	graph, err := BuildFlowGraph(model, events, rows, "2026-01-01", "2026-12-31")
 	if err != nil {

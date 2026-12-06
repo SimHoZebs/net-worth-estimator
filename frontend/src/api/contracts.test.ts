@@ -21,7 +21,7 @@ import {
 import type {
 	Account as GeneratedAccount,
 	AmountPreset as GeneratedAmountPreset,
-	EvaluationResultEnvelope as GeneratedEvaluationResultEnvelope,
+	EvaluationResultTablesFinancialIndependenceItem,
 	EvaluationTables as GeneratedEvaluationTables,
 	FinancialModel as GeneratedFinancialModel,
 	FinancialModelResponse as GeneratedFinancialModelResponse,
@@ -47,7 +47,6 @@ describe("backend API contracts", () => {
 			netWorthThreshold: [
 				{
 					instanceId: "target",
-					name: "Target",
 					status: "satisfied",
 					deterministic: { value: 3 },
 					probabilistic: null,
@@ -71,7 +70,6 @@ describe("backend API contracts", () => {
 			netWorthThreshold: [
 				{
 					instanceId: "target",
-					name: "Target",
 					status: "satisfied",
 					deterministic: { value: 3 },
 					probabilistic: null,
@@ -80,7 +78,6 @@ describe("backend API contracts", () => {
 							code: "source",
 							severity: "warning",
 							message: "Missing source",
-							date: undefined,
 							relatedAccountIds: undefined,
 							relatedTransactionIds: ["tx"],
 						},
@@ -127,7 +124,7 @@ describe("generated payload key parity", () => {
 			keyof GeneratedEvaluationTables
 		>();
 		expectTypeOf<keyof EvaluationResultEnvelope>().toEqualTypeOf<
-			keyof GeneratedEvaluationResultEnvelope
+			keyof EvaluationResultTablesFinancialIndependenceItem
 		>();
 		expectTypeOf<keyof ProjectionResult>().toEqualTypeOf<
 			keyof GeneratedProjectionResult

@@ -67,7 +67,7 @@ func TestFundingPrefersCarriedBalancesOverRows(t *testing.T) {
 	account := types.Account{ID: source, Name: "Cash", Kind: types.AccountKindCash, MinBalance: &floor, Enabled: true, Display: types.PassthroughDisplay(source, "Cash")}
 	event := types.TransactionEvent{
 		Date: "2026-02-05", Sequence: 1,
-		Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: transaction.ID},
+		Origin:          types.TransactionOrigin{TransactionID: transaction.ID},
 		RequestedAmount: 6.49, RealizedAmount: 3.51,
 		AccountDeltas:  []transactionAccountDelta{{AccountID: source, Delta: -3.51}},
 		BalancesBefore: map[string]float64{source: 3.51},

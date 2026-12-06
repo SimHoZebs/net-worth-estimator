@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"reflect"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -17,43 +18,6 @@ import (
 // represented in starting balances, not in this verdict; the frontend
 // breakdown over recorded transactions remains the place to inspect what
 // already happened.
-
-// CycleFulfillmentPathResult is the deterministic result shape.
-type CycleFulfillmentPathResult struct {
-	AccountIDs     []string `json:"accountIds"`
-	StatementDay   int      `json:"statementDay"`
-	Budget         float64  `json:"budget"`
-	CycleStart     IsoDate  `json:"cycleStart"`
-	CycleEnd       IsoDate  `json:"cycleEnd"`
-	WindowStart    IsoDate  `json:"windowStart"`
-	DaysTotal      int      `json:"daysTotal"`
-	DaysLeft       int      `json:"daysLeft"`
-	RecordedSpend  float64  `json:"recordedSpend"`
-	ScheduledSpend float64  `json:"scheduledSpend"`
-	Spent          float64  `json:"spent"`
-	Remaining      float64  `json:"remaining"`
-	WithinBudget   bool     `json:"withinBudget"`
-	Shortfall      float64  `json:"shortfall"`
-}
-
-func (r *CycleFulfillmentPathResult) ToJSON() types.JsonValue {
-	return map[string]any{
-		"accountIds":     r.AccountIDs,
-		"statementDay":   r.StatementDay,
-		"budget":         roundCurrency(r.Budget),
-		"cycleStart":     r.CycleStart,
-		"cycleEnd":       r.CycleEnd,
-		"windowStart":    r.WindowStart,
-		"daysTotal":      r.DaysTotal,
-		"daysLeft":       r.DaysLeft,
-		"recordedSpend":  roundCurrency(r.RecordedSpend),
-		"scheduledSpend": roundCurrency(r.ScheduledSpend),
-		"spent":          roundCurrency(r.Spent),
-		"remaining":      roundCurrency(r.Budget - r.Spent),
-		"withinBudget":   r.WithinBudget,
-		"shortfall":      roundCurrency(r.Shortfall),
-	}
-}
 
 // resolveStatementCycle anchors the statement window at statementDay (1-28)
 // around todayIso. It returns the inclusive cycle start and the exclusive
@@ -165,19 +129,22 @@ func EvaluateCycleFulfillmentTimeline(timeline *types.EvaluationTimeline, config
 	if !withinBudget {
 		shortfall = roundedSpent - roundedBudget
 	}
+	// Amounts are rounded here, at the producer, because the typed struct
+	// marshals directly; remaining rounds the unrounded difference,
+	// exactly as the previous map serializer did.
 	return &CycleFulfillmentPathResult{
 		AccountIDs:     append([]string(nil), config.AccountIDs...),
 		StatementDay:   config.StatementDay,
-		Budget:         config.Budget,
+		Budget:         roundedBudget,
 		CycleStart:     IsoDate(cycleStart),
 		CycleEnd:       IsoDate(cycleEnd),
 		WindowStart:    IsoDate(windowStart),
 		DaysTotal:      DaysBetween(cycleStart, cycleEndExclusive),
 		DaysLeft:       maxInt(0, DaysBetween(projectionStart, cycleEndExclusive)),
-		RecordedSpend:  recorded,
-		ScheduledSpend: scheduled,
-		Spent:          spent,
-		Remaining:      config.Budget - spent,
+		RecordedSpend:  roundCurrency(recorded),
+		ScheduledSpend: roundCurrency(scheduled),
+		Spent:          roundedSpent,
+		Remaining:      roundCurrency(config.Budget - spent),
 		WithinBudget:   withinBudget,
 		Shortfall:      shortfall,
 	}
@@ -230,6 +197,10 @@ var cycleFulfillmentDefinition = &Evaluator{
 
 	ParseConfig: typedConfigParser(ParseCycleFulfillmentConfig),
 
+	ConfigType:        reflect.TypeFor[types.CycleFulfillmentConfig](),
+	DeterministicType: reflect.TypeFor[CycleFulfillmentPathResult](),
+	ProbabilisticType: reflect.TypeFor[CycleFulfillmentProbabilisticResult](),
+
 	HasReferences:     true,
 	References:        cycleReferences,
 	RewriteReferences: rewriteCycleReferences,
@@ -253,16 +224,21 @@ var cycleFulfillmentDefinition = &Evaluator{
 	},
 	Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
 		acc := accumulator.(*binaryOutcomeAccumulator)
-		percentiles := ComputePercentiles(acc.amounts)
-		return map[string]any{
-			"runCount":                acc.runCount,
-			"withinBudgetRunCount":    acc.successCount,
-			"withinBudgetProbability": acc.successProbability(),
-			"spentPercentiles":        percentilesToJSON(percentiles),
+		return &CycleFulfillmentProbabilisticResult{
+			RunCount:                acc.runCount,
+			SpentPercentiles:        ComputePercentiles(acc.amounts),
+			WithinBudgetProbability: acc.successProbability(),
+			WithinBudgetRunCount:    acc.successCount,
 		}, nil
 	},
 	Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {
-		return binaryOutcomeStatus(deterministic, probabilistic, "withinBudgetProbability", func(deterministic PathResult) bool {
+		return binaryOutcomeStatus(deterministic, probabilistic, func(value types.JsonValue) (float64, bool) {
+			result, ok := value.(*CycleFulfillmentProbabilisticResult)
+			if !ok {
+				return 0, false
+			}
+			return result.WithinBudgetProbability, true
+		}, func(deterministic PathResult) bool {
 			result, ok := deterministic.(*CycleFulfillmentPathResult)
 			return ok && result.WithinBudget
 		})

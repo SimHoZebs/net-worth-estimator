@@ -289,3 +289,39 @@ func TestImportModelRestoresEvaluationOrder(t *testing.T) {
 	}
 	assertDocumentOrder("no-op import")
 }
+
+// TestImportModelAcceptsFractionalEvaluationYears pins that the per-kind
+// config schema never rejects a shape the FI parser accepts: the parser
+// truncates any finite evaluationYears number, so a fractional value
+// must pass the HTTP boundary and save.
+func TestImportModelAcceptsFractionalEvaluationYears(t *testing.T) {
+	database := openAPIStore(t)
+	handler := New(database, Config{})
+
+	document := importTestModel()
+	document.Evaluations.Rows[types.EvaluationTypeFinancialIndependence] = []types.EvaluationInstance[types.JsonValue]{{
+		InstanceID: "fi-fractional", Name: "FI fractional", Enabled: true,
+		Config: map[string]any{
+			"minimumNetWorth": 0.0, "annualExpenseTarget": 0.0, "annualExpenseGrowthRate": 0.0,
+			"withdrawalRate": 0.04, "evaluationYears": 2.7, "requiredConfidence": 0.5,
+			"sources": []any{}, "continuingTransactionIds": []any{}, "principalPolicy": "allow-drawdown",
+		},
+	}}
+
+	result := importRequest(t, handler, map[string]any{"model": document})
+	if !result.Saved {
+		t.Fatalf("fractional evaluationYears import issues = %+v", result.Issues)
+	}
+	stored, err := database.LoadModel()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	rows := stored.Evaluations.Rows[types.EvaluationTypeFinancialIndependence]
+	if len(rows) != 1 {
+		t.Fatalf("stored FI rows = %+v, want the imported instance", rows)
+	}
+	config, ok := rows[0].Config.(map[string]any)
+	if !ok || config["evaluationYears"] != 2.7 {
+		t.Fatalf("stored FI config = %+v, want fractional evaluationYears preserved raw", rows[0].Config)
+	}
+}

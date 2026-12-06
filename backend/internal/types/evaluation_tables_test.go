@@ -15,7 +15,7 @@ import (
 
 const goldenEvaluationTablesJSON = `{"financialIndependence":[{"instanceId":"fi-1","name":"FI","enabled":true,"config":{"minimumNetWorth":100,"sources":[]}}],"netWorthThreshold":[{"instanceId":"th-1","name":"Threshold","enabled":true,"config":{"target":500}}],"accountBalance":[{"instanceId":"bal-1","name":"Reserve","enabled":false,"config":{"accountId":"checking","target":250}}],"transactionFulfillment":[{"instanceId":"ful-1","name":"Fulfillment","enabled":true,"config":{"transactionIds":["tx-1"]}}],"cycleFulfillment":[{"instanceId":"cyc-1","name":"Cycle","enabled":true,"config":{"accountIds":["card-1"],"budget":800,"statementDay":15}}]}`
 
-const goldenEvaluationResultTablesJSON = `{"financialIndependence":[{"instanceId":"fi-1","name":"FI","status":"satisfied","deterministic":{"reached":true},"probabilistic":null,"diagnostics":[]}],"netWorthThreshold":[],"accountBalance":[],"transactionFulfillment":[],"cycleFulfillment":[]}`
+const goldenEvaluationResultTablesJSON = `{"financialIndependence":[{"instanceId":"fi-1","status":"satisfied","deterministic":{"reached":true},"probabilistic":null,"diagnostics":[]}],"netWorthThreshold":[],"accountBalance":[],"transactionFulfillment":[],"cycleFulfillment":[]}`
 
 const goldenEmptyTablesJSON = `{"financialIndependence":[],"netWorthThreshold":[],"accountBalance":[],"transactionFulfillment":[],"cycleFulfillment":[]}`
 
@@ -55,7 +55,7 @@ func TestEvaluationTablesWireBytesMatchParentCommit(t *testing.T) {
 
 	results := EmptyEvaluationResultTables()
 	results.Rows[EvaluationTypeFinancialIndependence] = []EvaluationResultEnvelope{{
-		InstanceID: "fi-1", Name: "FI", Status: StatusSatisfied,
+		InstanceID: "fi-1", Status: StatusSatisfied,
 		Deterministic: map[string]any{"reached": true}, Probabilistic: nil,
 		Diagnostics: []EvaluationDiagnostic{},
 	}}

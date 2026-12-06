@@ -38,7 +38,7 @@ function event(overrides: Partial<TransactionEvent> = {}): TransactionEvent {
 	return {
 		date: "2026-02-05",
 		sequence: 1,
-		origin: { type: "transaction", transactionId: "bill" },
+		origin: { transactionId: "bill" },
 		requestedAmount: 200,
 		realizedAmount: 100,
 		accountDeltas: [{ accountId: "checking", delta: -100 }],
@@ -126,11 +126,11 @@ describe("projection transaction evidence", () => {
 				event({ date: "2026-01-30", sequence: 0 }),
 				event({
 					sequence: 1,
-					origin: { type: "transaction", transactionId: "z-first" },
+					origin: { transactionId: "z-first" },
 				}),
 				event({
 					sequence: 2,
-					origin: { type: "transaction", transactionId: "a-second" },
+					origin: { transactionId: "a-second" },
 				}),
 			]),
 			null,

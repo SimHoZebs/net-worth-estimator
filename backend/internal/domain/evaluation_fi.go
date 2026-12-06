@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"sort"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -12,31 +13,6 @@ import (
 
 const fiEpsilon = FIShortfallTolerance
 
-// FIRow is one candidate-date analysis row.
-type FIRow struct {
-	Date                     IsoDate               `json:"date"`
-	NetWorth                 float64               `json:"netWorth"`
-	MinimumNetWorth          float64               `json:"minimumNetWorth"`
-	MinimumNetWorthMet       bool                  `json:"minimumNetWorthMet"`
-	AnnualDirectIncome       float64               `json:"annualDirectIncome"`
-	AssetContributions       []FIAssetContribution `json:"assetContributions"`
-	SelectedAssetBalance     float64               `json:"selectedAssetBalance"`
-	AnnualWithdrawalCapacity float64               `json:"annualWithdrawalCapacity"`
-	TotalAnnualCapacity      float64               `json:"totalAnnualCapacity"`
-	AnnualExpenseTarget      float64               `json:"annualExpenseTarget"`
-	CoverageRatio            float64               `json:"coverageRatio"`
-	IsCovered                bool                  `json:"isCovered"`
-	IsEligible               bool                  `json:"isEligible"`
-}
-
-// FIAssetContribution is per-asset withdrawal capacity.
-type FIAssetContribution struct {
-	AccountID                string  `json:"accountId"`
-	Balance                  float64 `json:"balance"`
-	WithdrawalRate           float64 `json:"withdrawalRate"`
-	AnnualWithdrawalCapacity float64 `json:"annualWithdrawalCapacity"`
-}
-
 type withdrawalAttempt struct {
 	date               IsoDate
 	accountID          *string
@@ -45,49 +21,13 @@ type withdrawalAttempt struct {
 	bindingConstraints []accountTransactionConstraint
 }
 
-// FIWithdrawalSummary is the wire shape for withdrawal results.
-type FIWithdrawalSummary struct {
-	RequestedAmount          float64           `json:"requestedAmount"`
-	RealizedAmount           float64           `json:"realizedAmount"`
-	ShortfallAmount          float64           `json:"shortfallAmount"`
-	FirstShortfallDate       *IsoDate          `json:"firstShortfallDate"`
-	LastShortfallDate        *IsoDate          `json:"lastShortfallDate"`
-	ShortfallOccurrenceCount int               `json:"shortfallOccurrenceCount"`
-	Constraints              []types.JsonValue `json:"constraints"`
-	RelatedAccountIDs        []string          `json:"relatedAccountIds"`
-	Accounts                 []map[string]any  `json:"accounts"`
-	FirstShortfall           map[string]any    `json:"firstShortfall"`
-}
+// fiPtr returns a pointer to a copy of value, for the conditional
+// FIRunOutcome evidence fields whose presence marks the outcome status.
+func fiPtr[T any](value T) *T { return &value }
 
-// FIRunOutcome is the tagged union of summary/detailed/ineligible outcomes.
-type FIRunOutcome struct {
-	CandidateDate                    IsoDate              `json:"candidateDate"`
-	Status                           string               `json:"status"` // "summary" | "ineligible" | "evaluated"
-	SimulationAttempted              bool                 `json:"simulationAttempted,omitempty"`
-	MinimumNetWorthMet               bool                 `json:"minimumNetWorthMet"`
-	InitialCoverageMet               bool                 `json:"initialCoverageMet"`
-	ExpensesFullyCovered             bool                 `json:"expensesFullyCovered"`
-	HadWithdrawalShortfall           bool                 `json:"hadWithdrawalShortfall"`
-	StartingSelectedAssetBalance     float64              `json:"startingSelectedAssetBalance"`
-	EndingSelectedAssetBalance       float64              `json:"endingSelectedAssetBalance"`
-	StartingRealSelectedAssetBalance float64              `json:"startingRealSelectedAssetBalance"`
-	EndingRealSelectedAssetBalance   float64              `json:"endingRealSelectedAssetBalance"`
-	PrincipalReplenished             bool                 `json:"principalReplenished"`
-	CycleEstablished                 bool                 `json:"cycleEstablished"`
-	FirstShortfallDate               *IsoDate             `json:"firstShortfallDate,omitempty"`
-	Withdrawals                      *FIWithdrawalSummary `json:"withdrawals,omitempty"`
-	BalanceTrajectory                []map[string]any     `json:"balanceTrajectory,omitempty"`
-}
-
-// FIAnalysisResult is the full deterministic FI result.
-type FIAnalysisResult struct {
-	Rows        []FIRow         `json:"rows"`
-	RunOutcomes []*FIRunOutcome `json:"runOutcomes"`
-	Milestones  struct {
-		FirstCoverageDate       *IsoDate `json:"firstCoverageDate"`
-		FirstSelfSustainingDate *IsoDate `json:"firstSelfSustainingDate"`
-	} `json:"milestones"`
-}
+// fiShortfallDatePtr boxes a summary outcome's first-shortfall date so the
+// key marshals even when the date itself is nil.
+func fiShortfallDatePtr(date *IsoDate) **IsoDate { return &date }
 
 // BuildFICandidateDates returns canonical monthly candidate start dates.
 func BuildFICandidateDates(projectionStartDate, projectionEndDate IsoDate, evaluationYears int) []IsoDate {
@@ -411,16 +351,16 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 			Status:                           "ineligible",
 			MinimumNetWorthMet:               candidate.MinimumNetWorthMet,
 			InitialCoverageMet:               candidate.IsCovered,
-			ExpensesFullyCovered:             false,
-			HadWithdrawalShortfall:           false,
-			StartingSelectedAssetBalance:     candidate.SelectedAssetBalance,
-			EndingSelectedAssetBalance:       candidate.SelectedAssetBalance,
-			StartingRealSelectedAssetBalance: candidate.SelectedAssetBalance,
-			EndingRealSelectedAssetBalance:   candidate.SelectedAssetBalance,
-			PrincipalReplenished:             false,
+			ExpensesFullyCovered:             fiPtr(false),
+			HadWithdrawalShortfall:           fiPtr(false),
+			StartingSelectedAssetBalance:     fiPtr(candidate.SelectedAssetBalance),
+			EndingSelectedAssetBalance:       fiPtr(candidate.SelectedAssetBalance),
+			StartingRealSelectedAssetBalance: fiPtr(candidate.SelectedAssetBalance),
+			EndingRealSelectedAssetBalance:   fiPtr(candidate.SelectedAssetBalance),
+			PrincipalReplenished:             fiPtr(false),
 			CycleEstablished:                 false,
 			Withdrawals:                      summarizeWithdrawals(nil),
-			BalanceTrajectory:                []map[string]any{},
+			BalanceTrajectory:                fiPtr([]types.FIBalanceTrajectoryPoint{}),
 		}, nil
 	}
 	candidateRow := latestRowAtOrBefore(path.Rows, candidate.Date)
@@ -443,11 +383,11 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 			return &FIRunOutcome{
 				CandidateDate:       candidate.Date,
 				Status:              "summary",
-				SimulationAttempted: false,
+				SimulationAttempted: fiPtr(false),
 				MinimumNetWorthMet:  candidate.MinimumNetWorthMet,
 				InitialCoverageMet:  candidate.IsCovered,
 				CycleEstablished:    false,
-				FirstShortfallDate:  nil,
+				FirstShortfallDate:  fiShortfallDatePtr(nil),
 			}, nil
 		}
 	}
@@ -468,15 +408,15 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 	}, initializeBranchSimulationState(candidateBalances, path.TransactionEvents, candidate.Date, path), path.ProjectionStartDate, monteCarloSample)
 	balances := transitions.State.Balances
 	selectedAccountIDs := assetRateOrder
-	balanceTrajectoryRow := func(date IsoDate) map[string]any {
-		accountsPayload := make([]types.JsonValue, 0, len(selectedAccountIDs))
+	balanceTrajectoryRow := func(date IsoDate) types.FIBalanceTrajectoryPoint {
+		accountsPayload := make([]types.FIBalanceTrajectoryAccount, 0, len(selectedAccountIDs))
 		for _, accountID := range selectedAccountIDs {
-			accountsPayload = append(accountsPayload, map[string]any{
-				"accountId": accountID,
-				"balance":   balances[accountID],
+			accountsPayload = append(accountsPayload, types.FIBalanceTrajectoryAccount{
+				AccountID: accountID,
+				Balance:   balances[accountID],
 			})
 		}
-		return map[string]any{"date": date, "accounts": accountsPayload}
+		return types.FIBalanceTrajectoryPoint{Accounts: accountsPayload, Date: date}
 	}
 
 	cycleEnd := AddYearsClamped(candidate.Date, plan.EvaluationYears)
@@ -513,7 +453,7 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 		firstShortfallDate           *IsoDate
 		withdrawalAttempts           []withdrawalAttempt
 		remainingWithdrawalByAccount map[string]float64
-		balanceTrajectory            []map[string]any
+		balanceTrajectory            []types.FIBalanceTrajectoryPoint
 	}
 
 	// First application/transition error is surfaced after the behavior loop as an
@@ -524,7 +464,7 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 		Initialize: func() branchState {
 			state := branchState{
 				remainingWithdrawalByAccount: map[string]float64{},
-				balanceTrajectory:            []map[string]any{},
+				balanceTrajectory:            []types.FIBalanceTrajectoryPoint{},
 			}
 			if captureBalanceTrajectory {
 				state.balanceTrajectory = append(state.balanceTrajectory, balanceTrajectoryRow(candidate.Date))
@@ -635,11 +575,11 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 				return &FIRunOutcome{
 					CandidateDate:       candidate.Date,
 					Status:              "summary",
-					SimulationAttempted: true,
+					SimulationAttempted: fiPtr(true),
 					MinimumNetWorthMet:  true,
 					InitialCoverageMet:  true,
 					CycleEstablished:    false,
-					FirstShortfallDate:  state.firstShortfallDate,
+					FirstShortfallDate:  fiShortfallDatePtr(state.firstShortfallDate),
 				}
 			}
 			endingSelectedAssetBalance := 0.0
@@ -662,11 +602,11 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 				return &FIRunOutcome{
 					CandidateDate:       candidate.Date,
 					Status:              "summary",
-					SimulationAttempted: true,
+					SimulationAttempted: fiPtr(true),
 					MinimumNetWorthMet:  true,
 					InitialCoverageMet:  true,
 					CycleEstablished:    cycleEstablished,
-					FirstShortfallDate:  nil,
+					FirstShortfallDate:  fiShortfallDatePtr(nil),
 				}
 			}
 			status := "ineligible"
@@ -678,16 +618,16 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 				Status:                           status,
 				MinimumNetWorthMet:               candidate.MinimumNetWorthMet,
 				InitialCoverageMet:               candidate.IsCovered,
-				ExpensesFullyCovered:             !state.hadWithdrawalShortfall,
-				HadWithdrawalShortfall:           state.hadWithdrawalShortfall,
-				StartingSelectedAssetBalance:     startingSelectedAssetBalance,
-				EndingSelectedAssetBalance:       endingSelectedAssetBalance,
-				StartingRealSelectedAssetBalance: startingSelectedAssetBalance,
-				EndingRealSelectedAssetBalance:   endingRealSelectedAssetBalance,
-				PrincipalReplenished:             principalReplenished,
+				ExpensesFullyCovered:             fiPtr(!state.hadWithdrawalShortfall),
+				HadWithdrawalShortfall:           fiPtr(state.hadWithdrawalShortfall),
+				StartingSelectedAssetBalance:     fiPtr(startingSelectedAssetBalance),
+				EndingSelectedAssetBalance:       fiPtr(endingSelectedAssetBalance),
+				StartingRealSelectedAssetBalance: fiPtr(startingSelectedAssetBalance),
+				EndingRealSelectedAssetBalance:   fiPtr(endingRealSelectedAssetBalance),
+				PrincipalReplenished:             fiPtr(principalReplenished),
 				CycleEstablished:                 cycleEstablished,
 				Withdrawals:                      summarizeWithdrawals(state.withdrawalAttempts),
-				BalanceTrajectory:                state.balanceTrajectory,
+				BalanceTrajectory:                fiPtr(state.balanceTrajectory),
 			}
 		},
 	}
@@ -717,11 +657,14 @@ func EvaluateFinancialIndependence(path *types.ProjectionPath, plan *types.FIPla
 	}
 	sort.Slice(filtered, func(i, j int) bool { return CompareIsoDates(filtered[i], filtered[j]) < 0 })
 
-	result := &FIAnalysisResult{}
+	result := &FIAnalysisResult{
+		Rows:        []FIRow{},
+		RunOutcomes: []*FIRunOutcome{},
+	}
 	for _, date := range filtered {
 		row := latestRowAtOrBefore(path.Rows, date)
 		annualDirectIncome := realizedCashflowBetween(path.TransactionEvents, cashflowIDs, date, AddYearsClamped(date, 1))
-		analysisRow := FIRow{Date: date}
+		analysisRow := FIRow{Date: date, AssetContributions: []FIAssetContribution{}}
 		analysisRow.MinimumNetWorth = plan.MinimumNetWorth
 		// One balance map per candidate (O(A)) instead of one snapshot scan
 		// per selected asset (O(S*A)). balancesAt zero-fills missing
@@ -833,7 +776,6 @@ func AvailableFIPlan(path *types.ProjectionPath, config *types.FIPlan) *types.FI
 
 type fiAccumulator struct {
 	candidateDates     []IsoDate
-	coverageRatios     [][]float64
 	cycleSuccessCounts []int
 	requiredConfidence float64
 	successfulRunCount int
@@ -850,6 +792,10 @@ var financialIndependenceDefinition = &Evaluator{NeedsPath: true,
 	// fresh simulation.
 
 	ParseConfig: typedConfigParser(ParseFIPlan),
+
+	ConfigType:        reflect.TypeFor[types.FIPlan](),
+	DeterministicType: reflect.TypeFor[FIAnalysisResult](),
+	ProbabilisticType: reflect.TypeFor[FIProbabilisticResult](),
 
 	HasReferences:     true,
 	References:        financialIndependenceReferences,
@@ -906,13 +852,11 @@ var financialIndependenceDefinition = &Evaluator{NeedsPath: true,
 		analysis := deterministic.(*FIAnalysisResult)
 		acc := &fiAccumulator{
 			candidateDates:     make([]IsoDate, len(analysis.Rows)),
-			coverageRatios:     make([][]float64, len(analysis.Rows)),
 			cycleSuccessCounts: make([]int, len(analysis.Rows)),
 			requiredConfidence: typed.RequiredConfidence,
 		}
 		for index, row := range analysis.Rows {
 			acc.candidateDates[index] = row.Date
-			acc.coverageRatios[index] = []float64{}
 		}
 		return acc, nil
 	},
@@ -926,7 +870,6 @@ var financialIndependenceDefinition = &Evaluator{NeedsPath: true,
 			if row.Date != acc.candidateDates[index] {
 				return fmt.Errorf("FI evaluation returned an inconsistent candidate schedule.")
 			}
-			acc.coverageRatios[index] = append(acc.coverageRatios[index], row.CoverageRatio)
 		}
 		firstSuccessIndex := -1
 		for index, outcome := range analysis.RunOutcomes {
@@ -946,13 +889,9 @@ var financialIndependenceDefinition = &Evaluator{NeedsPath: true,
 	},
 	Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
 		acc := accumulator.(*fiAccumulator)
-		var medianCoverageDate, selfSustainingDate *IsoDate
+		var selfSustainingDate *IsoDate
 		var selfSustainingProbability *float64
 		for index := 0; index < len(acc.candidateDates); index++ {
-			if medianCoverageDate == nil && medianValue(acc.coverageRatios[index]) >= 1 {
-				date := acc.candidateDates[index]
-				medianCoverageDate = &date
-			}
 			probability := 0.0
 			if acc.runCount > 0 {
 				probability = float64(acc.cycleSuccessCounts[index]) / float64(acc.runCount)
@@ -967,23 +906,19 @@ var financialIndependenceDefinition = &Evaluator{NeedsPath: true,
 		if acc.runCount > 0 {
 			fiProbability = float64(acc.successfulRunCount) / float64(acc.runCount)
 		}
-		payload := map[string]any{
-			"fiCycleSuccessProbability": fiProbability,
-			"medianCoverageDate":        medianCoverageDate,
-			"selfSustainingDate":        selfSustainingDate,
-			"selfSustainingProbability": selfSustainingProbability,
-		}
-		return payload, nil
+		return &FIProbabilisticResult{
+			FiCycleSuccessProbability: fiProbability,
+			SelfSustainingDate:        selfSustainingDate,
+			SelfSustainingProbability: selfSustainingProbability,
+		}, nil
 	},
 	Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {
 		if probabilistic != nil {
-			payload, ok := probabilistic.(map[string]any)
+			result, ok := probabilistic.(*FIProbabilisticResult)
 			if !ok {
 				return types.StatusNotSatisfied
 			}
-			// The payload stores *IsoDate values; a nil pointer boxed in the
-			// interface is not nil itself, so assert the concrete type.
-			if date, ok := payload["selfSustainingDate"].(*IsoDate); ok && date != nil {
+			if result.SelfSustainingDate != nil {
 				return types.StatusSatisfied
 			}
 			return types.StatusNotSatisfied

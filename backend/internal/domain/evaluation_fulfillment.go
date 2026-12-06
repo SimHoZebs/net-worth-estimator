@@ -2,32 +2,12 @@ package domain
 
 import (
 	"math"
+	"reflect"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 // Transaction fulfillment evaluation.
-
-// TransactionFulfillmentPathResult is the deterministic result shape.
-type TransactionFulfillmentPathResult struct {
-	RequestedAmount          float64  `json:"requestedAmount"`
-	RealizedAmount           float64  `json:"realizedAmount"`
-	DestinationLimitedAmount float64  `json:"destinationLimitedAmount"`
-	UnfulfilledAmount        float64  `json:"unfulfilledAmount"`
-	CompletionRate           float64  `json:"completionRate"`
-	FirstUnderfulfilledDate  *IsoDate `json:"firstUnderfulfilledDate"`
-}
-
-func (r *TransactionFulfillmentPathResult) ToJSON() types.JsonValue {
-	return map[string]any{
-		"requestedAmount":          r.RequestedAmount,
-		"realizedAmount":           r.RealizedAmount,
-		"destinationLimitedAmount": r.DestinationLimitedAmount,
-		"unfulfilledAmount":        r.UnfulfilledAmount,
-		"completionRate":           r.CompletionRate,
-		"firstUnderfulfilledDate":  r.FirstUnderfulfilledDate,
-	}
-}
 
 // EvaluateTransactionFulfillmentTimeline evaluates fulfillment over the selected transactions.
 func EvaluateTransactionFulfillmentTimeline(timeline *types.EvaluationTimeline, config types.TransactionFulfillmentConfig) *TransactionFulfillmentPathResult {
@@ -104,6 +84,10 @@ var transactionFulfillmentDefinition = &Evaluator{
 
 	ParseConfig: typedConfigParser(ParseFulfillmentConfig),
 
+	ConfigType:        reflect.TypeFor[types.TransactionFulfillmentConfig](),
+	DeterministicType: reflect.TypeFor[TransactionFulfillmentPathResult](),
+	ProbabilisticType: reflect.TypeFor[TransactionFulfillmentProbabilisticResult](),
+
 	HasReferences:     true,
 	References:        fulfillmentReferences,
 	RewriteReferences: rewriteFulfillmentReferences,
@@ -129,16 +113,21 @@ var transactionFulfillmentDefinition = &Evaluator{
 	},
 	Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
 		acc := accumulator.(*binaryOutcomeAccumulator)
-		percentiles := ComputePercentiles(acc.amounts)
-		return map[string]any{
-			"runCount":                     acc.runCount,
-			"fulfilledRunCount":            acc.successCount,
-			"fullFulfillmentProbability":   acc.successProbability(),
-			"unfulfilledAmountPercentiles": percentilesToJSON(percentiles),
+		return &TransactionFulfillmentProbabilisticResult{
+			FullFulfillmentProbability:   acc.successProbability(),
+			FulfilledRunCount:            acc.successCount,
+			RunCount:                     acc.runCount,
+			UnfulfilledAmountPercentiles: ComputePercentiles(acc.amounts),
 		}, nil
 	},
 	Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {
-		return binaryOutcomeStatus(deterministic, probabilistic, "fullFulfillmentProbability", func(deterministic PathResult) bool {
+		return binaryOutcomeStatus(deterministic, probabilistic, func(value types.JsonValue) (float64, bool) {
+			result, ok := value.(*TransactionFulfillmentProbabilisticResult)
+			if !ok {
+				return 0, false
+			}
+			return result.FullFulfillmentProbability, true
+		}, func(deterministic PathResult) bool {
 			result, ok := deterministic.(*TransactionFulfillmentPathResult)
 			return ok && result.FirstUnderfulfilledDate == nil
 		})

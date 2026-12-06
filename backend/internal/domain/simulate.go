@@ -75,7 +75,7 @@ func simulateScheduled(request types.SimulationRequest) (types.SimulationRun, er
 			event := types.TransactionEvent{
 				Date:            date,
 				Sequence:        transactionSequence,
-				Origin:          types.TransactionOrigin{Type: "transaction", TransactionID: transition.TransactionID},
+				Origin:          types.TransactionOrigin{TransactionID: transition.TransactionID},
 				RequestedAmount: transition.Result.RequestedAmount,
 				RealizedAmount:  transition.Result.RealizedAmount,
 			}

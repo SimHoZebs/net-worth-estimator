@@ -9,7 +9,7 @@ import (
 func row(date string, historical bool, netWorth float64, balances map[string]float64) types.ProjectionRow {
 	snapshots := make([]types.AccountSnapshot, 0, len(balances))
 	for accountID, balance := range balances {
-		snapshots = append(snapshots, types.AccountSnapshot{AccountID: accountID, Date: types.IsoDate(date), Balance: balance})
+		snapshots = append(snapshots, types.AccountSnapshot{AccountID: accountID, Balance: balance})
 	}
 	return types.ProjectionRow{
 		Date:             types.IsoDate(date),
@@ -144,17 +144,15 @@ func TestAccountBalanceSharesThresholdAccumulatorShape(t *testing.T) {
 		totalRuns:    4,
 		reachedDates: []string{"2027-01-01", "2027-01-01", "2028-01-01"},
 	})
-	thresholdMap, ok := threshold.(map[string]any)
+	result, ok := threshold.(*ReachedDateProbabilisticResult)
 	if !ok {
 		t.Fatalf("finalize returned %T", threshold)
 	}
-	if probability, _ := thresholdMap["probability"].(float64); probability != 0.75 {
-		t.Fatalf("probability = %v, want 0.75", thresholdMap["probability"])
+	if result.Probability != 0.75 {
+		t.Fatalf("probability = %v, want 0.75", result.Probability)
 	}
-	for _, key := range []string{"p10ReachedDate", "medianReachedDate", "p90ReachedDate"} {
-		if _, present := thresholdMap[key]; !present {
-			t.Fatalf("probabilistic result missing %q", key)
-		}
+	if result.P10ReachedDate == nil || result.MedianReachedDate == nil || result.P90ReachedDate == nil {
+		t.Fatalf("probabilistic result missing reached dates: %+v", result)
 	}
 }
 

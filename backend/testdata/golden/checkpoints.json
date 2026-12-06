@@ -264,21 +264,15 @@
         "accountSnapshots": [
           {
             "accountId": "checking",
-            "date": "2026-01-31",
-            "balance": 1500,
-            "impacts": []
+            "balance": 1500
           },
           {
             "accountId": "brokerage",
-            "date": "2026-01-31",
-            "balance": 1200,
-            "impacts": []
+            "balance": 1200
           },
           {
             "accountId": "loan",
-            "date": "2026-01-31",
-            "balance": -300,
-            "impacts": []
+            "balance": -300
           }
         ],
         "externalInflowAmount": 0,
@@ -292,26 +286,15 @@
         "accountSnapshots": [
           {
             "accountId": "checking",
-            "date": "2026-02-05",
-            "balance": 2500,
-            "impacts": [
-              {
-                "transactionId": "salary",
-                "delta": 1000
-              }
-            ]
+            "balance": 2500
           },
           {
             "accountId": "brokerage",
-            "date": "2026-02-05",
-            "balance": 1200,
-            "impacts": []
+            "balance": 1200
           },
           {
             "accountId": "loan",
-            "date": "2026-02-05",
-            "balance": -300,
-            "impacts": []
+            "balance": -300
           }
         ],
         "externalInflowAmount": 1000,
@@ -325,26 +308,15 @@
         "accountSnapshots": [
           {
             "accountId": "checking",
-            "date": "2026-02-06",
-            "balance": 2300,
-            "impacts": [
-              {
-                "transactionId": "spend",
-                "delta": -200
-              }
-            ]
+            "balance": 2300
           },
           {
             "accountId": "brokerage",
-            "date": "2026-02-06",
-            "balance": 1200,
-            "impacts": []
+            "balance": 1200
           },
           {
             "accountId": "loan",
-            "date": "2026-02-06",
-            "balance": -300,
-            "impacts": []
+            "balance": -300
           }
         ],
         "externalInflowAmount": 0,
@@ -358,31 +330,15 @@
         "accountSnapshots": [
           {
             "accountId": "checking",
-            "date": "2026-02-10",
-            "balance": 1400,
-            "impacts": [
-              {
-                "transactionId": "invest",
-                "delta": -900
-              }
-            ]
+            "balance": 1400
           },
           {
             "accountId": "brokerage",
-            "date": "2026-02-10",
-            "balance": 2100,
-            "impacts": [
-              {
-                "transactionId": "invest",
-                "delta": 900
-              }
-            ]
+            "balance": 2100
           },
           {
             "accountId": "loan",
-            "date": "2026-02-10",
-            "balance": -300,
-            "impacts": []
+            "balance": -300
           }
         ],
         "externalInflowAmount": 0,
@@ -396,31 +352,15 @@
         "accountSnapshots": [
           {
             "accountId": "checking",
-            "date": "2026-02-20",
-            "balance": 1150,
-            "impacts": [
-              {
-                "transactionId": "paydown",
-                "delta": -250
-              }
-            ]
+            "balance": 1150
           },
           {
             "accountId": "brokerage",
-            "date": "2026-02-20",
-            "balance": 2100,
-            "impacts": []
+            "balance": 2100
           },
           {
             "accountId": "loan",
-            "date": "2026-02-20",
-            "balance": -50,
-            "impacts": [
-              {
-                "transactionId": "paydown",
-                "delta": 250
-              }
-            ]
+            "balance": -50
           }
         ],
         "externalInflowAmount": 0,
@@ -433,7 +373,6 @@
         "date": "2026-02-05",
         "sequence": 0,
         "origin": {
-          "type": "transaction",
           "transactionId": "salary"
         },
         "requestedAmount": 1000,
@@ -449,7 +388,6 @@
         "date": "2026-02-06",
         "sequence": 1,
         "origin": {
-          "type": "transaction",
           "transactionId": "spend"
         },
         "requestedAmount": 200,
@@ -465,7 +403,6 @@
         "date": "2026-02-10",
         "sequence": 2,
         "origin": {
-          "type": "transaction",
           "transactionId": "invest"
         },
         "requestedAmount": 900,
@@ -485,7 +422,6 @@
         "date": "2026-02-20",
         "sequence": 3,
         "origin": {
-          "type": "transaction",
           "transactionId": "paydown"
         },
         "requestedAmount": 250,
@@ -754,21 +690,15 @@
           "accountSnapshots": [
             {
               "accountId": "checking",
-              "date": "2026-01-31",
-              "balance": 1500,
-              "impacts": []
+              "balance": 1500
             },
             {
               "accountId": "brokerage",
-              "date": "2026-01-31",
-              "balance": 1200,
-              "impacts": []
+              "balance": 1200
             },
             {
               "accountId": "loan",
-              "date": "2026-01-31",
-              "balance": -300,
-              "impacts": []
+              "balance": -300
             }
           ],
           "externalInflowAmount": 0,
@@ -782,26 +712,15 @@
           "accountSnapshots": [
             {
               "accountId": "checking",
-              "date": "2026-02-05",
-              "balance": 2500,
-              "impacts": [
-                {
-                  "transactionId": "salary",
-                  "delta": 1000
-                }
-              ]
+              "balance": 2500
             },
             {
               "accountId": "brokerage",
-              "date": "2026-02-05",
-              "balance": 1200,
-              "impacts": []
+              "balance": 1200
             },
             {
               "accountId": "loan",
-              "date": "2026-02-05",
-              "balance": -300,
-              "impacts": []
+              "balance": -300
             }
           ],
           "externalInflowAmount": 1000,
@@ -815,26 +734,15 @@
           "accountSnapshots": [
             {
               "accountId": "checking",
-              "date": "2026-02-06",
-              "balance": 2300,
-              "impacts": [
-                {
-                  "transactionId": "spend",
-                  "delta": -200
-                }
-              ]
+              "balance": 2300
             },
             {
               "accountId": "brokerage",
-              "date": "2026-02-06",
-              "balance": 1200,
-              "impacts": []
+              "balance": 1200
             },
             {
               "accountId": "loan",
-              "date": "2026-02-06",
-              "balance": -300,
-              "impacts": []
+              "balance": -300
             }
           ],
           "externalInflowAmount": 0,
@@ -848,31 +756,15 @@
           "accountSnapshots": [
             {
               "accountId": "checking",
-              "date": "2026-02-10",
-              "balance": 1400,
-              "impacts": [
-                {
-                  "transactionId": "invest",
-                  "delta": -900
-                }
-              ]
+              "balance": 1400
             },
             {
               "accountId": "brokerage",
-              "date": "2026-02-10",
-              "balance": 2100,
-              "impacts": [
-                {
-                  "transactionId": "invest",
-                  "delta": 900
-                }
-              ]
+              "balance": 2100
             },
             {
               "accountId": "loan",
-              "date": "2026-02-10",
-              "balance": -300,
-              "impacts": []
+              "balance": -300
             }
           ],
           "externalInflowAmount": 0,
@@ -886,31 +778,15 @@
           "accountSnapshots": [
             {
               "accountId": "checking",
-              "date": "2026-02-20",
-              "balance": 1150,
-              "impacts": [
-                {
-                  "transactionId": "paydown",
-                  "delta": -250
-                }
-              ]
+              "balance": 1150
             },
             {
               "accountId": "brokerage",
-              "date": "2026-02-20",
-              "balance": 2100,
-              "impacts": []
+              "balance": 2100
             },
             {
               "accountId": "loan",
-              "date": "2026-02-20",
-              "balance": -50,
-              "impacts": [
-                {
-                  "transactionId": "paydown",
-                  "delta": 250
-                }
-              ]
+              "balance": -50
             }
           ],
           "externalInflowAmount": 0,

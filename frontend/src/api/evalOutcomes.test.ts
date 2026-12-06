@@ -15,7 +15,6 @@ function envelope(
 ): EvaluationResultEnvelope {
 	return {
 		instanceId: "e1",
-		name: "E1",
 		status: "satisfied",
 		deterministic: null,
 		probabilistic: null,

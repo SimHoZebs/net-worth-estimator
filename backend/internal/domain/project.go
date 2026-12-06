@@ -15,6 +15,12 @@ func init() {
 	evaluationRegistryInstance.Register(accountBalanceDefinition)
 	evaluationRegistryInstance.Register(transactionFulfillmentDefinition)
 	evaluationRegistryInstance.Register(cycleFulfillmentDefinition)
+	// Hand each shipped definition's declared wire types to the types
+	// table codec, which cannot import this registry, so its OpenAPI
+	// schemas can be per-kind. Test-local registries never reach here.
+	for _, definition := range evaluationRegistryInstance.definitions {
+		types.RegisterEvaluationKindWireTypes(definition.Type, definition.ConfigType, definition.DeterministicType, definition.ProbabilisticType)
+	}
 }
 
 // ProjectCore is the single composed projection entry point: prepare,

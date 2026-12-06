@@ -29,7 +29,6 @@ import type { PaymentTerms } from "@/api/generated/model/paymentTerms.ts";
 import type { Schedule } from "@/api/generated/model/schedule.ts";
 import type { TransactionRow } from "@/api/generated/model/transactionRow.ts";
 import type { AmountPreset as GeneratedAmountPreset } from "@/api/generated/model/amountPreset.ts";
-import type { EvaluationInstanceInterface } from "@/api/generated/model/evaluationInstanceInterface.ts";
 import type { PlannedPurchase as GeneratedPlannedPurchase } from "@/api/generated/model/plannedPurchase.ts";
 import { ApiHttpError } from "@/api/http.ts";
 import { nextUtcMidnight, todayIso } from "@/domain/format.ts";
@@ -78,9 +77,12 @@ function normalizePreset(row: GeneratedAmountPreset): AmountPreset {
 }
 
 /** Single normalization for a generated evaluation instance into the display shape. */
-function normalizeEvaluationInstance(
-	row: EvaluationInstanceInterface,
-): EvaluationInstance {
+function normalizeEvaluationInstance(row: {
+	instanceId: string;
+	name: string;
+	enabled: boolean;
+	config: unknown;
+}): EvaluationInstance {
 	return {
 		instanceId: row.instanceId,
 		name: row.name,
@@ -606,7 +608,15 @@ export function evalSummaryOptions(scope = getUserScope()) {
 				const result = (await listEvaluationSummary({ signal })).data;
 				const tables = result.evaluations;
 				const normalize = (
-					rows: EvaluationInstanceInterface[] | null | undefined,
+					rows:
+						| {
+								instanceId: string;
+								name: string;
+								enabled: boolean;
+								config: unknown;
+						  }[]
+						| null
+						| undefined,
 				): EvaluationInstance[] =>
 					(rows ?? []).map(normalizeEvaluationInstance);
 				const evaluations = {} as EvaluationTables;

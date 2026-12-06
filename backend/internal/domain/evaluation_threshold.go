@@ -2,6 +2,7 @@ package domain
 
 import (
 	"math"
+	"reflect"
 	"sort"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -9,30 +10,9 @@ import (
 
 // Net worth threshold evaluation.
 
-// ReachedDatePathResult is the deterministic result shape shared by every
-// evaluation whose outcome is the first date a measure crossed a target.
-type ReachedDatePathResult struct {
-	Reached          bool    `json:"reached"`
-	FirstReachedDate *string `json:"firstReachedDate"`
-}
-
-func (r *ReachedDatePathResult) ToJSON() types.JsonValue {
-	return map[string]any{
-		"reached":          r.Reached,
-		"firstReachedDate": r.FirstReachedDate,
-	}
-}
-
 type thresholdAccumulator struct {
 	reachedDates []string
 	totalRuns    int
-}
-
-// reachedDateResult is shared by every evaluation whose outcome is "the first
-// date this measure crossed a target". It keeps the stochastic aggregation in
-// one place instead of per evaluation type.
-type reachedDateResult interface {
-	firstReached() *string
 }
 
 // NewReachedDateReader builds the Reader plugin: a reader definition
@@ -41,8 +21,6 @@ type reachedDateResult interface {
 // config validation, path evaluation, and the deterministic satisfied
 // predicate. Accumulation, finalization, and stochastic status come from
 // the shared wiring.
-
-func (r *ReachedDatePathResult) firstReached() *string { return r.FirstReachedDate }
 
 func NewReachedDateReader(
 	evalType, name string,
@@ -67,6 +45,9 @@ func newReachedDateEvaluator(
 		ParseConfig:  parse,
 		EvaluatePath: evaluate,
 
+		DeterministicType: reflect.TypeFor[ReachedDatePathResult](),
+		ProbabilisticType: reflect.TypeFor[ReachedDateProbabilisticResult](),
+
 		CreateAccumulator: func(config any, deterministic PathResult) (Accumulator, error) {
 			return &thresholdAccumulator{reachedDates: []string{}}, nil
 		},
@@ -76,12 +57,11 @@ func newReachedDateEvaluator(
 		},
 		Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {
 			if probabilistic != nil {
-				payload, ok := probabilistic.(map[string]any)
+				result, ok := probabilistic.(*ReachedDateProbabilisticResult)
 				if !ok {
 					return types.StatusNotSatisfied
 				}
-				probability, _ := payload["probability"].(float64)
-				if probability >= 0.5 {
+				if result.Probability >= 0.5 {
 					return types.StatusSatisfied
 				}
 				return types.StatusNotSatisfied
@@ -98,10 +78,8 @@ func newReachedDateEvaluator(
 func accumulateReachedDate(accumulator Accumulator, pathResult PathResult) error {
 	acc := accumulator.(*thresholdAccumulator)
 	acc.totalRuns++
-	if reached, ok := pathResult.(reachedDateResult); ok {
-		if date := reached.firstReached(); date != nil {
-			acc.reachedDates = append(acc.reachedDates, *date)
-		}
+	if reached, ok := pathResult.(*ReachedDatePathResult); ok && reached.FirstReachedDate != nil {
+		acc.reachedDates = append(acc.reachedDates, *reached.FirstReachedDate)
 	}
 	return nil
 }
@@ -116,11 +94,11 @@ func finalizeReachedDates(acc *thresholdAccumulator) types.JsonValue {
 	if acc.totalRuns > 0 {
 		probability = float64(len(dates)) / float64(acc.totalRuns)
 	}
-	return map[string]any{
-		"probability":       probability,
-		"p10ReachedDate":    datePercentile(dates, 0.1),
-		"medianReachedDate": datePercentile(dates, 0.5),
-		"p90ReachedDate":    datePercentile(dates, 0.9),
+	return &ReachedDateProbabilisticResult{
+		MedianReachedDate: datePercentile(dates, 0.5),
+		P10ReachedDate:    datePercentile(dates, 0.1),
+		P90ReachedDate:    datePercentile(dates, 0.9),
+		Probability:       probability,
 	}
 }
 
@@ -169,6 +147,7 @@ var netWorthThresholdDefinition = func() *Evaluator {
 			return deterministic.(*ReachedDatePathResult).Reached
 		},
 	)
+	definition.ConfigType = reflect.TypeFor[types.NetWorthThresholdConfig]()
 	definition.References = thresholdReferences
 	definition.RewriteReferences = rewriteThresholdReferences
 	return definition

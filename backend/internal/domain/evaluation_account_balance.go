@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"reflect"
+
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -80,6 +82,7 @@ var accountBalanceDefinition = func() *Evaluator {
 			return deterministic.(*ReachedDatePathResult).Reached
 		},
 	)
+	definition.ConfigType = reflect.TypeFor[types.AccountBalanceConfig]()
 	definition.HasReferences = true
 	definition.References = accountBalanceReferences
 	definition.RewriteReferences = rewriteAccountBalanceReferences

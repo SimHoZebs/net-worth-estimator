@@ -150,7 +150,7 @@ func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings
 	if currentState.Revision != state.Revision {
 		return fmt.Errorf("projection inputs changed while building; skipping the stale write")
 	}
-	write, err := s.deterministicWrite(state, path, result, evalJSON)
+	write, err := s.deterministicWrite(state, path, result, evalJSON, &selected)
 	if err != nil {
 		return err
 	}
@@ -166,7 +166,7 @@ func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings
 
 // deterministicWrite assembles one full-window payload: the projected rows,
 // their transaction events, and the evaluation outputs in final wire shape.
-func (s *handler) deterministicWrite(state types.ProjectionState, path *types.ProjectionPath, result types.ProjectionResult, evalJSON string) (store.DeterministicProjectionWrite, error) {
+func (s *handler) deterministicWrite(state types.ProjectionState, path *types.ProjectionPath, result types.ProjectionResult, evalJSON string, selected *types.EvaluationTables) (store.DeterministicProjectionWrite, error) {
 	write := store.DeterministicProjectionWrite{
 		StateID: state.ID, Revision: state.Revision, EvaluationsJSON: evalJSON,
 	}
@@ -186,7 +186,7 @@ func (s *handler) deterministicWrite(state types.ProjectionState, path *types.Pr
 			Date: string(event.Date), Sequence: event.Sequence, EventJSON: string(encoded),
 		})
 	}
-	outputs, err := evaluationRows(state.ID, "deterministic", result.Evaluations, state.Revision)
+	outputs, err := evaluationRows(state.ID, "deterministic", result.Evaluations, evaluationInstanceNames(selected), state.Revision)
 	if err != nil {
 		return store.DeterministicProjectionWrite{}, err
 	}
@@ -207,17 +207,33 @@ func (s *handler) outputsSatisfy(stateID, kind string, tables *types.EvaluationT
 	return served, err
 }
 
+// evaluationInstanceNames resolves instance display names from the
+// configured tables: the stored-output name column is fed from the
+// instance, not from the result envelope, which carries no name.
+func evaluationInstanceNames(tables *types.EvaluationTables) map[string]string {
+	names := map[string]string{}
+	if tables == nil {
+		return names
+	}
+	for _, kind := range types.EvaluationTypeOrder {
+		for _, instance := range tables.Rows[kind] {
+			names[instance.InstanceID] = instance.Name
+		}
+	}
+	return names
+}
+
 // evaluationRow is the wire payload of one stored evaluation result. The
 // deterministic and probabilistic strings are the exact bytes the domain
 // produced; no typed result struct is involved on either side of storage.
-func evaluationRow(stateID, kind string, position int, envelope types.EvaluationResultEnvelope, revision int64) (types.EvaluationOutput, error) {
+func evaluationRow(stateID, kind string, position int, envelope types.EvaluationResultEnvelope, name string, revision int64) (types.EvaluationOutput, error) {
 	diagnostics, err := json.Marshal(envelope.Diagnostics)
 	if err != nil {
 		return types.EvaluationOutput{}, err
 	}
 	row := types.EvaluationOutput{
 		StateID: stateID, Kind: kind, InstanceID: envelope.InstanceID, Position: position,
-		Name: envelope.Name, Status: string(envelope.Status), DiagnosticsJSON: string(diagnostics),
+		Name: name, Status: string(envelope.Status), DiagnosticsJSON: string(diagnostics),
 		BuiltRevision: revision,
 	}
 	if envelope.Deterministic != nil {
@@ -246,11 +262,11 @@ func marshalJSON(value types.JsonValue) (string, error) {
 	return string(encoded), nil
 }
 
-func evaluationRows(stateID, kind string, tables types.EvaluationResultTables, builtRevision int64) ([]types.EvaluationOutput, error) {
+func evaluationRows(stateID, kind string, tables types.EvaluationResultTables, names map[string]string, builtRevision int64) ([]types.EvaluationOutput, error) {
 	rows := []types.EvaluationOutput{}
 	for _, evalKind := range types.EvaluationTypeOrder {
 		for position, envelope := range tables.Rows[evalKind] {
-			row, err := evaluationRow(stateID, kind, position, envelope, builtRevision)
+			row, err := evaluationRow(stateID, kind, position, envelope, names[envelope.InstanceID], builtRevision)
 			if err != nil {
 				return nil, err
 			}
@@ -304,8 +320,8 @@ func assembleEvaluationRows(rows []types.EvaluationOutput, tables *types.Evaluat
 			diagnostics = []types.EvaluationDiagnostic{}
 		}
 		envelope := types.EvaluationResultEnvelope{
-			InstanceID: row.InstanceID, Name: row.Name,
-			Status: types.EvaluationResultStatus(row.Status), Diagnostics: diagnostics,
+			InstanceID: row.InstanceID,
+			Status:     types.EvaluationResultStatus(row.Status), Diagnostics: diagnostics,
 		}
 		if row.DeterministicJSON != "" {
 			if err := json.Unmarshal([]byte(row.DeterministicJSON), &envelope.Deterministic); err != nil {
@@ -433,7 +449,7 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	if err != nil {
 		return nil, err
 	}
-	outputs, err := evaluationRows(state.ID, "stochastic", result.Evaluations, state.Revision)
+	outputs, err := evaluationRows(state.ID, "stochastic", result.Evaluations, evaluationInstanceNames(&selected), state.Revision)
 	if err != nil {
 		return nil, err
 	}
