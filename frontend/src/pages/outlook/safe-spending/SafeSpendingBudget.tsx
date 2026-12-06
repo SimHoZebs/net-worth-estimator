@@ -1,19 +1,34 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import type { SafeSpendingCash } from "@/api/generated/model/safeSpendingCash.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
+import { SegmentedBar, type BarSegment } from "@/components/SegmentedBar.tsx";
 import { buttonVariants } from "@/components/ui/control-styles.ts";
 import { cn } from "@/lib/utils.ts";
 import type { Account } from "@/domain/model.ts";
+import { exactMoney } from "@/domain/format.ts";
 import { amountText } from "./amountText.ts";
 import { budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
+import { PaycheckBills } from "./PaycheckBills.tsx";
 import { PaycheckSection } from "./PaycheckSection.tsx";
-import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
+import {
+	dueBeforePaycheckLabel,
+	SAFE_SPENDING_LABELS as labels,
+} from "./safeSpendingLabels.ts";
 
 function cashEvidenceText(summary: SafeSpendingSummary): string {
 	if (summary.reasons?.includes("cash-baseline-missing"))
 		return "Cash balance missing";
 	return labels.unavailable;
+}
+
+/** `Cash $X · Today's paycheck $Y` cash-pool line; today's paycheck only when one lands today. */
+function cashPoolCaption(cash: SafeSpendingCash): string {
+	const parts = [`${labels.cash} ${amountText(cash.available)}`];
+	if (cash.paycheckToday != null)
+		parts.push(`${labels.todaysPaycheck} ${amountText(cash.paycheckToday)}`);
+	return parts.join(" · ");
 }
 
 export function SafeSpendingBudget({
@@ -27,6 +42,55 @@ export function SafeSpendingBudget({
 	const nextPaycheckLabel = budgetDate(cash.nextPaycheck);
 	const paychecks = summary.paychecks ?? [];
 	const cardOrder = summary.effectiveCardAccountIds ?? [];
+	// The reserve block names the latest received paycheck and lists its
+	// in-period bills. The bar splits cash now into the served amount due
+	// before the next paycheck (unpaid bills, card payoffs and placed
+	// purchases) and spare cash. Card statements stay out of this block;
+	// card spending lives in the paycheck section below. Spare cash is
+	// never added to left for card spending.
+	const receivedPaycheck =
+		paychecks.filter((paycheck) => paycheck.received).at(-1) ?? null;
+	const dueBefore = cash.dueBeforeNextPaycheck;
+	const spare = cash.spare;
+	// The bar splits cash now into due + spare; it draws only when every
+	// share is known and nonnegative, otherwise the text caption remains.
+	let cashBar: ReactNode = null;
+	if (
+		cash.available != null &&
+		dueBefore != null &&
+		spare != null &&
+		spare >= 0 &&
+		dueBefore >= 0
+	) {
+		const dueLabel = dueBeforePaycheckLabel(nextPaycheckLabel);
+		// Bills read as stripes, reserves as dots; tones match paycheckBudgetGraph.
+		const segments: BarSegment[] = [
+			{
+				label: dueLabel,
+				amount: dueBefore,
+				tone: "orange",
+				pattern: "stripes",
+				testId: "spare-cash-due",
+			},
+			{
+				label: labels.spareCash,
+				amount: spare,
+				tone: "plum",
+				pattern: "dots",
+				testId: "spare-cash-reserve",
+			},
+		];
+		cashBar = (
+			<div data-testid="spare-cash-graph">
+				<SegmentedBar
+					caption={cashPoolCaption(cash)}
+					formatAmount={exactMoney}
+					ariaLabel={`${cashPoolCaption(cash)}. ${dueLabel} ${exactMoney(dueBefore)}. ${labels.spareCash} ${exactMoney(spare)}.`}
+					segments={segments}
+				/>
+			</div>
+		);
+	}
 	// The card shows one paycheck at a time: the first not yet received, or
 	// the last published one when all are received. The selection tracks the
 	// paycheck date, so a refetch keeps the same paycheck when it still
@@ -61,27 +125,38 @@ export function SafeSpendingBudget({
 						describeShortfall={(amount) => `Short by ${amount}`}
 					/>
 				</dl>
-				<p className="m-0 text-xs text-muted-foreground">
-					Cash {amountText(cash.available)}
-					{cash.paycheckToday != null && (
-						<>
-							{" "}
-							· {labels.todaysPaycheck} {amountText(cash.paycheckToday)}
-						</>
-					)}{" "}
-					· Due before the{" "}
-					{nextPaycheckLabel ? (
-						<>
-							<time dateTime={cash.nextPaycheck ?? undefined}>
-								{nextPaycheckLabel}
-							</time>{" "}
-							paycheck
-						</>
-					) : (
-						"next paycheck"
-					)}{" "}
-					{amountText(cash.dueBeforeNextPaycheck)}
-				</p>
+				{receivedPaycheck != null && (
+					<p className="m-0 text-xs text-muted-foreground">
+						{labels.fromThe}{" "}
+						<time dateTime={receivedPaycheck.date}>
+							{budgetDate(receivedPaycheck.date) ?? receivedPaycheck.date}
+						</time>{" "}
+						{labels.paycheck}
+					</p>
+				)}
+				{cashBar ?? (
+					<p className="m-0 text-xs text-muted-foreground">
+						{labels.cash} {amountText(cash.available)}
+						{cash.paycheckToday != null && (
+							<>
+								{" "}
+								· {labels.todaysPaycheck} {amountText(cash.paycheckToday)}
+							</>
+						)}{" "}
+						· {labels.dueBeforeThe}{" "}
+						{nextPaycheckLabel ? (
+							<>
+								<time dateTime={cash.nextPaycheck ?? undefined}>
+									{nextPaycheckLabel}
+								</time>{" "}
+								{labels.paycheck}
+							</>
+						) : (
+							labels.nextPaycheck
+						)}{" "}
+						{amountText(cash.dueBeforeNextPaycheck)}
+					</p>
+				)}
 				{forecastCashRoom != null &&
 					forecastCashRoom < 0 &&
 					(cash.spare == null || forecastCashRoom < cash.spare) && (
@@ -99,6 +174,11 @@ export function SafeSpendingBudget({
 								</>
 							)}
 						</p>
+					)}
+				{/* The paycheck section already lists these bills when it shows the same paycheck. */}
+				{receivedPaycheck != null &&
+					receivedPaycheck.date !== selected?.date && (
+						<PaycheckBills bills={receivedPaycheck.bills ?? []} />
 					)}
 			</section>
 			{selected != null && (

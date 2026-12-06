@@ -1,4 +1,6 @@
 import type { Schedule } from "@/api/generated/model/schedule.ts";
+import type { SafeSpendingBill } from "@/api/generated/model/safeSpendingBill.ts";
+import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
@@ -67,6 +69,45 @@ export function account(overrides: Partial<Account> = {}): Account {
 		source: "Manual entry",
 		readOnly: false,
 		displayBasis: "available",
+		...overrides,
+	};
+}
+
+export function bill(
+	overrides: Partial<SafeSpendingBill> = {},
+): SafeSpendingBill {
+	return {
+		id: "schedule:bill:2026-11-01",
+		transactionId: null,
+		actualDate: null,
+		scheduleId: "bill",
+		accountId: "checking",
+		name: "bill",
+		date: "2026-11-01",
+		amount: 10,
+		status: "unpaid",
+		...overrides,
+	};
+}
+
+export function paycheck(
+	overrides: Partial<SafeSpendingPaycheck> = {},
+): SafeSpendingPaycheck {
+	return {
+		date: "2026-11-30",
+		periodEnd: "2026-12-29",
+		amount: 1000,
+		received: false,
+		statements: [],
+		billsTotal: 0,
+		billsPaid: 0,
+		billsScheduled: 0,
+		bills: [],
+		savingsGoal: 0,
+		left: 1000,
+		cashLow: 1000,
+		purchases: [],
+		purchasesTotal: 0,
 		...overrides,
 	};
 }

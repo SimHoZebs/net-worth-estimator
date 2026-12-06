@@ -168,8 +168,11 @@ test("safe spending separates spare cash and paycheck left", async ({
 	const card = page.getByRole("region", { name: "Safe spending" });
 	await expect(card.getByRole("region", { name: "Spare cash" })).toBeVisible();
 	await expect(card.getByTestId("spare-cash")).toHaveText("$300.92");
-	await expect(card.getByText("Cash $392.00 · Due before the")).toBeVisible();
-	await expect(card.getByText("paycheck $91.08")).toBeVisible();
+	await expect(card.getByTestId("spare-cash-graph")).toBeVisible();
+	await expect(card.getByText("Cash $392.00", { exact: true })).toBeVisible();
+	await expect(
+		card.getByText("Due before the Nov 30 paycheck · $91.08"),
+	).toBeVisible();
 	await expect(
 		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
 	).toBeVisible();

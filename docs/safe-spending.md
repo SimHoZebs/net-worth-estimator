@@ -18,7 +18,15 @@ verbatim.
   the danger tone with a minus sign; an unknown value reads "Unavailable".
 - **Spare cash** is cash now minus the direct bills and card payoffs dated
   before the next paycheck. It is separate from left and is never added to
-  it.
+  it. On the card the Spare cash block names the reserve source **From the
+  … paycheck** (the latest received paycheck; omitted when none has been
+  received), draws a segmented bar splitting cash now (`cash.available`
+  plus `cash.paycheckToday` when present) into **Due before the …
+  paycheck** and **Spare cash** with the `Cash` / `Today's paycheck` line
+  kept on the caption, keeps the text caption when any share is unknown
+  or a remainder is negative, and lists that paycheck's own bills as
+  **Bills paid** and **Bills scheduled** unless the paycheck section below
+  shows that same paycheck; its card statements stay out of this block.
 - **Short by** is the dated cash guard: the lowest projected cash before a
   scheduled payment. The card shows it only when that low is below zero and
   either spare cash is unknown or the low falls below spare cash. With spare
@@ -28,10 +36,12 @@ verbatim.
 - Each paycheck splits its in-period direct **bills** into **Bills paid**
   and **Bills scheduled**. Each paycheck carries its bill rows (`bills` on
   each paycheck) and the card lists them under those two labels.
-- The card shows one paycheck at a time, starting with the first one not
-  yet received, or the last published one when all are received. Previous
-  and Next buttons step through every published paycheck with the same row
-  and bar, and the Planned purchases link follows the shown paycheck.
+- The card shows one paycheck at a time in the paycheck section, starting
+  with the first one not yet received, or the last published one when all
+  are received. Previous and Next buttons step through every published
+  paycheck with the same row and bar, and the Planned purchases link
+  follows the shown paycheck. The Spare cash block above is shown
+  at the same time and does not follow that selection.
 
 The card reads the saved plan through one ledger per paycheck period. Each
 paycheck carries its statements, direct bills, goal and left, so the

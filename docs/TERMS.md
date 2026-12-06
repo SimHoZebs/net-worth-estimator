@@ -193,6 +193,22 @@ calculation authority; the quoted labels are the exact interface strings.
   before the next paycheck, and a card purchase whose payoff falls before it;
   set-asides are not cash movements. It is signed and never added to
   left. Displayed as "Spare cash".
+- **From the … paycheck** names the reserve source on the Spare cash block:
+  spare cash is funded from the latest received paycheck (`received: true`,
+  the last such entry in `paychecks`). Displayed as "From the <date>
+  paycheck" with the paycheck date in `<time>`. Omitted when no paycheck
+  has been received; the paycheck's own bills are listed under **Bills
+  paid** and **Bills scheduled** unless the paycheck section shows that
+  same paycheck, never its card statements.
+- **Due before the … paycheck** is the cash-pool segment for money due
+  before the next paycheck (`cash.dueBeforeNextPaycheck`); with **Spare
+  cash** it splits cash now in a segmented bar. Displayed as "Due before
+  the <date> paycheck" ("Due before the next paycheck" when the date is
+  unknown). The bar shows only when cash now, due and spare are all known
+  and nonnegative; otherwise the text caption remains. **Cash** and
+  **Today's paycheck** (`cash.available`, `cash.paycheckToday`) are kept
+  on the caption.
+- **Cash** is spendable cash now (`cash.available`). Displayed as "Cash".
 - **Today's paycheck** is a ledger paycheck dated exactly today that is not
   already in cash (`cash.paycheckToday`). Displayed as "Today's paycheck".
 - A **savings goal per paycheck** is the monthly savings target applied once
