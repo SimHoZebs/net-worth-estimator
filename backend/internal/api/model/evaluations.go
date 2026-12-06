@@ -46,9 +46,10 @@ func (s *handler) updateEvaluation(_ context.Context, input *struct {
 	item := input.Body
 	item.InstanceID = input.InstanceID
 	row, issues, saved, revision, err := runRowWrite(s, func(model *types.FinancialModel) {
-		// A type change moves the instance across tables: remove it
-		// everywhere first, then insert into the target table. The store
-		// does the same atomically and keeps the pin.
+		// A type change removes the instance from its current kind slice
+		// and inserts it into the new kind's slice. The store does the
+		// same as a delete plus an insert in one transaction on the
+		// single evaluations table and keeps the pin.
 		for _, evalType := range types.EvaluationTypeOrder {
 			if slice := model.Evaluations.ByType(evalType); slice != nil {
 				*slice = removeByID(*slice, item.InstanceID, instanceIDOf)

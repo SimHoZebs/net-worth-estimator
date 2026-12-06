@@ -9,13 +9,14 @@ import (
 
 // Net worth threshold evaluation.
 
-// NetWorthThresholdPathResult is the deterministic result shape.
-type NetWorthThresholdPathResult struct {
+// ReachedDatePathResult is the deterministic result shape shared by every
+// evaluation whose outcome is the first date a measure crossed a target.
+type ReachedDatePathResult struct {
 	Reached          bool    `json:"reached"`
 	FirstReachedDate *string `json:"firstReachedDate"`
 }
 
-func (r *NetWorthThresholdPathResult) ToJSON() types.JsonValue {
+func (r *ReachedDatePathResult) ToJSON() types.JsonValue {
 	return map[string]any{
 		"reached":          r.Reached,
 		"firstReachedDate": r.FirstReachedDate,
@@ -41,7 +42,7 @@ type reachedDateResult interface {
 // predicate. Accumulation, finalization, and stochastic status come from
 // the shared wiring.
 
-func (r *NetWorthThresholdPathResult) firstReached() *string { return r.FirstReachedDate }
+func (r *ReachedDatePathResult) firstReached() *string { return r.FirstReachedDate }
 
 func NewReachedDateReader(
 	evalType, name string,
@@ -124,10 +125,10 @@ func finalizeReachedDates(acc *thresholdAccumulator) types.JsonValue {
 }
 
 // EvaluateNetWorthThresholdTimeline finds the first projected date at/above target.
-func EvaluateNetWorthThresholdTimeline(timeline *types.EvaluationTimeline, target float64) NetWorthThresholdPathResult {
+func EvaluateNetWorthThresholdTimeline(timeline *types.EvaluationTimeline, target float64) ReachedDatePathResult {
 	firstReachedDate := (*string)(nil)
 	if timeline == nil {
-		return NetWorthThresholdPathResult{Reached: false}
+		return ReachedDatePathResult{Reached: false}
 	}
 	for index := range timeline.Rows {
 		row := &timeline.Rows[index]
@@ -137,7 +138,7 @@ func EvaluateNetWorthThresholdTimeline(timeline *types.EvaluationTimeline, targe
 			break
 		}
 	}
-	return NetWorthThresholdPathResult{
+	return ReachedDatePathResult{
 		Reached:          firstReachedDate != nil,
 		FirstReachedDate: firstReachedDate,
 	}
@@ -164,6 +165,6 @@ var netWorthThresholdDefinition = NewReachedDateReader(
 		return &result, nil
 	},
 	func(deterministic PathResult) bool {
-		return deterministic.(*NetWorthThresholdPathResult).Reached
+		return deterministic.(*ReachedDatePathResult).Reached
 	},
 )

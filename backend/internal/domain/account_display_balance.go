@@ -4,9 +4,9 @@ import "github.com/simhozebs/net-worth-estimator/backend/internal/types"
 
 // The visible loan reaches a balance target only when its complete balance
 // does. Paying principal alone cannot mark outstanding interest as paid off.
-func evaluateDisplayAccountBalanceTimeline(timeline *types.EvaluationTimeline, display *types.AccountDisplay, target float64) AccountBalancePathResult {
+func evaluateDisplayAccountBalanceTimeline(timeline *types.EvaluationTimeline, display *types.AccountDisplay, target float64) ReachedDatePathResult {
 	if timeline == nil {
-		return AccountBalancePathResult{}
+		return ReachedDatePathResult{}
 	}
 	for _, row := range timeline.Rows {
 		if row.IsHistorical {
@@ -23,8 +23,8 @@ func evaluateDisplayAccountBalanceTimeline(timeline *types.EvaluationTimeline, d
 		}
 		if complete && total >= target {
 			date := string(row.Date)
-			return AccountBalancePathResult{Reached: true, FirstReachedDate: &date}
+			return ReachedDatePathResult{Reached: true, FirstReachedDate: &date}
 		}
 	}
-	return AccountBalancePathResult{}
+	return ReachedDatePathResult{}
 }

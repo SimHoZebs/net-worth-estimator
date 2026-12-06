@@ -258,23 +258,9 @@ var cycleFulfillmentDefinition = &Evaluator{
 		}, nil
 	},
 	Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {
-		if probabilistic != nil {
-			payload, ok := probabilistic.(map[string]any)
-			if !ok {
-				return types.StatusNotSatisfied
-			}
-			probability, _ := payload["withinBudgetProbability"].(float64)
-			if probability == 1 {
-				return types.StatusSatisfied
-			}
-			return types.StatusNotSatisfied
-		}
-		if deterministic != nil {
+		return binaryOutcomeStatus(deterministic, probabilistic, "withinBudgetProbability", func(deterministic PathResult) bool {
 			result, ok := deterministic.(*CycleFulfillmentPathResult)
-			if ok && result.WithinBudget {
-				return types.StatusSatisfied
-			}
-		}
-		return types.StatusNotSatisfied
+			return ok && result.WithinBudget
+		})
 	},
 }

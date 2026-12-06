@@ -9,27 +9,14 @@ import (
 // household can clear a net worth target while holding no liquid reserve, and
 // can hold a full reserve while net worth is negative.
 
-// AccountBalancePathResult is the deterministic result shape.
-type AccountBalancePathResult struct {
-	Reached          bool    `json:"reached"`
-	FirstReachedDate *string `json:"firstReachedDate"`
-}
-
-func (r *AccountBalancePathResult) ToJSON() types.JsonValue {
-	return map[string]any{
-		"reached":          r.Reached,
-		"firstReachedDate": r.FirstReachedDate,
-	}
-}
-
 // EvaluateAccountBalanceTimeline finds the first projected date at which the named
 // account's own balance reaches target. Rows where the account is absent are
 // skipped rather than treated as zero, so a disabled or removed account cannot
 // report a spurious first crossing.
-func EvaluateAccountBalanceTimeline(timeline *types.EvaluationTimeline, accountID string, target float64) AccountBalancePathResult {
+func EvaluateAccountBalanceTimeline(timeline *types.EvaluationTimeline, accountID string, target float64) ReachedDatePathResult {
 	firstReachedDate := (*string)(nil)
 	if timeline == nil {
-		return AccountBalancePathResult{Reached: false}
+		return ReachedDatePathResult{Reached: false}
 	}
 	// Snapshots are built in effective-model account order, so resolve the
 	// expected position once and probe it per row (O(R+A)) instead of scanning
@@ -64,7 +51,7 @@ func EvaluateAccountBalanceTimeline(timeline *types.EvaluationTimeline, accountI
 		firstReachedDate = &date
 		break
 	}
-	return AccountBalancePathResult{
+	return ReachedDatePathResult{
 		Reached:          firstReachedDate != nil,
 		FirstReachedDate: firstReachedDate,
 	}
@@ -79,8 +66,6 @@ func accountBalanceInRow(row *types.ProjectionRow, accountID string) (float64, b
 	return 0, false
 }
 
-func (r *AccountBalancePathResult) firstReached() *string { return r.FirstReachedDate }
-
 var accountBalanceDefinition = NewReachedDateReader(
 	types.EvaluationTypeAccountBalance,
 	"Account balance",
@@ -91,6 +76,6 @@ var accountBalanceDefinition = NewReachedDateReader(
 		return &result, nil
 	},
 	func(deterministic PathResult) bool {
-		return deterministic.(*AccountBalancePathResult).Reached
+		return deterministic.(*ReachedDatePathResult).Reached
 	},
 )

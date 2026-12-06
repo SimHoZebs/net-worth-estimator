@@ -71,6 +71,29 @@ func (a *binaryOutcomeAccumulator) successProbability() float64 {
 	return float64(a.successCount) / float64(a.runCount)
 }
 
+// binaryOutcomeStatus is the shared status verdict for evaluations whose
+// stochastic payload carries one success probability under probabilityKey.
+// When a probabilistic payload is present the verdict is satisfied only when
+// that probability is exactly 1; otherwise it falls back to the
+// deterministic result through satisfied.
+func binaryOutcomeStatus(deterministic PathResult, probabilistic types.JsonValue, probabilityKey string, satisfied func(PathResult) bool) types.EvaluationResultStatus {
+	if probabilistic != nil {
+		payload, ok := probabilistic.(map[string]any)
+		if !ok {
+			return types.StatusNotSatisfied
+		}
+		probability, _ := payload[probabilityKey].(float64)
+		if probability == 1 {
+			return types.StatusSatisfied
+		}
+		return types.StatusNotSatisfied
+	}
+	if deterministic != nil && satisfied != nil && satisfied(deterministic) {
+		return types.StatusSatisfied
+	}
+	return types.StatusNotSatisfied
+}
+
 // Evaluator is one concrete shipped evaluation definition.
 type Evaluator struct {
 	Type      string
@@ -276,7 +299,7 @@ func withReaderGuard(definition *Evaluator, evalType string, fn func() (PathResu
 
 type instanceRuntime struct {
 	evaluationType string
-	configuredRaw  any // one of *types.FIEvaluation etc.
+	configuredRaw  any // parsed config from the definition's ParseConfig hook
 	instanceID     string
 	name           string
 	definition     *Evaluator

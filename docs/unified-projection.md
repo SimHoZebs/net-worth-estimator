@@ -95,13 +95,15 @@ re-encode domain results.
 
 ## Read API
 
-`ProjectionReader` serves deterministic reads from the assembled stored
-payload plus live history. It serves seeded canonical stochastic reads
-from stored statistics plus live history when the run count and seed
-match the last build; a seeded request with a different run count or seed
-rebuilds and replaces the stored range. Non-canonical requests — request
-model, overrides, as-of cut, or different settings — compute directly. Position and balances replay live actual-only
-history and never touch projection state. Route shapes stay unchanged.
+The projection read path serves deterministic reads through the projections
+handler's `readDeterministic`, assembling them from the assembled stored
+payload plus live history. The handler's `readStochastic` serves seeded
+canonical stochastic reads from stored statistics plus live history when the
+run count and seed match the last build; a seeded request with a different
+run count or seed rebuilds and replaces the stored range. Non-canonical
+requests — request model, overrides, as-of cut, or different settings —
+compute directly. Position and balances replay live actual-only history and
+never touch projection state. Route shapes stay unchanged.
 
 ## Appendix (2026-11-29): retired design notes
 

@@ -134,23 +134,9 @@ var transactionFulfillmentDefinition = &Evaluator{
 		}, nil
 	},
 	Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {
-		if probabilistic != nil {
-			payload, ok := probabilistic.(map[string]any)
-			if !ok {
-				return types.StatusNotSatisfied
-			}
-			probability, _ := payload["fullFulfillmentProbability"].(float64)
-			if probability == 1 {
-				return types.StatusSatisfied
-			}
-			return types.StatusNotSatisfied
-		}
-		if deterministic != nil {
+		return binaryOutcomeStatus(deterministic, probabilistic, "fullFulfillmentProbability", func(deterministic PathResult) bool {
 			result, ok := deterministic.(*TransactionFulfillmentPathResult)
-			if ok && result.FirstUnderfulfilledDate == nil {
-				return types.StatusSatisfied
-			}
-		}
-		return types.StatusNotSatisfied
+			return ok && result.FirstUnderfulfilledDate == nil
+		})
 	},
 }

@@ -597,9 +597,9 @@ func (s *sqliteStore) CreateEvaluation(item EvaluationUpdate) (EvaluationUpdate,
 }
 
 // UpdateEvaluation replaces one evaluation instance. The instance ID is
-// immutable; the type may move across tables, which deletes the old row and
-// inserts into the new type in one transaction. Pins key on the instance ID,
-// so a moved evaluation keeps its pin.
+// immutable; a type change deletes the old row and inserts the new type
+// in the single evaluations table in one transaction. Pins key on the
+// instance ID, so a moved evaluation keeps its pin.
 func (s *sqliteStore) UpdateEvaluation(item EvaluationUpdate) (EvaluationUpdate, error) {
 	if item.InstanceID == "" {
 		return EvaluationUpdate{}, NotFound("")
