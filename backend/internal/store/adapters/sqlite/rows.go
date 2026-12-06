@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -549,16 +550,10 @@ func deleteCheckpoints(tx *userTx, accountID string, observedAt int64) error {
 	return nil
 }
 
-var validEvaluationTypeSet = func() map[string]struct{} {
-	set := make(map[string]struct{}, len(types.EvaluationTypeOrder))
-	for _, ordered := range types.EvaluationTypeOrder {
-		set[ordered] = struct{}{}
-	}
-	return set
-}()
-
+// validEvaluationType asks the domain registry, the single kind authority,
+// instead of a hand-kept set built from the type order.
 func validEvaluationType(evalType string) bool {
-	_, ok := validEvaluationTypeSet[evalType]
+	_, ok := domain.RegisteredEvaluationDefinition(evalType)
 	return ok
 }
 

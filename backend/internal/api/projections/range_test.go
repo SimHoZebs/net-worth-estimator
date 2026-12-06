@@ -11,9 +11,9 @@ import (
 func TestClipProjectionRange(t *testing.T) {
 	source := &types.ProjectionResult{
 		AccountSummaries: []types.ProjectionAccountSummary{{AccountID: "cash", EndingBalance: 42}},
-		Evaluations: types.EvaluationResultTables{
-			TransactionFulfillment: []types.EvaluationResultEnvelope{{}},
-		},
+		Evaluations: types.EvaluationResultTables{Rows: map[string][]types.EvaluationResultEnvelope{
+			types.EvaluationTypeTransactionFulfillment: {{}},
+		}},
 	}
 	source.Summary.FinalNetWorth = 42
 	source.Totals.ExternalInflowAmount = 10

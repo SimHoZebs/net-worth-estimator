@@ -28,6 +28,7 @@ function serverProjection(events: TransactionEvent[]): ProjectionResult {
 			netWorthThreshold: [],
 			accountBalance: [],
 			transactionFulfillment: [],
+			cycleFulfillment: [],
 		},
 		transactionEvents: events,
 	};

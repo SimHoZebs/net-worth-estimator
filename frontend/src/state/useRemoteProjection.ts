@@ -7,8 +7,10 @@ import {
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { projectDeterministic } from "../api/generated/endpoints.ts";
 import {
+	EVALUATION_KINDS,
 	type DeterministicProjectionRequest,
 	type DeterministicProjectionResponse,
+	type EvaluationResultEnvelope,
 	type EvaluationTables,
 	type ProjectionResult,
 	type StochasticProjectionRequest,
@@ -262,43 +264,19 @@ export function projectionResultToLocal(
 	const balances = new Map(
 		result.accountSummaries.map((summary) => [summary.accountId, summary]),
 	);
-	const thresholdByID = new Map(
-		result.evaluations.netWorthThreshold.map((evaluation) => [
-			evaluation.instanceId,
-			evaluation,
-		]),
-	);
-	const balanceByID = new Map(
-		result.evaluations.accountBalance.map((evaluation) => [
-			evaluation.instanceId,
-			evaluation,
-		]),
-	);
-	const independenceByID = new Map(
-		result.evaluations.financialIndependence.map((evaluation) => [
-			evaluation.instanceId,
-			evaluation,
-		]),
-	);
-	const fulfillmentByID = new Map(
-		result.evaluations.transactionFulfillment.map((evaluation) => [
-			evaluation.instanceId,
-			evaluation,
-		]),
-	);
-	const cycleByID = new Map(
-		(result.evaluations.cycleFulfillment ?? []).map((evaluation) => [
-			evaluation.instanceId,
-			evaluation,
-		]),
-	);
+	const envelopeByID = new Map<string, EvaluationResultEnvelope>();
+	for (const kind of EVALUATION_KINDS) {
+		for (const envelope of result.evaluations[kind]) {
+			envelopeByID.set(envelope.instanceId, envelope);
+		}
+	}
 	const evaluations = [
 		...(model?.evaluations.netWorthThreshold ?? [])
 			.filter((evaluation) => evaluation.enabled)
 			.map((evaluation) =>
 				thresholdEvaluation(
 					evaluation,
-					thresholdByID.get(evaluation.instanceId),
+					envelopeByID.get(evaluation.instanceId),
 					result.summary.currentNetWorth,
 				),
 			),
@@ -307,7 +285,7 @@ export function projectionResultToLocal(
 			.map((evaluation) =>
 				balanceEvaluation(
 					evaluation,
-					balanceByID.get(evaluation.instanceId),
+					envelopeByID.get(evaluation.instanceId),
 					balances,
 				),
 			),
@@ -322,7 +300,7 @@ export function projectionResultToLocal(
 	const otherEvaluations = [
 		...(model?.evaluations.financialIndependence ?? []).map((evaluation) =>
 			OTHER_EVAL_OUTCOME_RENDERERS.financialIndependence(evaluation, {
-				envelope: independenceByID.get(evaluation.instanceId),
+				envelope: envelopeByID.get(evaluation.instanceId),
 				transactionIds: null,
 				enabled: evaluation.enabled,
 				model,
@@ -332,7 +310,7 @@ export function projectionResultToLocal(
 		),
 		...(model?.evaluations.transactionFulfillment ?? []).map((evaluation) =>
 			OTHER_EVAL_OUTCOME_RENDERERS.transactionFulfillment(evaluation, {
-				envelope: fulfillmentByID.get(evaluation.instanceId),
+				envelope: envelopeByID.get(evaluation.instanceId),
 				transactionIds: Array.isArray(
 					valueRecord(evaluation.config)?.transactionIds,
 				)
@@ -343,7 +321,7 @@ export function projectionResultToLocal(
 		),
 		...(model?.evaluations.cycleFulfillment ?? []).map((evaluation) =>
 			OTHER_EVAL_OUTCOME_RENDERERS.cycleFulfillment(evaluation, {
-				envelope: cycleByID.get(evaluation.instanceId),
+				envelope: envelopeByID.get(evaluation.instanceId),
 				transactionIds: null,
 				enabled: evaluation.enabled,
 			}),

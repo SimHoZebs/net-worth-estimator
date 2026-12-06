@@ -158,33 +158,44 @@ func TestAccountBalanceSharesThresholdAccumulatorShape(t *testing.T) {
 	}
 }
 
-// An evaluation pointing at an account the model does not contain must be reported
-// rather than silently evaluating as never reached.
-func TestValidateFinancialModelFlagsDanglingAccountBalanceEvaluation(t *testing.T) {
+// An evaluation pointing at an account the model does not contain is a
+// runtime warning, not a validation error: configs are stored raw and the
+// account can be re-added. Validation must stay silent on the reference.
+func TestDanglingAccountBalanceEvaluationWarnsAtRuntime(t *testing.T) {
 	model := &types.FinancialModel{
 		SourcePath: "test",
 		Accounts: []types.Account{
-			{ID: "checking", Name: "Checking", Enabled: true},
+			{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true},
 		},
 		Checkpoints:  []types.Checkpoint{},
 		Transactions: []types.Transaction{},
-		Evaluations: types.EvaluationTables{
-			AccountBalance: []types.BalanceEvaluation{{
+		Evaluations: types.EvaluationTables{Rows: map[string][]types.EvaluationInstance[types.JsonValue]{
+			types.EvaluationTypeAccountBalance: {{
 				InstanceID: "ghost-evaluation",
 				Name:       "Ghost",
 				Enabled:    true,
 				Config:     map[string]any{"accountId": "does-not-exist", "target": 100.0},
 			}},
-		},
+		}},
 	}
-	issues := ValidateFinancialModel(model)
-	found := false
-	for _, issue := range issues {
+	for _, issue := range ValidateFinancialModel(model) {
 		if issue.Code == "evaluation.accountBalance.accountId.invalid" {
+			t.Fatalf("dangling reference must not be a validation error, got %+v", issue)
+		}
+	}
+	definition, ok := evaluationRegistryInstance.Get(types.EvaluationTypeAccountBalance)
+	if !ok || definition.DiagnoseConfig == nil {
+		t.Fatal("account balance definition must diagnose missing accounts")
+	}
+	ctx := &EvaluationContext{Timeline: &types.EvaluationTimeline{EffectiveModel: *model}}
+	diagnostics := definition.DiagnoseConfig(ctx, types.AccountBalanceConfig{AccountID: "does-not-exist", Target: 100})
+	found := false
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "account-balance.account.missing" && diagnostic.Severity == "warning" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("expected a dangling account reference issue, got %+v", issues)
+		t.Fatalf("expected a missing-account runtime warning, got %+v", diagnostics)
 	}
 }

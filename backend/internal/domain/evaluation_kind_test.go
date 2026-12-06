@@ -24,13 +24,23 @@ func TestEvaluationKindIsExplicit(t *testing.T) {
 
 func TestEvaluationRegistryRejectsDuplicateType(t *testing.T) {
 	registry := NewEvaluationRegistry()
-	registry.Register(&Evaluator{Type: "duplicate", Name: "first"})
+	registry.Register(&Evaluator{Type: "duplicate", Name: "first", References: noReferences, RewriteReferences: rewriteNoReferences})
 	defer func() {
 		if recover() == nil {
 			t.Fatal("duplicate registration must panic")
 		}
 	}()
-	registry.Register(&Evaluator{Type: "duplicate", Name: "second"})
+	registry.Register(&Evaluator{Type: "duplicate", Name: "second", References: noReferences, RewriteReferences: rewriteNoReferences})
+}
+
+func TestEvaluationRegistryRejectsMissingReferenceHooks(t *testing.T) {
+	registry := NewEvaluationRegistry()
+	defer func() {
+		if recover() == nil {
+			t.Fatal("registration without reference hooks must panic")
+		}
+	}()
+	registry.Register(&Evaluator{Type: "hookless", Name: "hookless"})
 }
 
 func TestEvaluationRegistryClassifiesShippedDefinitions(t *testing.T) {
@@ -80,7 +90,9 @@ func TestReaderEvaluationCannotResimulate(t *testing.T) {
 		Type: "test-resimulate",
 		Name: "test resimulate",
 		// Reader subtype: resimulation is refused by the guard.
-		ParseConfig: func(config any) (any, error) { return config, nil },
+		ParseConfig:       func(config any) (any, error) { return config, nil },
+		References:        noReferences,
+		RewriteReferences: rewriteNoReferences,
 		EvaluatePath: func(ctx *EvaluationContext, _ any) (PathResult, error) {
 			if _, err := Simulate(types.SimulationRequest{}); err != nil {
 				return nil, err
@@ -171,9 +183,9 @@ func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	withEval := *settings
-	withEval.Evaluations.NetWorthThreshold = []types.EvaluationInstance[types.JsonValue]{
+	withEval.Evaluations.SetTable(types.EvaluationTypeNetWorthThreshold, []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "t", Name: "T", Enabled: true, Config: map[string]any{"target": 50.0}},
-	}
+	})
 	second, err := ProjectFinancialModel(model, &withEval, types.EmptyModelOverrides(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -181,11 +193,11 @@ func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
 	if !reflect.DeepEqual(first.Timeline, second.Timeline) {
 		t.Fatal("eval-only change must not alter the base timeline")
 	}
-	if len(first.Evaluations.NetWorthThreshold) != 0 {
-		t.Fatalf("first result must carry no threshold eval, got %+v", first.Evaluations.NetWorthThreshold)
+	if len(first.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 0 {
+		t.Fatalf("first result must carry no threshold eval, got %+v", first.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
-	if len(second.Evaluations.NetWorthThreshold) != 1 {
-		t.Fatalf("second result must carry the threshold eval, got %+v", second.Evaluations.NetWorthThreshold)
+	if len(second.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 {
+		t.Fatalf("second result must carry the threshold eval, got %+v", second.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
 	// Each call computes independently, so no result leaks evaluations
 	// into the next caller.
@@ -193,7 +205,7 @@ func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(third.Evaluations.NetWorthThreshold) != 0 {
+	if len(third.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 0 {
 		t.Fatal("fresh result must not leak evaluations across calls")
 	}
 }
@@ -201,7 +213,7 @@ func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
 func TestUnifiedSetPreservesGlobalOrder(t *testing.T) {
 	path := kindTestPath(t)
 	tables := types.EmptyEvaluationTables()
-	tables.NetWorthThreshold = []types.EvaluationInstance[types.JsonValue]{
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "t", Name: "T", Enabled: true, Config: map[string]any{"target": 50.0}},
 	}
 	set := NewEvaluationRuntimeSet(&tables, evaluationRegistryInstance)
@@ -224,8 +236,8 @@ func TestUnifiedSetPreservesGlobalOrder(t *testing.T) {
 	set.EvaluateDeterministic(ctx)
 	collection := set.Result()
 
-	if len(collection.Evaluations.NetWorthThreshold) != 1 {
-		t.Fatalf("result must carry the threshold eval, got %+v", collection.Evaluations.NetWorthThreshold)
+	if len(collection.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 {
+		t.Fatalf("result must carry the threshold eval, got %+v", collection.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
 }
 

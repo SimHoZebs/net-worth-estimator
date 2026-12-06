@@ -157,11 +157,11 @@ func TestEvaluatorValidationSharesParser(t *testing.T) {
 		Accounts:     []types.Account{},
 		Checkpoints:  []types.Checkpoint{},
 		Transactions: []types.Transaction{},
-		Evaluations: types.EvaluationTables{
-			AccountBalance: []types.BalanceEvaluation{{
+		Evaluations: types.EvaluationTables{Rows: map[string][]types.EvaluationInstance[types.JsonValue]{
+			types.EvaluationTypeAccountBalance: {{
 				InstanceID: "invalid", Name: "Invalid", Enabled: true, Config: bad,
 			}},
-		},
+		}},
 	}
 	found := false
 	for _, issue := range ValidateFinancialModel(model) {

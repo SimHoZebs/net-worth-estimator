@@ -110,8 +110,8 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 	if len(model.Schedules) != 1 || model.Schedules[0].ID != keepRuleID || len(model.PlannedPurchases) != 0 || len(model.PaymentTerms) != 0 {
 		t.Fatalf("dependent rows survived: schedules=%+v purchases=%+v terms=%+v", model.Schedules, model.PlannedPurchases, model.PaymentTerms)
 	}
-	if len(model.Evaluations.AccountBalance) != 0 {
-		t.Fatalf("dependent evaluation survived: %+v", model.Evaluations.AccountBalance)
+	if len(model.Evaluations.Rows[types.EvaluationTypeAccountBalance]) != 0 {
+		t.Fatalf("dependent evaluation survived: %+v", model.Evaluations.Rows[types.EvaluationTypeAccountBalance])
 	}
 	settings, err := s.GetSafeSpendingSettings()
 	if err != nil || settings == nil {

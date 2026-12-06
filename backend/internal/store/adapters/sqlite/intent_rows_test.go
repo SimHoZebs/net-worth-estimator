@@ -135,11 +135,11 @@ func TestUpdateEvaluationMovesType(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if len(loaded.Evaluations.NetWorthThreshold) != 0 {
-		t.Fatalf("old table = %+v, want empty", loaded.Evaluations.NetWorthThreshold)
+	if len(loaded.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 0 {
+		t.Fatalf("old table = %+v, want empty", loaded.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
-	if len(loaded.Evaluations.AccountBalance) != 1 || loaded.Evaluations.AccountBalance[0].InstanceID != "goal" {
-		t.Fatalf("new table = %+v", loaded.Evaluations.AccountBalance)
+	if len(loaded.Evaluations.Rows[types.EvaluationTypeAccountBalance]) != 1 || loaded.Evaluations.Rows[types.EvaluationTypeAccountBalance][0].InstanceID != "goal" {
+		t.Fatalf("new table = %+v", loaded.Evaluations.Rows[types.EvaluationTypeAccountBalance])
 	}
 	pins, err := store.ListPinnedEvaluations()
 	if err != nil {

@@ -34,6 +34,7 @@ import type { PlannedPurchase as GeneratedPlannedPurchase } from "@/api/generate
 import { ApiHttpError } from "@/api/http.ts";
 import { nextUtcMidnight, todayIso } from "@/domain/format.ts";
 import {
+	EVALUATION_KINDS,
 	type AmountPreset,
 	type BackendPlannedPurchase,
 	type EvaluationConfig,
@@ -608,14 +609,12 @@ export function evalSummaryOptions(scope = getUserScope()) {
 					rows: EvaluationInstanceInterface[] | null | undefined,
 				): EvaluationInstance[] =>
 					(rows ?? []).map(normalizeEvaluationInstance);
+				const evaluations = {} as EvaluationTables;
+				for (const kind of EVALUATION_KINDS) {
+					evaluations[kind] = normalize(tables[kind]);
+				}
 				return {
-					evaluations: {
-						financialIndependence: normalize(tables.financialIndependence),
-						netWorthThreshold: normalize(tables.netWorthThreshold),
-						accountBalance: normalize(tables.accountBalance),
-						transactionFulfillment: normalize(tables.transactionFulfillment),
-						cycleFulfillment: normalize(tables.cycleFulfillment),
-					},
+					evaluations,
 					revision: result.revision ?? null,
 				};
 			},

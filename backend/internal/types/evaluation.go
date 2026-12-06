@@ -72,32 +72,34 @@ type EvaluationInstance[T any] struct {
 	Config     T      `json:"config"`
 }
 
-// Evaluation tables carry raw JSON configs, validated lazily by
-// the evaluation runtime / model validators.
-type (
-	FIEvaluation          = EvaluationInstance[JsonValue]
-	ThresholdEvaluation   = EvaluationInstance[JsonValue]
-	BalanceEvaluation     = EvaluationInstance[JsonValue]
-	FulfillmentEvaluation = EvaluationInstance[JsonValue]
-	CycleEvaluation       = EvaluationInstance[JsonValue]
-)
-
+// EvaluationTables carries raw JSON configs keyed by evaluation kind,
+// validated lazily by the evaluation runtime / model validators. The wire
+// object writes every kind in EvaluationTypeOrder; see evaluation_tables.go
+// for the codec and schema.
 type EvaluationTables struct {
-	FinancialIndependence  []FIEvaluation          `json:"financialIndependence"`
-	NetWorthThreshold      []ThresholdEvaluation   `json:"netWorthThreshold"`
-	AccountBalance         []BalanceEvaluation     `json:"accountBalance"`
-	TransactionFulfillment []FulfillmentEvaluation `json:"transactionFulfillment"`
-	CycleFulfillment       []CycleEvaluation       `json:"cycleFulfillment"`
+	Rows map[string][]EvaluationInstance[JsonValue]
 }
 
 func EmptyEvaluationTables() EvaluationTables {
-	return EvaluationTables{
-		FinancialIndependence:  []FIEvaluation{},
-		NetWorthThreshold:      []ThresholdEvaluation{},
-		AccountBalance:         []BalanceEvaluation{},
-		TransactionFulfillment: []FulfillmentEvaluation{},
-		CycleFulfillment:       []CycleEvaluation{},
+	rows := make(map[string][]EvaluationInstance[JsonValue], len(EvaluationTypeOrder))
+	for _, kind := range EvaluationTypeOrder {
+		rows[kind] = []EvaluationInstance[JsonValue]{}
 	}
+	return EvaluationTables{Rows: rows}
+}
+
+// Table returns the rows stored for one evaluation kind, or nil when the
+// kind has none.
+func (t EvaluationTables) Table(kind string) []EvaluationInstance[JsonValue] {
+	return t.Rows[kind]
+}
+
+// SetTable replaces the rows stored for one evaluation kind.
+func (t *EvaluationTables) SetTable(kind string, rows []EvaluationInstance[JsonValue]) {
+	if t.Rows == nil {
+		t.Rows = map[string][]EvaluationInstance[JsonValue]{}
+	}
+	t.Rows[kind] = rows
 }
 
 type ProjectionRuntimeSettings struct {

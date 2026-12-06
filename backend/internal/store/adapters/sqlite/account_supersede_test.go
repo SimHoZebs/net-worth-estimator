@@ -212,12 +212,12 @@ func TestSupersedeAccountMovesProfileAndConfiguration(t *testing.T) {
 		*model.PlannedPurchases[0].FundingAccountID != "synced" {
 		t.Fatalf("planned purchase funding did not move: %+v", model.PlannedPurchases)
 	}
-	if len(model.Evaluations.AccountBalance) != 1 {
-		t.Fatalf("account evaluation disappeared: %+v", model.Evaluations.AccountBalance)
+	if len(model.Evaluations.Rows[types.EvaluationTypeAccountBalance]) != 1 {
+		t.Fatalf("account evaluation disappeared: %+v", model.Evaluations.Rows[types.EvaluationTypeAccountBalance])
 	}
-	config, ok := model.Evaluations.AccountBalance[0].Config.(map[string]any)
+	config, ok := model.Evaluations.Rows[types.EvaluationTypeAccountBalance][0].Config.(map[string]any)
 	if !ok || config["accountId"] != "synced" {
-		t.Fatalf("evaluation account reference = %+v, want synced", model.Evaluations.AccountBalance[0].Config)
+		t.Fatalf("evaluation account reference = %+v, want synced", model.Evaluations.Rows[types.EvaluationTypeAccountBalance][0].Config)
 	}
 	settings, err := scoped.GetSafeSpendingSettings()
 	if err != nil || settings == nil {

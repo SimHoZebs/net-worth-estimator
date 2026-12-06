@@ -89,6 +89,7 @@ describe("backend API contracts", () => {
 			],
 			accountBalance: [],
 			transactionFulfillment: [],
+			cycleFulfillment: [],
 		});
 		expect(() =>
 			normalizeEvaluationResultTables({

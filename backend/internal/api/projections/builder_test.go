@@ -16,7 +16,7 @@ import (
 
 func TestCanonicalEvalJSONStable(t *testing.T) {
 	tables := types.EmptyEvaluationTables()
-	tables.NetWorthThreshold = []types.EvaluationInstance[types.JsonValue]{
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "t", Name: "T", Enabled: true, Config: map[string]any{"target": 50.0}},
 	}
 	first, err := canonicalEvalJSON(&tables)
@@ -94,15 +94,15 @@ func TestAssembleEvaluationsRoundTrip(t *testing.T) {
 		t.Fatalf("publish outputs: published=%v err=%v", published, err)
 	}
 	tables := types.EmptyEvaluationTables()
-	tables.NetWorthThreshold = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "t"}}
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "t"}}
 	assembled, served, err := h.assembleEvaluations("default", "deterministic", &tables, 2)
 	if err != nil || !served {
 		t.Fatalf("assemble = %v, %v", served, err)
 	}
-	if len(assembled.NetWorthThreshold) != 1 {
-		t.Fatalf("threshold table wrong: %+v", assembled.NetWorthThreshold)
+	if len(assembled.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 {
+		t.Fatalf("threshold table wrong: %+v", assembled.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
-	got := assembled.NetWorthThreshold[0]
+	got := assembled.Rows[types.EvaluationTypeNetWorthThreshold][0]
 	if got.InstanceID != "t" || got.Name != "T" || got.Status != types.StatusSatisfied {
 		t.Fatalf("envelope identity wrong: %+v", got)
 	}
@@ -132,7 +132,7 @@ func TestOutputsSatisfy(t *testing.T) {
 	if served, err := h.outputsSatisfy("default", "deterministic", &tables, 3); err != nil || !served {
 		t.Fatal("empty tables need no outputs")
 	}
-	tables.NetWorthThreshold = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "t"}}
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "t"}}
 	if served, err := h.outputsSatisfy("default", "deterministic", &tables, 3); err != nil || served {
 		t.Fatal("configured tables with no outputs must not satisfy")
 	}
@@ -182,13 +182,13 @@ func TestMarshalJSONPreservesNilAndPropagatesErrors(t *testing.T) {
 }
 
 func TestEvaluationRowsRejectSerializationFailure(t *testing.T) {
-	tables := types.EvaluationResultTables{
-		NetWorthThreshold: []types.EvaluationResultEnvelope{{
+	tables := types.EvaluationResultTables{Rows: map[string][]types.EvaluationResultEnvelope{
+		types.EvaluationTypeNetWorthThreshold: {{
 			InstanceID: "invalid", Name: "Invalid", Status: types.StatusWarning,
 			Diagnostics:   []types.EvaluationDiagnostic{},
 			Deterministic: map[string]any{"target": math.NaN()},
 		}},
-	}
+	}}
 	if _, err := evaluationRows("state", "stochastic", tables, 7); err == nil {
 		t.Fatal("evaluation row serialization failure must propagate")
 	}
@@ -200,13 +200,13 @@ func TestAssembleEvaluationRowsUsesSnapshotOutputsDirectly(t *testing.T) {
 		{StateID: "state", Kind: "stochastic", InstanceID: "threshold", Position: 1, Name: "Threshold", Status: "satisfied", DiagnosticsJSON: "[]", BuiltRevision: 7, DeterministicJSON: `{"reached":true}`, ProbabilisticJSON: `{"probability":0.75}`},
 	}
 	tables := types.EmptyEvaluationTables()
-	tables.FinancialIndependence = []types.FIEvaluation{{InstanceID: "fi"}}
-	tables.NetWorthThreshold = []types.ThresholdEvaluation{{InstanceID: "threshold"}}
+	tables.Rows[types.EvaluationTypeFinancialIndependence] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "fi"}}
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "threshold"}}
 	assembled, served, err := assembleEvaluationRows(rows, &tables, 7)
 	if err != nil || !served {
 		t.Fatalf("assemble snapshot: served=%v err=%v", served, err)
 	}
-	if len(assembled.FinancialIndependence) != 1 || len(assembled.NetWorthThreshold) != 1 {
+	if len(assembled.Rows[types.EvaluationTypeFinancialIndependence]) != 1 || len(assembled.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 {
 		t.Fatalf("snapshot rows were lost or duplicated: %+v", assembled)
 	}
 }
@@ -243,7 +243,7 @@ func TestDeterministicWriteAssemblesRowsEventsAndOutputs(t *testing.T) {
 		{Date: "2026-06-01", Sequence: 1, RealizedAmount: 10},
 	}
 	tables := types.EmptyEvaluationTables()
-	tables.NetWorthThreshold = []types.ThresholdEvaluation{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
 	result.Evaluations = domain.EvaluateProjectionPath(path, &types.ProjectionRuntimeSettings{Evaluations: tables}, nil)
 
 	write, err := (&handler{}).deterministicWrite(state, path, result, `{"tables":true}`)
@@ -270,7 +270,7 @@ func TestDeterministicWriteAssemblesRowsEventsAndOutputs(t *testing.T) {
 
 func thresholdSettings() types.EvaluationTables {
 	tables := types.EmptyEvaluationTables()
-	tables.NetWorthThreshold = []types.ThresholdEvaluation{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
 	return tables
 }
 
@@ -374,8 +374,8 @@ func TestConcurrentDeterministicBuildsWithDifferentEvaluations(t *testing.T) {
 		if err != nil || !served {
 			t.Fatalf("own build not served: served=%v err=%v", served, err)
 		}
-		if len(result.Evaluations.NetWorthThreshold) != len(settings.Evaluations.NetWorthThreshold) {
-			t.Fatalf("served evaluations %+v do not match the request", result.Evaluations.NetWorthThreshold)
+		if len(result.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != len(settings.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) {
+			t.Fatalf("served evaluations %+v do not match the request", result.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold])
 		}
 	}
 }

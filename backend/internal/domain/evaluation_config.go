@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -293,8 +294,9 @@ func ParseThresholdConfig(config any) (types.NetWorthThresholdConfig, error) {
 }
 
 // ParseAccountBalanceConfig validates account balance config JSON and returns
-// the typed config. The account reference is checked against the model by the
-// model validator; this checks the config's own shape.
+// the typed config. This checks the config's own shape only; whether the
+// named account exists is a runtime warning from the evaluator, never a
+// validation error.
 func ParseAccountBalanceConfig(config any) (types.AccountBalanceConfig, error) {
 	var parsed types.AccountBalanceConfig
 	obj, ok := readConfigObject(config)
@@ -346,8 +348,9 @@ func ParseFulfillmentConfig(config any) (types.TransactionFulfillmentConfig, err
 }
 
 // ParseCycleFulfillmentConfig validates card cycle budget config JSON and
-// returns the typed config, de-duplicating IDs while preserving order. Account
-// references are checked against the model by the model validator.
+// returns the typed config, de-duplicating IDs while preserving order. This
+// checks the config's own shape only; whether the named accounts exist is a
+// runtime warning from the evaluator, never a validation error.
 func ParseCycleFulfillmentConfig(config any) (types.CycleFulfillmentConfig, error) {
 	var parsed types.CycleFulfillmentConfig
 	obj, ok := readConfigObject(config)
@@ -385,4 +388,173 @@ func ParseCycleFulfillmentConfig(config any) (types.CycleFulfillmentConfig, erro
 	parsed.StatementDay = int(day)
 	parsed.Budget = budget
 	return parsed, nil
+}
+
+// Reference hooks. Each kind lists the IDs its config names and rewrites
+// them through one mapping, implemented beside its parser. References reads
+// through the kind's parser, so a malformed config names nothing here and
+// keeps its shape diagnostic from model validation. Rewrites decode into
+// the typed config and re-encode it, never through the normalizing parser,
+// so a rewritten config carries the typed shape the old supersede switch
+// wrote; ID lists are de-duplicated on rewrite, which the parsers already
+// do at write time. Unchanged configs are never re-encoded by supersede:
+// the caller keeps their raw stored bytes.
+
+func noReferences(config any) (accountIDs, transactionIDs, scheduleIDs []string) {
+	return nil, nil, nil
+}
+
+func rewriteNoReferences(config any, mapping ReferenceMapping) (any, bool, error) {
+	return config, false, nil
+}
+
+func decodeTypedConfig[T any](config any) (T, error) {
+	var typed T
+	raw, err := json.Marshal(config)
+	if err != nil {
+		return typed, err
+	}
+	if err := json.Unmarshal(raw, &typed); err != nil {
+		return typed, err
+	}
+	return typed, nil
+}
+
+// rewriteReferenceIDs drops removed IDs, renames the rest, and de-duplicates
+// preserving order. A nil list stays nil so typed re-encoding keeps null.
+func rewriteReferenceIDs(ids []string, renames map[string]string, removed map[string]bool) ([]string, bool) {
+	if ids == nil {
+		return nil, false
+	}
+	out := make([]string, 0, len(ids))
+	seen := map[string]bool{}
+	changed := false
+	for _, id := range ids {
+		if removed[id] {
+			changed = true
+			continue
+		}
+		if replacement, ok := renames[id]; ok && replacement != id {
+			id = replacement
+			changed = true
+		}
+		if seen[id] {
+			changed = true
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out, changed
+}
+
+func thresholdReferences(config any) (accountIDs, transactionIDs, scheduleIDs []string) {
+	return noReferences(config)
+}
+
+func rewriteThresholdReferences(config any, mapping ReferenceMapping) (any, bool, error) {
+	return rewriteNoReferences(config, mapping)
+}
+
+func accountBalanceReferences(config any) (accountIDs, transactionIDs, scheduleIDs []string) {
+	parsed, err := ParseAccountBalanceConfig(config)
+	if err != nil {
+		return nil, nil, nil
+	}
+	return []string{parsed.AccountID}, nil, nil
+}
+
+func rewriteAccountBalanceReferences(config any, mapping ReferenceMapping) (any, bool, error) {
+	typed, err := decodeTypedConfig[types.AccountBalanceConfig](config)
+	if err != nil {
+		return nil, false, err
+	}
+	changed := false
+	if replacement, ok := mapping.Accounts[typed.AccountID]; ok && replacement != typed.AccountID {
+		typed.AccountID = replacement
+		changed = true
+	}
+	return typed, changed, nil
+}
+
+func fulfillmentReferences(config any) (accountIDs, transactionIDs, scheduleIDs []string) {
+	parsed, err := ParseFulfillmentConfig(config)
+	if err != nil {
+		return nil, nil, nil
+	}
+	return nil, parsed.TransactionIDs, nil
+}
+
+func rewriteFulfillmentReferences(config any, mapping ReferenceMapping) (any, bool, error) {
+	typed, err := decodeTypedConfig[types.TransactionFulfillmentConfig](config)
+	if err != nil {
+		return nil, false, err
+	}
+	ids, changed := rewriteReferenceIDs(typed.TransactionIDs, mapping.Transactions, mapping.RemovedTransactions)
+	typed.TransactionIDs = ids
+	return typed, changed, nil
+}
+
+func cycleReferences(config any) (accountIDs, transactionIDs, scheduleIDs []string) {
+	parsed, err := ParseCycleFulfillmentConfig(config)
+	if err != nil {
+		return nil, nil, nil
+	}
+	return parsed.AccountIDs, nil, nil
+}
+
+func rewriteCycleReferences(config any, mapping ReferenceMapping) (any, bool, error) {
+	typed, err := decodeTypedConfig[types.CycleFulfillmentConfig](config)
+	if err != nil {
+		return nil, false, err
+	}
+	ids, changed := rewriteReferenceIDs(typed.AccountIDs, mapping.Accounts, mapping.RemovedAccounts)
+	typed.AccountIDs = ids
+	return typed, changed, nil
+}
+
+func financialIndependenceReferences(config any) (accountIDs, transactionIDs, scheduleIDs []string) {
+	parsed, err := ParseFIPlan(config)
+	if err != nil {
+		return nil, nil, nil
+	}
+	for _, source := range parsed.Sources {
+		if source.AccountID != "" {
+			accountIDs = append(accountIDs, source.AccountID)
+		}
+		if source.TransactionID != "" {
+			transactionIDs = append(transactionIDs, source.TransactionID)
+		}
+	}
+	transactionIDs = append(transactionIDs, parsed.ContinuingTransactionIDs...)
+	return accountIDs, transactionIDs, nil
+}
+
+func rewriteFinancialIndependenceReferences(config any, mapping ReferenceMapping) (any, bool, error) {
+	plan, err := decodeTypedConfig[types.FIPlan](config)
+	if err != nil {
+		return nil, false, err
+	}
+	changed := false
+	sources := plan.Sources[:0]
+	for _, source := range plan.Sources {
+		if source.TransactionID != "" && mapping.RemovedTransactions[source.TransactionID] {
+			changed = true
+			continue
+		}
+		if replacement, ok := mapping.Accounts[source.AccountID]; ok && replacement != source.AccountID {
+			source.AccountID = replacement
+			changed = true
+		}
+		if replacement, ok := mapping.Transactions[source.TransactionID]; ok && replacement != source.TransactionID {
+			source.TransactionID = replacement
+			changed = true
+		}
+		sources = append(sources, source)
+	}
+	plan.Sources = sources
+	ids, continuingChanged := rewriteReferenceIDs(plan.ContinuingTransactionIDs, mapping.Transactions, mapping.RemovedTransactions)
+	plan.ContinuingTransactionIDs = ids
+	changed = changed || continuingChanged
+	return plan, changed, nil
 }

@@ -46,9 +46,9 @@ func runRowWrite[T any](s *handler, mutate func(model *types.FinancialModel), pe
 
 // runFinanceRowWrite validates and persists one ordinary finance row.
 // The gate is ValidateFinanceWriteChange: the candidate's finance errors
-// plus evaluation reference errors newly introduced relative to the
-// stored baseline. Preexisting forecast reference, config-shape, and
-// identity errors never block repairing unrelated valid financial rows.
+// only. Evaluation config-shape, identity, and reference problems never
+// block repairing unrelated valid financial rows; dangling references
+// surface as runtime warnings on evaluation results.
 // Success-path issues carry finance-only warnings; forecast diagnostics
 // stay on the whole-model read.
 func runFinanceRowWrite[T any](s *handler, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
@@ -56,13 +56,8 @@ func runFinanceRowWrite[T any](s *handler, mutate func(model *types.FinancialMod
 }
 
 func runFinanceRowWriteGuarded[T any](s *handler, guard func(*types.FinancialModel) error, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
-	var baseline []types.ModelValidationIssue
-	return runRowWriteWithValidator(s.store, func(model *types.FinancialModel) {
-		// Capture references before helpers compact shared backing arrays.
-		baseline = domain.EvaluationReferenceIssues(model)
-		mutate(model)
-	}, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
-		return domain.ValidateFinanceWriteChange(baseline, candidate)
+	return runRowWriteWithValidator(s.store, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
+		return domain.ValidateFinanceWriteChange(candidate)
 	}, domain.ValidateFinanceModel, guard)
 }
 
@@ -90,12 +85,8 @@ func PersistFinanceSchedule(st modelReader, rule types.Schedule, persist func(ty
 // runFinanceRowWriteWithStore is runFinanceRowWrite over an explicit store
 // so pattern creation reuses the finance boundary without duplicating it.
 func runFinanceRowWriteWithStore[T any](st modelReader, mutate func(model *types.FinancialModel), persist func() (T, error)) (T, []types.ModelValidationIssue, bool, string, error) {
-	var baseline []types.ModelValidationIssue
-	return runRowWriteWithValidator(st, func(model *types.FinancialModel) {
-		baseline = domain.EvaluationReferenceIssues(model)
-		mutate(model)
-	}, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
-		return domain.ValidateFinanceWriteChange(baseline, candidate)
+	return runRowWriteWithValidator(st, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
+		return domain.ValidateFinanceWriteChange(candidate)
 	}, domain.ValidateFinanceModel)
 }
 
@@ -105,12 +96,8 @@ func runFinanceRowWriteWithStore[T any](st modelReader, mutate func(model *types
 // last-write-wins. The enabled-rule recheck and empty-assignment guard stay
 // in the handler; persistence itself goes through SetPatternTransactionClaimsAndSchedule.
 func PersistPatternTransactionClaims(st modelReader, mutate func(model *types.FinancialModel), persist func() ([]types.Transaction, error)) ([]types.Transaction, []types.ModelValidationIssue, bool, string, error) {
-	var baseline []types.ModelValidationIssue
-	return runRowWriteWithValidatorAndPersistError(st, func(model *types.FinancialModel) {
-		baseline = domain.EvaluationReferenceIssues(model)
-		mutate(model)
-	}, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
-		return domain.ValidateFinanceWriteChange(baseline, candidate)
+	return runRowWriteWithValidatorAndPersistError(st, mutate, persist, func(candidate *types.FinancialModel) []types.ModelValidationIssue {
+		return domain.ValidateFinanceWriteChange(candidate)
 	}, domain.ValidateFinanceModel, patternPersistError)
 }
 

@@ -1,5 +1,6 @@
 import * as errore from "errore";
 import { isRecord } from "../domain/guards.ts";
+import { EVALUATION_KINDS } from "./contracts.ts";
 import type { FinancialModel } from "./index.ts";
 
 export class ModelImportError extends errore.createTaggedError({
@@ -10,15 +11,16 @@ export class ModelImportError extends errore.createTaggedError({
 export const MAX_IMPORT_BYTES = 2_000_000;
 
 function isEvaluationTables(value: unknown): boolean {
+	// A missing or null table decodes as empty everywhere; only a present
+	// non-array value is unsafe. Unknown keys are ignored, as before.
 	return (
 		isRecord(value) &&
-		Array.isArray(value.financialIndependence) &&
-		Array.isArray(value.netWorthThreshold) &&
-		Array.isArray(value.transactionFulfillment) &&
-		(value.accountBalance === undefined ||
-			Array.isArray(value.accountBalance)) &&
-		(value.cycleFulfillment === undefined ||
-			Array.isArray(value.cycleFulfillment))
+		EVALUATION_KINDS.every(
+			(kind) =>
+				value[kind] === undefined ||
+				value[kind] === null ||
+				Array.isArray(value[kind]),
+		)
 	);
 }
 

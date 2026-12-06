@@ -105,7 +105,7 @@ func TestPublicTransactionFulfillmentDoesNotDependOnConfiguredEvaluations(t *tes
 				if mode == "selected subset" {
 					config["transactionIds"] = []any{"salary"}
 				}
-				settings.Evaluations.TransactionFulfillment = []types.FulfillmentEvaluation{{
+				settings.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment] = []types.EvaluationInstance[types.JsonValue]{{
 					InstanceID: "fulfillment", Name: "Fulfillment", Enabled: mode != "disabled", Config: config,
 				}}
 			}
@@ -132,7 +132,7 @@ func TestPublicTransactionFulfillmentDoesNotDependOnConfiguredEvaluations(t *tes
 				t.Fatal("configured evaluation changed public fulfillment evidence")
 			}
 			if mode == "selected subset" {
-				envelope := result.Evaluations.TransactionFulfillment[0]
+				envelope := result.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment][0]
 				deterministic := envelope.Deterministic.(map[string]any)
 				if deterministic["unfulfilledAmount"] != float64(0) {
 					t.Fatalf("salary-only evaluation = %+v", deterministic)

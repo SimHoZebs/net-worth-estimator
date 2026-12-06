@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { EVALUATION_KINDS } from "@/api/contracts.ts";
 import { useSaveForm } from "./useSaveForm.ts";
 import {
 	createEvaluation,
@@ -27,14 +28,9 @@ function evaluationBackendType(kind: "net-worth" | "reserve"): string {
 function storedConfig(instanceId: string): Record<string, unknown> {
 	const summary = getEvaluationSummary();
 	if (!summary) return {};
-	const tables = summary.evaluations;
-	const row = [
-		...tables.financialIndependence,
-		...tables.netWorthThreshold,
-		...tables.accountBalance,
-		...tables.transactionFulfillment,
-		...(tables.cycleFulfillment ?? []),
-	].find((item) => item.instanceId === instanceId);
+	const row = EVALUATION_KINDS.flatMap(
+		(kind) => summary.evaluations[kind],
+	).find((item) => item.instanceId === instanceId);
 	return isRecord(row?.config) ? { ...row.config } : {};
 }
 

@@ -66,16 +66,48 @@ func accountBalanceInRow(row *types.ProjectionRow, accountID string) (float64, b
 	return 0, false
 }
 
-var accountBalanceDefinition = NewReachedDateReader(
-	types.EvaluationTypeAccountBalance,
-	"Account balance",
-	typedConfigParser(ParseAccountBalanceConfig),
-	func(ctx *EvaluationContext, config any) (PathResult, error) {
-		typed := config.(types.AccountBalanceConfig)
-		result := EvaluateAccountBalanceTimeline(ctx.GetTimeline(), typed.AccountID, typed.Target)
-		return &result, nil
-	},
-	func(deterministic PathResult) bool {
-		return deterministic.(*ReachedDatePathResult).Reached
-	},
-)
+var accountBalanceDefinition = func() *Evaluator {
+	definition := NewReachedDateReader(
+		types.EvaluationTypeAccountBalance,
+		"Account balance",
+		typedConfigParser(ParseAccountBalanceConfig),
+		func(ctx *EvaluationContext, config any) (PathResult, error) {
+			typed := config.(types.AccountBalanceConfig)
+			result := EvaluateAccountBalanceTimeline(ctx.GetTimeline(), typed.AccountID, typed.Target)
+			return &result, nil
+		},
+		func(deterministic PathResult) bool {
+			return deterministic.(*ReachedDatePathResult).Reached
+		},
+	)
+	definition.HasReferences = true
+	definition.References = accountBalanceReferences
+	definition.RewriteReferences = rewriteAccountBalanceReferences
+	definition.DiagnoseConfig = diagnoseAccountBalanceConfig
+	return definition
+}()
+
+// diagnoseAccountBalanceConfig warns when the named account is not in the
+// model. A missing reference is a runtime warning for every kind, never a
+// validation error: configs are stored raw and accounts can be re-added.
+func diagnoseAccountBalanceConfig(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic {
+	typed, ok := config.(types.AccountBalanceConfig)
+	if !ok {
+		return nil
+	}
+	timeline := ctx.GetTimeline()
+	if timeline == nil {
+		return nil
+	}
+	for _, account := range timeline.EffectiveModel.Accounts {
+		if account.ID == typed.AccountID {
+			return nil
+		}
+	}
+	return []types.EvaluationDiagnostic{{
+		Code:              "account-balance.account.missing",
+		Severity:          "warning",
+		Message:           "Account '" + typed.AccountID + "' does not exist.",
+		RelatedAccountIDs: []string{typed.AccountID},
+	}}
+}

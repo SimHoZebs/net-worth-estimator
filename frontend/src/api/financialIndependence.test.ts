@@ -36,6 +36,7 @@ describe("financial independence evidence mapping", () => {
 				netWorthThreshold: [],
 				accountBalance: [],
 				transactionFulfillment: [],
+				cycleFulfillment: [],
 			},
 		};
 		const local = projectionResultToLocal(result, model, 20);

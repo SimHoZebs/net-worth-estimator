@@ -223,11 +223,11 @@ func TestUpdateEvaluationMovesType(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if len(model.Evaluations.NetWorthThreshold) != 0 {
-		t.Fatalf("old table = %+v, want empty", model.Evaluations.NetWorthThreshold)
+	if len(model.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 0 {
+		t.Fatalf("old table = %+v, want empty", model.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
-	if len(model.Evaluations.AccountBalance) != 1 || model.Evaluations.AccountBalance[0].InstanceID != "goal" {
-		t.Fatalf("new table = %+v", model.Evaluations.AccountBalance)
+	if len(model.Evaluations.Rows[types.EvaluationTypeAccountBalance]) != 1 || model.Evaluations.Rows[types.EvaluationTypeAccountBalance][0].InstanceID != "goal" {
+		t.Fatalf("new table = %+v", model.Evaluations.Rows[types.EvaluationTypeAccountBalance])
 	}
 	pins, err := database.ListPinnedEvaluations()
 	if err != nil {
@@ -238,8 +238,15 @@ func TestUpdateEvaluationMovesType(t *testing.T) {
 	}
 	unknown := doRowRequest(t, handler, http.MethodPatch, "/v1/evaluations/goal",
 		`{"type":"nope","name":"Goal","enabled":true,"config":{}}`)
-	if unknown.Code != http.StatusInternalServerError {
-		t.Fatalf("unknown type status = %d, want 500, body %s", unknown.Code, unknown.Body.String())
+	if unknown.Code != http.StatusOK || !financeHasIssueCode(unknown.Body.Bytes(), "evaluation.type.unknown") {
+		t.Fatalf("unknown type must be rejected at validation, status = %d, body %s", unknown.Code, unknown.Body.String())
+	}
+	model, err = database.LoadModel()
+	if err != nil {
+		t.Fatalf("reload after unknown type: %v", err)
+	}
+	if len(model.Evaluations.Rows[types.EvaluationTypeAccountBalance]) != 1 || model.Evaluations.Rows[types.EvaluationTypeAccountBalance][0].InstanceID != "goal" {
+		t.Fatalf("rejected move must not persist: %+v", model.Evaluations.Rows)
 	}
 }
 

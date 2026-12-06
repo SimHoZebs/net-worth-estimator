@@ -8,30 +8,30 @@ import (
 
 // Finance-first lifecycle: ordinary records and historical current
 // position work independently of every evaluation-owned check (config
-// shape, dangling references, instance identity), while simulation keeps
-// full validation and finance writes reject only newly introduced
-// evaluation orphans.
+// shape and instance identity), while simulation keeps full validation.
+// Dangling evaluation references belong to no validation at all: they are
+// runtime warnings on evaluation results.
 
 func financeFixture(t *testing.T, kind string) *types.FinancialModel {
 	t.Helper()
 	model := observerFixture()
 	switch kind {
 	case "broken":
-		model.Evaluations.NetWorthThreshold = []types.ThresholdEvaluation{{
+		model.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{
 			InstanceID: "broken-threshold", Name: "Broken", Enabled: true,
 			Config: map[string]any{"target": "not-a-number"},
 		}}
 	case "dangling":
-		model.Evaluations.AccountBalance = []types.BalanceEvaluation{{
+		model.Evaluations.Rows[types.EvaluationTypeAccountBalance] = []types.EvaluationInstance[types.JsonValue]{{
 			InstanceID: "ghost-watch", Name: "Ghost", Enabled: true,
 			Config: map[string]any{"accountId": "does-not-exist", "target": 100.0},
 		}}
 	case "duplicate":
-		model.Evaluations.NetWorthThreshold = []types.ThresholdEvaluation{{
+		model.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{
 			InstanceID: "shared-id", Name: "First", Enabled: true,
 			Config: map[string]any{"target": 100.0},
 		}}
-		model.Evaluations.AccountBalance = []types.BalanceEvaluation{{
+		model.Evaluations.Rows[types.EvaluationTypeAccountBalance] = []types.EvaluationInstance[types.JsonValue]{{
 			InstanceID: "shared-id", Name: "Second", Enabled: true,
 			Config: map[string]any{"accountId": "checking", "target": 100.0},
 		}}
@@ -72,8 +72,10 @@ func TestFinanceValidationIgnoresEveryEvaluationOwnedCheck(t *testing.T) {
 	if issues := ValidateFinanceModel(dangling); hasAnyError(issues) {
 		t.Fatalf("finance validation must pass with dangling forecast reference, got %+v", issues)
 	}
-	if issues := ValidateFinancialModel(dangling); !hasErrorCode(issues, "evaluation.accountBalance.accountId.invalid") {
-		t.Fatalf("full validation must still flag dangling forecast reference, got %+v", issues)
+	// A dangling reference is a runtime warning, never a validation error,
+	// so even full validation stays silent on it.
+	if issues := ValidateFinancialModel(dangling); hasErrorCode(issues, "evaluation.accountBalance.accountId.invalid") || hasAnyError(issues) {
+		t.Fatalf("full validation must not flag dangling forecast reference, got %+v", issues)
 	}
 
 	duplicate := financeFixture(t, "duplicate")
@@ -103,12 +105,13 @@ func TestCurrentPositionIndependentOfEveryEvaluationOwnedCheck(t *testing.T) {
 }
 
 func TestProjectionStillRejectsEveryEvaluationOwnedCheck(t *testing.T) {
+	// Dangling references are runtime warnings now, so projection prep no
+	// longer rejects for them; broken shapes and duplicate IDs still do.
 	models := map[string]struct {
 		model *types.FinancialModel
 		code  string
 	}{
 		"broken config": {financeFixture(t, "broken"), "evaluation.config.invalid"},
-		"dangling ref":  {financeFixture(t, "dangling"), "evaluation.accountBalance.accountId.invalid"},
 		"duplicate ID":  {financeFixture(t, "duplicate"), "evaluation.instanceId.duplicate"},
 	}
 	for name, test := range models {
@@ -127,47 +130,45 @@ func TestProjectionStillRejectsEveryEvaluationOwnedCheck(t *testing.T) {
 	}
 }
 
-func TestFinanceWriteChangeBlocksNewOrphanButToleratesPreexisting(t *testing.T) {
+func TestFinanceWriteChangeIgnoresEvaluationReferences(t *testing.T) {
 	watched := observerFixture()
-	watched.Evaluations.AccountBalance = []types.BalanceEvaluation{{
+	watched.Evaluations.Rows[types.EvaluationTypeAccountBalance] = []types.EvaluationInstance[types.JsonValue]{{
 		InstanceID: "watch-checking",
 		Name:       "Watch",
 		Enabled:    true,
 		Config:     map[string]any{"accountId": "checking", "target": 100.0},
 	}}
-	baseline := EvaluationReferenceIssues(watched)
 
-	// Deleting the referenced account introduces a new orphan: blocked.
+	// Deleting the referenced account orphans the evaluation, but the
+	// orphan is a runtime warning now: no evaluation reference issue may
+	// block (or even appear in) a finance write. Finance issues from the
+	// emptied account set itself are unrelated and may remain.
 	deleted := observerFixture()
 	deleted.Accounts = []types.Account{}
-	deleted.Evaluations.AccountBalance = watched.Evaluations.AccountBalance
-	if issues := ValidateFinanceWriteChange(baseline, deleted); !hasErrorCode(issues, "evaluation.accountBalance.accountId.invalid") {
-		t.Fatalf("write must block newly orphaned evaluation reference, got %+v", issues)
+	deleted.Evaluations.Rows[types.EvaluationTypeAccountBalance] = watched.Evaluations.Rows[types.EvaluationTypeAccountBalance]
+	if issues := ValidateFinanceWriteChange(deleted); hasErrorCode(issues, "evaluation.accountBalance.accountId.invalid") {
+		t.Fatalf("write must not report orphaned evaluation reference, got %+v", issues)
 	}
 
 	// Repairing an unrelated row with the reference intact: allowed.
 	renamed := observerFixture()
 	renamed.Accounts[0].Name = "Renamed"
-	renamed.Evaluations.AccountBalance = watched.Evaluations.AccountBalance
-	if issues := ValidateFinanceWriteChange(baseline, renamed); hasAnyError(issues) {
+	renamed.Evaluations.Rows[types.EvaluationTypeAccountBalance] = watched.Evaluations.Rows[types.EvaluationTypeAccountBalance]
+	if issues := ValidateFinanceWriteChange(renamed); hasAnyError(issues) {
 		t.Fatalf("write must allow unrelated repair, got %+v", issues)
 	}
 
 	// Preexisting dangling reference plus unrelated repair: allowed.
-	dangling := financeFixture(t, "dangling")
-	danglingBaseline := EvaluationReferenceIssues(dangling)
 	repaired := financeFixture(t, "dangling")
 	repaired.Accounts[0].Name = "Renamed"
-	if issues := ValidateFinanceWriteChange(danglingBaseline, repaired); hasAnyError(issues) {
+	if issues := ValidateFinanceWriteChange(repaired); hasAnyError(issues) {
 		t.Fatalf("write must tolerate preexisting dangling reference, got %+v", issues)
 	}
 
 	// Preexisting broken config plus unrelated repair: allowed.
-	broken := financeFixture(t, "broken")
-	brokenBaseline := EvaluationReferenceIssues(broken)
 	brokenRepaired := financeFixture(t, "broken")
 	brokenRepaired.Accounts[0].Name = "Renamed"
-	if issues := ValidateFinanceWriteChange(brokenBaseline, brokenRepaired); hasAnyError(issues) {
+	if issues := ValidateFinanceWriteChange(brokenRepaired); hasAnyError(issues) {
 		t.Fatalf("write must tolerate preexisting broken config, got %+v", issues)
 	}
 
@@ -175,7 +176,7 @@ func TestFinanceWriteChangeBlocksNewOrphanButToleratesPreexisting(t *testing.T) 
 	invalid := financeFixture(t, "dangling")
 	ghost := "does-not-exist"
 	invalid.Transactions[0].SourceAccountID = &ghost
-	if issues := ValidateFinanceWriteChange(danglingBaseline, invalid); !hasErrorCode(issues, "transaction.source.missing") {
+	if issues := ValidateFinanceWriteChange(invalid); !hasErrorCode(issues, "transaction.source.missing") {
 		t.Fatalf("write must keep finance route checks, got %+v", issues)
 	}
 	if issues := ValidateFinanceModel(invalid); !hasErrorCode(issues, "transaction.source.missing") {
@@ -186,7 +187,7 @@ func TestFinanceWriteChangeBlocksNewOrphanButToleratesPreexisting(t *testing.T) 
 	warned := financeFixture(t, "broken")
 	warned.Accounts[0].Enabled = true
 	warned.Accounts[0].Color = nil
-	issues := ValidateFinanceWriteChange(EvaluationReferenceIssues(warned), warned)
+	issues := ValidateFinanceWriteChange(warned)
 	if hasAnyError(issues) {
 		t.Fatalf("unrelated forecast config must not block write: %+v", issues)
 	}

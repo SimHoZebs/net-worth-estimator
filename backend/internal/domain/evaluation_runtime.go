@@ -102,6 +102,25 @@ type Evaluator struct {
 
 	ParseConfig func(config any) (any, error)
 
+	// HasReferences declares whether this kind's config can name account,
+	// transaction, or schedule IDs at all. Account delete uses it to limit
+	// the raw-ID fallback for malformed configs to kinds that can hold
+	// references: in a kind like net worth threshold an ID appearing in
+	// malformed config text is coincidence, not a dependency.
+	HasReferences bool
+
+	// References lists the account, transaction, and schedule IDs a raw
+	// config names. It is the single authority account delete, supersede,
+	// and missing-reference diagnostics read, so a kind cannot keep stale
+	// references by falling through a per-kind switch elsewhere.
+	References func(config any) (accountIDs, transactionIDs, scheduleIDs []string)
+
+	// RewriteReferences rewrites the IDs a raw config names through one
+	// mapping (account supersede). It returns the new config in the kind's
+	// stored shape, whether anything changed, and an error when the config
+	// cannot be rewritten.
+	RewriteReferences func(config any, mapping ReferenceMapping) (any, bool, error)
+
 	EvaluatePath func(ctx *EvaluationContext, config any) (PathResult, error)
 	Status       func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus
 
@@ -124,14 +143,32 @@ func typedConfigParser[T any](parse func(any) (T, error)) func(any) (any, error)
 	}
 }
 
+// ReferenceMapping rewrites the IDs evaluation configs name. Renames map an
+// old ID to its replacement; removals drop the ID (and, for FI sources, the
+// source naming a removed transaction).
+type ReferenceMapping struct {
+	Accounts            map[string]string
+	Transactions        map[string]string
+	Schedules           map[string]string
+	RemovedAccounts     map[string]bool
+	RemovedTransactions map[string]bool
+	RemovedSchedules    map[string]bool
+}
+
+// RegisteredEvaluationDefinition returns the registered definition for an
+// evaluation kind. It is the store's kind authority: one registry answers
+// validity everywhere instead of a separate hand-kept set.
+func RegisteredEvaluationDefinition(kind string) (*Evaluator, bool) {
+	return evaluationRegistryInstance.Get(kind)
+}
+
 // ValidateEvaluationConfig parses one authored evaluation config by kind,
-// sharing the write path's single parser and diagnostics. It mirrors
-// validateEvaluationConfigs: unknown kinds stay unvalidated so a new table
-// cannot fail closed here while passing model validation.
+// sharing the write path's single parser and diagnostics. Unknown kinds are
+// rejected, like every other boundary rejects them.
 func ValidateEvaluationConfig(kind string, config any) error {
 	definition, ok := evaluationRegistryInstance.Get(kind)
 	if !ok {
-		return nil
+		return fmt.Errorf("unknown evaluation type %q", kind)
 	}
 	return definition.ValidateConfig(config)
 }
@@ -157,10 +194,15 @@ type EvaluationRegistry struct {
 
 func NewEvaluationRegistry() *EvaluationRegistry { return &EvaluationRegistry{} }
 
-// Register appends one definition. Duplicate types panic.
+// Register appends one definition. Duplicate types panic, as does a
+// definition without the reference hooks: without them account delete and
+// supersede would silently keep stale references.
 func (r *EvaluationRegistry) Register(definition *Evaluator) {
 	if definition == nil {
 		panic("Evaluation definition must not be nil.")
+	}
+	if definition.References == nil || definition.RewriteReferences == nil {
+		panic(fmt.Sprintf("Evaluation definition %q must declare References and RewriteReferences.", definition.Type))
 	}
 	if _, exists := r.Get(definition.Type); exists {
 		panic(fmt.Sprintf("Evaluation definition %q is already registered.", definition.Type))
@@ -449,8 +491,8 @@ func rawInstances(tables *types.EvaluationTables) []rawInstance {
 			})
 		}
 	}
-	for _, table := range tables.Tables() {
-		appendTable(table.Type, *table.Rows)
+	for _, kind := range types.EvaluationTypeOrder {
+		appendTable(kind, tables.Rows[kind])
 	}
 	return instances
 }
@@ -551,18 +593,12 @@ func (s *EvaluationRuntimeSet) Finalize() {
 // Result collects envelopes into ordered result tables.
 func (s *EvaluationRuntimeSet) Result() types.EvaluationResultCollection {
 	collection := types.EvaluationResultCollection{
-		Evaluations: types.EvaluationResultTables{
-			FinancialIndependence:  []types.EvaluationResultEnvelope{},
-			NetWorthThreshold:      []types.EvaluationResultEnvelope{},
-			AccountBalance:         []types.EvaluationResultEnvelope{},
-			TransactionFulfillment: []types.EvaluationResultEnvelope{},
-			CycleFulfillment:       []types.EvaluationResultEnvelope{},
-		},
+		Evaluations: types.EmptyEvaluationResultTables(),
 	}
-	for _, table := range collection.Evaluations.Tables() {
+	for _, kind := range types.EvaluationTypeOrder {
 		for _, runtimeInstance := range s.runtimes {
-			if runtimeInstance.evaluationType == table.Type {
-				*table.Rows = append(*table.Rows, runtimeInstance.envelope())
+			if runtimeInstance.evaluationType == kind {
+				collection.Evaluations.Rows[kind] = append(collection.Evaluations.Rows[kind], runtimeInstance.envelope())
 			}
 		}
 	}

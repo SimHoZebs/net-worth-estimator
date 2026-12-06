@@ -184,7 +184,7 @@ func TestRowEvaluationCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	got := loaded.Evaluations.NetWorthThreshold
+	got := loaded.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]
 	if len(got) != 2 || got[0].InstanceID != second.InstanceID || got[1].Name != "Renamed" {
 		t.Fatalf("evaluation order = %+v", got)
 	}

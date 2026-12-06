@@ -230,6 +230,10 @@ var cycleFulfillmentDefinition = &Evaluator{
 
 	ParseConfig: typedConfigParser(ParseCycleFulfillmentConfig),
 
+	HasReferences:     true,
+	References:        cycleReferences,
+	RewriteReferences: rewriteCycleReferences,
+
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.CycleFulfillmentConfig)
 		return EvaluateCycleFulfillmentTimeline(ctx.GetTimeline(), typed), nil

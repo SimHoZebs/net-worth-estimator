@@ -29,27 +29,37 @@ type EvaluationResultEnvelope struct {
 	Diagnostics   []EvaluationDiagnostic `json:"diagnostics"`
 }
 
+// EvaluationResultTables carries result envelopes keyed by evaluation kind.
+// The wire object writes every kind in EvaluationTypeOrder; see
+// evaluation_tables.go for the codec and schema.
 type EvaluationResultTables struct {
-	FinancialIndependence  []EvaluationResultEnvelope `json:"financialIndependence"`
-	NetWorthThreshold      []EvaluationResultEnvelope `json:"netWorthThreshold"`
-	AccountBalance         []EvaluationResultEnvelope `json:"accountBalance"`
-	TransactionFulfillment []EvaluationResultEnvelope `json:"transactionFulfillment"`
-	CycleFulfillment       []EvaluationResultEnvelope `json:"cycleFulfillment"`
+	Rows map[string][]EvaluationResultEnvelope
+}
+
+func EmptyEvaluationResultTables() EvaluationResultTables {
+	rows := make(map[string][]EvaluationResultEnvelope, len(EvaluationTypeOrder))
+	for _, kind := range EvaluationTypeOrder {
+		rows[kind] = []EvaluationResultEnvelope{}
+	}
+	return EvaluationResultTables{Rows: rows}
+}
+
+// Table returns the result rows stored for one evaluation kind, or nil when
+// the kind has none.
+func (t EvaluationResultTables) Table(kind string) []EvaluationResultEnvelope {
+	return t.Rows[kind]
+}
+
+// SetTable replaces the result rows stored for one evaluation kind.
+func (t *EvaluationResultTables) SetTable(kind string, rows []EvaluationResultEnvelope) {
+	if t.Rows == nil {
+		t.Rows = map[string][]EvaluationResultEnvelope{}
+	}
+	t.Rows[kind] = rows
 }
 
 type EvaluationResultCollection struct {
 	Evaluations EvaluationResultTables `json:"evaluations"`
-}
-
-// ByType returns the result rows for an evaluation type, or nil when the
-// type names no result table.
-func (t *EvaluationResultTables) ByType(evaluationType string) *[]EvaluationResultEnvelope {
-	for _, table := range t.Tables() {
-		if table.Type == evaluationType {
-			return table.Rows
-		}
-	}
-	return nil
 }
 
 // Model validation diagnostics.

@@ -98,7 +98,7 @@ func (s *sqliteStore) SupersedeAccount(manualID, syncedID, bridgeID string) (sto
 		if candidate == nil {
 			return fmt.Errorf("supersede account %s: model disappeared", manualID)
 		}
-		issues := domain.ValidateFinanceWriteChange(domain.EvaluationReferenceIssues(baseline), candidate)
+		issues := domain.ValidateFinanceWriteChange(candidate)
 		result.Issues = issues
 		if hasValidationErrors(issues) {
 			result.Persisted = false

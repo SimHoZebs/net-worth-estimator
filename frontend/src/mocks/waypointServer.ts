@@ -56,6 +56,7 @@ export function modelFixture(): FinancialModel {
 			],
 			accountBalance: [],
 			transactionFulfillment: [],
+			cycleFulfillment: [],
 		},
 		transactions: [],
 		schedules: [

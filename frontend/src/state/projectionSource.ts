@@ -1,3 +1,4 @@
+import { EVALUATION_KINDS } from "../api/contracts.ts";
 import type { EvaluationTables } from "../api/contracts.ts";
 import { isoDateFromEpochSeconds, todayIso } from "../domain/format.ts";
 
@@ -26,18 +27,15 @@ export interface ProjectionSource extends ProjectionRows {
 	startDate: string;
 }
 
-/** Fill optional evaluation tables so the projection contract is complete. */
+/** Fill every evaluation table so the projection contract is complete. */
 export function normalizedEvaluations(
 	evaluations: EvaluationTables | undefined,
 ): EvaluationTables {
-	return {
-		...evaluations,
-		financialIndependence: evaluations?.financialIndependence ?? [],
-		netWorthThreshold: evaluations?.netWorthThreshold ?? [],
-		accountBalance: evaluations?.accountBalance ?? [],
-		transactionFulfillment: evaluations?.transactionFulfillment ?? [],
-		cycleFulfillment: evaluations?.cycleFulfillment ?? [],
-	};
+	const normalized = { ...evaluations } as EvaluationTables;
+	for (const kind of EVALUATION_KINDS) {
+		normalized[kind] = evaluations?.[kind] ?? [];
+	}
+	return normalized;
 }
 
 /** A named saved row that can identify which model a hook is looking at. */

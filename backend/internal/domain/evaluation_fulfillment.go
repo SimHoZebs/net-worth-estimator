@@ -104,6 +104,10 @@ var transactionFulfillmentDefinition = &Evaluator{
 
 	ParseConfig: typedConfigParser(ParseFulfillmentConfig),
 
+	HasReferences:     true,
+	References:        fulfillmentReferences,
+	RewriteReferences: rewriteFulfillmentReferences,
+
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.TransactionFulfillmentConfig)
 		// Scalar fulfillment evidence only. Full per-event evidence travels

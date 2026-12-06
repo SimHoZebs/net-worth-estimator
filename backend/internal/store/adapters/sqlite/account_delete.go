@@ -101,25 +101,15 @@ func (s *sqliteStore) deleteAccount(id string, loanOnly bool) error {
 
 func deletionValidationIssues(baseline, candidate *types.FinancialModel) []types.ModelValidationIssue {
 	known := map[string]bool{}
-	for _, issues := range [][]types.ModelValidationIssue{
-		domain.ValidateFinanceModel(baseline),
-		domain.EvaluationReferenceIssues(baseline),
-	} {
-		for _, issue := range issues {
-			if issue.Severity == types.SeverityError {
-				known[deletionIssueKey(issue)] = true
-			}
+	for _, issue := range domain.ValidateFinanceModel(baseline) {
+		if issue.Severity == types.SeverityError {
+			known[deletionIssueKey(issue)] = true
 		}
 	}
 	issues := []types.ModelValidationIssue{}
-	for _, candidateIssues := range [][]types.ModelValidationIssue{
-		domain.ValidateFinanceModel(candidate),
-		domain.EvaluationReferenceIssues(candidate),
-	} {
-		for _, issue := range candidateIssues {
-			if issue.Severity == types.SeverityError && !known[deletionIssueKey(issue)] {
-				issues = append(issues, issue)
-			}
+	for _, issue := range domain.ValidateFinanceModel(candidate) {
+		if issue.Severity == types.SeverityError && !known[deletionIssueKey(issue)] {
+			issues = append(issues, issue)
 		}
 	}
 	return issues
@@ -374,9 +364,8 @@ func accountDeletionCandidate(model *types.FinancialModel, plan accountDeletionP
 	candidate.PaymentTerms = filterDeletionRows(model.PaymentTerms, func(terms types.PaymentTerms) bool { return !plan.accounts[terms.AccountID] })
 	candidate.PlannedPurchases = filterDeletionRows(model.PlannedPurchases, func(purchase types.PlannedPurchase) bool { return !containsID(plan.purchaseIDs, purchase.ID) })
 	candidate.Evaluations = types.EmptyEvaluationTables()
-	for _, table := range model.Evaluations.Tables() {
-		target := candidate.Evaluations.ByType(table.Type)
-		*target = filterDeletionRows(*table.Rows, func(item types.EvaluationInstance[types.JsonValue]) bool {
+	for _, kind := range types.EvaluationTypeOrder {
+		candidate.Evaluations.Rows[kind] = filterDeletionRows(model.Evaluations.Rows[kind], func(item types.EvaluationInstance[types.JsonValue]) bool {
 			return !containsID(plan.evaluationIDs, item.InstanceID)
 		})
 	}
@@ -398,19 +387,31 @@ func filterDeletionRows[T any](rows []T, keep func(T) bool) []T {
 
 func dependentDeletionEvaluations(model *types.FinancialModel, plan accountDeletionPlan) ([]string, error) {
 	ids := []string{}
-	for _, table := range model.Evaluations.Tables() {
-		for _, item := range *table.Rows {
-			raw, err := json.Marshal(item.Config)
-			if err != nil {
-				return nil, fmt.Errorf("marshal evaluation %s: %w", item.InstanceID, err)
-			}
-			dependent, err := evaluationDependsOnDeletion(table.Type, item.Config, plan)
-			if err != nil {
-				// A malformed config cannot be rewritten safely. If it names a
-				// deleted identity, remove the whole evaluation; otherwise keep it
-				// as an unrelated diagnostic for the evaluation write boundary.
-				if configReferencesIDs(string(raw), plan.accounts, plan.transactions, plan.rules) {
-					dependent = true
+	for _, kind := range types.EvaluationTypeOrder {
+		definition, ok := domain.RegisteredEvaluationDefinition(kind)
+		if !ok || definition.References == nil {
+			continue
+		}
+		for _, item := range model.Evaluations.Rows[kind] {
+			accountIDs, transactionIDs, scheduleIDs := definition.References(item.Config)
+			dependent := referencesAny(accountIDs, plan.accounts) ||
+				referencesAny(transactionIDs, plan.transactions) ||
+				referencesAny(scheduleIDs, plan.rules)
+			if !dependent && definition.HasReferences && definition.ParseConfig != nil {
+				// A malformed config names nothing through its parser. If
+				// the raw config still names a deleted identity, remove
+				// the whole evaluation; otherwise keep it as an unrelated
+				// diagnostic for the evaluation write boundary. Kinds that
+				// cannot name references get no fallback: parent behavior
+				// deleted no threshold evaluation on a text coincidence.
+				if _, err := definition.ParseConfig(item.Config); err != nil {
+					raw, marshalErr := json.Marshal(item.Config)
+					if marshalErr != nil {
+						return nil, fmt.Errorf("marshal evaluation %s: %w", item.InstanceID, marshalErr)
+					}
+					if configReferencesIDs(string(raw), plan.accounts, plan.transactions, plan.rules) {
+						dependent = true
+					}
 				}
 			}
 			if dependent {
@@ -419,32 +420,6 @@ func dependentDeletionEvaluations(model *types.FinancialModel, plan accountDelet
 		}
 	}
 	return ids, nil
-}
-
-func evaluationDependsOnDeletion(evalType string, config any, plan accountDeletionPlan) (bool, error) {
-	switch evalType {
-	case types.EvaluationTypeAccountBalance:
-		parsed, err := domain.ParseAccountBalanceConfig(config)
-		return err == nil && plan.accounts[parsed.AccountID], err
-	case types.EvaluationTypeCycleFulfillment:
-		parsed, err := domain.ParseCycleFulfillmentConfig(config)
-		return err == nil && referencesAny(parsed.AccountIDs, plan.accounts), err
-	case types.EvaluationTypeTransactionFulfillment:
-		parsed, err := domain.ParseFulfillmentConfig(config)
-		return err == nil && referencesAny(parsed.TransactionIDs, plan.transactions), err
-	case types.EvaluationTypeFinancialIndependence:
-		parsed, err := domain.ParseFIPlan(config)
-		if err != nil {
-			return false, err
-		}
-		for _, source := range parsed.Sources {
-			if plan.accounts[source.AccountID] || plan.transactions[source.TransactionID] {
-				return true, nil
-			}
-		}
-		return referencesAny(parsed.ContinuingTransactionIDs, plan.transactions), nil
-	}
-	return false, nil
 }
 
 func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {

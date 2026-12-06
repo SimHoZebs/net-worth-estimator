@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -45,10 +46,10 @@ func ValidateFinancialModel(model *types.FinancialModel) []types.ModelValidation
 
 // ValidateFinanceModel runs the pure finance subset used by ordinary
 // records, reads, and historical current-position application. It excludes
-// every evaluation-owned check (instance identity, config shape, and
-// account references), so a broken forecast can never block finance
-// work. Finance writes use ValidateFinanceWriteChange instead, which
-// adds back the reference guard for newly introduced orphans.
+// every evaluation-owned check (instance identity and config shape), so a
+// broken forecast can never block finance work. Dangling evaluation
+// references are not checks at all any more: they surface as runtime
+// warnings on evaluation results.
 func ValidateFinanceModel(model *types.FinancialModel) []types.ModelValidationIssue {
 	issues := validateModel(model, false)
 	if model != nil {
@@ -69,46 +70,13 @@ func ValidateAccountDisplays(model *types.FinancialModel) []types.ModelValidatio
 	return issues
 }
 
-// EvaluationReferenceIssues reports dangling evaluation account
-// references without running finance or evaluation config-shape checks.
-// Finance row writes snapshot the stored baseline to reject only newly
-// introduced orphans while tolerating preexisting forecast breakage.
-func EvaluationReferenceIssues(model *types.FinancialModel) []types.ModelValidationIssue {
-	if model == nil {
-		return []types.ModelValidationIssue{}
-	}
-	accountIDs := make(map[string]bool, len(model.Accounts))
-	for _, account := range model.Accounts {
-		accountIDs[account.ID] = true
-	}
-	issues := []types.ModelValidationIssue{}
-	validateEvaluationAccountReferences(&issues, model, accountIDs)
-	return issues
-}
-
-// ValidateFinanceWriteChange gates one finance row write. It reports the
-// candidate's finance errors plus evaluation reference errors the change
-// newly introduces relative to the stored baseline. Preexisting forecast
-// reference, config-shape, and identity errors never block repairing
-// unrelated valid financial rows.
-func ValidateFinanceWriteChange(storedReferences []types.ModelValidationIssue, candidate *types.FinancialModel) []types.ModelValidationIssue {
-	issues := ValidateFinanceModel(candidate)
-	known := make(map[string]bool, len(storedReferences))
-	for _, issue := range storedReferences {
-		if issue.Severity == types.SeverityError {
-			known[referenceIssueKey(issue)] = true
-		}
-	}
-	for _, issue := range EvaluationReferenceIssues(candidate) {
-		if issue.Severity == types.SeverityError && !known[referenceIssueKey(issue)] {
-			issues = append(issues, issue)
-		}
-	}
-	return issues
-}
-
-func referenceIssueKey(issue types.ModelValidationIssue) string {
-	return issue.Code + "\x00" + issue.Message
+// ValidateFinanceWriteChange gates one finance row write on the finance
+// checks alone. Evaluation references never block a finance write: a
+// config naming a missing account or transaction is a runtime warning on
+// the evaluation result, not a save rejection, because configs are stored
+// raw and the missing row can be re-added.
+func ValidateFinanceWriteChange(candidate *types.FinancialModel) []types.ModelValidationIssue {
+	return ValidateFinanceModel(candidate)
 }
 
 func validateModel(model *types.FinancialModel, includeEvaluation bool) []types.ModelValidationIssue {
@@ -226,7 +194,6 @@ func validateModel(model *types.FinancialModel, includeEvaluation bool) []types.
 	validateAccountBounds(&issues, model.Accounts)
 	if includeEvaluation {
 		validateEvaluationConfigs(&issues, model)
-		validateEvaluationAccountReferences(&issues, model, accountIDs)
 	}
 	validatePaymentTerms(&issues, model, accountIDs)
 	validatePaymentTermsCoverage(&issues, model)
@@ -242,14 +209,12 @@ func pathWithField(path []any, field string) []any {
 
 func validateEvaluationInstanceIDs(issues *[]types.ModelValidationIssue, model *types.FinancialModel) {
 	seen := map[string]bool{}
-	// Single pass over Tables(): no per-type ByType lookup, and new tables
-	// ride along with zero changes here.
-	for _, table := range model.Evaluations.Tables() {
-		for _, instance := range *table.Rows {
+	for _, kind := range types.EvaluationTypeOrder {
+		for _, instance := range model.Evaluations.Rows[kind] {
 			if seen[instance.InstanceID] {
 				addIssue(issues, types.SeverityError, "evaluation.instanceId.duplicate",
 					fmt.Sprintf("ID '%s' is duplicated across behavior configuration files.", instance.InstanceID),
-					[]any{"evaluations", table.Type}...)
+					[]any{"evaluations", kind}...)
 				continue
 			}
 			seen[instance.InstanceID] = true
@@ -258,49 +223,39 @@ func validateEvaluationInstanceIDs(issues *[]types.ModelValidationIssue, model *
 }
 
 func validateEvaluationConfigs(issues *[]types.ModelValidationIssue, model *types.FinancialModel) {
-	// Single pass over Tables(): config validation shares the iteration
-	// instead of re-expanding every table a second time.
-	for _, table := range model.Evaluations.Tables() {
-		definition, ok := evaluationRegistryInstance.Get(table.Type)
+	for _, kind := range types.EvaluationTypeOrder {
+		definition, ok := evaluationRegistryInstance.Get(kind)
 		if !ok {
 			continue
 		}
-		for index, instance := range *table.Rows {
+		for index, instance := range model.Evaluations.Rows[kind] {
 			if err := definition.ValidateConfig(instance.Config); err != nil {
-				path := []any{"evaluations", table.Type, index}
+				path := []any{"evaluations", kind, index}
 				addIssue(issues, types.SeverityError, "evaluation.config.invalid", err.Error(), path...)
 			}
 		}
 	}
-}
-
-// validateEvaluationAccountReferences checks that an account balance evaluation names
-// an account the model actually contains. A dangling reference would
-// otherwise evaluate as never reached with no diagnostic.
-func validateEvaluationAccountReferences(issues *[]types.ModelValidationIssue, model *types.FinancialModel, accountIDs map[string]bool) {
-	for index, item := range model.Evaluations.AccountBalance {
-		parsed, err := ParseAccountBalanceConfig(item.Config)
-		if err != nil {
-			continue // reported by validateEvaluationConfigs
-		}
-		if !accountIDs[parsed.AccountID] {
-			addIssue(issues, types.SeverityError, "evaluation.accountBalance.accountId.invalid",
-				fmt.Sprintf("Account balance evaluation '%s' references account '%s', which does not exist.", item.InstanceID, parsed.AccountID),
-				"evaluations", types.EvaluationTypeAccountBalance, index, "config", "accountId")
-		}
-	}
-	for index, item := range model.Evaluations.CycleFulfillment {
-		parsed, err := ParseCycleFulfillmentConfig(item.Config)
-		if err != nil {
-			continue // reported by validateEvaluationConfigs
-		}
-		for _, accountID := range parsed.AccountIDs {
-			if !accountIDs[accountID] {
-				addIssue(issues, types.SeverityError, "evaluation.cycleFulfillment.accountId.invalid",
-					fmt.Sprintf("Cycle fulfillment evaluation '%s' references account '%s', which does not exist.", item.InstanceID, accountID),
-					"evaluations", types.EvaluationTypeCycleFulfillment, index, "config", "accountIds")
+	// A table keyed by a kind outside the order names no registered
+	// definition. JSON decoding rejects such keys, but a Go-built model
+	// can still carry one; report it instead of silently ignoring rows.
+	unknown := []string{}
+	for kind := range model.Evaluations.Rows {
+		known := false
+		for _, ordered := range types.EvaluationTypeOrder {
+			if ordered == kind {
+				known = true
+				break
 			}
 		}
+		if !known {
+			unknown = append(unknown, kind)
+		}
+	}
+	sort.Strings(unknown)
+	for _, kind := range unknown {
+		addIssue(issues, types.SeverityError, "evaluation.type.unknown",
+			fmt.Sprintf("Unknown evaluation type '%s'.", kind),
+			[]any{"evaluations", kind}...)
 	}
 }
 

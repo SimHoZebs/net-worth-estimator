@@ -19,7 +19,8 @@ import (
 
 const unifiedEngineVersion = "v2"
 
-// canonicalEvalJSON serializes evaluation tables in struct field order.
+// canonicalEvalJSON serializes evaluation tables in EvaluationTypeOrder
+// via the tables codec.
 func canonicalEvalJSON(tables *types.EvaluationTables) (string, error) {
 	encoded, err := json.Marshal(tables)
 	if err != nil {
@@ -244,8 +245,8 @@ func marshalJSON(value types.JsonValue) (string, error) {
 
 func evaluationRows(stateID, kind string, tables types.EvaluationResultTables, builtRevision int64) ([]types.EvaluationOutput, error) {
 	rows := []types.EvaluationOutput{}
-	for _, table := range tables.Tables() {
-		for position, envelope := range *table.Rows {
+	for _, evalKind := range types.EvaluationTypeOrder {
+		for position, envelope := range tables.Rows[evalKind] {
 			row, err := evaluationRow(stateID, kind, position, envelope, builtRevision)
 			if err != nil {
 				return nil, err
@@ -268,21 +269,15 @@ func (s *handler) assembleEvaluations(stateID, kind string, tables *types.Evalua
 }
 
 func assembleEvaluationRows(rows []types.EvaluationOutput, tables *types.EvaluationTables, revision int64) (types.EvaluationResultTables, bool, error) {
-	out := types.EvaluationResultTables{
-		FinancialIndependence:  []types.EvaluationResultEnvelope{},
-		NetWorthThreshold:      []types.EvaluationResultEnvelope{},
-		AccountBalance:         []types.EvaluationResultEnvelope{},
-		TransactionFulfillment: []types.EvaluationResultEnvelope{},
-		CycleFulfillment:       []types.EvaluationResultEnvelope{},
-	}
+	out := types.EmptyEvaluationResultTables()
 	want := wantInstances(tables)
 	if want == 0 {
 		return out, true, nil
 	}
 	instanceTypes := map[string]string{}
-	for _, table := range tables.Tables() {
-		for _, instance := range *table.Rows {
-			instanceTypes[instance.InstanceID] = table.Type
+	for _, kind := range types.EvaluationTypeOrder {
+		for _, instance := range tables.Rows[kind] {
+			instanceTypes[instance.InstanceID] = kind
 		}
 	}
 	count := 0
@@ -319,8 +314,8 @@ func assembleEvaluationRows(rows []types.EvaluationOutput, tables *types.Evaluat
 				return out, false, err
 			}
 		}
-		if table := out.ByType(tableType); table != nil {
-			*table = append(*table, envelope)
+		if _, known := out.Rows[tableType]; known {
+			out.Rows[tableType] = append(out.Rows[tableType], envelope)
 		}
 		count++
 	}
@@ -332,8 +327,8 @@ func assembleEvaluationRows(rows []types.EvaluationOutput, tables *types.Evaluat
 
 func wantInstances(tables *types.EvaluationTables) int {
 	want := 0
-	for _, table := range tables.Tables() {
-		want += len(*table.Rows)
+	for _, kind := range types.EvaluationTypeOrder {
+		want += len(tables.Rows[kind])
 	}
 	return want
 }

@@ -1,3 +1,4 @@
+import { EVALUATION_KINDS } from "@/api/contracts.ts";
 import { finite, isRecord } from "@/domain/guards.ts";
 import type { Evaluation } from "@/domain/model.ts";
 import type { EvaluationSummary } from "./workspaceResources.ts";
@@ -46,20 +47,14 @@ export function summaryEvaluations(
 	return [...thresholds, ...reserves];
 }
 
-/** Every saved evaluation instance across the five instance tables. */
+/** Every saved evaluation instance across all instance tables. */
 export function summaryInstanceIds(
 	summary: EvaluationSummary | undefined,
 ): Set<string> {
 	const ids = new Set<string>();
 	if (!summary) return ids;
-	for (const row of summary.evaluations.financialIndependence)
-		ids.add(row.instanceId);
-	for (const row of summary.evaluations.netWorthThreshold)
-		ids.add(row.instanceId);
-	for (const row of summary.evaluations.accountBalance) ids.add(row.instanceId);
-	for (const row of summary.evaluations.transactionFulfillment)
-		ids.add(row.instanceId);
-	for (const row of summary.evaluations.cycleFulfillment ?? [])
-		ids.add(row.instanceId);
+	for (const kind of EVALUATION_KINDS) {
+		for (const row of summary.evaluations[kind]) ids.add(row.instanceId);
+	}
 	return ids;
 }

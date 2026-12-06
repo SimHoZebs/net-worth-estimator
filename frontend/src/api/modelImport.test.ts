@@ -16,7 +16,9 @@ const model = {
 	evaluations: {
 		financialIndependence: [],
 		netWorthThreshold: [],
+		accountBalance: [],
 		transactionFulfillment: [],
+		cycleFulfillment: [],
 	},
 };
 
@@ -36,11 +38,6 @@ describe("server model import parsing", () => {
 		"model",
 		{ accounts: [] },
 		{ ...model, sourcePath: null },
-		{ ...model, evaluations: {} },
-		{
-			...model,
-			evaluations: { ...model.evaluations, transactionFulfillment: null },
-		},
 		{ ...model, accounts: [null] },
 		{ ...model, accounts: [{ id: "cash", name: "Cash" }] },
 		{
@@ -61,6 +58,27 @@ describe("server model import parsing", () => {
 			malformedMessage: "Invalid model JSON",
 		});
 		expect(result).toBeInstanceOf(ModelImportError);
+	});
+	it("accepts missing or null evaluation tables as empty", () => {
+		const missing = {
+			...model,
+			evaluations: {
+				financialIndependence: [],
+				netWorthThreshold: [],
+				transactionFulfillment: [],
+			},
+		};
+		expect(isFinancialModel(missing)).toBe(true);
+		const nulled = {
+			...model,
+			evaluations: {
+				...model.evaluations,
+				accountBalance: null,
+				cycleFulfillment: null,
+			},
+		};
+		expect(isFinancialModel(nulled)).toBe(true);
+		expect(isFinancialModel({ ...model, evaluations: {} })).toBe(true);
 	});
 	it("accepts empty tables for subsequent authoritative server validation", () => {
 		expect(

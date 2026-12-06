@@ -84,34 +84,44 @@ func TestParseCycleFulfillmentConfig(t *testing.T) {
 	}
 }
 
-// A cycle evaluation pointing at an account the model does not contain must be
-// reported rather than silently evaluating against nothing.
-func TestValidateFinancialModelFlagsDanglingCycleFulfillmentEvaluation(t *testing.T) {
+// A cycle evaluation pointing at an account the model does not contain is
+// a runtime warning, not a validation error.
+func TestDanglingCycleFulfillmentEvaluationWarnsAtRuntime(t *testing.T) {
 	model := &types.FinancialModel{
 		SourcePath: "test",
 		Accounts: []types.Account{
-			{ID: "checking", Name: "Checking", Enabled: true},
+			{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true},
 		},
 		Checkpoints:  []types.Checkpoint{},
 		Transactions: []types.Transaction{},
-		Evaluations: types.EvaluationTables{
-			CycleFulfillment: []types.CycleEvaluation{{
+		Evaluations: types.EvaluationTables{Rows: map[string][]types.EvaluationInstance[types.JsonValue]{
+			types.EvaluationTypeCycleFulfillment: {{
 				InstanceID: "ghost-cycle",
 				Name:       "Ghost",
 				Enabled:    true,
 				Config:     map[string]any{"accountIds": []any{"does-not-exist"}, "statementDay": 15.0, "budget": 100.0},
 			}},
-		},
+		}},
 	}
-	issues := ValidateFinancialModel(model)
-	found := false
-	for _, issue := range issues {
+	for _, issue := range ValidateFinancialModel(model) {
 		if issue.Code == "evaluation.cycleFulfillment.accountId.invalid" {
+			t.Fatalf("dangling reference must not be a validation error, got %+v", issue)
+		}
+	}
+	definition, ok := evaluationRegistryInstance.Get(types.EvaluationTypeCycleFulfillment)
+	if !ok || definition.DiagnoseConfig == nil {
+		t.Fatal("cycle definition must diagnose missing accounts")
+	}
+	ctx := &EvaluationContext{Timeline: &types.EvaluationTimeline{EffectiveModel: *model}}
+	diagnostics := definition.DiagnoseConfig(ctx, types.CycleFulfillmentConfig{AccountIDs: []string{"does-not-exist"}, StatementDay: 15, Budget: 100})
+	found := false
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "cycle-fulfillment.account.missing" && diagnostic.Severity == "warning" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("expected a dangling account reference issue, got %+v", issues)
+		t.Fatalf("expected a missing-account runtime warning, got %+v", diagnostics)
 	}
 }
 
@@ -125,14 +135,14 @@ func TestValidateFinancialModelAcceptsLiveCycleFulfillmentEvaluation(t *testing.
 		},
 		Checkpoints:  []types.Checkpoint{},
 		Transactions: []types.Transaction{},
-		Evaluations: types.EvaluationTables{
-			CycleFulfillment: []types.CycleEvaluation{{
+		Evaluations: types.EvaluationTables{Rows: map[string][]types.EvaluationInstance[types.JsonValue]{
+			types.EvaluationTypeCycleFulfillment: {{
 				InstanceID: "prime-cycle",
 				Name:       "Prime cycle",
 				Enabled:    true,
 				Config:     map[string]any{"accountIds": []any{"prime_card"}, "statementDay": 15.0, "budget": 800.0},
 			}},
-		},
+		}},
 	}
 	for _, issue := range ValidateFinancialModel(model) {
 		if issue.Code == "evaluation.cycleFulfillment.accountId.invalid" || issue.Code == "evaluation.config.invalid" {

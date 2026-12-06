@@ -220,23 +220,23 @@ func TestImportModelRestoresEvaluationOrder(t *testing.T) {
 		"withdrawalRate": 0.0, "evaluationYears": 1.0, "requiredConfidence": 0.5,
 		"sources": []any{}, "continuingTransactionIds": []any{}, "principalPolicy": "allow-drawdown",
 	}
-	seed.Evaluations.FinancialIndependence = []types.FIEvaluation{
+	seed.Evaluations.Rows[types.EvaluationTypeFinancialIndependence] = []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "fi-first", Name: "FI first", Enabled: true, Config: fiConfig},
 		{InstanceID: "fi-second", Name: "FI second", Enabled: true, Config: fiConfig},
 	}
-	seed.Evaluations.NetWorthThreshold = []types.ThresholdEvaluation{
+	seed.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "threshold-first", Name: "Threshold first", Enabled: true, Config: map[string]any{"target": 100.0}},
 		{InstanceID: "threshold-second", Name: "Threshold second", Enabled: true, Config: map[string]any{"target": 200.0}},
 	}
-	seed.Evaluations.AccountBalance = []types.BalanceEvaluation{
+	seed.Evaluations.Rows[types.EvaluationTypeAccountBalance] = []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "balance-first", Name: "Balance first", Enabled: true, Config: map[string]any{"accountId": "checking", "target": 10.0}},
 		{InstanceID: "balance-second", Name: "Balance second", Enabled: true, Config: map[string]any{"accountId": "checking", "target": 20.0}},
 	}
-	seed.Evaluations.TransactionFulfillment = []types.FulfillmentEvaluation{
+	seed.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment] = []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "fulfillment-first", Name: "Fulfillment first", Enabled: true, Config: map[string]any{"transactionIds": []any{seed.Transactions[0].ID}}},
 		{InstanceID: "fulfillment-second", Name: "Fulfillment second", Enabled: true, Config: map[string]any{"transactionIds": []any{seed.Transactions[0].ID}}},
 	}
-	seed.Evaluations.CycleFulfillment = []types.CycleEvaluation{
+	seed.Evaluations.Rows[types.EvaluationTypeCycleFulfillment] = []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "cycle-first", Name: "Cycle first", Enabled: true, Config: map[string]any{"accountIds": []any{"checking"}, "statementDay": 15.0, "budget": 100.0}},
 		{InstanceID: "cycle-second", Name: "Cycle second", Enabled: true, Config: map[string]any{"accountIds": []any{"checking"}, "statementDay": 15.0, "budget": 200.0}},
 	}
@@ -246,11 +246,11 @@ func TestImportModelRestoresEvaluationOrder(t *testing.T) {
 	handler := New(database, Config{})
 
 	document := importTestModel()
-	document.Evaluations.FinancialIndependence = []types.FIEvaluation{seed.Evaluations.FinancialIndependence[1], seed.Evaluations.FinancialIndependence[0]}
-	document.Evaluations.NetWorthThreshold = []types.ThresholdEvaluation{seed.Evaluations.NetWorthThreshold[1], seed.Evaluations.NetWorthThreshold[0]}
-	document.Evaluations.AccountBalance = []types.BalanceEvaluation{seed.Evaluations.AccountBalance[1], seed.Evaluations.AccountBalance[0]}
-	document.Evaluations.TransactionFulfillment = []types.FulfillmentEvaluation{seed.Evaluations.TransactionFulfillment[1], seed.Evaluations.TransactionFulfillment[0]}
-	document.Evaluations.CycleFulfillment = []types.CycleEvaluation{seed.Evaluations.CycleFulfillment[1], seed.Evaluations.CycleFulfillment[0]}
+	document.Evaluations.Rows[types.EvaluationTypeFinancialIndependence] = []types.EvaluationInstance[types.JsonValue]{seed.Evaluations.Rows[types.EvaluationTypeFinancialIndependence][1], seed.Evaluations.Rows[types.EvaluationTypeFinancialIndependence][0]}
+	document.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{seed.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold][1], seed.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold][0]}
+	document.Evaluations.Rows[types.EvaluationTypeAccountBalance] = []types.EvaluationInstance[types.JsonValue]{seed.Evaluations.Rows[types.EvaluationTypeAccountBalance][1], seed.Evaluations.Rows[types.EvaluationTypeAccountBalance][0]}
+	document.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment] = []types.EvaluationInstance[types.JsonValue]{seed.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment][1], seed.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment][0]}
+	document.Evaluations.Rows[types.EvaluationTypeCycleFulfillment] = []types.EvaluationInstance[types.JsonValue]{seed.Evaluations.Rows[types.EvaluationTypeCycleFulfillment][1], seed.Evaluations.Rows[types.EvaluationTypeCycleFulfillment][0]}
 
 	assertDocumentOrder := func(stage string) {
 		t.Helper()
@@ -263,11 +263,11 @@ func TestImportModelRestoresEvaluationOrder(t *testing.T) {
 			got  []string
 			want []string
 		}{
-			{"financialIndependence", evaluationInstanceIDs(stored.Evaluations.FinancialIndependence), []string{"fi-second", "fi-first"}},
-			{"netWorthThreshold", evaluationInstanceIDs(stored.Evaluations.NetWorthThreshold), []string{"threshold-second", "threshold-first"}},
-			{"accountBalance", evaluationInstanceIDs(stored.Evaluations.AccountBalance), []string{"balance-second", "balance-first"}},
-			{"transactionFulfillment", evaluationInstanceIDs(stored.Evaluations.TransactionFulfillment), []string{"fulfillment-second", "fulfillment-first"}},
-			{"cycleFulfillment", evaluationInstanceIDs(stored.Evaluations.CycleFulfillment), []string{"cycle-second", "cycle-first"}},
+			{"financialIndependence", evaluationInstanceIDs(stored.Evaluations.Rows[types.EvaluationTypeFinancialIndependence]), []string{"fi-second", "fi-first"}},
+			{"netWorthThreshold", evaluationInstanceIDs(stored.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]), []string{"threshold-second", "threshold-first"}},
+			{"accountBalance", evaluationInstanceIDs(stored.Evaluations.Rows[types.EvaluationTypeAccountBalance]), []string{"balance-second", "balance-first"}},
+			{"transactionFulfillment", evaluationInstanceIDs(stored.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment]), []string{"fulfillment-second", "fulfillment-first"}},
+			{"cycleFulfillment", evaluationInstanceIDs(stored.Evaluations.Rows[types.EvaluationTypeCycleFulfillment]), []string{"cycle-second", "cycle-first"}},
 		}
 		for _, check := range checks {
 			if !slices.Equal(check.got, check.want) {

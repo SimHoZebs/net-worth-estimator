@@ -25,6 +25,7 @@ const emptyModel: FinancialModel = {
 		netWorthThreshold: [],
 		accountBalance: [],
 		transactionFulfillment: [],
+		cycleFulfillment: [],
 	},
 };
 

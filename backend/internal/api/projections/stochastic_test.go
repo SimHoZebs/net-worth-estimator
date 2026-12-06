@@ -215,7 +215,7 @@ func savedRangeBody(t *testing.T, model *types.FinancialModel, overrides types.M
 
 func allEvaluationKinds() types.EvaluationTables {
 	tables := types.EmptyEvaluationTables()
-	tables.FinancialIndependence = []types.FIEvaluation{{
+	tables.Rows[types.EvaluationTypeFinancialIndependence] = []types.EvaluationInstance[types.JsonValue]{{
 		InstanceID: types.EvaluationTypeFinancialIndependence, Name: "FI", Enabled: true,
 		Config: map[string]any{
 			"minimumNetWorth": 0.0, "annualExpenseTarget": 0.0, "annualExpenseGrowthRate": 0.0,
@@ -223,19 +223,19 @@ func allEvaluationKinds() types.EvaluationTables {
 			"sources": []any{}, "continuingTransactionIds": []any{}, "principalPolicy": "allow-drawdown",
 		},
 	}}
-	tables.NetWorthThreshold = []types.ThresholdEvaluation{{
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{
 		InstanceID: types.EvaluationTypeNetWorthThreshold, Name: "Threshold", Enabled: true,
 		Config: map[string]any{"target": 1.0},
 	}}
-	tables.AccountBalance = []types.BalanceEvaluation{{
+	tables.Rows[types.EvaluationTypeAccountBalance] = []types.EvaluationInstance[types.JsonValue]{{
 		InstanceID: types.EvaluationTypeAccountBalance, Name: "Balance", Enabled: true,
 		Config: map[string]any{"accountId": "checking", "target": 1.0},
 	}}
-	tables.TransactionFulfillment = []types.FulfillmentEvaluation{{
+	tables.Rows[types.EvaluationTypeTransactionFulfillment] = []types.EvaluationInstance[types.JsonValue]{{
 		InstanceID: types.EvaluationTypeTransactionFulfillment, Name: "Fulfillment", Enabled: true,
 		Config: map[string]any{"transactionIds": []any{}},
 	}}
-	tables.CycleFulfillment = []types.CycleEvaluation{{
+	tables.Rows[types.EvaluationTypeCycleFulfillment] = []types.EvaluationInstance[types.JsonValue]{{
 		InstanceID: types.EvaluationTypeCycleFulfillment, Name: "Cycle", Enabled: true,
 		Config: map[string]any{"accountIds": []any{"checking"}, "statementDay": 15.0, "budget": 1000.0},
 	}}
@@ -289,9 +289,9 @@ func TestStochasticSavedRangeRoundTripsEveryEvaluationKind(t *testing.T) {
 		}
 	}
 	for _, result := range []*types.StochasticProjectionResult{first, second} {
-		if len(result.Evaluations.FinancialIndependence) != 1 || len(result.Evaluations.NetWorthThreshold) != 1 ||
-			len(result.Evaluations.AccountBalance) != 1 || len(result.Evaluations.TransactionFulfillment) != 1 ||
-			len(result.Evaluations.CycleFulfillment) != 1 {
+		if len(result.Evaluations.Rows[types.EvaluationTypeFinancialIndependence]) != 1 || len(result.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 ||
+			len(result.Evaluations.Rows[types.EvaluationTypeAccountBalance]) != 1 || len(result.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment]) != 1 ||
+			len(result.Evaluations.Rows[types.EvaluationTypeCycleFulfillment]) != 1 {
 			t.Fatalf("evaluation kind missing from response: %+v", result.Evaluations)
 		}
 	}

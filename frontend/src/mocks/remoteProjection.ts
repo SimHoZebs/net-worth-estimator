@@ -103,6 +103,7 @@ export function projectionResultFixture(): ProjectionResult {
 			],
 			accountBalance: [],
 			transactionFulfillment: [],
+			cycleFulfillment: [],
 		},
 		transactionEvents: [
 			{
@@ -154,6 +155,7 @@ export function stochasticResultFixture(): StochasticProjectionResult {
 					diagnostics: [],
 				},
 			],
+			cycleFulfillment: [],
 		},
 	};
 }

@@ -27,9 +27,7 @@ func instanceIDOf(instance types.EvaluationInstance[types.JsonValue]) string {
 func (s *handler) createEvaluation(_ context.Context, input *evaluationInput) (*evaluationOutput, error) {
 	item := input.Body
 	row, issues, saved, revision, err := runRowWrite(s, func(model *types.FinancialModel) {
-		if slice := model.Evaluations.ByType(item.Type); slice != nil {
-			*slice = replaceByID(*slice, item.InstanceID, instanceIDOf, evalToInstance(item))
-		}
+		model.Evaluations.SetTable(item.Type, replaceByID(model.Evaluations.Rows[item.Type], item.InstanceID, instanceIDOf, evalToInstance(item)))
 	}, func() (store.EvaluationUpdate, error) {
 		return s.store.CreateEvaluation(item)
 	})
@@ -51,13 +49,9 @@ func (s *handler) updateEvaluation(_ context.Context, input *struct {
 		// same as a delete plus an insert in one transaction on the
 		// single evaluations table and keeps the pin.
 		for _, evalType := range types.EvaluationTypeOrder {
-			if slice := model.Evaluations.ByType(evalType); slice != nil {
-				*slice = removeByID(*slice, item.InstanceID, instanceIDOf)
-			}
+			model.Evaluations.Rows[evalType] = removeByID(model.Evaluations.Rows[evalType], item.InstanceID, instanceIDOf)
 		}
-		if slice := model.Evaluations.ByType(item.Type); slice != nil {
-			*slice = replaceByID(*slice, item.InstanceID, instanceIDOf, evalToInstance(item))
-		}
+		model.Evaluations.SetTable(item.Type, replaceByID(model.Evaluations.Rows[item.Type], item.InstanceID, instanceIDOf, evalToInstance(item)))
 	}, func() (store.EvaluationUpdate, error) {
 		return s.store.UpdateEvaluation(item)
 	})
@@ -73,9 +67,7 @@ func (s *handler) deleteEvaluation(_ context.Context, input *struct {
 	instanceID := input.InstanceID
 	_, _, _, revision, err := runRowWrite(s, func(model *types.FinancialModel) {
 		for _, evalType := range types.EvaluationTypeOrder {
-			if slice := model.Evaluations.ByType(evalType); slice != nil {
-				*slice = removeByID(*slice, instanceID, instanceIDOf)
-			}
+			model.Evaluations.Rows[evalType] = removeByID(model.Evaluations.Rows[evalType], instanceID, instanceIDOf)
 		}
 	}, func() (struct{}, error) {
 		return struct{}{}, s.store.DeleteEvaluation(instanceID)

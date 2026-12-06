@@ -155,16 +155,21 @@ func datePercentile(sortedDates []string, percentile float64) *string {
 	return &sortedDates[index]
 }
 
-var netWorthThresholdDefinition = NewReachedDateReader(
-	types.EvaluationTypeNetWorthThreshold,
-	"Net worth threshold",
-	typedConfigParser(ParseThresholdConfig),
-	func(ctx *EvaluationContext, config any) (PathResult, error) {
-		typed := config.(types.NetWorthThresholdConfig)
-		result := EvaluateNetWorthThresholdTimeline(ctx.GetTimeline(), typed.Target)
-		return &result, nil
-	},
-	func(deterministic PathResult) bool {
-		return deterministic.(*ReachedDatePathResult).Reached
-	},
-)
+var netWorthThresholdDefinition = func() *Evaluator {
+	definition := NewReachedDateReader(
+		types.EvaluationTypeNetWorthThreshold,
+		"Net worth threshold",
+		typedConfigParser(ParseThresholdConfig),
+		func(ctx *EvaluationContext, config any) (PathResult, error) {
+			typed := config.(types.NetWorthThresholdConfig)
+			result := EvaluateNetWorthThresholdTimeline(ctx.GetTimeline(), typed.Target)
+			return &result, nil
+		},
+		func(deterministic PathResult) bool {
+			return deterministic.(*ReachedDatePathResult).Reached
+		},
+	)
+	definition.References = thresholdReferences
+	definition.RewriteReferences = rewriteThresholdReferences
+	return definition
+}()

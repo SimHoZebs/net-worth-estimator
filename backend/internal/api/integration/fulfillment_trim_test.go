@@ -50,12 +50,12 @@ func TestDeterministicFulfillmentOmitsDetailArrays(t *testing.T) {
 	if payload.Result == nil || len(payload.Result.TransactionEvents) == 0 {
 		t.Fatal("transactionEvents copy is missing; the kept evidence must stay")
 	}
-	if len(payload.Result.Evaluations.TransactionFulfillment) == 0 {
+	if len(payload.Result.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment]) == 0 {
 		t.Fatal("transactionFulfillment envelope is missing")
 	}
-	detail, ok := payload.Result.Evaluations.TransactionFulfillment[0].Deterministic.(map[string]any)
+	detail, ok := payload.Result.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment][0].Deterministic.(map[string]any)
 	if !ok {
-		t.Fatalf("fulfillment deterministic has unexpected shape %T", payload.Result.Evaluations.TransactionFulfillment[0].Deterministic)
+		t.Fatalf("fulfillment deterministic has unexpected shape %T", payload.Result.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment][0].Deterministic)
 	}
 	for _, key := range []string{"completionRate", "requestedAmount", "realizedAmount", "firstUnderfulfilledDate"} {
 		if _, ok := detail[key]; !ok {

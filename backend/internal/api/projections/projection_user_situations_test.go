@@ -250,15 +250,15 @@ func TestChangedEvaluationSelectionBypassesTheStoredRange(t *testing.T) {
 
 	plain := apitest.PostStochastic(t, handler, evalRangeBody(t, types.EmptyEvaluationTables(), 2, ptrInt64(42)))
 	plainResult := stochasticResult(t, plain)
-	if len(plainResult.Evaluations.NetWorthThreshold) != 0 {
-		t.Fatalf("plain range carries evaluations: %+v", plainResult.Evaluations.NetWorthThreshold)
+	if len(plainResult.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 0 {
+		t.Fatalf("plain range carries evaluations: %+v", plainResult.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
 
 	tables := types.EmptyEvaluationTables()
-	tables.NetWorthThreshold = []types.ThresholdEvaluation{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
+	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
 	withEval := apitest.PostStochastic(t, handler, evalRangeBody(t, tables, 2, ptrInt64(42)))
 	withEvalResult := stochasticResult(t, withEval)
-	if len(withEvalResult.Evaluations.NetWorthThreshold) != 1 {
+	if len(withEvalResult.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 {
 		t.Fatalf("changed selection served the stored empty tables: %+v", withEvalResult.Evaluations)
 	}
 

@@ -319,8 +319,12 @@ func upsertImportEvaluations(target ModelImportTarget, next *types.FinancialMode
 // DecodeEvaluationConfigMap converts one authored evaluation config to the
 // store's generic object form through the kind-dispatched parser the write
 // path validates with, so malformed configs error identically on write and
-// import. A nil config stays an empty object.
+// import. Unknown kinds are rejected first; a nil config of a known kind
+// stays an empty object.
 func DecodeEvaluationConfigMap(kind string, value types.JsonValue) (map[string]any, error) {
+	if _, ok := domain.RegisteredEvaluationDefinition(kind); !ok {
+		return nil, fmt.Errorf("unknown evaluation type %q", kind)
+	}
 	if value == nil {
 		return map[string]any{}, nil
 	}
@@ -347,14 +351,11 @@ func importEvaluationTables(model *types.FinancialModel) []importEvaluationTable
 	if model == nil {
 		return nil
 	}
-	evaluations := model.Evaluations
-	return []importEvaluationTable{
-		{kind: types.EvaluationTypeFinancialIndependence, rows: evaluations.FinancialIndependence},
-		{kind: types.EvaluationTypeNetWorthThreshold, rows: evaluations.NetWorthThreshold},
-		{kind: types.EvaluationTypeAccountBalance, rows: evaluations.AccountBalance},
-		{kind: types.EvaluationTypeTransactionFulfillment, rows: evaluations.TransactionFulfillment},
-		{kind: types.EvaluationTypeCycleFulfillment, rows: evaluations.CycleFulfillment},
+	tables := make([]importEvaluationTable, 0, len(types.EvaluationTypeOrder))
+	for _, kind := range types.EvaluationTypeOrder {
+		tables = append(tables, importEvaluationTable{kind: kind, rows: model.Evaluations.Rows[kind]})
 	}
+	return tables
 }
 
 func containsImportInstance(tables []importEvaluationTable, kind, instanceID string) bool {

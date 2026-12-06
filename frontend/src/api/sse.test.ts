@@ -17,6 +17,7 @@ const result = {
 		netWorthThreshold: [],
 		accountBalance: [],
 		transactionFulfillment: [],
+		cycleFulfillment: [],
 	},
 } as const;
 
@@ -132,6 +133,7 @@ describe("incremental POST-SSE parser", () => {
 					],
 					accountBalance: [],
 					transactionFulfillment: [],
+					cycleFulfillment: [],
 				},
 			},
 		});

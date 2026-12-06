@@ -260,8 +260,8 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 		}
 		position++
 	}
-	for _, table := range model.Evaluations.Tables() {
-		if err := saveEvaluationTable(tx, table.Type, evaluationRowsOf(*table.Rows)); err != nil {
+	for _, kind := range types.EvaluationTypeOrder {
+		if err := saveEvaluationTable(tx, kind, evaluationRowsOf(model.Evaluations.Rows[kind])); err != nil {
 			return err
 		}
 	}
@@ -689,24 +689,18 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		return nil, err
 	}
 	defer evaluationRows.Close()
-	// Index the tables once: per-row ByType would rebuild the table list
-	// for every stored evaluation.
-	evaluationTables := map[string]*[]types.EvaluationInstance[types.JsonValue]{}
-	for _, table := range model.Evaluations.Tables() {
-		evaluationTables[table.Type] = table.Rows
-	}
 	for evaluationRows.Next() {
 		var evaluationType, instanceID, name, configJSON string
 		var enabled int64
 		if err := evaluationRows.Scan(&evaluationType, &instanceID, &name, &enabled, &configJSON); err != nil {
 			return nil, err
 		}
-		if rows := evaluationTables[evaluationType]; rows != nil {
+		if _, known := model.Evaluations.Rows[evaluationType]; known {
 			config := map[string]any{}
 			if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
 				return nil, fmt.Errorf("parse %s config %s: %w", evaluationType, instanceID, err)
 			}
-			*rows = append(*rows, types.EvaluationInstance[types.JsonValue]{
+			model.Evaluations.Rows[evaluationType] = append(model.Evaluations.Rows[evaluationType], types.EvaluationInstance[types.JsonValue]{
 				InstanceID: instanceID, Name: name, Enabled: enabled != 0, Config: config,
 			})
 		}

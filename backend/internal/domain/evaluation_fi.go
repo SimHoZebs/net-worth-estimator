@@ -849,6 +849,10 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 
 	ParseConfig: typedConfigParser(ParseFIPlan),
 
+	HasReferences:     true,
+	References:        financialIndependenceReferences,
+	RewriteReferences: rewriteFinancialIndependenceReferences,
+
 	DiagnoseConfig: func(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic {
 		typed := config.(types.FIPlan)
 		accountIDs := map[string]bool{}

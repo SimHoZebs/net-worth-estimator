@@ -27,7 +27,7 @@ func TestValidateEvaluationConfigMatchesWritePath(t *testing.T) {
 			t.Errorf("ValidateEvaluationConfig(%q) = %v, want error containing %q", c.kind, err, c.wantErr)
 		}
 	}
-	if err := ValidateEvaluationConfig("unknown-kind", "anything"); err != nil {
-		t.Errorf("ValidateEvaluationConfig(unknown kind) = %v, want nil", err)
+	if err := ValidateEvaluationConfig("unknown-kind", "anything"); err == nil {
+		t.Errorf("ValidateEvaluationConfig(unknown kind) = nil, want rejection")
 	}
 }

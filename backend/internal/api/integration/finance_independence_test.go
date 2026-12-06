@@ -199,7 +199,9 @@ func TestFinanceIndependentOfInvalidForecastEvaluation(t *testing.T) {
 	if projectionPayload.Result != nil {
 		t.Fatal("projection must not return a result with an invalid forecast")
 	}
-	for _, want := range []string{"evaluation.config.invalid", "evaluation.accountBalance.accountId.invalid"} {
+	// The dangling account reference is a runtime warning now and must not
+	// appear as a validation issue; the broken config shape still does.
+	for _, want := range []string{"evaluation.config.invalid"} {
 		if !financeHasIssueCode(projection.Body.Bytes(), want) {
 			t.Fatalf("projection must report %s, got %+v", want, projectionPayload.Issues)
 		}

@@ -1,5 +1,6 @@
 import { FileJson } from "lucide-react";
 import type { ReactNode } from "react";
+import { EVALUATION_KINDS } from "../../api/contracts.ts";
 import type { FinancialModel } from "../../api/index.ts";
 import { Dialog, DialogFooter } from "@/components/ui/dialog.tsx";
 import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
@@ -36,11 +37,10 @@ export function ModelImportPreview({
 						transactions · {model.checkpoints.length} checkpoints
 					</p>
 					<p className="mt-2 text-xs">
-						{model.evaluations.financialIndependence.length +
-							model.evaluations.netWorthThreshold.length +
-							model.evaluations.accountBalance.length +
-							model.evaluations.transactionFulfillment.length +
-							(model.evaluations.cycleFulfillment ?? []).length}{" "}
+						{EVALUATION_KINDS.reduce(
+							(total, kind) => total + model.evaluations[kind].length,
+							0,
+						)}{" "}
 						evaluations
 					</p>
 				</div>

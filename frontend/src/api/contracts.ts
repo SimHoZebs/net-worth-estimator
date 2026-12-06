@@ -230,13 +230,19 @@ export type EvaluationInstance<
 export type FinancialIndependenceEvaluation =
 	EvaluationInstance<FinancialIndependenceConfig>;
 
-type EvaluationInstanceTables = {
-	financialIndependence: EvaluationInstance[];
-	netWorthThreshold: EvaluationInstance[];
-	accountBalance: EvaluationInstance[];
-	transactionFulfillment: EvaluationInstance[];
-	cycleFulfillment?: EvaluationInstance[];
-};
+/** Every evaluation kind, in wire order. The one frontend kind list: table
+ * adapters and normalizers loop over it instead of naming each kind. */
+export const EVALUATION_KINDS = [
+	"financialIndependence",
+	"netWorthThreshold",
+	"accountBalance",
+	"transactionFulfillment",
+	"cycleFulfillment",
+] as const;
+
+export type EvaluationKind = (typeof EVALUATION_KINDS)[number];
+
+type EvaluationInstanceTables = { [K in EvaluationKind]: EvaluationInstance[] };
 
 export type EvaluationTables = Omit<
 	GeneratedEvaluationTables,
@@ -341,11 +347,7 @@ export type EvaluationResultEnvelope = Omit<
 };
 
 type ResultEnvelopeTables = {
-	financialIndependence: EvaluationResultEnvelope[];
-	netWorthThreshold: EvaluationResultEnvelope[];
-	accountBalance: EvaluationResultEnvelope[];
-	transactionFulfillment: EvaluationResultEnvelope[];
-	cycleFulfillment?: EvaluationResultEnvelope[];
+	[K in EvaluationKind]: EvaluationResultEnvelope[];
 };
 
 export type EvaluationResultTables = Omit<
@@ -535,29 +537,14 @@ function toGeneratedEvaluationInstance(
 	};
 }
 
-function optionalInstances(
-	instances: EvaluationInstance[] | undefined,
-): GeneratedEvaluationInstance[] | null {
-	// An absent table is absence, not an empty table: preserve it as null.
-	return instances?.map(toGeneratedEvaluationInstance) ?? null;
-}
-
 export function toGeneratedEvaluationTables(
 	tables: EvaluationTables,
 ): GeneratedEvaluationTables {
-	return {
-		financialIndependence: tables.financialIndependence.map(
-			toGeneratedEvaluationInstance,
-		),
-		netWorthThreshold: tables.netWorthThreshold.map(
-			toGeneratedEvaluationInstance,
-		),
-		accountBalance: tables.accountBalance.map(toGeneratedEvaluationInstance),
-		transactionFulfillment: tables.transactionFulfillment.map(
-			toGeneratedEvaluationInstance,
-		),
-		cycleFulfillment: optionalInstances(tables.cycleFulfillment),
-	};
+	const generated = {} as GeneratedEvaluationTables;
+	for (const kind of EVALUATION_KINDS) {
+		generated[kind] = tables[kind].map(toGeneratedEvaluationInstance);
+	}
+	return generated;
 }
 
 function toGeneratedSchedule(schedule: BackendSchedule): GeneratedSchedule {
@@ -794,28 +781,16 @@ function requiredEnvelopes(
 	return value.map(normalizeEvaluationResultEnvelope);
 }
 
-function nullableEnvelopes(
-	value: unknown,
-): EvaluationResultEnvelope[] | undefined {
-	if (value === null || value === undefined) return undefined;
-	if (!Array.isArray(value))
-		throw new Error("The server returned an invalid evaluation result table.");
-	return value.map(normalizeEvaluationResultEnvelope);
-}
-
 export function normalizeEvaluationResultTables(
 	value: unknown,
 ): EvaluationResultTables {
 	if (!isRecord(value))
 		throw new Error("The server returned no evaluation result tables.");
-	const cycleFulfillment = nullableEnvelopes(value.cycleFulfillment);
-	return {
-		financialIndependence: requiredEnvelopes(value, "financialIndependence"),
-		netWorthThreshold: requiredEnvelopes(value, "netWorthThreshold"),
-		accountBalance: requiredEnvelopes(value, "accountBalance"),
-		transactionFulfillment: requiredEnvelopes(value, "transactionFulfillment"),
-		...(cycleFulfillment === undefined ? {} : { cycleFulfillment }),
-	};
+	const tables = {} as EvaluationResultTables;
+	for (const kind of EVALUATION_KINDS) {
+		tables[kind] = requiredEnvelopes(value, kind);
+	}
+	return tables;
 }
 
 function normalizeFundingGapEvidence(
