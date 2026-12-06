@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { EVALUATION_KINDS } from "@/api/contracts.ts";
+import { EVALUATION_KINDS, type EvaluationInstance } from "@/api/contracts.ts";
 import { useSaveForm } from "./useSaveForm.ts";
 import {
 	createEvaluation,
@@ -13,25 +13,35 @@ import {
 	refreshEvaluations,
 } from "../../state/workspaceResources.ts";
 import { useSavedAccounts } from "../../state/savedState.ts";
-import { isRecord } from "../../domain/guards.ts";
 import { parseDisplayNumber } from "./formValues.ts";
 import { Input } from "@/components/ui/input.tsx";
 import { EditorDialog } from "./EditorDialog.tsx";
 import { EditorField, EditorSelect, MoneyField } from "./editorFields.tsx";
 
-/** Display kind to backend evaluation table type. */
-function evaluationBackendType(kind: "net-worth" | "reserve"): string {
-	return kind === "reserve" ? "accountBalance" : "netWorthThreshold";
+type EditableKind = "netWorthThreshold" | "accountBalance";
+
+function initialKind(item: Evaluation | null): EditableKind {
+	return item?.kind === "accountBalance" ? "accountBalance" : "netWorthThreshold";
+}
+
+function initialTarget(item: Evaluation | null): number {
+	return item && (item.kind === "netWorthThreshold" || item.kind === "accountBalance")
+		? (item.config.target ?? 1000000)
+		: 1000000;
+}
+
+function initialAccountId(item: Evaluation | null): string {
+	return item?.kind === "accountBalance" ? (item.config.accountId ?? "") : "";
 }
 
 /** Stored config for one evaluation, to preserve keys the form never edits. */
 function storedConfig(instanceId: string): Record<string, unknown> {
 	const summary = getEvaluationSummary();
 	if (!summary) return {};
-	const row = EVALUATION_KINDS.flatMap(
-		(kind) => summary.evaluations[kind],
-	).find((item) => item.instanceId === instanceId);
-	return isRecord(row?.config) ? { ...row.config } : {};
+	const rows: EvaluationInstance[] = [];
+	for (const kind of EVALUATION_KINDS) rows.push(...summary.evaluations[kind]);
+	const row = rows.find((item) => item.instanceId === instanceId);
+	return row ? { ...(row.config as Record<string, unknown>) } : {};
 }
 
 /** Row-first evaluation editor. Saves straight to the server; no draft involved. */
@@ -45,11 +55,9 @@ export function EvaluationEditor({
 	onClose: () => void;
 }) {
 	const [name, setName] = useState(item?.name ?? "");
-	const [kind, setKind] = useState<Evaluation["kind"]>(
-		item?.kind ?? "net-worth",
-	);
-	const [target, setTarget] = useState(String(item?.target ?? 1000000));
-	const [accountId, setAccountId] = useState(item?.accountId ?? "");
+	const [kind, setKind] = useState<EditableKind>(initialKind(item));
+	const [target, setTarget] = useState(String(initialTarget(item)));
+	const [accountId, setAccountId] = useState(initialAccountId(item));
 	const nameId = useId();
 	const kindId = useId();
 	const targetId = useId();
@@ -59,9 +67,9 @@ export function EvaluationEditor({
 
 	const dirty =
 		name !== (item?.name ?? "") ||
-		kind !== (item?.kind ?? "net-worth") ||
-		target !== String(item?.target ?? 1000000) ||
-		accountId !== (item?.accountId ?? "");
+		kind !== initialKind(item) ||
+		target !== String(initialTarget(item)) ||
+		accountId !== initialAccountId(item);
 
 	const form = useSaveForm({
 		validate: () => {
@@ -69,8 +77,8 @@ export function EvaluationEditor({
 			const parsedTarget = parseDisplayNumber(target);
 			if (parsedTarget === null || parsedTarget <= 0)
 				return "Enter a target above zero.";
-			if (kind === "reserve" && !accountId)
-				return "Select an account for this reserve evaluation.";
+			if (kind === "accountBalance" && !accountId)
+				return "Select an account for this account balance evaluation.";
 			return null;
 		},
 		save: async () => {
@@ -78,20 +86,20 @@ export function EvaluationEditor({
 				name: name.trim(),
 				kind,
 				target: parseDisplayNumber(target) ?? 0,
-				accountId: kind === "reserve" ? accountId : null,
+				accountId: kind === "accountBalance" ? accountId : null,
 				enabled: item?.enabled ?? true,
 			};
-			const type = evaluationBackendType(values.kind);
-			const stored = item ? storedConfig(item.id) : {};
+			const type = values.kind;
+			const stored = item ? storedConfig(item.instanceId) : {};
 			const config =
-				values.kind === "reserve"
+				values.kind === "accountBalance"
 					? { ...stored, accountId: values.accountId, target: values.target }
 					: { ...stored, target: values.target };
 			return performSave({
 				call: () =>
 					item
-						? updateEvaluation(item.id, {
-								instanceId: item.id,
+						? updateEvaluation(item.instanceId, {
+								instanceId: item.instanceId,
 								name: values.name,
 								enabled: values.enabled,
 								type,
@@ -150,14 +158,14 @@ export function EvaluationEditor({
 						value={kind}
 						onValueChange={(next) => {
 							const parsed = parseUnion(next, [
-								"net-worth",
-								"reserve",
+								"netWorthThreshold",
+								"accountBalance",
 							] as const);
 							if (parsed) setKind(parsed);
 						}}
 						options={[
-							{ value: "net-worth", label: "Net worth" },
-							{ value: "reserve", label: "An account balance" },
+							{ value: "netWorthThreshold", label: "Net worth" },
+							{ value: "accountBalance", label: "An account balance" },
 						]}
 						disabled={saving}
 					/>
@@ -173,7 +181,7 @@ export function EvaluationEditor({
 					onChange={(event) => setTarget(event.target.value)}
 					disabled={saving}
 				/>
-				{kind === "reserve" && (
+				{kind === "accountBalance" && (
 					<EditorField
 						label="Account"
 						htmlFor={accountIdInput}

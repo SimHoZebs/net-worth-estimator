@@ -1,5 +1,5 @@
 import type {
-	OtherEvaluation,
+	EvaluationDisplay,
 	Projection,
 	FinancialIndependenceRanges,
 } from "../domain/result.ts";
@@ -10,9 +10,12 @@ export type EvaluationPin = {
 	disabled?: boolean;
 };
 
-export interface OtherEvaluationCardProps {
-	item: OtherEvaluation;
-	projection: Projection | null;
+export interface EvaluationCardProps {
+	item: EvaluationDisplay;
+	projection?: Projection | null;
 	pin?: EvaluationPin | null;
 	range?: FinancialIndependenceRanges | null;
+	onEdit?: () => void;
+	onRemove?: () => void;
+	pending?: boolean;
 }

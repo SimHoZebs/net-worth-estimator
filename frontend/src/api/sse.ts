@@ -1,11 +1,10 @@
 import { finite, isRecord, stringValue } from "../domain/guards.ts";
 import { projectStochastic } from "./generated/endpoints.ts";
 import type { StochasticRequest } from "./generated/model/stochasticRequest.ts";
-import { normalizeEvaluationResultTables } from "./contracts.ts";
+import { normalizeFinancialIndependenceEnvelope } from "./contracts.ts";
 import type {
 	ErrorSSEData,
 	PartialSSEData,
-	PercentileBands,
 	ProgressSSEData,
 	ResultSSEData,
 	StochasticProgress,
@@ -52,52 +51,24 @@ type StreamSource =
 	| AsyncIterable<Uint8Array | string>;
 export type SSEInput = Response | StreamSource | string;
 
-function isSafeInteger(value: unknown): value is number {
-	return finite(value) !== null && Number.isSafeInteger(value);
-}
-
 function isNonNegativeInteger(value: unknown): value is number {
-	return isSafeInteger(value) && value >= 0;
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-function readPercentileBands(value: unknown): PercentileBands | null {
-	if (!isRecord(value)) return null;
-	const p10 = finite(value.p10);
-	const p25 = finite(value.p25);
-	const p50 = finite(value.p50);
-	const p75 = finite(value.p75);
-	const p90 = finite(value.p90);
-	if (
-		p10 === null ||
-		p25 === null ||
-		p50 === null ||
-		p75 === null ||
-		p90 === null
-	)
-		return null;
-	return { p10, p25, p50, p75, p90 };
-}
-
+/** Only the fraction is consumed from progress events. */
 function readStochasticProgress(value: unknown): StochasticProgress | null {
 	if (!isRecord(value)) return null;
-	const completedRuns = isNonNegativeInteger(value.completedRuns)
-		? value.completedRuns
-		: null;
-	const totalRuns = isNonNegativeInteger(value.totalRuns)
-		? value.totalRuns
-		: null;
 	const fraction = finite(value.fraction);
-	if (
-		completedRuns === null ||
-		totalRuns === null ||
-		fraction === null ||
-		fraction < 0 ||
-		fraction > 1
-	)
-		return null;
-	return { completedRuns, totalRuns, fraction };
+	if (fraction === null || fraction < 0 || fraction > 1) return null;
+	return { fraction };
 }
 
+/**
+ * Narrow result parsing: the range consumer reads only `config.runCount`
+ * and the financial independence envelopes. Bands, milestones, seed and
+ * other evaluation tables are ignored, so an unexpected shape there can
+ * never reject a result the UI needs.
+ */
 function readStochasticProjectionResult(
 	value: unknown,
 ): StochasticProjectionResult | null {
@@ -105,34 +76,20 @@ function readStochasticProjectionResult(
 	const runCount = isNonNegativeInteger(value.config.runCount)
 		? value.config.runCount
 		: null;
-	const seedValue = value.config.seed;
-	const seed =
-		seedValue === null ? null : isSafeInteger(seedValue) ? seedValue : null;
-	if (
-		runCount === null ||
-		runCount <= 0 ||
-		(seedValue !== null && seed === null)
-	)
-		return null;
-	if (!Array.isArray(value.bands) || !isRecord(value.milestones)) return null;
-	const bands: StochasticProjectionResult["bands"] = [];
-	for (const band of value.bands) {
-		if (!isRecord(band) || typeof band.isHistorical !== "boolean") return null;
-		const date = stringValue(band.date);
-		const netWorth = readPercentileBands(band.netWorth);
-		if (date === null || netWorth === null) return null;
-		bands.push({ date, isHistorical: band.isHistorical, netWorth });
-	}
-	const finalNetWorthPercentiles = readPercentileBands(
-		value.milestones.finalNetWorthPercentiles,
-	);
-	if (finalNetWorthPercentiles === null) return null;
+	if (runCount === null || runCount <= 0) return null;
+	if (!isRecord(value.evaluations)) return null;
+	const tables = value.evaluations;
+	if (!Object.hasOwn(tables, "financialIndependence")) return null;
+	const rows = tables.financialIndependence;
+	if (rows !== null && !Array.isArray(rows)) return null;
 	try {
 		return {
-			config: { runCount, seed },
-			bands,
-			milestones: { finalNetWorthPercentiles },
-			evaluations: normalizeEvaluationResultTables(value.evaluations),
+			config: { runCount },
+			evaluations: {
+				financialIndependence: (rows ?? []).map(
+					normalizeFinancialIndependenceEnvelope,
+				),
+			},
 		};
 	} catch {
 		return null;

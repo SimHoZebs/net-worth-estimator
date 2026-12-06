@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { deriveFundingGaps } from "../domain/fundingGaps.ts";
-import { financialModelFixture } from "../mocks/financialModel.ts";
-import { projectionFixture } from "../mocks/projection.ts";
+import { EVALUATION_OUTCOME_RENDERERS } from "./evalOutcomes.ts";
+import { evaluationFromInstance } from "../domain/model.ts";
+import type { TransactionResult } from "../domain/result.ts";
 import type {
 	FinancialModel,
 	TransactionEvent,
@@ -59,6 +59,41 @@ function event(overrides: Partial<TransactionEvent> = {}): TransactionEvent {
 	};
 }
 
+
+function fundingGapsOf(transactions: TransactionResult[]) {
+	return EVALUATION_OUTCOME_RENDERERS.transactionFulfillment(
+		evaluationFromInstance("transactionFulfillment", {
+			instanceId: "funding",
+			name: "Funding gaps",
+			enabled: true,
+			config: { transactionIds: null },
+		}),
+		{
+			instanceId: "funding",
+			status: "not-satisfied",
+			deterministic: {
+				completionRate: 0.5,
+				destinationLimitedAmount: 0,
+				firstUnderfulfilledDate: "2026-02-05",
+				realizedAmount: 100,
+				requestedAmount: 200,
+				unfulfilledAmount: 100,
+			},
+			probabilistic: null,
+			diagnostics: [],
+		},
+		{
+			currentNetWorth: 0,
+			accountBalances: new Map(),
+			projectionStartDate: "2026-01-31",
+			firstProjectedDate: "2026-02-05",
+			transactions,
+			model: null,
+			horizonEndDate: null,
+		},
+	).fundingGaps;
+}
+
 describe("projection transaction evidence", () => {
 	it("retains canonical fulfillment without a configured evaluation", () => {
 		const transactions = projectionTransactions(
@@ -76,15 +111,12 @@ describe("projection transaction evidence", () => {
 				unfulfilledAmount: 100,
 			}),
 		});
-		const gaps = deriveFundingGaps({
-			transactions: financialModelFixture.transactions,
-			projection: projectionFixture({ transactions }),
-		});
+		const gaps = fundingGapsOf(transactions);
 		expect(gaps).toHaveLength(1);
 		expect(gaps[0]?.unfulfilledAmount).toBe(100);
 	});
 
-	it("does not turn a destination ceiling into a funding gap", () => {
+	it("does not list a funding gap without backend evidence", () => {
 		const transactions = projectionTransactions(
 			serverProjection([
 				event({
@@ -92,17 +124,13 @@ describe("projection transaction evidence", () => {
 						{ type: "destination-ceiling", accountIds: ["loan"] },
 					],
 					fulfillment: { unfulfilledAmount: 0 },
+					fundingGap: undefined,
 				}),
 			]),
 			null,
 		);
 		expect(transactions[0]?.constraintTypes).toEqual(["destination-ceiling"]);
-		expect(
-			deriveFundingGaps({
-				transactions: financialModelFixture.transactions,
-				projection: projectionFixture({ transactions }),
-			}),
-		).toEqual([]);
+		expect(fundingGapsOf(transactions)).toEqual([]);
 	});
 
 	it("does not invent a constraint label from rounded amounts", () => {

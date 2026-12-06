@@ -119,7 +119,7 @@ export function resolveOverlay(
 					});
 				if (!rows) return { state: "pending" };
 				if (!rows.evaluations) return { state: "pending" };
-				const evaluation = rows.evaluations.find((item) => item.id === key);
+				const evaluation = rows.evaluations.find((item) => item.instanceId === key);
 				return evaluation
 					? ready({
 							kind: "editor",
@@ -176,7 +176,7 @@ export function editorSearch(target: EditorTarget): WorkspaceSearch {
 		case "schedule":
 			return { editor: "schedule", id: "new" };
 		case "evaluation":
-			return { editor: "evaluation", id: target.item?.id ?? "new" };
+			return { editor: "evaluation", id: target.item?.instanceId ?? "new" };
 	}
 }
 

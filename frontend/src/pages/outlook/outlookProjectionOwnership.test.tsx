@@ -181,8 +181,10 @@ const pinned: Evaluation = evaluations[0]!;
 function remoteResult(overrides: Partial<RemoteResult> = {}): RemoteResult {
 	return {
 		base: projectionFixture({
-			evaluations: [evaluationFixture({ evaluation: pinned })],
-			otherEvaluations: [independenceItem()],
+			evaluations: [
+				evaluationFixture({ evaluation: pinned }),
+				independenceItem(),
+			],
 		}),
 		range: null,
 		status: "success",
@@ -212,7 +214,7 @@ beforeEach(() => {
 			cycleFulfillment: [],
 		},
 	};
-	state.pins = ["financial-independence", pinned.id];
+	state.pins = ["financial-independence", pinned.instanceId];
 	state.remote = remoteResult();
 	state.calls = [];
 	state.pinToggles = [];
@@ -356,7 +358,7 @@ describe("Outlook projection ownership", () => {
 	});
 
 	it("keeps the range off for pins without a financial-independence evaluation", () => {
-		state.pins = [pinned.id];
+		state.pins = [pinned.instanceId];
 		render(<Outlook />);
 
 		expect(state.calls).toEqual([
@@ -378,7 +380,30 @@ describe("Outlook projection ownership", () => {
 				name: `Pin ${pinned.name} to Outlook`,
 			})
 			.click();
-		expect(state.pinToggles).toEqual([pinned.id]);
+		expect(state.pinToggles).toEqual([pinned.instanceId]);
+	});
+
+	it("shows disabled pinned evaluations as Paused for every kind", () => {
+		const disabledPinned =
+			pinned.kind === "netWorthThreshold"
+				? { ...pinned, enabled: false }
+				: pinned;
+		const disabledIndependence = independenceItem(
+			undefined,
+			{ ...independenceConfig(), enabled: false },
+		);
+		state.remote = remoteResult({
+			base: projectionFixture({
+				evaluations: [
+					evaluationFixture({ evaluation: disabledPinned }),
+					disabledIndependence,
+				],
+			}),
+		});
+		state.pins = [pinned.instanceId, "financial-independence"];
+		render(<Outlook />);
+		const section = screen.getByRole("region", { name: "Pinned evaluations" });
+		expect(section.textContent.match(/Paused/g)).toHaveLength(2);
 	});
 
 	it("keeps the previous result visible and marked stale while the key changes", () => {

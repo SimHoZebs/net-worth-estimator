@@ -1,5 +1,5 @@
 import { Check, Flag, Pin } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -13,25 +13,26 @@ import {
 import type { EvaluationPin } from "@/components/evaluationCard.ts";
 import { Progress } from "@/components/ui/progress.tsx";
 import { cn } from "@/lib/utils.ts";
-import type { OtherEvaluation } from "@/domain/result.ts";
+import type { EvaluationDisplay } from "@/domain/result.ts";
+import { EvaluationDiagnostics } from "./EvaluationDiagnostics.tsx";
 
 export function CycleFulfillmentCard({
 	item,
 	pin = null,
-	children,
 }: {
-	item: OtherEvaluation;
+	item: EvaluationDisplay;
 	pin?: EvaluationPin | null;
-	children?: ReactNode;
 }) {
+	const evaluation = item.evaluation;
+	const name = evaluation.name || evaluation.instanceId;
 	const headingId = useId();
 	const pinned = pin?.pinned ?? false;
 	const onPinChange = pin?.onPinChange ?? null;
 	const pinDisabled = pin?.disabled ?? false;
-	const satisfied = item.enabled && item.status === "satisfied";
+	const satisfied = evaluation.enabled && item.status === "satisfied";
 	const StateIcon = satisfied ? Check : Flag;
 	const tone =
-		!item.enabled || item.status === "indeterminate"
+		!evaluation.enabled || item.status === "indeterminate"
 			? "neutral"
 			: item.status === "satisfied"
 				? "success"
@@ -44,7 +45,7 @@ export function CycleFulfillmentCard({
 			aria-labelledby={headingId}
 			className={cn(
 				"h-full w-full min-w-0 max-w-2xl print:break-inside-avoid",
-				!item.enabled && "bg-muted",
+				!evaluation.enabled && "bg-muted",
 			)}
 		>
 			<CardHeader>
@@ -58,7 +59,7 @@ export function CycleFulfillmentCard({
 							aria-hidden="true"
 							className="shrink-0 text-success-text"
 						/>
-						<span>{item.name}</span>
+						<span>{name}</span>
 					</h2>
 				</CardTitle>
 				{onPinChange && (
@@ -67,7 +68,7 @@ export function CycleFulfillmentCard({
 							type="button"
 							variant="ghost"
 							size="icon-sm"
-							aria-label={`Pin ${item.name} to Outlook`}
+							aria-label={`Pin ${name} to Outlook`}
 							onClick={onPinChange}
 							disabled={pinDisabled}
 							aria-pressed={pinned}
@@ -80,14 +81,14 @@ export function CycleFulfillmentCard({
 			</CardHeader>
 			<CardContent>
 				<div className="type-value-display mb-1 [overflow-wrap:anywhere]">
-					{!item.enabled ? "Paused" : item.outcomeText}
+					{!evaluation.enabled ? "Paused" : item.outcomeText}
 				</div>
-				{item.enabled && item.qualifier && (
+				{evaluation.enabled && item.qualifier && (
 					<p className="m-0 text-sm leading-relaxed text-muted-foreground">
 						{item.qualifier}
 					</p>
 				)}
-				{children}
+				<EvaluationDiagnostics diagnostics={item.diagnostics} />
 			</CardContent>
 			<CardFooter className="mt-auto flex-col items-stretch gap-4">
 				<div>
@@ -98,18 +99,12 @@ export function CycleFulfillmentCard({
 							tone === "warning" && "bg-warning-bg text-warning-text",
 						)}
 					>
-						{!item.enabled
+						{!evaluation.enabled
 							? "Excluded from evaluation"
-							: item.status === "satisfied"
-								? "Within budget"
-								: item.status === "not-satisfied"
-									? "Over budget"
-									: item.status === "warning"
-										? "Needs attention"
-										: "Indeterminate"}
+							: item.outcomeText}
 					</Badge>
 				</div>
-				{item.enabled && item.progress && (
+				{evaluation.enabled && item.progress && (
 					<div className="m-0">
 						<div className="mb-2 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
 							<span>{item.progress.current}</span>
@@ -120,7 +115,7 @@ export function CycleFulfillmentCard({
 								100,
 								Math.max(0, Math.round(item.progress.fraction * 100)),
 							)}
-							aria-label={item.name}
+							aria-label={name}
 						/>
 					</div>
 				)}

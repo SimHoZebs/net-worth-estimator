@@ -10,9 +10,10 @@ import {
 	independenceRow,
 } from "../mocks/financialIndependence.ts";
 import {
-	financialIndependenceEvaluation,
+	financialIndependenceDisplay,
 	financialIndependenceRange,
 } from "./financialIndependence.ts";
+import { evaluationFromInstance } from "../domain/model.ts";
 
 describe("financial independence evidence mapping", () => {
 	it("uses the requested horizon even when the returned timeline slice is empty", () => {
@@ -40,7 +41,7 @@ describe("financial independence evidence mapping", () => {
 			},
 		};
 		const local = projectionResultToLocal(result, model, 20);
-		expect(local.otherEvaluations[0]!.financialIndependence?.endDate).toBe(
+		expect(local.evaluations[0]!.financialIndependence?.endDate).toBe(
 			"2046-02-01",
 		);
 	});
@@ -61,7 +62,7 @@ describe("financial independence evidence mapping", () => {
 		const envelope = independenceEnvelope({
 			rows: [independenceRow(), independenceRow("2037-02-01")],
 			runOutcomes: [detailedIndependenceOutcome()],
-			milestones: {},
+			milestones: { firstCoverageDate: null, firstSelfSustainingDate: null },
 		});
 		const analysis = independenceItem(envelope).financialIndependence!;
 		expect(analysis.defaultDate).toBe("2036-02-01");
@@ -69,7 +70,7 @@ describe("financial independence evidence mapping", () => {
 			startingBalance: 1000000,
 			endingBalance: 1100000,
 			endingRealBalance: 850000,
-			principalPreserved: false,
+			principalReplenished: false,
 		});
 		expect(analysis.candidates[0]!.outcome?.firstShortfall).toMatchObject({
 			date: "2040-03-01",
@@ -85,12 +86,14 @@ describe("financial independence evidence mapping", () => {
 				{
 					candidateDate: "2036-02-01",
 					status: "ineligible",
+					minimumNetWorthMet: true,
+					initialCoverageMet: false,
 					expensesFullyCovered: false,
 					principalReplenished: false,
 					cycleEstablished: false,
 				},
 			],
-			milestones: {},
+			milestones: { firstCoverageDate: null, firstSelfSustainingDate: null },
 		});
 		const analysis = independenceItem(envelope).financialIndependence!;
 		for (const candidate of analysis.candidates) {
@@ -104,21 +107,29 @@ describe("financial independence evidence mapping", () => {
 			{ simulationAttempted: false, firstShortfallDate: null },
 			{
 				attempted: false,
-				insufficientCapacity: true,
-				expensesCovered: null,
-				principalPreserved: null,
+				expensesFullyCovered: null,
+				principalReplenished: null,
+				hadWithdrawalShortfall: null,
 			},
 		],
 		[
 			{ simulationAttempted: true, firstShortfallDate: "2040-03-01" },
-			{ attempted: true, expensesCovered: false, principalPreserved: null },
+			{
+				attempted: true,
+				expensesFullyCovered: null,
+				principalReplenished: null,
+			},
 		],
 		[
 			{ simulationAttempted: true, firstShortfallDate: null },
-			{ attempted: true, expensesCovered: true, principalPreserved: false },
+			{
+				attempted: true,
+				expensesFullyCovered: null,
+				principalReplenished: null,
+			},
 		],
 	] as const)(
-		"interprets summary evidence without invented principal balances: %j",
+		"passes summary outcome booleans through without inventing verdicts: %j",
 		(summary, expected) => {
 			const envelope = independenceEnvelope({
 				rows: [independenceRow()],
@@ -132,7 +143,7 @@ describe("financial independence evidence mapping", () => {
 						...summary,
 					},
 				],
-				milestones: {},
+				milestones: { firstCoverageDate: null, firstSelfSustainingDate: null },
 			});
 			const analysis = independenceItem(envelope).financialIndependence!;
 			expect(analysis.candidates[0]!.outcome).toMatchObject(expected);
@@ -141,23 +152,21 @@ describe("financial independence evidence mapping", () => {
 		},
 	);
 
-	it("preserves absent numeric evidence on incomplete points", () => {
+	it("leaves outcomes null for candidates the backend did not run", () => {
 		const envelope = independenceEnvelope({
 			rows: [
 				independenceRow("2026-02-01"),
-				{ date: "2030-02-01" },
+				independenceRow("2030-02-01"),
 				independenceRow(),
 			],
 			runOutcomes: [],
-			milestones: {},
+			milestones: { firstCoverageDate: null, firstSelfSustainingDate: null },
 		});
 		const analysis = independenceItem(envelope).financialIndependence!;
 		expect(analysis.candidates[1]).toMatchObject({
-			netWorth: null,
-			annualIncome: null,
-			annualWithdrawals: null,
-			annualSpending: null,
-			coverage: null,
+			netWorth: 1500000,
+			annualIncome: 20000,
+			annualSpending: 80000,
 			outcome: null,
 		});
 	});
@@ -179,8 +188,8 @@ describe("financial independence evidence mapping", () => {
 			diagnostics: envelope.diagnostics,
 		});
 		expect(
-			financialIndependenceEvaluation(
-				independenceConfig(),
+			financialIndependenceDisplay(
+				evaluationFromInstance("financialIndependence", independenceConfig()),
 				undefined,
 				null,
 				"2026-02-01",
@@ -194,7 +203,7 @@ describe("financial independence evidence mapping", () => {
 			independenceEnvelope({
 				rows: [independenceRow()],
 				runOutcomes: [],
-				milestones: { firstCoverageDate: "2036-02-01" },
+				milestones: { firstCoverageDate: "2036-02-01", firstSelfSustainingDate: null },
 			}),
 		).financialIndependence!;
 		expect(analysis.firstCoverageDate).toBe("2036-02-01");

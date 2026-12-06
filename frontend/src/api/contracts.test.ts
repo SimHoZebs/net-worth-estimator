@@ -48,7 +48,7 @@ describe("backend API contracts", () => {
 				{
 					instanceId: "target",
 					status: "satisfied",
-					deterministic: { value: 3 },
+					deterministic: { reached: true, firstReachedDate: "2026-02-01" },
 					probabilistic: null,
 					diagnostics: [
 						{
@@ -71,7 +71,7 @@ describe("backend API contracts", () => {
 				{
 					instanceId: "target",
 					status: "satisfied",
-					deterministic: { value: 3 },
+					deterministic: { reached: true, firstReachedDate: "2026-02-01" },
 					probabilistic: null,
 					diagnostics: [
 						{

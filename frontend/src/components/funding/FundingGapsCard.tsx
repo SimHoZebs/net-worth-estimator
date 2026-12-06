@@ -6,27 +6,13 @@ import {
 	ShieldCheck,
 	TriangleAlert,
 } from "lucide-react";
-import {
-	lazy,
-	Suspense,
-	useId,
-	useMemo,
-	useState,
-	type ReactNode,
-} from "react";
+import { lazy, Suspense, useId, useMemo, useState } from "react";
 import { dateLabel, money } from "@/domain/format.ts";
-import {
-	deriveFundingGaps,
-	orderedFundingGaps,
-	summarizeFundingGap,
-} from "@/domain/fundingGaps.ts";
-import { fundingLabels } from "@/domain/fundingTerminology.ts";
-import type { OtherEvaluation } from "@/domain/result.ts";
-import type {
-	EvaluationPin,
-	OtherEvaluationCardProps,
-} from "@/components/evaluationCard.ts";
-import { useSavedTransactions } from "@/state/savedState.ts";
+import { orderedFundingGaps, summarizeFundingGap } from "@/domain/fundingGaps.ts";
+import { fundingEvaluationName, fundingLabels } from "@/domain/fundingTerminology.ts";
+import type { EvaluationDisplay } from "@/domain/result.ts";
+import type { EvaluationPin } from "@/components/evaluationCard.ts";
+import { EvaluationDiagnostics } from "@/pages/evaluations/EvaluationDiagnostics.tsx";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -48,32 +34,21 @@ const FundingGapsModal = lazy(() =>
 /** The same configured funding-gap preview and inspector on both pages. */
 export function FundingGapsCard({
 	item,
-	projection,
 	pin = null,
-	children,
 }: {
-	item: OtherEvaluation;
-	projection: OtherEvaluationCardProps["projection"];
+	item: EvaluationDisplay;
 	pin?: EvaluationPin | null;
-	children?: ReactNode;
 }) {
-	const transactions = useSavedTransactions();
-	// Funding evidence comes from the projection response; only the saved
-	// transactions gate rendering.
+	const evaluation = item.evaluation;
+	const name = fundingEvaluationName(
+		evaluation.name || evaluation.instanceId,
+	);
+	// The backend evidence travels on the display item; the card lists
+	// exactly those entries and never re-derives fundability.
 	const gaps = useMemo(
 		() =>
-			!transactions
-				? []
-				: orderedFundingGaps(
-						item.enabled
-							? deriveFundingGaps({
-									transactions,
-									projection,
-									transactionIds: item.transactionIds,
-								})
-							: [],
-					),
-		[item.enabled, item.transactionIds, transactions, projection],
+			evaluation.enabled ? orderedFundingGaps(item.fundingGaps) : [],
+		[evaluation.enabled, item.fundingGaps],
 	);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	// The inspector follows its gap: a selected id with no current gap
@@ -86,8 +61,7 @@ export function FundingGapsCard({
 	const headingId = useId();
 	const first = gaps[0];
 	const summary = first ? summarizeFundingGap(first) : null;
-	const clear =
-		item.enabled && item.status === "satisfied" && projection !== null;
+	const clear = evaluation.enabled && item.status === "satisfied";
 	const StateIcon = first ? TriangleAlert : clear ? ShieldCheck : Flag;
 	const state = first ? "gap" : clear ? "clear" : "unavailable";
 	const tone =
@@ -98,14 +72,12 @@ export function FundingGapsCard({
 			: state === "clear"
 				? "text-success-text"
 				: "text-muted-foreground";
-	const statusTitle = !item.enabled
+	const statusTitle = !evaluation.enabled
 		? "Paused"
-		: !projection
-			? "Calculating…"
-			: clear
-				? fundingLabels.clear
-				: item.outcomeText;
-	const statusDescription = !item.enabled
+		: clear
+			? fundingLabels.clear
+			: item.outcomeText;
+	const statusDescription = !evaluation.enabled
 		? "Excluded from evaluation"
 		: (item.qualifier ??
 			(clear
@@ -129,7 +101,7 @@ export function FundingGapsCard({
 					<CardTitle id={headingId} className={stateTitle}>
 						<h2 className="flex min-h-8 items-center gap-2 [overflow-wrap:anywhere]">
 							<StateIcon size={16} aria-hidden="true" className="shrink-0" />
-							{item.name}
+							{name}
 						</h2>
 					</CardTitle>
 					<CardAction className="flex items-center gap-1">
@@ -138,7 +110,7 @@ export function FundingGapsCard({
 							<Button
 								variant="ghost"
 								size="icon-sm"
-								aria-label={`Pin ${item.name} to Outlook`}
+								aria-label={`Pin ${name} to Outlook`}
 								onClick={pin.onPinChange}
 								disabled={pin.disabled}
 								aria-pressed={pin.pinned}
@@ -235,7 +207,7 @@ export function FundingGapsCard({
 								type="button"
 								variant="outline"
 								className="mt-auto w-full justify-between border-warning-border text-warning-text"
-								aria-label={`Inspect cash flow for ${item.name}`}
+								aria-label={`Inspect cash flow for ${name}`}
 								onClick={() => setSelectedId(first.id)}
 							>
 								Inspect cash flow <ArrowUpRight size={15} aria-hidden="true" />
@@ -253,7 +225,7 @@ export function FundingGapsCard({
 							)}
 						</div>
 					)}
-					{children}
+					<EvaluationDiagnostics diagnostics={item.diagnostics} />
 				</CardContent>
 			</Card>
 			{selected !== null && (

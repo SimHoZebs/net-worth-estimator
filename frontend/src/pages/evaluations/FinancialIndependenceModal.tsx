@@ -17,13 +17,13 @@ import {
 	type FinancialIndependenceAnalysis,
 	type FinancialIndependenceRange,
 } from "@/domain/financialIndependence.ts";
-import type { OtherEvaluation } from "@/domain/result.ts";
+import type { EvaluationDisplay } from "@/domain/result.ts";
 import { IndependenceConfigure } from "./IndependenceConfigure.tsx";
 import { IndependenceDataTable } from "./IndependenceDataTable.tsx";
 import { IndependenceEvidence } from "./IndependenceEvidence.tsx";
 import { IndependenceOverview } from "./IndependenceOverview.tsx";
 
-type FinancialIndependenceItem = OtherEvaluation & {
+type FinancialIndependenceItem = EvaluationDisplay & {
 	financialIndependence: FinancialIndependenceAnalysis;
 };
 
@@ -49,7 +49,7 @@ export function FinancialIndependenceModal({
 		>
 			<SheetContent side="right">
 				<SheetHeader>
-					<SheetTitle>{item.name}</SheetTitle>
+					<SheetTitle>{item.evaluation.name || item.evaluation.instanceId}</SheetTitle>
 					<SheetDescription className="sr-only">
 						Financial independence detail view
 					</SheetDescription>
@@ -91,7 +91,7 @@ export function FinancialIndependenceModal({
 								<p className="m-0 text-xs text-muted-foreground">
 									Saving recalculates the projection.
 								</p>
-								<IndependenceConfigure instanceId={item.id} />
+								<IndependenceConfigure instanceId={item.evaluation.instanceId} />
 							</div>
 						</TabsContent>
 					</Tabs>

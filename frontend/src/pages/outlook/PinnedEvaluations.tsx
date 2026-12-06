@@ -1,8 +1,6 @@
 import { Pin } from "lucide-react";
 import { useId } from "react";
-import type { EvaluationResult, OtherEvaluation } from "@/domain/result.ts";
-import { EvaluationCard } from "@/pages/evaluations/EvaluationCard.tsx";
-import { OtherEvaluationCard } from "@/pages/evaluations/OtherEvaluationCard.tsx";
+import { EvaluationCardForItem } from "@/pages/evaluations/EvaluationCardRegistry.tsx";
 import type { usePinnedEvaluations } from "@/state/pinnedEvaluations.ts";
 import type { OutlookProjection } from "./useOutlookProjection.ts";
 import { useServerStatus } from "@/state/workspaceResources.ts";
@@ -11,10 +9,6 @@ type OutlookPins = Pick<
 	ReturnType<typeof usePinnedEvaluations>,
 	"ids" | "toggle" | "loading"
 >;
-
-type PinnedItem =
-	| { kind: "evaluation"; result: EvaluationResult }
-	| { kind: "other"; result: OtherEvaluation };
 
 export function PinnedEvaluations({
 	projection: outlookProjection,
@@ -36,20 +30,15 @@ export function PinnedEvaluations({
 		void togglePin(id);
 	};
 	// Only persisted pins select Outlook cards. Missing and unknown IDs never
-	// create implicit or fallback evaluations.
+	// create implicit or fallback evaluations. Disabled instances stay in
+	// the one list and render as Paused for every kind.
 	if (pending || !pinnedIds?.length || !projection) return null;
-	const items: PinnedItem[] = [];
-	for (const id of pinnedIds) {
-		const result = projection.evaluations.find(
-			(entry) => entry.evaluation.id === id,
+	const items = pinnedIds.flatMap((id) => {
+		const item = projection.evaluations.find(
+			(entry) => entry.evaluation.instanceId === id,
 		);
-		if (result) {
-			items.push({ kind: "evaluation", result });
-			continue;
-		}
-		const other = projection.otherEvaluations.find((entry) => entry.id === id);
-		if (other) items.push({ kind: "other", result: other });
-	}
+		return item ? [item] : [];
+	});
 	if (!items.length) return null;
 	return (
 		<section className="mt-6" aria-labelledby={headingId} aria-busy={stale}>
@@ -66,31 +55,19 @@ export function PinnedEvaluations({
 				role="list"
 			>
 				{items.map((item) => {
-					const id =
-						item.kind === "evaluation"
-							? item.result.evaluation.id
-							: item.result.id;
-					const pin = {
-						pinned: true,
-						onPinChange: () => onPinChange(id),
-						disabled: pinsDisabled,
-					};
+					const id = item.evaluation.instanceId;
 					return (
 						<li key={id} className="grid min-w-0">
-							{item.kind === "evaluation" ? (
-								<EvaluationCard
-									evaluation={item.result.evaluation}
-									result={item.result}
-									pin={pin}
-								/>
-							) : (
-								<OtherEvaluationCard
-									item={item.result}
-									pin={pin}
-									projection={projection}
-									range={range}
-								/>
-							)}
+							<EvaluationCardForItem
+								item={item}
+								pin={{
+									pinned: true,
+									onPinChange: () => onPinChange(id),
+									disabled: pinsDisabled,
+								}}
+								projection={projection}
+								range={range}
+							/>
 						</li>
 					);
 				})}

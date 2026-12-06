@@ -112,39 +112,9 @@ export function projectionResultFixture(): ProjectionResult {
 /** Server-shaped stochastic result for range mapping and SSE streams. */
 export function stochasticResultFixture(): StochasticProjectionResult {
 	return {
-		config: { runCount: 4, seed: 42 },
-		bands: [
-			{
-				date: "2026-02-01",
-				isHistorical: false,
-				netWorth: { p10: 10, p25: 20, p50: 30, p75: 40, p90: 50 },
-			},
-		],
-		milestones: {
-			finalNetWorthPercentiles: { p10: 10, p25: 20, p50: 30, p75: 40, p90: 50 },
-		},
+		config: { runCount: 4 },
 		evaluations: {
 			financialIndependence: [],
-			netWorthThreshold: [
-				{
-					instanceId: "target",
-					status: "satisfied",
-					deterministic: { reached: true, firstReachedDate: "2026-02-01" },
-					probabilistic: { probability: 0.75 },
-					diagnostics: [],
-				},
-			],
-			accountBalance: [],
-			transactionFulfillment: [
-				{
-					instanceId: "all",
-					status: "satisfied",
-					deterministic: { transactionIds: null },
-					probabilistic: { fullFulfillmentProbability: 0.6 },
-					diagnostics: [],
-				},
-			],
-			cycleFulfillment: [],
 		},
 	};
 }

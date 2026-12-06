@@ -58,7 +58,7 @@ describe("FinancialIndependenceModal", () => {
 			dateProbability: 0.75,
 			count: 20,
 		};
-		item.name = "Early independence";
+		item.evaluation.name = "Early independence";
 		analysis.accountNames.cash = "Nested cash account";
 		analysis.diagnostics = [
 			{
@@ -119,7 +119,7 @@ describe("FinancialIndependenceModal", () => {
 		).toBe(analysis);
 
 		fireEvent.click(screen.getByRole("tab", { name: "Configure" }));
-		expect(configureMock).toHaveBeenCalledWith({ instanceId: item.id });
-		expect(screen.getByText(`Configure target: ${item.id}`)).toBeTruthy();
+		expect(configureMock).toHaveBeenCalledWith({ instanceId: item.evaluation.instanceId });
+		expect(screen.getByText(`Configure target: ${item.evaluation.instanceId}`)).toBeTruthy();
 	});
 });

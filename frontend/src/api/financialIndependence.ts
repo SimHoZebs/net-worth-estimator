@@ -1,29 +1,23 @@
 import type {
-	EvaluationResultEnvelope,
-	FinancialIndependenceEvaluation,
-} from "./contracts.ts";
+	Evaluation,
+} from "../domain/model.ts";
 import type {
 	FinancialIndependenceAnalysis,
 	FinancialIndependenceRange,
 	IndependenceCandidate,
 	IndependenceOutcome,
 } from "../domain/financialIndependence.ts";
-import { dateLabel, isIsoDate, money, percent } from "../domain/format.ts";
-import { finite, isRecord, parseUnion, stringValue } from "../domain/guards.ts";
-import type { OtherEvaluation } from "../domain/result.ts";
-
-const record = (value: unknown): Record<string, unknown> =>
-	isRecord(value) ? value : {};
-const records = (value: unknown): Record<string, unknown>[] =>
-	Array.isArray(value) ? value.filter(isRecord) : [];
-const strings = (value: unknown): string[] =>
-	Array.isArray(value)
-		? value.filter((item): item is string => typeof item === "string")
-		: [];
-const boolean = (value: unknown): boolean | null =>
-	typeof value === "boolean" ? value : null;
-const date = (value: unknown): string | null =>
-	typeof value === "string" && isIsoDate(value) ? value : null;
+import { independenceVerdict } from "../domain/financialIndependence.ts";
+import { dateLabel, money, percent } from "../domain/format.ts";
+import { parseUnion } from "../domain/guards.ts";
+import type { EvaluationDisplay } from "../domain/result.ts";
+import type {
+	FIProbabilisticResult,
+	FIRow,
+	FIRunOutcome,
+	FinancialIndependenceEnvelope,
+	FinancialIndependenceEvaluation,
+} from "./contracts.ts";
 
 /** Display names the analysis needs, shared by the model and row sources. */
 type ProjectionNaming = {
@@ -32,29 +26,22 @@ type ProjectionNaming = {
 	schedules?: { id: string; name: string }[];
 };
 
-function mapOutcome(raw: Record<string, unknown>): IndependenceOutcome | null {
+function mapOutcome(raw: FIRunOutcome): IndependenceOutcome | null {
 	const kind = parseUnion(raw.status, [
 		"summary",
 		"ineligible",
 		"evaluated",
 	] as const);
 	if (!kind) return null;
-	const withdrawals = record(raw.withdrawals);
-	const first = record(withdrawals.firstShortfall);
-	const firstDate = date(first.date);
-	const trajectory = records(raw.balanceTrajectory).flatMap((row) => {
-		const at = date(row.date);
-		const balances = records(row.accounts).map((account) =>
-			finite(account.balance),
-		);
-		return at &&
-			balances.length &&
-			balances.every((balance) => balance !== null)
+	const first = raw.withdrawals?.firstShortfall ?? null;
+	const trajectory = (raw.balanceTrajectory ?? []).flatMap((row) => {
+		const accounts = row.accounts ?? [];
+		return row.date && accounts.length
 			? [
 					{
-						date: at,
-						balance: balances.reduce<number>(
-							(sum, balance) => sum + (balance ?? 0),
+						date: row.date,
+						balance: accounts.reduce(
+							(sum, account) => sum + account.balance,
 							0,
 						),
 					},
@@ -66,106 +53,85 @@ function mapOutcome(raw: Record<string, unknown>): IndependenceOutcome | null {
 			? raw.simulationAttempted === true
 			: kind === "evaluated" || trajectory.length > 0;
 	const firstShortfallDate =
-		date(raw.firstShortfallDate) ??
-		date(withdrawals.firstShortfallDate) ??
-		firstDate;
-	// Summary branches stop at the first shortfall. Without one, a completed
-	// attempted branch reports payment success and its principal-policy verdict.
-	const completedSummary =
-		kind === "summary" && attempted && Object.hasOwn(raw, "firstShortfallDate");
-	const cycleEstablished = boolean(raw.cycleEstablished);
+		raw.firstShortfallDate ?? raw.withdrawals?.firstShortfallDate ?? first?.date ?? null;
 	return {
 		kind,
 		attempted,
-		insufficientCapacity:
-			kind === "summary" &&
-			raw.simulationAttempted === false &&
-			raw.minimumNetWorthMet === true &&
-			raw.initialCoverageMet === true,
-		cycleEstablished,
-		expensesCovered:
-			kind === "summary"
-				? completedSummary
-					? firstShortfallDate === null
-					: null
-				: boolean(raw.expensesFullyCovered),
-		principalPreserved:
-			kind === "summary"
-				? completedSummary && !firstShortfallDate
-					? cycleEstablished
-					: null
-				: boolean(raw.principalReplenished),
+		cycleEstablished: raw.cycleEstablished ?? null,
+		expensesFullyCovered: raw.expensesFullyCovered ?? null,
+		principalReplenished: raw.principalReplenished ?? null,
+		hadWithdrawalShortfall: raw.hadWithdrawalShortfall ?? null,
 		firstShortfallDate,
-		firstShortfall: firstDate
+		firstShortfall: first
 			? {
-					date: firstDate,
-					requested: finite(first.requestedAmount),
-					realized: finite(first.realizedAmount),
-					shortfall: finite(first.shortfallAmount),
-					constraints: strings(first.constraints),
-					accountIds: strings(first.relatedAccountIds),
+					date: first.date,
+					requested: first.requestedAmount,
+					realized: first.realizedAmount,
+					shortfall: first.shortfallAmount,
+					constraints: first.constraints ?? [],
+					accountIds: first.relatedAccountIds ?? [],
 				}
 			: null,
-		startingBalance: finite(raw.startingSelectedAssetBalance),
-		endingBalance: finite(raw.endingSelectedAssetBalance),
-		endingRealBalance: finite(raw.endingRealSelectedAssetBalance),
+		startingBalance: raw.startingSelectedAssetBalance ?? null,
+		endingBalance: raw.endingSelectedAssetBalance ?? null,
+		endingRealBalance: raw.endingRealSelectedAssetBalance ?? null,
 		trajectory,
 	};
 }
 
 function mapCandidate(
-	raw: Record<string, unknown>,
+	raw: FIRow,
 	outcome: IndependenceOutcome | null,
-): IndependenceCandidate | null {
-	const at = date(raw.date);
-	if (!at) return null;
+): IndependenceCandidate {
 	return {
-		date: at,
-		netWorth: finite(raw.netWorth),
-		minimumNetWorth: finite(raw.minimumNetWorth),
-		minimumNetWorthMet: boolean(raw.minimumNetWorthMet),
-		annualIncome: finite(raw.annualDirectIncome),
-		annualWithdrawals: finite(raw.annualWithdrawalCapacity),
-		annualCapacity: finite(raw.totalAnnualCapacity),
-		annualSpending: finite(raw.annualExpenseTarget),
-		coverage: finite(raw.coverageRatio),
-		covered: boolean(raw.isCovered),
+		date: raw.date,
+		netWorth: raw.netWorth,
+		minimumNetWorth: raw.minimumNetWorth,
+		minimumNetWorthMet: raw.minimumNetWorthMet,
+		annualIncome: raw.annualDirectIncome,
+		annualWithdrawals: raw.annualWithdrawalCapacity,
+		annualCapacity: raw.totalAnnualCapacity,
+		annualSpending: raw.annualExpenseTarget,
+		coverage: raw.coverageRatio,
+		covered: raw.isCovered,
 		outcome,
-		assets: records(raw.assetContributions).flatMap((asset) => {
-			const accountId = stringValue(asset.accountId);
-			const capacity = finite(asset.annualWithdrawalCapacity);
-			const balance = finite(asset.balance);
-			const rate = finite(asset.withdrawalRate);
-			return accountId && capacity !== null && balance !== null && rate !== null
-				? [{ accountId, capacity, balance, rate }]
-				: [];
-		}),
+		assets: (raw.assetContributions ?? []).map((asset) => ({
+			accountId: asset.accountId,
+			capacity: asset.annualWithdrawalCapacity,
+			balance: asset.balance,
+			rate: asset.withdrawalRate,
+		})),
 	};
+}
+
+/** The one parse of the configured evaluation window. */
+function evaluationYearsOf(
+	evaluation: FinancialIndependenceEvaluation,
+): number | null {
+	const years = evaluation.config.evaluationYears;
+	return years !== undefined && years >= 1 && Number.isInteger(years)
+		? years
+		: null;
 }
 
 function mapAnalysis(
 	evaluation: FinancialIndependenceEvaluation,
-	envelope: EvaluationResultEnvelope | undefined,
+	envelope: FinancialIndependenceEnvelope | undefined,
 	model: ProjectionNaming | null,
 	startDate: string,
 	endDate: string | null,
 ): FinancialIndependenceAnalysis | null {
 	if (!envelope) return null;
-	const available = isRecord(envelope.deterministic);
-	const raw = record(envelope.deterministic);
-	const config = record(evaluation.config);
-	const outcomes = new Map(
-		records(raw.runOutcomes).map((item) => [
-			date(item.candidateDate),
-			mapOutcome(item),
-		]),
+	const deterministic = envelope.deterministic;
+	const outcomes = new Map<string, IndependenceOutcome | null>();
+	for (const item of deterministic?.runOutcomes ?? []) {
+		outcomes.set(item.candidateDate, mapOutcome(item));
+	}
+	const candidates = (deterministic?.rows ?? []).map((row) =>
+		mapCandidate(row, outcomes.get(row.date) ?? null),
 	);
-	const candidates = records(raw.rows).flatMap((row) => {
-		const candidate = mapCandidate(row, outcomes.get(date(row.date)) ?? null);
-		return candidate ? [candidate] : [];
-	});
-	const milestones = record(raw.milestones);
-	const firstSelfSustainingDate = date(milestones.firstSelfSustainingDate);
+	const firstSelfSustainingDate =
+		deterministic?.milestones.firstSelfSustainingDate ?? null;
 	const detailed = candidates.find(
 		(candidate) =>
 			(candidate.outcome?.trajectory.length ?? 0) > 0 ||
@@ -176,88 +142,85 @@ function mapAnalysis(
 			(item) => [item.id, item.name],
 		),
 	);
-	const years = finite(config.evaluationYears);
-	const confidence = finite(config.requiredConfidence);
-	return {
-		available,
+	const config = evaluation.config;
+	const years = evaluationYearsOf(evaluation);
+	const confidence = config.requiredConfidence;
+	const base = {
+		available: deterministic !== null,
 		startDate,
 		endDate,
-		evaluationYears:
-			years !== null && years >= 1 && Number.isInteger(years) ? years : null,
+		evaluationYears: years,
 		principalPolicy: parseUnion(config.principalPolicy, [
 			"allow-drawdown",
 			"preserve-nominal-principal",
 			"preserve-real-principal",
 		] as const),
 		requiredConfidence:
-			confidence !== null && confidence >= 0.01 && confidence <= 1
+			confidence !== undefined && confidence >= 0.01 && confidence <= 1
 				? confidence
 				: null,
-		expenseBasis: stringValue(config.annualExpenseTargetBasis),
+		expenseBasis: config.annualExpenseTargetBasis ?? null,
 		candidates,
+		firstCoverageDate: deterministic?.milestones.firstCoverageDate ?? null,
 		firstSelfSustainingDate,
-		firstCoverageDate: date(milestones.firstCoverageDate),
 		defaultDate:
 			detailed?.date ??
 			firstSelfSustainingDate ??
 			candidates.at(-1)?.date ??
 			null,
-		diagnostics: envelope.diagnostics ?? [],
+		diagnostics: envelope.diagnostics,
 		accountNames: Object.fromEntries(
 			(model?.accounts ?? []).map((account) => [account.id, account.name]),
 		),
-		incomeNames: records(config.sources)
-			.filter(
-				(source) => source.included === true && source.type === "cashflow",
-			)
+		incomeNames: (config.sources ?? [])
+			.filter((source) => source.included === true && source.type === "cashflow")
 			.map(
 				(source) =>
-					transactions.get(String(source.transactionId)) ??
-					String(source.transactionId),
+					transactions.get(source.transactionId ?? "") ??
+					(source.transactionId ?? ""),
 			),
-		continuingNames: strings(config.continuingTransactionIds).map(
+		continuingNames: (config.continuingTransactionIds ?? []).map(
 			(id) => transactions.get(id) ?? id,
 		),
 	};
+	return { ...base, verdict: independenceVerdict(base) };
 }
 
-/** Preserve the existing summary contract while retaining evidence for the visual. */
-export function financialIndependenceEvaluation(
-	evaluation: FinancialIndependenceEvaluation,
-	envelope: EvaluationResultEnvelope | undefined,
+/** Map one financial independence envelope to its display row. */
+export function financialIndependenceDisplay(
+	evaluation: FinancialIndependenceEvaluation & { kind: "financialIndependence" },
+	envelope: FinancialIndependenceEnvelope | undefined,
 	model: ProjectionNaming | null,
 	startDate: string,
 	endDate: string | null,
-): OtherEvaluation {
-	const config = record(evaluation.config);
-	const raw = record(envelope?.deterministic);
-	const milestones = record(raw.milestones);
-	const expenseTarget = finite(config.annualExpenseTarget);
-	const evaluationYears =
-		Math.trunc(finite(config.evaluationYears) ?? 0) || null;
-	const sustaining = date(milestones.firstSelfSustainingDate);
-	const coverage = date(milestones.firstCoverageDate);
-	const rows = records(raw.rows);
-	const first = rows[0];
-	const firstExpenseTarget =
-		finite(first?.annualExpenseTarget) ?? expenseTarget;
-	const coveredOutcome = records(raw.runOutcomes).find(
-		(outcome) => outcome.candidateDate === coverage,
-	);
-	const shortfallDate = date(coveredOutcome?.firstShortfallDate);
+): EvaluationDisplay {
+	const analysis = mapAnalysis(evaluation, envelope, model, startDate, endDate);
+	const config = evaluation.config;
+	const expenseTarget = config.annualExpenseTarget ?? null;
+	const sustaining = analysis?.firstSelfSustainingDate ?? null;
+	const coverage = analysis?.firstCoverageDate ?? null;
+	const first = analysis?.candidates[0] ?? null;
+	const firstExpenseTarget = first?.annualSpending ?? expenseTarget;
+	const coveredOutcome =
+		analysis?.candidates.find((candidate) => candidate.date === coverage)
+			?.outcome ?? null;
+	const shortfallDate = coveredOutcome?.firstShortfallDate ?? null;
 	const hasProgress =
 		!sustaining &&
 		!coverage &&
-		first &&
+		first !== null &&
 		firstExpenseTarget !== null &&
 		firstExpenseTarget > 0;
-	const fraction = Math.max(0, finite(first?.coverageRatio) ?? 0);
+	const fraction = first ? Math.max(0, first.coverage ?? 0) : 0;
+	const evaluationYears = analysis?.evaluationYears ?? null;
 	return {
-		id: evaluation.instanceId,
-		name: evaluation.name || evaluation.instanceId,
-		type: "financialIndependence",
-		enabled: evaluation.enabled,
+		evaluation: evaluation as Evaluation,
 		status: envelope?.status ?? "indeterminate",
+		diagnostics: envelope?.diagnostics ?? [],
+		firstDate: null,
+		reached: false,
+		alreadyMet: false,
+		current: null,
 		goal:
 			expenseTarget !== null && expenseTarget > 0
 				? `${money(expenseTarget)}/yr spending`
@@ -279,36 +242,32 @@ export function financialIndependenceEvaluation(
 				: !first && evaluationYears
 					? `No ${evaluationYears}-year window fits`
 					: null,
-		progress: hasProgress
+		progress: hasProgress && first
 			? {
 					fraction,
-					current: money(finite(first.totalAnnualCapacity) ?? 0),
+					current: money(first.annualCapacity ?? 0),
 					share: percent(fraction),
 				}
 			: null,
-		financialIndependence: mapAnalysis(
-			evaluation,
-			envelope,
-			model,
-			startDate,
-			endDate,
-		),
+		transactionIds: null,
+		fundingGaps: [],
+		financialIndependence: analysis,
 	};
 }
 
 export function financialIndependenceRange(
-	envelope: EvaluationResultEnvelope,
+	envelope: FinancialIndependenceEnvelope,
 	count: number,
 ): FinancialIndependenceRange {
-	const raw = record(envelope.probabilistic);
-	const probability = (value: unknown) => {
-		const number = finite(value);
-		return number === null ? null : Math.max(0, Math.min(1, number));
-	};
+	const raw: FIProbabilisticResult | null = envelope.probabilistic;
+	const probability = (value: number | null | undefined) =>
+		value === null || value === undefined
+			? null
+			: Math.max(0, Math.min(1, value));
 	return {
-		probability: probability(raw.fiCycleSuccessProbability),
-		date: date(raw.selfSustainingDate),
-		dateProbability: probability(raw.selfSustainingProbability),
+		probability: probability(raw?.fiCycleSuccessProbability),
+		date: raw?.selfSustainingDate ?? null,
+		dateProbability: probability(raw?.selfSustainingProbability),
 		count,
 	};
 }

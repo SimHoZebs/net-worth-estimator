@@ -6,20 +6,47 @@ const progress = {
 	totalRuns: 4,
 	fraction: 0.5,
 } as const;
-const result = {
+/** Wire result with unread tables and bands the narrowed parser ignores. */
+const wireResult = {
 	config: { runCount: 4, seed: 7 },
-	bands: [],
-	milestones: {
-		finalNetWorthPercentiles: { p10: 1, p25: 2, p50: 3, p75: 4, p90: 5 },
-	},
+	bands: [{ date: "2026-02-01", isHistorical: false, netWorth: { p10: 1 } }],
+	milestones: { finalNetWorthPercentiles: { p10: 1 } },
 	evaluations: {
-		financialIndependence: [],
+		financialIndependence: [
+			{
+				instanceId: "fi",
+				status: "satisfied",
+				deterministic: {
+					rows: [],
+					runOutcomes: [],
+					milestones: { firstCoverageDate: null, firstSelfSustainingDate: null },
+				},
+				probabilistic: {
+					fiCycleSuccessProbability: 0.9,
+					selfSustainingDate: "2031-06-30",
+					selfSustainingProbability: 0.8,
+				},
+				diagnostics: null,
+			},
+		],
 		netWorthThreshold: [],
 		accountBalance: [],
 		transactionFulfillment: [],
 		cycleFulfillment: [],
 	},
 } as const;
+/** The narrowed result the consumer receives. */
+const narrowed = {
+	config: { runCount: 4 },
+	evaluations: {
+		financialIndependence: [
+			{
+				...wireResult.evaluations.financialIndependence[0],
+				diagnostics: [],
+			},
+		],
+	},
+};
 
 describe("incremental POST-SSE parser", () => {
 	it("handles split blocks, retry hints, comments, and typed callbacks", () => {
@@ -37,10 +64,10 @@ describe("incremental POST-SSE parser", () => {
 		);
 		const second = new TextEncoder().encode(`${JSON.stringify(progress)}}\n\n`);
 		const third = new TextEncoder().encode(
-			`event: partial\r\ndata: ${JSON.stringify({ progress, partial: result })}\r\n\r\n`,
+			`event: partial\r\ndata: ${JSON.stringify({ progress, partial: wireResult })}\r\n\r\n`,
 		);
 		const fourth = new TextEncoder().encode(
-			`event: result\ndata: ${JSON.stringify({ result })}\n\nevent: error\ndata: {"error":"failed"}\n`,
+			`event: result\ndata: ${JSON.stringify({ result: wireResult })}\n\nevent: error\ndata: {"error":"failed"}\n`,
 		);
 
 		expect(parser.feed(first)).toHaveLength(0);
@@ -51,98 +78,53 @@ describe("incremental POST-SSE parser", () => {
 
 		expect(callbacks.onRetry).toHaveBeenCalledWith(3000);
 		expect(callbacks.onComment).toHaveBeenCalledWith("heartbeat");
-		expect(callbacks.onProgress).toHaveBeenCalledWith({ progress });
-		expect(callbacks.onPartial).toHaveBeenCalledWith({
-			progress,
-			partial: result,
+		expect(callbacks.onProgress).toHaveBeenCalledWith({
+			progress: { fraction: 0.5 },
 		});
-		expect(callbacks.onResult).toHaveBeenCalledWith({ result });
+		expect(callbacks.onPartial).toHaveBeenCalledWith({
+			progress: { fraction: 0.5 },
+			partial: narrowed,
+		});
+		expect(callbacks.onResult).toHaveBeenCalledWith({ result: narrowed });
 		expect(callbacks.onError).toHaveBeenCalledWith({ error: "failed" });
 	});
 
 	it("parses a complete transport-independent SSE string", async () => {
 		const onResult = vi.fn();
 		const error = await parseSSE(
-			`event: result\ndata: ${JSON.stringify({ result })}\n\n`,
+			`event: result\ndata: ${JSON.stringify({ result: wireResult })}\n\n`,
 			{ onResult },
 		);
 		expect(error).toBeNull();
-		expect(onResult).toHaveBeenCalledWith({ result });
+		expect(onResult).toHaveBeenCalledWith({ result: narrowed });
 	});
 
-	it("accepts an evaluation envelope without a name from the server contract", async () => {
+	it("still delivers the FI result when unread bands and tables are malformed", async () => {
 		const onResult = vi.fn();
-		const emptyNameResult = {
-			...result,
+		const malformed = {
+			...wireResult,
+			config: { runCount: 4, seed: "not-a-seed" },
+			bands: "invalid",
+			milestones: 42,
 			evaluations: {
-				...result.evaluations,
-				netWorthThreshold: [
-					{
-						instanceId: "target",
-						status: "satisfied",
-						deterministic: null,
-						probabilistic: {},
-						diagnostics: [],
-					},
-				],
+				financialIndependence: wireResult.evaluations.financialIndependence,
+				netWorthThreshold: "invalid",
 			},
 		};
 		const error = await parseSSE(
-			`event: result\ndata: ${JSON.stringify({ result: emptyNameResult })}\n\n`,
+			`event: result\ndata: ${JSON.stringify({ result: malformed })}\n\n`,
 			{ onResult },
 		);
 		expect(error).toBeNull();
-		expect(onResult).toHaveBeenCalledWith({ result: emptyNameResult });
-	});
-
-	it("normalizes nullable evaluation diagnostics and tables like deterministic results", async () => {
-		const onResult = vi.fn();
-		const nullableResult = {
-			...result,
-			evaluations: {
-				...result.evaluations,
-				netWorthThreshold: [
-					{
-						instanceId: "target",
-						status: "satisfied",
-						deterministic: null,
-						probabilistic: {},
-						diagnostics: null,
-					},
-				],
-				cycleFulfillment: null,
-			},
-		};
-		const error = await parseSSE(
-			`event: result\ndata: ${JSON.stringify({ result: nullableResult })}\n\n`,
-			{ onResult },
-		);
-		expect(error).toBeNull();
-		expect(onResult).toHaveBeenCalledWith({
-			result: {
-				...nullableResult,
-				evaluations: {
-					financialIndependence: [],
-					netWorthThreshold: [
-						{
-							...nullableResult.evaluations.netWorthThreshold[0],
-							diagnostics: [],
-						},
-					],
-					accountBalance: [],
-					transactionFulfillment: [],
-					cycleFulfillment: [],
-				},
-			},
-		});
+		expect(onResult).toHaveBeenCalledWith({ result: narrowed });
 	});
 
 	it.each([
 		["progress", { progress: { completedRuns: 2, totalRuns: 4 } }],
 		["progress", { progress: { ...progress, fraction: "0.5" } }],
-		["partial", { progress, partial: { ...result, bands: "invalid" } }],
 		["result", { unrelated: true }],
-		["result", { result: { ...result, evaluations: {} } }],
+		["result", { result: { config: { runCount: 0 }, evaluations: { financialIndependence: [] } } }],
+		["result", { result: { config: { runCount: 4 }, evaluations: {} } }],
 		["error", { error: 42 }],
 	] as const)(
 		"rejects a malformed %s payload before typed callbacks",

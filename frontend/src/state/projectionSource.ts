@@ -11,6 +11,7 @@ export interface ProjectionRows {
 		name: string;
 		sourceAccountId: string | null;
 		destinations: string[] | null;
+		category?: string | null;
 	}[];
 	schedules: {
 		id: string;
@@ -18,6 +19,7 @@ export interface ProjectionRows {
 		sourceAccountId: string | null;
 		destinations: string[] | null;
 		startDate: string;
+		category?: string | null;
 	}[];
 }
 

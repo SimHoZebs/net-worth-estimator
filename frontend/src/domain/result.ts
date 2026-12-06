@@ -1,4 +1,6 @@
 import type {
+	EvaluationDiagnostic,
+	EvaluationResultStatus,
 	FundingGapEvidence,
 	TransactionFulfillment,
 } from "../api/contracts.ts";
@@ -6,8 +8,11 @@ import type {
 	FinancialIndependenceAnalysis,
 	FinancialIndependenceRange,
 } from "./financialIndependence.ts";
+import type { FundingGap } from "./fundingGaps.ts";
 import { clampMonth, utcDate } from "./format.ts";
 import type { Evaluation } from "./model.ts";
+
+export type { EvaluationResultStatus };
 
 export interface Point {
 	date: string;
@@ -39,61 +44,46 @@ export interface TransactionResult {
 	/** Server-owned funding-gap evidence for a reportable unfulfilled event. */
 	fundingGap?: FundingGapEvidence | null;
 }
-export interface EvaluationResult {
-	evaluation: Evaluation;
-	firstDate: string | null;
-	current: number;
-}
-export type OtherEvaluationType =
-	| "financialIndependence"
-	| "transactionFulfillment"
-	| "cycleFulfillment";
-export interface OtherEvaluationProgress {
+
+export interface EvaluationProgress {
 	fraction: number;
 	current: string;
 	share: string | null;
 }
+
 /**
- * Generic numeric result carried alongside the status badge. Envelopes that
- * report a numeric `value` (and optional `bands`) surface it here; cards
- * render it next to the status without changing status semantics. Null when
- * the envelope carries no numeric result.
+ * The one evaluation display row, for every kind. The saved instance passes
+ * through on `evaluation`; `status` and `diagnostics` are the backend
+ * envelope verdict. Kind-specific fields stay null or empty for other kinds.
  */
-export interface OtherEvaluationValue {
+export interface EvaluationDisplay {
+	evaluation: Evaluation;
+	status: EvaluationResultStatus;
+	diagnostics: EvaluationDiagnostic[];
+	/** Reached-date kinds: backend first reached date, verdict and current value. */
+	firstDate: string | null;
+	reached: boolean;
+	alreadyMet: boolean;
 	current: number | null;
-	unit: "currency" | "ratio" | "count" | null;
-}
-export interface OtherEvaluationBands {
-	p10: number | null;
-	p50: number | null;
-	p90: number | null;
-}
-export interface OtherEvaluation {
-	id: string;
-	name: string;
-	type: OtherEvaluationType;
-	enabled: boolean;
-	status: string;
+	/** Short display outcome for the funding, cycle and FI cards. */
 	goal: string | null;
 	outcomeDate: string | null;
 	outcomeText: string;
 	qualifier: string | null;
-	progress: OtherEvaluationProgress | null;
-	/** Numeric result rendered alongside the status badge. Null when absent. */
-	value?: OtherEvaluationValue | null;
-	/** Percentile bands rendered alongside the status badge. Null when absent. */
-	bands?: OtherEvaluationBands | null;
+	progress: EvaluationProgress | null;
 	/** Configured transaction scope for transaction-fulfillment evidence. Null means all. */
-	transactionIds?: string[] | null;
-	financialIndependence?: FinancialIndependenceAnalysis | null;
+	transactionIds: string[] | null;
+	/** Backend funding-gap evidence attached to transaction events. */
+	fundingGaps: FundingGap[];
+	financialIndependence: FinancialIndependenceAnalysis | null;
 }
+
 export interface Projection {
 	points: Point[];
 	currentNetWorth: number;
 	transactions: TransactionResult[];
 	firstFailure: TransactionResult | null;
-	evaluations: EvaluationResult[];
-	otherEvaluations: OtherEvaluation[];
+	evaluations: EvaluationDisplay[];
 	inflows: number;
 	outflows: number;
 	transfers: number;

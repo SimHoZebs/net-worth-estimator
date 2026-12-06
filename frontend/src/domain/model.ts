@@ -1,4 +1,14 @@
-import type { AccountDisplayBasis, AccountKind } from "../api/contracts.ts";
+import type {
+	AccountBalanceEvaluation,
+	AccountDisplayBasis,
+	AccountKind,
+	CycleFulfillmentEvaluation,
+	EvaluationKind,
+	EvaluationTables,
+	FinancialIndependenceEvaluation,
+	NetWorthThresholdEvaluation,
+	TransactionFulfillmentEvaluation,
+} from "../api/contracts.ts";
 import type { PlannedPurchase } from "./modelSchemas.ts";
 
 export type { PlannedPurchase } from "./modelSchemas.ts";
@@ -108,14 +118,24 @@ export interface Transaction {
 	recognizedBusinessKey?: string;
 }
 
-/** Display evaluation derived from a saved evaluation instance. */
-export interface Evaluation {
-	id: string;
-	name: string;
-	kind: "net-worth" | "reserve";
-	target: number;
-	accountId: string | null;
-	enabled: boolean;
+/**
+ * A saved evaluation instance with its kind. The generated instance fields
+ * pass through unchanged; kind names the backend table it came from, with
+ * no renaming.
+ */
+export type Evaluation =
+	| (NetWorthThresholdEvaluation & { kind: "netWorthThreshold" })
+	| (AccountBalanceEvaluation & { kind: "accountBalance" })
+	| (FinancialIndependenceEvaluation & { kind: "financialIndependence" })
+	| (TransactionFulfillmentEvaluation & { kind: "transactionFulfillment" })
+	| (CycleFulfillmentEvaluation & { kind: "cycleFulfillment" });
+
+/** The one place a display evaluation is built from a saved instance. */
+export function evaluationFromInstance<K extends EvaluationKind>(
+	kind: K,
+	instance: EvaluationTables[K][number],
+): Extract<Evaluation, { kind: K }> {
+	return { ...instance, kind } as Extract<Evaluation, { kind: K }>;
 }
 
 /**

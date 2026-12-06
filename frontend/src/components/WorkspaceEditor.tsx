@@ -48,7 +48,7 @@ export function WorkspaceEditor({
 		case "evaluation":
 			return (
 				<EvaluationEditor
-					key={target.item?.id ?? "new-evaluation"}
+					key={target.item?.instanceId ?? "new-evaluation"}
 					item={target.item}
 					onSaved={onClose}
 					onClose={onClose}

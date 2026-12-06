@@ -7,7 +7,6 @@ import {
 	CardTitle,
 } from "@/components/ui/card.tsx";
 import {
-	independenceHorizon,
 	type FinancialIndependenceAnalysis,
 	type FinancialIndependenceRange,
 	type IndependenceCandidate,
@@ -22,7 +21,7 @@ function HorizonComparison({
 }: {
 	analysis: FinancialIndependenceAnalysis;
 }) {
-	const { availableYears, requiredYears } = independenceHorizon(analysis);
+	const { availableYears, requiredYears } = analysis.verdict;
 	return (
 		<Card role="region" aria-label="Projection horizon">
 			<CardHeader>
@@ -77,7 +76,7 @@ export function IndependenceOverview({
 }) {
 	return (
 		<div className="grid content-start gap-4">
-			{independenceHorizon(analysis).tooShort ? (
+			{analysis.verdict.tooShort ? (
 				<HorizonComparison analysis={analysis} />
 			) : candidate ? (
 				<>

@@ -1,5 +1,4 @@
 import type { EvaluationDiagnostic } from "../api/contracts.ts";
-import { horizonDate } from "./result.ts";
 
 export type PrincipalPolicy =
 	| "allow-drawdown"
@@ -18,10 +17,11 @@ export interface IndependenceWithdrawalFailure {
 export interface IndependenceOutcome {
 	kind: "summary" | "ineligible" | "evaluated";
 	attempted: boolean;
-	insufficientCapacity: boolean;
 	cycleEstablished: boolean | null;
-	expensesCovered: boolean | null;
-	principalPreserved: boolean | null;
+	/** Backend outcome booleans, passed through unchanged. */
+	expensesFullyCovered: boolean | null;
+	principalReplenished: boolean | null;
+	hadWithdrawalShortfall: boolean | null;
 	firstShortfallDate: string | null;
 	firstShortfall: IndependenceWithdrawalFailure | null;
 	startingBalance: number | null;
@@ -50,6 +50,14 @@ export interface IndependenceCandidate {
 	outcome: IndependenceOutcome | null;
 }
 
+/** The single FI verdict, computed once when the analysis is mapped. */
+export interface IndependenceVerdictInfo {
+	reachedDate: string | null;
+	tooShort: boolean;
+	availableYears: number | null;
+	requiredYears: number | null;
+}
+
 export interface FinancialIndependenceAnalysis {
 	available: boolean;
 	startDate: string;
@@ -62,6 +70,7 @@ export interface FinancialIndependenceAnalysis {
 	firstCoverageDate: string | null;
 	firstSelfSustainingDate: string | null;
 	defaultDate: string | null;
+	verdict: IndependenceVerdictInfo;
 	diagnostics: EvaluationDiagnostic[];
 	accountNames: Record<string, string>;
 	incomeNames: string[];
@@ -104,8 +113,17 @@ export function independenceFunding(candidate: IndependenceCandidate) {
 	};
 }
 
-/** Compare the configured test window with the actual projection horizon. */
-export function independenceHorizon(analysis: FinancialIndependenceAnalysis) {
+/**
+ * Compute the FI verdict once from the backend milestones and candidates.
+ * A horizon too short for the configured window shows up as an available
+ * analysis with no candidate rows, so no client date math decides it.
+ */
+export function independenceVerdict(
+	analysis: Pick<
+		FinancialIndependenceAnalysis,
+		"available" | "candidates" | "endDate" | "evaluationYears" | "firstSelfSustainingDate" | "startDate"
+	>,
+): IndependenceVerdictInfo {
 	const availableYears = analysis.endDate
 		? Number(analysis.endDate.slice(0, 4)) -
 			Number(analysis.startDate.slice(0, 4))
@@ -115,8 +133,11 @@ export function independenceHorizon(analysis: FinancialIndependenceAnalysis) {
 		analysis.available &&
 		!analysis.candidates.length &&
 		analysis.endDate !== null &&
-		requiredYears !== null &&
-		horizonDate({ start: analysis.startDate, years: requiredYears }) >
-			analysis.endDate;
-	return { availableYears, requiredYears, tooShort };
+		requiredYears !== null;
+	return {
+		reachedDate: analysis.firstSelfSustainingDate,
+		tooShort,
+		availableYears,
+		requiredYears,
+	};
 }

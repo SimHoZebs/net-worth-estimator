@@ -86,8 +86,6 @@ describe("remote projection stream", () => {
 
 		expect(rendered.result().base).toMatchObject({ inflows: 100 });
 		expect(rendered.result().range).toEqual({ financialIndependence: {} });
-		expect(rendered.result().progress).toBe(1);
-		expect(rendered.result().rangeError).toBeNull();
 		expect(deterministicBody()).toMatchObject({
 			settings: expect.objectContaining({
 				horizonYears: 2,
@@ -248,35 +246,22 @@ describe("remote projection stream", () => {
 	});
 
 	it.each([0, 1] as const)(
-		"shares progress and survives consumer %i leaving without a retry",
+		"shares one stream and survives consumer %i leaving",
 		async (leaving) => {
 			const { client, stream } = scenarioStreamClient();
 			const consumers = [renderProjection(), renderProjection()] as const;
 			await consumers[0].settle();
 			expect(client.projectStochastic).toHaveBeenCalledTimes(1);
 			await act(async () => {
-				stream().send("progress", {
-					progress: { completedRuns: 100, totalRuns: 400, fraction: 0.25 },
-				});
-			});
-			await waitFor(() => {
-				for (const consumer of consumers)
-					expect(consumer.result().progress).toBe(0.25);
-			});
-			await act(async () => {
 				stream().send("partial", {
 					progress: { completedRuns: 200, totalRuns: 400, fraction: 0.5 },
 					partial: stochasticResultFixture(),
 				});
 			});
-			await waitFor(() => {
-				for (const consumer of consumers)
-					expect(consumer.result().range).toBeNull();
-			});
+			for (const consumer of consumers)
+				expect(consumer.result().range).toBeNull();
 			const late = renderProjection();
-			expect(late.result().progress).toBe(0.5);
-			// Partials move the progress bar only: the query resolves with
-			// the final range alone.
+			// Partials never resolve the query: only the final range lands.
 			expect(late.result().range).toBeNull();
 			consumers[leaving].unmount();
 			late.unmount();
@@ -286,13 +271,14 @@ describe("remote projection stream", () => {
 				stream().close();
 			});
 			const remaining = consumers[leaving === 0 ? 1 : 0];
-			await waitFor(() => expect(remaining.result().progress).toBe(1));
-			expect(remaining.result().rangeError).toBeNull();
+			await waitFor(() =>
+				expect(remaining.result().range).not.toBeNull(),
+			);
 			expect(client.projectStochastic).toHaveBeenCalledTimes(1);
 			remaining.unmount();
 			const remounted = renderProjection();
 			await remounted.settle();
-			expect(remounted.result().progress).toBe(1);
+			expect(remounted.result().range).not.toBeNull();
 			expect(client.projectStochastic).toHaveBeenCalledTimes(1);
 			remounted.unmount();
 		},
@@ -308,35 +294,14 @@ describe("remote projection stream", () => {
 				partial: stochasticResultFixture(),
 			});
 		});
-		await waitFor(() => expect(first.result().progress).toBe(0.5));
 		first.unmount();
 		expect(stream().signal.aborted).toBe(true);
 		const second = renderProjection();
 		await second.settle();
 		expect(client.projectStochastic).toHaveBeenCalledTimes(2);
-		expect(second.result().progress).toBe(0);
 		expect(second.result().range).toBeNull();
 		expect(published).toHaveLength(0);
 		second.unmount();
-	});
-
-	it("cancels explicitly without exposing a framework error or retry notice", async () => {
-		const { client, stream } = scenarioStreamClient();
-		const rendered = renderProjection();
-		await rendered.settle();
-		await act(async () => {
-			stream().send("partial", {
-				progress: { completedRuns: 200, totalRuns: 400, fraction: 0.5 },
-				partial: stochasticResultFixture(),
-			});
-		});
-		await waitFor(() => expect(rendered.result().progress).toBe(0.5));
-		await act(async () => rendered.result().abort());
-		expect(stream().signal.aborted).toBe(true);
-		expect(rendered.result().rangeError).toBeNull();
-		expect(published).toHaveLength(0);
-		expect(client.projectStochastic).toHaveBeenCalledTimes(1);
-		rendered.unmount();
 	});
 
 	it("lets Query restart a canceled stream under Strict Mode", async () => {
@@ -351,8 +316,7 @@ describe("remote projection stream", () => {
 			active.send("result", { result: stochasticResultFixture() });
 			active.close();
 		});
-		await waitFor(() => expect(rendered.result().progress).toBe(1));
-		expect(rendered.result().rangeError).toBeNull();
+		await waitFor(() => expect(rendered.result().range).not.toBeNull());
 		expect(published).toHaveLength(0);
 		rendered.unmount();
 	});
@@ -369,65 +333,55 @@ describe("remote projection stream", () => {
 		second.rerender();
 		expect(stream().signal.aborted).toBe(true);
 		expect(first.result().range).toBeNull();
-		expect(first.result().progress).toBe(0);
 		first.unmount();
 		second.unmount();
 	});
 
-	it.each(["button", "notice"])(
-		"shares stream errors and retries through the %s",
-		async (retryFrom) => {
-			const { client, stream } = scenarioStreamClient();
-			const first = renderProjection();
-			const second = renderProjection();
-			await first.settle();
-			await act(async () => {
-				stream().send("partial", {
-					progress: { completedRuns: 200, totalRuns: 400, fraction: 0.5 },
-					partial: stochasticResultFixture(),
-				});
-				stream().send("error", { error: "range failed" });
-				stream().close();
+	it("shares stream errors and retries through the notice", async () => {
+		const { client, stream } = scenarioStreamClient();
+		const first = renderProjection();
+		const second = renderProjection();
+		await first.settle();
+		await act(async () => {
+			stream().send("partial", {
+				progress: { completedRuns: 200, totalRuns: 400, fraction: 0.5 },
+				partial: stochasticResultFixture(),
 			});
-			await waitFor(() => {
-				expect(first.result().rangeError).toBe("range failed");
-				expect(second.result().rangeError).toBe("range failed");
-			});
-			expect(client.projectStochastic).toHaveBeenCalledTimes(1);
-			await act(async () => {
-				if (retryFrom === "button") second.result().retryRange();
-				else {
-					const options = published.find(
-						(entry) => entry.id === "projection-range",
-					);
-					const retry = options?.actionProps?.onClick as
-						| (() => void)
-						| undefined;
-					if (!retry) throw new Error("Expected a shared retry notice");
-					retry();
-				}
-			});
-			await waitFor(() =>
-				expect(client.projectStochastic).toHaveBeenCalledTimes(2),
+			stream().send("error", { error: "range failed" });
+			stream().close();
+		});
+		await waitFor(() => {
+			const notice = published.find(
+				(entry) => entry.id === "projection-range",
 			);
-			await waitFor(() => {
-				expect(first.result().progress).toBe(0);
-				expect(second.result().range).toBeNull();
-				expect(second.result().rangeError).toBeNull();
-			});
-			await act(async () => {
-				stream(1).send("result", { result: stochasticResultFixture() });
-				stream(1).close();
-			});
-			await waitFor(() => {
-				expect(first.result().progress).toBe(1);
-				expect(second.result().progress).toBe(1);
-			});
-			expect(closed).toContain("projection-range");
-			first.unmount();
-			second.unmount();
-		},
-	);
+			expect(notice).toMatchObject({ description: "range failed" });
+		});
+		expect(client.projectStochastic).toHaveBeenCalledTimes(1);
+		await act(async () => {
+			const notice = published.find(
+				(entry) => entry.id === "projection-range",
+			);
+			const retry = notice?.actionProps?.onClick as
+				| (() => void)
+				| undefined;
+			if (!retry) throw new Error("Expected a shared retry notice");
+			retry();
+		});
+		await waitFor(() =>
+			expect(client.projectStochastic).toHaveBeenCalledTimes(2),
+		);
+		await act(async () => {
+			stream(1).send("result", { result: stochasticResultFixture() });
+			stream(1).close();
+		});
+		await waitFor(() => {
+			expect(first.result().range).not.toBeNull();
+			expect(second.result().range).not.toBeNull();
+		});
+		expect(closed).toContain("projection-range");
+		first.unmount();
+		second.unmount();
+	});
 
 	it("cancels shared work at session change and ignores late retired results", async () => {
 		// Deliberately ignore abort in the transport to test the publication guard.
@@ -441,7 +395,6 @@ describe("remote projection stream", () => {
 				partial: stochasticResultFixture(),
 			});
 		});
-		await waitFor(() => expect(second.result().progress).toBe(0.5));
 		await act(async () => {
 			suspendUserScope();
 			await clearResourceQueryCache();
@@ -476,13 +429,12 @@ describe("remote projection stream", () => {
 		stream(1).close();
 	});
 
-	it("preserves an SSE error event as the range error", async () => {
+	it("publishes an SSE error event as a retry notice", async () => {
 		stubProjectionFetch({
 			stream: sseEvent("error", { error: "range failed" }),
 		});
 		const rendered = renderProjection({ years: 1 });
 		await rendered.settle();
-		expect(rendered.result().rangeError).not.toBeNull();
 		expect(published).toHaveLength(1);
 		expect(published[0]).toMatchObject({
 			id: "projection-range",
@@ -528,8 +480,8 @@ describe("remote projection stream", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("keeps the previous result intact while an evaluation scope loads", async () => {
-		let evaluations: ReturnType<typeof normalizedEvaluations> | undefined;
+	it("keeps the previous result intact while a new horizon loads", async () => {
+		let years = 2;
 		let calls = 0;
 		let releaseSecond!: () => void;
 		const seen: unknown[] = [];
@@ -554,37 +506,22 @@ describe("remote projection stream", () => {
 			}),
 		);
 		seedProjectionRows();
-		const rendered = renderHook(() =>
-			projection({ evaluations, ranges: false }),
-		);
+		const rendered = renderHook(() => projection({ years, ranges: false }));
 		await rendered.settle();
 		const initial = rendered.result().base as {
 			points: unknown[];
 			evaluations: unknown[];
-			otherEvaluations: unknown[];
 		};
-		evaluations = {
-			...normalizedEvaluations(undefined),
-			netWorthThreshold: [
-				{
-					instanceId: "extra",
-					name: "Extra",
-					enabled: true,
-					config: { target: 1 },
-				},
-			],
-		};
+		years = 3;
 		await act(async () => rendered.rerender());
 		await waitFor(() => expect(calls).toBe(2));
 		const pending = rendered.result().base as {
 			points: unknown[];
 			evaluations: unknown[];
-			otherEvaluations: unknown[];
 		};
 		expect(rendered.result().isPlaceholderData).toBe(true);
 		expect(pending.points).toEqual(initial.points);
 		expect(pending.evaluations).toEqual(initial.evaluations);
-		expect(pending.otherEvaluations).toEqual(initial.otherEvaluations);
 		expect(seen).toHaveLength(2);
 		await act(async () => releaseSecond());
 		await waitFor(() =>

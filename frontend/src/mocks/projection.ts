@@ -1,5 +1,5 @@
 import type {
-	EvaluationResult,
+	EvaluationDisplay,
 	TransactionResult,
 	Point,
 	Projection,
@@ -25,7 +25,6 @@ export function projectionFixture(
 		transactions: [],
 		firstFailure: null,
 		evaluations: [],
-		otherEvaluations: [],
 		inflows: 0,
 		outflows: 0,
 		transfers: 0,
@@ -59,12 +58,24 @@ export function transactionFixture(
 }
 
 export function evaluationFixture(
-	overrides: Partial<EvaluationResult> = {},
-): EvaluationResult {
+	overrides: Partial<EvaluationDisplay> = {},
+): EvaluationDisplay {
 	return {
 		evaluation: financialModelFixture.evaluations[0]!,
+		status: "not-satisfied",
+		diagnostics: [],
 		firstDate: "2028-06-01",
+		reached: true,
+		alreadyMet: false,
 		current: 361200,
+		goal: null,
+		outcomeDate: null,
+		outcomeText: "Not satisfied",
+		qualifier: null,
+		progress: null,
+		transactionIds: null,
+		fundingGaps: [],
+		financialIndependence: null,
 		...overrides,
 	};
 }

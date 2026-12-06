@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/empty.tsx";
 import { ProjectionUpdating } from "@/components/ProjectionUpdating.tsx";
 import type { Evaluation } from "@/domain/model.ts";
+import type { EvaluationDisplay } from "@/domain/result.ts";
 import { deleteEvaluation } from "@/api/generated/endpoints.ts";
 import {
 	summaryEvaluations,
@@ -24,10 +25,26 @@ import {
 	useServerStatus,
 } from "@/state/workspaceResources.ts";
 import { useSavedAccounts } from "@/state/savedState.ts";
-import { EvaluationCard } from "@/pages/evaluations/EvaluationCard.tsx";
-import { OtherEvaluationCard } from "@/pages/evaluations/OtherEvaluationCard.tsx";
+import { EvaluationCardForItem } from "@/pages/evaluations/EvaluationCardRegistry.tsx";
 import { useWorkspaceOverlayActions } from "@/workspace/useWorkspaceOverlayActions.ts";
 import { DEFAULT_PROJECTION_YEARS } from "@/state/useRemoteProjection.ts";
+
+const EMPTY_DISPLAY: Omit<EvaluationDisplay, "evaluation"> = {
+	status: "indeterminate",
+	diagnostics: [],
+	firstDate: null,
+	reached: false,
+	alreadyMet: false,
+	current: null,
+	goal: null,
+	outcomeDate: null,
+	outcomeText: "",
+	qualifier: null,
+	progress: null,
+	transactionIds: null,
+	fundingGaps: [],
+	financialIndependence: null,
+};
 
 export function EvaluationsPage() {
 	const overlays = useWorkspaceOverlayActions();
@@ -63,10 +80,6 @@ export function EvaluationsPage() {
 	const range = projectionQuery.range;
 	const projection = base;
 	const pending = projection === null;
-	// Other evaluation kinds are configured server-side, so their count is
-	// unknowable until the projection lands; they join the grid on arrival.
-	const others = projection?.otherEvaluations ?? [];
-	const evaluations = savedEvaluations;
 	const savedAccounts = useSavedAccounts();
 	const status = useServerStatus().data;
 	const { ids: pinnedIds, toggle: togglePin } = usePinnedEvaluations();
@@ -83,13 +96,27 @@ export function EvaluationsPage() {
 			),
 		[savedAccounts],
 	);
-	const visible = evaluations.filter(
-		(evaluation) =>
-			!evaluation.accountId || !archivedIds.has(evaluation.accountId),
+	// While the projection is pending, saved rows render as pending cards
+	// through the same registry; once it lands, the one projection list
+	// takes over. Account-balance rows on archived accounts stay hidden.
+	// Before outcomes arrive only the reached-date cards had pending
+	// placeholders; the other kinds join the grid when the projection lands.
+	const pendingItems: EvaluationDisplay[] = savedEvaluations
+		.filter(
+			(evaluation) =>
+				evaluation.kind === "netWorthThreshold" ||
+				evaluation.kind === "accountBalance",
+		)
+		.map((evaluation) => ({ ...EMPTY_DISPLAY, evaluation }));
+	const items = (projection?.evaluations ?? pendingItems).filter(
+		(item) =>
+			item.evaluation.kind !== "accountBalance" ||
+			!item.evaluation.config.accountId ||
+			!archivedIds.has(item.evaluation.config.accountId),
 	);
 	const onRemove = (evaluation: Evaluation) => {
 		void performSave({
-			call: () => deleteEvaluation(evaluation.id),
+			call: () => deleteEvaluation(evaluation.instanceId),
 			refresh: refreshEvaluations,
 			failureMessage: "The evaluation could not be removed.",
 		});
@@ -103,7 +130,7 @@ export function EvaluationsPage() {
 					Add evaluation
 				</Button>
 			</div>
-			{!pending && !visible.length && !others.length && (
+			{!pending && !items.length && (
 				<Empty>
 					<EmptyHeader>
 						<EmptyMedia variant="icon">
@@ -122,40 +149,31 @@ export function EvaluationsPage() {
 				className="grid grid-cols-2 items-stretch gap-6 max-lg:gap-4 max-sm:grid-cols-1"
 				aria-busy={pending}
 			>
-				{visible.map((evaluation) => (
-					<EvaluationCard
-						key={evaluation.id}
-						evaluation={evaluation}
-						result={projection?.evaluations.find(
-							(goal) => goal.evaluation.id === evaluation.id,
-						)}
-						pending={pending}
-						pin={{
-							pinned: pinnedSet.has(evaluation.id),
-							onPinChange: () => {
-								void togglePin(evaluation.id);
-							},
-							disabled: pinsBlocked || !savedIds.has(evaluation.id),
-						}}
-						onEdit={() => onEdit(evaluation)}
-						onRemove={() => onRemove(evaluation)}
-					/>
-				))}
-				{others.map((item) => (
-					<OtherEvaluationCard
-						key={item.id}
-						item={item}
-						projection={projection}
-						range={range}
-						pin={{
-							pinned: pinnedSet.has(item.id),
-							onPinChange: () => {
-								void togglePin(item.id);
-							},
-							disabled: pinsBlocked || !savedIds.has(item.id),
-						}}
-					/>
-				))}
+				{items.map((item) => {
+					const evaluation = item.evaluation;
+					const editable =
+						evaluation.kind === "netWorthThreshold" ||
+						evaluation.kind === "accountBalance";
+					return (
+						<EvaluationCardForItem
+							key={evaluation.instanceId}
+							item={item}
+							projection={projection}
+							range={range}
+							pending={pending}
+							pin={{
+								pinned: pinnedSet.has(evaluation.instanceId),
+								onPinChange: () => {
+									void togglePin(evaluation.instanceId);
+								},
+								disabled:
+									pinsBlocked || !savedIds.has(evaluation.instanceId),
+							}}
+							onEdit={editable ? () => onEdit(evaluation) : undefined}
+							onRemove={editable ? () => onRemove(evaluation) : undefined}
+						/>
+					);
+				})}
 			</div>
 		</>
 	);

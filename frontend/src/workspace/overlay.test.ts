@@ -55,11 +55,10 @@ function transaction(id: string): Transaction {
 
 function evaluation(id: string): Evaluation {
 	return {
-		id,
+		instanceId: id,
 		name: id,
-		kind: "net-worth",
-		target: 1000,
-		accountId: null,
+		kind: "netWorthThreshold",
+		config: { target: 1000 },
 		enabled: true,
 	};
 }

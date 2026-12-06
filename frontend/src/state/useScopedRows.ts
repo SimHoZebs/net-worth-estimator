@@ -168,8 +168,7 @@ export function useScopedRows(
 			revisions,
 			// One model identity for the selected rows: a server revision
 			// where one exists, the serialized row content only where it
-			// does not. The evaluation overlay key stays separate, appended
-			// by each calculation's own query key.
+			// does not. Evaluations are part of the fingerprint.
 			modelKey: savedRowFingerprint(keyRows, {
 				includeEvaluations: true,
 				skipMissingContent: true,

@@ -36,8 +36,6 @@ import {
 	EVALUATION_KINDS,
 	type AmountPreset,
 	type BackendPlannedPurchase,
-	type EvaluationConfig,
-	type EvaluationInstance,
 	type EvaluationTables,
 	type ServerStatus,
 } from "@/api/index.ts";
@@ -73,21 +71,6 @@ function normalizePreset(row: GeneratedAmountPreset): AmountPreset {
 		whenUse: row.whenUse ?? null,
 		amount: row.amount as AmountPreset["amount"],
 		enabled: row.enabled,
-	};
-}
-
-/** Single normalization for a generated evaluation instance into the display shape. */
-function normalizeEvaluationInstance(row: {
-	instanceId: string;
-	name: string;
-	enabled: boolean;
-	config: unknown;
-}): EvaluationInstance {
-	return {
-		instanceId: row.instanceId,
-		name: row.name,
-		enabled: row.enabled,
-		config: row.config as EvaluationConfig,
 	};
 }
 
@@ -607,21 +590,13 @@ export function evalSummaryOptions(scope = getUserScope()) {
 			fetch: async (signal): Promise<EvaluationSummary> => {
 				const result = (await listEvaluationSummary({ signal })).data;
 				const tables = result.evaluations;
-				const normalize = (
-					rows:
-						| {
-								instanceId: string;
-								name: string;
-								enabled: boolean;
-								config: unknown;
-						  }[]
-						| null
-						| undefined,
-				): EvaluationInstance[] =>
-					(rows ?? []).map(normalizeEvaluationInstance);
+				// Generated per-kind instances pass through; a null table
+				// means no rows of that kind.
 				const evaluations = {} as EvaluationTables;
 				for (const kind of EVALUATION_KINDS) {
-					evaluations[kind] = normalize(tables[kind]);
+					evaluations[kind] = (tables[kind] ?? []) as EvaluationTables[
+						typeof kind
+					];
 				}
 				return {
 					evaluations,

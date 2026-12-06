@@ -40,8 +40,18 @@ import type {
 	CurrentPosition as GeneratedCurrentPosition,
 	DeterministicOutputBody as GeneratedDeterministicOutputBody,
 	EvaluationDiagnostic as GeneratedEvaluationDiagnostic,
-	EvaluationResultTables as GeneratedEvaluationResultTables,
+	EvaluationResultTablesAccountBalanceItem as GeneratedAccountBalanceResult,
+	EvaluationResultTablesCycleFulfillmentItem as GeneratedCycleFulfillmentResult,
+	EvaluationResultTablesFinancialIndependenceItem as GeneratedFinancialIndependenceResult,
+	EvaluationResultTablesFinancialIndependenceItemStatus as GeneratedEvaluationResultStatus,
+	EvaluationResultTablesNetWorthThresholdItem as GeneratedNetWorthThresholdResult,
+	EvaluationResultTablesTransactionFulfillmentItem as GeneratedTransactionFulfillmentResult,
 	EvaluationTables as GeneratedEvaluationTables,
+	EvaluationTablesAccountBalanceItem as GeneratedAccountBalanceEvaluation,
+	EvaluationTablesCycleFulfillmentItem as GeneratedCycleFulfillmentEvaluation,
+	EvaluationTablesFinancialIndependenceItem as GeneratedFinancialIndependenceEvaluation,
+	EvaluationTablesNetWorthThresholdItem as GeneratedNetWorthThresholdEvaluation,
+	EvaluationTablesTransactionFulfillmentItem as GeneratedTransactionFulfillmentEvaluation,
 	FinancialModel as GeneratedFinancialModel,
 	FinancialModelResponse as GeneratedFinancialModelResponse,
 	FundingGapEvidence as GeneratedFundingGapEvidence,
@@ -207,27 +217,6 @@ export type BackendSchedule = Omit<
 };
 export type Schedule = BackendSchedule;
 
-export type EvaluationConfig = JsonValue;
-export type EvaluationResultPayload = JsonValue;
-
-export type FinancialIndependenceConfig = EvaluationConfig;
-export type NetWorthThresholdConfig = EvaluationConfig;
-export type AccountBalanceConfig = EvaluationConfig;
-export type TransactionFulfillmentConfig = EvaluationConfig;
-export type CycleFulfillmentConfig = EvaluationConfig;
-
-export type EvaluationInstance<
-	TConfig extends EvaluationConfig = EvaluationConfig,
-> = {
-	instanceId: string;
-	name: string;
-	enabled: boolean;
-	config: TConfig;
-};
-
-export type FinancialIndependenceEvaluation =
-	EvaluationInstance<FinancialIndependenceConfig>;
-
 /** Every evaluation kind, in wire order. The one frontend kind list: table
  * adapters and normalizers loop over it instead of naming each kind. */
 export const EVALUATION_KINDS = [
@@ -240,13 +229,32 @@ export const EVALUATION_KINDS = [
 
 export type EvaluationKind = (typeof EVALUATION_KINDS)[number];
 
-type EvaluationInstanceTables = { [K in EvaluationKind]: EvaluationInstance[] };
+/** Generated per-kind evaluation instances, used directly with no mirror. */
+export type FinancialIndependenceEvaluation =
+	GeneratedFinancialIndependenceEvaluation;
+export type NetWorthThresholdEvaluation = GeneratedNetWorthThresholdEvaluation;
+export type AccountBalanceEvaluation = GeneratedAccountBalanceEvaluation;
+export type TransactionFulfillmentEvaluation =
+	GeneratedTransactionFulfillmentEvaluation;
+export type CycleFulfillmentEvaluation = GeneratedCycleFulfillmentEvaluation;
 
-export type EvaluationTables = Omit<
-	GeneratedEvaluationTables,
-	keyof EvaluationInstanceTables
-> &
-	EvaluationInstanceTables;
+export type EvaluationInstance =
+	| FinancialIndependenceEvaluation
+	| NetWorthThresholdEvaluation
+	| AccountBalanceEvaluation
+	| TransactionFulfillmentEvaluation
+	| CycleFulfillmentEvaluation;
+
+/** Saved evaluation tables. A generated null table means no rows of that
+ * kind and is normalized to an empty list at the summary and row-query
+ * boundaries, so consumers read plain arrays. */
+export interface EvaluationTables {
+	financialIndependence: FinancialIndependenceEvaluation[];
+	netWorthThreshold: NetWorthThresholdEvaluation[];
+	accountBalance: AccountBalanceEvaluation[];
+	transactionFulfillment: TransactionFulfillmentEvaluation[];
+	cycleFulfillment: CycleFulfillmentEvaluation[];
+}
 
 export type BackendPaymentTerms = GeneratedPaymentTerms;
 
@@ -315,11 +323,7 @@ export type ProjectionTotals = GeneratedProjectionTotals;
 export type ProjectionMilestones = GeneratedProjectionMilestones;
 export type ProjectionSummary = GeneratedProjectionSummary;
 
-export type EvaluationResultStatus =
-	| "satisfied"
-	| "not-satisfied"
-	| "warning"
-	| "indeterminate";
+export type EvaluationResultStatus = GeneratedEvaluationResultStatus;
 
 const EvaluationResultStatusValues = {
 	satisfied: "satisfied",
@@ -336,23 +340,55 @@ export type EvaluationDiagnostic = Omit<
 	relatedTransactionIds?: string[];
 };
 
-export type EvaluationResultEnvelope = {
-	instanceId: string;
-	status: EvaluationResultStatus;
-	deterministic: EvaluationResultPayload;
-	probabilistic: EvaluationResultPayload;
+/** Generated per-kind envelopes. Normalization turns a null diagnostics
+ * table into an empty list; deterministic and probabilistic payloads keep
+ * their generated per-kind shapes. */
+type NormalizedEnvelope<Item> = Omit<Item, "diagnostics"> & {
 	diagnostics: EvaluationDiagnostic[];
 };
 
-type ResultEnvelopeTables = {
-	[K in EvaluationKind]: EvaluationResultEnvelope[];
-};
+export type FinancialIndependenceEnvelope = NormalizedEnvelope<
+	GeneratedFinancialIndependenceResult
+>;
+export type NetWorthThresholdEnvelope = NormalizedEnvelope<
+	GeneratedNetWorthThresholdResult
+>;
+export type AccountBalanceEnvelope = NormalizedEnvelope<
+	GeneratedAccountBalanceResult
+>;
+export type TransactionFulfillmentEnvelope = NormalizedEnvelope<
+	GeneratedTransactionFulfillmentResult
+>;
+export type CycleFulfillmentEnvelope = NormalizedEnvelope<
+	GeneratedCycleFulfillmentResult
+>;
 
-export type EvaluationResultTables = Omit<
-	GeneratedEvaluationResultTables,
-	keyof ResultEnvelopeTables
-> &
-	ResultEnvelopeTables;
+export type EvaluationResultEnvelope =
+	| FinancialIndependenceEnvelope
+	| NetWorthThresholdEnvelope
+	| AccountBalanceEnvelope
+	| TransactionFulfillmentEnvelope
+	| CycleFulfillmentEnvelope;
+
+export interface EvaluationResultTables {
+	financialIndependence: FinancialIndependenceEnvelope[];
+	netWorthThreshold: NetWorthThresholdEnvelope[];
+	accountBalance: AccountBalanceEnvelope[];
+	transactionFulfillment: TransactionFulfillmentEnvelope[];
+	cycleFulfillment: CycleFulfillmentEnvelope[];
+}
+
+/** Generated per-kind result payloads, read directly by the outcome mappers. */
+export type { ReachedDateProbabilisticResult } from "./generated/model/reachedDateProbabilisticResult.ts";
+export type { ReachedDatePathResult } from "./generated/model/reachedDatePathResult.ts";
+export type { FIAnalysisResult } from "./generated/model/fIAnalysisResult.ts";
+export type { FIProbabilisticResult } from "./generated/model/fIProbabilisticResult.ts";
+export type { FIRow } from "./generated/model/fIRow.ts";
+export type { FIRunOutcome } from "./generated/model/fIRunOutcome.ts";
+export type { TransactionFulfillmentPathResult } from "./generated/model/transactionFulfillmentPathResult.ts";
+export type { TransactionFulfillmentProbabilisticResult } from "./generated/model/transactionFulfillmentProbabilisticResult.ts";
+export type { CycleFulfillmentPathResult } from "./generated/model/cycleFulfillmentPathResult.ts";
+export type { CycleFulfillmentProbabilisticResult } from "./generated/model/cycleFulfillmentProbabilisticResult.ts";
 
 export type ProjectionResult = Omit<
 	GeneratedProjectionResult,
@@ -384,36 +420,20 @@ export type ProjectionRequestBody = DeterministicProjectionRequest;
 
 // SSE payloads and stochastic inputs are client-owned: the stream is untyped
 // text and the generated client only declares the request and the base config.
-
-export interface PercentileBands {
-	p10: number;
-	p25: number;
-	p50: number;
-	p75: number;
-	p90: number;
-}
+// The range consumer reads only the run count and the financial independence
+// envelopes, so the stream result type carries exactly those.
 
 export type StochasticConfig = GeneratedStochasticConfig;
 
-export interface StochasticBandRow {
-	date: IsoDate;
-	isHistorical: boolean;
-	netWorth: PercentileBands;
-}
-
 export interface StochasticProgress {
-	completedRuns: number;
-	totalRuns: number;
 	fraction: number;
 }
 
 export interface StochasticProjectionResult {
-	config: StochasticConfig;
-	bands: StochasticBandRow[];
-	milestones: {
-		finalNetWorthPercentiles: PercentileBands;
+	config: { runCount: number };
+	evaluations: {
+		financialIndependence: FinancialIndependenceEnvelope[];
 	};
-	evaluations: EvaluationResultTables;
 }
 
 export type StochasticProjectionRequest = Omit<
@@ -525,25 +545,14 @@ function toGeneratedPlannedPurchase(
 	};
 }
 
-function toGeneratedEvaluationInstance(instance: EvaluationInstance) {
-	return {
-		instanceId: instance.instanceId,
-		name: instance.name,
-		enabled: instance.enabled,
-		config: instance.config,
-	};
-}
-
 export function toGeneratedEvaluationTables(
 	tables: EvaluationTables,
 ): GeneratedEvaluationTables {
 	const generated = {} as GeneratedEvaluationTables;
 	for (const kind of EVALUATION_KINDS) {
-		// The generated per-kind item config types describe the same
-		// client-owned JSON config; the runtime parser stays the judge.
-		generated[kind] = tables[kind].map(
-			toGeneratedEvaluationInstance,
-		) as unknown as GeneratedEvaluationTables[typeof kind];
+		generated[kind] = (tables[kind] ?? []).map((row) => ({
+			...row,
+		})) as unknown as GeneratedEvaluationTables[typeof kind];
 	}
 	return generated;
 }
@@ -736,10 +745,36 @@ function normalizeDiagnostic(value: unknown): EvaluationDiagnostic {
 	};
 }
 
-/** Shared runtime boundary for deterministic JSON and SSE evaluation tables. */
-export function normalizeEvaluationResultEnvelope(
+const ENVELOPE_ERROR =
+	"The server returned an invalid evaluation result envelope.";
+
+function payloadRecord(
 	value: unknown,
-): EvaluationResultEnvelope {
+): Record<string, unknown> | null {
+	if (value === null) return null;
+	if (isRecord(value)) return value;
+	throw new Error(ENVELOPE_ERROR);
+}
+
+function optionalString(value: unknown): boolean {
+	return value === undefined || value === null || typeof value === "string";
+}
+
+function optionalNumber(value: unknown): boolean {
+	return (
+		value === undefined ||
+		value === null ||
+		(typeof value === "number" && Number.isFinite(value))
+	);
+}
+
+function optionalBoolean(value: unknown): boolean {
+	return value === undefined || typeof value === "boolean";
+}
+
+/** Envelope shell shared by every kind: identity, backend status, payload
+ * presence and diagnostics. Payload field checks stay with each kind. */
+function envelopeShell(value: unknown) {
 	if (
 		!isRecord(value) ||
 		typeof value.instanceId !== "string" ||
@@ -750,9 +785,7 @@ export function normalizeEvaluationResultEnvelope(
 			value.diagnostics !== undefined &&
 			!Array.isArray(value.diagnostics))
 	)
-		throw new Error(
-			"The server returned an invalid evaluation result envelope.",
-		);
+		throw new Error(ENVELOPE_ERROR);
 	return {
 		instanceId: value.instanceId,
 		status: generatedEnum(
@@ -760,10 +793,142 @@ export function normalizeEvaluationResultEnvelope(
 			EvaluationResultStatusValues,
 			"evaluation result status",
 		),
-		deterministic: asJsonValue(value.deterministic, "deterministic"),
-		probabilistic: asJsonValue(value.probabilistic, "probabilistic"),
+		deterministic: payloadRecord(value.deterministic),
+		probabilistic: payloadRecord(value.probabilistic),
 		diagnostics: (value.diagnostics ?? []).map(normalizeDiagnostic),
 	};
+}
+
+function checkReachedDate(
+	deterministic: Record<string, unknown> | null,
+	probabilistic: Record<string, unknown> | null,
+): void {
+	if (
+		deterministic !== null &&
+		(typeof deterministic.reached !== "boolean" ||
+			!optionalString(deterministic.firstReachedDate))
+	)
+		throw new Error(ENVELOPE_ERROR);
+	if (
+		probabilistic !== null &&
+		(typeof probabilistic.probability !== "number" ||
+			!optionalString(probabilistic.p10ReachedDate) ||
+			!optionalString(probabilistic.medianReachedDate) ||
+			!optionalString(probabilistic.p90ReachedDate))
+	)
+		throw new Error(ENVELOPE_ERROR);
+}
+
+function checkFinancialIndependence(
+	deterministic: Record<string, unknown> | null,
+	probabilistic: Record<string, unknown> | null,
+): void {
+	if (deterministic !== null) {
+		const milestones = deterministic.milestones;
+		if (
+			!isRecord(milestones) ||
+			!optionalString(milestones.firstCoverageDate) ||
+			!optionalString(milestones.firstSelfSustainingDate) ||
+			(deterministic.rows !== undefined &&
+				deterministic.rows !== null &&
+				!Array.isArray(deterministic.rows)) ||
+			(deterministic.runOutcomes !== undefined &&
+				deterministic.runOutcomes !== null &&
+				!Array.isArray(deterministic.runOutcomes))
+		)
+			throw new Error(ENVELOPE_ERROR);
+	}
+	if (
+		probabilistic !== null &&
+		(!optionalNumber(probabilistic.fiCycleSuccessProbability) ||
+			!optionalString(probabilistic.selfSustainingDate) ||
+			!optionalNumber(probabilistic.selfSustainingProbability))
+	)
+		throw new Error(ENVELOPE_ERROR);
+}
+
+function checkTransactionFulfillment(
+	deterministic: Record<string, unknown> | null,
+	probabilistic: Record<string, unknown> | null,
+): void {
+	if (
+		deterministic !== null &&
+		(!optionalString(deterministic.firstUnderfulfilledDate) ||
+			!optionalNumber(deterministic.completionRate) ||
+			!optionalNumber(deterministic.requestedAmount) ||
+			!optionalNumber(deterministic.realizedAmount) ||
+			!optionalNumber(deterministic.unfulfilledAmount))
+	)
+		throw new Error(ENVELOPE_ERROR);
+	if (
+		probabilistic !== null &&
+		(!optionalNumber(probabilistic.fulfilledRunCount) ||
+			!optionalNumber(probabilistic.fullFulfillmentProbability) ||
+			!optionalNumber(probabilistic.runCount))
+	)
+		throw new Error(ENVELOPE_ERROR);
+}
+
+function checkCycleFulfillment(
+	deterministic: Record<string, unknown> | null,
+	probabilistic: Record<string, unknown> | null,
+): void {
+	if (
+		deterministic !== null &&
+		(!optionalBoolean(deterministic.withinBudget) ||
+			!optionalNumber(deterministic.spent) ||
+			!optionalNumber(deterministic.budget))
+	)
+		throw new Error(ENVELOPE_ERROR);
+	if (
+		probabilistic !== null &&
+		(!optionalNumber(probabilistic.withinBudgetProbability) ||
+			!optionalNumber(probabilistic.runCount))
+	)
+		throw new Error(ENVELOPE_ERROR);
+}
+
+function normalizeWithCheck<Item extends EvaluationResultEnvelope>(
+	value: unknown,
+	check: (
+		deterministic: Record<string, unknown> | null,
+		probabilistic: Record<string, unknown> | null,
+	) => void,
+): Item {
+	const shell = envelopeShell(value);
+	check(shell.deterministic, shell.probabilistic);
+	return shell as unknown as Item;
+}
+
+/** One runtime boundary normalizer per kind, shared by deterministic JSON
+ * and the SSE stream. Unknown kinds keep the shell check only. */
+export function normalizeFinancialIndependenceEnvelope(
+	value: unknown,
+): FinancialIndependenceEnvelope {
+	return normalizeWithCheck(value, checkFinancialIndependence);
+}
+
+const ENVELOPE_NORMALIZERS: Record<
+	string,
+	(value: unknown) => EvaluationResultEnvelope
+> = {
+	financialIndependence: normalizeFinancialIndependenceEnvelope,
+	netWorthThreshold: (value) =>
+		normalizeWithCheck<NetWorthThresholdEnvelope>(value, checkReachedDate),
+	accountBalance: (value) =>
+		normalizeWithCheck<AccountBalanceEnvelope>(value, checkReachedDate),
+	transactionFulfillment: (value) =>
+		normalizeWithCheck<TransactionFulfillmentEnvelope>(
+			value,
+			checkTransactionFulfillment,
+		),
+	cycleFulfillment: (value) =>
+		normalizeWithCheck<CycleFulfillmentEnvelope>(value, checkCycleFulfillment),
+};
+
+function genericEnvelope(value: unknown): EvaluationResultEnvelope {
+	const shell = envelopeShell(value);
+	return shell as unknown as EvaluationResultEnvelope;
 }
 
 function requiredEnvelopes(
@@ -778,7 +943,8 @@ function requiredEnvelopes(
 	if (value === null) return [];
 	if (!Array.isArray(value))
 		throw new Error("The server returned an invalid evaluation result table.");
-	return value.map(normalizeEvaluationResultEnvelope);
+	const normalize = ENVELOPE_NORMALIZERS[key] ?? genericEnvelope;
+	return value.map(normalize);
 }
 
 export function normalizeEvaluationResultTables(
@@ -788,7 +954,13 @@ export function normalizeEvaluationResultTables(
 		throw new Error("The server returned no evaluation result tables.");
 	const tables = {} as EvaluationResultTables;
 	for (const kind of EVALUATION_KINDS) {
-		tables[kind] = requiredEnvelopes(value, kind);
+		(tables as unknown as Record<string, unknown>)[kind] = requiredEnvelopes(value, kind);
+	}
+	// A synthetic or future kind still flows through the generic shell.
+	for (const key of Object.keys(value)) {
+		if ((EVALUATION_KINDS as readonly string[]).includes(key)) continue;
+		const rows = requiredEnvelopes(value, key);
+		(tables as unknown as Record<string, unknown>)[key] = rows;
 	}
 	return tables;
 }

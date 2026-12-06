@@ -108,6 +108,9 @@ describe("remote projection mapping and SSE", () => {
 		});
 		expect(local.firstFailure).toBeNull();
 		expect(local.evaluations[0]?.firstDate).toBe("2026-02-01");
+		// First reached on the first non-historical row (2026-02-01), after
+		// the historical projection start (2026-01-31): already met.
+		expect(local.evaluations[0]?.alreadyMet).toBe(true);
 		expect(local).toMatchObject({ inflows: 100, outflows: 0, transfers: 0 });
 		const modelWithoutResult = {
 			...model,
@@ -134,9 +137,9 @@ describe("remote projection mapping and SSE", () => {
 		const indeterminate = projectionResultToLocal(
 			withoutResult,
 			modelWithoutResult,
-		).evaluations.find((evaluation) => evaluation.evaluation.id === "missing");
+		).evaluations.find((evaluation) => evaluation.evaluation.instanceId === "missing");
 		expect(indeterminate?.firstDate).toBeNull();
-		expect(indeterminate?.evaluation.id).toBe("missing");
+		expect(indeterminate?.evaluation.instanceId).toBe("missing");
 	});
 
 	it("keeps start-date events when the start has no checkpoint", () => {
@@ -269,8 +272,8 @@ describe("remote projection mapping and SSE", () => {
 			}),
 		]);
 		const local = projectionResultToLocal(result, model);
-		const item = local.otherEvaluations.find(
-			(entry) => entry.id === "financial-independence",
+		const item = local.evaluations.find(
+			(entry) => entry.evaluation.instanceId === "financial-independence",
 		);
 		expect(item?.outcomeDate).toBeNull();
 		expect(item?.qualifier).toBeNull();
@@ -293,8 +296,8 @@ describe("remote projection mapping and SSE", () => {
 		]);
 		const local = projectionResultToLocal(result, model);
 		expect(
-			local.otherEvaluations.find(
-				(entry) => entry.id === "financial-independence",
+			local.evaluations.find(
+				(entry) => entry.evaluation.instanceId === "financial-independence",
 			),
 		).toMatchObject({
 			outcomeDate: "2031-06-30",
@@ -318,6 +321,9 @@ describe("remote projection mapping and SSE", () => {
 					{
 						candidateDate: "2030-01-31",
 						status: "summary",
+						minimumNetWorthMet: true,
+						initialCoverageMet: true,
+						cycleEstablished: false,
 						firstShortfallDate: "2034-02-01",
 					},
 				],
@@ -329,16 +335,16 @@ describe("remote projection mapping and SSE", () => {
 		]);
 		const local = projectionResultToLocal(result, model);
 		expect(
-			local.otherEvaluations.find(
-				(entry) => entry.id === "financial-independence",
+			local.evaluations.find(
+				(entry) => entry.evaluation.instanceId === "financial-independence",
 			),
 		).toMatchObject({
 			outcomeDate: "2030-01-31",
 			progress: null,
 		});
 		expect(
-			local.otherEvaluations.find(
-				(entry) => entry.id === "financial-independence",
+			local.evaluations.find(
+				(entry) => entry.evaluation.instanceId === "financial-independence",
 			)?.qualifier,
 		).not.toBeNull();
 	});
@@ -357,8 +363,12 @@ describe("remote projection mapping and SSE", () => {
 				instanceId: "fulfillment",
 				status: "not-satisfied",
 				deterministic: {
-					firstUnderfulfilledDate: "2026-05-01",
 					completionRate: 0.87,
+					destinationLimitedAmount: 0,
+					firstUnderfulfilledDate: "2026-05-01",
+					realizedAmount: 870,
+					requestedAmount: 1000,
+					unfulfilledAmount: 130,
 				},
 				probabilistic: null,
 				diagnostics: [],
@@ -366,9 +376,9 @@ describe("remote projection mapping and SSE", () => {
 		]);
 		const local = projectionResultToLocal(result, model);
 		expect(
-			local.otherEvaluations.find((entry) => entry.id === "fulfillment"),
+			local.evaluations.find((entry) => entry.evaluation.instanceId === "fulfillment"),
 		).toMatchObject({
-			name: model.evaluations.transactionFulfillment[0]!.name,
+			evaluation: { name: model.evaluations.transactionFulfillment[0]!.name },
 			outcomeDate: "2026-05-01",
 			qualifier: null,
 			progress: { fraction: 0.87 },
@@ -388,14 +398,21 @@ describe("remote projection mapping and SSE", () => {
 			{
 				instanceId: "fulfillment",
 				status: "satisfied",
-				deterministic: { completionRate: 1 },
+				deterministic: {
+					completionRate: 1,
+					destinationLimitedAmount: 0,
+					firstUnderfulfilledDate: null,
+					realizedAmount: 1000,
+					requestedAmount: 1000,
+					unfulfilledAmount: 0,
+				},
 				probabilistic: null,
 				diagnostics: [],
 			},
 		]);
 		const local = projectionResultToLocal(result, model);
 		expect(
-			local.otherEvaluations.find((entry) => entry.id === "fulfillment"),
+			local.evaluations.find((entry) => entry.evaluation.instanceId === "fulfillment"),
 		).toMatchObject({
 			status: "satisfied",
 			transactionIds: null,
@@ -420,9 +437,23 @@ describe("remote projection mapping and SSE", () => {
 				cycleFulfillment: [
 					{
 						instanceId: "cycle",
-						name: "Monthly spend",
 						status: "not-satisfied" as const,
-						deterministic: { spent: 5600, budget: 5000, withinBudget: false },
+						deterministic: {
+						accountIds: ["cash"],
+						budget: 5000,
+						cycleEnd: "2026-02-01",
+						cycleStart: "2026-01-01",
+						daysLeft: 0,
+						daysTotal: 31,
+						recordedSpend: 5600,
+						remaining: -600,
+						scheduledSpend: 5600,
+						shortfall: 600,
+						spent: 5600,
+						statementDay: 1,
+						windowStart: "2026-01-01",
+						withinBudget: false,
+					},
 						probabilistic: null,
 						diagnostics: [],
 					},
@@ -436,9 +467,23 @@ describe("remote projection mapping and SSE", () => {
 				cycleFulfillment: [
 					{
 						instanceId: "cycle",
-						name: "Monthly spend",
 						status: "satisfied" as const,
-						deterministic: { spent: 4200, budget: 5000, withinBudget: true },
+						deterministic: {
+						accountIds: ["cash"],
+						budget: 5000,
+						cycleEnd: "2026-02-01",
+						cycleStart: "2026-01-01",
+						daysLeft: 10,
+						daysTotal: 31,
+						recordedSpend: 4200,
+						remaining: 800,
+						scheduledSpend: 4200,
+						shortfall: 0,
+						spent: 4200,
+						statementDay: 1,
+						windowStart: "2026-01-01",
+						withinBudget: true,
+					},
 						probabilistic: null,
 						diagnostics: [],
 					},
@@ -446,15 +491,15 @@ describe("remote projection mapping and SSE", () => {
 			},
 		};
 		expect(
-			projectionResultToLocal(over, model).otherEvaluations.find(
-				(entry) => entry.id === "cycle",
+			projectionResultToLocal(over, model).evaluations.find(
+				(entry) => entry.evaluation.instanceId === "cycle",
 			),
 		).toMatchObject({
 			progress: { fraction: 1.12 },
 		});
 		expect(
-			projectionResultToLocal(within, model).otherEvaluations.find(
-				(entry) => entry.id === "cycle",
+			projectionResultToLocal(within, model).evaluations.find(
+				(entry) => entry.evaluation.instanceId === "cycle",
 			),
 		).toMatchObject({
 			progress: { fraction: 0.84 },

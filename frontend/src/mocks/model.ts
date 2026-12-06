@@ -2,7 +2,7 @@ import type {
 	FinancialModel,
 	TransactionAmountResolution,
 } from "../api/contracts.ts";
-import type { Transaction } from "../domain/model.ts";
+import type { Evaluation, Transaction } from "../domain/model.ts";
 import {
 	financialModelFixture,
 	type FinancialModelFixture,
@@ -113,20 +113,20 @@ export function fixtureModel(
 			transactionFulfillment: [],
 			cycleFulfillment: [],
 			netWorthThreshold: data.evaluations
-				.filter((row) => row.kind === "net-worth")
+				.filter((row): row is Extract<Evaluation, { kind: "netWorthThreshold" }> => row.kind === "netWorthThreshold")
 				.map((row) => ({
-					instanceId: row.id,
+					instanceId: row.instanceId,
 					name: row.name,
 					enabled: row.enabled,
-					config: { target: row.target },
+					config: row.config,
 				})),
 			accountBalance: data.evaluations
-				.filter((row) => row.kind === "reserve")
+				.filter((row): row is Extract<Evaluation, { kind: "accountBalance" }> => row.kind === "accountBalance")
 				.map((row) => ({
-					instanceId: row.id,
+					instanceId: row.instanceId,
 					name: row.name,
 					enabled: row.enabled,
-					config: { accountId: row.accountId, target: row.target },
+					config: row.config,
 				})),
 		},
 	};

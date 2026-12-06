@@ -1,15 +1,18 @@
 import type {
-	EvaluationResultEnvelope,
+	FIAnalysisResult,
+	FIRow,
+	FIRunOutcome,
+	FinancialIndependenceEnvelope,
 	FinancialIndependenceEvaluation,
-	JsonValue,
 } from "../api/contracts.ts";
-import { financialIndependenceEvaluation } from "../api/financialIndependence.ts";
+import { financialIndependenceDisplay } from "../api/financialIndependence.ts";
+import { evaluationFromInstance } from "../domain/model.ts";
 import { modelFixture } from "./waypointServer.ts";
 
 export function independenceRow(
 	date = "2036-02-01",
-	overrides: Record<string, JsonValue> = {},
-) {
+	overrides: Partial<FIRow> = {},
+): FIRow {
 	return {
 		date,
 		netWorth: 1500000,
@@ -36,7 +39,7 @@ export function independenceRow(
 }
 
 export function independenceEnvelope(
-	deterministic: JsonValue = {
+	deterministic: Partial<FIAnalysisResult> | null = {
 		rows: [
 			independenceRow("2026-02-01", {
 				coverageRatio: 0.5,
@@ -55,23 +58,40 @@ export function independenceEnvelope(
 				expensesFullyCovered: false,
 				principalReplenished: false,
 				balanceTrajectory: [],
-				withdrawals: { firstShortfall: null },
+				withdrawals: {
+					firstShortfall: null,
+					firstShortfallDate: null,
+					realizedAmount: 0,
+					requestedAmount: 0,
+					shortfallAmount: 0,
+				},
 			},
 		],
 		milestones: { firstCoverageDate: null, firstSelfSustainingDate: null },
 	},
-): EvaluationResultEnvelope {
+): FinancialIndependenceEnvelope {
 	return {
 		instanceId: "financial-independence",
 		status: "not-satisfied",
-		deterministic,
+		deterministic:
+			deterministic === null
+				? null
+				: {
+						rows: [],
+						runOutcomes: [],
+						milestones: {
+							firstCoverageDate: null,
+							firstSelfSustainingDate: null,
+						},
+						...deterministic,
+					},
 		probabilistic: null,
 		diagnostics: [],
 	};
 }
 
 export function independenceConfig(
-	overrides: Record<string, JsonValue> = {},
+	overrides: Partial<FinancialIndependenceEvaluation["config"]> = {},
 ): FinancialIndependenceEvaluation {
 	return {
 		instanceId: "financial-independence",
@@ -94,11 +114,11 @@ export function independenceConfig(
 }
 
 export function independenceItem(
-	envelope = independenceEnvelope(),
-	config = independenceConfig(),
+	envelope: FinancialIndependenceEnvelope = independenceEnvelope(),
+	config: FinancialIndependenceEvaluation = independenceConfig(),
 ) {
-	return financialIndependenceEvaluation(
-		config,
+	return financialIndependenceDisplay(
+		evaluationFromInstance("financialIndependence", config),
 		envelope,
 		modelFixture(),
 		"2026-02-01",
@@ -107,8 +127,8 @@ export function independenceItem(
 }
 
 export function detailedIndependenceOutcome(
-	overrides: Record<string, JsonValue> = {},
-) {
+	overrides: Partial<FIRunOutcome> = {},
+): FIRunOutcome {
 	return {
 		candidateDate: "2036-02-01",
 		status: "evaluated",
@@ -133,6 +153,9 @@ export function detailedIndependenceOutcome(
 		],
 		withdrawals: {
 			firstShortfallDate: "2040-03-01",
+			realizedAmount: 3000,
+			requestedAmount: 5000,
+			shortfallAmount: 2000,
 			firstShortfall: {
 				date: "2040-03-01",
 				requestedAmount: 5000,

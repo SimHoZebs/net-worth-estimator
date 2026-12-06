@@ -4,14 +4,13 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { projectDeterministic } from "../api/generated/endpoints.ts";
 import {
 	EVALUATION_KINDS,
 	type DeterministicProjectionRequest,
 	type DeterministicProjectionResponse,
 	type EvaluationResultEnvelope,
-	type EvaluationTables,
 	type ProjectionResult,
 	type StochasticProjectionRequest,
 	type StochasticProjectionResult,
@@ -21,16 +20,12 @@ import {
 	toGeneratedProjectionRequestBody,
 } from "../api/index.ts";
 import { projectionTransactions } from "../api/projectionTransactions.ts";
-import {
-	OTHER_EVAL_OUTCOME_RENDERERS,
-	balanceEvaluation,
-	thresholdEvaluation,
-	valueRecord,
-} from "../api/evalOutcomes.ts";
+import { EVALUATION_OUTCOME_RENDERERS } from "../api/evalOutcomes.ts";
 import { financialIndependenceRange } from "../api/financialIndependence.ts";
 import { UserScopeError } from "../api/scopedRequest.ts";
 import { getUserScope } from "../auth/resourceScope.ts";
 import { isoDateFromEpochSeconds, todayIso } from "../domain/format.ts";
+import { evaluationFromInstance } from "../domain/model.ts";
 import type {
 	Projection,
 	FinancialIndependenceRanges,
@@ -42,7 +37,6 @@ import {
 	stochasticQueryKey,
 } from "./serverQuery.ts";
 import { dismissKey, notifyError } from "./notifications.ts";
-import { projectionEvaluationKey } from "./projectionKeys.ts";
 import {
 	normalizedEvaluations,
 	type ProjectionRows,
@@ -74,8 +68,6 @@ function projectionStartOf(input: ProjectionInput): string {
 export interface UseRemoteProjectionOptions {
 	years?: number;
 	ranges?: boolean;
-	// Request-local evaluation scope. It participates in model/cache identity.
-	evaluations?: EvaluationTables;
 	// Requested timeline slice. Undefined keeps the full span the hook has
 	// always fetched: everything through the horizon end.
 	dateRange?: ProjectionDateRange;
@@ -258,6 +250,8 @@ export function projectionResultToLocal(
 				},
 			];
 	const projectionStartDate = result.milestones.projectionStartDate;
+	const firstProjectedDate =
+		rows.find((row) => !row.isHistorical)?.date ?? projectionStartDate;
 	const startCheckpoint =
 		model?.checkpoints.some(
 			(checkpoint) =>
@@ -275,63 +269,29 @@ export function projectionResultToLocal(
 			envelopeByID.set(envelope.instanceId, envelope);
 		}
 	}
-	const evaluations = [
-		...(model?.evaluations.netWorthThreshold ?? [])
-			.filter((evaluation) => evaluation.enabled)
-			.map((evaluation) =>
-				thresholdEvaluation(
-					evaluation,
-					envelopeByID.get(evaluation.instanceId),
-					result.summary.currentNetWorth,
-				),
-			),
-		...(model?.evaluations.accountBalance ?? [])
-			.filter((evaluation) => evaluation.enabled)
-			.map((evaluation) =>
-				balanceEvaluation(
-					evaluation,
-					envelopeByID.get(evaluation.instanceId),
-					balances,
-				),
-			),
-	];
-	// Eval displays resolve through the outcome renderer registry: pure
-	// readers over the cached base path plus each evaluation envelope. A
-	// missing envelope renders indeterminate values without refetching.
 	const horizonEnd =
 		horizonYears === undefined
 			? null
 			: horizonDate({ start: projectionStartDate, years: horizonYears });
-	const otherEvaluations = [
-		...(model?.evaluations.financialIndependence ?? []).map((evaluation) =>
-			OTHER_EVAL_OUTCOME_RENDERERS.financialIndependence(evaluation, {
-				envelope: envelopeByID.get(evaluation.instanceId),
-				transactionIds: null,
-				enabled: evaluation.enabled,
-				model,
-				projectionStartDate,
-				horizonEndDate: horizonEnd,
-			}),
+	// One evaluation list for every kind, in backend kind order. Disabled
+	// instances stay in the list so cards render them as Paused.
+	const evaluations = EVALUATION_KINDS.flatMap((kind) =>
+		(model?.evaluations[kind] ?? []).map((instance) =>
+			EVALUATION_OUTCOME_RENDERERS[kind](
+				evaluationFromInstance(kind, instance),
+				envelopeByID.get(instance.instanceId),
+				{
+					currentNetWorth: result.summary.currentNetWorth,
+					accountBalances: balances,
+					projectionStartDate,
+					firstProjectedDate,
+					transactions,
+					model,
+					horizonEndDate: horizonEnd,
+				},
+			),
 		),
-		...(model?.evaluations.transactionFulfillment ?? []).map((evaluation) =>
-			OTHER_EVAL_OUTCOME_RENDERERS.transactionFulfillment(evaluation, {
-				envelope: envelopeByID.get(evaluation.instanceId),
-				transactionIds: Array.isArray(
-					valueRecord(evaluation.config)?.transactionIds,
-				)
-					? (valueRecord(evaluation.config)!.transactionIds as string[])
-					: null,
-				enabled: evaluation.enabled,
-			}),
-		),
-		...(model?.evaluations.cycleFulfillment ?? []).map((evaluation) =>
-			OTHER_EVAL_OUTCOME_RENDERERS.cycleFulfillment(evaluation, {
-				envelope: envelopeByID.get(evaluation.instanceId),
-				transactionIds: null,
-				enabled: evaluation.enabled,
-			}),
-		),
-	];
+	);
 	return {
 		points,
 		currentNetWorth: result.summary.currentNetWorth,
@@ -340,7 +300,6 @@ export function projectionResultToLocal(
 			transactions.find((transaction) => transaction.constraint !== null) ??
 			null,
 		evaluations,
-		otherEvaluations,
 		inflows: result.totals.externalInflowAmount,
 		outflows: result.totals.externalOutflowAmount,
 		transfers: result.totals.internalTransferAmount,
@@ -503,57 +462,6 @@ function useProjectionSource(enabled: boolean): {
 	};
 }
 
-/** Range progress lives outside the query cache: streams publish here so a
- * partial snapshot never becomes a cached result. Entries are keyed by the
- * stable query-key string. The last unsubscriber drops its entry, so a
- * cancelled stream's partial progress never leaks into the next run. */
-const rangeProgressValues = new Map<string, number>();
-const rangeProgressListeners = new Map<string, Set<() => void>>();
-
-function rangeProgressKeyString(queryKey: readonly unknown[]): string {
-	return JSON.stringify(queryKey);
-}
-
-function publishRangeProgress(
-	queryKey: readonly unknown[],
-	progress: number,
-): void {
-	const key = rangeProgressKeyString(queryKey);
-	rangeProgressValues.set(key, progress);
-	rangeProgressListeners.get(key)?.forEach((notify) => notify());
-}
-
-function subscribeRangeProgress(key: string, notify: () => void): () => void {
-	let listeners = rangeProgressListeners.get(key);
-	if (!listeners) {
-		listeners = new Set();
-		rangeProgressListeners.set(key, listeners);
-	}
-	listeners.add(notify);
-	return () => {
-		listeners.delete(notify);
-		if (listeners.size === 0) {
-			rangeProgressListeners.delete(key);
-			rangeProgressValues.delete(key);
-		}
-	};
-}
-
-/** Stream progress for one range query key, outside the query cache.
- * Completed ranges read as 1 from the cached result; in-flight progress
- * comes from the subscription so partial snapshots never enter the cache. */
-export function useRangeProgress(queryKey: readonly unknown[]): number {
-	const key = useMemo(() => rangeProgressKeyString(queryKey), [queryKey]);
-	const subscribe = useMemo(
-		() => (notify: () => void) => subscribeRangeProgress(key, notify),
-		[key],
-	);
-	return useSyncExternalStore(
-		subscribe,
-		() => rangeProgressValues.get(key) ?? 0,
-	);
-}
-
 /** The query owns the stream; every observer shares one final result. */
 function stochasticProjectionOptions({
 	queryKey,
@@ -578,13 +486,10 @@ function stochasticProjectionOptions({
 		}): Promise<FinancialIndependenceRanges> => {
 			if (!request) throw new Error("No range calculation was requested.");
 			const scope = getUserScope();
-			publishRangeProgress(queryKey, 0);
 			const assertCurrent = () => {
 				signal.throwIfAborted();
 				if (getUserScope() !== scope) throw new UserScopeError();
 			};
-			const fraction = (value: number) =>
-				Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 			try {
 				const response = await requestStochasticProjection(request, {
 					signal,
@@ -595,16 +500,11 @@ function stochasticProjectionOptions({
 				const parseError = await parseSSE(
 					response,
 					{
-						onProgress: (data) =>
-							publishRangeProgress(queryKey, fraction(data.progress.fraction)),
-						// Partials only move the progress bar. The query
-						// resolves with the final range alone, so a cancelled
-						// stream leaves no partial result in the cache.
-						onPartial: (data) =>
-							publishRangeProgress(queryKey, fraction(data.progress.fraction)),
+						// Partials carry only progress the caller does not
+						// consume; the query resolves with the final range
+						// alone, so a cancelled stream leaves nothing cached.
 						onResult: (data) => {
 							finalRange = mapResult(data.result);
-							publishRangeProgress(queryKey, 1);
 						},
 						onError: (data) => {
 							streamError = data.error;
@@ -643,7 +543,6 @@ function stochasticProjectionOptions({
 export function useRemoteProjection({
 	years: yearsOverride,
 	ranges: rangesOverride,
-	evaluations: evaluationsOverride,
 	dateRange: dateRangeOverride,
 	rangeEvaluationIds,
 	enabled = true,
@@ -652,28 +551,12 @@ export function useRemoteProjection({
 	const rowSource = useProjectionSource(enabled);
 	const baseSource = scope.status === "ready" ? rowSource.source : null;
 	const hasModel = rowSource.hasModel;
-	const evaluationScope = useMemo(
-		() =>
-			evaluationsOverride === undefined
-				? null
-				: normalizedEvaluations(evaluationsOverride),
-		[evaluationsOverride],
-	);
-	const activeSource = useMemo(
-		() =>
-			baseSource && evaluationScope
-				? { ...baseSource, evaluations: evaluationScope }
-				: baseSource,
-		[baseSource, evaluationScope],
-	);
+	const activeSource = baseSource;
 	const baseKey = useMemo(
 		() => (baseSource ? baseSource.modelKey : "pending"),
 		[baseSource],
 	);
-	const evalKey = useMemo(
-		() => projectionEvaluationKey(evaluationScope ?? undefined),
-		[evaluationScope],
-	);
+	const evalKey = "base";
 	// The range request scopes stochastic evaluation to the selected saved
 	// instances by id; the server resolves them against the saved model.
 	const rangeEvalKey = useMemo(
@@ -825,7 +708,6 @@ export function useRemoteProjection({
 		serverQueryClient(),
 	);
 
-	const rangeProgress = useRangeProgress(rangeQueryKey);
 
 	return {
 		base,
@@ -841,21 +723,10 @@ export function useRemoteProjection({
 					: ("success" as const),
 		isPlaceholderData: deterministic.isPlaceholderData,
 		range: rangeQuery.data ?? null,
-		progress: rangeQuery.data ? 1 : rangeProgress,
-		rangeError: rangeQuery.error?.message ?? null,
 		baseError,
-		retryRange: () => {
-			if (rangeEnabled) void rangeQuery.refetch();
-		},
 		retryProjection: () => {
 			void deterministic.refetch();
 		},
 		loading,
-		abort: () => {
-			void serverQueryClient().cancelQueries({
-				queryKey: rangeQueryKey,
-				exact: true,
-			});
-		},
 	};
 }
