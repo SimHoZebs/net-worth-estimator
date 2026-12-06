@@ -297,12 +297,7 @@ START_DATE="${START_DATE:-$(date -u +%F)}"
 jq -n --arg start "$START_DATE" '{
   settings: {
     fallbackProjectionStartDate: $start,
-    horizonYears: 1,
-    evaluations: {
-      financialIndependence: [],
-      netWorthThreshold: [],
-      transactionFulfillment: []
-    }
+    horizonYears: 1
   },
   range: { startDate: "2000-01-01", endDate: "2100-01-01" }
 }' > /tmp/deterministic-request.json

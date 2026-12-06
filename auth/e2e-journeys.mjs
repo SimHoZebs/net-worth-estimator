@@ -281,13 +281,6 @@ export async function guestReads(ctx, ownerBundle) {
     settings: {
       fallbackProjectionStartDate: E2E_SEED.transactionDay,
       horizonYears: 1,
-      evaluations: {
-        financialIndependence: [],
-        netWorthThreshold: [],
-        accountBalance: [],
-        transactionFulfillment: [],
-        cycleFulfillment: [],
-      },
     },
     range: { startDate: "2000-01-01", endDate: "2100-01-01" },
   };

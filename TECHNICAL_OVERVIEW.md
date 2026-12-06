@@ -154,7 +154,7 @@ The frontend displays these provider-neutral sync signals. Provider setup and ra
   "settings": {
     "fallbackProjectionStartDate": "YYYY-MM-DD",
     "horizonYears": 1,
-    "evaluations": {},
+    "evaluationIds": null,
     "asOfInstant": null
   },
   "range": {
