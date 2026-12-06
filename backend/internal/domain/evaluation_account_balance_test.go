@@ -132,7 +132,7 @@ func TestAccountBalanceDefinitionIsRegistered(t *testing.T) {
 	if !ok {
 		t.Fatalf("account balance evaluator is not registered")
 	}
-	if definition.Base().Name == "" {
+	if definition.Name == "" {
 		t.Fatalf("account balance evaluator needs a name")
 	}
 }

@@ -154,7 +154,6 @@ type ProjectionStore interface {
 	// instance. Both JSON payload columns are the domain's final wire bytes;
 	// reads return them unchanged. Kind separates deterministic and stochastic
 	// builds.
-	SaveEvaluationOutputs(stateID, kind string, outputs []types.EvaluationOutput, builtRevision int64) error
 	ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error)
 }
 

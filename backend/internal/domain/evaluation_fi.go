@@ -77,9 +77,6 @@ type FIRunOutcome struct {
 	FirstShortfallDate               *IsoDate             `json:"firstShortfallDate,omitempty"`
 	Withdrawals                      *FIWithdrawalSummary `json:"withdrawals,omitempty"`
 	BalanceTrajectory                []map[string]any     `json:"balanceTrajectory,omitempty"`
-
-	// internal for selection logic
-	isEligible bool
 }
 
 // FIAnalysisResult is the full deterministic FI result.
@@ -317,7 +314,7 @@ type branchEventGroup struct {
 	occurrences []DatedTransactionOccurrence
 }
 
-func applyBranchTransactionEvents(events []branchEventGroup, baseRealizedByDateAndTransaction map[string]float64, baseEventsByDateAndTransaction map[string]*types.TransactionEvent, dispositions map[string]transactionDisposition, transitions *TransitionRuntime) (float64, error) {
+func applyBranchTransactionEvents(events []branchEventGroup, baseRealizedByDateAndTransaction map[string]float64, dispositions map[string]transactionDisposition, transitions *TransitionRuntime) (float64, error) {
 	observedDirectIncome := 0.0
 	for _, group := range events {
 		sorted := make([]DatedTransactionOccurrence, len(group.occurrences))
@@ -344,16 +341,11 @@ func applyBranchTransactionEvents(events []branchEventGroup, baseRealizedByDateA
 	return observedDirectIncome, nil
 }
 
-type cycleOutcome struct {
-	runOutcome *FIRunOutcome
-}
-
 // fiCycleShared holds the candidate-independent inputs for FI branch-cycle
 // evaluation. EvaluateFinancialIndependence builds it once per evaluation;
 // per-candidate evaluateCycle calls previously rebuilt these maps (O(E))
 // for every candidate date (O(M*E) total). Sharing them is read-only and
-// bit-identical: branch execution never mutates transactions, dispositions, or
-// base-event pointers.
+// bit-identical: branch execution never mutates transactions or dispositions.
 type fiCycleShared struct {
 	assetRates                       map[string]float64
 	assetRateOrder                   []string
@@ -363,7 +355,6 @@ type fiCycleShared struct {
 	branchTransactions               []types.Transaction
 	branchRules                      []types.Schedule
 	baseRealizedByDateAndTransaction map[string]float64
-	baseEventsByDateAndTransaction   map[string]*types.TransactionEvent
 }
 
 func newFICycleShared(path *types.ProjectionPath, plan *types.FIPlan) *fiCycleShared {
@@ -396,12 +387,10 @@ func newFICycleShared(path *types.ProjectionPath, plan *types.FIPlan) *fiCycleSh
 		}
 	}
 	baseRealizedByDateAndTransaction := make(map[string]float64, len(path.TransactionEvents))
-	baseEventsByDateAndTransaction := make(map[string]*types.TransactionEvent, len(path.TransactionEvents))
 	for index := range path.TransactionEvents {
 		event := &path.TransactionEvents[index]
 		key := event.Date + ":" + event.Origin.TransactionID
 		baseRealizedByDateAndTransaction[key] = event.RealizedAmount
-		baseEventsByDateAndTransaction[key] = event
 	}
 	return &fiCycleShared{
 		assetRates:                       assetRates,
@@ -412,7 +401,6 @@ func newFICycleShared(path *types.ProjectionPath, plan *types.FIPlan) *fiCycleSh
 		branchTransactions:               branchTransactions,
 		branchRules:                      branchRules,
 		baseRealizedByDateAndTransaction: baseRealizedByDateAndTransaction,
-		baseEventsByDateAndTransaction:   baseEventsByDateAndTransaction,
 	}
 }
 
@@ -472,7 +460,6 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 	branchTransactions := shared.branchTransactions
 	branchRules := shared.branchRules
 	baseRealizedByDateAndTransaction := shared.baseRealizedByDateAndTransaction
-	baseEventsByDateAndTransaction := shared.baseEventsByDateAndTransaction
 	transitions := CreateTransitionRuntime(types.SimulationInputs{
 		Accounts:     path.EffectiveModel.Accounts,
 		Transactions: branchTransactions,
@@ -552,7 +539,7 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 					state.remainingWithdrawalByAccount[accountID] = math.Max(0, balances[accountID]) * rate
 				}
 			}
-			directIncome, err := applyBranchTransactionEvents(eventsByPeriod[period.Index], baseRealizedByDateAndTransaction, baseEventsByDateAndTransaction, dispositions, transitions)
+			directIncome, err := applyBranchTransactionEvents(eventsByPeriod[period.Index], baseRealizedByDateAndTransaction, dispositions, transitions)
 			if err != nil && branchErr == nil {
 				branchErr = err
 				return
@@ -708,19 +695,15 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 	if branchErr != nil {
 		return nil, branchErr
 	}
-	outcome.isEligible = candidate.IsEligible
 	return outcome, nil
 }
 
 // EvaluateFinancialIndependence runs the deterministic FI analysis.
-func EvaluateFinancialIndependence(path *types.ProjectionPath, plan *types.FIPlan, monteCarloSample *types.MonteCarloSample, candidateDates []IsoDate, detailLevel string) (*FIAnalysisResult, error) {
+func EvaluateFinancialIndependence(path *types.ProjectionPath, plan *types.FIPlan, monteCarloSample *types.MonteCarloSample, detailLevel string) (*FIAnalysisResult, error) {
 	assetRates := selectedAssetRates(plan)
 	assetRateOrder := selectedAssetRateOrder(plan, assetRates)
 	cashflowIDs := selectedCashflowIDs(plan)
-	requestedDates := candidateDates
-	if requestedDates == nil {
-		requestedDates = BuildFICandidateDates(path.ProjectionStartDate, path.ProjectionEndDate, plan.EvaluationYears)
-	}
+	requestedDates := BuildFICandidateDates(path.ProjectionStartDate, path.ProjectionEndDate, plan.EvaluationYears)
 	unique := map[IsoDate]bool{}
 	filtered := []IsoDate{}
 	for _, date := range requestedDates {
@@ -849,14 +832,12 @@ func AvailableFIPlan(path *types.ProjectionPath, config *types.FIPlan) *types.FI
 }
 
 type fiAccumulator struct {
-	candidateDates        []IsoDate
-	coverageRatios        [][]float64
-	cycleSuccessCounts    []int
-	requiredConfidence    float64
-	successfulRunCount    int
-	checkedCandidateCount int
-	evaluatedCycleCount   int
-	runCount              int
+	candidateDates     []IsoDate
+	coverageRatios     [][]float64
+	cycleSuccessCounts []int
+	requiredConfidence float64
+	successfulRunCount int
+	runCount           int
 }
 
 var financialIndependenceDefinition = &Evaluator{Simulator: true,
@@ -867,22 +848,6 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 	// the shared base path. Branch state only; never a fresh Prepare.
 
 	ParseConfig: typedConfigParser(ParseFIPlan),
-
-	DescribeStochasticWork: func(ctx *EvaluationContext, config any) *EvaluationWorkloadPlan {
-		typed := config.(types.FIPlan)
-		candidateCount := len(BuildFICandidateDates(ctx.Path.ProjectionStartDate, ctx.Path.ProjectionEndDate, typed.EvaluationYears))
-		plan := &EvaluationWorkloadPlan{
-			UnitsPerRun:         candidateCount,
-			UnitLabel:           "monthly start dates",
-			UnitAction:          "checked",
-			IntensiveUnitLabel:  "candidate sustainability cycles",
-			IntensiveUnitAction: "attempted",
-		}
-		if candidateCount == 0 {
-			plan.Description = fmt.Sprintf("No complete %d-year FI test fits in this projection horizon.", typed.EvaluationYears)
-		}
-		return plan
-	},
 
 	DiagnoseConfig: func(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic {
 		typed := config.(types.FIPlan)
@@ -923,7 +888,7 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
 		typed := config.(types.FIPlan)
 		available := AvailableFIPlan(ctx.Path, &typed)
-		return EvaluateFinancialIndependence(ctx.Path, available, ctx.MonteCarloSample, nil, ctx.DetailLevel)
+		return EvaluateFinancialIndependence(ctx.Path, available, ctx.MonteCarloSample, ctx.DetailLevel)
 	},
 
 	CreateAccumulator: func(config any, deterministic PathResult) (Accumulator, error) {
@@ -953,12 +918,6 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 			}
 			acc.coverageRatios[index] = append(acc.coverageRatios[index], row.CoverageRatio)
 		}
-		acc.checkedCandidateCount += len(analysis.RunOutcomes)
-		for _, outcome := range analysis.RunOutcomes {
-			if outcome.Status == "evaluated" || (outcome.Status == "summary" && outcome.SimulationAttempted) {
-				acc.evaluatedCycleCount++
-			}
-		}
 		firstSuccessIndex := -1
 		for index, outcome := range analysis.RunOutcomes {
 			if outcome.CycleEstablished {
@@ -975,14 +934,7 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 		acc.runCount++
 		return nil
 	},
-	MeasureStochasticWork: func(accumulator Accumulator) *EvaluationWorkloadMeasurement {
-		acc := accumulator.(*fiAccumulator)
-		return &EvaluationWorkloadMeasurement{
-			UnitsCompleted:          acc.checkedCandidateCount,
-			IntensiveUnitsCompleted: acc.evaluatedCycleCount,
-		}
-	},
-	Finalize: func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error) {
+	Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
 		acc := accumulator.(*fiAccumulator)
 		var medianCoverageDate, selfSustainingDate *IsoDate
 		var selfSustainingProbability *float64

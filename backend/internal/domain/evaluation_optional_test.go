@@ -31,8 +31,7 @@ func TestNilPathIndeterminateForEveryEvaluator(t *testing.T) {
 		name:           "req",
 		definition:     required,
 	}}}
-	model := &types.FinancialModel{Evaluations: types.EmptyEvaluationTables()}
-	set.EvaluateDeterministic(&EvaluationContext{Path: nil, Model: model})
+	set.EvaluateDeterministic(&EvaluationContext{Path: nil})
 	runtime := set.runtimes[0]
 	if runtime.deterministic != nil {
 		t.Fatal("evaluator must not run without a path")
@@ -50,7 +49,7 @@ func TestNilPathIndeterminateForEveryEvaluator(t *testing.T) {
 
 func TestEvaluateProjectionPathOptionalNilPath(t *testing.T) {
 	settings := &types.ProjectionRuntimeSettings{Evaluations: types.EmptyEvaluationTables()}
-	got := EvaluateProjectionPathOptional(nil, nil, settings, nil)
+	got := EvaluateProjectionPathOptional(nil, settings, nil)
 	// Empty model yields populated (non-nil) evaluation tables, not zero value.
 	if got.FinancialIndependence == nil || got.NetWorthThreshold == nil {
 		t.Fatalf("expected populated empty tables, got %+v", got)
@@ -77,7 +76,7 @@ func TestEveryEvaluatorRunsOnEveryPass(t *testing.T) {
 			name:           "always",
 			definition:     definition,
 		}}}
-		set.EvaluateDeterministic(&EvaluationContext{Path: path, Model: model})
+		set.EvaluateDeterministic(&EvaluationContext{Path: path})
 		if set.runtimes[0].deterministic == nil {
 			t.Fatalf("pass %d must run, got %+v", pass, set.runtimes[0].diagnostics)
 		}

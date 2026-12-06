@@ -123,7 +123,7 @@ var transactionFulfillmentDefinition = &Evaluator{
 		acc.add(result.FirstUnderfulfilledDate == nil, result.UnfulfilledAmount)
 		return nil
 	},
-	Finalize: func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error) {
+	Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
 		acc := accumulator.(*binaryOutcomeAccumulator)
 		percentiles := ComputePercentiles(acc.amounts)
 		return map[string]any{

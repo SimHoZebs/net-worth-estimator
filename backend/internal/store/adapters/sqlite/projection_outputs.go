@@ -21,10 +21,6 @@ func orJSONArray(value string) string {
 
 // saveEvaluationOutputs replaces every output for one state and kind with the
 // caller's verbatim JSON payloads.
-func (s *sqliteStore) SaveEvaluationOutputs(stateID, kind string, outputs []types.EvaluationOutput, builtRevision int64) error {
-	return saveEvaluationOutputs(s.db, stateID, kind, outputs, builtRevision)
-}
-
 func saveEvaluationOutputs(db projectionExecer, stateID, kind string, outputs []types.EvaluationOutput, builtRevision int64) error {
 	if err := clearEvaluationOutputs(db, stateID, kind); err != nil {
 		return err

@@ -22,7 +22,6 @@ import (
 // EvaluationContext is passed to every evaluation hook.
 type EvaluationContext struct {
 	Path             *types.ProjectionPath
-	Model            *types.FinancialModel
 	MonteCarloSample *types.MonteCarloSample
 	Timeline         *types.EvaluationTimeline
 	DetailLevel      string // "detailed" | "summary"
@@ -39,29 +38,6 @@ func (c *EvaluationContext) GetTimeline() *types.EvaluationTimeline {
 		return c.Timeline
 	}
 	return types.TimelineFromPath(c.Path)
-}
-
-// EvaluationFinalizeContext is passed to stochastic finalization.
-type EvaluationFinalizeContext struct {
-	Model             *types.FinancialModel
-	DeterministicPath *types.ProjectionPath
-	RunCount          int
-}
-
-// EvaluationWorkloadPlan describes stochastic work units for progress reporting.
-type EvaluationWorkloadPlan struct {
-	UnitsPerRun         int
-	UnitLabel           string
-	UnitAction          string
-	IntensiveUnitLabel  string
-	IntensiveUnitAction string
-	Description         string
-}
-
-// EvaluationWorkloadMeasurement reports completed units.
-type EvaluationWorkloadMeasurement struct {
-	UnitsCompleted          int
-	IntensiveUnitsCompleted int
 }
 
 // PathResult is any evaluator-specific deterministic result value.
@@ -110,10 +86,7 @@ type Evaluator struct {
 
 	CreateAccumulator func(config any, deterministicResult PathResult) (Accumulator, error)
 	Accumulate        func(accumulator Accumulator, pathResult PathResult) error
-	Finalize          func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error)
-
-	DescribeStochasticWork func(ctx *EvaluationContext, config any) *EvaluationWorkloadPlan
-	MeasureStochasticWork  func(accumulator Accumulator) *EvaluationWorkloadMeasurement
+	Finalize          func(accumulator Accumulator) (types.JsonValue, error)
 }
 
 // typedConfigParser adapts a typed parse-and-validate function to the runtime's
@@ -137,12 +110,8 @@ func ValidateEvaluationConfig(kind string, config any) error {
 	if !ok {
 		return nil
 	}
-	return definition.Base().ValidateConfig(config)
+	return definition.ValidateConfig(config)
 }
-
-// Base returns the definition itself; model validation calls through this
-// seam so it never needs to know the concrete registration shape.
-func (e *Evaluator) Base() *Evaluator { return e }
 
 // ValidateConfig validates a raw config through the evaluator's single parse
 // hook. Model validation and runtime parsing therefore share one authority and
@@ -308,10 +277,8 @@ func withReaderGuard(definition *Evaluator, evalType string, fn func() (PathResu
 type instanceRuntime struct {
 	evaluationType string
 	configuredRaw  any // one of *types.FIEvaluation etc.
-	sourceConfig   any // raw configured value, for per-kind cache keys
 	instanceID     string
 	name           string
-	enabled        bool
 	definition     *Evaluator
 	diagnostics    []types.EvaluationDiagnostic
 
@@ -319,7 +286,6 @@ type instanceRuntime struct {
 	probabilistic    types.JsonValue
 	accumulator      Accumulator
 	stochasticFailed bool
-	workloadPlan     *EvaluationWorkloadPlan
 }
 
 func (r *instanceRuntime) hasErrors() bool {
@@ -360,16 +326,6 @@ func (r *instanceRuntime) evaluateDeterministic(ctx *EvaluationContext) {
 	r.deterministic = result
 }
 
-func (r *instanceRuntime) prepareStochasticWork(ctx *EvaluationContext) {
-	if r.definition == nil || r.hasErrors() || ctx.GetTimeline() == nil {
-		return
-	}
-	if r.definition.DescribeStochasticWork == nil {
-		return
-	}
-	r.workloadPlan = r.definition.DescribeStochasticWork(ctx, r.configuredRaw)
-}
-
 func (r *instanceRuntime) startStochastic(configuredConfig any) {
 	if r.definition == nil || r.deterministic == nil || r.hasErrors() {
 		return
@@ -400,11 +356,11 @@ func (r *instanceRuntime) consume(ctx *EvaluationContext) {
 	}
 }
 
-func (r *instanceRuntime) finalize(ctx *EvaluationFinalizeContext) {
+func (r *instanceRuntime) finalize() {
 	if r.definition == nil || r.accumulator == nil || r.stochasticFailed {
 		return
 	}
-	result, err := r.definition.Finalize(r.accumulator, ctx)
+	result, err := r.definition.Finalize(r.accumulator)
 	if err != nil {
 		r.stochasticFailed = true
 		r.probabilistic = nil
@@ -484,10 +440,8 @@ func NewEvaluationRuntimeSet(tables *types.EvaluationTables, registry *Evaluatio
 		runtimeInstance := &instanceRuntime{
 			evaluationType: instance.evaluationType,
 			configuredRaw:  instance.rawConfig,
-			sourceConfig:   instance.rawConfig,
 			instanceID:     instance.instanceID,
 			name:           instance.name,
-			enabled:        instance.enabled,
 		}
 		if strings.TrimSpace(instance.instanceID) == "" || idCounts[instance.instanceID] > 1 {
 			message := fmt.Sprintf("Evaluation instance ID %q is duplicated.", instance.instanceID)
@@ -541,13 +495,6 @@ func (s *EvaluationRuntimeSet) EvaluateDeterministic(ctx *EvaluationContext) {
 	}
 }
 
-// PrepareStochasticWork captures workload plans from evaluators.
-func (s *EvaluationRuntimeSet) PrepareStochasticWork(ctx *EvaluationContext) {
-	for _, runtimeInstance := range s.runtimes {
-		runtimeInstance.prepareStochasticWork(ctx)
-	}
-}
-
 // StartStochastic creates accumulators for enabled evaluators.
 func (s *EvaluationRuntimeSet) StartStochastic() {
 	for _, runtimeInstance := range s.runtimes {
@@ -563,9 +510,9 @@ func (s *EvaluationRuntimeSet) Consume(ctx *EvaluationContext) {
 }
 
 // Finalize completes stochastic aggregation.
-func (s *EvaluationRuntimeSet) Finalize(ctx *EvaluationFinalizeContext) {
+func (s *EvaluationRuntimeSet) Finalize() {
 	for _, runtimeInstance := range s.runtimes {
-		runtimeInstance.finalize(ctx)
+		runtimeInstance.finalize()
 	}
 }
 

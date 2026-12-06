@@ -206,24 +206,6 @@ func evaluateTransactionEventsTimeline(timeline *types.EvaluationTimeline) []eva
 	return out
 }
 
-// HasFundingGapFrom applies the canonical per-event funding assessment to all
-// transactions on or after date. It is independent of configured evaluations and
-// retains their destination-ceiling distinction. Protection uses exact amounts,
-// including shortfalls below the public report's display threshold.
-func HasFundingGapFrom(path *types.ProjectionPath, date string) bool {
-	return hasFundingGapAfter(path, date, -1)
-}
-
-func hasFundingGapAfter(path *types.ProjectionPath, date string, sequence int) bool {
-	for _, event := range evaluateTransactionEvents(path) {
-		isLater := event.event.Date > date || (event.event.Date == date && event.event.Sequence > sequence)
-		if isLater && event.fundingShortfall > transactionEpsilon {
-			return true
-		}
-	}
-	return false
-}
-
 // AttachFundingGapEvidence sets server-owned funding-gap evidence on every
 // reportable unfulfilled public transaction event. The Funding gaps
 // inspector renders it directly; display callers map it without

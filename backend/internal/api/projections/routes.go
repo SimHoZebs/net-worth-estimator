@@ -14,7 +14,6 @@ type handlerStore interface {
 	ReadDeterministicProjection(stateID string, revision int64) (*store.ProjectionPayload, []store.ProjectionEvent, bool, error)
 	SaveDeterministicProjection(write store.DeterministicProjectionWrite) (bool, error)
 	ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error)
-	SaveEvaluationOutputs(stateID, kind string, outputs []types.EvaluationOutput, builtRevision int64) error
 	SaveStochasticProjection(write store.StochasticProjectionWrite) (bool, error)
 	ReadStochasticProjection(stateID, kind string, revision int64, evaluationsJSON string) (*store.StochasticProjectionRead, bool, error)
 }

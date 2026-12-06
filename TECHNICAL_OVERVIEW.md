@@ -563,7 +563,6 @@ The kernel:
 - parses and validates each enabled definition;
 - preserves per-instance diagnostics;
 - runs deterministic path evaluation;
-- prepares stochastic workload reporting;
 - creates one accumulator per enabled evaluation;
 - consumes one sampled path per run in submission order;
 - finalizes probabilistic envelopes;

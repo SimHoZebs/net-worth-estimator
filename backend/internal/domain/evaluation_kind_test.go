@@ -89,7 +89,7 @@ func TestReaderEvaluationCannotResimulate(t *testing.T) {
 		},
 		CreateAccumulator: func(any, PathResult) (Accumulator, error) { return nil, nil },
 		Accumulate:        func(Accumulator, PathResult) error { return nil },
-		Finalize:          func(Accumulator, *EvaluationFinalizeContext) (types.JsonValue, error) { return nil, nil },
+		Finalize:          func(Accumulator) (types.JsonValue, error) { return nil, nil },
 		Status:            func(PathResult, types.JsonValue) types.EvaluationResultStatus { return types.StatusSatisfied },
 	}
 	registry := NewEvaluationRegistry()
@@ -106,7 +106,7 @@ func TestReaderEvaluationCannotResimulate(t *testing.T) {
 		name:           "resim",
 		definition:     resimulating,
 	}}}
-	set.EvaluateDeterministic(&EvaluationContext{Path: path, Model: &path.EffectiveModel})
+	set.EvaluateDeterministic(&EvaluationContext{Path: path})
 	runtime := set.runtimes[0]
 	if runtime.deterministic != nil {
 		t.Fatal("reader resimulation must not produce a result")
@@ -220,7 +220,7 @@ func TestUnifiedSetPreservesGlobalOrder(t *testing.T) {
 		t.Fatalf("unified set must classify exactly 0 simulator by subtype, got %d", simulators)
 	}
 
-	ctx := &EvaluationContext{Path: path, Model: &path.EffectiveModel, DetailLevel: "detailed"}
+	ctx := &EvaluationContext{Path: path, DetailLevel: "detailed"}
 	set.EvaluateDeterministic(ctx)
 	collection := set.Result()
 
@@ -263,7 +263,7 @@ func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
 	readerDone := make(chan struct{})
 	go func() {
 		defer close(readerDone)
-		readerSet.EvaluateDeterministic(&EvaluationContext{Path: path, Model: &path.EffectiveModel})
+		readerSet.EvaluateDeterministic(&EvaluationContext{Path: path})
 	}()
 	<-entered
 	simulator := &Evaluator{Simulator: true,
@@ -287,7 +287,7 @@ func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
 		name:           "simulator",
 		definition:     simulator,
 	}}}
-	simulatorSet.EvaluateDeterministic(&EvaluationContext{Path: path, Model: &path.EffectiveModel})
+	simulatorSet.EvaluateDeterministic(&EvaluationContext{Path: path})
 	unblock()
 	<-readerDone
 	runtime := simulatorSet.runtimes[0]

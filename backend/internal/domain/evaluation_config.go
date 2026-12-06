@@ -159,14 +159,6 @@ func (r configReader) list(key string) ([]any, bool) {
 	return list, true
 }
 
-func (r configReader) reader(key string) (configReader, bool) {
-	raw, ok := r.obj[key]
-	if !ok {
-		return configReader{}, false
-	}
-	return readConfigObject(raw)
-}
-
 func invalidFIConfig() error { return fmt.Errorf("Financial independence configuration is invalid.") }
 
 // ParseFIPlan validates raw FI config JSON and returns the normalized plan.

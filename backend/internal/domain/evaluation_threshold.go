@@ -39,8 +39,7 @@ type reachedDateResult interface {
 // target". This is the entire plugin contract for this family — type, name,
 // config validation, path evaluation, and the deterministic satisfied
 // predicate. Accumulation, finalization, and stochastic status come from
-// the shared wiring. Simulator evaluations (purchases) use
-// NewReachedDateSimulator for the same shape with simulation permission.
+// the shared wiring.
 
 func (r *NetWorthThresholdPathResult) firstReached() *string { return r.FirstReachedDate }
 
@@ -51,20 +50,6 @@ func NewReachedDateReader(
 	satisfied func(deterministic PathResult) bool,
 ) *Evaluator {
 	definition := newReachedDateEvaluator(evalType, name, parse, evaluate, satisfied)
-	return &definition
-}
-
-// NewReachedDateSimulator is the simulator variant of NewReachedDateReader for
-// evaluations that share the reached-date shape but run simulations against
-// shared base path state (purchases). Same wiring, simulator subtype.
-func NewReachedDateSimulator(
-	evalType, name string,
-	parse func(config any) (any, error),
-	evaluate func(ctx *EvaluationContext, config any) (PathResult, error),
-	satisfied func(deterministic PathResult) bool,
-) *Evaluator {
-	definition := newReachedDateEvaluator(evalType, name, parse, evaluate, satisfied)
-	definition.Simulator = true
 	return &definition
 }
 
@@ -85,7 +70,7 @@ func newReachedDateEvaluator(
 			return &thresholdAccumulator{reachedDates: []string{}}, nil
 		},
 		Accumulate: accumulateReachedDate,
-		Finalize: func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error) {
+		Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
 			return finalizeReachedDates(accumulator.(*thresholdAccumulator)), nil
 		},
 		Status: func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus {

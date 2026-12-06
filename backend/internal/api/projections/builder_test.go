@@ -2,6 +2,7 @@ package projections
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"sync"
 	"testing"
@@ -75,19 +76,26 @@ func TestSummarizeSamplesUsesDomainPercentilesExactly(t *testing.T) {
 }
 
 func TestAssembleEvaluationsRoundTrip(t *testing.T) {
-	h := &handler{store: apitest.OpenStore(t), resourceID: t.Name()}
+	st := apitest.OpenStore(t)
+	h := &handler{store: st, resourceID: t.Name()}
 	rows := []types.EvaluationOutput{{
-		StateID: "s", Kind: "deterministic", InstanceID: "t", Position: 0,
+		StateID: "default", Kind: "deterministic", InstanceID: "t", Position: 0,
 		Name: "T", Status: "satisfied", DiagnosticsJSON: "[]", BuiltRevision: 2,
 		DeterministicJSON: `{"firstReachedDate":"2027-01-01","reached":true}`,
 		ProbabilisticJSON: `{"medianReachedDate":"2027-01-01","p10ReachedDate":"2027-01-01","p90ReachedDate":"2027-01-01","probability":0.75}`,
 	}}
-	if err := h.store.SaveEvaluationOutputs("s", "deterministic", rows, 2); err != nil {
+	if _, err := st.SaveProjectionState(types.ProjectionState{ID: "default", Revision: 2}); err != nil {
 		t.Fatal(err)
+	}
+	published, err := st.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+		StateID: "default", Revision: 2, EvaluationsJSON: `{}`, Outputs: rows,
+	})
+	if err != nil || !published {
+		t.Fatalf("publish outputs: published=%v err=%v", published, err)
 	}
 	tables := types.EmptyEvaluationTables()
 	tables.NetWorthThreshold = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "t"}}
-	assembled, served, err := h.assembleEvaluations("s", "deterministic", &tables, 2)
+	assembled, served, err := h.assembleEvaluations("default", "deterministic", &tables, 2)
 	if err != nil || !served {
 		t.Fatalf("assemble = %v, %v", served, err)
 	}
@@ -115,31 +123,48 @@ func TestAssembleEvaluationsRoundTrip(t *testing.T) {
 }
 
 func TestOutputsSatisfy(t *testing.T) {
-	h := &handler{store: apitest.OpenStore(t), resourceID: t.Name()}
+	st := apitest.OpenStore(t)
+	h := &handler{store: st, resourceID: t.Name()}
+	if _, err := st.SaveProjectionState(types.ProjectionState{ID: "default", Revision: 2}); err != nil {
+		t.Fatal(err)
+	}
 	tables := types.EmptyEvaluationTables()
-	if served, err := h.outputsSatisfy("s", "deterministic", &tables, 3); err != nil || !served {
+	if served, err := h.outputsSatisfy("default", "deterministic", &tables, 3); err != nil || !served {
 		t.Fatal("empty tables need no outputs")
 	}
 	tables.NetWorthThreshold = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "t"}}
-	if served, err := h.outputsSatisfy("s", "deterministic", &tables, 3); err != nil || served {
+	if served, err := h.outputsSatisfy("default", "deterministic", &tables, 3); err != nil || served {
 		t.Fatal("configured tables with no outputs must not satisfy")
 	}
 	save := func(revision int64) error {
-		return h.store.SaveEvaluationOutputs("s", "deterministic", []types.EvaluationOutput{{
-			StateID: "s", Kind: "deterministic", InstanceID: "t", BuiltRevision: revision,
-			DeterministicJSON: `{"reached":true,"firstReachedDate":null}`,
-		}}, revision)
+		published, err := st.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+			StateID: "default", Revision: revision, EvaluationsJSON: `{}`,
+			Outputs: []types.EvaluationOutput{{
+				StateID: "default", Kind: "deterministic", InstanceID: "t", BuiltRevision: revision,
+				DeterministicJSON: `{"reached":true,"firstReachedDate":null}`,
+			}},
+		})
+		if err != nil {
+			return err
+		}
+		if !published {
+			return errors.New("deterministic publish rejected")
+		}
+		return nil
 	}
 	if err := save(2); err != nil {
 		t.Fatal(err)
 	}
-	if served, err := h.outputsSatisfy("s", "deterministic", &tables, 3); err != nil || served {
+	if served, err := h.outputsSatisfy("default", "deterministic", &tables, 3); err != nil || served {
 		t.Fatal("stale revision must not satisfy")
+	}
+	if _, err := st.MarkProjectionDirty(); err != nil {
+		t.Fatal(err)
 	}
 	if err := save(3); err != nil {
 		t.Fatal(err)
 	}
-	if served, err := h.outputsSatisfy("s", "deterministic", &tables, 3); err != nil || !served {
+	if served, err := h.outputsSatisfy("default", "deterministic", &tables, 3); err != nil || !served {
 		t.Fatal("current outputs must satisfy")
 	}
 }

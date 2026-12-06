@@ -247,7 +247,7 @@ var cycleFulfillmentDefinition = &Evaluator{
 		acc.add(result.WithinBudget, roundCurrency(result.Spent))
 		return nil
 	},
-	Finalize: func(accumulator Accumulator, ctx *EvaluationFinalizeContext) (types.JsonValue, error) {
+	Finalize: func(accumulator Accumulator) (types.JsonValue, error) {
 		acc := accumulator.(*binaryOutcomeAccumulator)
 		percentiles := ComputePercentiles(acc.amounts)
 		return map[string]any{

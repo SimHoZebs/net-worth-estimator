@@ -88,7 +88,10 @@ func Run(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Helper()
 	st := newStore(t)
-	const stateID = "contract-evaluations"
+	const stateID = "default"
+	if _, err := st.SaveProjectionState(types.ProjectionState{ID: stateID, Revision: 4}); err != nil {
+		t.Fatalf("seed projection state: %v", err)
+	}
 	first := types.EvaluationOutput{
 		StateID: stateID, Kind: "deterministic", InstanceID: "second", Position: 1,
 		Name: "Second", Status: "satisfied", DiagnosticsJSON: `[]`, BuiltRevision: 4,
@@ -100,8 +103,11 @@ func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.Fixture
 		Name: "First", Status: "not-satisfied", DiagnosticsJSON: `[{"code":"x","severity":"info","message":"m"}]`,
 		BuiltRevision: 4, DeterministicJSON: `{"reached":false,"firstReachedDate":null}`,
 	}
-	if err := st.SaveEvaluationOutputs(stateID, "deterministic", []types.EvaluationOutput{first, second}, 4); err != nil {
-		t.Fatalf("save evaluation outputs: %v", err)
+	published, err := st.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+		StateID: stateID, Revision: 4, EvaluationsJSON: `{}`, Outputs: []types.EvaluationOutput{first, second},
+	})
+	if err != nil || !published {
+		t.Fatalf("save deterministic outputs: published=%v err=%v", published, err)
 	}
 	rows, err := st.ListEvaluationOutputs(stateID, "deterministic")
 	if err != nil {
@@ -120,15 +126,59 @@ func testEvaluationOutputs(t *testing.T, newStore func(*testing.T) store.Fixture
 	if served, err := st.ListEvaluationOutputs(stateID, "stochastic"); err != nil || len(served) != 0 {
 		t.Fatalf("kind isolation failed: %+v, %v", served, err)
 	}
-	// A later save replaces the whole kind, leaving no stale instances.
+	// Stochastic outputs publish through their own save and stay kind-isolated.
+	stochastic := types.EvaluationOutput{
+		StateID: stateID, Kind: "stochastic", InstanceID: "first", Position: 0,
+		Name: "First", Status: "satisfied", DiagnosticsJSON: `[]`, BuiltRevision: 4,
+		DeterministicJSON: `{"reached":false,"firstReachedDate":null}`,
+		ProbabilisticJSON: `{"probability":0.5}`,
+	}
+	seed := int64(42)
+	published, err = st.SaveStochasticProjection(store.StochasticProjectionWrite{
+		StateID: stateID, Revision: 4, TrialCount: 10, Seed: &seed, EvaluationsJSON: `{}`,
+		Outputs: []types.EvaluationOutput{stochastic},
+	})
+	if err != nil || !published {
+		t.Fatalf("save stochastic outputs: published=%v err=%v", published, err)
+	}
+	served, err := st.ListEvaluationOutputs(stateID, "stochastic")
+	if err != nil || len(served) != 1 || served[0].BuiltRevision != 4 || served[0].ProbabilisticJSON != stochastic.ProbabilisticJSON {
+		t.Fatalf("stochastic outputs = %+v, %v", served, err)
+	}
+	if det, err := st.ListEvaluationOutputs(stateID, "deterministic"); err != nil || len(det) != 2 {
+		t.Fatalf("stochastic save disturbed deterministic outputs: %+v, %v", det, err)
+	}
+	// A later build at the next revision replaces the whole kind, leaving
+	// no stale instances.
+	if _, err := st.MarkProjectionDirty(); err != nil {
+		t.Fatalf("advance revision: %v", err)
+	}
 	replacement := second
 	replacement.InstanceID = "replacement"
-	if err := st.SaveEvaluationOutputs(stateID, "deterministic", []types.EvaluationOutput{replacement}, 5); err != nil {
-		t.Fatalf("replace evaluation outputs: %v", err)
+	replacement.BuiltRevision = 5
+	published, err = st.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+		StateID: stateID, Revision: 5, EvaluationsJSON: `{}`, Outputs: []types.EvaluationOutput{replacement},
+	})
+	if err != nil || !published {
+		t.Fatalf("replace deterministic outputs: published=%v err=%v", published, err)
 	}
 	rows, err = st.ListEvaluationOutputs(stateID, "deterministic")
 	if err != nil || len(rows) != 1 || rows[0].InstanceID != "replacement" || rows[0].BuiltRevision != 5 {
 		t.Fatalf("stale evaluation outputs survived: %+v, %v", rows, err)
+	}
+	stochasticReplacement := stochastic
+	stochasticReplacement.InstanceID = "replacement"
+	stochasticReplacement.BuiltRevision = 5
+	published, err = st.SaveStochasticProjection(store.StochasticProjectionWrite{
+		StateID: stateID, Revision: 5, TrialCount: 10, Seed: &seed, EvaluationsJSON: `{}`,
+		Outputs: []types.EvaluationOutput{stochasticReplacement},
+	})
+	if err != nil || !published {
+		t.Fatalf("replace stochastic outputs: published=%v err=%v", published, err)
+	}
+	served, err = st.ListEvaluationOutputs(stateID, "stochastic")
+	if err != nil || len(served) != 1 || served[0].InstanceID != "replacement" || served[0].BuiltRevision != 5 {
+		t.Fatalf("stale stochastic outputs survived: %+v, %v", served, err)
 	}
 }
 

@@ -190,17 +190,11 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 	}
 	session.sampleCountsByTransactionID = sampleCounts
 	session.runtimes = NewEvaluationRuntimeSet(&settings.Evaluations, evaluationRegistryInstance)
-	session.runtimes.PrepareStochasticWork(&EvaluationContext{
-		Path:        path,
-		Model:       &path.EffectiveModel,
-		DetailLevel: "summary",
-	})
 	if onProgress != nil {
 		onProgress(session.progress(), nil)
 	}
 	session.runtimes.EvaluateDeterministic(&EvaluationContext{
 		Path:        path,
-		Model:       &path.EffectiveModel,
 		DetailLevel: "summary",
 	})
 	session.runtimes.StartStochastic()
@@ -256,11 +250,7 @@ func (s *stochasticSession) flushBatchLocked() *types.StochasticProjectionResult
 		}
 	}
 	s.pendingValuesByDate = map[string][]float64{}
-	s.runtimes.Finalize(&EvaluationFinalizeContext{
-		Model:             &s.deterministicPath.EffectiveModel,
-		DeterministicPath: s.deterministicPath,
-		RunCount:          s.completedRuns,
-	})
+	s.runtimes.Finalize()
 	return s.buildResult()
 }
 

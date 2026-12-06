@@ -57,26 +57,13 @@ func ProjectWithPath(model *types.FinancialModel, settings *types.ProjectionRunt
 
 // EvaluateProjectionPathOptional runs evaluations with an optional path.
 // When path is nil, evaluators that need a projection emit a
-// projection-unavailable diagnostic and stay indeterminate, while
-// projection-free evaluators run with the supplied model alone.
-func EvaluateProjectionPathOptional(path *types.ProjectionPath, model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, monteCarloSample *types.MonteCarloSample) types.EvaluationResultTables {
-	effectiveModel := model
-	if path != nil {
-		// Prefer path-carried model; fall back to explicit model when nil.
-		if effectiveModel == nil {
-			effectiveModel = &path.EffectiveModel
-		}
-	}
-	if effectiveModel == nil {
-		empty := types.FinancialModel{Evaluations: types.EmptyEvaluationTables()}
-		effectiveModel = &empty
-	}
+// projection-unavailable diagnostic and stay indeterminate.
+func EvaluateProjectionPathOptional(path *types.ProjectionPath, settings *types.ProjectionRuntimeSettings, monteCarloSample *types.MonteCarloSample) types.EvaluationResultTables {
 	set := NewEvaluationRuntimeSet(&settings.Evaluations, evaluationRegistryInstance)
 	timeline := types.TimelineFromPath(path)
 	set.EvaluateDeterministic(&EvaluationContext{
 		Path:             path,
 		Timeline:         timeline,
-		Model:            effectiveModel,
 		MonteCarloSample: monteCarloSample,
 		DetailLevel:      "detailed",
 	})
@@ -89,7 +76,7 @@ func EvaluateProjectionPathOptional(path *types.ProjectionPath, model *types.Fin
 // identical evaluation tables.
 func EvaluateProjectionPath(path *types.ProjectionPath, settings *types.ProjectionRuntimeSettings, monteCarloSample *types.MonteCarloSample) types.EvaluationResultTables {
 	if path == nil {
-		return EvaluateProjectionPathOptional(nil, nil, settings, monteCarloSample)
+		return EvaluateProjectionPathOptional(nil, settings, monteCarloSample)
 	}
-	return EvaluateProjectionPathOptional(path, &path.EffectiveModel, settings, monteCarloSample)
+	return EvaluateProjectionPathOptional(path, settings, monteCarloSample)
 }

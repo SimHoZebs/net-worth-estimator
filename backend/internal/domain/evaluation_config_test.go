@@ -145,7 +145,7 @@ func TestEvaluatorValidationSharesParser(t *testing.T) {
 	}
 	bad := map[string]any{"accountId": "", "target": 1.0}
 	const want = "Account balance evaluation must name an account."
-	if err := definition.Base().ValidateConfig(bad); err == nil || err.Error() != want {
+	if err := definition.ValidateConfig(bad); err == nil || err.Error() != want {
 		t.Fatalf("validate = %v, want %q", err, want)
 	}
 	if _, err := definition.ParseConfig(bad); err == nil || err.Error() != want {

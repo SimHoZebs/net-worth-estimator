@@ -172,7 +172,6 @@ Neither the server nor `setupdb` invokes conversion. See the
 The `plannedPurchases` projection evaluation is retired. There is no
 `plannedPurchases` entry in the evaluation registry, no `plannedPurchases`
 evaluation table, no `PurchaseSchedule` result, and no code path in the
-projection engine references planned purchases. `domain.HasFundingGapFrom`
-remains for established-payment funding-gap assessment. Planned purchases do
+projection engine references planned purchases. Planned purchases do
 not alter baseline balances, transactions, totals, scenario bands, or
 financial-independence results.

@@ -215,7 +215,6 @@ func consumeOrdered(
 	session.valuesMutex.Lock()
 	session.runtimes.Consume(&EvaluationContext{
 		Path:             path,
-		Model:            &path.EffectiveModel,
 		MonteCarloSample: sample,
 		DetailLevel:      "summary",
 	})
