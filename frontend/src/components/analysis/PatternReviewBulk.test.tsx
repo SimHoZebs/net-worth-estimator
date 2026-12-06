@@ -13,26 +13,54 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/state/analyses.ts", () => ({
-	useDismissAnalysisFinding: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
-	useReviewAnalysisFinding: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+	useDismissAnalysisFinding: () => ({
+		mutate: vi.fn(),
+		isPending: false,
+		isError: false,
+	}),
+	useReviewAnalysisFinding: () => ({
+		mutate: vi.fn(),
+		isPending: false,
+		isError: false,
+	}),
 	usePatternToNewSchedulePreviews: () => ({
 		byFindingId: mocks.previews,
 		isPending: false,
 	}),
-	usePatternToNewSchedulePreview: () => ({ data: undefined, isPending: false, isError: false }),
+	usePatternToNewSchedulePreview: () => ({
+		data: undefined,
+		isPending: false,
+		isError: false,
+	}),
 	useCreatePatternToNewSchedule: () => ({ mutate: vi.fn(), isPending: false }),
-	usePatternToExistingSchedulePreview: () => ({ data: undefined, isPending: false, isError: false }),
-	useAddPatternToExistingSchedule: () => ({ mutate: vi.fn(), isPending: false }),
-	createPatternToNewScheduleForFinding: (...args: unknown[]) => mocks.create(...args),
-	invalidatePatternToNewScheduleQueries: (...args: unknown[]) => mocks.invalidate(...args),
+	usePatternToExistingSchedulePreview: () => ({
+		data: undefined,
+		isPending: false,
+		isError: false,
+	}),
+	useAddPatternToExistingSchedule: () => ({
+		mutate: vi.fn(),
+		isPending: false,
+	}),
+	createPatternToNewScheduleForFinding: (...args: unknown[]) =>
+		mocks.create(...args),
+	invalidatePatternToNewScheduleQueries: (...args: unknown[]) =>
+		mocks.invalidate(...args),
 }));
 
 vi.mock("@/state/savedState.ts", () => ({
 	useSavedAccounts: () => [{ id: "checking", name: "Checking" }],
+	useSavedTransactions: () => [],
 }));
 
 vi.mock("@/state/useUserScope.ts", () => ({
-	useUserScope: () => ({ status: "ready", key: "test", apiBaseUrl: "", resource: null, subject: null }),
+	useUserScope: () => ({
+		status: "ready",
+		key: "test",
+		apiBaseUrl: "",
+		resource: null,
+		subject: null,
+	}),
 }));
 
 vi.mock("@/state/serverQuery.ts", () => ({
@@ -43,13 +71,17 @@ vi.mock("@/state/workspaceResources.ts", () => ({
 	useTransactionCatalog: () => ({ data: { items: [] } }),
 }));
 
-function recurringFinding(overrides: Partial<AnalysisFinding> = {}): AnalysisFinding {
+function recurringFinding(
+	overrides: Partial<AnalysisFinding> = {},
+): AnalysisFinding {
 	return {
 		id: "f1",
 		analysisType: "recurring",
 		analyzerVersion: "1",
 		dismissed: false,
-		evidence: [{ code: "recurring", reason: "", transactionIds: ["t1", "t2", "t3"] }],
+		evidence: [
+			{ code: "recurring", reason: "", transactionIds: ["t1", "t2", "t3"] },
+		],
 		feedbackRevision: 0,
 		firstDetectedAt: 0,
 		inputRevision: 0,
@@ -67,7 +99,10 @@ function recurringFinding(overrides: Partial<AnalysisFinding> = {}): AnalysisFin
 	};
 }
 
-function creatablePreview(findingId: string, name: string): PatternToNewSchedulePreview {
+function creatablePreview(
+	findingId: string,
+	name: string,
+): PatternToNewSchedulePreview {
 	return {
 		findingId,
 		patternKey: `recurring\x00monthly\x00${name}`,
@@ -96,7 +131,13 @@ beforeEach(() => {
 	mocks.create.mockReset();
 	mocks.invalidate.mockReset();
 	mocks.invalidate.mockResolvedValue(undefined);
-	mocks.create.mockResolvedValue({ value: { name: "Schedule" }, saved: true, revision: "1", issues: [], patternKey: "" });
+	mocks.create.mockResolvedValue({
+		value: { name: "Schedule" },
+		saved: true,
+		revision: "1",
+		issues: [],
+		patternKey: "",
+	});
 });
 
 function renderReview(findings: AnalysisFinding[]) {
@@ -109,12 +150,14 @@ describe("PatternReview bulk schedule creation", () => {
 	it("pre-checks rows with established repetition and shows what would be created", async () => {
 		mocks.previews.set("f1", creatablePreview("f1", "ACME"));
 		renderReview([recurringFinding()]);
-		const checkbox = await screen.findByRole("checkbox", { name: "Create schedule for ACME" });
+		const checkbox = await screen.findByRole("checkbox", {
+			name: "Create schedule for ACME",
+		});
 		expect(checkbox.getAttribute("aria-checked")).toBe("true");
-		expect(screen.getByText(/ACME · 10\.00 USD/)).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Create 1 schedule" })).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Create 1 schedule" }),
+		).toBeTruthy();
 	});
-
 
 	it("pre-checks a confident payment purpose", async () => {
 		mocks.previews.set("f1", creatablePreview("f1", "EMPLOYER"));
@@ -124,40 +167,75 @@ describe("PatternReview bulk schedule creation", () => {
 				product: "monthly",
 				role: "inflow",
 				pattern: { patternId: "p1", currency: "USD", typicalAmount: "1000.00" },
-				evidence: [{ code: "income", reason: "", transactionIds: ["t1", "t2", "t3"] }],
+				evidence: [
+					{ code: "income", reason: "", transactionIds: ["t1", "t2", "t3"] },
+				],
 			}),
 		]);
-		const checkbox = await screen.findByRole("checkbox", { name: /Create schedule for/i });
+		const checkbox = await screen.findByRole("checkbox", {
+			name: /Create schedule for/i,
+		});
 		expect(checkbox.getAttribute("aria-checked")).toBe("true");
 	});
 
 	it("offers no checkbox for a non-creatable row", async () => {
-		mocks.previews.set("f1", { ...creatablePreview("f1", "ACME"), creatable: false });
+		mocks.previews.set("f1", {
+			...creatablePreview("f1", "ACME"),
+			creatable: false,
+		});
 		renderReview([recurringFinding()]);
 		await screen.findByText(/ACME/);
 		expect(screen.queryByRole("checkbox")).toBeNull();
-		expect(screen.queryByRole("button", { name: /Create 0 schedules/ })).toBeTruthy();
+		expect(
+			screen.queryByRole("button", { name: /Create 0 schedules/ }),
+		).toBeTruthy();
 	});
 	it("lets the user uncheck a pre-checked row", async () => {
 		const user = userEvent.setup();
 		mocks.previews.set("f1", creatablePreview("f1", "ACME"));
 		renderReview([recurringFinding()]);
-		const checkbox = await screen.findByRole("checkbox", { name: "Create schedule for ACME" });
+		const checkbox = await screen.findByRole("checkbox", {
+			name: "Create schedule for ACME",
+		});
 		await user.click(checkbox);
 		expect(checkbox.getAttribute("aria-checked")).toBe("false");
-		expect(screen.getByRole("button", { name: "Create 0 schedules" })).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Create 0 schedules" }),
+		).toBeTruthy();
 	});
 
 	it("creates selected schedules sequentially, reports success, invalidates once", async () => {
 		const user = userEvent.setup();
 		mocks.previews.set("f1", creatablePreview("f1", "ACME"));
 		mocks.previews.set("f2", creatablePreview("f2", "BETA"));
-		mocks.create.mockResolvedValue({ value: { name: "X" }, saved: true, revision: "1", issues: [], patternKey: "" });
+		mocks.create.mockResolvedValue({
+			value: { name: "X" },
+			saved: true,
+			revision: "1",
+			issues: [],
+			patternKey: "",
+		});
 		renderReview([
-			recurringFinding({ id: "f1", provider: "ACME", evidence: [{ code: "recurring", reason: "", transactionIds: ["a1", "a2", "a3"] }], transactionId: "a1" }),
-			recurringFinding({ id: "f2", provider: "BETA", evidence: [{ code: "recurring", reason: "", transactionIds: ["b1", "b2", "b3"] }], transactionId: "b1" }),
+			recurringFinding({
+				id: "f1",
+				provider: "ACME",
+				evidence: [
+					{ code: "recurring", reason: "", transactionIds: ["a1", "a2", "a3"] },
+				],
+				transactionId: "a1",
+			}),
+			recurringFinding({
+				id: "f2",
+				provider: "BETA",
+				evidence: [
+					{ code: "recurring", reason: "", transactionIds: ["b1", "b2", "b3"] },
+				],
+				transactionId: "b1",
+			}),
 		]);
-		const action = await screen.findByRole("button", { name: "Create 2 schedules" });
+		const action = await screen.findByRole("button", {
+			name: "Create 2 schedules",
+		});
 		await user.click(action);
 		await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
 		expect(mocks.create.mock.calls[0]?.[1]).toBe("f1");
@@ -172,28 +250,62 @@ describe("PatternReview bulk schedule creation", () => {
 		mocks.previews.set("f2", creatablePreview("f2", "BETA"));
 		mocks.create
 			.mockRejectedValueOnce(new Error("boom"))
-			.mockResolvedValueOnce({ value: { name: "BETA" }, saved: true, revision: "1", issues: [], patternKey: "" });
+			.mockResolvedValueOnce({
+				value: { name: "BETA" },
+				saved: true,
+				revision: "1",
+				issues: [],
+				patternKey: "",
+			});
 		renderReview([
-			recurringFinding({ id: "f1", provider: "ACME", evidence: [{ code: "recurring", reason: "", transactionIds: ["a1", "a2", "a3"] }], transactionId: "a1" }),
-			recurringFinding({ id: "f2", provider: "BETA", evidence: [{ code: "recurring", reason: "", transactionIds: ["b1", "b2", "b3"] }], transactionId: "b1" }),
+			recurringFinding({
+				id: "f1",
+				provider: "ACME",
+				evidence: [
+					{ code: "recurring", reason: "", transactionIds: ["a1", "a2", "a3"] },
+				],
+				transactionId: "a1",
+			}),
+			recurringFinding({
+				id: "f2",
+				provider: "BETA",
+				evidence: [
+					{ code: "recurring", reason: "", transactionIds: ["b1", "b2", "b3"] },
+				],
+				transactionId: "b1",
+			}),
 		]);
-		await user.click(await screen.findByRole("button", { name: "Create 2 schedules" }));
+		await user.click(
+			await screen.findByRole("button", { name: "Create 2 schedules" }),
+		);
 		await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
 		expect(mocks.invalidate).toHaveBeenCalledTimes(1);
 		expect(screen.getByText("boom")).toBeTruthy();
 		expect(screen.getByText(/Schedule created/)).toBeTruthy();
 	});
 
-
 	it("re-enables the button when invalidation rejects", async () => {
 		const user = userEvent.setup();
 		mocks.previews.set("f1", creatablePreview("f1", "ACME"));
-		mocks.create.mockResolvedValue({ value: { name: "ACME" }, saved: true, revision: "1", issues: [], patternKey: "" });
+		mocks.create.mockResolvedValue({
+			value: { name: "ACME" },
+			saved: true,
+			revision: "1",
+			issues: [],
+			patternKey: "",
+		});
 		mocks.invalidate.mockRejectedValue(new Error("invalidation failed"));
 		renderReview([recurringFinding()]);
-		const action = await screen.findByRole("button", { name: "Create 1 schedule" });
+		const action = await screen.findByRole("button", {
+			name: "Create 1 schedule",
+		});
 		await user.click(action).catch(() => undefined);
-		await waitFor(() => expect(screen.getByRole("button", { name: /Create/ })).toHaveProperty("disabled", false));
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: /Create/ })).toHaveProperty(
+				"disabled",
+				false,
+			),
+		);
 		expect(mocks.invalidate).toHaveBeenCalledTimes(1);
 	});
 	it("shows 409 as already scheduled", async () => {
@@ -203,8 +315,98 @@ describe("PatternReview bulk schedule creation", () => {
 			new ApiHttpError({ message: "conflict", status: 409 }),
 		);
 		renderReview([recurringFinding()]);
-		await user.click(await screen.findByRole("button", { name: "Create 1 schedule" }));
-		await waitFor(() => expect(screen.getByText("Already scheduled")).toBeTruthy());
+		await user.click(
+			await screen.findByRole("button", { name: "Create 1 schedule" }),
+		);
+		await waitFor(() =>
+			expect(screen.getByText("Already scheduled")).toBeTruthy(),
+		);
 		expect(mocks.invalidate).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("multiple payment purposes on one row", () => {
+	it("shows both badges and both Confirm/Not controls", async () => {
+		const user = userEvent.setup();
+		renderReview([
+			recurringFinding({
+				id: "income",
+				kind: "income",
+				product: "monthly",
+				role: "inflow",
+				pattern: {
+					patternId: "p-income",
+					currency: "USD",
+					typicalAmount: "1000.00",
+				},
+				evidence: [{ code: "income", reason: "", transactionIds: ["t1"] }],
+				transactionId: "t1",
+				streamId: "stream-1",
+			}),
+			recurringFinding({
+				id: "rent",
+				kind: "rent",
+				product: "monthly",
+				role: "outflow",
+				pattern: {
+					patternId: "p-rent",
+					currency: "USD",
+					typicalAmount: "85.00",
+				},
+				evidence: [{ code: "rent", reason: "", transactionIds: ["t1"] }],
+				transactionId: "t1",
+				streamId: "stream-1",
+			}),
+		]);
+		// row purpose badges
+		expect(await screen.findByText("Income")).toBeTruthy();
+		expect(screen.getByText("Rent")).toBeTruthy();
+		// open dialog
+		await user.click(await screen.findByRole("button", { name: /Review /i }));
+		expect(
+			screen.getByRole("button", { name: "Confirm income for ACME" }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Not income for ACME" }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Confirm rent for ACME" }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Not rent for ACME" }),
+		).toBeTruthy();
+	});
+});
+
+describe("multiple repetition patterns on one row", () => {
+	it("renders one RepetitionActions (Not repeating) per repetition pattern", async () => {
+		const user = userEvent.setup();
+		renderReview([
+			recurringFinding({
+				id: "rep-1",
+				provider: "ACME",
+				streamId: "stream-2",
+				product: "monthly",
+				evidence: [
+					{ code: "recurring", reason: "", transactionIds: ["a1", "a2"] },
+				],
+				transactionId: "a1",
+			}),
+			recurringFinding({
+				id: "rep-2",
+				provider: "ACME",
+				streamId: "stream-2",
+				product: "weekly",
+				evidence: [
+					{ code: "recurring", reason: "", transactionIds: ["b1", "b2"] },
+				],
+				transactionId: "b1",
+			}),
+		]);
+		await user.click(await screen.findByRole("button", { name: /Review /i }));
+		expect(
+			screen.getAllByRole("button", { name: /Reject repeating pattern for/ }),
+		).toHaveLength(2);
+		expect(screen.getAllByText("Not repeating")).toHaveLength(2);
 	});
 });

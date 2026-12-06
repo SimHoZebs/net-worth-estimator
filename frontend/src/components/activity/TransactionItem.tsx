@@ -27,6 +27,9 @@ type TransactionItemRowBaseProps = {
 	divider?: { tone: "warning" | "danger"; label?: string };
 	shortfall?: boolean;
 	slots?: TransactionItemSlots;
+	/** Leading content in the name cell before the icon, outside the stretched
+	 * open button so interactive controls stay valid and raised above it. */
+	leading?: ReactNode;
 };
 
 export type TransactionItemRowProps = TransactionItemRowBaseProps &
@@ -72,6 +75,7 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 		divider,
 		shortfall,
 		slots,
+		leading,
 	} = props;
 	const nameContent = (
 		<>
@@ -101,6 +105,45 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 			</span>
 		</>
 	);
+	function nameCell(
+		nameContent: ReactNode,
+		props: TransactionItemRowProps,
+		title: string,
+		inFlexRow: boolean,
+	): ReactNode {
+		if (props.readOnly) {
+			return (
+				<div
+					className={cn(
+						"flex w-full items-center gap-3 px-2 py-1 text-left max-sm:gap-2 max-sm:px-0",
+						inFlexRow && "min-w-0 flex-1",
+					)}
+				>
+					{nameContent}
+				</div>
+			);
+		}
+		return (
+			<Button
+				type="button"
+				variant="ghost"
+				data-row-open
+				className={cn(
+					"h-auto w-full justify-start rounded-[inherit] p-0 text-left font-normal has-disabled:opacity-60 active:translate-none! after:absolute after:inset-0 after:z-1",
+					inFlexRow && "min-w-0 flex-1",
+				)}
+				aria-label={props.actionLabel}
+				title={title}
+				onClick={props.onSelect}
+				disabled={props.selectDisabled}
+			>
+				<span className="flex w-full min-w-0 items-center gap-3 px-2 py-1 text-left max-sm:gap-2 max-sm:px-0">
+					{nameContent}
+				</span>
+			</Button>
+		);
+	}
+
 	// One accessible open action shared by the whole row. The button lives
 	// in the row header and stretches its hit area over the row with
 	// ::after, anchored to the relatively positioned row. It stays
@@ -126,25 +169,15 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 				scope="row"
 				className={transactionCellStyles({ column: "name" })}
 			>
-				{props.readOnly ? (
-					<div className="flex w-full items-center gap-3 px-2 py-1 text-left max-sm:gap-2 max-sm:px-0">
-						{nameContent}
+				{leading != null ? (
+					<div className="flex w-full min-w-0 items-center gap-2 max-sm:gap-1.5">
+						<span className="relative z-10 flex shrink-0 items-center">
+							{leading}
+						</span>
+						{nameCell(nameContent, props, title, true)}
 					</div>
 				) : (
-					<Button
-						type="button"
-						variant="ghost"
-						data-row-open
-						className="h-auto w-full justify-start rounded-[inherit] p-0 text-left font-normal has-disabled:opacity-60 active:translate-none! after:absolute after:inset-0 after:z-1"
-						aria-label={props.actionLabel}
-						title={title}
-						onClick={props.onSelect}
-						disabled={props.selectDisabled}
-					>
-						<span className="flex w-full min-w-0 items-center gap-3 px-2 py-1 text-left max-sm:gap-2 max-sm:px-0">
-							{nameContent}
-						</span>
-					</Button>
+					nameCell(nameContent, props, title, false)
 				)}
 			</TableHead>
 			<TableCell className={transactionCellStyles({ column: "amount" })}>

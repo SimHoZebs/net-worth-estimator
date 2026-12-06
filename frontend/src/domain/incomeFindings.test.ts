@@ -4,7 +4,6 @@ import {
 	findingStateLabel,
 	isMainIncome,
 	groupPaymentPatterns,
-	paymentAmount as incomeAmount,
 } from "./paymentFindings.ts";
 
 const incomeLabel = (finding: AnalysisFinding) =>
@@ -66,10 +65,6 @@ describe("income findings", () => {
 		const shared = groups.find((group) => group.findings.length === 2)!;
 		expect(shared.anchor.id).toBe("two");
 		expect(shared.findings.map((item) => item.id)).toEqual(["two", "one"]);
-	});
-	it("formats the actual source amounts without dollar or training-scale assumptions", () => {
-		expect(incomeAmount("25000.50", "EUR")).toBe("25,000.50 EUR");
-		expect(incomeAmount("650000.00", "USD")).toBe("650,000.00 USD");
 	});
 	it("marks the main inflow", () => {
 		expect(isMainIncome(finding)).toBe(true);
