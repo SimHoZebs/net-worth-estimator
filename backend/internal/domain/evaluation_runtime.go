@@ -38,7 +38,7 @@ type EvaluationInputs struct {
 	DetailLevel      string // "detailed" | "summary"
 }
 
-// timeline returns the source-agnostic timeline for this pass: the
+// timeline returns the timeline for this pass: the
 // caller-supplied Timeline when set, otherwise the timeline derived from
 // Path. It is nil when neither is available.
 func (in *EvaluationInputs) timeline() *types.EvaluationTimeline {

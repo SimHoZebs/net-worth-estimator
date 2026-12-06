@@ -138,20 +138,11 @@ type ProjectionPath struct {
 	HistoryCutInstant int64 `json:"-"`
 }
 
-// TimelineSource records which data backs an EvaluationTimeline. Deterministic
-// readers do not need to know the source; only stochastic paths diverge.
-type TimelineSource string
-
-const (
-	TimelineProjected  TimelineSource = "projected"
-	TimelineHistorical TimelineSource = "historical"
-)
-
-// EvaluationTimeline is a source-agnostic view over rows for deterministic
-// readers. ProjectionPath can be viewed as a Timeline with Source=projected;
-// a historical timeline can be built from checkpoints without a projection.
+// EvaluationTimeline is the data deterministic evaluation readers consume:
+// dated rows, transaction events, the effective model and the starting
+// transaction state for one date range. Readers depend only on this data,
+// not on how the timeline was built.
 type EvaluationTimeline struct {
-	Source                          TimelineSource     `json:"source"`
 	Rows                            []ProjectionRow    `json:"rows"`
 	TransactionEvents               []TransactionEvent `json:"transactionEvents"`
 	EffectiveModel                  FinancialModel     `json:"effectiveModel"`
@@ -164,13 +155,12 @@ type EvaluationTimeline struct {
 	EndDate   IsoDate `json:"endDate"`
 }
 
-// TimelineFromPath views a projected path as a source-agnostic timeline.
+// TimelineFromPath views a ProjectionPath as an EvaluationTimeline.
 func TimelineFromPath(p *ProjectionPath) *EvaluationTimeline {
 	if p == nil {
 		return nil
 	}
 	return &EvaluationTimeline{
-		Source:                          TimelineProjected,
 		Rows:                            p.Rows,
 		TransactionEvents:               p.TransactionEvents,
 		EffectiveModel:                  p.EffectiveModel,

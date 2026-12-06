@@ -85,13 +85,15 @@ cancellation.
 
 Evaluation Reader runs synchronously through the shared evaluation
 runtime; no separate worker or simulator registry is needed for shipped
-checks. Reader and simulator share one timeline type, and projection-derived
-versus historical timelines are carried as data. Every shipped evaluation
-needs a timeline; without one it emits `projection-unavailable` and stays
-indeterminate. Reached-date checks share an accumulator, and
-binary-outcome checks share a success-ratio accumulator. The stored
-payload and freshly computed payload use the same renderer so reads do not
-re-encode domain results.
+checks. Readers take an evaluation timeline, a view of rows, transaction
+events and the effective model, and depend only on that data, not on how
+the timeline was built. A definition that declares `NeedsPath`
+(financial independence) reads the projection path and Monte Carlo
+sample directly. Every shipped evaluation needs a timeline; without
+one it emits `projection-unavailable` and stays indeterminate.
+Reached-date checks share an accumulator, and binary-outcome checks share
+a success-ratio accumulator. The stored payload and freshly computed
+payload use the same renderer so reads do not re-encode domain results.
 
 ## Read API
 
