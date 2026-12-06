@@ -3,6 +3,7 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -197,4 +198,94 @@ func TestImportModelRejectsInvalidDocumentWithoutWriting(t *testing.T) {
 	if stored.Transactions[0].Destinations[0] != "savings" {
 		t.Fatalf("stored destinations = %+v, want the original row", stored.Transactions[0].Destinations)
 	}
+}
+
+func evaluationInstanceIDs[T any](rows []types.EvaluationInstance[T]) []string {
+	ids := make([]string, len(rows))
+	for index, row := range rows {
+		ids[index] = row.InstanceID
+	}
+	return ids
+}
+
+// TestImportModelRestoresEvaluationOrder pins that an incremental import
+// restores each evaluation kind's document order: a document that reorders
+// instances within a kind stores that order, and re-importing the same
+// document (a no-op reorder) leaves positions unchanged.
+func TestImportModelRestoresEvaluationOrder(t *testing.T) {
+	database := openAPIStore(t)
+	seed := importTestModel()
+	fiConfig := map[string]any{
+		"minimumNetWorth": 0.0, "annualExpenseTarget": 0.0, "annualExpenseGrowthRate": 0.0,
+		"withdrawalRate": 0.0, "evaluationYears": 1.0, "requiredConfidence": 0.5,
+		"sources": []any{}, "continuingTransactionIds": []any{}, "principalPolicy": "allow-drawdown",
+	}
+	seed.Evaluations.FinancialIndependence = []types.FIEvaluation{
+		{InstanceID: "fi-first", Name: "FI first", Enabled: true, Config: fiConfig},
+		{InstanceID: "fi-second", Name: "FI second", Enabled: true, Config: fiConfig},
+	}
+	seed.Evaluations.NetWorthThreshold = []types.ThresholdEvaluation{
+		{InstanceID: "threshold-first", Name: "Threshold first", Enabled: true, Config: map[string]any{"target": 100.0}},
+		{InstanceID: "threshold-second", Name: "Threshold second", Enabled: true, Config: map[string]any{"target": 200.0}},
+	}
+	seed.Evaluations.AccountBalance = []types.BalanceEvaluation{
+		{InstanceID: "balance-first", Name: "Balance first", Enabled: true, Config: map[string]any{"accountId": "checking", "target": 10.0}},
+		{InstanceID: "balance-second", Name: "Balance second", Enabled: true, Config: map[string]any{"accountId": "checking", "target": 20.0}},
+	}
+	seed.Evaluations.TransactionFulfillment = []types.FulfillmentEvaluation{
+		{InstanceID: "fulfillment-first", Name: "Fulfillment first", Enabled: true, Config: map[string]any{"transactionIds": []any{seed.Transactions[0].ID}}},
+		{InstanceID: "fulfillment-second", Name: "Fulfillment second", Enabled: true, Config: map[string]any{"transactionIds": []any{seed.Transactions[0].ID}}},
+	}
+	seed.Evaluations.CycleFulfillment = []types.CycleEvaluation{
+		{InstanceID: "cycle-first", Name: "Cycle first", Enabled: true, Config: map[string]any{"accountIds": []any{"checking"}, "statementDay": 15.0, "budget": 100.0}},
+		{InstanceID: "cycle-second", Name: "Cycle second", Enabled: true, Config: map[string]any{"accountIds": []any{"checking"}, "statementDay": 15.0, "budget": 200.0}},
+	}
+	if _, err := database.ImportModel(&seed); err != nil {
+		t.Fatalf("seed import: %v", err)
+	}
+	handler := New(database, Config{})
+
+	document := importTestModel()
+	document.Evaluations.FinancialIndependence = []types.FIEvaluation{seed.Evaluations.FinancialIndependence[1], seed.Evaluations.FinancialIndependence[0]}
+	document.Evaluations.NetWorthThreshold = []types.ThresholdEvaluation{seed.Evaluations.NetWorthThreshold[1], seed.Evaluations.NetWorthThreshold[0]}
+	document.Evaluations.AccountBalance = []types.BalanceEvaluation{seed.Evaluations.AccountBalance[1], seed.Evaluations.AccountBalance[0]}
+	document.Evaluations.TransactionFulfillment = []types.FulfillmentEvaluation{seed.Evaluations.TransactionFulfillment[1], seed.Evaluations.TransactionFulfillment[0]}
+	document.Evaluations.CycleFulfillment = []types.CycleEvaluation{seed.Evaluations.CycleFulfillment[1], seed.Evaluations.CycleFulfillment[0]}
+
+	assertDocumentOrder := func(stage string) {
+		t.Helper()
+		stored, err := database.LoadModel()
+		if err != nil {
+			t.Fatalf("%s load: %v", stage, err)
+		}
+		checks := []struct {
+			kind string
+			got  []string
+			want []string
+		}{
+			{"financialIndependence", evaluationInstanceIDs(stored.Evaluations.FinancialIndependence), []string{"fi-second", "fi-first"}},
+			{"netWorthThreshold", evaluationInstanceIDs(stored.Evaluations.NetWorthThreshold), []string{"threshold-second", "threshold-first"}},
+			{"accountBalance", evaluationInstanceIDs(stored.Evaluations.AccountBalance), []string{"balance-second", "balance-first"}},
+			{"transactionFulfillment", evaluationInstanceIDs(stored.Evaluations.TransactionFulfillment), []string{"fulfillment-second", "fulfillment-first"}},
+			{"cycleFulfillment", evaluationInstanceIDs(stored.Evaluations.CycleFulfillment), []string{"cycle-second", "cycle-first"}},
+		}
+		for _, check := range checks {
+			if !slices.Equal(check.got, check.want) {
+				t.Errorf("%s %s order = %v, want the document order %v", stage, check.kind, check.got, check.want)
+			}
+		}
+	}
+
+	result := importRequest(t, handler, map[string]any{"model": document})
+	if !result.Saved {
+		t.Fatalf("import issues = %+v", result.Issues)
+	}
+	assertDocumentOrder("reordered import")
+
+	// A no-op reorder leaves positions unchanged.
+	result = importRequest(t, handler, map[string]any{"model": document})
+	if !result.Saved {
+		t.Fatalf("no-op import issues = %+v", result.Issues)
+	}
+	assertDocumentOrder("no-op import")
 }

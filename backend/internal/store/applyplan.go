@@ -55,6 +55,7 @@ type ModelImportTarget interface {
 	MoveTransaction(id, beforeID string) error
 	MoveSchedule(id, beforeID string) error
 	MovePlannedPurchase(id, beforeID string) error
+	MoveEvaluation(evalType, instanceID, beforeID string) error
 }
 
 // MergeStoredLifecycle keeps server-owned fields for rows that already exist:
@@ -227,6 +228,20 @@ func ApplyImportPlan(target ModelImportTarget, current *types.FinancialModel, ne
 	}
 	if err := RestoreDocumentOrder(purchaseIDs, func(id, beforeID string) error { return target.MovePlannedPurchase(id, beforeID) }); err != nil {
 		return err
+	}
+	// Evaluations restore within each kind's table, mirroring how the rows
+	// are stored and upserted above.
+	for _, table := range importEvaluationTables(next) {
+		evaluationIDs := make([]string, len(table.rows))
+		for index, instance := range table.rows {
+			evaluationIDs[index] = instance.InstanceID
+		}
+		kind := table.kind
+		if err := RestoreDocumentOrder(evaluationIDs, func(id, beforeID string) error {
+			return target.MoveEvaluation(kind, id, beforeID)
+		}); err != nil {
+			return err
+		}
 	}
 	return nil
 }

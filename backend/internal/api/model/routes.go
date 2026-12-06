@@ -37,6 +37,7 @@ type modelStore interface {
 	CreateEvaluation(store.EvaluationUpdate) (store.EvaluationUpdate, error)
 	UpdateEvaluation(store.EvaluationUpdate) (store.EvaluationUpdate, error)
 	DeleteEvaluation(string) error
+	MoveEvaluation(evalType, instanceID, beforeID string) error
 	SavePaymentTerms(types.PaymentTerms) (types.PaymentTerms, error)
 	DeletePaymentTerms(string) error
 	ListStatementAllocations(string) ([]types.StatementAllocation, error)
