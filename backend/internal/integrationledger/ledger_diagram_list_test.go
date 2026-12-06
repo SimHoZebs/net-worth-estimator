@@ -23,7 +23,6 @@ func ledgerFlows(t *testing.T, world *ledgerWorld, start, end string) *types.Flo
 	raw, err := json.Marshal(map[string]any{
 		"settings": map[string]any{
 			"fallbackProjectionStartDate": world.expected.ProjectionStart, "horizonYears": 1,
-			"evaluations": types.EmptyEvaluationTables(),
 		},
 		"range": map[string]string{"startDate": start, "endDate": end},
 	})

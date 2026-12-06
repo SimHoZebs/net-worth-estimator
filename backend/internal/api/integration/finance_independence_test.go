@@ -178,7 +178,6 @@ func TestFinanceIndependentOfInvalidForecastEvaluation(t *testing.T) {
 		"settings": map[string]any{
 			"fallbackProjectionStartDate": "2026-03-10",
 			"horizonYears":                1,
-			"evaluations":                 types.EmptyEvaluationTables(),
 		},
 		"range": map[string]any{"startDate": "2000-01-01", "endDate": "2100-01-01"},
 	})

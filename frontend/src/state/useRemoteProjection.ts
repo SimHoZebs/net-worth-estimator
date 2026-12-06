@@ -79,9 +79,11 @@ export interface UseRemoteProjectionOptions {
 	// Requested timeline slice. Undefined keeps the full span the hook has
 	// always fetched: everything through the horizon end.
 	dateRange?: ProjectionDateRange;
-	// Financial-independence instance ids the range request is calculated
-	// for. Undefined keeps the full saved evaluation set in the range
-	// request. The deterministic request always carries every evaluation.
+	// Saved evaluation instance ids the range request is calculated for.
+	// The server resolves them against the saved model, so only ids travel.
+	// Undefined keeps the full saved evaluation set in the range request.
+	// An empty list starts no range at all. The deterministic request
+	// always evaluates every saved evaluation.
 	rangeEvaluationIds?: readonly string[];
 	// When false the hook issues no requests.
 	enabled?: boolean;
@@ -136,6 +138,7 @@ async function fetchDeterministicResult(
 export function projectionRequest(
 	model: ProjectionInput,
 	years: number,
+	evaluationIds?: readonly string[],
 ): Pick<DeterministicProjectionRequest, "settings"> {
 	const horizonYears = Number.isFinite(years)
 		? Math.max(1, Math.trunc(years))
@@ -144,7 +147,9 @@ export function projectionRequest(
 		settings: {
 			fallbackProjectionStartDate: projectionStartOf(model),
 			horizonYears,
-			evaluations: normalizedEvaluations(model.evaluations),
+			...(evaluationIds === undefined
+				? {}
+				: { evaluationIds: [...evaluationIds] }),
 		},
 	};
 }
@@ -669,30 +674,14 @@ export function useRemoteProjection({
 		() => projectionEvaluationKey(evaluationScope ?? undefined),
 		[evaluationScope],
 	);
-	// The range request carries only the financial-independence evaluations
-	// it is calculated for. The deterministic request keeps every evaluation.
-	const rangeSource = useMemo(() => {
-		if (!activeSource || rangeEvaluationIds === undefined) return activeSource;
-		const allowed = new Set(rangeEvaluationIds);
-		const evaluations = { ...activeSource.evaluations };
-		// Clear every non-financial-independence table; derive the keys.
-		for (const table of Object.keys(evaluations) as Array<
-			keyof typeof evaluations
-		>) {
-			if (table === "financialIndependence") continue;
-			evaluations[table] = [] as never;
-		}
-		evaluations.financialIndependence = (
-			evaluations.financialIndependence ?? []
-		).filter((item) => allowed.has(item.instanceId));
-		return { ...activeSource, evaluations };
-	}, [activeSource, rangeEvaluationIds]);
+	// The range request scopes stochastic evaluation to the selected saved
+	// instances by id; the server resolves them against the saved model.
 	const rangeEvalKey = useMemo(
 		() =>
 			rangeEvaluationIds === undefined
 				? evalKey
-				: projectionEvaluationKey(rangeSource?.evaluations),
-		[rangeEvaluationIds, evalKey, rangeSource],
+				: `ids:${JSON.stringify([...rangeEvaluationIds].sort())}`,
+		[rangeEvaluationIds, evalKey],
 	);
 	const years = yearsOverride ?? DEFAULT_PROJECTION_YEARS;
 	const ranges = rangesOverride ?? DEFAULT_PROJECTION_RANGES;
@@ -821,9 +810,9 @@ export function useRemoteProjection({
 		? stochasticQueryKey(baseKey, years, runCount, seed, 0, rangeEvalKey)
 		: ["stochastic-projection-disabled"];
 	const rangeRequest: StochasticProjectionRequest | null =
-		rangeEnabled && activeSource && rangeSource
+		rangeEnabled && activeSource
 			? {
-					...projectionRequest(rangeSource, years),
+					...projectionRequest(activeSource, years, rangeEvaluationIds),
 					config: { runCount, seed },
 				}
 			: null;

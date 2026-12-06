@@ -102,10 +102,40 @@ func (t *EvaluationTables) SetTable(kind string, rows []EvaluationInstance[JsonV
 	t.Rows[kind] = rows
 }
 
+// Selected restricts the tables to the instances named by ids, keeping each
+// kind's table order. A nil ids slice selects every instance; a present but
+// empty slice selects none. Ids with no matching instance are ignored.
+func (t EvaluationTables) Selected(ids []string) EvaluationTables {
+	if ids == nil {
+		return t
+	}
+	allowed := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		allowed[id] = true
+	}
+	out := EmptyEvaluationTables()
+	for _, kind := range EvaluationTypeOrder {
+		for _, instance := range t.Rows[kind] {
+			if allowed[instance.InstanceID] {
+				out.Rows[kind] = append(out.Rows[kind], instance)
+			}
+		}
+	}
+	return out
+}
+
 type ProjectionRuntimeSettings struct {
-	FallbackProjectionStartDate IsoDate          `json:"fallbackProjectionStartDate"`
-	HorizonYears                int              `json:"horizonYears"`
-	Evaluations                 EvaluationTables `json:"evaluations"`
+	FallbackProjectionStartDate IsoDate `json:"fallbackProjectionStartDate"`
+	HorizonYears                int     `json:"horizonYears"`
+	// EvaluationIDs optionally restricts the evaluations to run to the
+	// saved instances with these IDs, resolved against the resolved
+	// model's evaluations. Absent or null evaluates every saved instance;
+	// a present list, including an empty one, evaluates only the matching
+	// instances (an empty list evaluates none). Unknown IDs are ignored.
+	// Callers that scope a request to a subset, such as Outlook's pinned
+	// financial-independence range, send the IDs instead of tables: only
+	// IDs travel, never configs.
+	EvaluationIDs []string `json:"evaluationIds,omitempty"`
 	// AsOfInstant is an optional exact cut (Unix seconds) refining the
 	// projection start date: recorded history is applied through this instant and the
 	// simulation suppresses start-day occurrences already applied. It must

@@ -98,11 +98,11 @@ func TestEvalOnlyChangeRecomputesBasePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	withEval := *settings
-	withEval.Evaluations.SetTable(types.EvaluationTypeNetWorthThreshold, []types.EvaluationInstance[types.JsonValue]{
+	withEvalModel, _ := kindTestModel(t)
+	withEvalModel.Evaluations.SetTable(types.EvaluationTypeNetWorthThreshold, []types.EvaluationInstance[types.JsonValue]{
 		{InstanceID: "t", Name: "T", Enabled: true, Config: map[string]any{"target": 50.0}},
 	})
-	second, err := ProjectFinancialModel(model, &withEval, types.EmptyModelOverrides(), nil)
+	second, err := ProjectFinancialModel(withEvalModel, settings, types.EmptyModelOverrides(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

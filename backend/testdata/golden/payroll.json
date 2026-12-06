@@ -67,7 +67,16 @@
     "evaluations": {
       "financialIndependence": [],
       "netWorthThreshold": [],
-      "transactionFulfillment": []
+      "transactionFulfillment": [
+        {
+          "instanceId": "pf-all",
+          "name": "Transaction fulfillment",
+          "enabled": true,
+          "config": {
+            "transactionIds": null
+          }
+        }
+      ]
     },
     "schedules": [
       {
@@ -216,21 +225,7 @@
   },
   "settings": {
     "fallbackProjectionStartDate": "2026-02-01",
-    "horizonYears": 0,
-    "evaluations": {
-      "financialIndependence": [],
-      "netWorthThreshold": [],
-      "transactionFulfillment": [
-        {
-          "instanceId": "pf-all",
-          "name": "Transaction fulfillment",
-          "enabled": true,
-          "config": {
-            "transactionIds": null
-          }
-        }
-      ]
-    }
+    "horizonYears": 0
   },
   "overrides": {
     "addedAccounts": [],

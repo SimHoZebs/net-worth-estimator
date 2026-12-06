@@ -110,7 +110,6 @@ func TestStochasticSSEErrorEventOnBadSettings(t *testing.T) {
 		"settings": types.ProjectionRuntimeSettings{
 			FallbackProjectionStartDate: "not-a-date",
 			HorizonYears:                1,
-			Evaluations:                 types.EmptyEvaluationTables(),
 		},
 		"config": map[string]any{"runCount": 4, "seed": seed},
 	})

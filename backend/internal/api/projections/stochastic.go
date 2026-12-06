@@ -138,6 +138,33 @@ func (s *handler) sharedRunKey(descriptor any) string {
 	return string(encoded)
 }
 
+// stochasticSharedRunKey keys a seeded run on the resolved model, the
+// normalized settings, and the selected evaluation tables. The raw settings
+// cannot key the run directly: omitempty marshals an absent selection and
+// an empty one identically, so "evaluate everything" and "evaluate nothing"
+// would collide. Keying on the canonical JSON of the tables resolved from
+// the model keeps them apart, while a selection naming every saved
+// instance keys exactly like no selection at all.
+func (s *handler) stochasticSharedRunKey(model *types.FinancialModel, settings types.ProjectionRuntimeSettings, overrides types.ModelOverrides, config types.StochasticConfig) (string, error) {
+	selected := domain.SelectedModelEvaluations(model, &settings)
+	evalJSON, err := canonicalEvalJSON(&selected)
+	if err != nil {
+		return "", err
+	}
+	keySettings := settings
+	keySettings.EvaluationIDs = nil
+	return s.sharedRunKey(map[string]any{
+		"model":       model,
+		"overrides":   overrides,
+		"settings":    keySettings,
+		"evaluations": evalJSON,
+		"config": map[string]any{
+			"runCount": config.RunCount,
+			"seed":     config.Seed,
+		},
+	}), nil
+}
+
 func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasticRequest }) (*huma.StreamResponse, error) {
 	body := input.Body
 	body.Config = domain.NormalizeStochasticConfig(body.Config)
@@ -165,15 +192,10 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 			}), nil
 		}
 	}
-	resultKey := s.sharedRunKey(map[string]any{
-		"model":     model,
-		"overrides": body.Overrides,
-		"settings":  body.Settings,
-		"config": map[string]any{
-			"runCount": body.Config.RunCount,
-			"seed":     body.Config.Seed,
-		},
-	})
+	resultKey, err := s.stochasticSharedRunKey(model, body.Settings, body.Overrides, body.Config)
+	if err != nil {
+		return nil, huma.Error500InternalServerError(err.Error())
+	}
 	return stochasticStream(true, func(ctx context.Context, writeEvent sseEventWriter) {
 		run, owner := getOrStartSharedRun(resultKey)
 		if owner {

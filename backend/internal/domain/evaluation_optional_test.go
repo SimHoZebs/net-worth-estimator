@@ -46,8 +46,8 @@ func TestNilPathIndeterminateForEveryEvaluator(t *testing.T) {
 }
 
 func TestEvaluateProjectionPathOptionalNilPath(t *testing.T) {
-	settings := &types.ProjectionRuntimeSettings{Evaluations: types.EmptyEvaluationTables()}
-	got := EvaluateProjectionPathOptional(nil, settings, nil)
+	tables := types.EmptyEvaluationTables()
+	got := EvaluateProjectionPathOptional(nil, &tables, nil)
 	// Empty model yields populated (non-nil) evaluation tables, not zero value.
 	if got.Rows[types.EvaluationTypeFinancialIndependence] == nil || got.Rows[types.EvaluationTypeNetWorthThreshold] == nil {
 		t.Fatalf("expected populated empty tables, got %+v", got)

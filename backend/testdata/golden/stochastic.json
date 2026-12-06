@@ -68,9 +68,53 @@
     ],
     "checkpoints": [],
     "evaluations": {
-      "financialIndependence": [],
-      "netWorthThreshold": [],
-      "transactionFulfillment": []
+      "financialIndependence": [
+        {
+          "config": {
+            "annualExpenseGrowthRate": 0.02,
+            "annualExpenseTarget": 12000,
+            "annualExpenseTargetBasis": "fi-date-dollars",
+            "continuingTransactionIds": [
+              "growth"
+            ],
+            "evaluationYears": 2,
+            "minimumNetWorth": 0,
+            "principalPolicy": "preserve-real-principal",
+            "requiredConfidence": 0.9,
+            "sources": [
+              {
+                "accountId": "brokerage",
+                "included": true,
+                "type": "asset"
+              }
+            ],
+            "withdrawalRate": 0.04
+          },
+          "enabled": true,
+          "instanceId": "fi-golden",
+          "name": "FI golden"
+        }
+      ],
+      "netWorthThreshold": [
+        {
+          "config": {
+            "target": 500
+          },
+          "enabled": true,
+          "instanceId": "nw-500",
+          "name": "Net worth 500"
+        }
+      ],
+      "transactionFulfillment": [
+        {
+          "config": {
+            "transactionIds": null
+          },
+          "enabled": true,
+          "instanceId": "pf-all",
+          "name": "Transaction fulfillment"
+        }
+      ]
     },
     "schedules": [
       {
@@ -2516,55 +2560,6 @@
   }
 },
   "settings": {
-    "evaluations": {
-      "financialIndependence": [
-        {
-          "config": {
-            "annualExpenseGrowthRate": 0.02,
-            "annualExpenseTarget": 12000,
-            "annualExpenseTargetBasis": "fi-date-dollars",
-            "continuingTransactionIds": [
-              "growth"
-            ],
-            "evaluationYears": 2,
-            "minimumNetWorth": 0,
-            "principalPolicy": "preserve-real-principal",
-            "requiredConfidence": 0.9,
-            "sources": [
-              {
-                "accountId": "brokerage",
-                "included": true,
-                "type": "asset"
-              }
-            ],
-            "withdrawalRate": 0.04
-          },
-          "enabled": true,
-          "instanceId": "fi-golden",
-          "name": "FI golden"
-        }
-      ],
-      "netWorthThreshold": [
-        {
-          "config": {
-            "target": 500
-          },
-          "enabled": true,
-          "instanceId": "nw-500",
-          "name": "Net worth 500"
-        }
-      ],
-      "transactionFulfillment": [
-        {
-          "config": {
-            "transactionIds": null
-          },
-          "enabled": true,
-          "instanceId": "pf-all",
-          "name": "Transaction fulfillment"
-        }
-      ]
-    },
     "fallbackProjectionStartDate": "2026-02-01",
     "horizonYears": 4
   }

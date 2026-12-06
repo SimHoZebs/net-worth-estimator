@@ -95,7 +95,7 @@ func TestClaimedAverageFullProjection(t *testing.T) {
 		PaymentTerms: []types.PaymentTerms{},
 	}
 	settings := &types.ProjectionRuntimeSettings{
-		FallbackProjectionStartDate: "2026-04-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables(),
+		FallbackProjectionStartDate: "2026-04-01", HorizonYears: 1,
 	}
 	result, err := ProjectFinancialModel(model, settings, types.EmptyModelOverrides(), nil)
 	if err != nil {

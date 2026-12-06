@@ -25,7 +25,6 @@ func qa03ProjectionSettings() types.ProjectionRuntimeSettings {
 	return types.ProjectionRuntimeSettings{
 		FallbackProjectionStartDate: "2026-04-01",
 		HorizonYears:                1,
-		Evaluations:                 types.EmptyEvaluationTables(),
 	}
 }
 

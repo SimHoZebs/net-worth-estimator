@@ -163,7 +163,7 @@ func TestStochasticShortCircuitMatchesFullRun(t *testing.T) {
 		}},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-01-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-01-01", HorizonYears: 1}
 	if counts := mustSampleCounts(t, model.Schedules, model.Transactions, settings.HorizonYears, "2026-01-01", "2027-01-01", false); len(counts) != 0 {
 		t.Fatalf("fixture must have no volatile inputs, got %v", counts)
 	}

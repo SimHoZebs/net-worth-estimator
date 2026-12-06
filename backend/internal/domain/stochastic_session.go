@@ -189,7 +189,8 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 		return nil, err
 	}
 	session.sampleCountsByTransactionID = sampleCounts
-	session.runtimes = NewEvaluationRuntimeSet(&settings.Evaluations, evaluationRegistryInstance)
+	selected := SelectedModelEvaluations(model, settings)
+	session.runtimes = NewEvaluationRuntimeSet(&selected, evaluationRegistryInstance)
 	if onProgress != nil {
 		onProgress(session.progress(), nil)
 	}

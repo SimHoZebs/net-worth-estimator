@@ -30,7 +30,7 @@ func StochasticBody(t *testing.T, runCount int, seed *int64) []byte {
 	raw, err := json.Marshal(map[string]any{
 		"model": StochasticModel(),
 		"settings": types.ProjectionRuntimeSettings{
-			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables(),
+			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1,
 		},
 		"config": map[string]any{"runCount": runCount, "seed": seed},
 	})

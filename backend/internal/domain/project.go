@@ -35,7 +35,8 @@ func ProjectCore(model *types.FinancialModel, settings *types.ProjectionRuntimeS
 		return path, baseResult, nil
 	}
 	result := *baseResult
-	result.Evaluations = EvaluateProjectionPath(path, settings, monteCarloSample)
+	tables := SelectedModelEvaluations(model, settings)
+	result.Evaluations = EvaluateProjectionPath(path, &tables, monteCarloSample)
 	return path, &result, nil
 }
 
@@ -55,11 +56,31 @@ func ProjectWithPath(model *types.FinancialModel, settings *types.ProjectionRunt
 	return ProjectCore(model, settings, overrides, monteCarloSample, nil, true)
 }
 
+// SelectedModelEvaluations resolves the evaluations to run for one request:
+// the model's own tables restricted by the settings' optional instance-ID
+// selection. The model is the resolved one — stored for canonical requests,
+// the request model otherwise — so evaluation configs always come from a
+// validated source and never from the settings copy.
+func SelectedModelEvaluations(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) types.EvaluationTables {
+	if model == nil {
+		return types.EmptyEvaluationTables()
+	}
+	var ids []string
+	if settings != nil {
+		ids = settings.EvaluationIDs
+	}
+	return model.Evaluations.Selected(ids)
+}
+
 // EvaluateProjectionPathOptional runs evaluations with an optional path.
 // When path is nil, evaluators that need a projection emit a
 // projection-unavailable diagnostic and stay indeterminate.
-func EvaluateProjectionPathOptional(path *types.ProjectionPath, settings *types.ProjectionRuntimeSettings, monteCarloSample *types.MonteCarloSample) types.EvaluationResultTables {
-	set := NewEvaluationRuntimeSet(&settings.Evaluations, evaluationRegistryInstance)
+func EvaluateProjectionPathOptional(path *types.ProjectionPath, evaluations *types.EvaluationTables, monteCarloSample *types.MonteCarloSample) types.EvaluationResultTables {
+	if evaluations == nil {
+		empty := types.EmptyEvaluationTables()
+		evaluations = &empty
+	}
+	set := NewEvaluationRuntimeSet(evaluations, evaluationRegistryInstance)
 	timeline := types.TimelineFromPath(path)
 	set.EvaluateDeterministic(&EvaluationInputs{
 		Path:             path,
@@ -74,9 +95,9 @@ func EvaluateProjectionPathOptional(path *types.ProjectionPath, settings *types.
 // EvaluateProjectionPath runs every evaluator against a built path. The
 // projection entry points share it so stored and computed results attach
 // identical evaluation tables.
-func EvaluateProjectionPath(path *types.ProjectionPath, settings *types.ProjectionRuntimeSettings, monteCarloSample *types.MonteCarloSample) types.EvaluationResultTables {
+func EvaluateProjectionPath(path *types.ProjectionPath, evaluations *types.EvaluationTables, monteCarloSample *types.MonteCarloSample) types.EvaluationResultTables {
 	if path == nil {
-		return EvaluateProjectionPathOptional(nil, settings, monteCarloSample)
+		return EvaluateProjectionPathOptional(nil, evaluations, monteCarloSample)
 	}
-	return EvaluateProjectionPathOptional(path, settings, monteCarloSample)
+	return EvaluateProjectionPathOptional(path, evaluations, monteCarloSample)
 }

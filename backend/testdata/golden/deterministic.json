@@ -66,8 +66,26 @@
     "checkpoints": [],
     "evaluations": {
       "financialIndependence": [],
-      "netWorthThreshold": [],
-      "transactionFulfillment": []
+      "netWorthThreshold": [
+        {
+          "instanceId": "nw-500",
+          "name": "Net worth 500",
+          "enabled": true,
+          "config": {
+            "target": 500
+          }
+        }
+      ],
+      "transactionFulfillment": [
+        {
+          "instanceId": "pf-all",
+          "name": "Transaction fulfillment",
+          "enabled": true,
+          "config": {
+            "transactionIds": null
+          }
+        }
+      ]
     },
     "transactions": [
       {
@@ -218,30 +236,7 @@
   },
   "settings": {
     "fallbackProjectionStartDate": "2026-02-01",
-    "horizonYears": 1,
-    "evaluations": {
-      "financialIndependence": [],
-      "netWorthThreshold": [
-        {
-          "instanceId": "nw-500",
-          "name": "Net worth 500",
-          "enabled": true,
-          "config": {
-            "target": 500
-          }
-        }
-      ],
-      "transactionFulfillment": [
-        {
-          "instanceId": "pf-all",
-          "name": "Transaction fulfillment",
-          "enabled": true,
-          "config": {
-            "transactionIds": null
-          }
-        }
-      ]
-    }
+    "horizonYears": 1
   },
   "overrides": {
     "addedAccounts": [],

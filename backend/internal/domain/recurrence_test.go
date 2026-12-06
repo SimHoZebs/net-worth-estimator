@@ -71,7 +71,6 @@ func claimTestSettings() *types.ProjectionRuntimeSettings {
 	return &types.ProjectionRuntimeSettings{
 		FallbackProjectionStartDate: "2026-03-01",
 		HorizonYears:                1,
-		Evaluations:                 types.EmptyEvaluationTables(),
 	}
 }
 

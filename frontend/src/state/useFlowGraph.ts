@@ -9,7 +9,6 @@ import { isIsoDate, todayIso } from "../domain/format.ts";
 import type { FlowWindow } from "../domain/flowWindow.ts";
 import { horizonDate } from "../domain/result.ts";
 import { serverQueryClient } from "./serverQuery.ts";
-import { normalizedEvaluations } from "./projectionSource.ts";
 import { useScopedRows } from "./useScopedRows.ts";
 
 /** Horizon years covering the window end from the projection start. The
@@ -109,9 +108,6 @@ export function useFlowGraph(window: FlowWindow | null) {
 						settings: {
 							fallbackProjectionStartDate: start,
 							horizonYears: flowHorizonYears(start, endDate!),
-							evaluations: normalizedEvaluations(
-								scoped.rows.evaluations!.evaluations,
-							),
 						},
 						range: { startDate, endDate },
 					}),

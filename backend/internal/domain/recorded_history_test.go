@@ -47,7 +47,7 @@ func recordedHistoryModel() *types.FinancialModel {
 func TestRecordedHistoryReadMatchesFullPreparation(t *testing.T) {
 	model := recordedHistoryModel()
 	settings := &types.ProjectionRuntimeSettings{
-		FallbackProjectionStartDate: "2026-03-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables(),
+		FallbackProjectionStartDate: "2026-03-01", HorizonYears: 1,
 	}
 	rows, balances, err := HistoricalProjectionRows(model, settings, types.EmptyModelOverrides())
 	if err != nil {
@@ -96,7 +96,7 @@ func TestRecordedHistoryReadPreservesCutoffAndValidation(t *testing.T) {
 	cut := recordedHistoryInstant(time.March, 1, 12)
 	settings := &types.ProjectionRuntimeSettings{
 		FallbackProjectionStartDate: "2026-03-01", HorizonYears: 1,
-		AsOfInstant: &cut, Evaluations: types.EmptyEvaluationTables(),
+		AsOfInstant: &cut,
 	}
 	rows, balances, err := HistoricalProjectionRows(model, settings, types.EmptyModelOverrides())
 	if err != nil {

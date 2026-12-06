@@ -99,13 +99,13 @@ func TestPublicTransactionFulfillmentDoesNotDependOnConfiguredEvaluations(t *tes
 	var baseline []types.TransactionEvent
 	for _, mode := range []string{"absent", "disabled", "selected subset", "all transactions"} {
 		t.Run(mode, func(t *testing.T) {
-			settings.Evaluations = types.EmptyEvaluationTables()
+			model.Evaluations = types.EmptyEvaluationTables()
 			if mode != "absent" {
 				config := map[string]any{"transactionIds": nil}
 				if mode == "selected subset" {
 					config["transactionIds"] = []any{"salary"}
 				}
-				settings.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment] = []types.EvaluationInstance[types.JsonValue]{{
+				model.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment] = []types.EvaluationInstance[types.JsonValue]{{
 					InstanceID: "fulfillment", Name: "Fulfillment", Enabled: mode != "disabled", Config: config,
 				}}
 			}

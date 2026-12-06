@@ -4701,8 +4701,11 @@
 						"format": "int64",
 						"type": "integer"
 					},
-					"evaluations": {
-						"$ref": "#/components/schemas/EvaluationTables"
+					"evaluationIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
 					},
 					"fallbackProjectionStartDate": {
 						"type": "string"
@@ -4712,11 +4715,7 @@
 						"type": "integer"
 					}
 				},
-				"required": [
-					"fallbackProjectionStartDate",
-					"horizonYears",
-					"evaluations"
-				],
+				"required": ["fallbackProjectionStartDate", "horizonYears"],
 				"type": "object"
 			},
 			"ProposedNewSchedule": {

@@ -79,7 +79,7 @@ var buildFlight singleflight.Group
 // recomputing inline after the read misses. The revision-guarded publish
 // still fences stale writes.
 func (s *handler) buildDeterministic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) error {
-	key, err := s.deterministicFlightKey(settings)
+	key, err := s.deterministicFlightKey(model, settings)
 	if err != nil {
 		return err
 	}
@@ -90,10 +90,12 @@ func (s *handler) buildDeterministic(model *types.FinancialModel, settings *type
 }
 
 // deterministicFlightKey identifies one deterministic build: the owning
-// user, the canonical window it addresses, and the evaluation tables it
-// was built with.
-func (s *handler) deterministicFlightKey(settings *types.ProjectionRuntimeSettings) (string, error) {
-	evalJSON, err := canonicalEvalJSON(&settings.Evaluations)
+// user, the canonical window it addresses, and the selected evaluation
+// tables it was built with, resolved from the model's evaluations so
+// different selections still fly separately.
+func (s *handler) deterministicFlightKey(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) (string, error) {
+	selected := domain.SelectedModelEvaluations(model, settings)
+	evalJSON, err := canonicalEvalJSON(&selected)
 	if err != nil {
 		return "", err
 	}
@@ -109,7 +111,8 @@ func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings
 		}
 		return err
 	}
-	evalJSON, err := canonicalEvalJSON(&settings.Evaluations)
+	selected := domain.SelectedModelEvaluations(model, settings)
+	evalJSON, err := canonicalEvalJSON(&selected)
 	if err != nil {
 		return err
 	}
@@ -119,7 +122,7 @@ func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings
 		if _, _, payloadServed, err := s.store.ReadDeterministicProjection(state.ID, state.Revision); err != nil {
 			return err
 		} else if payloadServed {
-			served, err := s.outputsSatisfy(state.ID, "deterministic", &settings.Evaluations, state.Revision)
+			served, err := s.outputsSatisfy(state.ID, "deterministic", &selected, state.Revision)
 			if err != nil {
 				return err
 			}
@@ -343,7 +346,8 @@ func (s *handler) readDeterministic(model *types.FinancialModel, settings *types
 	if state.Dirty || state.PublishedRevision != state.Revision {
 		return nil, false, nil
 	}
-	evalJSON, err := canonicalEvalJSON(&settings.Evaluations)
+	selected := domain.SelectedModelEvaluations(model, settings)
+	evalJSON, err := canonicalEvalJSON(&selected)
 	if err != nil {
 		return nil, false, err
 	}
@@ -354,7 +358,7 @@ func (s *handler) readDeterministic(model *types.FinancialModel, settings *types
 	if err != nil || !served {
 		return nil, false, err
 	}
-	tables, served, err := s.assembleEvaluations(state.ID, "deterministic", &settings.Evaluations, state.Revision)
+	tables, served, err := s.assembleEvaluations(state.ID, "deterministic", &selected, state.Revision)
 	if err != nil || !served {
 		return nil, false, err
 	}
@@ -424,7 +428,8 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 		return nil, err
 	}
 	result.Config = effective
-	evalJSON, err := canonicalEvalJSON(&settings.Evaluations)
+	selected := domain.SelectedModelEvaluations(model, settings)
+	evalJSON, err := canonicalEvalJSON(&selected)
 	if err != nil {
 		return nil, err
 	}
@@ -531,7 +536,8 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 	if state.Dirty {
 		return nil, false, nil
 	}
-	evalJSON, err := canonicalEvalJSON(&settings.Evaluations)
+	selected := domain.SelectedModelEvaluations(model, settings)
+	evalJSON, err := canonicalEvalJSON(&selected)
 	if err != nil {
 		return nil, false, err
 	}
@@ -561,7 +567,7 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 		date := stat.AsOfAt[:10]
 		byDate[date] = append(byDate[date], stat)
 	}
-	tables, served, err := assembleEvaluationRows(snapshot.Outputs, &settings.Evaluations, state.Revision)
+	tables, served, err := assembleEvaluationRows(snapshot.Outputs, &selected, state.Revision)
 	if err != nil {
 		return nil, false, err
 	}

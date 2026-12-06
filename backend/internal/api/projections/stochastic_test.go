@@ -33,7 +33,7 @@ func volatileStochasticBody(t *testing.T, runCount int, seed *int64) []byte {
 	raw, err := json.Marshal(map[string]any{
 		"model": model,
 		"settings": types.ProjectionRuntimeSettings{
-			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables(),
+			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1,
 		},
 		"config": map[string]any{"runCount": runCount, "seed": seed},
 	})
@@ -198,7 +198,7 @@ func savedRangeBody(t *testing.T, model *types.FinancialModel, overrides types.M
 	t.Helper()
 	body := map[string]any{
 		"settings": types.ProjectionRuntimeSettings{
-			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables(),
+			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1,
 		},
 		"overrides": overrides,
 		"config":    types.StochasticConfig{RunCount: runCount, Seed: &seed},
@@ -246,7 +246,9 @@ func TestStochasticSavedRangeRoundTripsEveryEvaluationKind(t *testing.T) {
 	resetSharedRunsForTest()
 	t.Cleanup(resetSharedRunsForTest)
 	base := apitest.OpenStore(t)
-	if _, err := base.ImportModel(apitest.StochasticModel()); err != nil {
+	saved := apitest.StochasticModel()
+	saved.Evaluations = allEvaluationKinds()
+	if _, err := base.ImportModel(saved); err != nil {
 		t.Fatal(err)
 	}
 	recording := &recordingStochasticStore{handlerStore: base}
@@ -254,7 +256,7 @@ func TestStochasticSavedRangeRoundTripsEveryEvaluationKind(t *testing.T) {
 	seed := int64(42)
 	body, err := json.Marshal(map[string]any{
 		"settings": types.ProjectionRuntimeSettings{
-			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: allEvaluationKinds(),
+			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1,
 		},
 		"config": types.StochasticConfig{RunCount: 2, Seed: &seed},
 	})
@@ -294,6 +296,47 @@ func TestStochasticSavedRangeRoundTripsEveryEvaluationKind(t *testing.T) {
 			len(result.Evaluations.Rows[types.EvaluationTypeCycleFulfillment]) != 1 {
 			t.Fatalf("evaluation kind missing from response: %+v", result.Evaluations)
 		}
+	}
+}
+
+// TestStochasticSharedRunKeyDistinguishesSelections pins the run-key
+// contract for evaluation selections: absent (all) and empty (none) must not
+// collide even though omitempty marshals both away, a partial selection runs
+// apart, and a selection naming every saved instance shares the run with no
+// selection because the resolved tables are equal.
+func TestStochasticSharedRunKeyDistinguishesSelections(t *testing.T) {
+	h := &handler{resourceID: t.Name()}
+	model := apitest.StochasticModel()
+	model.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{
+		{InstanceID: "threshold-a", Name: "Threshold A", Enabled: true, Config: map[string]any{"target": 1.0}},
+		{InstanceID: "threshold-b", Name: "Threshold B", Enabled: true, Config: map[string]any{"target": 2.0}},
+	}
+	seed := int64(42)
+	config := types.StochasticConfig{RunCount: 2, Seed: &seed}
+	key := func(ids []string) string {
+		settings := types.ProjectionRuntimeSettings{
+			FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, EvaluationIDs: ids,
+		}
+		got, err := h.stochasticSharedRunKey(model, settings, types.ModelOverrides{}, config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	all := key(nil)
+	if none := key([]string{}); none == all {
+		t.Fatal("absent and empty selections share the run key; concurrent requests would join the wrong run")
+	}
+	if partial := key([]string{"threshold-a"}); partial == all {
+		t.Fatal("partial selection shares the run key with no selection")
+	}
+	// Order in the ID list does not matter: selection resolves in table order.
+	if full := key([]string{"threshold-b", "threshold-a"}); full != all {
+		t.Fatal("selecting every saved instance must share the run key with no selection")
+	}
+	if repeat := key(nil); repeat != all {
+		t.Fatal("identical requests must share the run key")
 	}
 }
 

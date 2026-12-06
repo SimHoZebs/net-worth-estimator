@@ -50,7 +50,7 @@ func TestAnalysisReadsArePassiveAndReviewDoesNotChangeModel(t *testing.T) {
 	}
 	doc, _ := scoped.LoadModel()
 	before, _ := store.ModelETag(doc)
-	settings := types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-10-20", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	settings := types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-10-20", HorizonYears: 1}
 	deterministic, _ := json.Marshal(projectionRequestBody{Settings: settings, Range: fullSpanRange()})
 	seed := int64(42)
 	stochastic, _ := json.Marshal(map[string]any{"settings": settings, "config": types.StochasticConfig{RunCount: 3, Seed: &seed}})

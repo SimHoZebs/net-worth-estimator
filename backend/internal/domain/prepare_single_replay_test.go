@@ -26,7 +26,7 @@ func TestHistoryPreparationRunsOneReplay(t *testing.T) {
 		}},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-03-12", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-03-12", HorizonYears: 1}
 
 	historyReplayPasses.Store(0)
 	if _, err := PrepareSimulationRequest(model, settings, types.ModelOverrides{}, nil); err != nil {

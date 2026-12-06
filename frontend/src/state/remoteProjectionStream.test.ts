@@ -117,7 +117,7 @@ describe("remote projection stream", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("sends only the selected financial-independence evaluations in the range request", async () => {
+	it("sends only the selected financial-independence ids in the range request", async () => {
 		const base = modelFixture();
 		setServerModelFixture(undefined, {
 			model: {
@@ -142,23 +142,14 @@ describe("remote projection stream", () => {
 		await rendered.settle();
 		expect(stochasticBody()).toMatchObject({
 			settings: {
-				evaluations: {
-					financialIndependence: [{ instanceId: "financial-independence" }],
-					netWorthThreshold: [],
-					accountBalance: [],
-					transactionFulfillment: [],
-				},
+				evaluationIds: ["financial-independence"],
 			},
 		});
-		// The deterministic request keeps every evaluation.
-		expect(deterministicBody()).toMatchObject({
-			settings: {
-				evaluations: {
-					financialIndependence: [{ instanceId: "financial-independence" }],
-					netWorthThreshold: [{ instanceId: "target" }],
-				},
-			},
-		});
+		expect(stochasticBody().settings).not.toHaveProperty("evaluations");
+		// The deterministic request sends no selection: every saved
+		// evaluation runs server-side.
+		expect(deterministicBody().settings).not.toHaveProperty("evaluationIds");
+		expect(deterministicBody().settings).not.toHaveProperty("evaluations");
 		rendered.unmount();
 		vi.unstubAllGlobals();
 	});

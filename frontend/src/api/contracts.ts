@@ -272,12 +272,7 @@ export type FinancialModel = Omit<
 	plannedPurchases?: BackendPlannedPurchase[];
 };
 
-export type ProjectionRuntimeSettings = Omit<
-	GeneratedProjectionRuntimeSettings,
-	"evaluations"
-> & {
-	evaluations: EvaluationTables;
-};
+export type ProjectionRuntimeSettings = GeneratedProjectionRuntimeSettings;
 
 export type ModelValidationIssue = Omit<
 	GeneratedModelValidationIssue,
@@ -369,8 +364,9 @@ export type ProjectionResult = Omit<
 	transactionEvents?: TransactionEvent[];
 };
 
-/** Row-backed projection request. The server owns the model; the client sends
- * only display timing and the evaluation scope for this calculation. */
+/** Row-backed projection request. The server owns the model and its
+ * evaluations; the client sends only display timing and, optionally, which
+ * saved evaluation instances to scope the calculation to. */
 export type DeterministicProjectionRequest = Omit<
 	GeneratedProjectionRequestBody,
 	"model" | "overrides" | "settings" | "range"
@@ -605,7 +601,9 @@ export function toGeneratedProjectionRuntimeSettings(
 	return {
 		fallbackProjectionStartDate: settings.fallbackProjectionStartDate,
 		horizonYears: settings.horizonYears,
-		evaluations: toGeneratedEvaluationTables(settings.evaluations),
+		...(settings.evaluationIds == null
+			? {}
+			: { evaluationIds: [...settings.evaluationIds] }),
 	};
 }
 

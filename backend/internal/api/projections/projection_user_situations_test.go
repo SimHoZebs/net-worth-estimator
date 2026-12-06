@@ -49,7 +49,8 @@ func seedSameDayStoredRange(t *testing.T, st store.FixtureStore, settings *types
 	if err != nil {
 		t.Fatal(err)
 	}
-	evalJSON, err := canonicalEvalJSON(&settings.Evaluations)
+	empty := types.EmptyEvaluationTables()
+	evalJSON, err := canonicalEvalJSON(&empty)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestBalanceCheckOnFirstProjectedDateStaysProjected(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := projectionTestHandlerWithStore(t, base)
-	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1}
 	seed := int64(42)
 	seedSameDayStoredRange(t, base, settings, seed)
 	body := savedRangeBody(t, nil, types.EmptyModelOverrides(), 2, seed)
@@ -143,14 +144,14 @@ func volatileRangeModel() *types.FinancialModel {
 	return model
 }
 
-func rangeSettings(evaluations types.EvaluationTables) types.ProjectionRuntimeSettings {
-	return types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: evaluations}
+func rangeSettings(ids []string) types.ProjectionRuntimeSettings {
+	return types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, EvaluationIDs: ids}
 }
 
-func evalRangeBody(t *testing.T, evaluations types.EvaluationTables, runCount int, seed *int64) []byte {
+func evalRangeBody(t *testing.T, ids []string, runCount int, seed *int64) []byte {
 	t.Helper()
 	raw, err := json.Marshal(map[string]any{
-		"settings": rangeSettings(evaluations),
+		"settings": rangeSettings(ids),
 		"config":   map[string]any{"runCount": runCount, "seed": seed},
 	})
 	if err != nil {
@@ -193,7 +194,7 @@ func TestChangingScenarioSeedOrSizeRebuildsTheRange(t *testing.T) {
 	}
 	handler := projectionTestHandlerWithStore(t, base)
 
-	first := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, types.EmptyEvaluationTables(), 400, ptrInt64(42))))
+	first := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 400, ptrInt64(42))))
 	if first.Config.RunCount != 400 || first.Config.Seed == nil || *first.Config.Seed != 42 {
 		t.Fatalf("first config = %+v, want 400 runs at seed 42", first.Config)
 	}
@@ -205,7 +206,7 @@ func TestChangingScenarioSeedOrSizeRebuildsTheRange(t *testing.T) {
 		t.Fatalf("stored range kept %+v, want the last build at 400 runs seed 42", state)
 	}
 
-	second := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, types.EmptyEvaluationTables(), 400, ptrInt64(43))))
+	second := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 400, ptrInt64(43))))
 	if second.Config.Seed == nil || *second.Config.Seed != 43 {
 		t.Fatalf("second config = %+v, want seed 43", second.Config)
 	}
@@ -220,7 +221,7 @@ func TestChangingScenarioSeedOrSizeRebuildsTheRange(t *testing.T) {
 		t.Fatalf("stored range kept seed %+v, want the last build at seed 43", state.StochasticSeed)
 	}
 
-	smaller := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, types.EmptyEvaluationTables(), 5, ptrInt64(43))))
+	smaller := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 5, ptrInt64(43))))
 	if smaller.Config.RunCount != 5 {
 		t.Fatalf("smaller config = %+v, want 5 runs", smaller.Config)
 	}
@@ -236,9 +237,10 @@ func TestChangingScenarioSeedOrSizeRebuildsTheRange(t *testing.T) {
 func ptrInt64(value int64) *int64 { return &value }
 
 // TestChangedEvaluationSelectionBypassesTheStoredRange covers the owner who
-// changes which evaluations the range carries. A different evaluation
-// fingerprint bypasses the stored range and serves the newly built tables;
-// repeating the request then serves the stored build bit-identically.
+// saves an evaluation the range did not carry before. The saved set is the
+// only source evaluations come from: the changed fingerprint bypasses the
+// stored range and serves the rebuilt tables, and repeating the request
+// then serves the stored build bit-identically.
 func TestChangedEvaluationSelectionBypassesTheStoredRange(t *testing.T) {
 	resetSharedRunsForTest()
 	t.Cleanup(resetSharedRunsForTest)
@@ -248,25 +250,146 @@ func TestChangedEvaluationSelectionBypassesTheStoredRange(t *testing.T) {
 	}
 	handler := projectionTestHandlerWithStore(t, base)
 
-	plain := apitest.PostStochastic(t, handler, evalRangeBody(t, types.EmptyEvaluationTables(), 2, ptrInt64(42)))
+	plain := apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 2, ptrInt64(42)))
 	plainResult := stochasticResult(t, plain)
 	if len(plainResult.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 0 {
 		t.Fatalf("plain range carries evaluations: %+v", plainResult.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold])
 	}
-
-	tables := types.EmptyEvaluationTables()
-	tables.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
-	withEval := apitest.PostStochastic(t, handler, evalRangeBody(t, tables, 2, ptrInt64(42)))
-	withEvalResult := stochasticResult(t, withEval)
-	if len(withEvalResult.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 {
-		t.Fatalf("changed selection served the stored empty tables: %+v", withEvalResult.Evaluations)
+	state, err := base.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plainFingerprint := state.StochEvaluationsJSON
+	if plainFingerprint == "" {
+		t.Fatal("plain range stored no evaluation fingerprint")
 	}
 
-	repeated := apitest.PostStochastic(t, handler, evalRangeBody(t, tables, 2, ptrInt64(42)))
+	saved := apitest.StochasticModel()
+	saved.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{{InstanceID: "threshold", Name: "Threshold", Enabled: true, Config: map[string]any{"target": 1.0}}}
+	if _, err := base.ImportModel(saved); err != nil {
+		t.Fatal(err)
+	}
+	withEval := apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 2, ptrInt64(42)))
+	withEvalResult := stochasticResult(t, withEval)
+	if len(withEvalResult.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 {
+		t.Fatalf("saved evaluation did not bypass the stored empty tables: %+v", withEvalResult.Evaluations)
+	}
+	state, err = base.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.StochEvaluationsJSON == plainFingerprint {
+		t.Fatal("saving an evaluation did not change the stored range fingerprint")
+	}
+
+	repeated := apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 2, ptrInt64(42)))
 	repeatedEvents := apitest.SSEEvents(t, repeated.Body.String())
 	withEvalEvents := apitest.SSEEvents(t, withEval.Body.String())
 	if repeated.Code != 200 || len(repeatedEvents["result"]) != 1 || repeatedEvents["result"][0] != withEvalEvents["result"][0] {
 		t.Fatalf("repeated request did not serve the rebuilt range bit-identically: %d %s", repeated.Code, repeated.Body.String())
+	}
+}
+
+// TestEvaluationIDsSelectSavedInstancesOnly covers the request that scopes
+// evaluations by saved instance ID. Only the named saved instances are
+// evaluated, in both the stochastic and deterministic paths; an unknown ID
+// is ignored, an empty selection evaluates none, and an absent selection
+// evaluates every saved instance. Only IDs travel, so no config can be
+// injected through settings.
+func TestEvaluationIDsSelectSavedInstancesOnly(t *testing.T) {
+	resetSharedRunsForTest()
+	t.Cleanup(resetSharedRunsForTest)
+	base := apitest.OpenStore(t)
+	saved := apitest.StochasticModel()
+	saved.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold] = []types.EvaluationInstance[types.JsonValue]{
+		{InstanceID: "threshold-a", Name: "Threshold A", Enabled: true, Config: map[string]any{"target": 1.0}},
+		{InstanceID: "threshold-b", Name: "Threshold B", Enabled: true, Config: map[string]any{"target": 2.0}},
+	}
+	if _, err := base.ImportModel(saved); err != nil {
+		t.Fatal(err)
+	}
+	handler := projectionTestHandlerWithStore(t, base)
+	thresholds := func(result *types.StochasticProjectionResult) []types.EvaluationResultEnvelope {
+		return result.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]
+	}
+
+	selected := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, []string{"threshold-b"}, 2, ptrInt64(42))))
+	if rows := thresholds(selected); len(rows) != 1 || rows[0].InstanceID != "threshold-b" {
+		t.Fatalf("selected range = %+v, want only threshold-b", rows)
+	}
+
+	unknown := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, []string{"no-such-instance"}, 2, ptrInt64(42))))
+	if rows := thresholds(unknown); len(rows) != 0 {
+		t.Fatalf("unknown ID must be ignored, got %+v", rows)
+	}
+
+	// An empty selection travels as a present empty list on the wire. Go's
+	// omitempty marshaling would drop it from the settings struct, so this
+	// body is built raw.
+	emptyBody, err := json.Marshal(map[string]any{
+		"settings": map[string]any{"fallbackProjectionStartDate": "2026-06-01", "horizonYears": 1, "evaluationIds": []string{}},
+		"config":   map[string]any{"runCount": 2, "seed": ptrInt64(42)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty := stochasticResult(t, apitest.PostStochastic(t, handler, emptyBody))
+	if rows := thresholds(empty); len(rows) != 0 {
+		t.Fatalf("empty selection must evaluate none, got %+v", rows)
+	}
+
+	all := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 2, ptrInt64(42))))
+	if rows := thresholds(all); len(rows) != 2 || rows[0].InstanceID != "threshold-a" || rows[1].InstanceID != "threshold-b" {
+		t.Fatalf("absent selection must evaluate every saved instance in table order, got %+v", rows)
+	}
+
+	detBody, err := json.Marshal(map[string]any{
+		"settings": rangeSettings([]string{"threshold-a"}),
+		"range":    map[string]any{"startDate": "2026-01-01", "endDate": "2028-01-01"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	detResponse := postDeterministic(t, handler, detBody)
+	if detResponse.Code != 200 {
+		t.Fatalf("deterministic = %d %s", detResponse.Code, detResponse.Body.String())
+	}
+	var detPayload struct {
+		Result *types.ProjectionResult `json:"result"`
+	}
+	if err := json.Unmarshal(detResponse.Body.Bytes(), &detPayload); err != nil || detPayload.Result == nil {
+		t.Fatalf("decode deterministic result: result=%+v err=%v", detPayload.Result, err)
+	}
+	if rows := detPayload.Result.Evaluations.Rows[types.EvaluationTypeNetWorthThreshold]; len(rows) != 1 || rows[0].InstanceID != "threshold-a" {
+		t.Fatalf("deterministic selection = %+v, want only threshold-a", rows)
+	}
+}
+
+// TestSettingsEvaluationsFieldIsRejected pins the skew contract: the retired
+// settings.evaluations tables are not silently accepted. A request still
+// carrying them fails validation with 422 until the client reloads, while
+// the same request without the field succeeds.
+func TestSettingsEvaluationsFieldIsRejected(t *testing.T) {
+	base := apitest.OpenStore(t)
+	if _, err := base.ImportModel(apitest.StochasticModel()); err != nil {
+		t.Fatal(err)
+	}
+	handler := projectionTestHandlerWithStore(t, base)
+	rangeJSON := `"range":{"startDate":"2026-06-01","endDate":"2027-06-01"}`
+	settingsJSON := `"fallbackProjectionStartDate":"2026-06-01","horizonYears":1`
+
+	rejected := postDeterministic(t, handler, []byte(
+		`{"settings":{`+settingsJSON+`,"evaluations":{"netWorthThreshold":[]}},`+rangeJSON+`}`,
+	))
+	if rejected.Code != 422 {
+		t.Fatalf("settings.evaluations must be rejected, got %d %s", rejected.Code, rejected.Body.String())
+	}
+
+	accepted := postDeterministic(t, handler, []byte(
+		`{"settings":{`+settingsJSON+`},`+rangeJSON+`}`,
+	))
+	if accepted.Code != 200 {
+		t.Fatalf("request without settings.evaluations = %d %s", accepted.Code, accepted.Body.String())
 	}
 }
 
@@ -283,14 +406,14 @@ func TestUnseededRangeNeverTouchesStoredRows(t *testing.T) {
 	recording := &recordingStochasticStore{handlerStore: base}
 	handler := projectionTestHandlerWithStore(t, recording)
 
-	unseeded := apitest.PostStochastic(t, handler, evalRangeBody(t, types.EmptyEvaluationTables(), 4, nil))
+	unseeded := apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 4, nil))
 	if unseeded.Code != 200 || len(apitest.SSEEvents(t, unseeded.Body.String())["result"]) != 1 {
 		t.Fatalf("unseeded = %d %s", unseeded.Code, unseeded.Body.String())
 	}
 	if recording.reads != 0 || recording.writes != 0 {
 		t.Fatalf("unseeded range touched stored rows: reads=%d writes=%d", recording.reads, recording.writes)
 	}
-	seeded := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, types.EmptyEvaluationTables(), 4, ptrInt64(42))))
+	seeded := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 4, ptrInt64(42))))
 	if seeded.Config.Seed == nil || *seeded.Config.Seed != 42 {
 		t.Fatalf("seeded config = %+v, want seed 42", seeded.Config)
 	}
@@ -321,9 +444,9 @@ func TestStoredRangeCoversEveryProjectedDate(t *testing.T) {
 	}
 	handler := projectionTestHandlerWithStore(t, base)
 
-	stochastic := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, types.EmptyEvaluationTables(), 4, ptrInt64(42))))
+	stochastic := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 4, ptrInt64(42))))
 	detBody, err := json.Marshal(map[string]any{
-		"settings": rangeSettings(types.EmptyEvaluationTables()),
+		"settings": rangeSettings(nil),
 		"range":    map[string]any{"startDate": "2026-01-01", "endDate": "2028-01-01"},
 	})
 	if err != nil {

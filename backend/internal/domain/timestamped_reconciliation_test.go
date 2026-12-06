@@ -683,7 +683,7 @@ func TestScheduledBillAfterCheckpointDoesNotMoveCurrentButProjectsLater(t *testi
 	if position.Accounts[0].Balance != 1000 {
 		t.Fatalf("scheduled guess moved current balance to %v, want 1000", position.Accounts[0].Balance)
 	}
-	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-03-12", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-03-12", HorizonYears: 1}
 	prepared, err := PrepareSimulationRequest(model, settings, types.ModelOverrides{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -751,7 +751,7 @@ func TestRecordedActualAfterCheckpointMovesCurrentAndProjectionOnce(t *testing.T
 	if position.Accounts[0].Balance != 900 {
 		t.Fatalf("current balance = %v, want 900", position.Accounts[0].Balance)
 	}
-	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-03-12", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-03-12", HorizonYears: 1}
 	prepared, err := PrepareSimulationRequest(model, settings, types.ModelOverrides{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -798,7 +798,7 @@ func TestProjectionStartDateControlsActualOnlyCurrentSummary(t *testing.T) {
 		{name: "today", start: FormatIsoDate(today), current: 900, actuals: 0},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: test.start, HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+			settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: test.start, HorizonYears: 1}
 			prepared, err := PrepareSimulationRequest(model, settings, types.ModelOverrides{}, nil)
 			if err != nil {
 				t.Fatal(err)

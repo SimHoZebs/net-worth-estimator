@@ -22,7 +22,7 @@ func projectionCacheTestModel() *types.FinancialModel {
 }
 
 func projectionCacheTestSettings() types.ProjectionRuntimeSettings {
-	return types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1, Evaluations: types.EmptyEvaluationTables()}
+	return types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1}
 }
 
 func TestProjectionCacheBuildServeAndInvalidate(t *testing.T) {
