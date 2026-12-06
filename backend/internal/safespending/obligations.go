@@ -18,17 +18,22 @@ type amounts struct {
 	years    map[string]map[string]float64
 	terms    map[string]types.PaymentTerms
 	refs     *domain.AmountReferenceContext
+	// claimedAmounts holds per-schedule claimed actuals in integer cents
+	// ordered by occurrence date, precomputed once from the model for
+	// schedule-occurrence resolution.
+	claimedAmounts map[string][]domain.ClaimedAmount
 }
 
 func newAmounts(model *types.FinancialModel, balances map[string]float64, observed map[string]types.Checkpoint) *amounts {
 	return &amounts{
-		balances: balances,
-		observed: observed,
-		latest:   map[string]float64{},
-		dates:    map[string]string{},
-		years:    map[string]map[string]float64{},
-		terms:    domain.PaymentTermsByAccount(model),
-		refs:     &domain.AmountReferenceContext{AccountIDs: map[string]bool{}, TransactionIDs: map[string]bool{}},
+		balances:       balances,
+		observed:       observed,
+		latest:         map[string]float64{},
+		dates:          map[string]string{},
+		years:          map[string]map[string]float64{},
+		terms:          domain.PaymentTermsByAccount(model),
+		refs:           &domain.AmountReferenceContext{AccountIDs: map[string]bool{}, TransactionIDs: map[string]bool{}},
+		claimedAmounts: domain.ClaimedAmountsBySchedule(model.Transactions),
 	}
 }
 
@@ -49,31 +54,42 @@ func (a *amounts) referenceContext() *domain.AmountReferenceContext {
 }
 
 func (a *amounts) resolve(o domain.DatedTransactionOccurrence, date string) (float64, error) {
+	return a.resolveWith(o, date, a.claimedAmounts)
+}
+
+func (a *amounts) resolveWith(o domain.DatedTransactionOccurrence, date string, claimed map[string][]domain.ClaimedAmount) (float64, error) {
 	// Validate against evidence identities rather than all configured accounts.
 	// Several canonical providers otherwise default missing model values to zero.
 	if _, err := domain.ValidateAmountDescriptor(o.Transaction.Amount, a.referenceContext()); err != nil {
 		return 0, err
 	}
-	return domain.ComputeRequestedAmount(o, date, a.latest, a.dates, a.years, a.balances, a.terms, nil)
+	return domain.ComputeRequestedAmount(o, date, a.latest, a.dates, a.years, a.balances, a.terms, nil, claimed)
 }
 
 // Recorded facts cannot borrow a later balance observation to recalculate an
 // earlier amount. Static inputs and prior known recorded amounts are evidence;
 // account-dependent providers remain available only for conditional bills.
 func (a *amounts) resolveFact(tx types.Transaction) (float64, error) {
+	factDay := evidence.TransactionDay(tx)
 	for _, input := range tx.Amount.Inputs {
 		if input.Source == "literal" {
 			continue
 		}
 		id, _ := input.Arguments["id"].(string)
-		if input.Provider != "model-value" {
+		switch input.Provider {
+		case domain.ClaimedAverageProvider:
+			// claimed-average carries no external evidence dependency; a
+			// recorded row resolves through the shared path (a recorded
+			// transaction has no owning rule, so it resolves to fallback).
+		case "model-value":
+			if _, known := a.latest[id]; !known {
+				return 0, fmt.Errorf("recorded amount dependency is unknown")
+			}
+		default:
 			return 0, fmt.Errorf("recorded amount requires contemporaneous provider evidence")
 		}
-		if _, known := a.latest[id]; !known {
-			return 0, fmt.Errorf("recorded amount dependency is unknown")
-		}
 	}
-	return a.resolve(domain.DatedTransactionOccurrence{Transaction: &tx}, evidence.TransactionDay(tx))
+	return a.resolve(domain.DatedTransactionOccurrence{Transaction: &tx}, factDay)
 }
 
 // A newer unknown fact supersedes earlier amount evidence even when a balance

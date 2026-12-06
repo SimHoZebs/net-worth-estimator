@@ -23,8 +23,8 @@ func TestAmountPresetsSeedDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list presets: %v", err)
 	}
-	if len(presets) != 10 {
-		t.Fatalf("seeded presets = %d, want 10", len(presets))
+	if len(presets) != 11 {
+		t.Fatalf("seeded presets = %d, want 11", len(presets))
 	}
 	names := map[string]bool{}
 	for _, preset := range presets {
@@ -160,8 +160,8 @@ func TestClearPreservesAmountPresets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list presets after clear: %v", err)
 	}
-	if len(presets) != 10 {
-		t.Fatalf("presets after clear = %d, want 10 seeds kept", len(presets))
+	if len(presets) != 11 {
+		t.Fatalf("presets after clear = %d, want 11 seeds kept", len(presets))
 	}
 	if exists, err := store.ModelExists(); err != nil || exists {
 		t.Fatalf("model exists after clear = %v, err %v", exists, err)

@@ -30,13 +30,15 @@ type AccountTransactionResult struct {
 // Rule schedule context (recurrence divisor, start date, pre-sampled rate)
 // arrives through AmountProviderContext; manual transactions use divisor 1,
 // no start date, and no sample.
-func ComputeRequestedAmount(occurrence DatedTransactionOccurrence, currentDate string, latestRealized map[string]float64, realizedDates map[string]string, realizedByYear map[string]map[string]float64, balances map[string]float64, paymentTerms map[string]types.PaymentTerms, stochasticRate *float64) (float64, error) {
+func ComputeRequestedAmount(occurrence DatedTransactionOccurrence, currentDate string, latestRealized map[string]float64, realizedDates map[string]string, realizedByYear map[string]map[string]float64, balances map[string]float64, paymentTerms map[string]types.PaymentTerms, stochasticRate *float64, claimedAmountsBySchedule map[string][]ClaimedAmount) (float64, error) {
 	transaction := occurrence.Transaction
 	divisor := 1.0
 	startDate := ""
+	ruleID := ""
 	if occurrence.Rule != nil {
 		divisor = RecurrenceDivisor(occurrence.Rule.Recurrence)
 		startDate = occurrence.Rule.StartDate
+		ruleID = occurrence.Rule.ID
 	}
 	// Manual transactions carry no schedule: stochastic sampling only produces
 	// rates for volatile amounts, so a nil sample always resolves literally.
@@ -49,6 +51,8 @@ func ComputeRequestedAmount(occurrence DatedTransactionOccurrence, currentDate s
 		Date:                             currentDate,
 		RecurrenceDivisor:                divisor,
 		RuleStartDate:                    startDate,
+		RuleID:                           ruleID,
+		ClaimedAmountsBySchedule:         claimedAmountsBySchedule,
 		SampledAnnualRate:                stochasticRate,
 	})
 	if err != nil {

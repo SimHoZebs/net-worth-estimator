@@ -19,19 +19,19 @@ func TestEmbeddedCatalogMatchesCanonicalSource(t *testing.T) {
 	}
 }
 
-func TestCatalogSeedsTenValidPresets(t *testing.T) {
+func TestCatalogSeedsElevenValidPresets(t *testing.T) {
 	recipes, err := Load()
 	if err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
-	if len(recipes) != 10 {
-		t.Fatalf("recipes = %d, want 10", len(recipes))
+	if len(recipes) != 11 {
+		t.Fatalf("recipes = %d, want 11", len(recipes))
 	}
 	presets, err := Presets()
 	if err != nil {
 		t.Fatalf("presets: %v", err)
 	}
-	if len(presets) != 10 {
-		t.Fatalf("presets = %d, want 10", len(presets))
+	if len(presets) != 11 {
+		t.Fatalf("presets = %d, want 11", len(presets))
 	}
 }

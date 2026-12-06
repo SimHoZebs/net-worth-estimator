@@ -1,5 +1,5 @@
 {
-	"version": 1,
+	"version": 2,
 	"recipes": [
 		{
 			"id": "fixed",
@@ -488,6 +488,40 @@
 						"provider": "model-value",
 						"arguments": {
 							"id": "salary_401k"
+						}
+					}
+				}
+			}
+		},
+		{
+			"id": "claimed-average",
+			"label": "Average of recent payments",
+			"summary": "Schedule amount follows the robust average of its recent claimed actuals, excluding occasional one-off spikes. A genuine price change moves the average.",
+			"whenToUse": "Bills that drift over time and should track what you actually paid, not a stale fixed amount.",
+			"resolver": "expression",
+			"fields": [
+				{
+					"key": "fallback",
+					"label": "Starting amount dollars",
+					"path": ["inputs", "amount", "arguments", "fallback"],
+					"default": "100",
+					"control": "number",
+					"placeholder": "e.g. 100",
+					"step": "0.01",
+					"numeric": true
+				}
+			],
+			"skeleton": {
+				"resolver": "expression",
+				"config": {
+					"expression": "amount"
+				},
+				"inputs": {
+					"amount": {
+						"source": "provider",
+						"provider": "claimed-average",
+						"arguments": {
+							"fallback": 100
 						}
 					}
 				}

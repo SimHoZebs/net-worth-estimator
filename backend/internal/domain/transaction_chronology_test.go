@@ -333,7 +333,7 @@ func TestMatchAutoClaimUsesOccurredDayAcrossMidnight(t *testing.T) {
 	transaction.Source = "banksync"
 	transaction.TransactionTime = chronologyStamp(t, "2026-01-01T23:50:00Z")
 	transaction.PostedTime = chronologyStamp(t, "2026-01-02T00:10:00Z")
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil)
 	if match == nil || match.ScheduleID != "daily-coffee" || match.OccurrenceDate != "2026-01-01" {
 		t.Fatalf("claim = %+v, want the occurred-day occurrence on 2026-01-01", match)
 	}

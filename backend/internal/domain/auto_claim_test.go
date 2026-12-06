@@ -73,7 +73,7 @@ func TestMatchAutoClaimPicksClosestUnclaimed(t *testing.T) {
 		Enabled:         true,
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "Rent", "2026-02-02", "1000", &account)
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil)
 	if match == nil || match.ScheduleID != "rent" || match.OccurrenceDate != "2026-02-01" {
 		t.Fatalf("match = %+v, want rent on 2026-02-01", match)
 	}
@@ -92,7 +92,7 @@ func TestMatchAutoClaimSkipsClaimedDate(t *testing.T) {
 	}}
 	claimed := map[string]map[string]bool{"rent": {"2026-02-01": true}}
 	transaction := autoClaimTestTransaction("tx-1", "Rent", "2026-02-02", "1000", &account)
-	if match := MatchAutoClaim(transaction, schedules, claimed, nil); match != nil {
+	if match := MatchAutoClaim(transaction, schedules, claimed, nil, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for claimed date", match)
 	}
 }
@@ -104,7 +104,7 @@ func TestMatchAutoClaimRejectsAmbiguous(t *testing.T) {
 		{ID: "b", Name: "Gym", SourceAccountID: &account, Amount: autoClaimTestAmount("50"), Recurrence: monthlyTestRecurrence(), StartDate: "2026-01-01", Enabled: true},
 	}
 	transaction := autoClaimTestTransaction("tx-1", "Gym", "2026-02-01", "50", &account)
-	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil); match != nil {
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for ambiguous schedules", match)
 	}
 }
@@ -117,7 +117,7 @@ func TestMatchAutoClaimRejectsAmountOutsideTolerance(t *testing.T) {
 		StartDate: "2026-01-01", Enabled: true,
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "Rent", "2026-02-01", "1200", &account)
-	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil); match != nil {
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for amount outside tolerance", match)
 	}
 }
@@ -146,7 +146,7 @@ func TestMatchAutoClaimRejectsDisabled(t *testing.T) {
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "Rent", "2026-02-01", "1000", &account)
 	transaction.Enabled = false
-	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil); match != nil {
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for disabled row", match)
 	}
 }
@@ -160,7 +160,7 @@ func TestMatchAutoClaimRejectsVoid(t *testing.T) {
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "Rent", "2026-02-01", "1000", &account)
 	transaction.Void = true
-	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil); match != nil {
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for void row", match)
 	}
 }
@@ -175,7 +175,7 @@ func TestMatchAutoClaimAllowsPendingBankRow(t *testing.T) {
 	transaction := autoClaimTestTransaction("tx-1", "Rent", "2026-02-01", "1000", &account)
 	transaction.Enabled = false
 	transaction.Pending = true
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil)
 	if match == nil || match.ScheduleID != "rent" || match.OccurrenceDate != "2026-02-01" {
 		t.Fatalf("match = %+v, want pending bank row claimed on 2026-02-01", match)
 	}
@@ -189,7 +189,7 @@ func TestMatchAutoClaimRejectsDisabledSchedule(t *testing.T) {
 		StartDate: "2026-01-01", Enabled: false,
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "Rent", "2026-02-01", "1000", &account)
-	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil); match != nil {
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for disabled schedule", match)
 	}
 }
@@ -219,7 +219,7 @@ func TestMatchAutoClaimFindsOldDailySchedule(t *testing.T) {
 		StartDate: "2016-01-01", Enabled: true,
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "Coffee", "2026-02-01", "5", &account)
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil)
 	if match == nil || match.ScheduleID != "daily" || match.OccurrenceDate != "2026-02-01" {
 		t.Fatalf("match = %+v, want daily on 2026-02-01", match)
 	}
@@ -235,7 +235,7 @@ func TestMatchAutoClaimFindsIntervalDailySchedule(t *testing.T) {
 		StartDate: "2020-01-01", Enabled: true,
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "Coffee", "2026-02-04", "5", &account)
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil)
 	if match == nil || match.ScheduleID != "every2" || match.OccurrenceDate != "2026-02-04" {
 		t.Fatalf("match = %+v, want every2 on 2026-02-04", match)
 	}
@@ -250,7 +250,7 @@ func TestMatchAutoClaimFindsMultiWeekdayWeekly(t *testing.T) {
 		StartDate: "2026-01-06", Enabled: true,
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "Gym", "2026-01-09", "50", &account)
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil)
 	if match == nil || match.ScheduleID != "gym" || match.OccurrenceDate != "2026-01-08" {
 		t.Fatalf("match = %+v, want gym on 2026-01-08", match)
 	}
@@ -263,7 +263,7 @@ func TestMatchAutoClaimPrefersCloserAmountOnSameDayDistance(t *testing.T) {
 		{ID: "b", Name: "Gym", SourceAccountID: &account, Amount: autoClaimTestAmount("55"), Recurrence: monthlyTestRecurrence(), StartDate: "2026-01-15", Enabled: true},
 	}
 	transaction := autoClaimTestTransaction("tx-1", "Gym", "2026-02-15", "50", &account)
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil)
 	if match == nil || match.ScheduleID != "a" {
 		t.Fatalf("match = %+v, want schedule a by closer amount", match)
 	}
@@ -281,7 +281,7 @@ func TestMatchAutoClaimRejectsSubstringName(t *testing.T) {
 	schedules[0].Destinations = []string{"checking", "savings"}
 	schedules[0].SourceAccountID = nil
 	transaction.SourceAccountID = nil
-	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil); match != nil {
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for substring-only name", match)
 	}
 }
@@ -294,7 +294,7 @@ func TestMatchAutoClaimAcceptsTokenSubsetDescriptor(t *testing.T) {
 		StartDate: "2026-01-01", Enabled: true,
 	}}
 	transaction := autoClaimTestTransaction("tx-1", "LYFT *STANDARD 10-30", "2026-01-08", "25", &account)
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, nil, nil)
 	if match == nil || match.ScheduleID != "lyft" || match.OccurrenceDate != "2026-01-08" {
 		t.Fatalf("match = %+v, want lyft on 2026-01-08", match)
 	}
@@ -328,7 +328,7 @@ func TestMatchAutoClaimPromotionKeySurvivesRename(t *testing.T) {
 	}}
 	merchantKeys := map[string]string{"sub": "netflix"}
 	transaction := autoClaimTestTransaction("tx-1", "NETFLIX.COM", "2026-02-02", "15", &account)
-	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, merchantKeys)
+	match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, merchantKeys, nil)
 	if match == nil || match.ScheduleID != "sub" || match.OccurrenceDate != "2026-02-01" {
 		t.Fatalf("match = %+v, want sub on 2026-02-01 from merchant key", match)
 	}
@@ -343,7 +343,7 @@ func TestMatchAutoClaimPromotionKeyMismatchRefusesNameMatch(t *testing.T) {
 	}}
 	merchantKeys := map[string]string{"sub": "uber"}
 	transaction := autoClaimTestTransaction("tx-1", "NETFLIX", "2026-02-01", "15", &account)
-	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, merchantKeys); match != nil {
+	if match := MatchAutoClaim(transaction, schedules, map[string]map[string]bool{}, merchantKeys, nil); match != nil {
 		t.Fatalf("match = %+v, want nil for mismatched promotion key", match)
 	}
 }
@@ -406,7 +406,7 @@ func TestMatchAutoClaimPromotionKeyRespectsOtherGates(t *testing.T) {
 	}
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {
-			match := MatchAutoClaim(item.transact, []types.Schedule{item.schedule}, item.claimed, merchantKeys)
+			match := MatchAutoClaim(item.transact, []types.Schedule{item.schedule}, item.claimed, merchantKeys, nil)
 			if item.wantMatch {
 				if match == nil || match.ScheduleID != "sub" || match.OccurrenceDate != "2026-02-01" {
 					t.Fatalf("match = %+v, want sub on 2026-02-01", match)

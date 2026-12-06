@@ -24,6 +24,9 @@ type ExecutionSnapshot struct {
 	RealizedByYear  map[string]map[string]float64
 	PaymentTerms    map[string]types.PaymentTerms
 	ProjectionStart string
+	// ClaimedAmountsBySchedule holds per-schedule claimed actuals in integer
+	// cents ordered by occurrence date, precomputed once per projection preparation.
+	ClaimedAmountsBySchedule map[string][]ClaimedAmount
 }
 
 // PreparedTransactionExecution is the handoff from amount calculation to
@@ -43,7 +46,7 @@ type PreparedTransactionExecution struct {
 // literally; only volatile amounts consult it, and only rules carry caps.
 func PrepareTransactionExecution(occurrence DatedTransactionOccurrence, date string, historicalActual bool, snapshot ExecutionSnapshot, sampledRate *float64) (PreparedTransactionExecution, error) {
 	transaction := occurrence.Transaction
-	rawRequested, err := ComputeRequestedAmount(occurrence, date, snapshot.LatestRealized, snapshot.LatestDates, snapshot.RealizedByYear, snapshot.Balances, snapshot.PaymentTerms, sampledRate)
+	rawRequested, err := ComputeRequestedAmount(occurrence, date, snapshot.LatestRealized, snapshot.LatestDates, snapshot.RealizedByYear, snapshot.Balances, snapshot.PaymentTerms, sampledRate, snapshot.ClaimedAmountsBySchedule)
 	if err != nil {
 		return PreparedTransactionExecution{}, err
 	}
@@ -78,12 +81,13 @@ func PrepareTransactionExecution(occurrence DatedTransactionOccurrence, date str
 // without granting mutation.
 func (t *TransitionRuntime) snapshotExecutionState() ExecutionSnapshot {
 	return ExecutionSnapshot{
-		Balances:        t.State.Balances,
-		LatestRealized:  t.State.LatestRealizedTransactionAmounts,
-		LatestDates:     t.State.LatestRealizedTransactionDates,
-		RealizedByYear:  t.State.RealizedTransactionAmountsByYear,
-		PaymentTerms:    t.paymentTerms,
-		ProjectionStart: t.projectionStart,
+		Balances:                 t.State.Balances,
+		LatestRealized:           t.State.LatestRealizedTransactionAmounts,
+		LatestDates:              t.State.LatestRealizedTransactionDates,
+		RealizedByYear:           t.State.RealizedTransactionAmountsByYear,
+		PaymentTerms:             t.paymentTerms,
+		ProjectionStart:          t.projectionStart,
+		ClaimedAmountsBySchedule: t.claimedAmountsBySchedule,
 	}
 }
 

@@ -8,6 +8,7 @@ import {
 const SCHEDULE_TEMPLATE_IDS: ReadonlySet<string> = new Set([
 	"schedule-percent",
 	"owed-balance",
+	"claimed-average",
 ]);
 
 export function amountTemplatesFromPresets(

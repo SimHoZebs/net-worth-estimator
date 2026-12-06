@@ -14,10 +14,10 @@ import {
 } from "../components/editors/amountDraft.ts";
 
 describe("amount catalog", () => {
-	it("uses the one versioned catalog for all ten built-in recipes", () => {
-		expect(AMOUNT_RECIPES_VERSION).toBe(1);
-		expect(AMOUNT_RECIPES).toHaveLength(10);
-		expect(new Set(AMOUNT_RECIPES.map((recipe) => recipe.id)).size).toBe(10);
+	it("uses the one versioned catalog for all eleven built-in recipes", () => {
+		expect(AMOUNT_RECIPES_VERSION).toBe(2);
+		expect(AMOUNT_RECIPES).toHaveLength(11);
+		expect(new Set(AMOUNT_RECIPES.map((recipe) => recipe.id)).size).toBe(11);
 		expect(
 			AMOUNT_RECIPES.find((recipe) => recipe.id === "federal-tax")?.fields.map(
 				(field) => field.key,

@@ -34,6 +34,13 @@ type AmountProviderContext struct {
 	// RuleStartDate is the owning rule's start date, or "" for manual
 	// transactions. It anchors the growth-factor provider.
 	RuleStartDate string
+	// RuleID is the owning schedule's ID, or "" for manual transactions.
+	// It keys ClaimedAmountsBySchedule for the claimed-average provider.
+	RuleID string
+	// ClaimedAmountsBySchedule holds per-schedule claimed actuals in integer
+	// cents ordered by occurrence date, precomputed once per projection
+	// preparation. Keyed by schedule ID.
+	ClaimedAmountsBySchedule map[string][]ClaimedAmount
 	// SampledAnnualRate is the pre-sampled annual rate for this year, or nil when unsampled.
 	// Sampling stays coordinator-owned; providers only look it up.
 	SampledAnnualRate *float64
@@ -390,6 +397,29 @@ var amountProviders = map[string]providerDefinition{
 			return nil
 		},
 	},
+	// claimed-average resolves the robust average of the owning schedule's
+	// recent claimed actuals, falling back to the required positive fallback.
+	// Only meaningful on schedules; a manual transaction resolves to fallback.
+	"claimed-average": {
+		argFields: []AmountFieldSpec{
+			{Key: ClaimedAverageFallbackArg, Kind: "money", Required: true},
+		},
+		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
+			fallback, err := claimedAverageFallback(args)
+			if err != nil {
+				return 0, err
+			}
+			var claims []ClaimedAmount
+			if ctx.RuleID != "" {
+				claims = ctx.ClaimedAmountsBySchedule[ctx.RuleID]
+			}
+			return ClaimedAverage(claims, ctx.Date, fallback, DefaultClaimedAverageConfig), nil
+		},
+		validateReferences: func(args map[string]types.JsonValue, refs *AmountReferenceContext) error {
+			_, err := claimedAverageFallback(args)
+			return err
+		},
+	},
 	// balance-fee charges a flat fee when the live balance sits below a threshold.
 	"balance-fee": {
 		argFields: []AmountFieldSpec{
@@ -598,6 +628,7 @@ func init() {
 	describe("account-balance", "Live balance of one account.")
 	describe("occurrence-rate", "Per-occurrence rate from annualRate/frequency with optional stochastic volatility.")
 	describe("growth-factor", "Compounding factor for annualGrowthRate over rule start to occurrence date.")
+	describe("claimed-average", "Robust average of the owning schedule's recent claimed actuals; positive required fallback when fewer than two claims.")
 	describe("terms-minimum", "Payment-terms minimum for one account.")
 	describe("late-fee", "Flat fee when a payment transaction fell short of its terms minimum this month.")
 	describe("balance-fee", "Flat fee when an account balance sits below a threshold.")

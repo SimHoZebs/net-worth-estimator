@@ -65,7 +65,7 @@ func settledHistoryEvents(model *types.FinancialModel, transactions []types.Tran
 		amount, err := ComputeRequestedAmount(
 			DatedTransactionOccurrence{Transaction: transaction, Index: index},
 			day, map[string]float64{}, map[string]string{}, map[string]map[string]float64{},
-			balancesByDate[day], terms, nil,
+			balancesByDate[day], terms, nil, nil,
 		)
 		if err != nil || math.IsNaN(amount) || math.IsInf(amount, 0) {
 			continue

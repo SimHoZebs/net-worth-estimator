@@ -18,7 +18,7 @@ var catalogFiles embed.FS
 
 // Version is the current catalog shape. A change to copy, descriptors, or
 // editing metadata must bump it and update both consumers deliberately.
-const Version = 1
+const Version = 2
 
 // FieldDescriptor is one edited control in a built-in recipe.
 type FieldDescriptor struct {
@@ -75,8 +75,8 @@ func Load() ([]Recipe, error) {
 	if parsed.Version != Version {
 		return nil, fmt.Errorf("amount recipe catalog version = %d, want %d", parsed.Version, Version)
 	}
-	if len(parsed.Recipes) != 10 {
-		return nil, fmt.Errorf("amount recipe catalog has %d recipes, want 10", len(parsed.Recipes))
+	if len(parsed.Recipes) != 11 {
+		return nil, fmt.Errorf("amount recipe catalog has %d recipes, want 11", len(parsed.Recipes))
 	}
 	seen := map[string]bool{}
 	for _, recipe := range parsed.Recipes {

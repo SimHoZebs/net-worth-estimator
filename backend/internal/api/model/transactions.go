@@ -229,6 +229,7 @@ func (s *handler) recordTransaction(_ context.Context, input *transactionInput) 
 		transaction.Destinations = displayDestinations(model, transaction.Destinations)
 		if transaction.Claim == nil {
 			claimed := make(map[string]map[string]bool, len(model.Schedules))
+			existingClaims := make([]types.Transaction, 0, len(model.Transactions))
 			for i := range model.Transactions {
 				existing := &model.Transactions[i]
 				if existing.Claim == nil || existing.ID == transaction.ID {
@@ -238,6 +239,7 @@ func (s *handler) recordTransaction(_ context.Context, input *transactionInput) 
 				if existing.Void || !existing.Enabled {
 					continue
 				}
+				existingClaims = append(existingClaims, *existing)
 				dates, ok := claimed[existing.Claim.ScheduleID]
 				if !ok {
 					dates = map[string]bool{}
@@ -245,7 +247,8 @@ func (s *handler) recordTransaction(_ context.Context, input *transactionInput) 
 				}
 				dates[existing.Claim.OccurrenceDate] = true
 			}
-			if match := domain.MatchAutoClaim(transaction, model.Schedules, claimed, merchantKeys); match != nil {
+			claimsBySchedule := domain.ClaimedAmountsBySchedule(existingClaims)
+			if match := domain.MatchAutoClaim(transaction, model.Schedules, claimed, merchantKeys, claimsBySchedule); match != nil {
 				transaction.Claim = match
 			}
 		}

@@ -97,6 +97,9 @@ type TransitionRuntime struct {
 	paymentTerms     map[string]types.PaymentTerms
 	projectionStart  string
 	monteCarloSample *types.MonteCarloSample
+	// claimedAmountsBySchedule holds per-schedule claimed actuals in integer
+	// cents ordered by occurrence date, precomputed once per projection preparation.
+	claimedAmountsBySchedule map[string][]ClaimedAmount
 }
 
 // CreateTransitionRuntime clones initialState and binds model context.
@@ -108,13 +111,14 @@ func CreateTransitionRuntime(model types.SimulationInputs, initialState Simulati
 		accountOrder = append(accountOrder, account.ID)
 	}
 	return &TransitionRuntime{
-		State:            CloneSimulationState(initialState),
-		model:            model,
-		accountByID:      accountByID,
-		accountOrder:     accountOrder,
-		paymentTerms:     paymentTermsByAccount(model.PaymentTerms),
-		projectionStart:  projectionStartDate,
-		monteCarloSample: monteCarloSample,
+		State:                    CloneSimulationState(initialState),
+		model:                    model,
+		accountByID:              accountByID,
+		accountOrder:             accountOrder,
+		paymentTerms:             paymentTermsByAccount(model.PaymentTerms),
+		projectionStart:          projectionStartDate,
+		monteCarloSample:         monteCarloSample,
+		claimedAmountsBySchedule: ClaimedAmountsBySchedule(model.Transactions),
 	}
 }
 

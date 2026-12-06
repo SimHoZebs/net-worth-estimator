@@ -2,6 +2,7 @@ package domain
 
 import (
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -33,6 +34,10 @@ func AutoClaimWindowDays(recurrence types.Recurrence) int {
 	}
 }
 
+// autoClaimLiteralCents parses a literal schedule amount in integer cents.
+// Only a plain expression resolver with no bound inputs and a positive finite
+// numeric amount qualifies. Shared by auto-claim matching and claimed-average
+// claim collection so literal parsing has one authority.
 func autoClaimLiteralCents(amount types.TransactionAmountResolution) (int64, bool) {
 	if amount.Resolver != "expression" {
 		return 0, false
@@ -50,6 +55,10 @@ func autoClaimLiteralCents(amount types.TransactionAmountResolution) (int64, boo
 	}
 	return int64(math.Round(parsed.Value * 100)), true
 }
+
+// autoClaimAmountTolerance is the ± fractional amount window around the
+// schedule baseline for a normal claim.
+const autoClaimAmountTolerance = 0.15
 
 func autoClaimNamesMatch(a, b string) bool {
 	left := autoClaimNameTokens(a)
@@ -198,7 +207,14 @@ func autoClaimDay(transaction types.Transaction) string {
 // MatchAutoClaim returns the single schedule occurrence a transaction records,
 // or nil when there is no unambiguous match. Zero or multiple winners means
 // no automatic claim, leaving the row for manual review.
-func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, claimed map[string]map[string]bool, merchantKeys map[string]string) *types.TransactionClaim {
+//
+// Literal schedules match amounts within ±15% of the literal. Claimed-average
+// schedules (see claimedAverageSchedule) match within ±15% of their robust
+// average baseline; a transaction outside ±15% still claims as a spike when
+// adding it keeps spikes within the schedule's spike allowance over its
+// current window. claimsBySchedule holds claimed actuals per schedule,
+// ordered by occurrence date, including claims assigned earlier in the batch.
+func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, claimed map[string]map[string]bool, merchantKeys map[string]string, claimsBySchedule map[string][]ClaimedAmount) *types.TransactionClaim {
 	if transaction.Claim != nil || transaction.Void {
 		return nil
 	}
@@ -213,11 +229,15 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 	if !ok {
 		return nil
 	}
+	transactionDollars := float64(transactionCents) / 100
+	// tier 0 = within ±15% of baseline; tier 1 = spike claim. Within-±15%
+	// candidates beat spike candidates.
 	type candidate struct {
 		scheduleID string
 		date       string
 		daysDiff   int
 		amountDiff float64
+		tier       int
 	}
 	candidates := []candidate{}
 	for i := range schedules {
@@ -238,12 +258,9 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 		} else if !autoClaimNamesMatch(transaction.Name, schedule.Name) {
 			continue
 		}
-		scheduleCents, ok := autoClaimLiteralCents(schedule.Amount)
-		if !ok {
-			continue
-		}
-		amountDiff := math.Abs(float64(transactionCents-scheduleCents)) / float64(scheduleCents)
-		if amountDiff > 0.15 {
+		scheduleCents, isLiteral := autoClaimLiteralCents(schedule.Amount)
+		claimedAvgFallback, isClaimedAverage := claimedAverageSchedule(schedule.Amount)
+		if !isLiteral && !isClaimedAverage {
 			continue
 		}
 		window := AutoClaimWindowDays(schedule.Recurrence)
@@ -294,11 +311,35 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 		if bestDate == "" {
 			continue
 		}
+		// Amount gate, evaluated once the occurrence date is known.
+		var amountDiff float64
+		tier := 0
+		if isLiteral {
+			amountDiff = math.Abs(float64(transactionCents-scheduleCents)) / float64(scheduleCents)
+			if amountDiff > autoClaimAmountTolerance {
+				continue
+			}
+		} else {
+			claims := claimsBySchedule[schedule.ID]
+			baseline := ClaimedAverage(claims, "", claimedAvgFallback, DefaultClaimedAverageConfig)
+			amountDiff = math.Abs(transactionDollars-baseline) / baseline
+			if amountDiff > autoClaimAmountTolerance {
+				// Spike claim: simulate inserting this transaction into the
+				// window and allow it only when spikes stay within allowance
+				// and the new amount itself is an excluded spike.
+				candidateClaim := ClaimedAmount{OccurrenceDate: bestDate, Cents: transactionCents}
+				if !ClaimedAverageSpikeClaimAllowed(claims, candidateClaim, "", DefaultClaimedAverageConfig) {
+					continue
+				}
+				tier = 1
+			}
+		}
 		candidates = append(candidates, candidate{
 			scheduleID: schedule.ID,
 			date:       bestDate,
 			daysDiff:   bestDiff,
 			amountDiff: amountDiff,
+			tier:       tier,
 		})
 	}
 	if len(candidates) == 0 {
@@ -306,14 +347,15 @@ func MatchAutoClaim(transaction types.Transaction, schedules []types.Schedule, c
 	}
 	best := candidates[0]
 	for _, item := range candidates[1:] {
-		if item.daysDiff < best.daysDiff ||
-			(item.daysDiff == best.daysDiff && item.amountDiff < best.amountDiff) {
+		if item.tier < best.tier ||
+			(item.tier == best.tier && item.daysDiff < best.daysDiff) ||
+			(item.tier == best.tier && item.daysDiff == best.daysDiff && item.amountDiff < best.amountDiff) {
 			best = item
 		}
 	}
 	tied := 0
 	for _, item := range candidates {
-		if item.daysDiff == best.daysDiff && item.amountDiff == best.amountDiff {
+		if item.tier == best.tier && item.daysDiff == best.daysDiff && item.amountDiff == best.amountDiff {
 			tied++
 		}
 	}
@@ -344,13 +386,17 @@ func FindAutoClaims(transactions []types.Transaction, schedules []types.Schedule
 		}
 		dates[transaction.Claim.OccurrenceDate] = true
 	}
+	// Claimed-actual amounts per schedule, ordered by occurrence date; claims
+	// assigned earlier in this batch are added so later transactions in the
+	// batch see them.
+	claimsBySchedule := ClaimedAmountsBySchedule(transactions)
 	updates := []types.TransactionClaimUpdate{}
 	for i := range transactions {
 		transaction := &transactions[i]
 		if transaction.Claim != nil {
 			continue
 		}
-		match := MatchAutoClaim(*transaction, schedules, claimed, merchantKeys)
+		match := MatchAutoClaim(*transaction, schedules, claimed, merchantKeys, claimsBySchedule)
 		if match == nil {
 			continue
 		}
@@ -364,6 +410,26 @@ func FindAutoClaims(transactions []types.Transaction, schedules []types.Schedule
 			claimed[match.ScheduleID] = dates
 		}
 		dates[match.OccurrenceDate] = true
+		// A literal claimed actual assigned earlier in the batch counts
+		// toward the window and spike allowance for later transactions.
+		// Claimed-average inputs stay restricted to enabled, non-void,
+		// non-pending rows, matching ClaimedAmountsBySchedule.
+		if transaction.Enabled && !transaction.Void && !transaction.Pending {
+			if transactionCents, literal := autoClaimLiteralCents(transaction.Amount); literal {
+				claimsBySchedule[match.ScheduleID] = insertClaimedAmountSorted(claimsBySchedule[match.ScheduleID], ClaimedAmount{
+					OccurrenceDate: match.OccurrenceDate,
+					Cents:          transactionCents,
+				})
+			}
+		}
 	}
 	return updates
+}
+
+func insertClaimedAmountSorted(claims []ClaimedAmount, claim ClaimedAmount) []ClaimedAmount {
+	out := make([]ClaimedAmount, 0, len(claims)+1)
+	out = append(out, claims...)
+	out = append(out, claim)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].OccurrenceDate < out[j].OccurrenceDate })
+	return out
 }

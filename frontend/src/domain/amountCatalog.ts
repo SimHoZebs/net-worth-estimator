@@ -73,6 +73,12 @@ export const FALLBACK_PROVIDERS: CopyEntry[] = [
 		summary:
 			"Charges a flat fee only when the account balance sits below a limit on that date. Otherwise zero.",
 	},
+	{
+		name: "claimed-average",
+		label: "Average of recent payments",
+		summary:
+			"Schedule amount follows the robust average of its recent claimed actuals. Occasional one-off spikes are excluded; a genuine price change moves the average. Falls back to the starting amount until enough claims exist.",
+	},
 ];
 
 /** One edited control in an amount recipe: its wire path and its editor. */
@@ -115,7 +121,7 @@ export interface AmountRecipe {
 }
 
 /**
- * The ten built-in recipes come from one versioned catalog shared with the
+ * The eleven built-in recipes come from one versioned catalog shared with the
  * backend seeder. Editing copy, descriptors, or fields happens in
  * amountRecipes.v1.json; scripts/refresh-amount-recipes syncs the Go copy.
  */

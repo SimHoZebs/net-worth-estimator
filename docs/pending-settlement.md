@@ -116,8 +116,24 @@ manual link. A schedule created from a confirmed pattern stores that pattern's
 normalized merchant key on its promotion, so future movements are matched by
 the observed merchant identity instead of the editable schedule name. Renaming
 the schedule leaves its automatic claims intact. Schedules with no promotion
-keep the name-based match, and every other route, amount, date-window, and
+keep the name-based match, and every other route, date-window, and
 single-winner gate stays unchanged.
+
+Amount matching depends on the schedule's amount. A literal schedule claims a
+row whose amount is within ±15% of the literal. A claimed-average schedule
+(`claimed-average` amount provider, see the amounts section of
+TECHNICAL_OVERVIEW) claims a row within ±15% of its robust-average baseline:
+the robust average of the schedule's existing claims (all current claims;
+same function), falling back to the schedule's `fallback` amount. A row
+outside ±15% of the baseline still claims as a spike when simulating its
+insertion keeps spikes within the schedule's spike allowance over the
+last-window claims and the new amount is itself an excluded spike
+(developer configuration `ClaimedAverageConfig.SpikeAllowance` in
+`DefaultClaimedAverageConfig`, not a user setting); otherwise it does not
+claim. A claim assigned earlier in the same batch counts toward the window
+and spike allowance for later transactions in that batch. Within-±15%
+candidates beat spike candidates, and zero or multiple winners still means no
+automatic claim. Literal schedules keep today's behavior.
 
 ## Appendix A: merchant profiles
 
