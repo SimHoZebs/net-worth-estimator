@@ -15,10 +15,15 @@ async function expectNoActions(page: Page) {
 	await expect(
 		page.getByRole("button", { name: "Save changes", exact: true }),
 	).toHaveCount(0);
-	const padding = await page
-		.getByRole("region", { name: "Account details" })
-		.evaluate((element) => getComputedStyle(element).paddingBottom);
-	expect(padding).toBe("0px");
+	// The padding change runs through the 0.01ms reduced-motion transition,
+	// which settles only on a rendered frame, so poll for the settled value.
+	await expect
+		.poll(() =>
+			page
+				.getByRole("region", { name: "Account details" })
+				.evaluate((element) => getComputedStyle(element).paddingBottom),
+		)
+		.toBe("0px");
 }
 
 async function expectActions(page: Page) {
@@ -68,10 +73,13 @@ async function assertMobileGeometry(
 		0,
 	);
 
-	const sectionPadding = await page
-		.getByRole("region", { name: "Account details" })
-		.evaluate((element) => getComputedStyle(element).paddingBottom);
-	expect(sectionPadding).toBe(`${57 + Math.max(12, safeArea.bottom)}px`);
+	await expect
+		.poll(() =>
+			page
+				.getByRole("region", { name: "Account details" })
+				.evaluate((element) => getComputedStyle(element).paddingBottom),
+		)
+		.toBe(`${57 + Math.max(12, safeArea.bottom)}px`);
 	const insideTab = await bar.evaluate((element) =>
 		Boolean(element.closest('[role="tabpanel"]')),
 	);
