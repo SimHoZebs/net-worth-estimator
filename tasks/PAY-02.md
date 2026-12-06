@@ -29,7 +29,7 @@ A planned purchase is a draw on the paycheck ledger from PAY-01.
 - **Queue:** priority order, greedy placement and a blocked item holding the
   queue all stay as they are.
 - **Beyond the ledger:** a purchase that does not fit within the ledger horizon
-  has no date. The page says so and points to what-if or financial
+  has no date. The page says so and points to financial
   independence for long-term affordability.
 
 ## Reuse

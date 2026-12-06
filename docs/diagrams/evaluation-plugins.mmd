@@ -1,10 +1,10 @@
 flowchart TB
     READ["ProjectionReader
     stored rows plus live history"] --> READER["Evaluation Reader
-    thresholds plus balances plus fulfillment"]
+    net-worth threshold plus account balance plus Funding gaps plus cycle fulfillment"]
     READ --> SIM["Evaluation Simulator
-    independence plus planned purchases plus what-if"]
-    SIM -.->|"Isolated what-if inputs"| PRE["Shared Projection Pipeline"]
+    financial independence"]
+    SIM -.-> PRE["Shared Projection Pipeline"]
     READER --> UI["Frontend"]
     SIM --> UI
     READ --> UI

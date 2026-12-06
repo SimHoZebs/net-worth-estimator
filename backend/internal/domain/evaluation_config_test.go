@@ -136,28 +136,6 @@ func TestParseFulfillmentConfigKeepsNullAndEmptySemantics(t *testing.T) {
 	}
 }
 
-func TestParseWhatIfConfigKeepsDiagnostics(t *testing.T) {
-	cases := []struct {
-		config  any
-		wantErr string
-	}{
-		{"not an object", "What-if config must be an object."},
-		{map[string]any{"unknown": []any{}}, `What-if field "unknown" is not supported.`},
-		{map[string]any{"addedAccounts": "x"}, `What-if field "addedAccounts" must be an array.`},
-		{map[string]any{"disabledAccountIds": []any{""}}, `What-if field "disabledAccountIds" must be an array of non-empty IDs.`},
-		{map[string]any{"addedSchedules": []any{map[string]any{}}}, `What-if field "addedSchedules" items must include an id.`},
-	}
-	for _, testCase := range cases {
-		_, err := parseWhatIfConfig(testCase.config)
-		if err == nil || err.Error() != testCase.wantErr {
-			t.Fatalf("config %v: error = %v, want %q", testCase.config, err, testCase.wantErr)
-		}
-	}
-	if _, err := parseWhatIfConfig(map[string]any{"disabledAccountIds": []any{"checking"}}); err != nil {
-		t.Fatalf("valid what-if config: %v", err)
-	}
-}
-
 // Model validation and the runtime must report the same text through the one
 // parser each evaluator owns.
 func TestEvaluatorValidationSharesParser(t *testing.T) {

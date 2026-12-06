@@ -20,7 +20,6 @@ const (
 	EvaluationTypeAccountBalance         = "accountBalance"
 	EvaluationTypeTransactionFulfillment = "transactionFulfillment"
 	EvaluationTypeCycleFulfillment       = "cycleFulfillment"
-	EvaluationTypeWhatIf                 = "whatIf"
 )
 
 // EvaluationTypeOrder controls evaluation type ordering; table arrays
@@ -31,7 +30,6 @@ var EvaluationTypeOrder = []string{
 	EvaluationTypeAccountBalance,
 	EvaluationTypeTransactionFulfillment,
 	EvaluationTypeCycleFulfillment,
-	EvaluationTypeWhatIf,
 }
 
 // JsonValue represents arbitrary JSON values in wire payloads.

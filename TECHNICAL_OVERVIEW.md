@@ -169,7 +169,6 @@ Resolution rules:
 - Production omits `model` and `overrides`; the stored model supplies the base.
 - A supplied model affects only that request and exists for tests, fixtures, and offline tooling.
 - `overrides` are applied by `types.ApplyModelOverrides` to a new model value; stored state is unchanged.
-- What-if scenarios do not use base overrides. They run as `whatIf` simulator evaluations with inline added, disabled, and modified copies.
 - `range` selects response dates inclusively and is required: a missing range fails request validation (422), and an empty, malformed, or inverted range returns 400. Either bound may be omitted for an open end. Only timeline rows and transaction events are filtered. Evaluations, totals, summary, milestones, and account summaries retain complete-result values, even for history-only or empty intervals. The simulation receives no response range. Every request computes the complete result directly; the range only filters the response.
 - `settings.asOfInstant` is an optional exact cut (Unix seconds) refining the start date: history is applied through the instant, the start day's afternoon events simulate, and morning occurrences already applied are suppressed by identity so nothing executes twice. It must fall on the start date; omitted means the calendar-day end cut at the end of the start day.
 - `POST /v1/position` and `GET /v1/accounts/balances` accept the same cut as an `asOfDate` date or RFC 3339 instant (`asOf` query); all three agree at an identical cut because they share one chronological application.
@@ -326,8 +325,8 @@ lives in `transaction_sync_keys`, separate from local transaction IDs (see
 The canonical projection state, assembled payload, projected events,
 statistics, and evaluation outputs persist per user in the projection
 tables. See [unified projection](docs/unified-projection.md) for the
-persistence contract: canonical identity, read and refresh rules, dirty
-rules, and what-if isolation.
+persistence contract: canonical identity, read and refresh rules, and dirty
+rules.
 
 ### Social operations
 
@@ -341,7 +340,7 @@ for the audit and idempotency contract.
 Stored results are served only from a clean state whose published revision
 matches; anything else recomputes the full window or computes directly. See
 [unified projection](docs/unified-projection.md) for canonical identity, read
-and refresh rules, dirty rules, and what-if isolation.
+and refresh rules, and dirty rules.
 
 Consequences:
 
@@ -556,8 +555,6 @@ The kernel:
 | `accountBalanceDefinition`        | `accountBalance`        |
 | `transactionFulfillmentDefinition`    | `transactionFulfillment`    |
 | `cycleFulfillmentDefinition`      | `cycleFulfillment`      |
-| `plannedPurchasesDefinition`      | `plannedPurchases`      |
-| `whatIfDefinition`                | `whatIf`                |
 
 `types.EvaluationTypeOrder` fixes table order. Each table preserves stored order. Instance IDs are globally unique across all tables.
 

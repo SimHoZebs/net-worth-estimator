@@ -20,7 +20,6 @@ func TestValidateEvaluationConfigMatchesWritePath(t *testing.T) {
 		{"accountBalance", "nope", "Account balance target must be an object."},
 		{"netWorthThreshold", "nope", "Net worth threshold target must be a finite number."},
 		{"financialIndependence", map[string]any{}, "Financial independence configuration is invalid."},
-		{"whatIf", []any{}, "What-if config must be an object."},
 	}
 	for _, c := range cases {
 		err := ValidateEvaluationConfig(c.kind, c.config)

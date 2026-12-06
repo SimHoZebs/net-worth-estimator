@@ -40,7 +40,7 @@ func TestEvaluationRegistryClassifiesShippedDefinitions(t *testing.T) {
 			t.Fatalf("missing shipped definition for %s", entry)
 		}
 		switch entry {
-		case types.EvaluationTypeFinancialIndependence, types.EvaluationTypeWhatIf:
+		case types.EvaluationTypeFinancialIndependence:
 			if !definition.IsSimulator() {
 				t.Fatalf("%s must be an explicit simulator", entry)
 			}

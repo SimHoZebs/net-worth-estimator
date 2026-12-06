@@ -236,7 +236,6 @@ type EvaluationInstanceTables = {
 	accountBalance: EvaluationInstance[];
 	transactionFulfillment: EvaluationInstance[];
 	cycleFulfillment?: EvaluationInstance[];
-	whatIf?: EvaluationInstance[];
 };
 
 export type EvaluationTables = Omit<
@@ -347,7 +346,6 @@ type ResultEnvelopeTables = {
 	accountBalance: EvaluationResultEnvelope[];
 	transactionFulfillment: EvaluationResultEnvelope[];
 	cycleFulfillment?: EvaluationResultEnvelope[];
-	whatIf?: EvaluationResultEnvelope[];
 };
 
 export type EvaluationResultTables = Omit<
@@ -559,7 +557,6 @@ export function toGeneratedEvaluationTables(
 			toGeneratedEvaluationInstance,
 		),
 		cycleFulfillment: optionalInstances(tables.cycleFulfillment),
-		whatIf: optionalInstances(tables.whatIf),
 	};
 }
 
@@ -812,14 +809,12 @@ export function normalizeEvaluationResultTables(
 	if (!isRecord(value))
 		throw new Error("The server returned no evaluation result tables.");
 	const cycleFulfillment = nullableEnvelopes(value.cycleFulfillment);
-	const whatIf = nullableEnvelopes(value.whatIf);
 	return {
 		financialIndependence: requiredEnvelopes(value, "financialIndependence"),
 		netWorthThreshold: requiredEnvelopes(value, "netWorthThreshold"),
 		accountBalance: requiredEnvelopes(value, "accountBalance"),
 		transactionFulfillment: requiredEnvelopes(value, "transactionFulfillment"),
 		...(cycleFulfillment === undefined ? {} : { cycleFulfillment }),
-		...(whatIf === undefined ? {} : { whatIf }),
 	};
 }
 

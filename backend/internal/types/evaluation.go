@@ -80,7 +80,6 @@ type (
 	BalanceEvaluation     = EvaluationInstance[JsonValue]
 	FulfillmentEvaluation = EvaluationInstance[JsonValue]
 	CycleEvaluation       = EvaluationInstance[JsonValue]
-	WhatIfEvaluation      = EvaluationInstance[JsonValue]
 )
 
 type EvaluationTables struct {
@@ -89,7 +88,6 @@ type EvaluationTables struct {
 	AccountBalance         []BalanceEvaluation     `json:"accountBalance"`
 	TransactionFulfillment []FulfillmentEvaluation `json:"transactionFulfillment"`
 	CycleFulfillment       []CycleEvaluation       `json:"cycleFulfillment"`
-	WhatIf                 []WhatIfEvaluation      `json:"whatIf,omitempty"`
 }
 
 func EmptyEvaluationTables() EvaluationTables {

@@ -44,13 +44,6 @@ safe-spending settings do not dirty. No runtime or setup path converts an
 older projection shape. Version upgrades belong to the operator migration
 body only.
 
-## What-if isolation
-
-What-if scenarios run as simulator evaluations with inline added,
-disabled, and modified copies against a copy of the pipeline. They never
-mutate stored rows. Promote applies the set as sequential row saves;
-discard drops the copy.
-
 ## Persistence
 
 The authoritative schema is `backend/internal/store/adapters/sqlite/schema.go`. The projection tables are:

@@ -1086,7 +1086,7 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
 # candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$closing_day_source" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='whatIf';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$closing_day_source" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -2766,6 +2766,47 @@ fi
 test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM evaluations WHERE type = 'plannedPurchases';")" = 0 \
   || fail "Candidate still carries plannedPurchases evaluation rows. Original unchanged; backup retained at $backup. Keep the API stopped."
 
+# Retire the removed whatIf projection evaluation. Stored rows of type
+# whatIf are captured first so their evaluation_outputs rows can be
+# deleted by (user_id, instance_id): outputs have no foreign key to
+# evaluations, and their kind column is deterministic or stochastic,
+# never the evaluation type. The evaluations rows are then deleted
+# (pinned rows cascade). Output rows left behind by earlier instance
+# deletes have no evaluation row to identify their type; they are
+# derived cache rows the reader ignores, so they stay in place.
+# Production has none, but Compose and dev might.
+if ! sqlite3 "$candidate" <<'SQL' > "$backup/retire-whatif-evaluations.log" 2>&1
+.bail on
+PRAGMA foreign_keys=ON;
+BEGIN;
+CREATE TABLE _retired_whatif_instances (
+  user_id TEXT NOT NULL,
+  instance_id TEXT NOT NULL
+);
+INSERT INTO _retired_whatif_instances
+  SELECT user_id, instance_id FROM evaluations WHERE type = 'whatIf';
+DELETE FROM evaluation_outputs
+WHERE EXISTS (
+  SELECT 1 FROM _retired_whatif_instances r
+  WHERE r.user_id = evaluation_outputs.user_id
+    AND r.instance_id = evaluation_outputs.instance_id
+);
+DELETE FROM evaluations WHERE type = 'whatIf';
+COMMIT;
+SQL
+then
+  printf 'migrate: whatIf evaluation retirement failed: %s\n' "$(cat "$backup/retire-whatif-evaluations.log")" >&2
+  fail "Candidate whatIf evaluation retirement failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM evaluations WHERE type = 'whatIf';")" = 0 \
+  || fail "Candidate still carries whatIf evaluation rows. Original unchanged; backup retained at $backup. Keep the API stopped."
+test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM evaluation_outputs o JOIN _retired_whatif_instances r ON r.user_id = o.user_id AND r.instance_id = o.instance_id;")" = 0 \
+  || fail "Candidate still carries whatIf evaluation output rows. Original unchanged; backup retained at $backup. Keep the API stopped."
+sqlite3 "$candidate" "DROP TABLE _retired_whatif_instances;" \
+  || fail "Cannot drop the captured whatIf instance table. Original unchanged; backup retained at $backup. Keep the API stopped."
+test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_retired_whatif_instances';")" = 0 \
+  || fail "Candidate still carries the captured whatIf instance table. Original unchanged; backup retained at $backup. Keep the API stopped."
+
 # Prune historical forward no-op bank checkpoints on the candidate. The
 # runtime sync path already skips these rows; this removes rows that predate
 # that guard. Owner rows, first observations, and changed available balances
@@ -2880,6 +2921,8 @@ test "$(closing_day_source_state "$db")" = current \
   || fail "Published database failed closing-day provenance verification. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type = 'plannedPurchases';")" = 0 \
   || fail "Published database still carries plannedPurchases evaluation rows. Recover from the verified backup at $backup. Keep the API stopped."
+test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type = 'whatIf';")" = 0 \
+  || fail "Published database still carries whatIf evaluation rows. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('monte_carlo_statistics') WHERE name='is_historical';")" = 1 \
   || fail "Published database is missing the range statistics historical flag. Recover from the verified backup at $backup. Keep the API stopped."
 check_recurrence "$db" || fail "Published database failed schedule recurrence verification. Recover from the verified backup at $backup. Keep the API stopped."

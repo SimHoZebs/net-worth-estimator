@@ -23,7 +23,7 @@ const svg = (name: string) => themeSvg(readFileSync(join(dir, `${name}.svg`), "u
 
 const sections: Array<{ id: string; title: string; blurb: string }> = [
   { id: "recurrence-workflow", title: "1. Recurrence workflow", blurb: "Rules classify as deterministic or stochastic, run through the baseline engine or the Monte Carlo runner, and land in the unified reader." },
-  { id: "evaluation-plugins", title: "2. Evaluation plugins", blurb: "The reader answers from the flat projection cache plus live history. The simulator runs branch evaluations, including isolated what-if inputs." },
+  { id: "evaluation-plugins", title: "2. Evaluation plugins", blurb: "The reader answers from the flat projection cache plus live history. The simulator runs financial independence evaluations through the shared projection pipeline." },
 ];
 
 const nav = sections.map((s) => `<a href="#${s.id}">${s.title}</a>`).join("\n      ");

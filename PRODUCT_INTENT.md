@@ -42,8 +42,7 @@ The planner needs to:
 - evaluate planned spending, debt payments, income, and withdrawals;
 - identify the first important constraint before it becomes a crisis;
 - separate near-term safe spending from longer-term model constraints when the evidence supports it;
-- test assumptions in a what-if without changing saved state;
-- understand the consequence of a change before deciding whether to keep it; and
+- understand the consequence of a saved change, and reverse it by a further edit if it should not be kept; and
 - retain confidence that displayed values reflect the intended source data.
 
 ### Secondary audience: the model maintainer
@@ -78,9 +77,8 @@ The product must help the user complete these jobs:
 | Why does it fail?                | The relevant account, transaction, limit, funding source, or other model constraint.                                                          |
 | What is happening soon?          | Cash available, upcoming commitments, replenishment cadence, and a conservative near-term spending assessment when supported by saved state. |
 | What is the model made of?       | Accounts, contributions, transfers, planned income, recurring rules, one-time transactions, balance checks, and goal definitions.            |
-| What happens if I change this?   | A what-if simulator outcome that can be compared descriptively with the saved state.                                                          |
 | Can I trust this?                | Clear separation of recorded facts, assumptions, planned transactions, projections, ranges, goal outcomes, and inferred evidence.            |
-| How do I fix or verify it?       | A precise path to the relevant record or assumption, followed by an immediate save for base rows or an explicit promote or discard for a what-if.                                    |
+| How do I fix or verify it?       | A precise path to the relevant record or assumption, followed by an immediate save for base rows.                                    |
 
 ## 4. Core concepts
 
@@ -94,7 +92,6 @@ The product must make these concepts understandable without specialist documenta
 | **Schedule**                | A standing instruction that repeats or constrains a transaction associated with an account.                                                                                                                                                                                                                                                            |
 | **One-time**                  | A dated single movement into, out of, or between accounts.                                                                                                                                                                                                                                                                                             |
 | **Saved model**             | The saved collection of accounts, transactions, balance checks, assumptions, source information, and goal definitions. The base projection runs only off this saved state.                                                                                                                                                                         |
-| **What-if**                 | A simulator evaluation that layers hypothetical additions, disables, and modified copies on top of the saved model without changing it. Promoting writes those changes into saved state; discarding removes the what-if instance.                                                                                                              |
 | **Projection**              | A calculated future path from the saved model and chosen horizon.                                                                                                                                                                                                                                                                              |
 | **Range**                   | A percentile band across sampled scenarios. Its meaning must remain clear without requiring specialist terminology.                                                                                                                                                                                                                            |
 | **Evaluation**              | A named question applied to a projection, such as whether a goal is reached, spending is sustainable, or scheduled transactions are fulfilled.                                                                                                                                                                                                          |
@@ -206,7 +203,7 @@ The product must support deliberate maintenance of:
 - source ownership and read-only status; and
 - validation diagnostics.
 
-Every proposed change must be understandable before it is saved or promoted. Saved edits apply immediately and are reversed by a further edit. A removed item must remain distinguishable from a newly added item or an exclusion. Interrupted what-if work survives only as its saved evaluation instance. An interrupted save or promote leaves only completed changes; recovery is to repeat the remainder or re-edit.
+Every proposed change must be understandable before it is saved. Saved edits apply immediately and are reversed by a further edit. A removed item must remain distinguishable from a newly added item or an exclusion. An interrupted save leaves only completed changes; recovery is to repeat the remainder or re-edit.
 
 ### 5.8 Transaction-derived pay evidence
 
@@ -232,7 +229,6 @@ Inferred net pay must never be presented as gross salary, used to silently chang
 The product must distinguish:
 
 - source- or balance-check-backed from modeled;
-- saved from what-if;
 - current from stale;
 - validated from invalid;
 - read-only from writable;
@@ -252,15 +248,15 @@ Useful provenance includes:
 
 Provenance must remain available whenever a user questions a material value.
 
-## 6. Safe experimentation and comparison
+## 6. Projection and comparison
 
 The simulation lifecycle is:
 
 ```text
-saved model → what-if simulator → evaluated consequence → compare → promote or discard
+saved model → projection → evaluated consequence
 ```
 
-The base projection runs only off saved rows. Draft keystrokes never issue backend queries. Components that need a projection request the updated result; record-only views do not start one. A what-if must remain visibly distinct from saved state. Promoting writes the what-if changes into saved state; discarding removes the what-if instance.
+The base projection runs only off saved rows. Draft keystrokes never issue backend queries. Components that need a projection request the updated result; record-only views do not start one.
 
 A comparison is useful when it answers:
 
@@ -270,7 +266,6 @@ The product must establish:
 
 - which measures are being compared;
 - which state is current;
-- which what-if scenario is associated with the evaluated state;
 - the horizon, source, and relevant assumptions;
 - whether the compared contexts are sufficiently comparable; and
 - that the comparison is descriptive rather than causal proof.
@@ -317,7 +312,7 @@ The product should favor recognition over unnecessary reading, structure over re
 
 ### Make state visible
 
-The user should never need to guess whether an outcome belongs to saved state, a what-if scenario, a previous evaluation, or a calculation still in progress.
+The user should never need to guess whether an outcome belongs to saved state, a previous evaluation, or a calculation still in progress.
 
 ### Keep capability failures local
 
@@ -344,7 +339,6 @@ The product must handle these states coherently regardless of interaction struct
 - provisional outcome;
 - stale outcome;
 - read-only source;
-- what-if scenario;
 - failed save; and
 - successful save.
 
@@ -387,7 +381,7 @@ The product is not intended to become:
 - a multi-currency reporting platform; or
 - a place where multiple alternative models are silently stored and restored.
 
-The product should keep authoritative financial data separate from what-if scenarios and should not expose internal calculation machinery as the primary experience.
+The product should not expose internal calculation machinery as the primary experience.
 
 A source integration may support the model-maintainer workflow, but source availability alone does not justify a general financial-operations product.
 
@@ -398,9 +392,9 @@ The product is aligned with this intent when a user can:
 - state the current position, projected future position, and most important uncertainty;
 - identify the first meaningful failure and its cause;
 - distinguish recorded, planned, modeled, and inferred information;
-- understand whether an outcome is saved, what-if, provisional, stale, or incomplete;
+- understand whether an outcome is saved, provisional, stale, or incomplete;
 - trace a material conclusion to supporting records;
-- test a change safely and compare the consequence under a known context;
+- compare the consequence of a saved change under a known context;
 - distinguish near-term safe spending from longer-term structural constraints;
 - recover from invalid data or failed calculation with a specific next step;
 - inspect the evidence and limitations behind transaction-derived inference; and
@@ -419,7 +413,6 @@ authorize removing a shipped capability; it requires an explicit decision.
 - What rule, if any, should combine near-term safe spending constraints and longer-term structural constraints?
 - Should safe spending become a reusable concept or remain a personal extension?
 - How much record-level evidence should be available for transaction-derived inference?
-- How many what-if scenarios should persist, and should comparisons ever become durable records?
 - Which approximation labels are acceptable for debt payoff and other derived dates?
 - What level of scenario detail is useful without overwhelming the user?
 - What future audiences, currencies, structures, or privacy requirements should shape the product?

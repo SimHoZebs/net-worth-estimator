@@ -2653,3 +2653,46 @@ test("stored plannedPurchases evaluation rows are deleted (pinned cascade); reru
   assert.match(repeat.stdout, /verified, nothing to do/);
   assert.equal(await sha256File(db), hashAfter);
 });
+
+test("stored whatIf evaluation rows and their outputs are deleted by instance (pinned cascade); orphan outputs stay; rerun is a no-op", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-retire-whatif-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `INSERT INTO evaluations(user_id,type,instance_id,position,name,enabled,config_json) VALUES
+    ('${owner}','whatIf','scenario',0,'Scenario',1,'{}'),
+    ('${owner}','netWorthThreshold','t',0,'T',1,'{}');`);
+  await sqlite(db, `INSERT INTO pinned_evaluations(user_id,instance_id,position) VALUES
+    ('${owner}','scenario',0),
+    ('${owner}','t',1);`);
+  // evaluation_outputs.kind is the output kind (deterministic/stochastic),
+  // never the evaluation type, so the what-if instance's rows carry both.
+  await sqlite(db, `INSERT INTO evaluation_outputs(user_id,projection_state_id,kind,instance_id,position,name,status,diagnostics_json,built_revision,deterministic_json,probabilistic_json) VALUES
+    ('${owner}','state-1','deterministic','scenario',0,'Scenario','satisfied','[]',7,'{"deterministic":1}','{"probabilistic":2}'),
+    ('${owner}','state-1','stochastic','scenario',0,'Scenario','satisfied','[]',7,'{"deterministic":1}','{"probabilistic":2}'),
+    ('${owner}','state-1','deterministic','t',0,'T','satisfied','[]',7,'{"deterministic":3}','{"probabilistic":4}'),
+    ('${owner}','state-1','stochastic','t',0,'T','satisfied','[]',7,'{"deterministic":3}','{"probabilistic":4}'),
+    ('${owner}','state-1','deterministic','orphan',1,'Orphan','satisfied','[]',7,'{"deterministic":5}','{"probabilistic":6}');`);
+  const outputColumns = "user_id,projection_state_id,kind,instance_id,position,name,status,diagnostics_json,built_revision,deterministic_json,probabilistic_json";
+  const otherBefore = await rows(db, "SELECT user_id,type,instance_id,position,name,enabled,config_json FROM evaluations WHERE type!='whatIf' ORDER BY instance_id;");
+  const otherOutputsBefore = await rows(db, `SELECT ${outputColumns} FROM evaluation_outputs WHERE instance_id!='scenario' ORDER BY kind,instance_id;`);
+  const otherPinsBefore = await rows(db, "SELECT user_id,instance_id,position FROM pinned_evaluations WHERE instance_id!='scenario' ORDER BY instance_id;");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM evaluation_outputs WHERE instance_id='scenario' AND kind='deterministic';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM evaluation_outputs WHERE instance_id='scenario' AND kind='stochastic';"), "1");
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM evaluations WHERE type='whatIf';"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM evaluation_outputs WHERE instance_id='scenario';"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pinned_evaluations WHERE instance_id='scenario';"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='_retired_whatif_instances';"), "0");
+  assert.equal(await rows(db, "SELECT user_id,type,instance_id,position,name,enabled,config_json FROM evaluations WHERE type!='whatIf' ORDER BY instance_id;"), otherBefore);
+  assert.equal(await rows(db, `SELECT ${outputColumns} FROM evaluation_outputs WHERE instance_id!='scenario' ORDER BY kind,instance_id;`), otherOutputsBefore);
+  assert.equal(await rows(db, "SELECT user_id,instance_id,position FROM pinned_evaluations WHERE instance_id!='scenario' ORDER BY instance_id;"), otherPinsBefore);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});

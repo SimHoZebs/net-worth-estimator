@@ -46,13 +46,10 @@ Recorded-history application order is owned in
 Two computations over the same saved model. The **projection** is the single calculated path. The **range** is a percentile band across sampled scenarios.
 
 - **Scenario** names one sampled assumption set, as in "80% of 400 scenarios".
-- **What-if** names a simulator evaluation that branches from the projection to test hypothetical additions, disables, and modified copies without changing saved state. It is distinct from a sampled scenario. Promote applies it as sequential saves. Discard deletes the evaluation.
 
 ## D. Changes
 
 Base edits save immediately and invalidate affected calculations. Components request a new projection only when they need its result.
-
-Use **changes** only for a what-if evaluation that is not yet promoted. **Promote** applies it as sequential saves. **Discard** deletes the evaluation.
 
 - The saved result in a comparison is the **saved model**.
 
@@ -68,7 +65,7 @@ Use **evaluation**. The three roles below are distinct and stay distinct:
 
 Use **Funding gaps** for the default transaction-funding evaluation and its outlook summary. Use **Funding gap** for one inspector item and **No projected funding gaps** for a clear result. Keep custom evaluation names. `transactionFulfillment` remains the engine's storage and API identifier; the stored default name "Transaction fulfillment" displays as "Funding gaps" without a data rewrite.
 
-`EvaluationTypeOrder` in `backend/internal/types/model.go` fixes the display order of the evaluation tables: financial independence, net-worth threshold, account balance, Funding gaps, cycle fulfillment, what-if. `EvaluationRegistry` in `backend/internal/domain/evaluation_runtime.go` owns the registered definitions; cycle fulfillment is shipped (`cycleFulfillmentDefinition` in `backend/internal/domain/evaluation_cycle.go`).
+`EvaluationTypeOrder` in `backend/internal/types/model.go` fixes the display order of the evaluation tables: financial independence, net-worth threshold, account balance, Funding gaps, cycle fulfillment. `EvaluationRegistry` in `backend/internal/domain/evaluation_runtime.go` owns the registered definitions; cycle fulfillment is shipped (`cycleFulfillmentDefinition` in `backend/internal/domain/evaluation_cycle.go`).
 
 ## F. Income evidence
 
@@ -243,8 +240,7 @@ calculation authority; the quoted labels are the exact interface strings.
 | ------------------------ | ------------------------------------- |
 | compute the single path  | project (code, docs), calculate (copy) |
 | compute the sampled band | calculate (copy)                      |
-| send edits to the server | save (base rows), promote (what-if)    |
-| throw away a what-if     | discard                               |
+| send edits to the server | save                                    |
 | read the model           | load (copy), read (code)               |
 | load a model into SQLite | import |
 | sync a bank              | sync                                  |

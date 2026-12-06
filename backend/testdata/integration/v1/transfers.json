@@ -49,8 +49,7 @@
           "cycleFulfillment": [],
           "financialIndependence": [],
           "netWorthThreshold": [],
-          "transactionFulfillment": [],
-          "whatIf": []
+          "transactionFulfillment": []
         },
         "transactions": [
           {

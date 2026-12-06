@@ -397,16 +397,6 @@ func filterDeletionRows[T any](rows []T, keep func(T) bool) []T {
 }
 
 func dependentDeletionEvaluations(model *types.FinancialModel, plan accountDeletionPlan) ([]string, error) {
-	references := domain.AmountReferenceContext{AccountIDs: map[string]bool{}, TransactionIDs: map[string]bool{}}
-	for _, account := range model.Accounts {
-		references.AccountIDs[account.ID] = true
-	}
-	for _, transaction := range model.Transactions {
-		references.TransactionIDs[transaction.ID] = true
-	}
-	for _, rule := range model.Schedules {
-		references.TransactionIDs[rule.ID] = true
-	}
 	ids := []string{}
 	for _, table := range model.Evaluations.Tables() {
 		for _, item := range *table.Rows {
@@ -414,7 +404,7 @@ func dependentDeletionEvaluations(model *types.FinancialModel, plan accountDelet
 			if err != nil {
 				return nil, fmt.Errorf("marshal evaluation %s: %w", item.InstanceID, err)
 			}
-			dependent, err := evaluationDependsOnDeletion(table.Type, item.Config, plan, &references)
+			dependent, err := evaluationDependsOnDeletion(table.Type, item.Config, plan)
 			if err != nil {
 				// A malformed config cannot be rewritten safely. If it names a
 				// deleted identity, remove the whole evaluation; otherwise keep it
@@ -431,7 +421,7 @@ func dependentDeletionEvaluations(model *types.FinancialModel, plan accountDelet
 	return ids, nil
 }
 
-func evaluationDependsOnDeletion(evalType string, config any, plan accountDeletionPlan, references *domain.AmountReferenceContext) (bool, error) {
+func evaluationDependsOnDeletion(evalType string, config any, plan accountDeletionPlan) (bool, error) {
 	switch evalType {
 	case types.EvaluationTypeAccountBalance:
 		parsed, err := domain.ParseAccountBalanceConfig(config)
@@ -453,70 +443,8 @@ func evaluationDependsOnDeletion(evalType string, config any, plan accountDeleti
 			}
 		}
 		return referencesAny(parsed.ContinuingTransactionIDs, plan.transactions), nil
-	case types.EvaluationTypeWhatIf:
-		raw, err := json.Marshal(config)
-		if err != nil {
-			return false, err
-		}
-		var parsed types.ModelOverrides
-		if err := json.Unmarshal(raw, &parsed); err != nil {
-			return false, err
-		}
-		if referencesAny(parsed.DisabledAccountIDs, plan.accounts) || referencesAny(parsed.DisabledTransactionIDs, plan.transactions) || referencesAny(parsed.DisabledScheduleIDs, plan.rules) {
-			return true, nil
-		}
-		for _, account := range parsed.AddedAccounts {
-			if plan.accounts[account.ID] || accountDisplayReferences(account.Display, plan.accounts) {
-				return true, nil
-			}
-		}
-		for _, transaction := range parsed.AddedTransactions {
-			if plan.transactions[transaction.ID] || transactionTouchesAccounts(transaction, plan.accounts) || (transaction.Claim != nil && plan.rules[transaction.Claim.ScheduleID]) {
-				return true, nil
-			}
-			dependent, err := deletionAmountReferences(transaction.Amount, plan, references)
-			if err != nil || dependent {
-				return dependent, err
-			}
-		}
-		for _, rule := range parsed.AddedRules {
-			if plan.rules[rule.ID] || ruleTouchesAccounts(rule, plan.accounts) {
-				return true, nil
-			}
-			dependent, err := deletionAmountReferences(rule.Amount, plan, references)
-			if err != nil || dependent {
-				return dependent, err
-			}
-		}
 	}
 	return false, nil
-}
-
-func accountDisplayReferences(display *types.AccountDisplay, accounts map[string]bool) bool {
-	if display == nil {
-		return false
-	}
-	for _, component := range display.Components {
-		if accounts[component.AccountID] {
-			return true
-		}
-	}
-	return false
-}
-
-func deletionAmountReferences(amount types.TransactionAmountResolution, plan accountDeletionPlan, references *domain.AmountReferenceContext) (bool, error) {
-	accountIDs, err := domain.AmountDescriptorAccountIDs(amount)
-	if err != nil {
-		return false, err
-	}
-	if referencesAny(accountIDs, plan.accounts) {
-		return true, nil
-	}
-	dependencies, err := domain.ValidateAmountDescriptor(amount, references)
-	if err != nil {
-		return false, err
-	}
-	return referencesAny(dependencies, plan.transactions) || referencesAny(dependencies, plan.rules), nil
 }
 
 func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
