@@ -3,9 +3,6 @@ package domain
 import (
 	"fmt"
 	"strings"
-	"sync"
-	"sync/atomic"
-	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -14,28 +11,93 @@ import (
 // every shipped check; the core loop never imports evaluator-specific logic.
 //
 // A definition declares its type, name, config handling, path evaluation,
-// status verdict, and optional accumulation hooks. Simulator is the single
-// flag that grants simulation permission; readers keep that flag false and
-// answer from the cached path. The runtime holds every definition in input
-// order and evaluates them with one context and one per-instance guard.
+// status verdict, and optional accumulation hooks, plus whether it needs
+// the projection path (NeedsPath). The runtime holds every definition in
+// input order and hands each hook a context view matched to that
+// declaration: readers receive a ReaderContext holding only the timeline,
+// the detail level, and (as a hook argument) their parsed config, while a
+// NeedsPath definition receives a PathContext holding the projection path
+// and the Monte Carlo sample. The timeline still embeds the effective
+// model and the projection start state, so readers can see those; what
+// they cannot see is the ProjectionPath itself or the Monte Carlo sample.
+// No runtime guard enforces this: the split is structural, and a test
+// over the reader definition sources forbids simulation entry points.
 
-// EvaluationContext is passed to every evaluation hook.
-type EvaluationContext struct {
+// EvaluationInputs is the orchestrator-supplied input to one runtime pass:
+// the deterministic or sampled projection path, its Monte Carlo sample (if
+// any), an optional caller-supplied timeline, and the detail level. Hooks
+// never receive this type; the runtime derives the per-definition
+// ReaderContext or PathContext view from it. Timeline, when set, wins over
+// the timeline derived from Path for reader views, exactly as a
+// caller-supplied historical timeline would.
+type EvaluationInputs struct {
 	Path             *types.ProjectionPath
 	MonteCarloSample *types.MonteCarloSample
 	Timeline         *types.EvaluationTimeline
 	DetailLevel      string // "detailed" | "summary"
 }
 
-// GetTimeline returns a source-agnostic timeline for deterministic readers.
-// Callers may supply Timeline directly (projected or historical); otherwise
-// it is derived from Path. Stochastic hooks keep using Path/MonteCarloSample.
-func (c *EvaluationContext) GetTimeline() *types.EvaluationTimeline {
+// timeline returns the source-agnostic timeline for this pass: the
+// caller-supplied Timeline when set, otherwise the timeline derived from
+// Path. It is nil when neither is available.
+func (in *EvaluationInputs) timeline() *types.EvaluationTimeline {
+	if in == nil {
+		return nil
+	}
+	if in.Timeline != nil {
+		return in.Timeline
+	}
+	return types.TimelineFromPath(in.Path)
+}
+
+// readerContext builds the timeline-only view handed to reader hooks.
+func (in *EvaluationInputs) readerContext() *ReaderContext {
+	if in == nil {
+		return &ReaderContext{}
+	}
+	return &ReaderContext{Timeline: in.timeline(), DetailLevel: in.DetailLevel}
+}
+
+// pathContext builds the path-and-sample view handed to a NeedsPath hook.
+func (in *EvaluationInputs) pathContext() *PathContext {
+	if in == nil {
+		return &PathContext{}
+	}
+	return &PathContext{Path: in.Path, MonteCarloSample: in.MonteCarloSample, DetailLevel: in.DetailLevel}
+}
+
+// ReaderContext is the context passed to reader evaluation hooks. It holds
+// only the timeline and the detail level: no projection path and no Monte
+// Carlo sample. The timeline still embeds the effective model and the
+// projection start state (EffectiveModel and
+// ProjectionStartTransactionState, with its start and end dates).
+type ReaderContext struct {
+	Timeline    *types.EvaluationTimeline
+	DetailLevel string // "detailed" | "summary"
+}
+
+// GetTimeline returns the timeline for this pass.
+func (c *ReaderContext) GetTimeline() *types.EvaluationTimeline {
 	if c == nil {
 		return nil
 	}
-	if c.Timeline != nil {
-		return c.Timeline
+	return c.Timeline
+}
+
+// PathContext is the context passed to the evaluation hook of a definition
+// that declares NeedsPath. It holds the projection path (deterministic or
+// sampled) and its Monte Carlo sample, so a stochastic pass hands the
+// sampled path and sample to the NeedsPath definition.
+type PathContext struct {
+	Path             *types.ProjectionPath
+	MonteCarloSample *types.MonteCarloSample
+	DetailLevel      string // "detailed" | "summary"
+}
+
+// GetTimeline returns the timeline derived from Path.
+func (c *PathContext) GetTimeline() *types.EvaluationTimeline {
+	if c == nil {
+		return nil
 	}
 	return types.TimelineFromPath(c.Path)
 }
@@ -96,9 +158,14 @@ func binaryOutcomeStatus(deterministic PathResult, probabilistic types.JsonValue
 
 // Evaluator is one concrete shipped evaluation definition.
 type Evaluator struct {
-	Type      string
-	Name      string
-	Simulator bool
+	Type string
+	Name string
+
+	// NeedsPath declares that this definition receives the projection
+	// path and Monte Carlo sample (PathContext), via EvaluateWithPath,
+	// instead of only the timeline (ReaderContext), via EvaluatePath.
+	// Only financial independence declares it; readers leave it false.
+	NeedsPath bool
 
 	ParseConfig func(config any) (any, error)
 
@@ -121,10 +188,15 @@ type Evaluator struct {
 	// cannot be rewritten.
 	RewriteReferences func(config any, mapping ReferenceMapping) (any, bool, error)
 
-	EvaluatePath func(ctx *EvaluationContext, config any) (PathResult, error)
-	Status       func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus
+	// EvaluatePath runs a reader definition over the timeline view.
+	EvaluatePath func(ctx *ReaderContext, config any) (PathResult, error)
+	// EvaluateWithPath runs a NeedsPath definition over the path view.
+	// Exactly one of EvaluatePath and EvaluateWithPath runs per pass,
+	// chosen by NeedsPath.
+	EvaluateWithPath func(ctx *PathContext, config any) (PathResult, error)
+	Status           func(deterministic PathResult, probabilistic types.JsonValue) types.EvaluationResultStatus
 
-	DiagnoseConfig func(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic
+	DiagnoseConfig func(ctx *ReaderContext, config any) []types.EvaluationDiagnostic
 
 	CreateAccumulator func(config any, deterministicResult PathResult) (Accumulator, error)
 	Accumulate        func(accumulator Accumulator, pathResult PathResult) error
@@ -184,9 +256,6 @@ func (e *Evaluator) ValidateConfig(config any) error {
 	return err
 }
 
-// IsSimulator reports whether this definition may run simulations.
-func (e *Evaluator) IsSimulator() bool { return e != nil && e.Simulator }
-
 // EvaluationRegistry is the process-wide ordered definition set.
 type EvaluationRegistry struct {
 	definitions []*Evaluator
@@ -195,8 +264,9 @@ type EvaluationRegistry struct {
 func NewEvaluationRegistry() *EvaluationRegistry { return &EvaluationRegistry{} }
 
 // Register appends one definition. Duplicate types panic, as does a
-// definition without the reference hooks: without them account delete and
-// supersede would silently keep stale references.
+// definition without the reference hooks (without them account delete and
+// supersede would silently keep stale references) or with a NeedsPath
+// declaration that disagrees with its EvaluateWithPath hook.
 func (r *EvaluationRegistry) Register(definition *Evaluator) {
 	if definition == nil {
 		panic("Evaluation definition must not be nil.")
@@ -206,6 +276,15 @@ func (r *EvaluationRegistry) Register(definition *Evaluator) {
 	}
 	if _, exists := r.Get(definition.Type); exists {
 		panic(fmt.Sprintf("Evaluation definition %q is already registered.", definition.Type))
+	}
+	if definition.NeedsPath && definition.EvaluateWithPath == nil {
+		panic(fmt.Sprintf("Evaluation definition %q declares NeedsPath but has no EvaluateWithPath hook.", definition.Type))
+	}
+	if definition.NeedsPath && definition.EvaluatePath != nil {
+		panic(fmt.Sprintf("Evaluation definition %q declares NeedsPath but also an EvaluatePath hook that would never run.", definition.Type))
+	}
+	if !definition.NeedsPath && definition.EvaluateWithPath != nil {
+		panic(fmt.Sprintf("Evaluation definition %q declares EvaluateWithPath without NeedsPath.", definition.Type))
 	}
 	r.definitions = append(r.definitions, definition)
 }
@@ -218,125 +297,6 @@ func (r *EvaluationRegistry) Get(evaluationType string) (*Evaluator, bool) {
 		}
 	}
 	return nil, false
-}
-
-// readerSimGuard counts active reader EvaluatePath calls. While
-// nonzero, the simulation entry points below refuse to run: a reader
-// must answer from the cached path, never rerun the base simulation.
-// readerSimEval names the guarded evaluation for diagnostics.
-var readerSimGuard int32
-var readerSimEvalMu sync.Mutex
-var readerSimEval string
-
-// simulatorSimDepth counts in-flight simulator EvaluatePath calls.
-// Simulators run simulations by design, so their resimulation never counts
-// as a reader violation even when a concurrent request holds the reader
-// guard above: the guard is process-global while requests evaluate
-// concurrently (base and eval-overlay requests from one page overlap).
-var simulatorSimDepth int32
-
-// orchestratorSimDepth counts in-flight orchestrator simulations: the base
-// path builder and the stochastic sample projector. Simulation is concurrent
-// by design (sample workers run while the coordinator evaluates), so the
-// resimulation refusal below exempts orchestrator-initiated runs and
-// simulator evaluations, and only fires for simulation entered from inside
-// a guarded reader evaluation with no orchestrator simulation or simulator
-// evaluation in flight.
-var orchestratorSimDepth int32
-
-func readerSimulationBlocked() (string, bool) {
-	if atomic.LoadInt32(&readerSimGuard) == 0 {
-		return "", false
-	}
-	if atomic.LoadInt32(&orchestratorSimDepth) > 0 {
-		return "", false
-	}
-	if atomic.LoadInt32(&simulatorSimDepth) > 0 {
-		return "", false
-	}
-	readerSimEvalMu.Lock()
-	defer readerSimEvalMu.Unlock()
-	return readerSimEval, true
-}
-
-// withOrchestratorSim marks fn as an orchestrator-initiated simulation run.
-func withOrchestratorSim(fn func()) {
-	atomic.AddInt32(&orchestratorSimDepth, 1)
-	defer atomic.AddInt32(&orchestratorSimDepth, -1)
-	fn()
-}
-
-// orchestratedPrepare runs PrepareSimulationRequest as an orchestrator: the
-// base path builder and the stochastic sampler simulate concurrently with
-// evaluation by design, so their runs never count as reader violations.
-func orchestratedPrepare(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, overrides types.ModelOverrides, monteCarloSample *types.MonteCarloSample) (prepared *types.PreparedProjection, err error) {
-	withOrchestratorSim(func() {
-		prepared, err = PrepareSimulationRequest(model, settings, overrides, monteCarloSample)
-	})
-	return prepared, err
-}
-
-// orchestratedSimulate runs Simulate as an orchestrator (see above).
-func orchestratedSimulate(request types.SimulationRequest) (run types.SimulationRun, err error) {
-	withOrchestratorSim(func() {
-		run, err = Simulate(request)
-	})
-	return run, err
-}
-
-// requireResimulationAllowed reports a violation when a reader
-// evaluation attempts to rerun the base simulation.
-//
-// The guard counters are process-wide, so concurrent requests interleave:
-// a simulator branch in one request may start while another request holds
-// a short reader window. Reader windows are brief by contract (readers
-// answer from the cached path), so a blocked simulation waits briefly and
-// retries instead of failing at once. A genuine violation nests in the
-// same call stack, so the guard never clears and the call still fails
-// after the bound, preserving the diagnostic.
-//
-// resimGuardTries and resimGuardPause bound that wait. Tests shrink them;
-// production keeps the default 50x20ms (~1s ceiling).
-var resimGuardTries = 50
-var resimGuardPause = 20 * time.Millisecond
-
-func requireResimulationAllowed(caller string) error {
-	tries := resimGuardTries
-	if tries < 1 {
-		tries = 1
-	}
-	firstEval := ""
-	for attempt := 0; attempt < tries; attempt++ {
-		if evalType, blocked := readerSimulationBlocked(); blocked {
-			if firstEval == "" {
-				firstEval = evalType
-			}
-			if attempt+1 == tries {
-				return fmt.Errorf("reader evaluation %q must not rerun the base simulation via %s; register as SimulatorDefinition to run simulations", firstEval, caller)
-			}
-			time.Sleep(resimGuardPause)
-			continue
-		}
-		return nil
-	}
-	return nil
-}
-
-// withReaderGuard runs fn with resimulation refused when the definition
-// is a reader. Simulator evaluations run unguarded and mark their own
-// depth so concurrent readers in other requests never block them.
-func withReaderGuard(definition *Evaluator, evalType string, fn func() (PathResult, error)) (PathResult, error) {
-	if definition != nil && definition.Simulator {
-		atomic.AddInt32(&simulatorSimDepth, 1)
-		defer atomic.AddInt32(&simulatorSimDepth, -1)
-		return fn()
-	}
-	readerSimEvalMu.Lock()
-	readerSimEval = evalType
-	readerSimEvalMu.Unlock()
-	atomic.AddInt32(&readerSimGuard, 1)
-	defer atomic.AddInt32(&readerSimGuard, -1)
-	return fn()
 }
 
 type instanceRuntime struct {
@@ -369,11 +329,21 @@ func errorDiagnostic(code string, err error) types.EvaluationDiagnostic {
 	return types.EvaluationDiagnostic{Code: code, Severity: "error", Message: err.Error()}
 }
 
-func (r *instanceRuntime) evaluateDeterministic(ctx *EvaluationContext) {
+// evaluate runs the definition's path hook with the context view its
+// NeedsPath declaration selects: the path and sample for a NeedsPath
+// definition, otherwise only the timeline and detail level.
+func (r *instanceRuntime) evaluate(inputs *EvaluationInputs) (PathResult, error) {
+	if r.definition.NeedsPath {
+		return r.definition.EvaluateWithPath(inputs.pathContext(), r.configuredRaw)
+	}
+	return r.definition.EvaluatePath(inputs.readerContext(), r.configuredRaw)
+}
+
+func (r *instanceRuntime) evaluateDeterministic(inputs *EvaluationInputs) {
 	if r.definition == nil || r.hasErrors() {
 		return
 	}
-	if ctx.GetTimeline() == nil {
+	if inputs.timeline() == nil {
 		r.projectionUnavailable = true
 		r.diagnostics = append(r.diagnostics, types.EvaluationDiagnostic{
 			Code:     "projection-unavailable",
@@ -384,11 +354,9 @@ func (r *instanceRuntime) evaluateDeterministic(ctx *EvaluationContext) {
 	}
 	r.projectionUnavailable = false
 	if r.definition.DiagnoseConfig != nil {
-		r.diagnostics = append(r.diagnostics, r.definition.DiagnoseConfig(ctx, r.configuredRaw)...)
+		r.diagnostics = append(r.diagnostics, r.definition.DiagnoseConfig(inputs.readerContext(), r.configuredRaw)...)
 	}
-	result, err := withReaderGuard(r.definition, r.evaluationType, func() (PathResult, error) {
-		return r.definition.EvaluatePath(ctx, r.configuredRaw)
-	})
+	result, err := r.evaluate(inputs)
 	if err != nil {
 		r.diagnostics = append(r.diagnostics, errorDiagnostic("evaluation-runtime-error", err))
 		return
@@ -409,13 +377,11 @@ func (r *instanceRuntime) startStochastic(configuredConfig any) {
 	r.accumulator = accumulator
 }
 
-func (r *instanceRuntime) consume(ctx *EvaluationContext) {
-	if r.definition == nil || r.accumulator == nil || r.stochasticFailed || ctx.GetTimeline() == nil {
+func (r *instanceRuntime) consume(inputs *EvaluationInputs) {
+	if r.definition == nil || r.accumulator == nil || r.stochasticFailed || inputs.timeline() == nil {
 		return
 	}
-	pathResult, err := withReaderGuard(r.definition, r.evaluationType, func() (PathResult, error) {
-		return r.definition.EvaluatePath(ctx, r.configuredRaw)
-	})
+	pathResult, err := r.evaluate(inputs)
 	if err == nil {
 		err = r.definition.Accumulate(r.accumulator, pathResult)
 	}
@@ -563,9 +529,9 @@ func NewEvaluationRuntimeSet(tables *types.EvaluationTables, registry *Evaluatio
 }
 
 // EvaluateDeterministic runs all enabled evaluators once over the path.
-func (s *EvaluationRuntimeSet) EvaluateDeterministic(ctx *EvaluationContext) {
+func (s *EvaluationRuntimeSet) EvaluateDeterministic(inputs *EvaluationInputs) {
 	for _, runtimeInstance := range s.runtimes {
-		runtimeInstance.evaluateDeterministic(ctx)
+		runtimeInstance.evaluateDeterministic(inputs)
 	}
 }
 
@@ -577,9 +543,9 @@ func (s *EvaluationRuntimeSet) StartStochastic() {
 }
 
 // Consume feeds a sampled path into accumulators.
-func (s *EvaluationRuntimeSet) Consume(ctx *EvaluationContext) {
+func (s *EvaluationRuntimeSet) Consume(inputs *EvaluationInputs) {
 	for _, runtimeInstance := range s.runtimes {
-		runtimeInstance.consume(ctx)
+		runtimeInstance.consume(inputs)
 	}
 }
 

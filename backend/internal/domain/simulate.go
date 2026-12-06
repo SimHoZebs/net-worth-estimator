@@ -26,9 +26,6 @@ func Simulate(request types.SimulationRequest) (types.SimulationRun, error) {
 // simulateScheduled executes established payments. Planned purchases are
 // model data and play no part in projection.
 func simulateScheduled(request types.SimulationRequest) (types.SimulationRun, error) {
-	if err := requireResimulationAllowed("simulateScheduled"); err != nil {
-		return types.SimulationRun{}, err
-	}
 	transitions := CreateTransitionRuntime(
 		request.Model,
 		request.InitialState,

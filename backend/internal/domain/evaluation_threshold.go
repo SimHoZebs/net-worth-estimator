@@ -47,7 +47,7 @@ func (r *ReachedDatePathResult) firstReached() *string { return r.FirstReachedDa
 func NewReachedDateReader(
 	evalType, name string,
 	parse func(config any) (any, error),
-	evaluate func(ctx *EvaluationContext, config any) (PathResult, error),
+	evaluate func(ctx *ReaderContext, config any) (PathResult, error),
 	satisfied func(deterministic PathResult) bool,
 ) *Evaluator {
 	definition := newReachedDateEvaluator(evalType, name, parse, evaluate, satisfied)
@@ -57,7 +57,7 @@ func NewReachedDateReader(
 func newReachedDateEvaluator(
 	evalType, name string,
 	parse func(config any) (any, error),
-	evaluate func(ctx *EvaluationContext, config any) (PathResult, error),
+	evaluate func(ctx *ReaderContext, config any) (PathResult, error),
 	satisfied func(deterministic PathResult) bool,
 ) Evaluator {
 	return Evaluator{
@@ -160,7 +160,7 @@ var netWorthThresholdDefinition = func() *Evaluator {
 		types.EvaluationTypeNetWorthThreshold,
 		"Net worth threshold",
 		typedConfigParser(ParseThresholdConfig),
-		func(ctx *EvaluationContext, config any) (PathResult, error) {
+		func(ctx *ReaderContext, config any) (PathResult, error) {
 			typed := config.(types.NetWorthThresholdConfig)
 			result := EvaluateNetWorthThresholdTimeline(ctx.GetTimeline(), typed.Target)
 			return &result, nil

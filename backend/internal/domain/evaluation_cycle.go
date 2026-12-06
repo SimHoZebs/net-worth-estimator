@@ -226,7 +226,7 @@ var cycleFulfillmentDefinition = &Evaluator{
 	Type: types.EvaluationTypeCycleFulfillment,
 	Name: "Cycle fulfillment",
 
-	// Reader: answers from the cached path's rows and events only.
+	// Reader: answers from the timeline's rows and events only.
 
 	ParseConfig: typedConfigParser(ParseCycleFulfillmentConfig),
 
@@ -234,11 +234,11 @@ var cycleFulfillmentDefinition = &Evaluator{
 	References:        cycleReferences,
 	RewriteReferences: rewriteCycleReferences,
 
-	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
+	EvaluatePath: func(ctx *ReaderContext, config any) (PathResult, error) {
 		typed := config.(types.CycleFulfillmentConfig)
 		return EvaluateCycleFulfillmentTimeline(ctx.GetTimeline(), typed), nil
 	},
-	DiagnoseConfig: func(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic {
+	DiagnoseConfig: func(ctx *ReaderContext, config any) []types.EvaluationDiagnostic {
 		return diagnoseCycleConfigTimeline(ctx.GetTimeline(), config.(types.CycleFulfillmentConfig))
 	},
 

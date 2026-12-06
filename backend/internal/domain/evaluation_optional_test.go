@@ -24,7 +24,7 @@ func TestNilPathIndeterminateForEveryEvaluator(t *testing.T) {
 				name:           entry,
 				definition:     definition,
 			}}}
-			set.EvaluateDeterministic(&EvaluationContext{Path: nil})
+			set.EvaluateDeterministic(&EvaluationInputs{Path: nil})
 			runtime := set.runtimes[0]
 			if runtime.deterministic != nil {
 				t.Fatal("evaluator must not run without a path")
@@ -59,7 +59,7 @@ func TestEveryEvaluatorRunsOnEveryPass(t *testing.T) {
 		Type:        "always",
 		Name:        "always",
 		ParseConfig: func(c any) (any, error) { return map[string]any{}, nil },
-		EvaluatePath: func(ctx *EvaluationContext, cfg any) (PathResult, error) {
+		EvaluatePath: func(ctx *ReaderContext, cfg any) (PathResult, error) {
 			return &freeResult{value: 7}, nil
 		},
 		Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus { return types.StatusSatisfied },
@@ -74,7 +74,7 @@ func TestEveryEvaluatorRunsOnEveryPass(t *testing.T) {
 			name:           "always",
 			definition:     definition,
 		}}}
-		set.EvaluateDeterministic(&EvaluationContext{Path: path})
+		set.EvaluateDeterministic(&EvaluationInputs{Path: path})
 		if set.runtimes[0].deterministic == nil {
 			t.Fatalf("pass %d must run, got %+v", pass, set.runtimes[0].diagnostics)
 		}
@@ -98,7 +98,7 @@ func TestNormalEvaluationEnvelopeUsesDefinitionStatus(t *testing.T) {
 				Type:        "always",
 				Name:        "always",
 				ParseConfig: func(c any) (any, error) { return map[string]any{}, nil },
-				EvaluatePath: func(ctx *EvaluationContext, cfg any) (PathResult, error) {
+				EvaluatePath: func(ctx *ReaderContext, cfg any) (PathResult, error) {
 					return &freeResult{value: 7}, nil
 				},
 				Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus { return want },
@@ -110,7 +110,7 @@ func TestNormalEvaluationEnvelopeUsesDefinitionStatus(t *testing.T) {
 				name:           "always",
 				definition:     definition,
 			}}}
-			set.EvaluateDeterministic(&EvaluationContext{Path: path})
+			set.EvaluateDeterministic(&EvaluationInputs{Path: path})
 			runtime := set.runtimes[0]
 			if runtime.deterministic == nil {
 				t.Fatalf("evaluator must run with a path, got %+v", runtime.diagnostics)

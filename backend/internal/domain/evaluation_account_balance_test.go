@@ -187,7 +187,7 @@ func TestDanglingAccountBalanceEvaluationWarnsAtRuntime(t *testing.T) {
 	if !ok || definition.DiagnoseConfig == nil {
 		t.Fatal("account balance definition must diagnose missing accounts")
 	}
-	ctx := &EvaluationContext{Timeline: &types.EvaluationTimeline{EffectiveModel: *model}}
+	ctx := &ReaderContext{Timeline: &types.EvaluationTimeline{EffectiveModel: *model}}
 	diagnostics := definition.DiagnoseConfig(ctx, types.AccountBalanceConfig{AccountID: "does-not-exist", Target: 100})
 	found := false
 	for _, diagnostic := range diagnostics {

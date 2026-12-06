@@ -120,7 +120,7 @@ func TestSeventhKindFlowsThroughRuntime(t *testing.T) {
 		ParseConfig:       func(c any) (any, error) { return c, nil },
 		References:        noReferences,
 		RewriteReferences: rewriteNoReferences,
-		EvaluatePath: func(ctx *EvaluationContext, cfg any) (PathResult, error) {
+		EvaluatePath: func(ctx *ReaderContext, cfg any) (PathResult, error) {
 			return &freeResult{value: 7}, nil
 		},
 		Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus { return types.StatusSatisfied },
@@ -132,7 +132,7 @@ func TestSeventhKindFlowsThroughRuntime(t *testing.T) {
 	}}
 	set := NewEvaluationRuntimeSet(&tables, registry)
 	path := &types.ProjectionPath{EffectiveModel: types.FinancialModel{Evaluations: tables}}
-	set.EvaluateDeterministic(&EvaluationContext{Path: path})
+	set.EvaluateDeterministic(&EvaluationInputs{Path: path})
 	collection := set.Result()
 	rows := collection.Evaluations.Rows["seventhKind"]
 	if len(rows) != 1 || rows[0].InstanceID != "sev-1" || rows[0].Status != types.StatusSatisfied {

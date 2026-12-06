@@ -1,26 +1,13 @@
 package domain
 
 import (
+	"os"
 	"reflect"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
-
-// Rerunning the base simulation must NOT be the default: the Simulator flag
-// alone grants permission, and readers keep it false.
-
-func TestEvaluationKindIsExplicit(t *testing.T) {
-	if (&Evaluator{}).IsSimulator() {
-		t.Fatal("zero-value definition must be a reader")
-	}
-	if !(&Evaluator{Simulator: true}).IsSimulator() {
-		t.Fatal("simulator flag must grant simulation permission")
-	}
-}
 
 func TestEvaluationRegistryRejectsDuplicateType(t *testing.T) {
 	registry := NewEvaluationRegistry()
@@ -51,20 +38,28 @@ func TestEvaluationRegistryClassifiesShippedDefinitions(t *testing.T) {
 		}
 		switch entry {
 		case types.EvaluationTypeFinancialIndependence:
-			if !definition.IsSimulator() {
-				t.Fatalf("%s must be an explicit simulator", entry)
+			if !definition.NeedsPath {
+				t.Fatalf("%s must declare NeedsPath", entry)
+			}
+			if definition.EvaluateWithPath == nil {
+				t.Fatalf("%s must declare EvaluateWithPath", entry)
+			}
+			if definition.EvaluatePath != nil {
+				t.Fatalf("%s must not declare EvaluatePath", entry)
 			}
 		default:
-			if definition.IsSimulator() {
+			if definition.NeedsPath {
 				t.Fatalf("%s must be a reader", entry)
+			}
+			if definition.EvaluatePath == nil {
+				t.Fatalf("%s must declare EvaluatePath", entry)
+			}
+			if definition.EvaluateWithPath != nil {
+				t.Fatalf("%s must not declare EvaluateWithPath", entry)
 			}
 		}
 	}
 }
-
-type cannedResult struct{ value float64 }
-
-func (r *cannedResult) ToJSON() types.JsonValue { return map[string]any{"value": r.value} }
 
 func kindTestPath(t *testing.T) *types.ProjectionPath {
 	t.Helper()
@@ -79,85 +74,6 @@ func kindTestPath(t *testing.T) *types.ProjectionPath {
 		t.Fatal(err)
 	}
 	return path
-}
-
-func TestReaderEvaluationCannotResimulate(t *testing.T) {
-	path := kindTestPath(t)
-	oldTries, oldPause := resimGuardTries, resimGuardPause
-	resimGuardTries, resimGuardPause = 3, time.Millisecond
-	defer func() { resimGuardTries, resimGuardPause = oldTries, oldPause }()
-	resimulating := &Evaluator{
-		Type: "test-resimulate",
-		Name: "test resimulate",
-		// Reader subtype: resimulation is refused by the guard.
-		ParseConfig:       func(config any) (any, error) { return config, nil },
-		References:        noReferences,
-		RewriteReferences: rewriteNoReferences,
-		EvaluatePath: func(ctx *EvaluationContext, _ any) (PathResult, error) {
-			if _, err := Simulate(types.SimulationRequest{}); err != nil {
-				return nil, err
-			}
-			return &cannedResult{}, nil
-		},
-		CreateAccumulator: func(any, PathResult) (Accumulator, error) { return nil, nil },
-		Accumulate:        func(Accumulator, PathResult) error { return nil },
-		Finalize:          func(Accumulator) (types.JsonValue, error) { return nil, nil },
-		Status:            func(PathResult, types.JsonValue) types.EvaluationResultStatus { return types.StatusSatisfied },
-	}
-	registry := NewEvaluationRegistry()
-	registry.Register(resimulating)
-	// Drive the runtime directly: ParseConfig then guarded EvaluatePath.
-	parsed, err := resimulating.ParseConfig(map[string]any{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	set := &EvaluationRuntimeSet{runtimes: []*instanceRuntime{{
-		evaluationType: resimulating.Type,
-		configuredRaw:  parsed,
-		instanceID:     "resim",
-		name:           "resim",
-		definition:     resimulating,
-	}}}
-	set.EvaluateDeterministic(&EvaluationContext{Path: path})
-	runtime := set.runtimes[0]
-	if runtime.deterministic != nil {
-		t.Fatal("reader resimulation must not produce a result")
-	}
-	found := false
-	for _, diagnostic := range runtime.diagnostics {
-		if diagnostic.Code == "evaluation-runtime-error" && strings.Contains(diagnostic.Message, "must not rerun the base simulation") {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("reader resimulation must report a reader violation, got %+v", runtime.diagnostics)
-	}
-}
-
-func TestResimulationGuardToleratesBriefCrossRequestOverlap(t *testing.T) {
-	oldTries, oldPause := resimGuardTries, resimGuardPause
-	resimGuardTries, resimGuardPause = 50, time.Millisecond
-	defer func() { resimGuardTries, resimGuardPause = oldTries, oldPause }()
-	release := make(chan struct{})
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		withReaderGuard(
-			&Evaluator{Type: "test-reader", Name: "test reader"},
-			"test-reader",
-			func() (PathResult, error) {
-				close(release)
-				time.Sleep(10 * time.Millisecond)
-				return &cannedResult{}, nil
-			},
-		)
-	}()
-	<-release
-	if err := requireResimulationAllowed("Simulate"); err != nil {
-		t.Fatalf("brief cross-request overlap must be retried, got %v", err)
-	}
-	wg.Wait()
 }
 
 func kindTestModel(t *testing.T) (*types.FinancialModel, *types.ProjectionRuntimeSettings) {
@@ -217,22 +133,22 @@ func TestUnifiedSetPreservesGlobalOrder(t *testing.T) {
 		{InstanceID: "t", Name: "T", Enabled: true, Config: map[string]any{"target": 50.0}},
 	}
 	set := NewEvaluationRuntimeSet(&tables, evaluationRegistryInstance)
-	// One set holds every evaluator; classification is by subtype at
-	// registration, not by a runtime split.
+	// One set holds every evaluator; the context view each one receives is
+	// selected by its declared NeedsPath, not by a runtime split.
 	if len(set.runtimes) != 1 {
 		t.Fatalf("unified set must hold all 1 runtimes, got %d", len(set.runtimes))
 	}
-	simulators := 0
+	needsPath := 0
 	for _, runtime := range set.runtimes {
-		if runtime.definition != nil && runtime.definition.IsSimulator() {
-			simulators++
+		if runtime.definition != nil && runtime.definition.NeedsPath {
+			needsPath++
 		}
 	}
-	if simulators != 0 {
-		t.Fatalf("unified set must classify exactly 0 simulator by subtype, got %d", simulators)
+	if needsPath != 0 {
+		t.Fatalf("unified set must classify exactly 0 NeedsPath definition, got %d", needsPath)
 	}
 
-	ctx := &EvaluationContext{Path: path, DetailLevel: "detailed"}
+	ctx := &EvaluationInputs{Path: path, DetailLevel: "detailed"}
 	set.EvaluateDeterministic(ctx)
 	collection := set.Result()
 
@@ -241,74 +157,46 @@ func TestUnifiedSetPreservesGlobalOrder(t *testing.T) {
 	}
 }
 
-// A simulator evaluation must resimulate even while another request holds a
-// reader guard: the guard is process-global and base plus eval-overlay
-// requests evaluate concurrently, so a foreign reader must never block a
-// simulator's own entitled simulation.
-func TestSimulatorResimulationAllowedDuringConcurrentReader(t *testing.T) {
-	path := kindTestPath(t)
-	entered := make(chan struct{})
-	release := make(chan struct{})
-	var once sync.Once
-	unblock := func() { once.Do(func() { close(release) }) }
-	defer unblock()
-	blockingReader := &Evaluator{
-		Type:        "test-blocking-reader",
-		Name:        "test blocking reader",
-		ParseConfig: func(config any) (any, error) { return config, nil },
-		EvaluatePath: func(ctx *EvaluationContext, _ any) (PathResult, error) {
-			close(entered)
-			<-release
-			return &cannedResult{}, nil
-		},
-		Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus {
-			return types.StatusSatisfied
-		},
+// Readers answer from the timeline only and must never run a simulation.
+// The context split enforces what a reader can see; this test enforces
+// what reader code may call, by scanning the reader definition sources
+// for simulation entry points. Comment lines are ignored. funding.go is
+// scanned whole: the reader-reachable evaluateTransactionEventsTimeline
+// lives there, and no function in the file calls a simulation entry
+// point, so no per-function scoping is needed.
+func TestReaderDefinitionsNeverSimulate(t *testing.T) {
+	readerFiles := []string{
+		"evaluation_threshold.go",
+		"evaluation_account_balance.go",
+		"account_display_balance.go",
+		"evaluation_fulfillment.go",
+		"funding.go",
+		"evaluation_cycle.go",
 	}
-	readerSet := &EvaluationRuntimeSet{runtimes: []*instanceRuntime{{
-		evaluationType: blockingReader.Type,
-		configuredRaw:  map[string]any{},
-		instanceID:     "reader",
-		name:           "reader",
-		definition:     blockingReader,
-	}}}
-	readerDone := make(chan struct{})
-	go func() {
-		defer close(readerDone)
-		readerSet.EvaluateDeterministic(&EvaluationContext{Path: path})
-	}()
-	<-entered
-	simulator := &Evaluator{Simulator: true,
-		Type:        "test-concurrent-simulator",
-		Name:        "test concurrent simulator",
-		ParseConfig: func(config any) (any, error) { return config, nil },
-		EvaluatePath: func(ctx *EvaluationContext, _ any) (PathResult, error) {
-			if err := requireResimulationAllowed("simulatePurchases"); err != nil {
-				return nil, err
+	forbidden := []string{
+		"Simulate(",
+		"PrepareSimulationRequest(",
+		"simulateScheduled(",
+		"CreateTransitionRuntime(",
+		"ProjectCore(",
+		"ProjectFinancialModel(",
+		"ProjectWithPath(",
+		"ProjectRawFinancialModel",
+	}
+	for _, file := range readerFiles {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("read reader source %s: %v", file, err)
+		}
+		for index, line := range strings.Split(string(data), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "//") {
+				continue
 			}
-			return &cannedResult{}, nil
-		},
-		Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus {
-			return types.StatusSatisfied
-		},
-	}
-	simulatorSet := &EvaluationRuntimeSet{runtimes: []*instanceRuntime{{
-		evaluationType: simulator.Type,
-		configuredRaw:  map[string]any{},
-		instanceID:     "simulator",
-		name:           "simulator",
-		definition:     simulator,
-	}}}
-	simulatorSet.EvaluateDeterministic(&EvaluationContext{Path: path})
-	unblock()
-	<-readerDone
-	runtime := simulatorSet.runtimes[0]
-	if runtime.deterministic == nil {
-		t.Fatalf("simulator must resimulate during a concurrent reader, got %+v", runtime.diagnostics)
-	}
-	for _, diagnostic := range runtime.diagnostics {
-		if diagnostic.Code == "evaluation-runtime-error" {
-			t.Fatalf("simulator must not report a reader violation, got %+v", runtime.diagnostics)
+			for _, call := range forbidden {
+				if strings.Contains(line, call) {
+					t.Errorf("%s:%d: reader source must not call %s: %s", file, index+1, call, strings.TrimSpace(line))
+				}
+			}
 		}
 	}
 }

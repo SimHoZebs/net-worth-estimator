@@ -840,12 +840,14 @@ type fiAccumulator struct {
 	runCount           int
 }
 
-var financialIndependenceDefinition = &Evaluator{Simulator: true,
+var financialIndependenceDefinition = &Evaluator{NeedsPath: true,
 	Type: types.EvaluationTypeFinancialIndependence,
 	Name: "Financial independence",
 
-	// Simulator: FI applies continuing transactions in branch transitions against
-	// the shared base path. Branch state only; never a fresh Prepare.
+	// NeedsPath: FI receives the projection path and Monte Carlo sample.
+	// It applies continuing transactions in branch transitions against
+	// the shared base path. Branch state only; it never prepares a
+	// fresh simulation.
 
 	ParseConfig: typedConfigParser(ParseFIPlan),
 
@@ -853,13 +855,17 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 	References:        financialIndependenceReferences,
 	RewriteReferences: rewriteFinancialIndependenceReferences,
 
-	DiagnoseConfig: func(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic {
+	DiagnoseConfig: func(ctx *ReaderContext, config any) []types.EvaluationDiagnostic {
 		typed := config.(types.FIPlan)
+		timeline := ctx.GetTimeline()
+		if timeline == nil {
+			return nil
+		}
 		accountIDs := map[string]bool{}
-		for _, account := range ctx.Path.EffectiveModel.Accounts {
+		for _, account := range timeline.EffectiveModel.Accounts {
 			accountIDs[account.ID] = true
 		}
-		transactionIDs := TransactionIDs(&ctx.Path.EffectiveModel)
+		transactionIDs := TransactionIDs(&timeline.EffectiveModel)
 		diagnostics := []types.EvaluationDiagnostic{}
 		for _, source := range typed.Sources {
 			if !source.Included {
@@ -889,7 +895,7 @@ var financialIndependenceDefinition = &Evaluator{Simulator: true,
 		return diagnostics
 	},
 
-	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
+	EvaluateWithPath: func(ctx *PathContext, config any) (PathResult, error) {
 		typed := config.(types.FIPlan)
 		available := AvailableFIPlan(ctx.Path, &typed)
 		return EvaluateFinancialIndependence(ctx.Path, available, ctx.MonteCarloSample, ctx.DetailLevel)

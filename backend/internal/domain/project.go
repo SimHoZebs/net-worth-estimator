@@ -22,11 +22,11 @@ func init() {
 // other entry point delegates to it so no caller can forget links or
 // evaluations.
 func ProjectCore(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, overrides types.ModelOverrides, monteCarloSample *types.MonteCarloSample, links []TransferLinkPair, evaluate bool) (*types.ProjectionPath, *types.ProjectionResult, error) {
-	prepared, err := orchestratedPrepare(model, settings, overrides, monteCarloSample)
+	prepared, err := PrepareSimulationRequest(model, settings, overrides, monteCarloSample)
 	if err != nil {
 		return nil, nil, err
 	}
-	run, err := orchestratedSimulate(prepared.Request)
+	run, err := Simulate(prepared.Request)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -61,7 +61,7 @@ func ProjectWithPath(model *types.FinancialModel, settings *types.ProjectionRunt
 func EvaluateProjectionPathOptional(path *types.ProjectionPath, settings *types.ProjectionRuntimeSettings, monteCarloSample *types.MonteCarloSample) types.EvaluationResultTables {
 	set := NewEvaluationRuntimeSet(&settings.Evaluations, evaluationRegistryInstance)
 	timeline := types.TimelineFromPath(path)
-	set.EvaluateDeterministic(&EvaluationContext{
+	set.EvaluateDeterministic(&EvaluationInputs{
 		Path:             path,
 		Timeline:         timeline,
 		MonteCarloSample: monteCarloSample,

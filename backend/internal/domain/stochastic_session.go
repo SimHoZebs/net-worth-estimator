@@ -163,11 +163,11 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 	session.sampler = NewStochasticSampler(session.config.Seed)
 	// The deterministic base path is computed directly on every run.
 	// No hashes and no cross-request caches exist.
-	prepared, err := orchestratedPrepare(model, settings, overrides, nil)
+	prepared, err := PrepareSimulationRequest(model, settings, overrides, nil)
 	if err != nil {
 		return nil, err
 	}
-	run, err := orchestratedSimulate(prepared.Request)
+	run, err := Simulate(prepared.Request)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 	if onProgress != nil {
 		onProgress(session.progress(), nil)
 	}
-	session.runtimes.EvaluateDeterministic(&EvaluationContext{
+	session.runtimes.EvaluateDeterministic(&EvaluationInputs{
 		Path:        path,
 		DetailLevel: "summary",
 	})
@@ -228,7 +228,7 @@ func (s *stochasticSession) progress() types.StochasticProgress {
 func (s *stochasticSession) projectSample(sample *types.MonteCarloSample) (*types.ProjectionPath, error) {
 	request := s.prepared.Request
 	request.MonteCarloSample = sample
-	run, err := orchestratedSimulate(request)
+	run, err := Simulate(request)
 	if err != nil {
 		return nil, err
 	}

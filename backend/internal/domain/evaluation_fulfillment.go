@@ -100,7 +100,7 @@ var transactionFulfillmentDefinition = &Evaluator{
 	Type: types.EvaluationTypeTransactionFulfillment,
 	Name: "Transaction fulfillment",
 
-	// Reader: answers from the cached path's transaction events only.
+	// Reader: answers from the timeline's transaction events only.
 
 	ParseConfig: typedConfigParser(ParseFulfillmentConfig),
 
@@ -108,13 +108,13 @@ var transactionFulfillmentDefinition = &Evaluator{
 	References:        fulfillmentReferences,
 	RewriteReferences: rewriteFulfillmentReferences,
 
-	EvaluatePath: func(ctx *EvaluationContext, config any) (PathResult, error) {
+	EvaluatePath: func(ctx *ReaderContext, config any) (PathResult, error) {
 		typed := config.(types.TransactionFulfillmentConfig)
 		// Scalar fulfillment evidence only. Full per-event evidence travels
 		// once on the public transactionEvents timeline.
 		return EvaluateTransactionFulfillmentTimeline(ctx.GetTimeline(), typed), nil
 	},
-	DiagnoseConfig: func(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic {
+	DiagnoseConfig: func(ctx *ReaderContext, config any) []types.EvaluationDiagnostic {
 		return diagnoseFulfillmentConfigTimeline(ctx.GetTimeline(), config.(types.TransactionFulfillmentConfig))
 	},
 

@@ -112,7 +112,7 @@ func TestDanglingCycleFulfillmentEvaluationWarnsAtRuntime(t *testing.T) {
 	if !ok || definition.DiagnoseConfig == nil {
 		t.Fatal("cycle definition must diagnose missing accounts")
 	}
-	ctx := &EvaluationContext{Timeline: &types.EvaluationTimeline{EffectiveModel: *model}}
+	ctx := &ReaderContext{Timeline: &types.EvaluationTimeline{EffectiveModel: *model}}
 	diagnostics := definition.DiagnoseConfig(ctx, types.CycleFulfillmentConfig{AccountIDs: []string{"does-not-exist"}, StatementDay: 15, Budget: 100})
 	found := false
 	for _, diagnostic := range diagnostics {

@@ -213,7 +213,7 @@ func consumeOrdered(
 	sample *types.MonteCarloSample,
 ) error {
 	session.valuesMutex.Lock()
-	session.runtimes.Consume(&EvaluationContext{
+	session.runtimes.Consume(&EvaluationInputs{
 		Path:             path,
 		MonteCarloSample: sample,
 		DetailLevel:      "summary",

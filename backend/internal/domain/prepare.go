@@ -556,9 +556,6 @@ func preparePositionWithValidator(model *types.FinancialModel, startDate string,
 // ledgers. Simulation continues after the cut without repeating applied
 // occurrences.
 func PrepareSimulationRequest(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, overrides types.ModelOverrides, monteCarloSample *types.MonteCarloSample) (*types.PreparedProjection, error) {
-	if err := requireResimulationAllowed("PrepareSimulationRequest"); err != nil {
-		return nil, err
-	}
 	startDate := string(settings.FallbackProjectionStartDate)
 	position, err := prepareRecordedProjectionPosition(model, settings, overrides)
 	if err != nil {

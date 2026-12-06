@@ -71,7 +71,7 @@ var accountBalanceDefinition = func() *Evaluator {
 		types.EvaluationTypeAccountBalance,
 		"Account balance",
 		typedConfigParser(ParseAccountBalanceConfig),
-		func(ctx *EvaluationContext, config any) (PathResult, error) {
+		func(ctx *ReaderContext, config any) (PathResult, error) {
 			typed := config.(types.AccountBalanceConfig)
 			result := EvaluateAccountBalanceTimeline(ctx.GetTimeline(), typed.AccountID, typed.Target)
 			return &result, nil
@@ -90,7 +90,7 @@ var accountBalanceDefinition = func() *Evaluator {
 // diagnoseAccountBalanceConfig warns when the named account is not in the
 // model. A missing reference is a runtime warning for every kind, never a
 // validation error: configs are stored raw and accounts can be re-added.
-func diagnoseAccountBalanceConfig(ctx *EvaluationContext, config any) []types.EvaluationDiagnostic {
+func diagnoseAccountBalanceConfig(ctx *ReaderContext, config any) []types.EvaluationDiagnostic {
 	typed, ok := config.(types.AccountBalanceConfig)
 	if !ok {
 		return nil
