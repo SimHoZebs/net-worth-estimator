@@ -135,9 +135,19 @@ describe("AccountEditor shared detail state", () => {
 		expect(editor.onClose).not.toHaveBeenCalled();
 
 		mocks.saveOk = false;
+		// The discard confirmation unmounts on Base UI's exit transition;
+		// click Save only once it has left the tree instead of racing the
+		// teardown, and budget the async save for suite-parallel load.
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull(), {
+			timeout: 10000,
+		});
 		await user.click(saveButton());
 		expect(
-			await screen.findByText("The account could not be saved."),
+			await screen.findByText(
+				"The account could not be saved.",
+				{},
+				{ timeout: 10000 },
+			),
 		).toBeTruthy();
 		expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
 		expect(editor.onSaved).not.toHaveBeenCalled();
