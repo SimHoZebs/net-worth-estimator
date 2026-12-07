@@ -24,9 +24,7 @@ verbatim.
   plus `cash.paycheckToday` when present) into **Due before the …
   paycheck** and **Spare cash** with the `Cash` / `Today's paycheck` line
   kept on the caption, keeps the text caption when any share is unknown
-  or a remainder is negative, and lists that paycheck's own bills as
-  **Bills paid** and **Bills scheduled** unless the paycheck section below
-  shows that same paycheck; its card statements stay out of this block.
+  or a remainder is negative; its card statements stay out of this block.
 - **Short by** is the dated cash guard: the lowest projected cash before a
   scheduled payment. The card shows it only when that low is below zero and
   either spare cash is unknown or the low falls below spare cash. With spare
@@ -35,7 +33,15 @@ verbatim.
   appears only in spare cash and this note, never in the paycheck amounts.
 - Each paycheck splits its in-period direct **bills** into **Bills paid**
   and **Bills scheduled**. Each paycheck carries its bill rows (`bills` on
-  each paycheck) and the card lists them under those two labels.
+  each paycheck) and the card lists them under those two labels below
+  **Left for card spending** and the breakdown bar. Bill rows are shown
+  only for bills dated before the first day of the month after the cash
+  cut; bills dated later are hidden, but their amounts remain in the
+  **Bills paid** and **Bills scheduled** totals. A missing or unparseable
+  cash cut hides no itemized rows. When the paycheck section
+  shows a paycheck other than the latest received paycheck, that received
+  paycheck's own bills are listed after the paycheck section, once; when
+  it shows that paycheck they appear inside it, once.
 - The card shows one paycheck at a time in the paycheck section, starting
   with the first one not yet received, or the last published one when all
   are received. Previous and Next buttons step through every published

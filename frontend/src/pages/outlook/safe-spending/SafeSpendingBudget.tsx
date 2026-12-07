@@ -7,7 +7,7 @@ import { SegmentedBar, type BarSegment } from "@/components/SegmentedBar.tsx";
 import { buttonVariants } from "@/components/ui/control-styles.ts";
 import { cn } from "@/lib/utils.ts";
 import type { Account } from "@/domain/model.ts";
-import { exactMoney } from "@/domain/format.ts";
+import { exactMoney, isIsoDate } from "@/domain/format.ts";
 import { amountText } from "./amountText.ts";
 import { budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
 import { PaycheckBills } from "./PaycheckBills.tsx";
@@ -16,6 +16,22 @@ import {
 	dueBeforePaycheckLabel,
 	SAFE_SPENDING_LABELS as labels,
 } from "./safeSpendingLabels.ts";
+
+/**
+ * First day of the month after `cashAsOf` (UTC YYYY-MM-DD): itemized bill
+ * rows dated on or after it are hidden. Undefined when `cashAsOf` is
+ * missing or unparseable, disabling the cutoff. Pure calendar arithmetic;
+ * hidden rows stay counted in Bills paid / Bills scheduled totals.
+ */
+function firstOfNextMonth(
+	cashAsOf: string | null | undefined,
+): string | undefined {
+	if (cashAsOf == null || !isIsoDate(cashAsOf)) return undefined;
+	const year = Number(cashAsOf.slice(0, 4));
+	const month = Number(cashAsOf.slice(5, 7));
+	if (month === 12) return `${String(year + 1).padStart(4, "0")}-01-01`;
+	return `${cashAsOf.slice(0, 4)}-${String(month + 1).padStart(2, "0")}-01`;
+}
 
 function cashEvidenceText(summary: SafeSpendingSummary): string {
 	if (summary.reasons?.includes("cash-baseline-missing"))
@@ -42,14 +58,18 @@ export function SafeSpendingBudget({
 	const nextPaycheckLabel = budgetDate(cash.nextPaycheck);
 	const paychecks = summary.paychecks ?? [];
 	const cardOrder = summary.effectiveCardAccountIds ?? [];
-	// The reserve block names the latest received paycheck and lists its
-	// in-period bills. The bar splits cash now into the served amount due
-	// before the next paycheck (unpaid bills, card payoffs and placed
-	// purchases) and spare cash. Card statements stay out of this block;
-	// card spending lives in the paycheck section below. Spare cash is
-	// never added to left for card spending.
+	// The reserve block names the latest received paycheck. The bar splits
+	// cash now into the served amount due before the next paycheck (unpaid
+	// bills, card payoffs and placed purchases) and spare cash. Card
+	// statements stay out of this block; card spending lives in the paycheck
+	// section below. Spare cash is never added to left for card spending.
 	const receivedPaycheck =
 		paychecks.filter((paycheck) => paycheck.received).at(-1) ?? null;
+	// Itemized bill rows show only for bills dated before the first day of
+	// the month after the cash cut; later rows hide but stay counted in
+	// Bills paid / Bills scheduled. Unknown or unparseable cashAsOf shows
+	// every row. Totals are never filtered.
+	const billsVisibleBefore = firstOfNextMonth(summary.cashAsOf);
 	const dueBefore = cash.dueBeforeNextPaycheck;
 	const spare = cash.spare;
 	// The bar splits cash now into due + spare; it draws only when every
@@ -175,11 +195,6 @@ export function SafeSpendingBudget({
 							)}
 						</p>
 					)}
-				{/* The paycheck section already lists these bills when it shows the same paycheck. */}
-				{receivedPaycheck != null &&
-					receivedPaycheck.date !== selected?.date && (
-						<PaycheckBills bills={receivedPaycheck.bills ?? []} />
-					)}
 			</section>
 			{selected != null && (
 				<PaycheckSection
@@ -187,6 +202,7 @@ export function SafeSpendingBudget({
 					accounts={accounts}
 					cardOrder={cardOrder}
 					purchaseMode="aggregate"
+					billsVisibleBefore={billsVisibleBefore}
 					navigation={{
 						onPrevious: () => setSelectedDate(paychecks[activeIndex - 1]!.date),
 						onNext: () => setSelectedDate(paychecks[activeIndex + 1]!.date),
@@ -194,6 +210,13 @@ export function SafeSpendingBudget({
 						nextDisabled:
 							activeIndex < 0 || activeIndex >= paychecks.length - 1,
 					}}
+				/>
+			)}
+			{/* The paycheck section already lists these bills when it shows the same paycheck. */}
+			{receivedPaycheck != null && receivedPaycheck.date !== selected?.date && (
+				<PaycheckBills
+					bills={receivedPaycheck.bills ?? []}
+					visibleBefore={billsVisibleBefore}
 				/>
 			)}
 			{hasPurchaseDraws && (

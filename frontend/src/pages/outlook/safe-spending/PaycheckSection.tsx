@@ -42,6 +42,7 @@ export function PaycheckSection({
 	purchaseMode = "aggregate",
 	purchaseName,
 	navigation,
+	billsVisibleBefore,
 	children,
 }: {
 	paycheck: SafeSpendingPaycheck;
@@ -55,6 +56,11 @@ export function PaycheckSection({
 	purchaseMode?: "aggregate" | "individual";
 	/** Resolve a purchase id to its display name for individual segments. */
 	purchaseName?: (purchaseId: string) => string;
+	/**
+	 * Hide itemized bill rows dated on or after this UTC YYYY-MM-DD date.
+	 * Default shows every bill; totals are unaffected.
+	 */
+	billsVisibleBefore?: string;
 	/**
 	 * Previous/next paycheck stepping. The buttons sit on either side of
 	 * the paycheck header, disabled at each end of the range.
@@ -257,7 +263,10 @@ export function PaycheckSection({
 					)}
 				</dl>
 			)}
-			<PaycheckBills bills={paycheck.bills ?? []} />
+			<PaycheckBills
+				bills={paycheck.bills ?? []}
+				visibleBefore={billsVisibleBefore}
+			/>
 			{children}
 		</section>
 	);

@@ -43,9 +43,14 @@ function paycheck(bills: SafeSpendingBill[]): SafeSpendingPaycheck {
 	};
 }
 
-function renderSection(bills: SafeSpendingBill[]) {
+function renderSection(bills: SafeSpendingBill[], billsVisibleBefore?: string) {
 	return render(
-		<PaycheckSection paycheck={paycheck(bills)} accounts={[]} cardOrder={[]} />,
+		<PaycheckSection
+			paycheck={paycheck(bills)}
+			accounts={[]}
+			cardOrder={[]}
+			billsVisibleBefore={billsVisibleBefore}
+		/>,
 	);
 }
 
@@ -115,6 +120,59 @@ describe("per-paycheck bill list", () => {
 			screen.queryByRole("heading", { name: "Bills scheduled" }),
 		).toBeNull();
 		expect(screen.queryByRole("heading", { name: "Bills paid" })).toBeNull();
+	});
+
+	it("hides bill rows on or after billsVisibleBefore when set", () => {
+		renderSection(
+			[
+				bill("nov-30", "November bill", "2026-11-30", 30, "unpaid"),
+				bill("dec-1", "December bill", "2026-12-01", 1200, "unpaid"),
+				bill("dec-15", "Mid December", "2026-12-15", 85.5, "paid"),
+			],
+			"2026-12-01",
+		);
+		expect(screen.getByTestId("paycheck-bill-nov-30")).toBeTruthy();
+		expect(screen.queryByTestId("paycheck-bill-dec-1")).toBeNull();
+		expect(screen.queryByTestId("paycheck-bill-dec-15")).toBeNull();
+		// November's row keeps Bills scheduled; nothing else was served
+		expect(screen.getByRole("list", { name: "Bills scheduled" })).toBeTruthy();
+		expect(screen.queryByRole("list", { name: "Bills paid" })).toBeNull();
+	});
+
+	it("hides bills dated exactly on billsVisibleBefore but shows the day before", () => {
+		renderSection(
+			[
+				bill("before", "Before", "2026-11-30", 30, "unpaid"),
+				bill("on", "On", "2026-12-01", 30, "unpaid"),
+			],
+			"2026-12-01",
+		);
+		expect(screen.getByTestId("paycheck-bill-before")).toBeTruthy();
+		expect(screen.queryByTestId("paycheck-bill-on")).toBeNull();
+	});
+
+	it("renders no lists when billsVisibleBefore filters out every bill", () => {
+		renderSection(
+			[bill("gym", "Gym", "2026-12-01", 30, "unpaid")],
+			"2026-12-01",
+		);
+		expect(screen.queryByRole("list", { name: "Bills scheduled" })).toBeNull();
+		expect(screen.queryByRole("list", { name: "Bills paid" })).toBeNull();
+		expect(
+			screen.queryByRole("heading", { name: "Bills scheduled" }),
+		).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Bills paid" })).toBeNull();
+	});
+
+	it("shows all bills when billsVisibleBefore is not set", () => {
+		renderSection([
+			bill("nov-30", "November bill", "2026-11-30", 30, "unpaid"),
+			bill("dec-1", "December bill", "2026-12-01", 1200, "unpaid"),
+			bill("far-future", "Far future", "2030-01-01", 85.5, "paid"),
+		]);
+		expect(screen.getByTestId("paycheck-bill-nov-30")).toBeTruthy();
+		expect(screen.getByTestId("paycheck-bill-dec-1")).toBeTruthy();
+		expect(screen.getByTestId("paycheck-bill-far-future")).toBeTruthy();
 	});
 
 	it("reads a null amount as Unavailable", () => {

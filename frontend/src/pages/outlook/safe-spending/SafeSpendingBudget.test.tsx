@@ -539,12 +539,28 @@ describe("safe spending paycheck budget", () => {
 				],
 			});
 			const top = topSection(html);
-			expect(top).toContain("Bills paid");
-			expect(top).toContain("Bills scheduled");
-			expect(top).toContain('data-testid="paycheck-bill-paid-rent"');
-			expect(top).toContain('data-testid="paycheck-bill-scheduled-water"');
-			expect(top).toContain("rent");
-			expect(top).toContain("water");
+			// no bill rows in the spare-cash block; no bills render before
+			// "Left for card spending"
+			expect(top).not.toContain("paycheck-bill-");
+			expect(html).toContain("Bills paid");
+			expect(html).toContain("Bills scheduled");
+			expect(html).toContain('data-testid="paycheck-bill-paid-rent"');
+			expect(html).toContain('data-testid="paycheck-bill-scheduled-water"');
+			expect(html).toContain("rent");
+			expect(html).toContain("water");
+			// the received paycheck's bills render after "Left for card
+			// spending", exactly once
+			const leftAt = html.indexOf("Left for card spending");
+			expect(leftAt).toBeGreaterThan(-1);
+			expect(
+				html.indexOf('data-testid="paycheck-bill-paid-rent"'),
+			).toBeGreaterThan(leftAt);
+			expect(html.match(/data-testid="paycheck-bill-paid-rent"/g)).toHaveLength(
+				1,
+			);
+			expect(
+				html.match(/data-testid="paycheck-bill-scheduled-water"/g),
+			).toHaveLength(1);
 		});
 
 		it("lists the received paycheck's bills once when the paycheck section shows the same paycheck", () => {
@@ -573,6 +589,11 @@ describe("safe spending paycheck budget", () => {
 			expect(html.match(/data-testid="paycheck-bill-paid-rent"/g)).toHaveLength(
 				1,
 			);
+			const leftAt = html.indexOf("Left for card spending");
+			expect(leftAt).toBeGreaterThan(-1);
+			expect(
+				html.indexOf('data-testid="paycheck-bill-paid-rent"'),
+			).toBeGreaterThan(leftAt);
 		});
 
 		it("never shows the received paycheck's card statements in the top block", () => {
@@ -732,6 +753,187 @@ describe("safe spending paycheck budget", () => {
 			expect(top).not.toContain("spare-cash-graph");
 			expect(top).toContain("Cash $392.00 · Due before the");
 			expect(top).toContain("paycheck Unavailable");
+		});
+	});
+
+	describe("itemized bill date cutoff", () => {
+		it("renders no bill rows before 'Left for card spending'", () => {
+			const html = render();
+			const leftAt = html.indexOf("Left for card spending");
+			const firstBillAt = html.indexOf("paycheck-bill-");
+			expect(leftAt).toBeGreaterThan(-1);
+			expect(firstBillAt).toBeGreaterThan(leftAt);
+		});
+
+		it("hides the November fixture's 2026-12-01 housing row but keeps Bills scheduled · $3,963.57", () => {
+			const html = render();
+			// the November fixture (cashAsOf 2026-11-17); the Nov 30
+			// paycheck's only row, housing dated 2026-12-01, hides
+			expect(html).not.toContain("paycheck-bill-schedule:housing:2026-12-01");
+			expect(html).not.toContain("housing");
+			// hidden rows stay counted in the breakdown totals
+			expect(html).toContain("Bills scheduled · $3,963.57");
+		});
+
+		it("shows a bill on 2026-11-30 and hides a bill on 2026-12-01", () => {
+			const html = render({
+				cashAsOf: "2026-11-17",
+				paychecks: [
+					paycheck({
+						date: "2026-11-30",
+						periodEnd: "2026-12-29",
+						bills: [
+							bill({
+								id: "nov-30-bill",
+								name: "November bill",
+								date: "2026-11-30",
+							}),
+							bill({
+								id: "dec-1-bill",
+								name: "December bill",
+								date: "2026-12-01",
+							}),
+						],
+					}),
+				],
+			});
+			expect(html).toContain('data-testid="paycheck-bill-nov-30-bill"');
+			expect(html).not.toContain('data-testid="paycheck-bill-dec-1-bill"');
+		});
+
+		it("rolls December cashAsOf to January 1: hides 2027-01-01, shows 2026-12-31", () => {
+			const html = render({
+				cashAsOf: "2026-12-17",
+				paychecks: [
+					paycheck({
+						date: "2026-12-30",
+						periodEnd: "2027-01-29",
+						bills: [
+							bill({
+								id: "dec-31-bill",
+								name: "December bill",
+								date: "2026-12-31",
+							}),
+							bill({
+								id: "jan-1-bill",
+								name: "January bill",
+								date: "2027-01-01",
+							}),
+						],
+					}),
+				],
+			});
+			expect(html).toContain('data-testid="paycheck-bill-dec-31-bill"');
+			expect(html).not.toContain('data-testid="paycheck-bill-jan-1-bill"');
+		});
+
+		it("keeps hidden rows counted in fallback total rows when the bar cannot draw", () => {
+			const html = render({
+				cashAsOf: "2026-11-17",
+				paychecks: [
+					paycheck({
+						date: "2026-11-30",
+						periodEnd: "2026-12-29",
+						bills: [
+							bill({
+								id: "hidden-scheduled",
+								date: "2026-12-01",
+								amount: 3963.57,
+								status: "unpaid",
+							}),
+							bill({
+								id: "hidden-paid",
+								date: "2026-12-01",
+								amount: 50,
+								status: "paid",
+							}),
+						],
+						billsScheduled: 3963.57,
+						billsPaid: 50,
+						billsTotal: 4013.57,
+						left: null,
+					}),
+				],
+			});
+			expect(html).not.toContain("paycheck-bill-hidden-scheduled");
+			expect(html).not.toContain("paycheck-bill-hidden-paid");
+			expect(html).not.toContain('data-testid="paycheck-graph-2026-11-30"');
+			expect(html).toContain(
+				'data-testid="paycheck-bills-scheduled-2026-11-30">$3,963.57',
+			);
+			expect(html).toContain(
+				'data-testid="paycheck-bills-paid-2026-11-30">$50.00',
+			);
+		});
+
+		it("applies the same cutoff to the received paycheck's bills rendered after the paycheck section", () => {
+			const html = render({
+				cashAsOf: "2026-11-17",
+				paychecks: [
+					paycheck({
+						date: "2026-10-30",
+						periodEnd: "2026-11-29",
+						received: true,
+						bills: [
+							bill({
+								id: "received-nov-bill",
+								name: "received November bill",
+								date: "2026-11-30",
+							}),
+							bill({
+								id: "received-dec-bill",
+								name: "received December bill",
+								date: "2026-12-01",
+							}),
+						],
+					}),
+					paycheck({ date: "2026-11-30", periodEnd: "2026-12-29" }),
+				],
+			});
+			expect(html).toContain('data-testid="paycheck-bill-received-nov-bill"');
+			expect(html).not.toContain(
+				'data-testid="paycheck-bill-received-dec-bill"',
+			);
+			expect(
+				html.match(/data-testid="paycheck-bill-received-nov-bill"/g),
+			).toHaveLength(1);
+		});
+
+		it("does not filter when cashAsOf is missing or unparseable", () => {
+			const paychecks = [
+				paycheck({
+					date: "2026-11-30",
+					periodEnd: "2026-12-29",
+					bills: [bill({ id: "far-future", date: "2030-01-01" })],
+				}),
+			];
+			for (const cashAsOf of [undefined, "", "not-a-date", "2026-02-30"]) {
+				const summary = summaryFixture({ paychecks });
+				(summary as { cashAsOf?: string }).cashAsOf = cashAsOf;
+				const html = renderToStaticMarkup(
+					<SafeSpendingBudget summary={summary} accounts={accounts} />,
+				);
+				expect(html).toContain('data-testid="paycheck-bill-far-future"');
+			}
+		});
+
+		it("renders no groups when every row falls on or after the cutoff", () => {
+			const html = render({
+				cashAsOf: "2026-11-17",
+				paychecks: [
+					paycheck({
+						date: "2026-11-30",
+						periodEnd: "2026-12-29",
+						bills: [
+							bill({ id: "jan-bill", date: "2026-12-01" }),
+							bill({ id: "feb-bill", date: "2027-02-01" }),
+						],
+					}),
+				],
+			});
+			expect(html).not.toContain("paycheck-bill-");
+			expect(html).not.toContain("Bills scheduled");
+			expect(html).not.toContain("Bills paid");
 		});
 	});
 });

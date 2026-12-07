@@ -62,11 +62,22 @@ function BillGroup({
  */
 export function PaycheckBills({
 	bills,
+	visibleBefore,
 }: {
 	bills: readonly SafeSpendingBill[];
+	/**
+	 * Hide bill rows dated on or after this UTC YYYY-MM-DD date. Default
+	 * shows every bill. Hidden rows stay counted in Bills paid and Bills
+	 * scheduled totals.
+	 */
+	visibleBefore?: string;
 }) {
-	const scheduled = bills.filter((bill) => !isPaid(bill));
-	const paid = bills.filter(isPaid);
+	const shown =
+		visibleBefore == null
+			? bills
+			: bills.filter((bill) => bill.date < visibleBefore);
+	const scheduled = shown.filter((bill) => !isPaid(bill));
+	const paid = shown.filter(isPaid);
 	if (scheduled.length === 0 && paid.length === 0) return null;
 	return (
 		<div className="grid gap-2">
