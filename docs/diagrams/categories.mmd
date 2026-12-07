@@ -1,0 +1,16 @@
+flowchart LR
+    user{"Did Alex<br/>choose a label?"}
+    bank{"Usable bank<br/>category?"}
+    inferred{"Can the app<br/>infer a category?"}
+    chosen["Use Alex's label"]
+    supplied["Use the bank label"]
+    guessed["Use the inferred label"]
+    none["Leave uncategorized"]
+    user -->|"Yes"| chosen
+    user -->|"No"| bank
+    bank -->|"Yes"| supplied
+    bank -->|"No"| inferred
+    inferred -->|"Yes"| guessed
+    inferred -->|"No"| none
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class chosen,supplied,guessed outcome

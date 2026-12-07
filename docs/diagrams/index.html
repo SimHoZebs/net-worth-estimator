@@ -1,74 +1,152 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Unified Projection Architecture</title>
-    <style>
-      :root {
-        color-scheme: dark;
-        --pele-bg: #141412;
-        --pele-fg: #ece9df;
-        --pele-muted: #a3a099;
-        --pele-line: #ece9df;
-        --pele-surface: #1e1e1b;
-        --pele-surface-alt: #262622;
-        --pele-border: #3a3a34;
-        --pele-accent: #6aa2e8;
-        --pele-font: system-ui, sans-serif;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        background: #141412;
-        color: #ece9df;
-        font-family: system-ui, sans-serif;
-        line-height: 1.5;
-      }
-      header {
-        position: sticky;
-        top: 0;
-        background: #1e1e1b;
-        border-bottom: 1px solid #3a3a34;
-        padding: 12px 24px;
-      }
-      header h1 { font-size: 18px; margin: 0 0 8px; }
-      nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-      nav a { color: #6aa2e8; text-decoration: none; font-size: 14px; }
-      nav a:hover { text-decoration: underline; }
-      main { max-width: 1100px; margin: 0 auto; padding: 24px; }
-      section { margin-bottom: 56px; scroll-margin-top: 110px; }
-      section h2 { font-size: 22px; margin: 0 0 4px; }
-      section p { color: #a3a099; margin: 0 0 16px; max-width: 80ch; }
-      .diagram {
-        background: #1e1e1b;
-        border: 1px solid #3a3a34;
-        border-radius: 8px;
-        padding: 24px;
-        overflow-x: auto;
-      }
-      .diagram svg { display: block; margin: 0 auto; }
-    </style>
-  </head>
-  <body>
-    <header>
-      <h1>Unified Projection Architecture</h1>
-      <nav>
-      <a href="#recurrence-workflow">1. Recurrence workflow</a>
-      <a href="#evaluation-plugins">2. Evaluation plugins</a>
-      </nav>
-    </header>
-    <main>
-    <section id="recurrence-workflow">
-      <h2>1. Recurrence workflow</h2>
-      <p>Rules classify as deterministic or stochastic, run through the baseline engine or the Monte Carlo runner, and land in the unified reader.</p>
-      <div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 493 823" width="493" height="823" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:#ece9df;--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:16px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="#ece9df" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-edges" fill="none" stroke="#ece9df" stroke-linecap="round"><g class="pele-edge" data-id="L_R_PRE_0"><path d="M251.19,79.43L251.19,120.43"/><path class="pele-marker" d="M251.19,127.43L247.83,119.43L254.55,119.43Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_PRE_TYPE_0"><path d="M251.19,175.43L251.19,216.43"/><path class="pele-marker" d="M251.19,223.43L247.83,215.43L254.55,215.43Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_TYPE_FIX_0"><path d="M241.42,321.02C241.42,334.32 122.04,334.32 122.04,347.62L122.04,402.12"/><path class="pele-marker" d="M122.04,409.12L118.68,401.12L125.4,401.12Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_TYPE_SAMPLE_0"><path d="M260.96,321.02C260.96,334.32 380.34,334.32 380.34,347.62L380.34,393.12"/><path class="pele-marker" d="M380.34,400.12L376.98,392.12L383.7,392.12Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_FIX_BASE_0"><path d="M122.04,457.12L122.04,516.12"/><path class="pele-marker" d="M122.04,523.12L118.68,515.12L125.4,515.12Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_SAMPLE_MC_0"><path d="M380.34,466.12L380.34,507.12"/><path class="pele-marker" d="M380.34,514.12L376.98,506.12L383.7,506.12Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_BASE_BC_0"><path d="M122.04,571.12L122.04,630.12"/><path class="pele-marker" d="M122.04,637.12L118.68,629.12L125.4,629.12Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_MC_AC_0"><path d="M380.34,580.12L380.34,621.12"/><path class="pele-marker" d="M380.34,628.12L376.98,620.12L383.7,620.12Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_BC_READ_0"><path d="M122.04,709.12C122.04,731.12 194.04,731.12 194.04,753.12L194.04,759.12"/><path class="pele-marker" d="M194.04,766.12L190.68,758.12L197.4,758.12Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_AC_READ_0"><path d="M380.34,718.12C380.34,735.62 308.33,735.62 308.33,753.12L308.33,759.12"/><path class="pele-marker" d="M308.33,766.12L304.97,758.12L311.69,758.12Z" fill="#ece9df" stroke="none"/></g></g><g class="pele-edge-labels" font-size="14"><g class="pele-edge-label" data-id="L_TYPE_FIX_0"><rect x="77.59" y="349.62" width="88.89" height="21" rx="3" fill="#141412"/><text x="122.04" y="365.02" text-anchor="middle">Deterministic</text></g><g class="pele-edge-label" data-id="L_TYPE_SAMPLE_0"><rect x="344.05" y="349.62" width="72.58" height="21" rx="3" fill="#141412"/><text x="380.34" y="365.02" text-anchor="middle">Stochastic</text></g></g><g class="pele-nodes"><g class="pele-node pele-shape-cyl" data-id="R" transform="translate(251.19,43.72)"><path d="M-82.02,-24A82.02,11.72 0 0 1 82.02,-24V24A82.02,11.72 0 0 1 -82.02,24Z" fill="#1e1e1b" stroke="#3a3a34"/><path d="M-82.02,-24A82.02,11.72 0 0 0 82.02,-24" fill="none" stroke="#3a3a34"/><text class="pele-label" x="0" y="11.46" text-anchor="middle">Recurrence Rules</text></g><g class="pele-node pele-shape-rect" data-id="PRE" transform="translate(251.19,151.43)"><rect x="-109.14" y="-24" width="218.27" height="48" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" x="0" y="5.6" text-anchor="middle">Recurrence Preprocessor</text></g><g class="pele-node pele-shape-diam" data-id="TYPE" transform="translate(251.19,275.28)"><polygon points="0,-51.84 82.95,0 0,51.85 -82.95,0" fill="#1e1e1b" stroke="#3a3a34"/><text class="pele-label" x="0" y="5.6" text-anchor="middle">Rule behavior</text></g><g class="pele-node pele-shape-rect" data-id="FIX" transform="translate(122.04,433.12)"><rect x="-114.04" y="-24" width="228.08" height="48" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" x="0" y="5.6" text-anchor="middle">Fixed or calculated amount</text></g><g class="pele-node pele-shape-rect" data-id="SAMPLE" transform="translate(380.34,433.12)"><rect x="-104.26" y="-33" width="208.51" height="66" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.9">Sample variable amount</tspan><tspan x="0" y="16.1">using stochastic model</tspan></text></g><g class="pele-node pele-shape-rect" data-id="BASE" transform="translate(122.04,547.12)"><rect x="-113.6" y="-24" width="227.2" height="48" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" x="0" y="5.6" text-anchor="middle">Baseline Projection Engine</text></g><g class="pele-node pele-shape-rect" data-id="MC" transform="translate(380.34,547.12)"><rect x="-92.26" y="-33" width="184.51" height="66" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.9">Monte Carlo Runner</tspan><tspan x="0" y="16.1">configured trial count</tspan></text></g><g class="pele-node pele-shape-cyl" data-id="BC" transform="translate(122.04,673.12)"><path d="M-97.58,-24A97.58,12 0 0 1 97.58,-24V24A97.58,12 0 0 1 -97.58,24Z" fill="#1e1e1b" stroke="#3a3a34"/><path d="M-97.58,-24A97.58,12 0 0 0 97.58,-24" fill="none" stroke="#3a3a34"/><text class="pele-label" x="0" y="11.6" text-anchor="middle">Baseline timeline rows</text></g><g class="pele-node pele-shape-cyl" data-id="AC" transform="translate(380.34,673.12)"><path d="M-103.8,-33A103.8,12 0 0 1 103.8,-33V33A103.8,12 0 0 1 -103.8,33Z" fill="#1e1e1b" stroke="#3a3a34"/><path d="M-103.8,-33A103.8,12 0 0 0 103.8,-33" fill="none" stroke="#3a3a34"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="1.1">Stochastic timeline rows</tspan><tspan x="0" y="22.1">and statistics</tspan></text></g><g class="pele-node pele-shape-rect" data-id="READ" transform="translate(251.19,790.12)"><rect x="-109.14" y="-24" width="218.29" height="48" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" x="0" y="5.6" text-anchor="middle">Unified Projection Reader</text></g></g></svg></div>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Component diagrams | Net Worth Estimator</title>
+  <style>
+    html { color-scheme: light; background: #f4f7f6; color: #153630; font: 1rem/1.55 system-ui, sans-serif; }
+    body { max-width: 64rem; margin: auto; padding: 1rem clamp(1rem, 4vw, 3rem) 4rem; }
+    h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.1; }
+    h2 { margin-block-end: 0.5rem; }
+    a { color: #146257; text-underline-offset: 0.15em; }
+    nav ul { columns: 16rem; margin-block-end: 2rem; padding-inline-start: 1.4rem; }
+    nav li { break-inside: avoid; margin-block-end: 0.35rem; }
+    section { padding-block-start: 1.5rem; }
+    figure { margin: 0; padding: clamp(0.5rem, 2vw, 1.25rem); background: white; border: 1px solid #c8d8d4; border-radius: 0.5rem; }
+    img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+    figcaption { margin-block-start: 0.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Net Worth Estimator component diagrams</h1>
+    <nav aria-label="Components">
+      <ul>
+        <li><a href="#analysis">Analysis</a></li>
+        <li><a href="#evaluations">Evaluations</a></li>
+        <li><a href="#projection">Projection</a></li>
+        <li><a href="#transactions-and-schedules">Transactions and schedules</a></li>
+        <li><a href="#bank-sync">Bank sync</a></li>
+        <li><a href="#accounts">Accounts</a></li>
+        <li><a href="#safe-spending">Safe Spending</a></li>
+        <li><a href="#card-statements">Card statements</a></li>
+        <li><a href="#money-flows">Money flows</a></li>
+        <li><a href="#categories">Categories</a></li>
+        <li><a href="#receipts">Receipts</a></li>
+        <li><a href="#groups-and-sharing">Groups and sharing</a></li>
+        <li><a href="#identity-and-access">Identity and access</a></li>
+        <li><a href="#import-export-and-setup">Import, export and model setup</a></li>
+        <li><a href="#inbox">Inbox</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main>
+    <section id="analysis">
+      <h2>Analysis</h2>
+      <figure>
+        <a href="analysis.svg"><img src="analysis.svg" width="1248" height="184" alt="Saved deposits become a paycheck finding. Alex can save a schedule or record a review without making one."></a>
+        <figcaption><a href="analysis.mmd">Analysis Mermaid source</a></figcaption>
+      </figure>
     </section>
-    <section id="evaluation-plugins">
-      <h2>2. Evaluation plugins</h2>
-      <p>The reader answers from the flat projection cache plus live history. The simulator runs financial independence evaluations through the shared projection pipeline.</p>
-      <div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 533 397" width="533" height="397" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:#ece9df;--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:16px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="#ece9df" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-edges" fill="none" stroke="#ece9df" stroke-linecap="round"><g class="pele-edge" data-id="L_READ_READER_0"><path d="M179.38,116C179.38,133.5 111.82,133.5 111.82,151L111.82,157"/><path class="pele-marker" d="M111.82,164L108.46,156L115.18,156Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_READ_SIM_0"><path d="M307.88,116C307.88,149.25 404.68,149.25 404.68,182.5L404.68,188.5"/><path class="pele-marker" d="M404.68,195.5L401.32,187.5L408.04,187.5Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_SIM_PRE_0"><path d="M412.68,261.5L412.68,334" stroke-dasharray="3 4"/><path class="pele-marker" d="M412.68,341L409.32,333L416.04,333Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_READER_UI_0"><path d="M111.82,293C111.82,310.5 205.48,310.5 205.48,328L205.48,334"/><path class="pele-marker" d="M205.48,341L202.12,333L208.84,333Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_SIM_UI_0"><path d="M356.86,261.5C356.86,294.75 237.48,294.75 237.48,328L237.48,334"/><path class="pele-marker" d="M237.48,341L234.12,333L240.84,333Z" fill="#ece9df" stroke="none"/></g><g class="pele-edge" data-id="L_READ_UI_0"><path d="M243.63,116L243.63,293C243.63,310.5 221.48,310.5 221.48,328L221.48,334"/><path class="pele-marker" d="M221.48,341L218.12,333L224.84,333Z" fill="#ece9df" stroke="none"/></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="READ" transform="translate(243.63,62)"><rect x="-116.25" y="-54" width="232.5" height="108" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-25.9">Projection read path</tspan><tspan x="0" y="-4.9">readDeterministic plus</tspan><tspan x="0" y="16.1">readStochastic</tspan><tspan x="0" y="37.1">stored rows plus live history</tspan></text></g><g class="pele-node pele-shape-rect" data-id="READER" transform="translate(111.82,228.5)"><rect x="-103.82" y="-64.5" width="207.63" height="129" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-36.4">Evaluation Reader</tspan><tspan x="0" y="-15.4">net-worth threshold plus</tspan><tspan x="0" y="5.6">account balance plus</tspan><tspan x="0" y="26.6">Funding gaps plus cycle</tspan><tspan x="0" y="47.6">fulfillment</tspan></text></g><g class="pele-node pele-shape-rect" data-id="SIM" transform="translate(404.68,228.5)"><rect x="-99.82" y="-33" width="199.65" height="66" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.9">Evaluation Simulator</tspan><tspan x="0" y="16.1">financial independence</tspan></text></g><g class="pele-node pele-shape-rect" data-id="PRE" transform="translate(412.68,365)"><rect x="-112.26" y="-24" width="224.53" height="48" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" x="0" y="5.6" text-anchor="middle">Shared Projection Pipeline</text></g><g class="pele-node pele-shape-rect" data-id="UI" transform="translate(210.4,365)"><rect x="-50.02" y="-24" width="100.03" height="48" fill="#1e1e1b" stroke="#3a3a34" style="rx:4px"/><text class="pele-label" x="0" y="5.6" text-anchor="middle">Frontend</text></g></g></svg></div>
+    <section id="evaluations">
+      <h2>Evaluations</h2>
+      <figure>
+        <a href="evaluations.svg"><img src="evaluations.svg" width="663" height="461" loading="lazy" alt="A savings goal reads daily balances. Financial independence tests the plan from a candidate date. Both produce a server verdict."></a>
+        <figcaption><a href="evaluations.mmd">Evaluations Mermaid source</a></figcaption>
+      </figure>
     </section>
-    </main>
-  </body>
+    <section id="projection">
+      <h2>Projection</h2>
+      <figure>
+        <a href="projection.svg"><img src="projection.svg" width="874" height="215" loading="lazy" alt="A $900 rent request from $750 checking with a $0 floor moves $750, falls $150 short, and leaves checking at $0."></a>
+        <figcaption><a href="projection.mmd">Projection Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="transactions-and-schedules">
+      <h2>Transactions and schedules</h2>
+      <figure>
+        <a href="transactions-and-schedules.svg"><img src="transactions-and-schedules.svg" width="659" height="254" loading="lazy" alt="The recorded May 2 rent payment replaces the May 1 scheduled occurrence. Only the May 2 payment counts."></a>
+        <figcaption><a href="transactions-and-schedules.mmd">Transactions and schedules Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="bank-sync">
+      <h2>Bank sync</h2>
+      <figure>
+        <a href="bank-sync.svg"><img src="bank-sync.svg" width="891" height="254" loading="lazy" alt="An eligible posted ride charge updates the pending row and keeps its occurred date. Without a match, the posted charge remains separate."></a>
+        <figcaption><a href="bank-sync.mmd">Bank sync Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="accounts">
+      <h2>Accounts</h2>
+      <figure>
+        <a href="accounts.svg"><img src="accounts.svg" width="877" height="184" loading="lazy" alt="A $200 loan repayment clears $75 of interest and reduces principal by $125. The single loan now shows $9,875 owed."></a>
+        <figcaption><a href="accounts.mmd">Accounts Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="safe-spending">
+      <h2>Safe Spending</h2>
+      <figure>
+        <a href="safe-spending.svg"><img src="safe-spending.svg" width="791" height="254" loading="lazy" alt="The $520 already in cash leaves $400 after reserving $120. Separately, the $1,400 next paycheck leaves $350 after the card, bills and savings."></a>
+        <figcaption><a href="safe-spending.mmd">Safe Spending Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="card-statements">
+      <h2>Card statements</h2>
+      <figure>
+        <a href="card-statements.svg"><img src="card-statements.svg" width="579" height="215" loading="lazy" alt="A later $100 payment reduces what is still owed to $320, while the April 19 statement still shows $420 billed."></a>
+        <figcaption><a href="card-statements.mmd">Card statements Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="money-flows">
+      <h2>Money flows</h2>
+      <figure>
+        <a href="money-flows.svg"><img src="money-flows.svg" width="980" height="184" loading="lazy" alt="Two matched bank rows, a $200 checking withdrawal and a $200 savings deposit, become one $200 checking-to-savings flow."></a>
+        <figcaption><a href="money-flows.mmd">Money flows Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="categories">
+      <h2>Categories</h2>
+      <figure>
+        <a href="categories.svg"><img src="categories.svg" width="1172" height="297" loading="lazy" alt="The category comes from Alex's choice, then the bank's label, then inference. If none supplies a category, the transaction stays uncategorized."></a>
+        <figcaption><a href="categories.mmd">Categories Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="receipts">
+      <h2>Receipts</h2>
+      <figure>
+        <a href="receipts.svg"><img src="receipts.svg" width="604" height="279" loading="lazy" alt="A photo can be attached to a saved expense. Gmail scanning creates a separate discovery for review in Sources."></a>
+        <figcaption><a href="receipts.mmd">Receipts Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="groups-and-sharing">
+      <h2>Groups and sharing</h2>
+      <figure>
+        <a href="groups-and-sharing.svg"><img src="groups-and-sharing.svg" width="1288" height="142" loading="lazy" alt="Sam can see Alex's original through a direct share or a group share, and can save an independent copy."></a>
+        <figcaption><a href="groups-and-sharing.mmd">Groups and sharing Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="identity-and-access">
+      <h2>Identity and access</h2>
+      <figure>
+        <a href="identity-and-access.svg"><img src="identity-and-access.svg" width="900" height="424" loading="lazy" alt="The identity provider confirms who Alex is. On a write, the application checks ownership, write permission and read-only mode."></a>
+        <figcaption><a href="identity-and-access.mmd">Identity and access Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="import-export-and-setup">
+      <h2>Import, export and model setup</h2>
+      <figure>
+        <a href="import-export-and-setup.svg"><img src="import-export-and-setup.svg" width="1014" height="184" loading="lazy" alt="The reviewed file and saved model produce a proposed model. Errors halt it before writes; otherwise the server applies row changes and list order."></a>
+        <figcaption><a href="import-export-and-setup.mmd">Import, export and model setup Mermaid source</a></figcaption>
+      </figure>
+    </section>
+    <section id="inbox">
+      <h2>Inbox</h2>
+      <figure>
+        <a href="inbox.svg"><img src="inbox.svg" width="588" height="294" loading="lazy" alt="A received share starts pending. Alex can accept or decline it, or it can be canceled if Sam withdraws access."></a>
+        <figcaption><a href="inbox.mmd">Inbox Mermaid source</a></figcaption>
+      </figure>
+    </section>
+  </main>
+</body>
 </html>

@@ -1,0 +1,17 @@
+flowchart LR
+    history["Balance check and<br/>later recorded movements"]
+    start["May 1 opening balance:<br/>$750"]
+    rent["May 1 rent<br/>requests $900"]
+    apply["Apply the payment<br/>against the account floor"]
+    moved["Rent moved: $750"]
+    short["Rent short: $150"]
+    balance["Checking: $0"]
+    history --> start --> apply
+    rent --> apply
+    apply --> moved
+    apply --> short
+    apply --> balance
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    classDef gap fill:#ffe2c7,stroke:#a04d18,color:#5e2e12
+    class moved,balance outcome
+    class short gap

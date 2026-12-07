@@ -53,7 +53,7 @@ Each judgment contains `requestId`, `status`, optional `decision`, `strength`, a
 
 Evaluation must return promptly and honor cancellation. A human queue returns
 pending rather than waiting for a reviewer. The worker publishes deferred
-results with the retry backoff in [the analyses lifecycle](analyses.md#lifecycle).
+results and retries deferred decisions. See how [findings are updated](analysis.md#when-a-finding-changes).
 Providers must change their opaque revision when policy or available decisions
 change, including delayed human answers, prompt changes, and engine replacement.
 That triggers another run without a bank sync. Provider decisions never become a

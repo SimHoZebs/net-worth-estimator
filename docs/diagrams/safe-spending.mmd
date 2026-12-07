@@ -1,0 +1,11 @@
+flowchart LR
+    today["Cash now: $520"]
+    before["Reserve $120<br/>before payday"]
+    spare["Spare cash: $400"]
+    pay["Next paycheck: $1,400"]
+    period["Reserve $500 for the card,<br/>$350 for bills, $200 for savings"]
+    left["Left for card spending: $350"]
+    today --> before --> spare
+    pay --> period --> left
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class spare,left outcome

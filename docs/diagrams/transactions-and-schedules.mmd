@@ -1,0 +1,10 @@
+flowchart LR
+    rule["Schedule: $900 rent<br/>on the first of each month"]
+    expected["May 1 occurrence:<br/>$900 expected"]
+    posted["May 2 transaction:<br/>$900 withdrawn"]
+    plan["One payment counted<br/>on May 2"]
+    rule --> expected
+    posted -->|"Claims and replaces"| expected
+    posted -->|"Keeps its own date"| plan
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class plan outcome

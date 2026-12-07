@@ -1,0 +1,11 @@
+flowchart LR
+    original["Alex's $60 purchase"]
+    direct["Direct share to Sam"]
+    group["Share to the household"]
+    see["Sam can see the original"]
+    copy["Sam's independent copy"]
+    original --> direct --> see
+    original --> group -->|"While both are members"| see
+    see -->|"Sam saves a copy"| copy
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class see,copy outcome

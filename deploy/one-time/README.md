@@ -38,6 +38,8 @@ The body creates its own private verified backup and candidate, applies the
 retained changes in order, verifies rows, schema, integrity, and foreign keys,
 and publishes only on success.
 
+<a id="commands"></a>
+
 ## Standalone recovery commands
 
 Only use these commands with every writer stopped, a verified backup, and the

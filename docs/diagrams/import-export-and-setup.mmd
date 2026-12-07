@@ -1,0 +1,15 @@
+flowchart LR
+    document["Reviewed model file"]
+    saved["Saved model"]
+    compare["Build intended model;<br/>retain server-owned facts"]
+    validate{"Any validation<br/>errors?"}
+    issues["Return issues<br/>before writing"]
+    apply["Apply row changes<br/>and list order"]
+    document --> compare
+    saved --> compare --> validate
+    validate -->|"Yes"| issues
+    validate -->|"No"| apply
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    classDef error fill:#ffe2c7,stroke:#a04d18,color:#5e2e12
+    class apply outcome
+    class issues error

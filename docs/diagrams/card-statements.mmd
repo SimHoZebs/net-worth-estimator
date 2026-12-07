@@ -1,0 +1,10 @@
+flowchart LR
+    close["Apr 19 close:<br/>$420 billed"]
+    payment["Later payment:<br/>$100 applied"]
+    owed["$320 remaining"]
+    billed["$420 still shows<br/>as billed"]
+    close --> billed
+    close --> owed
+    payment -->|"Reduces what is owed"| owed
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class billed,owed outcome
