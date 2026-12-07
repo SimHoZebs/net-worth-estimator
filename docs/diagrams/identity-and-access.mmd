@@ -1,0 +1,9 @@
+sequenceDiagram
+    actor Alex
+    participant Identity as Identity provider
+    participant App as Application
+    Alex->>Identity: Sign in with a password or passkey
+    Identity-->>App: Confirm Alex's identity
+    Alex->>App: Request a change in Alex's workspace
+    App->>App: Check ownership, write permission and read-only mode
+    App-->>Alex: Save the change or deny the write

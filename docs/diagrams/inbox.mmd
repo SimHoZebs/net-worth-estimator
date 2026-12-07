@@ -1,0 +1,5 @@
+stateDiagram-v2
+    [*] --> Pending: Sam shares a transaction
+    Pending --> Accepted: Alex saves an independent copy
+    Pending --> Declined: Alex turns down the share
+    Pending --> Canceled: Sam withdraws access

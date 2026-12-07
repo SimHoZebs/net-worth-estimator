@@ -1,0 +1,14 @@
+flowchart LR
+    pending["Pending ride authorization:<br/>$20 on May 2"]
+    delivery["Bank posts the ride:<br/>$22 on May 3"]
+    match{"Same key or<br/>unique eligible match?"}
+    update["Update the same row:<br/>occurred May 2, posted May 3"]
+    separate["Keep posted row separate<br/>and offer eligible review"]
+    pending --> match
+    delivery --> match
+    match -->|"Yes"| update
+    match -->|"No"| separate
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    classDef review fill:#ffe2c7,stroke:#a04d18,color:#5e2e12
+    class update outcome
+    class separate review

@@ -41,7 +41,7 @@ columns, indexes, or triggers to an existing database.
 Schema and data upgrades require a separately reviewed offline operation. Stop the
 API and create a verified backup before an upgrade. Setup and runtime validate
 the required objects of the current schema.
-This tree supplies the [planned-purchase upgrade](purchase-queue.md#persistence)
+This tree supplies the [planned-purchase upgrade](../backend/scripts/one-time/planned-purchases/README.md)
 and the separate [deployment operation](../deploy/MIGRATIONS.md), which also
 removes completed transaction-ID audit bookkeeping before model refresh or publication.
 For other unsupported shapes, restore a verified current-schema backup or prepare

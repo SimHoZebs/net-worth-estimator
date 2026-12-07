@@ -1,0 +1,11 @@
+flowchart LR
+    payment["Loan repayment:<br/>$200"]
+    interest["Accrued interest:<br/>$75"]
+    principal["Principal:<br/>$10,000"]
+    display["One loan shown:<br/>$9,875 owed after payment"]
+    payment -->|"$75 to interest first"| interest
+    payment -->|"$125 to principal"| principal
+    interest -->|"$0 left"| display
+    principal -->|"$9,875 left"| display
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class display outcome

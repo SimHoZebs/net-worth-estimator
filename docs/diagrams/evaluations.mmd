@@ -1,0 +1,14 @@
+flowchart LR
+    question["Savings goal:<br/>reach $5,000"]
+    balances["Daily balances"]
+    read["Find the first date<br/>at or above $5,000"]
+    retirement["Financial independence:<br/>when can Alex stop working?"]
+    state["Simulation state<br/>on a candidate date"]
+    simulate["Test the plan<br/>from that date"]
+    verdict["Server verdict"]
+    question --> read
+    balances --> read --> verdict
+    retirement --> simulate
+    state --> simulate --> verdict
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class verdict outcome

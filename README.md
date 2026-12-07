@@ -1,40 +1,23 @@
-# Net Worth Estimator Backend
+# Net Worth Estimator
 
-Go API and SQLite persistence for financial records, account maintenance, current position, evidence Analysis, and SimpleFIN protocol v2 synchronization. Deterministic and stochastic projections add future outcomes and configured evaluations. Financial records remain available independently of future simulation. `PRODUCT_INTENT.md` describes the product independently.
+Record balances and transactions, plan future payments, and see what the plan means for your cash and net worth.
 
-## Parts
-
-| Part | Start here |
+| Component | Design |
 | --- | --- |
-| Backend API and frontend | [deploy](deploy/README.md) |
-| Better Auth identity | [auth](auth/README.md) |
-| Purchase capture extension | [extension](extension/README.md) |
-| ML judgment service | [ml](ml/README.md) |
-| Local development | [dev](dev/README.md) |
+| Analysis | [Find patterns in bank activity and turn findings into schedules](docs/analysis.md) |
+| Evaluations | [Ask questions about the projected plan](docs/evaluations.md) |
+| Projection | [Calculate future balances and payment outcomes](docs/projection.md) |
+| Transactions and schedules | [Record movements and plan recurring ones](docs/transactions-and-schedules.md) |
+| Bank sync | [Import balances and settle pending activity](docs/bank-sync.md) |
+| Accounts | [Track balances and represent loans](docs/accounts.md) |
+| Safe Spending | [Reserve cash, budget paychecks and place planned purchases](docs/safe-spending.md) |
+| Card statements | [Reconstruct bills and review payments](docs/card-statements.md) |
+| Money flows | [Trace movements between accounts and outside parties](docs/money-flows.md) |
+| Categories | [Label transactions](docs/categories.md) |
+| Receipts | [Attach evidence and review email discoveries](docs/receipts.md) |
+| Groups and sharing | [Share selected transactions](docs/groups-and-sharing.md) |
+| Identity and access | [Sign in and control workspace access](docs/identity-and-access.md) |
+| Import, export and model setup | [Build or import a financial model](docs/import-export-and-setup.md) |
+| Inbox | [Review received shares and see background activity](docs/inbox.md) |
 
-Deep references for design and policy detail: [technical overview](TECHNICAL_OVERVIEW.md), [testing](TESTING.md), [release gates](docs/release-gates.md), [shared database](docs/shared-database.md), [authentication](docs/authentication.md), [authorization](docs/authorization.md), [purchase queue](docs/purchase-queue.md), [safe card spending](docs/safe-spending.md), [judgment providers](docs/judgment-providers.md).
-
-## Develop
-
-Run `scripts/dev setup` once, then the dedicated dev Compose stack:
-
-```bash
-docker compose --env-file .env.dev -f docker-compose.dev.yml up -d --build --wait
-docker compose --env-file .env.dev -f docker-compose.dev.yml down
-```
-
-Use **http://localhost:5178**, or the HTTPS URL printed by setup for tailnet access. Data operations, tailnet setup, and state recovery are in the dev runbook.
-
-## Deploy
-
-The split deployment builds a Go API image and an Nginx frontend image. The frontend proxies `/v1` to the API under one public origin. The runtime and reverse-proxy contracts, provider guides, and migration steps are in the deployment runbook.
-
-Better Auth on Bun authenticates users in dev and production. The Go API verifies OIDC and embeds Casbin for application-owned authorization. Setup is in the auth runbook.
-
-## Persistence
-
-One application SQLite file holds each user's financial data, including the guest's data, and application sessions. Every financial table is user-scoped, and the verified issuer and subject identify its owner. There is no HTTP reset route. The server never reads seed directories and never creates or repairs the schema; database setup is a deployment step handled by `setupdb`. SimpleFIN sync rows are not garbage-collected; keep mappings valid or purge the source rows deliberately with `backend/scripts/purge-simplefin-sync.sql`.
-
-## Testing
-
-Use `./scripts/test` as the single entry point. Layers, gates, and prerequisites are in the testing guide.
+[Component diagrams](docs/diagrams/index.html) · [Product intent](PRODUCT_INTENT.md) · [Local development](dev/README.md) · [Testing](TESTING.md) · [Deployment](deploy/README.md) · [Migrations](deploy/MIGRATIONS.md) · [Release gates](docs/release-gates.md)

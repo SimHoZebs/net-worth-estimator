@@ -11,7 +11,7 @@ import (
 // purchases with a visible funding account, in priority order with model
 // order breaking ties, placed greedily. A purchase that cannot be placed
 // blocks the rest of the queue. The ledger is computed with all accepted
-// draws applied. See docs/purchase-queue.md.
+// draws applied. See docs/safe-spending.md.
 
 const (
 	purchaseStatusPlaced   = "placed"

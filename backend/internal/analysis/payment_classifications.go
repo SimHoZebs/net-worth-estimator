@@ -51,7 +51,7 @@ var cardRepayment = regexp.MustCompile(`(?i)\b(credit[ _-]*card|card[ _-]*(payme
 var nonRentCharge = regexp.MustCompile(`(?i)\b(utilities|utility|parking|security[ _-]*deposit|hoa|association[ _-]*dues)\b`)
 
 // Brand names are documented evidence, never claimed bank-statement descriptors.
-// See docs/rent-platform-evidence.md for primary sources and ambiguity limits.
+// See docs/analysis.md for primary sources and ambiguity limits.
 var housingPlatform = regexp.MustCompile(`(?i)\b(bilt|rent[ _-]*cafe|click[ _-]*pay|zego|appfolio|foliospace|zillow|buildium|avail)\b`)
 
 // utilityDescriptor matches generic service words only, never provider names.

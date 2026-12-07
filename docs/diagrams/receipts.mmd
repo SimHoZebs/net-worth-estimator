@@ -1,0 +1,11 @@
+flowchart LR
+    image["Receipt photo"]
+    transaction["Saved expense"]
+    manual["Attached receipt:<br/>enter and review details"]
+    mail["Gmail message"]
+    evidence["Discovered receipt:<br/>review in Sources"]
+    image --> manual
+    transaction -->|"Owns the attachment"| manual
+    mail -->|"Read-only scan"| evidence
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class manual,evidence outcome

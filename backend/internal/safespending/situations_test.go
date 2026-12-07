@@ -561,8 +561,8 @@ func TestSituationCashFallbackSelectsFirstEnabledCash(t *testing.T) {
 	assertMoney(t, s.Cash.Spare, 1000)
 }
 
-// TestSituationNovember17Example re-expresses docs/safe-spending.md
-// "November 17 example" via the builder. Cut 2026-11-17 (day close). Cash
+// TestSituationNovember17Example covers how a received paycheck's bills and an
+// upcoming paycheck's card statements affect different totals. Cut 2026-11-17 (day close). Cash
 // main $392 (no available → posted basis). Savings goal $500. Card a closing
 // 17 owed $275.55 (obs 2026-11-17 end-of-day); card b closing 19 obs
 // 2026-10-19 close at $0; card-b purchase $2,615.01 on 2026-11-17 noon.

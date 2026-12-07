@@ -1,8 +1,8 @@
 # Task backlog
 
 History and grooming notes in this directory are non-normative. The current
-contracts live in `TECHNICAL_OVERVIEW.md`, `TESTING.md`, `PRODUCT_INTENT.md`,
-`docs/`, `deploy/MIGRATIONS.md`, and `deploy/README.md`.
+contracts live in the [component guides](../README.md), `TESTING.md`,
+`PRODUCT_INTENT.md`, `deploy/MIGRATIONS.md`, and `deploy/README.md`.
 
 Completed, superseded, and rejected records are removed rather than kept as
 migration guidance. The remaining records are listed in `NWE_BACKLOG.md`.
@@ -16,4 +16,4 @@ Keep it until BRD-02 is approved.
 
 Do not start deferred source-transaction edits, a custom event broker, or an
 unbenchmarked invalidation rewrite. The cache decision is already recorded in
-[the unified projection architecture](../docs/unified-projection.md).
+[the projection design](../docs/projection.md#reuse-a-saved-result).

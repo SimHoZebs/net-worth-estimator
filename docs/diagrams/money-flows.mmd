@@ -1,0 +1,12 @@
+flowchart LR
+    debit["Bank row:<br/>Checking −$200"]
+    credit["Bank row:<br/>Savings +$200"]
+    pair["Match the two sides"]
+    checking["Checking"]
+    savings["Savings"]
+    debit --> pair
+    credit --> pair
+    pair -.->|"Shown from"| checking
+    checking -->|"$200 counted once"| savings
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class checking,savings outcome

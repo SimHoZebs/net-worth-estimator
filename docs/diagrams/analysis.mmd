@@ -1,0 +1,12 @@
+flowchart LR
+    bank["Saved bank deposits"]
+    scan["Analysis checks<br/>the pattern"]
+    finding["Finding: paycheck<br/>every two weeks"]
+    review{"Alex reviews"}
+    schedule["Save a new or<br/>existing schedule"]
+    feedback["Record the answer<br/>without a schedule"]
+    bank --> scan --> finding --> review
+    review -->|"Save schedule"| schedule
+    review -->|"Confirm or reject"| feedback
+    classDef outcome fill:#d5f1eb,stroke:#137668,color:#113b35
+    class finding,schedule,feedback outcome
