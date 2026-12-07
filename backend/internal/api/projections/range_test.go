@@ -19,8 +19,8 @@ func TestClipProjectionRange(t *testing.T) {
 	source.Totals.ExternalInflowAmount = 10
 	source.Milestones.ProjectionStartDate = "2026-02-01"
 	for i, date := range []types.IsoDate{"2026-01-01", "2026-02-01", "2026-03-01"} {
-		source.Timeline.Rows = append(source.Timeline.Rows, types.ProjectionRow{Date: date, IsHistorical: i == 0})
-		source.TransactionEvents = append(source.TransactionEvents, types.TransactionEvent{Date: date})
+		source.Timeline.Rows = append(source.Timeline.Rows, types.ProjectionRowWire{Date: date, IsHistorical: i == 0})
+		source.TransactionEvents = append(source.TransactionEvents, types.TransactionEventWire{Date: date})
 	}
 	before, err := json.Marshal(source)
 	if err != nil {
@@ -63,8 +63,8 @@ func TestClipProjectionRange(t *testing.T) {
 			for i := range filtered.TransactionEvents {
 				filtered.TransactionEvents[i].Date = "2099-01-01"
 			}
-			filtered.Timeline.Rows = append(filtered.Timeline.Rows, types.ProjectionRow{})
-			filtered.TransactionEvents = append(filtered.TransactionEvents, types.TransactionEvent{})
+			filtered.Timeline.Rows = append(filtered.Timeline.Rows, types.ProjectionRowWire{})
+			filtered.TransactionEvents = append(filtered.TransactionEvents, types.TransactionEventWire{})
 			after, err := json.Marshal(source)
 			if err != nil {
 				t.Fatal(err)

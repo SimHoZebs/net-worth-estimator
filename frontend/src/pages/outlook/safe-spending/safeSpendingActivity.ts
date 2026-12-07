@@ -6,7 +6,7 @@ import {
 	type AccountTransaction,
 } from "@/domain/accountActivity.ts";
 import { transactionCategoryLabels } from "@/domain/categories.ts";
-import { isoDate } from "@/domain/format.ts";
+import { isoDate, moneyCents, roundMoney } from "@/domain/format.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import {
 	DEFAULT_TRANSACTION_ORDER,
@@ -34,7 +34,7 @@ export interface SafeSpendingActivity {
 	count: number;
 }
 
-const roundCents = (value: number): number => Math.round(value * 100) / 100;
+const roundCents = roundMoney;
 
 function isSpendCategory(category: string | null | undefined): boolean {
 	return (
@@ -99,10 +99,14 @@ function knownTotal(
 	unknown: (row: AccountTransaction) => boolean,
 ): number | null {
 	if (rows.some(unknown)) return null;
-	const cents = rows.reduce(
-		(total, row) => total + Math.round(amountOf(row) * 100),
-		0,
-	);
+	let cents = 0;
+	for (const row of rows) {
+		// Shared shortest-string cent conversion; an unrepresentable amount
+		// makes the total unknown, never zero.
+		const rowCents = moneyCents(amountOf(row));
+		if (rowCents === null) return null;
+		cents += rowCents;
+	}
 	return roundCents(cents / 100);
 }
 

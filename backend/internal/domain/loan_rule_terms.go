@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -56,7 +57,10 @@ func LoanRuleTerms(principalID string, charge, payment types.Schedule) (annualRa
 		return 0, 0, "", unsupported
 	}
 	paymentAmount = parsed.Value
-	if paymentAmount < 0 || paymentAmount > 1e10 || math.Round(paymentAmount*100)/100 != paymentAmount {
+	// The payment must be an exact number of cents under the shared rule;
+	// out-of-domain magnitudes reject here (bounds above), never zero out.
+	paymentCents, centsOK := money.Cents(paymentAmount)
+	if paymentAmount < 0 || paymentAmount > 1e10 || !centsOK || MoneyFromCents(paymentCents) != paymentAmount {
 		return 0, 0, "", unsupported
 	}
 	return annualRate, paymentAmount, rateInput, nil

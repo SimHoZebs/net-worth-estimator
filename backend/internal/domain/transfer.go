@@ -3,6 +3,7 @@ package domain
 import (
 	"math"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -37,8 +38,10 @@ func TransferLegKey(facts types.TransactionFacts) (TransferLegFacts, bool) {
 	if stamp <= 0 {
 		return TransferLegFacts{}, false
 	}
-	cents := int64(math.Round(math.Abs(amount.Value) * 100))
-	if cents == 0 {
+	// The 1e10 bound above keeps the amount inside money.Cents' domain; an
+	// ok=false here skips the leg rather than matching on a zeroed key.
+	cents, ok := money.Cents(math.Abs(amount.Value))
+	if !ok || cents == 0 {
 		return TransferLegFacts{}, false
 	}
 	return TransferLegFacts{
@@ -106,8 +109,9 @@ func ExternalTransferLinkDirections(first, second *types.Transaction) (outflow, 
 
 // NettableTransferLink is the shared confirmed-link predicate used by row
 // netting, flow-graph netting, and link validation. Amounts are the realized
-// sums for the two supplied legs; the returned amount uses the projection's
-// established rounded-currency comparison.
+// sums for the two supplied legs; equality is at the cent (penny-level
+// comparison rule): both legs must convert to the same positive integer
+// cents. A leg money.Cents cannot represent is not nettable (skip).
 func NettableTransferLink(first, second *types.Transaction, firstAmount, secondAmount float64) (outflow, inflow *types.Transaction, amount float64, ok bool) {
 	outflow, inflow, ok = ExternalTransferLinkDirections(first, second)
 	if !ok {
@@ -117,11 +121,12 @@ func NettableTransferLink(first, second *types.Transaction, firstAmount, secondA
 	if outflow == second {
 		outAmount, inAmount = secondAmount, firstAmount
 	}
-	outRounded, inRounded := roundCurrency(outAmount), roundCurrency(inAmount)
-	if outRounded <= 0 || outRounded != inRounded {
+	outCents, outOK := money.Cents(outAmount)
+	inCents, inOK := money.Cents(inAmount)
+	if !outOK || !inOK || outCents <= 0 || outCents != inCents {
 		return nil, nil, 0, false
 	}
-	return outflow, inflow, outRounded, true
+	return outflow, inflow, MoneyFromCents(outCents), true
 }
 
 // TransferNettingPair is one confirmed link eligible for count-once netting:

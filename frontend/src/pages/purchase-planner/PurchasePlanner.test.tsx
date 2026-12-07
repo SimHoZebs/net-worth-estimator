@@ -237,8 +237,8 @@ describe("purchase planner data contract", () => {
 		renderPlanner({ data: { status: "ready", items }, summary });
 
 		// placed: per-purchase segment + purchase row
-		expect(screen.getByText(/Saving \$800 · 1 of 1/)).toBeTruthy();
-		// saving rows show Saving $800 · N of M
+		expect(screen.getByText(/Saving \$800\.00 · 1 of 1/)).toBeTruthy();
+		// saving rows show Saving $800.00 · N of M
 		// unplaced section with TERMS labels
 		const unplaced = screen.getByRole("region", { name: "Unplaced" });
 		expect(
@@ -257,7 +257,7 @@ describe("purchase planner data contract", () => {
 			),
 		).toBeTruthy();
 		// beyond-ledger with savedByHorizon
-		expect(within(unplaced).getByText(/Saved \$1,200 by/)).toBeTruthy();
+		expect(within(unplaced).getByText(/Saved \$1,200\.00 by/)).toBeTruthy();
 		// excluded section
 		const excluded = screen.getByRole("region", { name: "Excluded" });
 		expect(within(excluded).getByText("Off thing")).toBeTruthy();

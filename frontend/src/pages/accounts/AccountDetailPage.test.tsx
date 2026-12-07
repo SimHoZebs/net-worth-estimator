@@ -312,8 +312,8 @@ describe("account detail behavior", () => {
 			]);
 			const available = labels[0]!.nextElementSibling!;
 			const posted = labels[1]!.nextElementSibling!;
-			expect(available.textContent).toBe("$0");
-			expect(posted.textContent).toBe("-$276");
+			expect(available.textContent).toBe("$0.00");
+			expect(posted.textContent).toBe("-$276.00");
 			expect(available.className).toBe(posted.className);
 			expect(available.className).toContain(
 				"text-lg font-semibold tabular-nums text-foreground",

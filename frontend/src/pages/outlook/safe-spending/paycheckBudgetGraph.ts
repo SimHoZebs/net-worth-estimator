@@ -2,6 +2,7 @@ import type {
 	TexturePattern,
 	TextureTone,
 } from "@/components/texture/texture.ts";
+import { moneyCents } from "@/domain/format.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 
 export interface PaycheckBudgetSegment {
@@ -69,12 +70,11 @@ const STATEMENT_PATTERNS: TexturePattern[] = [
 	"dots",
 ];
 
-/** All comparisons happen in integer cents so a rounded backend amount and a
- * settings amount cannot disagree by a floating-point artifact. */
+/** All comparisons happen in integer cents (shared shortest-string rule)
+ * so a rounded backend amount and a settings amount cannot disagree by a
+ * floating-point artifact. */
 const toCents = (value: number | null | undefined): number | null =>
-	typeof value === "number" && Number.isFinite(value)
-		? Math.round(value * 100)
-		: null;
+	typeof value === "number" ? moneyCents(value) : null;
 
 /**
  * amount = statements + bills paid + bills scheduled + savings goal +

@@ -70,8 +70,9 @@ func TestSummarizeSamplesUsesDomainPercentilesExactly(t *testing.T) {
 	if !stat.IsHistorical {
 		t.Fatalf("historical flag not persisted: %+v", stat)
 	}
-	if stat.P25 != -374736.7653627819 {
-		t.Fatalf("rounding-sensitive P25 = %v, want domain helper result", stat.P25)
+	// Percentile outputs round to cents after interpolation.
+	if stat.P25 != -374736.77 {
+		t.Fatalf("rounding-sensitive P25 = %v, want cent-rounded domain helper result", stat.P25)
 	}
 }
 
@@ -239,7 +240,7 @@ func TestDeterministicWriteAssemblesRowsEventsAndOutputs(t *testing.T) {
 		{Date: "2026-06-02"},
 	}}
 	result := types.ProjectionResult{}
-	result.TransactionEvents = []types.TransactionEvent{
+	result.TransactionEvents = []types.TransactionEventWire{
 		{Date: "2026-06-01", Sequence: 1, RealizedAmount: 10},
 	}
 	tables := types.EmptyEvaluationTables()

@@ -35,7 +35,7 @@ func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []
 			Received:       forecast.date <= s.CashAsOf,
 			Statements:     []types.SafeSpendingPaycheckStatement{},
 			Bills:          []types.SafeSpendingBill{},
-			SavingsGoal:    st.settings.SavingsTarget,
+			SavingsGoal:    *money(st.settings.SavingsTarget),
 			Purchases:      []types.PlannedPurchaseDraw{},
 			PurchasesTotal: money(0),
 		}
@@ -178,7 +178,8 @@ func assignBills(st *cutState) {
 		}
 		s.Paychecks[i].BillsPaid = money(paid[i])
 		s.Paychecks[i].BillsScheduled = money(scheduled[i])
-		s.Paychecks[i].BillsTotal = money(paid[i] + scheduled[i])
+		// Total from the rounded parts so paid + scheduled = total to the cent.
+		s.Paychecks[i].BillsTotal = money(*s.Paychecks[i].BillsPaid + *s.Paychecks[i].BillsScheduled)
 	}
 }
 

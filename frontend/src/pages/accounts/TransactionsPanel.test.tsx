@@ -73,7 +73,7 @@ describe("transactions panel business logos", () => {
 			name: "outflow",
 			overrides: { fromId: "checking", toId: null },
 			arrow: "lucide-arrow-up-right",
-			amount: "−$25",
+			amount: "−$25.00",
 			tone: "bg-warning-bg",
 			textTone: "text-warning-text",
 		},
@@ -81,7 +81,7 @@ describe("transactions panel business logos", () => {
 			name: "inflow",
 			overrides: { fromId: null, toId: "checking" },
 			arrow: "lucide-arrow-down-left",
-			amount: "+$25",
+			amount: "+$25.00",
 			tone: "bg-success-bg",
 			textTone: "text-success-text",
 		},
@@ -187,20 +187,20 @@ describe("transactions panel business logos", () => {
 		]);
 		const transferRow = rowButton("Transfer").closest("tr")!;
 		expect(within(transferRow).getByText("Checking → Savings")).toBeTruthy();
-		expect(within(transferRow).getByText("$40")).toBeTruthy();
+		expect(within(transferRow).getByText("$40.00")).toBeTruthy();
 		const linkedOutRow = rowButton("Linked out").closest("tr")!;
 		expect(within(linkedOutRow).getByText("Checking")).toBeTruthy();
-		expect(within(linkedOutRow).getByText("−$30")).toBeTruthy();
+		expect(within(linkedOutRow).getByText("−$30.00")).toBeTruthy();
 		const linkedInRow = rowButton("Linked in").closest("tr")!;
 		expect(within(linkedInRow).getByText("Checking")).toBeTruthy();
-		expect(within(linkedInRow).getByText("+$30")).toBeTruthy();
+		expect(within(linkedInRow).getByText("+$30.00")).toBeTruthy();
 		const scheduleRow = screen
 			.getByRole("button", { name: "View Schedule on Monthly" })
 			.closest("tr")!;
 		expect(screen.getByText("Monthly")).toBeTruthy();
 		expect(within(scheduleRow).queryByText("Monthly")).toBeNull();
-		expect(within(scheduleRow).getByText("$50")).toBeTruthy();
-		expect(screen.getByText("$20")).toBeTruthy();
+		expect(within(scheduleRow).getByText("$50.00")).toBeTruthy();
+		expect(screen.getByText("$20.00")).toBeTruthy();
 	});
 
 	it.each([
@@ -229,7 +229,7 @@ describe("transactions panel business logos", () => {
 				recognizedBusinessKey: "spotify",
 			}),
 		]);
-		expect(screen.getByText("$0")).toBeTruthy();
+		expect(screen.getByText("$0.00")).toBeTruthy();
 		fireEvent.error(container.querySelector("img") as HTMLImageElement);
 		const icon = container.querySelector(
 			"[data-transaction-icon]",
@@ -240,6 +240,6 @@ describe("transactions panel business logos", () => {
 		expect(icon.className).toContain("min-w-8");
 		expect(icon.className).toContain("rounded-full");
 		expect(icon.className).toContain("bg-warning-bg");
-		expect(screen.getByText("$0")).toBeTruthy();
+		expect(screen.getByText("$0.00")).toBeTruthy();
 	});
 });

@@ -187,7 +187,7 @@ describe("flows without balance corrections", () => {
 		expect(screen.getByText(/Partial coverage: 1 account has no/)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Table" }));
 		expect(
-			screen.getByText(/\$25 moved without a recorded path \(1 transaction\)/),
+			screen.getByText(/\$25\.00 moved without a recorded path \(1 transaction\)/),
 		).toBeTruthy();
 		expect(
 			screen.getByText(/no starting balance observation: New account/),
@@ -221,14 +221,14 @@ describe("flow filter contracts", () => {
 		expect(
 			screen.getByText(/Flows involving New account: 0 of 1/),
 		).toBeTruthy();
-		expect(screen.getByText("$100")).toBeTruthy();
-		expect(screen.getByText("$40")).toBeTruthy();
+		expect(screen.getByText("$100.00")).toBeTruthy();
+		expect(screen.getByText("$40.00")).toBeTruthy();
 		expect(flowGraphMock.mock.calls.at(-1)![0]).toBe(window);
 
 		fireEvent.click(screen.getByRole("button", { name: "Planned only" }));
 		expect(screen.getByText("No money movement in this view")).toBeTruthy();
-		expect(screen.getByText("$100")).toBeTruthy();
-		expect(screen.getByText("$40")).toBeTruthy();
+		expect(screen.getByText("$100.00")).toBeTruthy();
+		expect(screen.getByText("$40.00")).toBeTruthy();
 		expect(flowGraphMock.mock.calls.at(-1)![0]).toBe(window);
 		expect(
 			(flowFiltersMock.mock.calls.at(-1)![0] as FlowFiltersProps).filters,

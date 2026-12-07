@@ -22,8 +22,8 @@ describe("account balances", () => {
 		render(<AccountBalances data={data()} />);
 		expect(screen.getByText("First figure")).toBeTruthy();
 		expect(screen.getByText("Second figure")).toBeTruthy();
-		expect(figure("First figure").textContent).toBe("$798");
-		expect(figure("Second figure").textContent).toBe("$1,244");
+		expect(figure("First figure").textContent).toBe("$798.01");
+		expect(figure("Second figure").textContent).toBe("$1,244.43");
 	});
 
 	it("renders only a single supplied entry", () => {
@@ -35,10 +35,10 @@ describe("account balances", () => {
 			/>,
 		);
 		expect(screen.queryByText("Second figure")).toBeNull();
-		expect(figure("Only figure").textContent).toBe("$798");
+		expect(figure("Only figure").textContent).toBe("$798.01");
 	});
 
-	it("renders a caller-supplied zero as $0", () => {
+	it("renders a caller-supplied zero as $0.00", () => {
 		render(
 			<AccountBalances
 				data={data({
@@ -46,7 +46,7 @@ describe("account balances", () => {
 				})}
 			/>,
 		);
-		expect(figure("Zero figure").textContent).toBe("$0");
+		expect(figure("Zero figure").textContent).toBe("$0.00");
 		expect(screen.queryByText("Unavailable")).toBeNull();
 	});
 

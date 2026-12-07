@@ -84,7 +84,7 @@ describe("details balance rows", () => {
 		"renders every %s balance with uniform details-row styling",
 		(kind) => {
 			renderDetails(kind);
-			for (const text of ["$798", "$1,244"]) {
+			for (const text of ["$798.01", "$1,244.43"]) {
 				const value = screen.getByText(text);
 				expect(value.className).toContain(
 					"text-sm font-medium tabular-nums text-foreground",

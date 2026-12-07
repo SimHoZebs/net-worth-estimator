@@ -162,7 +162,7 @@ describe("pattern review rows", () => {
 			cadence: "Monthly",
 			recorded: 2,
 			amount: {
-				text: "2,000 USD typical",
+				text: "2,000.00 USD typical",
 				direction: "Deposit",
 				inflow: true,
 			},

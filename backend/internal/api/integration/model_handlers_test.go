@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -766,16 +767,16 @@ func TestDeterministicTransactionEvidenceRoundsPayrollFields(t *testing.T) {
 		t.Fatalf("payroll transaction events = %+v", payload.Result)
 	}
 	for _, event := range payload.Result.TransactionEvents {
-		for _, delta := range event.AccountDeltas {
-			if delta.Delta != math.Trunc(delta.Delta) {
-				t.Fatalf("public transaction amount is not rounded: %v", delta.Delta)
+		// Public amounts are cent-exact under the shared money rule.
+		assertCents := func(label string, amount float64) {
+			if _, ok := money.Cents(amount); !ok || money.Round(amount) != amount {
+				t.Fatalf("public %s amount is not cent-rounded: %v", label, amount)
 			}
 		}
-		if event.RequestedAmount != math.Trunc(event.RequestedAmount) {
-			t.Fatalf("public requested amount is not rounded: %v", event.RequestedAmount)
+		for _, delta := range event.AccountDeltas {
+			assertCents("transaction", delta.Delta)
 		}
-		if event.RealizedAmount != math.Trunc(event.RealizedAmount) {
-			t.Fatalf("public realized amount is not rounded: %v", event.RealizedAmount)
-		}
+		assertCents("requested", event.RequestedAmount)
+		assertCents("realized", event.RealizedAmount)
 	}
 }

@@ -119,6 +119,14 @@ persistence saved no measurable write time. The decision was to keep the
 persisted assembled result and remove the slice machinery. There is no
 slice partition, suffix rebuild, or prefix adoption in the current design.
 
-The SQLite column default for new states remains `v1` for operator
-compatibility and is not the runtime version. The runtime projection
-engine version is `v2`; new states are created with `v2`.
+The runtime projection engine version is `v3`; new states are created
+with `v3`. Version 3 rounds every served money amount to cents (half away
+from zero over the shortest decimal representation) instead of whole
+dollars; calculations stay exact internally and round only at the
+response boundary. No runtime converts an older projection shape: when
+the engine version changes, reinitialization discards all derived
+projection artifacts for the state (deterministic rows and events,
+Monte Carlo statistics, both evaluation fingerprints, and evaluation
+outputs) in one transaction and rebuilds to cents on the next read.
+Canonical financial rows are untouched, so no `deploy/migrate.sh`
+conversion is needed for this change.

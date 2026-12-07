@@ -88,7 +88,7 @@ func TestFlowGraphSeparatesActualProjectedAndCountsTransferOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}
-	graph, err := BuildFlowGraph(&path.EffectiveModel, result.TransactionEvents, result.Timeline.Rows, "2026-01-01", "2026-12-31")
+	graph, err := BuildFlowGraph(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2026-01-01", "2026-12-31")
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}
@@ -147,10 +147,7 @@ func TestFlowGraphExposesUnmatchedAndCoverageWithoutResetFlows(t *testing.T) {
 			Date: "2026-02-15", Sequence: 0,
 			Origin:          types.TransactionOrigin{TransactionID: "paycheck"},
 			RequestedAmount: 1000, RealizedAmount: 1000,
-			AccountDeltas: []struct {
-				AccountID string  `json:"accountId"`
-				Delta     float64 `json:"delta"`
-			}{{AccountID: "checking", Delta: 1000}},
+			AccountDeltas: []types.TransactionAccountDelta{{AccountID: "checking", Delta: 1000}},
 		},
 		{
 			Date: "2026-04-01", Sequence: 1,
@@ -320,7 +317,7 @@ func TestFlowGraphSettledHistoryYieldsActuals(t *testing.T) {
 	if len(result.TransactionEvents) != 0 {
 		t.Fatalf("events = %d, want none: every transaction predates the projection start", len(result.TransactionEvents))
 	}
-	graph, err := BuildFlowGraph(&path.EffectiveModel, result.TransactionEvents, result.Timeline.Rows, "2025-06-01", "2025-12-31")
+	graph, err := BuildFlowGraph(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2025-06-01", "2025-12-31")
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}
@@ -427,7 +424,7 @@ func TestFlowGraphWindowWithoutSettledRowsStaysEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}
-	graph, err := BuildFlowGraph(&path.EffectiveModel, result.TransactionEvents, result.Timeline.Rows, "2030-01-01", "2030-12-31")
+	graph, err := BuildFlowGraph(&path.EffectiveModel, InternalTransactionEvents(result.TransactionEvents), InternalProjectionRows(result.Timeline.Rows), "2030-01-01", "2030-12-31")
 	if err != nil {
 		t.Fatalf("build flow graph: %v", err)
 	}

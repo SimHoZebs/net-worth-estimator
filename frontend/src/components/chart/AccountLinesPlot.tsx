@@ -109,8 +109,10 @@ export function AccountLinesPlot({
 					},
 					y: {
 						label: {
+							// Crosshair tooltip shows full cents; compactMoney is
+							// reserved for axis ticks below.
 							format: (value) =>
-								typeof value === "number" ? compactMoney(value) : "",
+								typeof value === "number" ? money(value) : "",
 						},
 					},
 				}),

@@ -552,11 +552,15 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 				actionLimitCopy := entry.actionLimit
 				recordWithdrawal(&entry.accountID, requestedAmount, &actionLimitCopy)
 			}
-			if len(capacities) == 0 && requestedExpense > fiEpsilon {
+			// Shortfall gates compare rounded amounts, matching the
+			// rounded-parts classification in summarizeWithdrawals: a
+			// sub-cent remainder that rounds to the tolerance is not a
+			// shortfall.
+			if len(capacities) == 0 && roundCurrency(requestedExpense) > fiEpsilon {
 				zeroLimit := 0.0
 				recordWithdrawal(nil, requestedExpense, &zeroLimit)
 			}
-			if remainingExpense > fiEpsilon {
+			if roundCurrency(remainingExpense) > fiEpsilon {
 				state.hadWithdrawalShortfall = true
 				if state.firstShortfallDate == nil {
 					date := period.StartDate
@@ -744,7 +748,85 @@ func EvaluateFinancialIndependence(path *types.ProjectionPath, plan *types.FIPla
 			break
 		}
 	}
+	roundFIResultMoney(result)
 	return result, nil
+}
+
+// roundFIResultMoney rounds every money field of the finished FI result to
+// cents at the wire boundary; candidate selection and coverage verdicts above
+// ran on exact values. Derived fields come from rounded parts: a row's
+// selected balance and withdrawal capacity are sums of its rounded
+// contributions, total capacity adds the rounded direct income, outcome
+// starting balances mirror the rounded row balance, and a detailed outcome's
+// ending selected balance sums its rounded trajectory endpoint. Withdrawal
+// summaries were already cent-rounded by their builder.
+func roundFIResultMoney(result *FIAnalysisResult) {
+	if result == nil {
+		return
+	}
+	for index := range result.Rows {
+		row := &result.Rows[index]
+		selected := 0.0
+		capacity := 0.0
+		for contributionIndex := range row.AssetContributions {
+			contribution := &row.AssetContributions[contributionIndex]
+			contribution.Balance = roundCurrency(contribution.Balance)
+			contribution.AnnualWithdrawalCapacity = roundCurrency(contribution.AnnualWithdrawalCapacity)
+			selected += contribution.Balance
+			capacity += contribution.AnnualWithdrawalCapacity
+		}
+		row.SelectedAssetBalance = roundCurrency(selected)
+		row.AnnualWithdrawalCapacity = roundCurrency(capacity)
+		row.NetWorth = roundCurrency(row.NetWorth)
+		row.MinimumNetWorth = roundCurrency(row.MinimumNetWorth)
+		row.AnnualDirectIncome = roundCurrency(row.AnnualDirectIncome)
+		row.AnnualExpenseTarget = roundCurrency(row.AnnualExpenseTarget)
+		row.TotalAnnualCapacity = roundCurrency(row.AnnualDirectIncome + row.AnnualWithdrawalCapacity)
+	}
+	roundFIPtr := func(value *float64) *float64 {
+		if value == nil {
+			return nil
+		}
+		rounded := roundCurrency(*value)
+		return &rounded
+	}
+	for index, outcome := range result.RunOutcomes {
+		if outcome == nil {
+			continue
+		}
+		if index < len(result.Rows) {
+			starting := result.Rows[index].SelectedAssetBalance
+			if outcome.StartingSelectedAssetBalance != nil {
+				outcome.StartingSelectedAssetBalance = &starting
+			}
+			if outcome.StartingRealSelectedAssetBalance != nil {
+				outcome.StartingRealSelectedAssetBalance = &starting
+			}
+		} else {
+			outcome.StartingSelectedAssetBalance = roundFIPtr(outcome.StartingSelectedAssetBalance)
+			outcome.StartingRealSelectedAssetBalance = roundFIPtr(outcome.StartingRealSelectedAssetBalance)
+		}
+		outcome.EndingSelectedAssetBalance = roundFIPtr(outcome.EndingSelectedAssetBalance)
+		outcome.EndingRealSelectedAssetBalance = roundFIPtr(outcome.EndingRealSelectedAssetBalance)
+		if outcome.BalanceTrajectory != nil {
+			points := *outcome.BalanceTrajectory
+			for pointIndex := range points {
+				for accountIndex := range points[pointIndex].Accounts {
+					points[pointIndex].Accounts[accountIndex].Balance = roundCurrency(points[pointIndex].Accounts[accountIndex].Balance)
+				}
+			}
+			if len(points) > 0 && outcome.EndingSelectedAssetBalance != nil {
+				ending := 0.0
+				for _, account := range points[len(points)-1].Accounts {
+					if account.Balance > 0 {
+						ending += account.Balance
+					}
+				}
+				rounded := roundCurrency(ending)
+				outcome.EndingSelectedAssetBalance = &rounded
+			}
+		}
+	}
 }
 
 // AvailableFIPlan filters sources to existing accounts/transactions.

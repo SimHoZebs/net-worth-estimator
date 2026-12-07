@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -111,9 +112,9 @@ func TestClaimedAverageFullProjection(t *testing.T) {
 			continue // history occurrences before projection start
 		}
 		found++
-		// Public events round to whole dollars; the amount is the average, not the fallback.
-		if event.RequestedAmount != math.Round(want) {
-			t.Fatalf("event %s requested = %v, want rounded average %v (not fallback 500)", event.Date, event.RequestedAmount, math.Round(want))
+		// Public events round to cents; the amount is the average, not the fallback.
+		if event.RequestedAmount != money.Round(want) {
+			t.Fatalf("event %s requested = %v, want rounded average %v (not fallback 500)", event.Date, event.RequestedAmount, money.Round(want))
 		}
 	}
 	if found == 0 {

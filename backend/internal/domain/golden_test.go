@@ -1,8 +1,10 @@
 package domain
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"flag"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,7 +14,57 @@ import (
 )
 
 // Golden fixture tests load fixture pairs from goldenDir and verify them here.
-// Every float comparison uses the scaled floatTolerance.
+// Every float comparison uses the scaled floatTolerance. Regenerate the
+// result sections deliberately with: go test ./internal/domain -run Golden -update
+var updateGolden = flag.Bool("update", false, "regenerate golden result sections")
+
+// mergeGoldenValues overwrites leaf values of old with values from fresh at
+// the same paths. Golden fixtures pin a subset of the wire shape (extra
+// response keys are tolerated by compareValues), so regeneration must keep
+// exactly the pinned paths and never drop or invent keys.
+func mergeGoldenValues(old, fresh any) any {
+	switch oldNode := old.(type) {
+	case map[string]any:
+		freshMap, ok := fresh.(map[string]any)
+		if !ok {
+			return fresh
+		}
+		for key, sub := range oldNode {
+			if freshSub, present := freshMap[key]; present {
+				oldNode[key] = mergeGoldenValues(sub, freshSub)
+			}
+		}
+		return oldNode
+	case []any:
+		freshList, ok := fresh.([]any)
+		if !ok || len(freshList) != len(oldNode) {
+			return fresh
+		}
+		for index := range oldNode {
+			oldNode[index] = mergeGoldenValues(oldNode[index], freshList[index])
+		}
+		return oldNode
+	default:
+		return fresh
+	}
+}
+
+// writeGoldenResult rewrites one fixture with the freshly computed payload
+// sections merged onto the pinned subset, preserving model/settings/
+// overrides and every pinned path.
+func writeGoldenResult(t *testing.T, name string, payload map[string]any) {
+	t.Helper()
+	var buf bytes.Buffer
+	encoder := json.NewEncoder(&buf)
+	encoder.SetEscapeHTML(false)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(payload); err != nil {
+		t.Fatalf("encode golden %s: %v", name, err)
+	}
+	if err := os.WriteFile(filepath.Join(goldenDir, name), buf.Bytes(), 0o644); err != nil {
+		t.Fatalf("write golden %s: %v", name, err)
+	}
+}
 
 const goldenDir = "../../testdata/golden"
 
@@ -194,6 +246,11 @@ func TestGoldenDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}
+	if *updateGolden {
+		payload["result"] = mergeGoldenValues(payload["result"], toAny(t, result))
+		writeGoldenResult(t, "deterministic.json", payload)
+		return
+	}
 	compareValues(t, "result", expectedResult, toAny(t, result))
 }
 
@@ -206,6 +263,15 @@ func TestGoldenCheckpoints(t *testing.T) {
 	path, result, err := ProjectRawFinancialModel(model, settings, overrides, nil)
 	if err != nil {
 		t.Fatalf("project raw: %v", err)
+	}
+	if *updateGolden {
+		payload["result"] = mergeGoldenValues(payload["result"], toAny(t, result))
+		payload["path"] = mergeGoldenValues(payload["path"], map[string]any{
+			"rows":              toAny(t, path.Rows),
+			"transactionEvents": toAny(t, path.TransactionEvents),
+		})
+		writeGoldenResult(t, "checkpoints.json", payload)
+		return
 	}
 	compareValues(t, "result", payload["result"], toAny(t, result))
 
@@ -224,6 +290,11 @@ func TestGoldenPayroll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("project: %v", err)
 	}
+	if *updateGolden {
+		payload["result"] = mergeGoldenValues(payload["result"], toAny(t, result))
+		writeGoldenResult(t, "payroll.json", payload)
+		return
+	}
 	compareValues(t, "result", payload["result"], toAny(t, result))
 }
 
@@ -239,6 +310,11 @@ func TestGoldenStochasticSeeded(t *testing.T) {
 	result, err := StochasticProjection(context.Background(), model, settings, overrides, config, nil)
 	if err != nil {
 		t.Fatalf("stochastic: %v", err)
+	}
+	if *updateGolden {
+		payload["result"] = mergeGoldenValues(payload["result"], toAny(t, result))
+		writeGoldenResult(t, "stochastic.json", payload)
+		return
 	}
 	compareValues(t, "result.bands", payload["result"].(map[string]any)["bands"], toAny(t, result.Bands))
 	compareValues(t, "result.milestones", payload["result"].(map[string]any)["milestones"], toAny(t, result.Milestones))

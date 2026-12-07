@@ -25,8 +25,8 @@ func TestPublicTransactionFulfillmentMatchesEvaluation(t *testing.T) {
 		{name: "annual limit", requested: 200, realized: 100, endingBalance: 900, capped: true, unfulfilled: 100},
 		{name: "destination ceiling", requested: 200, realized: 100, endingBalance: 900, destinationLimit: true},
 		{name: "missing source", requested: 200, missingSource: true, unfulfilled: 200},
-		{name: "below reportable threshold", requested: 100.49, realized: 100},
-		{name: "exact reportable threshold", requested: 100.25, realized: 99.75, unfulfilled: 1},
+		{name: "below one-cent reportable threshold", requested: 100.004, realized: 100},
+		{name: "fifty-cent shortfall reports at cents", requested: 100.25, realized: 99.75, unfulfilled: 0.5},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -37,7 +37,7 @@ func TestPublicTransactionFulfillmentMatchesEvaluation(t *testing.T) {
 				Date: "2026-02-05", Sequence: 1,
 				Origin:          types.TransactionOrigin{TransactionID: transaction.ID},
 				RequestedAmount: tc.requested, RealizedAmount: tc.realized,
-				AccountDeltas: []transactionAccountDelta{{AccountID: source, Delta: -tc.realized}},
+				AccountDeltas: []types.TransactionAccountDelta{{AccountID: source, Delta: -tc.realized}},
 			}
 			row := types.ProjectionRow{
 				Date:             event.Date,
@@ -53,7 +53,7 @@ func TestPublicTransactionFulfillmentMatchesEvaluation(t *testing.T) {
 				transaction.Destinations = []string{"loan"}
 				model.Accounts = append(model.Accounts, types.Account{ID: "loan", Name: "Loan", MaxBalance: &ceiling, Enabled: true, Display: types.PassthroughDisplay("loan", "Loan")})
 				row.AccountSnapshots = append(row.AccountSnapshots, types.AccountSnapshot{AccountID: "loan", Balance: ceiling})
-				event.AccountDeltas = append(event.AccountDeltas, transactionAccountDelta{AccountID: "loan", Delta: tc.realized})
+				event.AccountDeltas = append(event.AccountDeltas, types.TransactionAccountDelta{AccountID: "loan", Delta: tc.realized})
 			}
 			if tc.capped {
 				cap := tc.realized
@@ -96,7 +96,7 @@ func TestPublicTransactionFulfillmentDoesNotDependOnConfiguredEvaluations(t *tes
 			model.Accounts[index].MinBalance = &floor
 		}
 	}
-	var baseline []types.TransactionEvent
+	var baseline []types.TransactionEventWire
 	for _, mode := range []string{"absent", "disabled", "selected subset", "all transactions"} {
 		t.Run(mode, func(t *testing.T) {
 			model.Evaluations = types.EmptyEvaluationTables()

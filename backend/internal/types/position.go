@@ -15,7 +15,7 @@ type CurrentPosition struct {
 
 type PositionAccount struct {
 	// UnroundedBalance retains precision for recorded-history application in composite-account editors.
-	// Existing position output keeps its whole-dollar presentation contract.
+	// Served balances are cent-rounded.
 	UnroundedBalance float64 `json:"-"`
 	AccountID        string  `json:"accountId"`
 	Balance          float64 `json:"balance"`

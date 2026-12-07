@@ -3,7 +3,6 @@ package analysis
 import (
 	"context"
 	"fmt"
-	"math"
 	"sort"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/accountkind"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -82,8 +82,12 @@ func closingDaySettledRows(transactions []types.AnalysisTransaction) []closingDa
 			rows = append(rows, row)
 			continue
 		}
-		row.cents = int64(math.Round(amount.Value * 100))
-		row.known = true
+		// An amount money.Cents cannot represent leaves the row unknown
+		// (known=false below), never zeroed: an unknown close, not a guess.
+		if cents, ok := money.Cents(amount.Value); ok {
+			row.cents = cents
+			row.known = true
+		}
 		rows = append(rows, row)
 	}
 	return rows
@@ -119,7 +123,12 @@ func closingDayReplay(checkpoints []types.AnalysisCheckpoint, rows []closingDayS
 		}
 	}
 	if before != nil {
-		total := int64(math.Round(before.Balance * 100))
+		total, ok := money.Cents(before.Balance)
+		if !ok {
+			// Unrepresentable observation: the close prices as unknown,
+			// never as a zeroed balance.
+			return 0, false
+		}
 		for _, row := range rows {
 			if row.instant <= before.ObservedAt || row.instant > closeCut {
 				continue
@@ -134,7 +143,10 @@ func closingDayReplay(checkpoints []types.AnalysisCheckpoint, rows []closingDayS
 	if after == nil {
 		return 0, false
 	}
-	total := int64(math.Round(after.Balance * 100))
+	total, ok := money.Cents(after.Balance)
+	if !ok {
+		return 0, false
+	}
 	for _, row := range rows {
 		if row.instant <= closeCut || row.instant > after.ObservedAt {
 			continue

@@ -6,17 +6,71 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-const minReportableUnfulfilledAmount = 0.5
+// roundedPartsShortfallCents is the single shortfall rule every gap
+// predicate and emitted amount shares: round(requested) − round(realized)
+// in integer cents, floored at 0 (derived amounts come from rounded parts).
+// ok=false when either amount is outside money.Cents' domain; callers fall
+// back to the exact residual there.
+func roundedPartsShortfallCents(requested, realized float64) (int64, bool) {
+	requestedCents, requestedOK := money.Cents(requested)
+	realizedCents, realizedOK := money.Cents(realized)
+	if !requestedOK || !realizedOK {
+		return 0, false
+	}
+	if diff := requestedCents - realizedCents; diff > 0 {
+		return diff, true
+	}
+	return 0, true
+}
 
+// roundedPartsShortfall is the rounded-parts shortfall in dollars. Outside
+// money.Cents' domain it falls back to the exact residual.
+func roundedPartsShortfall(requested, realized float64) float64 {
+	if cents, ok := roundedPartsShortfallCents(requested, realized); ok {
+		return float64(cents) / 100
+	}
+	return math.Max(0, requested-realized)
+}
+
+// reportableUnfulfilled returns the exact shortfall when the event is
+// reportable under the rounded-parts rule: round(requested) −
+// round(realized) ≥ $0.01. The predicate and the emitted wire amount
+// (wireUnfulfilled) derive from the same rounded parts, so a reported gap
+// can never render a zero shortfall (e.g. requested 1.01 / realized 1.005:
+// exact shortfall ≈0.005 but both parts round to 1.01 — not reportable).
+// Outside money.Cents' domain the exact residual's own cent value decides,
+// matching wireUnfulfilled's roundCurrency fallback.
 func reportableUnfulfilled(event *types.TransactionEvent) float64 {
-	amount := math.Max(0, event.RequestedAmount-event.RealizedAmount)
-	if amount >= minReportableUnfulfilledAmount {
-		return amount
+	exact := math.Max(0, event.RequestedAmount-event.RealizedAmount)
+	if cents, ok := roundedPartsShortfallCents(event.RequestedAmount, event.RealizedAmount); ok {
+		if cents >= 1 {
+			return exact
+		}
+		return 0
+	}
+	if cents, ok := money.Cents(exact); ok && cents >= 1 {
+		return exact
 	}
 	return 0
+}
+
+// wireUnfulfilled derives the displayed unfulfilled amount from rounded
+// parts: round(requested) − round(realized), floored at 0, so the wire
+// identity holds to the cent and agrees with reportableUnfulfilled. When
+// the internal residual is not reportable (zero) the wire amount is zero.
+// exact is the internal residual.
+func wireUnfulfilled(requested, realized, exact float64) float64 {
+	if exact <= 0 {
+		return 0
+	}
+	if cents, ok := roundedPartsShortfallCents(requested, realized); ok {
+		return float64(cents) / 100
+	}
+	return roundCurrency(exact)
 }
 
 type evaluatedTransactionEvent struct {
@@ -24,14 +78,14 @@ type evaluatedTransactionEvent struct {
 	bindingConstraints []accountTransactionConstraint
 	destinationLimited float64
 	unfulfilled        float64
-	fundingShortfall   float64 // Exact residual; public reports retain their display threshold.
+	fundingShortfall   float64 // Reportable residual (rounded-parts rule); mirrors unfulfilled.
 	capRemaining       *float64
 	availableAmount    *float64
 }
 
 func (evaluated evaluatedTransactionEvent) fulfillment() types.TransactionFulfillment {
 	return types.TransactionFulfillment{
-		UnfulfilledAmount: roundCurrency(evaluated.unfulfilled),
+		UnfulfilledAmount: wireUnfulfilled(evaluated.event.RequestedAmount, evaluated.event.RealizedAmount, evaluated.unfulfilled),
 	}
 }
 
@@ -188,7 +242,7 @@ func evaluateTransactionEventsTimeline(timeline *types.EvaluationTimeline) []eva
 			destinationLimitedAmount = residual
 		} else {
 			unfulfilledAmount = residual
-			fundingShortfall = math.Max(0, event.RequestedAmount-event.RealizedAmount)
+			fundingShortfall = residual
 		}
 		var availableAmount *float64
 		if len(bindingConstraints) > 0 && transaction != nil && hasBalances {
@@ -210,7 +264,7 @@ func evaluateTransactionEventsTimeline(timeline *types.EvaluationTimeline) []eva
 // reportable unfulfilled public transaction event. The Funding gaps
 // inspector renders it directly; display callers map it without
 // re-deriving balances, ledgers, or sort order.
-func AttachFundingGapEvidence(path *types.ProjectionPath, events []types.TransactionEvent, initialBalances map[string]float64) {
+func AttachFundingGapEvidence(path *types.ProjectionPath, events []types.TransactionEventWire, initialBalances map[string]float64) {
 	if path == nil || len(events) == 0 {
 		return
 	}
@@ -246,7 +300,7 @@ func AttachFundingGapEvidence(path *types.ProjectionPath, events []types.Transac
 // funding assessment: the funding account, the month-window opening
 // balance, the rounded required, available, and unfulfilled amounts, and
 // the ordered in-window ledger.
-func buildFundingGapEvidence(path *types.ProjectionPath, event *types.TransactionEvent, evaluated evaluatedTransactionEvent, accountsByID map[string]types.Account, transactionsByID map[string]*types.Transaction, sources map[string]fundingSourceIndex, initialBalances map[string]float64) *types.FundingGapEvidence {
+func buildFundingGapEvidence(path *types.ProjectionPath, event *types.TransactionEventWire, evaluated evaluatedTransactionEvent, accountsByID map[string]types.Account, transactionsByID map[string]*types.Transaction, sources map[string]fundingSourceIndex, initialBalances map[string]float64) *types.FundingGapEvidence {
 	transaction := transactionsByID[event.Origin.TransactionID]
 	accountID := ""
 	if transaction != nil {
@@ -276,17 +330,21 @@ func buildFundingGapEvidence(path *types.ProjectionPath, event *types.Transactio
 		return nil
 	}
 	windowStart := fundingWindowStart(event.Date)
-	available := event.RealizedAmount
+	// Available falls back to the wire realized amount (already rounded);
+	// the evaluated available amount is rounded by availableAmountFromLimits.
+	// Required is the wire requested amount. Unfulfilled derives from the
+	// rounded parts so Required − Realized = Unfulfilled holds on the wire.
+	available := roundCurrency(event.RealizedAmount)
 	if evaluated.availableAmount != nil {
-		available = *evaluated.availableAmount
+		available = roundCurrency(*evaluated.availableAmount)
 	}
 	return &types.FundingGapEvidence{
 		FundingAccountID:   accountID,
 		FundingAccountName: fundingAccountName(accountsByID, accountID),
 		OpeningBalance:     fundingGapOpeningBalance(path, accountID, windowStart, initialBalances),
-		RequiredAmount:     event.RequestedAmount,
+		RequiredAmount:     roundCurrency(event.RequestedAmount),
 		AvailableAmount:    available,
-		UnfulfilledAmount:  roundCurrency(evaluated.unfulfilled),
+		UnfulfilledAmount:  wireUnfulfilled(event.RequestedAmount, event.RealizedAmount, evaluated.unfulfilled),
 		WindowStartDate:    windowStart,
 		Entries:            fundingGapLedgerEntries(path, event, accountID, windowStart, accountsByID, sources),
 	}
@@ -556,7 +614,7 @@ func fundingRecordedEntry(transaction *types.Transaction, accountID string, day 
 	source := &fundingSourceIndex{name: name, sourceAccountID: transaction.SourceAccountID, destinations: transaction.Destinations}
 	return types.FundingGapLedgerEntry{
 		ID: "recorded-" + transaction.ID, TransactionID: transaction.ID,
-		Date: types.IsoDate(day), Name: name, Amount: amount,
+		Date: types.IsoDate(day), Name: name, Amount: roundCurrency(amount),
 		Flow:                   fundingLedgerFlow(source, destinations),
 		CounterpartAccountName: fundingCounterpartName(direction, source, destinations, accountID, accountsByID),
 	}, true
@@ -578,7 +636,7 @@ func displayOccurredDay(transaction *types.Transaction) string {
 // shows: projected movements in execution order before the failure plus
 // settled recorded actuals in the window, sorted by day then ledger id,
 // excluding the failure's own transaction and day fragments.
-func fundingGapLedgerEntries(path *types.ProjectionPath, failure *types.TransactionEvent, accountID string, windowStart types.IsoDate, accountsByID map[string]types.Account, sources map[string]fundingSourceIndex) []types.FundingGapLedgerEntry {
+func fundingGapLedgerEntries(path *types.ProjectionPath, failure *types.TransactionEventWire, accountID string, windowStart types.IsoDate, accountsByID map[string]types.Account, sources map[string]fundingSourceIndex) []types.FundingGapLedgerEntry {
 	type orderedEntry struct {
 		date  string
 		id    string
@@ -608,6 +666,7 @@ func fundingGapLedgerEntries(path *types.ProjectionPath, failure *types.Transact
 	}
 	projectedCount := 0
 	for _, event := range sorted {
+		// Cent check: an amount that rounds to $0.00 is not a ledger entry.
 		if roundCurrency(event.RequestedAmount) <= 0 {
 			continue
 		}

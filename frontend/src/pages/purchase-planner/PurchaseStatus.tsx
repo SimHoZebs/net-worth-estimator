@@ -17,7 +17,7 @@ import {
 export function PurchaseStatus({
 	item,
 	compact = false,
-	/** Set-aside progress override, e.g. "Saving $800 · 2 of 3" on a paycheck. */
+	/** Set-aside progress override, e.g. "Saving $800.00 · 2 of 3" on a paycheck. */
 	setAside,
 	/** Largest positive `left` among published paychecks, for `beyond-ledger`. */
 	maxLeft,

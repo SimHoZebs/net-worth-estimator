@@ -47,7 +47,7 @@ func TestInitializeProjectionStateFreezesOnce(t *testing.T) {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			if _, err := s.InitializeProjectionState("2026-01-01", "2027-01-01", "scope", "v2"); err != nil {
+			if _, err := s.InitializeProjectionState("2026-01-01", "2027-01-01", "scope", "v3"); err != nil {
 				errs <- err
 			}
 		}()
@@ -395,21 +395,117 @@ func TestInitializeProjectionStateEngineVersionBinding(t *testing.T) {
 // version must not break the engine_version comparison or the user scope.
 func TestInitializeProjectionStateEngineVersionUserIDCollision(t *testing.T) {
 	d := openSharedTestDatabase(t)
-	// Engine version defaults to "v2"; name the user "v2".
-	s := privateTestPlan(t, d, "v2")
+	// Engine version defaults to "v3"; name the user "v3".
+	s := privateTestPlan(t, d, "v3")
 
 	before, err := s.GetProjectionState()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if before.EngineVersion != "v2" {
+	if before.EngineVersion != "v3" {
 		t.Fatalf("unexpected engine version %q", before.EngineVersion)
 	}
+	updated, err := s.InitializeProjectionState("", "", "", "v4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.EngineVersion != "v4" || updated.Revision != before.Revision+1 || !updated.Dirty {
+		t.Fatalf("user ID equal to engine version broke binding: %+v", updated)
+	}
+}
+
+// TestInitializeProjectionStateEngineVersionPurgesArtifacts pins the upgrade
+// contract: a v2 state holding a deterministic payload, Monte Carlo
+// statistics (including the seeded zero-evaluation stochastic case, where
+// statistics exist but no evaluation outputs were selected), and evaluation
+// outputs serves nothing after the first v3 initialization, both
+// fingerprints are cleared, and canonical model rows are untouched.
+func TestInitializeProjectionStateEngineVersionPurgesArtifacts(t *testing.T) {
+	d := openSharedTestDatabase(t)
+	s := privateTestPlan(t, d, "engine-purge")
+
+	// Canonical row that must survive the purge untouched.
+	if _, err := s.CreateAccount(types.Account{ID: "checking", Name: "Checking"}); err != nil {
+		t.Fatal(err)
+	}
+
+	seeded, err := s.SaveProjectionState(types.ProjectionState{
+		ID: "default", EngineVersion: "v2", Revision: 5, Dirty: false,
+		ProjectionStart: "2026-01-01", HorizonEnd: "2027-01-01", CalendarTimezone: "UTC",
+		TrialCount: 400, DetEvaluationsJSON: "det-old", StochEvaluationsJSON: "stoch-empty",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seeded.EngineVersion != "v2" || seeded.Revision != 5 {
+		t.Fatalf("seeded state = %+v", seeded)
+	}
+
+	published, err := s.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+		StateID: "default", Revision: 5, EvaluationsJSON: "det-old",
+		Rows: []types.ProjectionRow{{Date: "2026-01-02", NetWorth: 10}},
+		Events: []store.ProjectionEvent{
+			{StateID: "default", Revision: 5, Date: "2026-01-02", Sequence: 1, EventJSON: `{"date":"2026-01-02","sequence":1}`},
+		},
+		Outputs: []types.EvaluationOutput{{StateID: "default", Kind: "deterministic", InstanceID: "inst", BuiltRevision: 5, DeterministicJSON: `{"reached":true}`}},
+	})
+	if err != nil || !published {
+		t.Fatalf("seed deterministic publish: %v %v", published, err)
+	}
+
+	// Zero selected evaluations: statistics published, no stochastic outputs.
+	seed := int64(42)
+	published, err = s.SaveStochasticProjection(store.StochasticProjectionWrite{
+		StateID: "default", Revision: 5, TrialCount: 400, Seed: &seed, EvaluationsJSON: "stoch-empty",
+		Statistics: []types.MonteCarloStatistic{{StateID: "default", AsOfAt: "2026-01-02T00:00:00Z", P50: 999}},
+	})
+	if err != nil || !published {
+		t.Fatalf("seed stochastic publish: %v %v", published, err)
+	}
+
+	if _, _, served, err := s.ReadDeterministicProjection("default", 5); err != nil || !served {
+		t.Fatalf("seeded deterministic payload not served: served=%v err=%v", served, err)
+	}
+	if stats, err := s.ListMonteCarloStatistics("default"); err != nil || len(stats) != 1 {
+		t.Fatalf("seeded statistics = %d, %v", len(stats), err)
+	}
+
 	updated, err := s.InitializeProjectionState("", "", "", "v3")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.EngineVersion != "v3" || updated.Revision != before.Revision+1 || !updated.Dirty {
-		t.Fatalf("user ID equal to engine version broke binding: %+v", updated)
+	if updated.EngineVersion != "v3" || updated.Revision != 6 || !updated.Dirty {
+		t.Fatalf("version change state = %+v", updated)
+	}
+	if updated.DetEvaluationsJSON != "" || updated.StochEvaluationsJSON != "" || updated.PublishedRevision != 0 {
+		t.Fatalf("fingerprints/published not cleared: %+v", updated)
+	}
+
+	if _, _, served, err := s.ReadDeterministicProjection("default", 6); err != nil || served {
+		t.Fatalf("pre-bump deterministic payload served after purge: served=%v err=%v", served, err)
+	}
+	if stats, err := s.ListMonteCarloStatistics("default"); err != nil || len(stats) != 0 {
+		t.Fatalf("pre-bump statistics survived purge: %d %v", len(stats), err)
+	}
+	for _, kind := range []string{"deterministic", "stochastic"} {
+		outputs, err := s.ListEvaluationOutputs("default", kind)
+		if err != nil || len(outputs) != 0 {
+			t.Fatalf("pre-bump %s outputs survived purge: %d %v", kind, len(outputs), err)
+		}
+	}
+
+	// Canonical financial rows are untouched: only derived artifacts purge.
+	model, err := s.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, account := range model.Accounts {
+		if account.ID == "checking" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("canonical account lost in engine purge: %+v", model.Accounts)
 	}
 }

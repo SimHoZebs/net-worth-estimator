@@ -33,6 +33,9 @@ func EvaluateAccountBalanceTimeline(timeline *types.EvaluationTimeline, accountI
 			break
 		}
 	}
+	// Cent comparison, as in the net-worth threshold: the verdict agrees
+	// with the displayed (cent-rounded) snapshot balances.
+	roundedTarget := roundCurrency(target)
 	for index := range timeline.Rows {
 		row := &timeline.Rows[index]
 		if row.IsHistorical {
@@ -46,7 +49,7 @@ func EvaluateAccountBalanceTimeline(timeline *types.EvaluationTimeline, accountI
 		} else {
 			balance, ok = accountBalanceInRow(row, accountID)
 		}
-		if !ok || balance < target {
+		if !ok || roundCurrency(balance) < roundedTarget {
 			continue
 		}
 		date := row.Date

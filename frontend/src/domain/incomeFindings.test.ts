@@ -68,8 +68,8 @@ describe("income findings", () => {
 		expect(shared.findings.map((item) => item.id)).toEqual(["two", "one"]);
 	});
 	it("formats the actual source amounts without dollar or training-scale assumptions", () => {
-		expect(incomeAmount("25000.50", "EUR")).toBe("25,000.5 EUR");
-		expect(incomeAmount("650000.00", "USD")).toBe("650,000 USD");
+		expect(incomeAmount("25000.50", "EUR")).toBe("25,000.50 EUR");
+		expect(incomeAmount("650000.00", "USD")).toBe("650,000.00 USD");
 	});
 	it("marks the main inflow", () => {
 		expect(isMainIncome(finding)).toBe(true);

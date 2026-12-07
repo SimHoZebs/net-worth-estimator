@@ -1,4 +1,4 @@
-import { money } from "../domain/format.ts";
+import { money, moneyCents } from "../domain/format.ts";
 import { cssVariables } from "./cssVariables.ts";
 import { cn } from "@/lib/utils.ts";
 import {
@@ -61,12 +61,16 @@ export function SegmentedBar({
 	boundary?: BarBoundary;
 }) {
 	const total = segments.reduce((sum, segment) => sum + segment.amount, 0);
-	// Compare in integer cents: float segment widths can sum marginally below
-	// a cent-exact boundary (e.g. 12.2 + 1.35), which must not drop the marker.
+	// Compare in integer cents (shared shortest-string rule): float segment
+	// widths can sum marginally below a cent-exact boundary (e.g. 12.2 +
+	// 1.35), which must not drop the marker.
+	const boundaryCents = boundary == null ? null : moneyCents(boundary.amount);
+	const totalCents = moneyCents(total);
 	const showBoundary =
-		boundary != null &&
-		Math.round(boundary.amount * 100) > 0 &&
-		Math.round(boundary.amount * 100) <= Math.round(total * 100);
+		boundaryCents !== null &&
+		totalCents !== null &&
+		boundaryCents > 0 &&
+		boundaryCents <= totalCents;
 	// oxlint-disable jsx-a11y/no-redundant-roles -- Safari removes semantics from unstyled flex lists.
 	return (
 		<div className={cn("grid gap-2", className)}>

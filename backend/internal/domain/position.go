@@ -37,12 +37,15 @@ func ResolveCurrentPosition(model *types.FinancialModel, asOfDate string, overri
 			Balance:          roundCurrency(position.state.Balances[account.ID]),
 		}
 		if observed, ok := position.appliedHistory.latestObserved[account.ID]; ok {
-			observedBalance := observed.Balance
+			// Observed and available balances are served cent-rounded like
+			// every other wire amount; the exact replayed balance above
+			// stays available internally as UnroundedBalance.
+			observedBalance := roundCurrency(observed.Balance)
 			observedInstant := CheckpointInstant(observed)
 			row.ObservedBalance = &observedBalance
 			row.ObservedAt = &observedInstant
 			if observed.AvailableBalance != nil {
-				availableBalance := *observed.AvailableBalance
+				availableBalance := roundCurrency(*observed.AvailableBalance)
 				row.AvailableBalance = &availableBalance
 			}
 		}

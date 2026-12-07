@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"math"
 	"sort"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -21,8 +20,11 @@ func constraintAccountIDs(constraint accountTransactionConstraint) []string {
 	}
 }
 
+// transactionUnfulfilled is the per-attempt shortfall under the shared
+// rounded-parts rule, so FI shortfall classification (periods, first
+// shortfall) can never disagree with the emitted cent amounts.
 func transactionUnfulfilled(requested, realized float64) float64 {
-	return math.Max(0, requested-realized)
+	return roundedPartsShortfall(requested, realized)
 }
 
 func summarizeWithdrawals(attempts []withdrawalAttempt) *FIWithdrawalSummary {

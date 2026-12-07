@@ -23,7 +23,7 @@ type flowsOutput struct {
 // bounds win, an omitted bound falls back to the clipped data extent, and
 // empty data falls back to the one given bound. The graph always names a
 // concrete window.
-func flowWindow(r *projectionRange, rows []types.ProjectionRow, events []types.TransactionEvent) (string, string) {
+func flowWindow(r *projectionRange, rows []types.ProjectionRowWire, events []types.TransactionEventWire) (string, string) {
 	start, end := r.StartDate, r.EndDate
 	for _, row := range rows {
 		date := string(row.Date)
@@ -82,7 +82,7 @@ func (s *handler) flowGraph(_ context.Context, input *struct {
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
-	graph, err := domain.BuildFlowGraphWithLinks(&path.EffectiveModel, clipped.TransactionEvents, clipped.Timeline.Rows, start, end, domain.TransferLinkPairs(links))
+	graph, err := domain.BuildFlowGraphWithLinks(&path.EffectiveModel, domain.InternalTransactionEvents(clipped.TransactionEvents), domain.InternalProjectionRows(clipped.Timeline.Rows), start, end, domain.TransferLinkPairs(links))
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}

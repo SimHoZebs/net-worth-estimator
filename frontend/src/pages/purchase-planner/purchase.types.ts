@@ -24,7 +24,7 @@ export interface PurchaseDrawRow {
 	accountName: string;
 	/** Buy date for a `buy` draw; covering paycheck for set-asides. */
 	buyDate: string | null;
-	/** "Saving $800 · 2 of 3" progress for a set-aside draw. */
+	/** "Saving $800.00 · 2 of 3" progress for a set-aside draw. */
 	setAside?: PurchaseSetAsideProgress;
 	item: PurchaseViewItem;
 }

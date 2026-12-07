@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -53,7 +54,8 @@ func autoClaimLiteralCents(amount types.TransactionAmountResolution) (int64, boo
 	if err != nil || parsed.Value <= 0 {
 		return 0, false
 	}
-	return int64(math.Round(parsed.Value * 100)), true
+	// Skip (false) outside money.Cents' domain; never a zeroed claim amount.
+	return money.Cents(parsed.Value)
 }
 
 // autoClaimAmountTolerance is the ± fractional amount window around the

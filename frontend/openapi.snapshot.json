@@ -508,7 +508,7 @@
 				"required": ["sessions"],
 				"type": "object"
 			},
-			"AccountSnapshot": {
+			"AccountSnapshotWire": {
 				"additionalProperties": false,
 				"properties": {
 					"accountId": {
@@ -4042,20 +4042,6 @@
 				"required": ["id", "kind", "name"],
 				"type": "object"
 			},
-			"Item1": {
-				"additionalProperties": false,
-				"properties": {
-					"accountId": {
-						"type": "string"
-					},
-					"delta": {
-						"format": "double",
-						"type": "number"
-					}
-				},
-				"required": ["accountId", "delta"],
-				"type": "object"
-			},
 			"JudgmentPattern": {
 				"additionalProperties": false,
 				"properties": {
@@ -5392,7 +5378,7 @@
 					},
 					"transactionEvents": {
 						"items": {
-							"$ref": "#/components/schemas/TransactionEvent"
+							"$ref": "#/components/schemas/TransactionEventWire"
 						},
 						"type": ["array", "null"]
 					}
@@ -5440,7 +5426,7 @@
 				"properties": {
 					"rows": {
 						"items": {
-							"$ref": "#/components/schemas/ProjectionRow"
+							"$ref": "#/components/schemas/ProjectionRowWire"
 						},
 						"type": ["array", "null"]
 					}
@@ -5471,12 +5457,12 @@
 				],
 				"type": "object"
 			},
-			"ProjectionRow": {
+			"ProjectionRowWire": {
 				"additionalProperties": false,
 				"properties": {
 					"accountSnapshots": {
 						"items": {
-							"$ref": "#/components/schemas/AccountSnapshot"
+							"$ref": "#/components/schemas/AccountSnapshotWire"
 						},
 						"type": ["array", "null"]
 					},
@@ -7895,6 +7881,20 @@
 				],
 				"type": "object"
 			},
+			"TransactionAccountDeltaWire": {
+				"additionalProperties": false,
+				"properties": {
+					"accountId": {
+						"type": "string"
+					},
+					"delta": {
+						"format": "double",
+						"type": "number"
+					}
+				},
+				"required": ["accountId", "delta"],
+				"type": "object"
+			},
 			"TransactionAmendBody": {
 				"additionalProperties": false,
 				"properties": {
@@ -8108,12 +8108,12 @@
 				"required": ["scheduleId", "occurrenceDate"],
 				"type": "object"
 			},
-			"TransactionEvent": {
+			"TransactionEventWire": {
 				"additionalProperties": false,
 				"properties": {
 					"accountDeltas": {
 						"items": {
-							"$ref": "#/components/schemas/Item1"
+							"$ref": "#/components/schemas/TransactionAccountDeltaWire"
 						},
 						"type": ["array", "null"]
 					},

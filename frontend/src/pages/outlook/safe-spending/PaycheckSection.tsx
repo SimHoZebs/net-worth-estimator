@@ -5,7 +5,7 @@ import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPay
 import type { SafeSpendingPaycheckStatement } from "@/api/generated/model/safeSpendingPaycheckStatement.ts";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { exactMoney } from "@/domain/format.ts";
+import { exactMoney, moneyCents } from "@/domain/format.ts";
 import type { Account } from "@/domain/model.ts";
 import { BudgetAmount, budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
 import { PaycheckBills } from "./PaycheckBills.tsx";
@@ -114,15 +114,16 @@ export function PaycheckSection({
 		purchases: purchaseSegments,
 	});
 	// From income is the paycheck minus its statements, bills and planned
-	// purchases, which is left plus the savings goal back. Integer cents so
-	// the row cannot disagree with the served left by a floating-point
-	// artifact. Null when left is unknown.
+	// purchases, which is left plus the savings goal back. Integer cents via
+	// the shared shortest-string rule so the row cannot disagree with the
+	// served left by a floating-point artifact. Null when left is unknown
+	// or an amount is outside the cent domain.
+	const leftCents = paycheck.left == null ? null : moneyCents(paycheck.left);
+	const savingsGoalCents = moneyCents(paycheck.savingsGoal);
 	const fromIncome =
-		paycheck.left == null
+		leftCents === null || savingsGoalCents === null
 			? null
-			: (Math.round(paycheck.left * 100) +
-					Math.round(paycheck.savingsGoal * 100)) /
-				100;
+			: (leftCents + savingsGoalCents) / 100;
 	return (
 		<section aria-label={heading} className="grid gap-2">
 			<div className="flex items-center gap-1">

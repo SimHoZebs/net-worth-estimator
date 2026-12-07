@@ -137,7 +137,7 @@ function kindFor(
  * The backend decides which events carry evidence; this only lays the
  * evidence out, scoped to the evaluation's configured transactions.
  * Evidence rounding to a zero shortfall is skipped, mirroring the old
- * frontend guard, so a fractional gap never renders as "$0 short". */
+ * frontend guard, so a fractional gap never renders as "$0.00 short". */
 function fundingGapsFromEvidence(
 	transactions: TransactionResult[],
 	transactionIds: string[] | null,

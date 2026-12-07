@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -31,7 +32,7 @@ func (pat *classifiedPayment) judgmentInput() *types.AnalysisJudgmentInput {
 	}
 	annualized := ""
 	if pat.cadence != "" {
-		annualized = strconv.FormatFloat(pat.annualized, 'f', 2, 64)
+		annualized = strconv.FormatFloat(money.Round(pat.annualized), 'f', 2, 64)
 	}
 	var required []string
 	if pat.classification.RequireRecurrence {
@@ -45,7 +46,7 @@ func (pat *classifiedPayment) judgmentInput() *types.AnalysisJudgmentInput {
 			ExcludeSignals: pat.classification.ExcludeSignals, SuggestWithoutSignal: pat.classification.SuggestWithoutSignal},
 		Pattern: types.JudgmentPattern{
 			Merchant: pat.merchant, Cadence: pat.cadence, Currency: pat.currency,
-			TypicalAmount:      strconv.FormatFloat(pat.typical, 'f', 2, 64),
+			TypicalAmount:      strconv.FormatFloat(money.Round(pat.typical), 'f', 2, 64),
 			AnnualizedEstimate: annualized,
 			OccurrenceCount:    len(pat.occurrences), CadenceDays: pat.cadenceDays,
 			AmountVariation: pat.amountCV, IntervalVariation: pat.gapCV, RecencyDays: pat.recencyDays,

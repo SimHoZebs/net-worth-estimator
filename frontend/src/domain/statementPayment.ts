@@ -8,6 +8,8 @@
  * this view model.
  */
 
+import { roundMoney } from "./format.ts";
+
 /** Status of a statement with respect to the payments applied to it. */
 export type StatementPaymentStatus =
 	/** Nothing has been applied; the full statement balance is outstanding. */
@@ -112,7 +114,9 @@ export function validateApplyAmount(
 	if (!raw.trim() || !Number.isFinite(amount))
 		return "Enter the amount to apply in USD.";
 	if (amount <= 0) return "Enter an amount greater than zero.";
-	if (Math.abs(amount - Math.round(amount * 100) / 100) > 1e-9)
+	// Nearest-cent check with the shared shortest-string rule (never
+	// Math.round(amount * 100) / 100, which misjudges half-cent typing).
+	if (roundMoney(amount) !== amount)
 		return "Enter an amount to the nearest cent.";
 	if (amount > suggestion.paymentAmount)
 		return "The amount cannot exceed the card payment.";

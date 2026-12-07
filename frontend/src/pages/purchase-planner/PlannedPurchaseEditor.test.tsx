@@ -125,7 +125,7 @@ describe("previewSentence", () => {
 			],
 		});
 		expect(previewSentence(summary, id, 800)).toBe(
-			"Sets aside $800 from 2 paychecks; covered by the Jan 30 paycheck, which then leaves $100.00.",
+			"Sets aside $800.00 from 2 paychecks; covered by the Jan 30 paycheck, which then leaves $100.00.",
 		);
 	});
 
@@ -455,8 +455,8 @@ describe("PlannedPurchaseEditor live preview", () => {
 			],
 		});
 		// called with the result-draft setAsidePerPaycheck, not a live one
-		expect(previewSentence(summary, id, 800)).toContain("Sets aside $800");
-		expect(previewSentence(summary, id, 800)).not.toContain("Sets aside $200");
+		expect(previewSentence(summary, id, 800)).toContain("Sets aside $800.00");
+		expect(previewSentence(summary, id, 800)).not.toContain("Sets aside $200.00");
 	});
 
 	it("shows an error state and validation for amount per paycheck > cost", async () => {

@@ -56,14 +56,14 @@ func clipProjectionRange(result *types.ProjectionResult, r *projectionRange) *ty
 		return result
 	}
 	filtered := *result
-	rows := make([]types.ProjectionRow, 0, len(result.Timeline.Rows))
+	rows := make([]types.ProjectionRowWire, 0, len(result.Timeline.Rows))
 	for _, row := range result.Timeline.Rows {
 		if r.contains(row.Date) {
 			rows = append(rows, row)
 		}
 	}
 	filtered.Timeline.Rows = rows
-	events := make([]types.TransactionEvent, 0, len(result.TransactionEvents))
+	events := make([]types.TransactionEventWire, 0, len(result.TransactionEvents))
 	for _, event := range result.TransactionEvents {
 		if r.contains(event.Date) {
 			events = append(events, event)

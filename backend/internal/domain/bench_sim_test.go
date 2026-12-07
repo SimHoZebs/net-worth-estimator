@@ -8,6 +8,7 @@ package domain
 // is inert during normal test runs.
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -56,6 +57,23 @@ func BenchmarkSim(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if _, err := ProjectFinancialModel(model, settings, overrides, nil); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkStochasticSession is the cents-rounding regression gate: one
+// seeded 400-trial stochastic accumulation over the deterministic fixture
+// (400 trials × every projection row). Compare against the baseline recorded
+// in the cents-rounding disposition table; a regression beyond 15% means
+// sample quantization moves to percentile output instead of per sample.
+func BenchmarkStochasticSession(b *testing.B) {
+	model, settings, overrides := loadBenchFixture(b)
+	seed := int64(42)
+	config := types.StochasticConfig{RunCount: 400, Seed: &seed}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, _, _, err := StochasticNetWorthSamples(context.Background(), model, settings, overrides, config, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

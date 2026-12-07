@@ -57,7 +57,7 @@ describe("PurchaseStatus", () => {
 			/>,
 		);
 		expect(
-			screen.getByText("The most any paycheck can take is $251"),
+			screen.getByText("The most any paycheck can take is $250.50"),
 		).toBeTruthy();
 
 		// saving (set-aside) purchase: no second line

@@ -60,8 +60,8 @@ func qa03StoredProjection(t *testing.T, handler http.Handler) *types.ProjectionR
 
 // qa03RuleEvents returns the forecast events on or after the rule start
 // carrying the rule's monthly amount.
-func qa03RuleEvents(result *types.ProjectionResult) []types.TransactionEvent {
-	var matched []types.TransactionEvent
+func qa03RuleEvents(result *types.ProjectionResult) []types.TransactionEventWire {
+	var matched []types.TransactionEventWire
 	for _, event := range result.TransactionEvents {
 		if event.Date < "2026-04-15" {
 			continue

@@ -14,10 +14,7 @@ func cycleEvent(date, transactionID, accountID string, delta float64, sequence i
 		Origin:          types.TransactionOrigin{TransactionID: transactionID},
 		RequestedAmount: math.Abs(delta),
 		RealizedAmount:  math.Abs(delta),
-		AccountDeltas: []struct {
-			AccountID string  `json:"accountId"`
-			Delta     float64 `json:"delta"`
-		}{{AccountID: accountID, Delta: delta}},
+		AccountDeltas:   []types.TransactionAccountDelta{{AccountID: accountID, Delta: delta}},
 	}
 }
 

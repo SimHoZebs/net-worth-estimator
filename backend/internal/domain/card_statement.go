@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -12,10 +13,24 @@ import (
 // statement, matching the USD-oriented financial model.
 const DefaultCardStatementCurrency = "USD"
 
+// MoneyCentsOK converts a dollar amount to integer cents with the shared
+// money rule. ok is false for non-finite input or |v| > 1e13; validation
+// paths must reject on ok=false instead of treating the amount as zero.
+func MoneyCentsOK(value float64) (int64, bool) {
+	return money.Cents(value)
+}
+
 // MoneyCents converts a dollar amount to integer cents with consistent
 // rounding. All remaining, cap, and sum comparisons use cents so 100.30 minus
-// 40.10 yields exactly 6020 cents and accepts a 60.20 payment.
+// 40.10 yields exactly 6020 cents and accepts a 60.20 payment. Reachable
+// callers pass construction-guaranteed cent-exact values (evidence.Money,
+// MoneyFromCents, validated allocations); for out-of-domain magnitudes it
+// keeps the legacy conversion rather than silently zeroing the amount.
+// Input-validation paths use MoneyCentsOK and reject.
 func MoneyCents(value float64) int64 {
+	if cents, ok := money.Cents(value); ok {
+		return cents
+	}
 	return int64(math.Round(value * 100))
 }
 
@@ -24,9 +39,14 @@ func MoneyFromCents(cents int64) float64 {
 	return float64(cents) / 100
 }
 
-// HasSubCent reports whether an authored amount carries a fraction of a cent.
+// HasSubCent reports whether an authored amount carries a fraction of a cent
+// under the shared shortest-representation rule.
 func HasSubCent(value float64) bool {
-	return math.Abs(value*100-float64(MoneyCents(value))) > 1e-6
+	cents, ok := money.Cents(value)
+	if !ok {
+		return true
+	}
+	return float64(cents)/100 != value
 }
 
 // NormalizeCardStatementCurrency fills an omitted currency with USD and
@@ -59,7 +79,14 @@ func ValidateStatementAllocation(statement types.DerivedStatement, postedDate, c
 	if balance <= 0 || HasSubCent(balance) || HasSubCent(remaining) || HasSubCent(paymentAmount) {
 		return fmt.Errorf("statement and payment amounts must be exact positive numbers of cents")
 	}
-	amountCents, paymentCents, remainingCents := MoneyCents(amount), MoneyCents(paymentAmount), MoneyCents(remaining)
+	amountCents, amountOK := MoneyCentsOK(amount)
+	paymentCents, paymentOK := MoneyCentsOK(paymentAmount)
+	remainingCents, remainingOK := MoneyCentsOK(remaining)
+	if !amountOK || !paymentOK || !remainingOK {
+		// Unreachable after the exact-cent gates above; reject rather than
+		// ever compare against a silently zeroed amount.
+		return fmt.Errorf("statement and payment amounts must be exact positive numbers of cents")
+	}
 	if paymentCents <= 0 || amountCents > paymentCents {
 		return fmt.Errorf("allocation amount must not exceed the posted payment")
 	}

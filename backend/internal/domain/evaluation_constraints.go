@@ -44,7 +44,15 @@ func isBinding(limit, realized float64) bool {
 
 // ClassifyTransactionConstraints derives binding constraints for an underfulfilled transaction.
 func ClassifyTransactionConstraints(input transactionConstraintInput) []accountTransactionConstraint {
-	if input.RequestedAmount-input.RealizedAmount <= transactionEpsilon {
+	// Same rounded-parts rule as reportableUnfulfilled: no constraints for
+	// an event whose rounded-parts shortfall is below one cent, so the
+	// constraint display can never disagree with the emitted gap amount.
+	// Outside money.Cents' domain the exact residual decides.
+	if cents, ok := roundedPartsShortfallCents(input.RequestedAmount, input.RealizedAmount); ok {
+		if cents < 1 {
+			return nil
+		}
+	} else if input.RequestedAmount-input.RealizedAmount <= transactionEpsilon {
 		return nil
 	}
 	if input.SourceAccountID != nil && !accountExists(input.AccountsByID, *input.SourceAccountID) {

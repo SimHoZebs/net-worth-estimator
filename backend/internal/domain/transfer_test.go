@@ -59,12 +59,12 @@ func TestNettableTransferLinkSharesRouteAndRoundedAmountRules(t *testing.T) {
 	inflow := &types.Transaction{ID: "in", Destinations: []string{savings}}
 	for _, pair := range [][2]*types.Transaction{{outflow, inflow}, {inflow, outflow}} {
 		out, in, amount, ok := NettableTransferLink(pair[0], pair[1], 500.4, 500.4)
-		if !ok || out != outflow || in != inflow || amount != 500 {
+		if !ok || out != outflow || in != inflow || amount != 500.4 {
 			t.Fatalf("nettable pair = %+v %+v %v %v", out, in, amount, ok)
 		}
 	}
 	if _, _, _, ok := NettableTransferLink(outflow, inflow, 500.4, 500.6); ok {
-		t.Fatal("different rounded amounts netted")
+		t.Fatal("different cent amounts netted")
 	}
 	sameRoute := &types.Transaction{ID: "other-out", SourceAccountID: &savings}
 	if _, _, _, ok := NettableTransferLink(outflow, sameRoute, 500, 500); ok {

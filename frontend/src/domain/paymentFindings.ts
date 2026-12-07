@@ -1,4 +1,5 @@
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
+import { roundMoney } from "./format.ts";
 
 export interface PaymentPattern {
 	key: string;
@@ -43,9 +44,13 @@ export function groupPaymentPatterns(
 }
 
 export function paymentAmount(amount: string, currency: string): string {
+	// Arbitrary currencies keep their suffix; the numeric part always shows
+	// two decimals, rounded with the shared shortest-string rule first so
+	// Intl never rounds the binary value its own way.
 	const numeric = new Intl.NumberFormat("en-US", {
+		minimumFractionDigits: 2,
 		maximumFractionDigits: 2,
-	}).format(Number(amount));
+	}).format(roundMoney(Number(amount)));
 	return `${numeric}${currency ? ` ${currency}` : ""}`;
 }
 

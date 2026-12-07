@@ -4,10 +4,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -252,7 +252,8 @@ func bankFactsAmountCents(raw string) (int64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	return int64(math.Round(parsed.Value * 100)), true
+	// Skip (false) outside money.Cents' domain; never a zeroed amount.
+	return money.Cents(parsed.Value)
 }
 
 func truncateBankName(description string) string {

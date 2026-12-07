@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -121,33 +122,57 @@ func EvaluateCycleFulfillmentTimeline(timeline *types.EvaluationTimeline, config
 		}
 		scheduled += cycleOutflow(event, accountSet)
 	}
-	spent := recorded + scheduled
-	roundedSpent := roundCurrency(spent)
-	roundedBudget := roundCurrency(config.Budget)
-	shortfall := 0.0
-	withinBudget := roundedSpent <= roundedBudget
-	if !withinBudget {
-		shortfall = roundedSpent - roundedBudget
-	}
-	// Amounts are rounded here, at the producer, because the typed struct
-	// marshals directly; remaining rounds the unrounded difference,
-	// exactly as the previous map serializer did.
+	// Derived amounts come from rounded parts in integer cents, and the
+	// within-budget verdict compares at the cent (penny-level comparison
+	// rule): spent = recorded + scheduled, remaining = budget − spent,
+	// shortfall = spent − budget when over — all in cents, so the displayed
+	// identities hold exactly. Out-of-domain magnitudes fall back to
+	// rounding each exact sum.
+	budget, recordedSpend, scheduledSpend, spent, remaining, shortfall, withinBudget := cycleAmountsCents(config.Budget, recorded, scheduled)
 	return &CycleFulfillmentPathResult{
 		AccountIDs:     append([]string(nil), config.AccountIDs...),
 		StatementDay:   config.StatementDay,
-		Budget:         roundedBudget,
+		Budget:         budget,
 		CycleStart:     IsoDate(cycleStart),
 		CycleEnd:       IsoDate(cycleEnd),
 		WindowStart:    IsoDate(windowStart),
 		DaysTotal:      DaysBetween(cycleStart, cycleEndExclusive),
 		DaysLeft:       maxInt(0, DaysBetween(projectionStart, cycleEndExclusive)),
-		RecordedSpend:  roundCurrency(recorded),
-		ScheduledSpend: roundCurrency(scheduled),
-		Spent:          roundedSpent,
-		Remaining:      roundCurrency(config.Budget - spent),
+		RecordedSpend:  recordedSpend,
+		ScheduledSpend: scheduledSpend,
+		Spent:          spent,
+		Remaining:      remaining,
 		WithinBudget:   withinBudget,
 		Shortfall:      shortfall,
 	}
+}
+
+// cycleAmountsCents derives the cycle money fields in integer cents from
+// the exact sums. The within-budget verdict compares at the cent. Magnitudes
+// money.Cents cannot represent fall back to rounding each exact sum.
+func cycleAmountsCents(budget, recorded, scheduled float64) (budgetOut, recordedOut, scheduledOut, spentOut, remainingOut, shortfallOut float64, withinBudget bool) {
+	budgetCents, budgetOK := money.Cents(budget)
+	recordedCents, recordedOK := money.Cents(recorded)
+	scheduledCents, scheduledOK := money.Cents(scheduled)
+	if budgetOK && recordedOK && scheduledOK {
+		spentCents := recordedCents + scheduledCents
+		shortfallCents := spentCents - budgetCents
+		if shortfallCents < 0 {
+			shortfallCents = 0
+		}
+		return MoneyFromCents(budgetCents), MoneyFromCents(recordedCents), MoneyFromCents(scheduledCents),
+			MoneyFromCents(spentCents), MoneyFromCents(budgetCents - spentCents), MoneyFromCents(shortfallCents),
+			spentCents <= budgetCents
+	}
+	roundedBudget := roundCurrency(budget)
+	roundedSpent := roundCurrency(recorded + scheduled)
+	within := roundedSpent <= roundedBudget
+	shortfall := 0.0
+	if !within {
+		shortfall = roundedSpent - roundedBudget
+	}
+	return roundedBudget, roundCurrency(recorded), roundCurrency(scheduled), roundedSpent,
+		roundCurrency(budget - recorded - scheduled), shortfall, within
 }
 
 func maxInt(a, b int) int {

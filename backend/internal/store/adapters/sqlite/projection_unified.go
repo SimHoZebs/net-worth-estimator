@@ -75,7 +75,7 @@ func (s *sqliteStore) SaveProjectionState(state types.ProjectionState) (types.Pr
 		state.CalendarTimezone = "UTC"
 	}
 	if state.EngineVersion == "" {
-		state.EngineVersion = "v2"
+		state.EngineVersion = "v3"
 	}
 	if state.TrialCount <= 0 {
 		state.TrialCount = types.DefaultProjectionTrialCount
@@ -97,14 +97,42 @@ func (s *sqliteStore) SaveProjectionState(state types.ProjectionState) (types.Pr
 // canonical window with conditional updates. Concurrent first requests all
 // observe the winning values, and only the request that changes a column
 // advances the revision and marks the window dirty.
+//
+// An engine-version change discards every derived projection artifact for
+// the state — deterministic rows and events, monte_carlo_statistics, both
+// evaluation fingerprints, and evaluation_outputs — in the same transaction
+// as the version stamp. Nothing is converted; canonical financial rows are
+// untouched. The purge closes the seeded zero-evaluation stochastic read
+// serving pre-bump bands: statistics are deleted regardless of whether any
+// evaluation outputs exist.
 func (s *sqliteStore) InitializeProjectionState(projectionStart, horizonEnd, scopeID, engineVersion string) (types.ProjectionState, error) {
 	state, err := s.GetProjectionState()
 	if err != nil {
 		return types.ProjectionState{}, err
 	}
 	if engineVersion != "" && state.EngineVersion != engineVersion {
-		if _, err := s.db.Exec(`UPDATE projection_states SET engine_version = ?, revision = revision + 1, dirty = 1 WHERE id = ? AND engine_version <> ? AND user_id = :user_id`,
-			engineVersion, state.ID, engineVersion); err != nil {
+		tx, err := s.db.Begin()
+		if err != nil {
+			return types.ProjectionState{}, fmt.Errorf("initialize projection engine: %w", err)
+		}
+		defer tx.Rollback()
+		result, err := tx.Exec(`UPDATE projection_states SET engine_version = ?, revision = revision + 1, published_revision = 0, dirty = 1, det_evaluations_json = '', stoch_evaluations_json = '' WHERE id = ? AND engine_version <> ? AND user_id = :user_id`,
+			engineVersion, state.ID, engineVersion)
+		if err != nil {
+			return types.ProjectionState{}, fmt.Errorf("initialize projection engine: %w", err)
+		}
+		updated, err := result.RowsAffected()
+		if err != nil {
+			return types.ProjectionState{}, fmt.Errorf("initialize projection engine: %w", err)
+		}
+		if updated > 0 {
+			for _, table := range []string{"projection_results", "projection_events", "monte_carlo_statistics", "evaluation_outputs"} {
+				if _, err := tx.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND user_id = :user_id`, state.ID); err != nil {
+					return types.ProjectionState{}, fmt.Errorf("purge projection artifacts on engine change: %w", err)
+				}
+			}
+		}
+		if err := tx.Commit(); err != nil {
 			return types.ProjectionState{}, fmt.Errorf("initialize projection engine: %w", err)
 		}
 	}

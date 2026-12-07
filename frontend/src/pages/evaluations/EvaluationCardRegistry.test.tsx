@@ -169,7 +169,7 @@ describe("evaluation card registry", () => {
 		render(<EvaluationCardForItem item={display} />);
 		const card = screen.getByRole("region", { name: "Funding gaps" });
 		expect(within(card).getByText(/Big bill/)).toBeTruthy();
-		expect(within(card).getByText(/\$300 short/)).toBeTruthy();
+		expect(within(card).getByText(/\$300\.00 short/)).toBeTruthy();
 		expect(within(card).getByText("1 projected")).toBeTruthy();
 	});
 

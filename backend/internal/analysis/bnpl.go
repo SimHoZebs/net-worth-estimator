@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -120,7 +121,12 @@ func (BNPL) Analyze(ctx context.Context, input types.AnalysisSnapshot) ([]types.
 		if stamp <= 0 {
 			continue
 		}
-		cents := int64(math.Round(amount * 100))
+		// An amount money.Cents cannot represent skips the candidate
+		// outright; it must never group under a zeroed key.
+		cents, ok := money.Cents(amount)
+		if !ok {
+			continue
+		}
 		key := transaction.SourceProvider + "\x00" + transaction.AccountID + "\x00" + provider.id + "\x00" + strconv.FormatInt(cents, 10)
 		groups[key] = append(groups[key], bnplCandidate{transaction, provider, cents, stamp / 86400})
 	}

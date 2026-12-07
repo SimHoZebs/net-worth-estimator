@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"sort"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -119,17 +120,19 @@ func quantile(sorted []float64, q float64) float64 {
 	return sorted[lo]*(1-frac) + sorted[hi]*frac
 }
 
-// ComputePercentilesFromSorted returns P10/P25/P50/P75/P90 bands.
+// ComputePercentilesFromSorted returns P10/P25/P50/P75/P90 bands. Each
+// output is rounded to cents after interpolation, so interpolation between
+// samples cannot reintroduce sub-cent values into a served band.
 func ComputePercentilesFromSorted(sorted []float64) types.PercentileBands {
 	if len(sorted) == 0 {
 		return types.PercentileBands{}
 	}
 	return types.PercentileBands{
-		P10: quantile(sorted, 0.1),
-		P25: quantile(sorted, 0.25),
-		P50: quantile(sorted, 0.5),
-		P75: quantile(sorted, 0.75),
-		P90: quantile(sorted, 0.9),
+		P10: money.Round(quantile(sorted, 0.1)),
+		P25: money.Round(quantile(sorted, 0.25)),
+		P50: money.Round(quantile(sorted, 0.5)),
+		P75: money.Round(quantile(sorted, 0.75)),
+		P90: money.Round(quantile(sorted, 0.9)),
 	}
 }
 

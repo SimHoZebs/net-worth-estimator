@@ -3,10 +3,10 @@ package domain
 import (
 	"context"
 	"fmt"
-	"math"
 	"runtime"
 	"sync"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -219,7 +219,11 @@ func consumeOrdered(
 		DetailLevel:      "summary",
 	})
 	for _, row := range path.Rows {
-		session.pendingValuesByDate[row.Date] = append(session.pendingValuesByDate[row.Date], mathRound(row.NetWorth))
+		// Samples stay exact: per-sample cent quantization regressed the
+		// stochastic session by ~47% (BenchmarkStochasticSession, 15% gate),
+		// so bands are quantized at percentile output instead
+		// (ComputePercentilesFromSorted), as internal/money documents.
+		session.pendingValuesByDate[row.Date] = append(session.pendingValuesByDate[row.Date], row.NetWorth)
 		if !row.IsHistorical {
 			// A date with any projected row is retained in samples, even if the
 			// deterministic row on the same date was historical.
@@ -255,8 +259,8 @@ func consumeOrdered(
 	return nil
 }
 
-// mathRound rounds halves toward +Infinity, unlike truncation on v±0.5.
-func mathRound(value float64) float64 { return math.Floor(value + 0.5) }
-
-// RoundSampleValue rounds one net worth sample exactly as accumulation does.
-func RoundSampleValue(value float64) float64 { return mathRound(value) }
+// RoundSampleValue rounds one net worth value to cents, exactly as a served
+// band value. Stochastic accumulation keeps exact samples (per-sample
+// quantization breached the benchmark gate); percentile outputs are rounded
+// after interpolation in ComputePercentilesFromSorted.
+func RoundSampleValue(value float64) float64 { return money.Round(value) }

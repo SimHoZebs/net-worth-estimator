@@ -130,9 +130,9 @@ describe("failure ledger", () => {
 		expect(failing?.savedTransaction?.id).toBe("renovation");
 		expect(ledger?.rows[0]?.savedTransaction?.id).toBe("pay");
 		expect(ledger?.summary).toContain(
-			"during Dec 2026: Take-home pay Dec 1 +$11,200; " +
-				"Home renovation Dec 5 −$6,350, short $2,650; " +
-				"Everyday living Dec 20 −$5,400.",
+			"during Dec 2026: Take-home pay Dec 1 +$11,200.00; " +
+				"Home renovation Dec 5 −$6,350.00, short $2,650.00; " +
+				"Everyday living Dec 20 −$5,400.00.",
 		);
 	});
 

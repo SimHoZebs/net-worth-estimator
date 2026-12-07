@@ -39,7 +39,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -50,6 +49,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -683,7 +683,7 @@ func sumFeedTotals(items []store.GroupFeedItem) store.GroupFeedTotals {
 		}
 		totals.TotalAmount += amount
 	}
-	totals.TotalAmount = math.Round(totals.TotalAmount*100) / 100
+	totals.TotalAmount = money.Round(totals.TotalAmount)
 	return totals
 }
 

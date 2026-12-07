@@ -4,11 +4,11 @@
 package evidence
 
 import (
-	"math"
 	"slices"
 	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -85,10 +85,12 @@ func utcDay(instant int64) string {
 	return domain.FormatIsoDate(time.Unix(instant, 0))
 }
 
-// Money rounds one currency amount to cents. Card statements and the Safe
-// Spending summary share it so a billed balance prices identically in the
-// history read and the payoff reserve.
+// Money rounds one currency amount to cents with the shared money rule
+// (shortest-representation, half away from zero; out-of-domain values pass
+// through unchanged). Card statements and the Safe Spending summary share
+// it so a billed balance prices identically in the history read and the
+// payoff reserve.
 func Money(value float64) *float64 {
-	value = math.Round(value*100) / 100
+	value = money.Round(value)
 	return &value
 }

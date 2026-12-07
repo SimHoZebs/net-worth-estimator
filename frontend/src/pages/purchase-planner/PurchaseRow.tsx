@@ -24,7 +24,7 @@ export function PurchaseRow({
 	item: PurchaseViewItem;
 	onInspect: (purchase: PlannedPurchase) => void;
 	reorder?: PurchaseReorder;
-	/** Paycheck-card context: "Saving $800 · 2 of 3" for a set-aside draw. */
+	/** Paycheck-card context: "Saving $800.00 · 2 of 3" for a set-aside draw. */
 	setAside?: PurchaseSetAsideProgress;
 	/** Largest positive `left` among published paychecks, for `beyond-ledger`. */
 	maxLeft?: number | null;

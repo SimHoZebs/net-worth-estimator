@@ -134,7 +134,7 @@ export function NetWorthTrendPlot({
 		`Trailing ${rows.length}-day net worth ends at ${money(last.total)} on ` +
 		`${dateLabel(last.date, true)}, starting at ${money(start.total)} on ` +
 		`${dateLabel(start.date, true)}.` +
-		(showZero ? " The solid $0 line marks no debt." : "");
+		(showZero ? ` The solid ${money(0)} line marks no debt.` : "");
 	return (
 		<Chart
 			definition={definition}

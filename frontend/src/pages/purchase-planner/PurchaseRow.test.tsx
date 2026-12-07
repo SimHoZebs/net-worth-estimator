@@ -172,6 +172,6 @@ describe("purchase row reorder contract", () => {
 			item: viewItem({ purchase: purchase({ amount: 2400 }) }),
 			setAside: { amount: 800, index: 2, total: 3 },
 		});
-		expect(screen.getByText("Saving $800 · 2 of 3")).toBeTruthy();
+		expect(screen.getByText("Saving $800.00 · 2 of 3")).toBeTruthy();
 	});
 });

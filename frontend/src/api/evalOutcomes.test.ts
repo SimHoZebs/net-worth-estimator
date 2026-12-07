@@ -407,6 +407,6 @@ describe("funding and cycle outcome rendering", () => {
 			context(),
 		);
 		expect(display.outcomeText).toBe("Over budget");
-		expect(display.progress).toMatchObject({ fraction: 1.12, current: "$5,600" });
+		expect(display.progress).toMatchObject({ fraction: 1.12, current: "$5,600.00" });
 	});
 });

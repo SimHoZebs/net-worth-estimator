@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/item.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
+import { moneyCents } from "../../domain/format.ts";
 import { notifySuccess } from "../../state/notifications.ts";
 import {
 	confirmGmailReceipt,
@@ -258,7 +259,18 @@ function CorrectionForm({
 		event.preventDefault();
 		if (disabled || busy) return;
 		const parsed = Number.parseFloat(amount);
-		if (amount.trim() !== "" && !(Number.isFinite(parsed) && parsed >= 0)) {
+		if (
+			amount.trim() !== "" &&
+			!(Number.isFinite(parsed) && parsed >= 0)
+		) {
+			setError("Enter the amount as dollars and cents, for example 42.50.");
+			return;
+		}
+		// Shared shortest-string cent conversion (never Math.round(parsed*100)):
+		// an unrepresentable amount rejects here instead of zeroing.
+		const amountCents =
+			amount.trim() === "" ? undefined : moneyCents(parsed);
+		if (amountCents === null) {
 			setError("Enter the amount as dollars and cents, for example 42.50.");
 			return;
 		}
@@ -271,7 +283,7 @@ function CorrectionForm({
 		const updated = await confirmGmailReceipt(item.id, {
 			merchant: merchant.trim(),
 			receiptDate: date.trim(),
-			amountCents: amount.trim() === "" ? undefined : Math.round(parsed * 100),
+			amountCents,
 			currency: currency.trim().toUpperCase() || "USD",
 			reference: reference.trim(),
 		});

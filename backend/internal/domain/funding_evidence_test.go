@@ -41,7 +41,7 @@ func TestFundingGapEvidenceMatchesClientDerivation(t *testing.T) {
 	if len(result.TransactionEvents) != 3 {
 		t.Fatalf("events = %d, want 3", len(result.TransactionEvents))
 	}
-	var failure *types.TransactionEvent
+	var failure *types.TransactionEventWire
 	for index := range result.TransactionEvents {
 		if result.TransactionEvents[index].Origin.TransactionID == "bigbill" {
 			failure = &result.TransactionEvents[index]
@@ -109,7 +109,7 @@ func TestFundingGapEvidenceNamesTransferCounterparty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var failure *types.TransactionEvent
+	var failure *types.TransactionEventWire
 	for index := range result.TransactionEvents {
 		if result.TransactionEvents[index].Origin.TransactionID == "bigbill" {
 			failure = &result.TransactionEvents[index]
@@ -154,7 +154,7 @@ func TestFundingGapEvidenceExcludesLaterDeposits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var failure *types.TransactionEvent
+	var failure *types.TransactionEventWire
 	for index := range result.TransactionEvents {
 		if result.TransactionEvents[index].Origin.TransactionID == "bigbill" {
 			failure = &result.TransactionEvents[index]
@@ -190,7 +190,7 @@ func TestFundingGapEvidenceUsesPostedDayForBankRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var failure *types.TransactionEvent
+	var failure *types.TransactionEventWire
 	for index := range result.TransactionEvents {
 		if result.TransactionEvents[index].Origin.TransactionID == "bigbill" {
 			failure = &result.TransactionEvents[index]
@@ -226,7 +226,7 @@ func TestFundingGapEvidenceIncludesRecordedActuals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var failure *types.TransactionEvent
+	var failure *types.TransactionEventWire
 	for index := range result.TransactionEvents {
 		if result.TransactionEvents[index].Origin.TransactionID == "bigbill" {
 			failure = &result.TransactionEvents[index]

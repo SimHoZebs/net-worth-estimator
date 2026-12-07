@@ -12,6 +12,8 @@ func evaluateDisplayAccountBalanceTimeline(timeline *types.EvaluationTimeline, d
 		if row.IsHistorical {
 			continue
 		}
+		// Cent comparison over rounded parts: the displayed loan balance is
+		// the sum of the rounded component balances.
 		total, complete := 0.0, true
 		for _, component := range display.Components {
 			balance, present := accountBalanceInRow(&row, component.AccountID)
@@ -19,9 +21,9 @@ func evaluateDisplayAccountBalanceTimeline(timeline *types.EvaluationTimeline, d
 				complete = false
 				break
 			}
-			total += balance
+			total += roundCurrency(balance)
 		}
-		if complete && total >= target {
+		if complete && roundCurrency(total) >= roundCurrency(target) {
 			date := string(row.Date)
 			return ReachedDatePathResult{Reached: true, FirstReachedDate: &date}
 		}

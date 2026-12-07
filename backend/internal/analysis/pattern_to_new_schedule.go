@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -82,11 +83,12 @@ type recurringOccurrence struct {
 	amount float64
 }
 
-// formatCents is the single cents formatter for pattern amounts: round
-// half away from the source decimal spelling to two places, absolute callers
-// pass absolute values in. parsePatternAmount is its parsing entry point.
+// formatCents is the single cents formatter for pattern amounts: round to
+// cents with the shared money rule, then format to two places. Absolute
+// callers pass absolute values in. parsePatternAmount is its parsing entry
+// point.
 func formatCents(value float64) string {
-	return strconv.FormatFloat(math.Round(value*100)/100, 'f', 2, 64)
+	return strconv.FormatFloat(money.Round(value), 'f', 2, 64)
 }
 
 // patternOccurrencePolicy tunes the shared occurrence resolver per builder.

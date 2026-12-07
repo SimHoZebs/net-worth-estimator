@@ -49,19 +49,22 @@ type FundingGapEvidence struct {
 	Entries []FundingGapLedgerEntry `json:"entries"`
 }
 
+// TransactionAccountDelta is one exact internal account delta.
+type TransactionAccountDelta struct {
+	AccountID string  `json:"accountId"`
+	Delta     float64 `json:"delta"`
+}
+
 type TransactionEvent struct {
-	Date            IsoDate           `json:"date"`
-	Sequence        int               `json:"sequence"`
-	Origin          TransactionOrigin `json:"origin"`
-	RequestedAmount float64           `json:"requestedAmount"`
-	RealizedAmount  float64           `json:"realizedAmount"`
-	AccountDeltas   []struct {
-		AccountID string  `json:"accountId"`
-		Delta     float64 `json:"delta"`
-	} `json:"accountDeltas"`
-	BindingConstraints []JsonValue             `json:"bindingConstraints,omitempty"`
-	AvailableAmount    *float64                `json:"availableAmount,omitempty"`
-	Fulfillment        *TransactionFulfillment `json:"fulfillment,omitempty"`
+	Date               IsoDate                   `json:"date"`
+	Sequence           int                       `json:"sequence"`
+	Origin             TransactionOrigin         `json:"origin"`
+	RequestedAmount    float64                   `json:"requestedAmount"`
+	RealizedAmount     float64                   `json:"realizedAmount"`
+	AccountDeltas      []TransactionAccountDelta `json:"accountDeltas"`
+	BindingConstraints []JsonValue               `json:"bindingConstraints,omitempty"`
+	AvailableAmount    *float64                  `json:"availableAmount,omitempty"`
+	Fulfillment        *TransactionFulfillment   `json:"fulfillment,omitempty"`
 	// FundingGap carries the server-owned funding-gap evidence for a
 	// reportable unfulfilled event. Omitted otherwise.
 	FundingGap *FundingGapEvidence `json:"fundingGap,omitempty"`
@@ -100,7 +103,7 @@ type ProjectionAccountSummary struct {
 
 type ProjectionResult struct {
 	Timeline struct {
-		Rows []ProjectionRow `json:"rows"`
+		Rows []ProjectionRowWire `json:"rows"`
 	} `json:"timeline"`
 	AccountSummaries []ProjectionAccountSummary `json:"accountSummaries"`
 	Totals           struct {
@@ -117,7 +120,7 @@ type ProjectionResult struct {
 		FinalNetWorth   float64 `json:"finalNetWorth"`
 	} `json:"summary"`
 	Evaluations       EvaluationResultTables `json:"evaluations"`
-	TransactionEvents []TransactionEvent     `json:"transactionEvents,omitempty"`
+	TransactionEvents []TransactionEventWire `json:"transactionEvents,omitempty"`
 }
 
 // ProjectionPath is the evaluator-facing immutable timeline.

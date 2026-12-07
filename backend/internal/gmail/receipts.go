@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
@@ -231,7 +232,13 @@ func parseMoney(text string) (int64, string, bool) {
 	if err != nil || math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 || amount > 1e10 {
 		return 0, "", false
 	}
-	return int64(math.Round(amount * 100)), currency, true
+	// The bounds above keep the amount inside money.Cents' domain; an
+	// ok=false rejects the candidate rather than zeroing it.
+	cents, ok := money.Cents(amount)
+	if !ok {
+		return 0, "", false
+	}
+	return cents, currency, true
 }
 
 // extractAmounts finds candidate money values, preferring amounts near

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -33,12 +34,12 @@ func (pat *classifiedPayment) findings() []types.AnalysisDetection {
 	if pat.isMain {
 		code = pat.classification.ID + ".main-inflow:annualized"
 	}
-	reason := fmt.Sprintf("%d payments from %q occur approximately %s (median interval %d days, typical source amount %.2f %s, %s to %s, annualized estimate %.2f %s).", len(pat.occurrences), pat.merchant, pat.cadence, int64(math.Round(pat.medianGap)), pat.typical, pat.currency, first, last, pat.annualized, pat.currency)
+	reason := fmt.Sprintf("%d payments from %q occur approximately %s (median interval %d days, typical source amount %.2f %s, %s to %s, annualized estimate %.2f %s).", len(pat.occurrences), pat.merchant, pat.cadence, int64(math.Round(pat.medianGap)), money.Round(pat.typical), pat.currency, first, last, money.Round(pat.annualized), pat.currency)
 	annualized := ""
 	if pat.cadence != "" {
-		annualized = strconv.FormatFloat(pat.annualized, 'f', 2, 64)
+		annualized = strconv.FormatFloat(money.Round(pat.annualized), 'f', 2, 64)
 	} else {
-		reason = fmt.Sprintf("%d recorded payments from %q (%s to %s, typical source amount %.2f %s). Repetition and an annual estimate are not established.", len(pat.occurrences), pat.merchant, first, last, pat.typical, pat.currency)
+		reason = fmt.Sprintf("%d recorded payments from %q (%s to %s, typical source amount %.2f %s). Repetition and an annual estimate are not established.", len(pat.occurrences), pat.merchant, first, last, money.Round(pat.typical), pat.currency)
 	}
 	if pat.isMain {
 		reason += " This is the main consistent inflow."
@@ -60,7 +61,7 @@ func (pat *classifiedPayment) findings() []types.AnalysisDetection {
 			Evidence:      []types.AnalysisEvidence{{Code: code, Reason: reason, TransactionIDs: ids}},
 			JudgmentInput: request, Judgment: pat.judgment,
 			Pattern: &types.AnalysisPaymentPattern{PatternID: pat.patternID, Currency: pat.currency,
-				TypicalAmount: strconv.FormatFloat(pat.typical, 'f', 2, 64), AnnualizedEstimate: annualized},
+				TypicalAmount: strconv.FormatFloat(money.Round(pat.typical), 'f', 2, 64), AnnualizedEstimate: annualized},
 		})
 	}
 	return findings

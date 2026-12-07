@@ -4,6 +4,7 @@ import (
 	"math"
 	"reflect"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -24,6 +25,11 @@ func EvaluateTransactionFulfillmentTimeline(timeline *types.EvaluationTimeline, 
 	evaluatedEvents := evaluateTransactionEventsTimeline(timeline)
 	result := &TransactionFulfillmentPathResult{}
 	var requestedAmount, realizedAmount, destinationLimitedAmount, unfulfilledAmount float64
+	// Wire amounts accumulate in integer cents from per-event rounded parts,
+	// so Requested = Realized + Unfulfilled + DestinationLimited holds to
+	// the cent on the wire. Exact sums still drive the completion rate.
+	var requestedCents, realizedCents, destinationLimitedCents, unfulfilledCents int64
+	centsOK := true
 	var firstUnderfulfilledDate *IsoDate
 
 	for _, evaluated := range evaluatedEvents {
@@ -35,20 +41,50 @@ func EvaluateTransactionFulfillmentTimeline(timeline *types.EvaluationTimeline, 
 		realizedAmount += event.RealizedAmount
 		destinationLimitedAmount += evaluated.destinationLimited
 		unfulfilledAmount += evaluated.unfulfilled
+		eventRequestedCents, requestedEventOK := money.Cents(event.RequestedAmount)
+		eventRealizedCents, realizedEventOK := money.Cents(event.RealizedAmount)
+		if !requestedEventOK || !realizedEventOK {
+			centsOK = false
+		} else {
+			requestedCents += eventRequestedCents
+			realizedCents += eventRealizedCents
+			eventUnfulfilledCents := eventRequestedCents - eventRealizedCents
+			if eventUnfulfilledCents < 0 {
+				eventUnfulfilledCents = 0
+			}
+			if evaluated.unfulfilled > 0 {
+				unfulfilledCents += eventUnfulfilledCents
+			}
+			if evaluated.destinationLimited > 0 {
+				destinationLimitedCents += eventUnfulfilledCents
+			}
+		}
 		if firstUnderfulfilledDate == nil && evaluated.unfulfilled > 0 {
 			date := event.Date
 			firstUnderfulfilledDate = &date
 		}
 	}
 
+	// The completion rate derives from the same rounded parts as the
+	// displayed amounts when cents are available, so the rate always
+	// matches the served requested/unfulfilled pair.
 	completionRate := 1.0
-	if requestedAmount > 0 {
+	if centsOK && requestedCents > 0 {
+		completionRate = math.Max(0, 1-float64(unfulfilledCents)/float64(requestedCents))
+	} else if requestedAmount > 0 {
 		completionRate = math.Max(0, 1-unfulfilledAmount/requestedAmount)
 	}
-	result.RequestedAmount = roundCurrency(requestedAmount)
-	result.RealizedAmount = roundCurrency(realizedAmount)
-	result.DestinationLimitedAmount = roundCurrency(destinationLimitedAmount)
-	result.UnfulfilledAmount = roundCurrency(unfulfilledAmount)
+	if centsOK {
+		result.RequestedAmount = MoneyFromCents(requestedCents)
+		result.RealizedAmount = MoneyFromCents(realizedCents)
+		result.DestinationLimitedAmount = MoneyFromCents(destinationLimitedCents)
+		result.UnfulfilledAmount = MoneyFromCents(unfulfilledCents)
+	} else {
+		result.RequestedAmount = roundCurrency(requestedAmount)
+		result.RealizedAmount = roundCurrency(realizedAmount)
+		result.DestinationLimitedAmount = roundCurrency(destinationLimitedAmount)
+		result.UnfulfilledAmount = roundCurrency(unfulfilledAmount)
+	}
 	result.CompletionRate = completionRate
 	result.FirstUnderfulfilledDate = firstUnderfulfilledDate
 	return result

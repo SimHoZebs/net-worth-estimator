@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -52,7 +53,7 @@ func (Recurring) Analyze(ctx context.Context, input types.AnalysisSnapshot) ([]t
 		sort.Strings(ids)
 		first := time.Unix(pat.occurrences[0].day*86400, 0).UTC().Format("2006-01-02")
 		last := time.Unix(pat.occurrences[len(pat.occurrences)-1].day*86400, 0).UTC().Format("2006-01-02")
-		reason := fmt.Sprintf("%d transactions from %q occur approximately %s (median interval %d days, typical source amount %s %s, %s to %s). This pattern suggests recurrence but does not establish a forecast rule.", len(pat.occurrences), pat.merchant, pat.cadence, int64(math.Round(pat.medianGap)), strconv.FormatFloat(pat.typical, 'f', 2, 64), pat.currency, first, last)
+		reason := fmt.Sprintf("%d transactions from %q occur approximately %s (median interval %d days, typical source amount %s %s, %s to %s). This pattern suggests recurrence but does not establish a forecast rule.", len(pat.occurrences), pat.merchant, pat.cadence, int64(math.Round(pat.medianGap)), strconv.FormatFloat(money.Round(pat.typical), 'f', 2, 64), pat.currency, first, last)
 		for _, item := range pat.occurrences {
 			findings = append(findings, types.AnalysisDetection{StreamID: pat.streamID, TransactionID: item.transaction.TransactionID, Kind: "recurring", Provider: pat.merchant, Product: pat.cadence, Role: pat.direction, Strength: "moderate", Evidence: []types.AnalysisEvidence{{Code: "recurring.cadence", Reason: reason, TransactionIDs: ids}}})
 		}

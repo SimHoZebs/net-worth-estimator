@@ -17,7 +17,7 @@ import (
 // authoritative write invalidates the whole window; the next canonical request
 // recomputes it and publishes the assembled result atomically.
 
-const unifiedEngineVersion = "v2"
+const unifiedEngineVersion = "v3"
 
 // canonicalEvalJSON serializes evaluation tables in EvaluationTypeOrder
 // via the tables codec.
@@ -389,9 +389,9 @@ func (s *handler) readDeterministic(model *types.FinancialModel, settings *types
 	rows := make([]types.ProjectionRow, 0, len(history)+len(projectedRows))
 	rows = append(rows, history...)
 	rows = append(rows, projectedRows...)
-	events := make([]types.TransactionEvent, 0, len(storedEvents))
+	events := make([]types.TransactionEventWire, 0, len(storedEvents))
 	for _, stored := range storedEvents {
-		var event types.TransactionEvent
+		var event types.TransactionEventWire
 		if err := json.Unmarshal([]byte(stored.EventJSON), &event); err != nil {
 			return nil, false, err
 		}

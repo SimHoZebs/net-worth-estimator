@@ -322,10 +322,13 @@ func applyPurchases(st *cutState, statements []statementSlice, base cashFlow, ho
 }
 
 func applyDraw(s *types.SafeSpendingSummary, drawsByPaycheck map[string][]types.PlannedPurchaseDraw, d purchaseDraw) {
-	drawsByPaycheck[d.paycheckDate] = append(drawsByPaycheck[d.paycheckDate], types.PlannedPurchaseDraw{PurchaseID: d.purchaseID, Amount: d.amount, Kind: d.kind})
+	// Draw amounts are served cent-rounded; purchasesTotal sums the rounded
+	// draws so the displayed identity holds.
+	amount := *money(d.amount)
+	drawsByPaycheck[d.paycheckDate] = append(drawsByPaycheck[d.paycheckDate], types.PlannedPurchaseDraw{PurchaseID: d.purchaseID, Amount: amount, Kind: d.kind})
 	for i := range s.Paychecks {
 		if s.Paychecks[i].Date == d.paycheckDate {
-			s.Paychecks[i].Purchases = append(s.Paychecks[i].Purchases, types.PlannedPurchaseDraw{PurchaseID: d.purchaseID, Amount: d.amount, Kind: d.kind})
+			s.Paychecks[i].Purchases = append(s.Paychecks[i].Purchases, types.PlannedPurchaseDraw{PurchaseID: d.purchaseID, Amount: amount, Kind: d.kind})
 		}
 	}
 }

@@ -1,14 +1,17 @@
 package domain
 
 import (
-	"math"
-
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 // Path adaptation. Go is the owner.
 
-func roundCurrency(value float64) float64 { return math.Round(value) }
+// roundCurrency rounds one money amount to cents, half away from zero over
+// its shortest decimal representation (see internal/money). It is the single
+// rounding rule at every response boundary; internal rows and events stay
+// exact.
+func roundCurrency(value float64) float64 { return money.Round(value) }
 
 func createRow(date string, isHistorical bool, balances map[string]float64, accounts []types.Account, externalInflowAmount, externalOutflowAmount, internalTransferAmount float64) types.ProjectionRow {
 	accountSnapshots := make([]types.AccountSnapshot, 0, len(accounts))
@@ -29,47 +32,125 @@ func createRow(date string, isHistorical bool, balances map[string]float64, acco
 	}
 }
 
-func roundRow(row types.ProjectionRow) types.ProjectionRow {
-	row.NetWorth = roundCurrency(row.NetWorth)
-	row.ExternalInflowAmount = roundCurrency(row.ExternalInflowAmount)
-	row.ExternalOutflowAmount = roundCurrency(row.ExternalOutflowAmount)
-	row.InternalTransferAmount = roundCurrency(row.InternalTransferAmount)
-	for index := range row.AccountSnapshots {
-		row.AccountSnapshots[index].Balance = roundCurrency(row.AccountSnapshots[index].Balance)
-	}
-	return row
-}
-
-type transactionAccountDelta = struct {
-	AccountID string  `json:"accountId"`
-	Delta     float64 `json:"delta"`
-}
-
-func cloneTransactionEvent(event types.TransactionEvent) types.TransactionEvent {
-	cloned := event
-	cloned.RequestedAmount = roundCurrency(event.RequestedAmount)
-	cloned.RealizedAmount = roundCurrency(event.RealizedAmount)
-	cloned.BalancesBefore = nil
-	cloned.AnnualCapRemaining = nil
-	if event.AccountDeltas != nil {
-		cloned.AccountDeltas = make([]transactionAccountDelta, len(event.AccountDeltas))
-		for index, delta := range event.AccountDeltas {
-			cloned.AccountDeltas[index] = delta
-			cloned.AccountDeltas[index].Delta = roundCurrency(delta.Delta)
+// wireRow builds the public row for one exact internal row. The result
+// shares no slices with the internal row, so internal rows are never mutated
+// by rendering and evaluations keep reading exact balances.
+func wireRow(row types.ProjectionRow) types.ProjectionRowWire {
+	snapshots := make([]types.AccountSnapshotWire, len(row.AccountSnapshots))
+	for index, snapshot := range row.AccountSnapshots {
+		snapshots[index] = types.AccountSnapshotWire{
+			AccountID: snapshot.AccountID,
+			Balance:   roundCurrency(snapshot.Balance),
 		}
 	}
-	if event.BindingConstraints != nil {
-		cloned.BindingConstraints = make([]types.JsonValue, len(event.BindingConstraints))
-		copy(cloned.BindingConstraints, event.BindingConstraints)
+	return types.ProjectionRowWire{
+		Date:                   row.Date,
+		IsHistorical:           row.IsHistorical,
+		NetWorth:               roundCurrency(row.NetWorth),
+		AccountSnapshots:       snapshots,
+		ExternalInflowAmount:   roundCurrency(row.ExternalInflowAmount),
+		ExternalOutflowAmount:  roundCurrency(row.ExternalOutflowAmount),
+		InternalTransferAmount: roundCurrency(row.InternalTransferAmount),
+	}
+}
+
+// InternalProjectionRows converts wire rows back to internal rows for
+// consumers that aggregate over exact-shaped events (the flow graph). Wire
+// values are already cent-rounded; passing them through the flow builder's
+// own cent rounding is idempotent.
+func InternalProjectionRows(rows []types.ProjectionRowWire) []types.ProjectionRow {
+	out := make([]types.ProjectionRow, len(rows))
+	for index, row := range rows {
+		snapshots := make([]types.AccountSnapshot, len(row.AccountSnapshots))
+		for snapshotIndex, snapshot := range row.AccountSnapshots {
+			snapshots[snapshotIndex] = types.AccountSnapshot{AccountID: snapshot.AccountID, Balance: snapshot.Balance}
+		}
+		out[index] = types.ProjectionRow{
+			Date:                   row.Date,
+			IsHistorical:           row.IsHistorical,
+			NetWorth:               row.NetWorth,
+			AccountSnapshots:       snapshots,
+			ExternalInflowAmount:   row.ExternalInflowAmount,
+			ExternalOutflowAmount:  row.ExternalOutflowAmount,
+			InternalTransferAmount: row.InternalTransferAmount,
+		}
+	}
+	return out
+}
+
+// InternalTransactionEvents converts wire events back to internal events for
+// consumers that aggregate over events (the flow graph). Execution-only
+// fields (pre-event balances, remaining cap) are absent on the wire and stay
+// nil here; those consumers do not read them.
+func InternalTransactionEvents(events []types.TransactionEventWire) []types.TransactionEvent {
+	if events == nil {
+		return nil
+	}
+	out := make([]types.TransactionEvent, len(events))
+	for index, event := range events {
+		var deltas []types.TransactionAccountDelta
+		if event.AccountDeltas != nil {
+			deltas = make([]types.TransactionAccountDelta, len(event.AccountDeltas))
+			for deltaIndex, delta := range event.AccountDeltas {
+				deltas[deltaIndex] = types.TransactionAccountDelta{AccountID: delta.AccountID, Delta: delta.Delta}
+			}
+		}
+		out[index] = types.TransactionEvent{
+			Date:            event.Date,
+			Sequence:        event.Sequence,
+			Origin:          event.Origin,
+			RequestedAmount: event.RequestedAmount,
+			RealizedAmount:  event.RealizedAmount,
+			AccountDeltas:   deltas,
+		}
+	}
+	return out
+}
+
+// roundWireEvent deep-copies one wire event with every money field rounded
+// to cents. Render applies it at the boundary so stored and freshly built
+// wire events can never carry sub-cent values.
+func roundWireEvent(event types.TransactionEventWire) types.TransactionEventWire {
+	event.RequestedAmount = roundCurrency(event.RequestedAmount)
+	event.RealizedAmount = roundCurrency(event.RealizedAmount)
+	if event.AccountDeltas != nil {
+		deltas := make([]types.TransactionAccountDeltaWire, len(event.AccountDeltas))
+		for index, delta := range event.AccountDeltas {
+			deltas[index] = types.TransactionAccountDeltaWire{AccountID: delta.AccountID, Delta: roundCurrency(delta.Delta)}
+		}
+		event.AccountDeltas = deltas
 	}
 	if event.AvailableAmount != nil {
 		available := roundCurrency(*event.AvailableAmount)
-		cloned.AvailableAmount = &available
+		event.AvailableAmount = &available
 	}
-	return cloned
+	if event.Fulfillment != nil {
+		fulfillment := *event.Fulfillment
+		fulfillment.UnfulfilledAmount = roundCurrency(fulfillment.UnfulfilledAmount)
+		event.Fulfillment = &fulfillment
+	}
+	if event.FundingGap != nil {
+		gap := *event.FundingGap
+		gap.OpeningBalance = roundCurrency(gap.OpeningBalance)
+		gap.RequiredAmount = roundCurrency(gap.RequiredAmount)
+		gap.AvailableAmount = roundCurrency(gap.AvailableAmount)
+		gap.UnfulfilledAmount = roundCurrency(gap.UnfulfilledAmount)
+		if gap.Entries != nil {
+			entries := make([]types.FundingGapLedgerEntry, len(gap.Entries))
+			for index, entry := range gap.Entries {
+				entries[index] = entry
+				entries[index].Amount = roundCurrency(entry.Amount)
+			}
+			gap.Entries = entries
+		}
+		event.FundingGap = &gap
+	}
+	return event
 }
 
-func publicTransactionEvents(path *types.ProjectionPath) []types.TransactionEvent {
+// publicTransactionEvents builds fresh wire events from the exact internal
+// events. Internal events are never mutated.
+func publicTransactionEvents(path *types.ProjectionPath) []types.TransactionEventWire {
 	if path.TransactionEvents == nil {
 		return nil
 	}
@@ -81,11 +162,22 @@ func publicTransactionEvents(path *types.ProjectionPath) []types.TransactionEven
 	for _, evaluated := range evaluateTransactionEvents(path) {
 		evaluatedBySequence[evaluated.event.Sequence] = evaluated
 	}
-	events := make([]types.TransactionEvent, len(path.TransactionEvents))
+	events := make([]types.TransactionEventWire, len(path.TransactionEvents))
 	for index, source := range path.TransactionEvents {
-		event := cloneTransactionEvent(source)
-		event.BindingConstraints = nil
-		event.AvailableAmount = nil
+		event := types.TransactionEventWire{
+			Date:            source.Date,
+			Sequence:        source.Sequence,
+			Origin:          source.Origin,
+			RequestedAmount: roundCurrency(source.RequestedAmount),
+			RealizedAmount:  roundCurrency(source.RealizedAmount),
+		}
+		if source.AccountDeltas != nil {
+			deltas := make([]types.TransactionAccountDeltaWire, len(source.AccountDeltas))
+			for deltaIndex, delta := range source.AccountDeltas {
+				deltas[deltaIndex] = types.TransactionAccountDeltaWire{AccountID: delta.AccountID, Delta: roundCurrency(delta.Delta)}
+			}
+			event.AccountDeltas = deltas
+		}
 		evaluated := evaluatedBySequence[source.Sequence]
 		fulfillment := evaluated.fulfillment()
 		event.Fulfillment = &fulfillment
@@ -96,7 +188,7 @@ func publicTransactionEvents(path *types.ProjectionPath) []types.TransactionEven
 				event.BindingConstraints[constraintIndex] = constraint.toTypes()
 			}
 			if evaluated.availableAmount != nil {
-				available := *evaluated.availableAmount
+				available := roundCurrency(*evaluated.availableAmount)
 				event.AvailableAmount = &available
 			}
 		}
@@ -302,7 +394,7 @@ func HistoricalProjectionRows(model *types.FinancialModel, settings *types.Proje
 // RenderProjectionResult assembles the public result from unrounded rows and
 // final-form events. AdaptSimulationRun and the unified reader share it so
 // stored and computed responses agree bit-for-bit.
-func RenderProjectionResult(rows []types.ProjectionRow, events []types.TransactionEvent, model types.FinancialModel, initialBalances map[string]float64, startDate types.IsoDate) *types.ProjectionResult {
+func RenderProjectionResult(rows []types.ProjectionRow, events []types.TransactionEventWire, model types.FinancialModel, initialBalances map[string]float64, startDate types.IsoDate) *types.ProjectionResult {
 	accounts := model.Accounts
 	var latestHistoricalRow *types.ProjectionRow
 	var latestProjectedRow *types.ProjectionRow
@@ -336,22 +428,24 @@ func RenderProjectionResult(rows []types.ProjectionRow, events []types.Transacti
 			EndingBalance:   roundCurrency(endingBalances[account.ID]),
 		})
 	}
+	result := &types.ProjectionResult{}
+	result.Timeline.Rows = make([]types.ProjectionRowWire, len(rows))
+	for index, row := range rows {
+		result.Timeline.Rows[index] = wireRow(row)
+	}
+	// Totals are the sum of the rounded wire row values they summarize, so
+	// displayed identities hold to the cent.
 	totals := struct {
 		inflow   float64
 		outflow  float64
 		transfer float64
 	}{}
-	for _, row := range rows {
+	for _, row := range result.Timeline.Rows {
 		totals.inflow += row.ExternalInflowAmount
 		totals.outflow += row.ExternalOutflowAmount
 		totals.transfer += row.InternalTransferAmount
 	}
 
-	result := &types.ProjectionResult{}
-	result.Timeline.Rows = make([]types.ProjectionRow, len(rows))
-	for index, row := range rows {
-		result.Timeline.Rows[index] = roundRow(row)
-	}
 	result.AccountSummaries = accountSummaries
 	result.Totals.ExternalInflowAmount = roundCurrency(totals.inflow)
 	result.Totals.ExternalOutflowAmount = roundCurrency(totals.outflow)
@@ -367,6 +461,11 @@ func RenderProjectionResult(rows []types.ProjectionRow, events []types.Transacti
 		finalNetWorth = latestProjectedRow.NetWorth
 	}
 	result.Summary.FinalNetWorth = roundCurrency(finalNetWorth)
-	result.TransactionEvents = events
+	if events != nil {
+		result.TransactionEvents = make([]types.TransactionEventWire, len(events))
+		for index, event := range events {
+			result.TransactionEvents[index] = roundWireEvent(event)
+		}
+	}
 	return result
 }

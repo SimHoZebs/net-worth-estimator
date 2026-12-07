@@ -1,9 +1,8 @@
 package simplefin
 
 import (
-	"math"
-
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -40,7 +39,9 @@ func transactionAmountCents(transaction types.Transaction) (int64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	return int64(math.Round(amount.Value * 100)), true
+	// Skip (false) when the literal is outside money.Cents' domain; the
+	// caller treats the row as unpriced, never as zero.
+	return money.Cents(amount.Value)
 }
 
 // Bank rows never carry both sides; the source leg alone marks an outflow.

@@ -117,7 +117,7 @@ export function BalancePathChart({ gap }: { gap: FundingGap }) {
 						dy: -30,
 					},
 				),
-				text([{ index: count, balance: 0, label: "$0 threshold" }], {
+				text([{ index: count, balance: 0, label: `${money(0)} threshold` }], {
 					x: "index",
 					y: "balance",
 					text: "label",

@@ -8,19 +8,25 @@ import (
 )
 
 // TestRoundSampleValueRoundingContract pins the rounding contract callers
-// observe on reported net-worth samples: halves round toward +Infinity.
+// observe on reported net-worth samples: cents, half away from zero over the
+// shortest decimal representation (the shared money rule).
 func TestRoundSampleValueRoundingContract(t *testing.T) {
 	cases := []struct {
 		input    float64
 		expected float64
 	}{
-		{2.5, 3},
-		{-2.5, -2},
-		{-0.5, 0},
-		{0.5, 1},
-		{2.4, 2},
-		{-2.6, -3},
+		{2.5, 2.5},
+		{-2.5, -2.5},
+		{-0.5, -0.5},
+		{0.5, 0.5},
+		{2.4, 2.4},
+		{-2.6, -2.6},
 		{0, 0},
+		{1.005, 1.01},
+		{-1.005, -1.01},
+		{2.675, 2.68},
+		{0.1 + 0.2, 0.3},
+		{-0.004, 0},
 	}
 	for _, c := range cases {
 		if got := RoundSampleValue(c.input); got != c.expected {

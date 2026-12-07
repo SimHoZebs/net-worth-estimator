@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -111,7 +112,7 @@ func CategoryJudgmentRequests(input Input) []types.AnalysisJudgmentInput {
 		// Bank amounts are signed; the learner evidence layer requires a
 		// non-negative magnitude, so normalize exactly like the eval path.
 		if value, err := strconv.ParseFloat(trimmed, 64); err == nil && !math.IsNaN(value) && !math.IsInf(value, 0) {
-			typical = strconv.FormatFloat(math.Abs(value), 'f', 2, 64)
+			typical = strconv.FormatFloat(money.Round(math.Abs(value)), 'f', 2, 64)
 		}
 	}
 	patternID := sha256.Sum256([]byte("category\x00" + input.TransactionID))
