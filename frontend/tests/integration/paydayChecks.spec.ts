@@ -173,43 +173,28 @@ test("safe spending separates spare cash and paycheck left", async ({
 	await expect(
 		card.getByText("Due before the Nov 30 paycheck · $91.08"),
 	).toBeVisible();
+	// Every shown paycheck lists open card cycles + bills at once; no
+	// Previous/Next stepping.
 	await expect(
 		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
 	).toBeVisible();
-	await expect(card.getByTestId("paycheck-amount-2026-11-30")).toHaveText(
-		"$7,449.65",
-	);
-	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
-		"$95.52",
-	);
-	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toBeVisible();
-	await card.getByRole("button", { name: "Next paycheck" }).click();
 	await expect(
 		card.getByRole("heading", { name: "Dec 30 paycheck", exact: true }),
 	).toBeVisible();
-	await expect(card.getByTestId("paycheck-graph-2026-12-30")).toBeVisible();
-	await card.getByRole("button", { name: "Previous paycheck" }).click();
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+		"$95.52",
+	);
+	await expect(card.getByTestId("paycheck-left-2026-12-30")).toHaveText(
+		"$6,949.65",
+	);
+	await expect(card.getByTestId("card-cycle-card-b-2026-11-19")).toBeVisible();
+	await expect(card.getByTestId("card-cycle-card-a-2026-12-17")).toBeVisible();
+	await expect(card.getByRole("button", { name: "Next paycheck" })).toHaveCount(
+		0,
+	);
 	await expect(
-		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
-	).toBeVisible();
-	await expect(
-		card.getByRole("img", {
-			name: /Nov 30 paycheck \$7,449\.65.*Left \$95\.52\./,
-		}),
-	).toBeVisible();
-	const bar = card.getByTestId("paycheck-graph-2026-11-30").getByRole("img");
-	const widths = await bar
-		.locator("[data-tone]")
-		.evaluateAll((nodes) =>
-			nodes.map((node) =>
-				Number.parseFloat(
-					(node as HTMLElement).style.getPropertyValue("--segment-width"),
-				),
-			),
-		);
-	expect(widths).toHaveLength(5);
-	expect(widths[0]).toBeCloseTo((275.55 / 7449.65) * 100, 6);
-	expect(widths[4]).toBeCloseTo((95.52 / 7449.65) * 100, 6);
+		card.getByRole("button", { name: "Previous paycheck" }),
+	).toHaveCount(0);
 	expect(await card.getByText("Cycle budget").count()).toBe(0);
 	expect(await card.getByText("Next cycle spending").count()).toBe(0);
 	await expect(
@@ -246,7 +231,7 @@ test("safe spending separates spare cash and paycheck left", async ({
 	);
 });
 
-test("an unknown paycheck amount stays unknown without hiding payment details", async ({
+test("an unknown paycheck leaves left for card spending unknown without hiding payment details", async ({
 	page,
 }) => {
 	await overrideSummary(page, {
@@ -270,13 +255,9 @@ test("an unknown paycheck amount stays unknown without hiding payment details", 
 	await expect(
 		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
 	).toBeVisible();
-	await expect(card.getByTestId("paycheck-amount-2026-11-30")).toHaveText(
-		"Unavailable",
-	);
 	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
 		"Unavailable",
 	);
-	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toHaveCount(0);
 	await expect(card.getByTestId("spare-cash")).toHaveText("$300.92");
 	await card
 		.getByRole("button", { name: "0 transactions this period" })
@@ -317,24 +298,15 @@ test("missing and negative amounts leave independently known evidence visible", 
 	await expect(card.getByTestId("spare-cash")).toHaveText(
 		"Cash balance missing",
 	);
-	await expect(card.getByTestId("paycheck-from-income-2026-11-30")).toHaveText(
-		"$390.00",
-	);
+	// independently known evidence stays visible; an overdrawn paycheck
+	// keeps its signed left with the danger tone
 	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
 		"−$110.00",
 	);
-	await expect(card.getByTestId("paycheck-cash-low-2026-11-30")).toHaveText(
-		"Unavailable",
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveClass(
+		/text-danger-text/,
 	);
-	// an overdrawn paycheck still draws its obligations with the paycheck
-	// amount as a boundary marker
-	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toBeVisible();
-	await expect(card.getByText("Paycheck · $7,244.13")).toBeVisible();
-	await expect(
-		card.getByRole("img", {
-			name: /Nov 30 paycheck \$7,354\.13.*Paycheck \$7,244\.13\./,
-		}),
-	).toBeVisible();
+	await expect(card.getByTestId("card-cycle-card-b-2026-11-19")).toBeVisible();
 	await expect(
 		card.getByText("Short by $80.00 before a scheduled payment"),
 	).toBeVisible();
@@ -397,7 +369,9 @@ test("paycheck budget uses header Save, native validation, and one complete requ
 	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(0);
 	await expect(save).toBeDisabled();
 	await page.keyboard.press("Escape");
-	await expect(card.getByTestId("paycheck-graph-2026-11-30")).toBeVisible();
+	await expect(
+		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
+	).toBeVisible();
 	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
 		"$95.52",
 	);

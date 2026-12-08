@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { SafeSpendingCash } from "@/api/generated/model/safeSpendingCash.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { SegmentedBar, type BarSegment } from "@/components/SegmentedBar.tsx";
@@ -10,8 +10,8 @@ import type { Account } from "@/domain/model.ts";
 import { exactMoney, isIsoDate } from "@/domain/format.ts";
 import { amountText } from "./amountText.ts";
 import { budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
-import { PaycheckBills } from "./PaycheckBills.tsx";
-import { PaycheckSection } from "./PaycheckSection.tsx";
+import { buildCardCyclePaychecks } from "./cardCycles.ts";
+import { CardCycles } from "./CardCycles.tsx";
 import {
 	dueBeforePaycheckLabel,
 	SAFE_SPENDING_LABELS as labels,
@@ -21,7 +21,7 @@ import {
  * First day of the month after `cashAsOf` (UTC YYYY-MM-DD): itemized bill
  * rows dated on or after it are hidden. Undefined when `cashAsOf` is
  * missing or unparseable, disabling the cutoff. Pure calendar arithmetic;
- * hidden rows stay counted in Bills paid / Bills scheduled totals.
+ * hidden rows stay counted in that paycheck's Left for card spending.
  */
 function firstOfNextMonth(
 	cashAsOf: string | null | undefined,
@@ -57,12 +57,11 @@ export function SafeSpendingBudget({
 	const { cash, forecastCashRoom } = summary;
 	const nextPaycheckLabel = budgetDate(cash.nextPaycheck);
 	const paychecks = summary.paychecks ?? [];
-	const cardOrder = summary.effectiveCardAccountIds ?? [];
 	// The reserve block names the latest received paycheck. The bar splits
 	// cash now into the served amount due before the next paycheck (unpaid
 	// bills, card payoffs and placed purchases) and spare cash. Card
-	// statements stay out of this block; card spending lives in the paycheck
-	// section below. Spare cash is never added to left for card spending.
+	// statements stay out of this block; card spending lives in Card cycles
+	// now below. Spare cash is never added to left for card spending.
 	const receivedPaycheck =
 		paychecks.filter((paycheck) => paycheck.received).at(-1) ?? null;
 	// Itemized bill rows show only for bills dated before the first day of
@@ -111,27 +110,18 @@ export function SafeSpendingBudget({
 			</div>
 		);
 	}
-	// The card shows one paycheck at a time: the first not yet received, or
-	// the last published one when all are received. The selection tracks the
-	// paycheck date, so a refetch keeps the same paycheck when it still
-	// exists and otherwise falls back to the default.
-	const defaultDate =
-		paychecks.find((paycheck) => !paycheck.received)?.date ??
-		paychecks.at(-1)?.date ??
-		null;
-	const [selectedDate, setSelectedDate] = useState<string | null>(null);
-	const activeDate =
-		selectedDate != null &&
-		paychecks.some((paycheck) => paycheck.date === selectedDate)
-			? selectedDate
-			: defaultDate;
-	const activeIndex = paychecks.findIndex(
-		(paycheck) => paycheck.date === activeDate,
+	// Every shown paycheck lists its card cycles and in-period bills;
+	// no paycheck stepping.
+	const cyclePaychecks = buildCardCyclePaychecks(
+		summary,
+		accounts,
+		billsVisibleBefore,
 	);
-	const selected = activeIndex >= 0 ? paychecks[activeIndex]! : null;
-	// A small link to the Planned purchases page when the shown paycheck
+	// A small link to the Planned purchases page when any shown paycheck
 	// carries purchase draws.
-	const hasPurchaseDraws = (selected?.purchases?.length ?? 0) > 0;
+	const hasPurchaseDraws = cyclePaychecks.some(
+		(group) => (group.paycheck.purchases?.length ?? 0) > 0,
+	);
 	return (
 		<div className="grid min-w-0 gap-4">
 			<section aria-label={labels.spareCash} className="grid gap-2">
@@ -196,29 +186,11 @@ export function SafeSpendingBudget({
 						</p>
 					)}
 			</section>
-			{selected != null && (
-				<PaycheckSection
-					paycheck={selected}
-					accounts={accounts}
-					cardOrder={cardOrder}
-					purchaseMode="aggregate"
-					billsVisibleBefore={billsVisibleBefore}
-					navigation={{
-						onPrevious: () => setSelectedDate(paychecks[activeIndex - 1]!.date),
-						onNext: () => setSelectedDate(paychecks[activeIndex + 1]!.date),
-						previousDisabled: activeIndex <= 0,
-						nextDisabled:
-							activeIndex < 0 || activeIndex >= paychecks.length - 1,
-					}}
-				/>
-			)}
-			{/* The paycheck section already lists these bills when it shows the same paycheck. */}
-			{receivedPaycheck != null && receivedPaycheck.date !== selected?.date && (
-				<PaycheckBills
-					bills={receivedPaycheck.bills ?? []}
-					visibleBefore={billsVisibleBefore}
-				/>
-			)}
+			<CardCycles
+				paychecks={cyclePaychecks}
+				accounts={accounts}
+				visibleBefore={billsVisibleBefore}
+			/>
 			{hasPurchaseDraws && (
 				<Link
 					to="/purchases"

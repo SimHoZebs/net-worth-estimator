@@ -152,15 +152,36 @@ calculation authority; the quoted labels are the exact interface strings.
 - A **paycheck ledger** is the ordered list of paycheck periods from the
   latest received paycheck through the income horizon (`paychecks`).
   A received paycheck is one dated on or before the cash cut.
-- **Left for card spending** is the paycheck minus the card statements it
-  pays (each statement's billed amount at close, or charges so far plus
-  scheduled charges; payments never reduce it), the direct bills in its
-  period and the savings goal, minus `purchasesTotal`, in cents (`left`,
-  `statements[].amount`, `statements[].outstanding` for the remainder still
-  owed used by the cash check and timeline). It is signed and null when any
-  input is unknown. Only paychecks with a live
-  statement feeding them are published; a received paycheck that no live
-  statement feeds is omitted. Displayed as "Left for card spending".
+- **Left for card spending** = `paycheck amount − card statements it pays −
+  in-period direct bills − savings goal − planned purchases`, in cents
+  (`left`, `purchasesTotal`; each statement's billed amount at close, or
+  charges so far plus scheduled charges; payments never reduce it;
+  `statements[].amount`, `statements[].outstanding` for the remainder
+  still owed used by the cash check and timeline). It is signed and null
+  when any input is unknown. Only paychecks with a live statement feeding
+  them are published; a received paycheck that no live statement feeds is
+  omitted. Displayed as "Left for card spending".
+- **Open card cycles** are currently accumulating card statements. On the
+  Safe Spending card, every shown paycheck is a section whose heading is
+  "<Mon D> paycheck", followed by **Left for card spending**, open card
+  cycles, and bills. Closed and scheduled cycles are not rendered. Each
+  open-cycle row shows the card's account icon and name, captioned with
+  its cycle dates (`<start> – <close>`). Rows sort by `close` ascending,
+  tie-broken by effective card order; no per-cycle amount, paycheck name,
+  status marker, or indentation is added. Shown paychecks are a contiguous
+  range of `paychecks`. Let
+  **Default** be the first paycheck not yet received, or the last
+  published paycheck when all are received. Let **ReceivedWithBills** be
+  the latest received paycheck when any bill row on it is shown under the
+  itemized-row cutoff. The range starts at the earliest of the first
+  paycheck paying an open statement, **Default**, and **ReceivedWithBills**;
+  it ends at the later of the last paycheck paying an open statement,
+  **Default**, and **ReceivedWithBills**; later paychecks are omitted.
+  A shown paycheck without an open cycle still shows its header, **Left
+  for card spending**, and bills. The only per-paycheck amount shown on
+  this card is **Left for card spending**; **From income**, **After
+  savings goal** and **With cash** show on Planned purchases paycheck
+  sections.
 - **From income** is the paycheck minus the card statements it pays, the
   direct bills in its period and the planned purchases, which is left plus
   the savings goal back. It shows whether the paycheck alone covered its
@@ -195,8 +216,8 @@ calculation authority; the quoted labels are the exact interface strings.
   the last such entry in `paychecks`). Displayed as "From the <date>
   paycheck" with the paycheck date in `<time>`. Omitted when no paycheck
   has been received; the paycheck's own bills are listed under **Bills
-  paid** and **Bills scheduled** unless the paycheck section shows that
-  same paycheck, never its card statements.
+  paid** and **Bills scheduled** on that paycheck when it is shown or it
+  is the latest received paycheck, never its card statements.
 - **Due before the … paycheck** is the cash-pool segment for money due
   before the next paycheck (`cash.dueBeforeNextPaycheck`); with **Spare
   cash** it splits cash now in a segmented bar. Displayed as "Due before
@@ -221,10 +242,19 @@ calculation authority; the quoted labels are the exact interface strings.
   **Bills paid** and **Bills scheduled**.
 - **Bills paid** are the in-period direct bills already paid or held, with
   status paid or pending (`billsPaid` on each paycheck). **Bills scheduled**
-  are the unpaid remainder (`billsScheduled`). When known they sum to the
-  period's bills in cents. Each paycheck carries its bill rows (`bills` on
-  each paycheck) and the card lists them under those two labels. Displayed
-  as "Bills paid" and "Bills scheduled".
+  are the unpaid remainder (`billsScheduled`); itemized scheduled rows have
+  status `unpaid` or `unknown`, itemized paid rows have status `paid` or
+  `pending`. When known they sum to the period's bills in cents. Each
+  paycheck carries its bill rows (`bills` on each paycheck); per paycheck
+  the card lists them under those two labels. Bill rows are shown only for
+  bills dated before the first day of the month after the cash cut; bills
+  dated later are hidden, but their amounts remain in that paycheck's
+  **Left for card spending**, and in the **Bills paid** / **Bills
+  scheduled** totals on the Planned purchases paycheck section. On Safe
+  Spending only itemized bill rows are shown per paycheck; no separate
+  **Bills paid** / **Bills scheduled** totals are added. A missing or
+  unparseable cash cut hides no itemized rows. Displayed as "Bills paid"
+  and "Bills scheduled".
 - **Short by** is the dated cash guard (`forecastCashRoom`): the lowest
   projected cash before a scheduled payment. Displayed as "Short by" on a
   negative Spare cash headline and, when spare cash is unknown, as "Short by
@@ -236,14 +266,14 @@ calculation authority; the quoted labels are the exact interface strings.
 
 ## Verbs
 
-| Action                   | Use                                   |
-| ------------------------ | ------------------------------------- |
+| Action                   | Use                                    |
+| ------------------------ | -------------------------------------- |
 | compute the single path  | project (code, docs), calculate (copy) |
-| compute the sampled band | calculate (copy)                      |
-| send edits to the server | save                                    |
+| compute the sampled band | calculate (copy)                       |
+| send edits to the server | save                                   |
 | read the model           | load (copy), read (code)               |
-| load a model into SQLite | import |
-| sync a bank              | sync                                  |
+| load a model into SQLite | import                                 |
+| sync a bank              | sync                                   |
 | report model problems    | validate (code), fix (copy)            |
 
 ## Keeping the names

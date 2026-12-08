@@ -1173,27 +1173,19 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");
 		const card = page.getByRole("region", { name: "Safe spending" });
-		// Unknown card payoffs withhold only the funding paycheck's graph
-		// rather than a clamped zero; a later paycheck still graphs.
+		// Unknown card payoffs leave only the funding paycheck's left
+		// unknown rather than a clamped zero; a later paycheck still
+		// renders with its own figures. All shown paychecks list at once.
 		await expect(
 			card.getByText("Left for card spending").first(),
 		).toBeVisible();
-		const paycheckRegions = card.getByRole("region", { name: /paycheck/ });
-		const previousButton = card.getByRole("button", {
-			name: "Previous paycheck",
-		});
-		while (await previousButton.isEnabled()) {
-			await previousButton.click();
-		}
-		const firstPaycheck = paycheckRegions.first();
-		await expect(firstPaycheck.getByTestId(/paycheck-left-/)).toHaveText(
-			"Unavailable",
-		);
-		await expect(firstPaycheck.getByTestId(/paycheck-graph-/)).toHaveCount(0);
-		// stepping to the next paycheck graphs it while the unknown one
-		// stays behind
-		await card.getByRole("button", { name: "Next paycheck" }).click();
-		await expect(firstPaycheck.getByTestId(/paycheck-graph-/)).toHaveCount(1);
+		const leftRows = card.locator('[data-testid^="paycheck-left-"]');
+		await expect(leftRows).not.toHaveCount(0);
+		const leftTexts = await leftRows.allInnerTexts();
+		expect(leftTexts).toContain("Unavailable");
+		// a later paycheck renders known figures while the unknown one
+		// stays Unavailable
+		expect(leftTexts.some((text) => text !== "Unavailable")).toBe(true);
 		await card
 			.getByRole("button", {
 				name: /^(?:Transactions this period|\d+ transactions? this period)$/,

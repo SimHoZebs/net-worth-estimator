@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { useId } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingPaycheckStatement } from "@/api/generated/model/safeSpendingPaycheckStatement.ts";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import { exactMoney, moneyCents } from "@/domain/format.ts";
 import type { Account } from "@/domain/model.ts";
 import { BudgetAmount, budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
+import { cardName, sortStatementsByCardOrder } from "./cardOrder.ts";
 import { PaycheckBills } from "./PaycheckBills.tsx";
 import {
 	buildPaycheckBudgetGraph,
@@ -17,11 +16,9 @@ import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 
 function statementLabel(
 	statement: SafeSpendingPaycheckStatement,
-	accounts: Account[],
+	accounts: readonly Account[],
 ): string {
-	const name =
-		accounts.find((account) => account.id === statement.cardAccountId)?.name ??
-		statement.cardAccountId;
+	const name = cardName(accounts, statement.cardAccountId);
 	// A closed statement fully paid reads "paid". `amount` stays the
 	// statement figure; `outstanding` is what remains unpaid.
 	if (statement.kind === "closed" && statement.outstanding === 0)
@@ -32,8 +29,9 @@ function statementLabel(
 /**
  * One paycheck period: header, the "Left for card spending" row (From
  * income, After savings goal, With cash), the SegmentedBar breakdown from
- * `buildPaycheckBudgetGraph`, and the signed-amount fallback rows. Shared by
- * the Safe Spending card and the Planned purchases page.
+ * `buildPaycheckBudgetGraph`, and the signed-amount fallback rows. Shared
+ * by the Planned purchases page; Safe Spending groups Card cycles per
+ * paycheck.
  */
 export function PaycheckSection({
 	paycheck,
@@ -41,7 +39,6 @@ export function PaycheckSection({
 	cardOrder,
 	purchaseMode = "aggregate",
 	purchaseName,
-	navigation,
 	billsVisibleBefore,
 	children,
 }: {
@@ -61,29 +58,14 @@ export function PaycheckSection({
 	 * Default shows every bill; totals are unaffected.
 	 */
 	billsVisibleBefore?: string;
-	/**
-	 * Previous/next paycheck stepping. The buttons sit on either side of
-	 * the paycheck header, disabled at each end of the range.
-	 */
-	navigation?: {
-		onPrevious: () => void;
-		onNext: () => void;
-		previousDisabled: boolean;
-		nextDisabled: boolean;
-	};
 	children?: ReactNode;
 }) {
 	const captionId = useId();
 	const dateLabel = budgetDate(paycheck.date) ?? paycheck.date;
 	const heading = `${dateLabel} paycheck`;
-	const rank = (cardAccountId: string) => {
-		const index = cardOrder.indexOf(cardAccountId);
-		return index === -1 ? cardOrder.length : index;
-	};
-	// Array sort is stable: cards outside the effective order keep the
-	// backend order after the ordered ones.
-	const statements = [...(paycheck.statements ?? [])].sort(
-		(first, second) => rank(first.cardAccountId) - rank(second.cardAccountId),
+	const statements = sortStatementsByCardOrder(
+		paycheck.statements ?? [],
+		cardOrder,
 	);
 	const draws = paycheck.purchases ?? [];
 	const purchasesTotal = paycheck.purchasesTotal ?? 0;
@@ -132,42 +114,14 @@ export function PaycheckSection({
 			: (leftCents + savingsGoalCents) / 100;
 	return (
 		<section aria-label={heading} className="grid gap-2">
-			<div className="flex items-center gap-1">
-				{navigation != null && (
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						title="Previous paycheck"
-						aria-label="Previous paycheck"
-						disabled={navigation.previousDisabled}
-						onClick={navigation.onPrevious}
-					>
-						<ChevronLeft size={16} aria-hidden="true" />
-					</Button>
-				)}
-				<div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-					<h3 className="m-0 text-sm font-semibold">{heading}</h3>
-					<p className="m-0 text-xs text-muted-foreground">
-						<BudgetAmount
-							value={paycheck.amount}
-							testId={`paycheck-amount-${paycheck.date}`}
-						/>
-					</p>
-				</div>
-				{navigation != null && (
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						title="Next paycheck"
-						aria-label="Next paycheck"
-						disabled={navigation.nextDisabled}
-						onClick={navigation.onNext}
-					>
-						<ChevronRight size={16} aria-hidden="true" />
-					</Button>
-				)}
+			<div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+				<h3 className="m-0 text-sm font-semibold">{heading}</h3>
+				<p className="m-0 text-xs text-muted-foreground">
+					<BudgetAmount
+						value={paycheck.amount}
+						testId={`paycheck-amount-${paycheck.date}`}
+					/>
+				</p>
 			</div>
 			<div className="grid gap-1">
 				<p id={captionId} className="m-0 text-sm font-medium">

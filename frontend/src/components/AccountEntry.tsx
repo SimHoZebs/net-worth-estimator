@@ -18,16 +18,19 @@ export function AccountEntry({
 	caption,
 	value,
 	external,
+	testId,
 }: {
 	account: AccountEntryAccount | null;
 	name: string;
 	caption: string;
 	value?: string;
 	external?: "in" | "out";
+	/** Pass-through `data-testid` for the rendered list item. */
+	testId?: string;
 }) {
 	const ExternalIcon = external === "in" ? ArrowDownLeft : ArrowUpRight;
 	return (
-		<li className="flex min-w-0 items-center gap-3">
+		<li className="flex min-w-0 items-center gap-3" data-testid={testId}>
 			{account ? (
 				<AccountIcon account={account} size="sm" />
 			) : (

@@ -9,13 +9,16 @@ verbatim.
   received, through the income horizon. Each **paycheck
   period** runs from its paycheck through the day before the next paycheck.
 - **Left for card spending** is the paycheck minus the card statements it
-  pays, the direct bills in its period and the savings goal. This is how much
-  more the cards feeding this paycheck can take. Under the label the card
-  shows three signed numbers. **From income** is the paycheck minus its
-  statements, bills and planned purchases, which is left plus the savings
-  goal back. **After savings goal** is the served left. **With cash** is the
-  lowest projected cash within that paycheck's period. A negative value keeps
-  the danger tone with a minus sign; an unknown value reads "Unavailable".
+  pays, the in-period direct bills, the savings goal and planned purchases.
+  This is how much more the cards feeding this paycheck can take. On the
+  Safe Spending card each shown paycheck shows only this signed amount; a
+  negative value keeps the danger tone with a minus sign; an unknown value
+  reads "Unavailable". **From income**, **After savings goal** and **With
+  cash** appear on Planned purchases paycheck sections only: **From income**
+  is the paycheck minus its statements, bills and planned purchases, which
+  is left plus the savings goal back; **After savings goal** is the served
+  left; **With cash** is the lowest projected cash within that paycheck's
+  period.
 - **Spare cash** is cash now minus the direct bills and card payoffs dated
   before the next paycheck. It is separate from left and is never added to
   it. On the card the Spare cash block names the reserve source **From the
@@ -31,23 +34,34 @@ verbatim.
   cash known it reads "Drops to −$X before a later payment"; with spare cash
   unknown it reads "Short by $X before a scheduled payment". A shortage
   appears only in spare cash and this note, never in the paycheck amounts.
-- Each paycheck splits its in-period direct **bills** into **Bills paid**
-  and **Bills scheduled**. Each paycheck carries its bill rows (`bills` on
-  each paycheck) and the card lists them under those two labels below
-  **Left for card spending** and the breakdown bar. Bill rows are shown
-  only for bills dated before the first day of the month after the cash
-  cut; bills dated later are hidden, but their amounts remain in the
-  **Bills paid** and **Bills scheduled** totals. A missing or unparseable
-  cash cut hides no itemized rows. When the paycheck section
-  shows a paycheck other than the latest received paycheck, that received
-  paycheck's own bills are listed after the paycheck section, once; when
-  it shows that paycheck they appear inside it, once.
-- The card shows one paycheck at a time in the paycheck section, starting
-  with the first one not yet received, or the last published one when all
-  are received. Previous and Next buttons step through every published
-  paycheck with the same row and bar, and the Planned purchases link
-  follows the shown paycheck. The Spare cash block above is shown
-  at the same time and does not follow that selection.
+- Each shown paycheck is a section headed "<Mon D> paycheck" with its
+  **Left for card spending** row and its in-period **Bills paid** and
+  **Bills scheduled** groups. Only **open** card cycles render, listed
+  under their paycheck. Closed and scheduled cycles are not shown. Each
+  open row shows the card's account icon and name, captioned with its cycle
+  dates ("<start> – <close>"); rows sort by `close` ascending, tie-broken
+  by effective card order. No per-cycle amounts, paycheck repetition,
+  status markers or indentation are shown. No per-paycheck totals beyond
+  **Left for card spending** are added on Safe Spending. Shown paychecks
+  form a contiguous range of the paycheck ledger. Let **Default** be the
+  first paycheck not yet received, or the last published one when all are
+  received. Let **ReceivedWithBills** be the latest received paycheck when
+  any bill row on it is shown under the itemized-row cutoff. The range
+  starts at the earliest of the first paycheck paying an open statement,
+  **Default**, and **ReceivedWithBills**; it ends at the later of the last
+  paycheck paying an open statement, **Default**, and **ReceivedWithBills**.
+  Later paychecks are omitted. A shown paycheck without an open cycle
+  still shows its header, **Left for card spending**, and bills. A link to
+  Planned purchases appears when any shown paycheck has purchase draws.
+  Per paycheck, bills split into **Bills paid** (`paid` or `pending`) and
+  **Bills scheduled** (`unpaid` or `unknown`); bills inside a paycheck
+  are not separately grouped by paycheck. Bill rows are shown only for
+  bills dated before the first day of the month after the cash cut; bills
+  dated later are hidden, but their amounts remain in that paycheck's
+  **Left for card spending**, and in the **Bills paid** / **Bills
+  scheduled** totals on the Planned purchases paycheck section. A missing
+  or unparseable cash cut hides no itemized rows. The Spare cash block
+  above is shown at the same time.
 
 The card reads the saved plan through one ledger per paycheck period. Each
 paycheck carries its statements, direct bills, goal and left, so the

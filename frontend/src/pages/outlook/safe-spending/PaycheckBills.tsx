@@ -67,8 +67,9 @@ export function PaycheckBills({
 	bills: readonly SafeSpendingBill[];
 	/**
 	 * Hide bill rows dated on or after this UTC YYYY-MM-DD date. Default
-	 * shows every bill. Hidden rows stay counted in Bills paid and Bills
-	 * scheduled totals.
+	 * shows every bill. Hidden rows only leave the itemized list; they stay
+	 * counted in the caller's served totals (Left for card spending on Safe
+	 * Spending, Bills paid / Bills scheduled on Planned purchases).
 	 */
 	visibleBefore?: string;
 }) {
