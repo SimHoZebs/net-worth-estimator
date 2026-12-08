@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { transactionPeriodLabel } from "./safeSpendingLabels.ts";
+import { dueBeforeLabel } from "./safeSpendingLabels.ts";
 
-describe("safe spending transaction count label", () => {
-	it("keeps the action available without inventing a count", () => {
-		expect(transactionPeriodLabel()).toBe("Transactions this period");
+describe("safe spending labels", () => {
+	it("names the due-before segment with its date", () => {
+		expect(dueBeforeLabel("Dec 30")).toBe("Due before Dec 30");
 	});
 
-	it.each([
-		[0, "0 transactions this period"],
-		[1, "1 transaction this period"],
-		[2, "2 transactions this period"],
-	])("labels %i visible rows exactly", (count, label) => {
-		expect(transactionPeriodLabel(count)).toBe(label);
+	it("names the next paycheck when the date is unknown", () => {
+		expect(dueBeforeLabel(null)).toBe("Due before next paycheck");
 	});
 });

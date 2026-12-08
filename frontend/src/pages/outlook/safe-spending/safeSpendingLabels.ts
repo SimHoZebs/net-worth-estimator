@@ -1,6 +1,5 @@
 export const SAFE_SPENDING_LABELS = {
 	title: "Safe spending",
-	transactionsThisPeriod: "Transactions this period",
 	cashAccounts: "Cash accounts",
 	spareCash: "Spare cash",
 	todaysPaycheck: "Today's paycheck",
@@ -40,9 +39,4 @@ export const SAFE_SPENDING_LABELS = {
 /** `Due before <Mon D>` cash-pool segment label; `Due before next paycheck` when the date is unknown. */
 export function dueBeforeLabel(dateLabel: string | null): string {
 	return `${SAFE_SPENDING_LABELS.dueBefore} ${dateLabel ?? SAFE_SPENDING_LABELS.nextPaycheck}`;
-}
-
-export function transactionPeriodLabel(count?: number): string {
-	if (count == null) return SAFE_SPENDING_LABELS.transactionsThisPeriod;
-	return `${count} ${count === 1 ? "transaction" : "transactions"} this period`;
 }

@@ -28,7 +28,7 @@ export function useWorkspaceOverlayActions() {
 		if (target.kind === "transaction" && search.detail !== undefined) {
 			navigation.open(
 				safeSpendingDetailSearch(
-					search.tab ?? "transactions",
+					search.tab ?? "details",
 					target.item?.id ?? "new",
 				),
 			);
@@ -41,7 +41,7 @@ export function useWorkspaceOverlayActions() {
 	};
 	const closeEditor = () => {
 		if (search.detail !== undefined && search.editTransaction !== undefined) {
-			navigation.close(safeSpendingDetailSearch(search.tab ?? "transactions"));
+			navigation.close(safeSpendingDetailSearch(search.tab ?? "details"));
 			return;
 		}
 		if (returnTo) {

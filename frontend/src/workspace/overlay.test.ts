@@ -223,18 +223,18 @@ describe("resolveOverlay", () => {
 			resolveOverlay(validate({ detail: "safe-spending" }), model),
 		).toEqual({
 			state: "ready",
-			overlay: { kind: "safeSpendingDetail", tab: "transactions", edit: null },
+			overlay: { kind: "safeSpendingDetail", tab: "details", edit: null },
 		});
 		expect(
 			resolveOverlay(
-				validate({ detail: "safe-spending", tab: "transactions" }),
+				validate({ detail: "safe-spending", tab: "details" }),
 				model,
 			),
 		).toEqual({
 			state: "ready",
 			overlay: {
 				kind: "safeSpendingDetail",
-				tab: "transactions",
+				tab: "details",
 				edit: null,
 			},
 		});
@@ -260,7 +260,7 @@ describe("resolveOverlay", () => {
 			resolveOverlay(
 				validate({
 					detail: "safe-spending",
-					tab: "transactions",
+					tab: "details",
 					editTransaction: "invest",
 				}),
 				model,
@@ -269,7 +269,7 @@ describe("resolveOverlay", () => {
 			state: "ready",
 			overlay: {
 				kind: "safeSpendingDetail",
-				tab: "transactions",
+				tab: "details",
 				edit: { kind: "transaction", item: investTransaction },
 			},
 		});
@@ -277,7 +277,7 @@ describe("resolveOverlay", () => {
 			resolveOverlay(
 				validate({
 					detail: "safe-spending",
-					tab: "transactions",
+					tab: "details",
 					editTransaction: "missing",
 				}),
 				model,
@@ -352,22 +352,22 @@ describe("search builders", () => {
 	});
 
 	test("safe spending detail round-trips through resolve", () => {
-		expect(safeSpendingDetailSearch("transactions")).toEqual({
+		expect(safeSpendingDetailSearch("details")).toEqual({
 			detail: "safe-spending",
-			tab: "transactions",
+			tab: "details",
 		});
-		expect(safeSpendingDetailSearch("transactions", "invest")).toEqual({
+		expect(safeSpendingDetailSearch("details", "invest")).toEqual({
 			detail: "safe-spending",
-			tab: "transactions",
+			tab: "details",
 			editTransaction: "invest",
 		});
 		expect(
-			resolveOverlay(safeSpendingDetailSearch("transactions", "invest"), model),
+			resolveOverlay(safeSpendingDetailSearch("details", "invest"), model),
 		).toEqual({
 			state: "ready",
 			overlay: {
 				kind: "safeSpendingDetail",
-				tab: "transactions",
+				tab: "details",
 				edit: { kind: "transaction", item: investTransaction },
 			},
 		});

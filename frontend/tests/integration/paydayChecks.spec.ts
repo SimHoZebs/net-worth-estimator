@@ -208,7 +208,7 @@ test("safe spending separates spare cash and paycheck left", async ({
 	);
 	await card
 		.getByRole("button", {
-			name: /^(?:Transactions this period|\d+ transactions? this period)$/,
+			name: /^Details(?:\s+\d+)?$/,
 		})
 		.click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
@@ -260,9 +260,7 @@ test("an unknown paycheck leaves left for card spending unknown without hiding p
 		"Unavailable",
 	);
 	await expect(card.getByTestId("spare-cash")).toHaveText("$300.92");
-	await card
-		.getByRole("button", { name: "0 transactions this period" })
-		.click();
+	await card.getByRole("button", { name: "Details" }).click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
 	await expect(drawer.getByText("Oct 30, 2026 – Nov 30, 2026")).toBeVisible();
 	await expect(
@@ -418,7 +416,7 @@ test("mixed configuration changes persist across tabs and save once", async ({
 	await expect(save).toBeEnabled();
 	await portfolio.click();
 
-	await drawer.getByRole("tab", { name: /Transactions/ }).click();
+	await drawer.getByRole("tab", { name: /Details/ }).click();
 	await expect(
 		drawer.getByRole("button", { name: "Save", exact: true }),
 	).toHaveCount(0);
@@ -639,7 +637,7 @@ test("pending save status stays visible after switching tabs", async ({
 		await expect(drawer.getByText("Saving changes…")).toBeVisible();
 		await expect(close).toBeDisabled();
 
-		await drawer.getByRole("tab", { name: /Transactions/ }).click();
+		await drawer.getByRole("tab", { name: /Details/ }).click();
 		await expect(drawer.getByText("Saving changes…")).toBeVisible();
 		await expect(close).toBeDisabled();
 		await expect(

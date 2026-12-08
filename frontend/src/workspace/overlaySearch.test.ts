@@ -100,18 +100,18 @@ describe("validateWorkspaceSearch", () => {
 			detail: "safe-spending",
 		});
 		expect(
-			validateWorkspaceSearch({ detail: "safe-spending", tab: "transactions" }),
-		).toEqual({ ...empty, detail: "safe-spending", tab: "transactions" });
+			validateWorkspaceSearch({ detail: "safe-spending", tab: "details" }),
+		).toEqual({ ...empty, detail: "safe-spending", tab: "details" });
 		expect(
 			validateWorkspaceSearch({
 				detail: "safe-spending",
-				tab: "transactions",
+				tab: "details",
 				editTransaction: "invest",
 			}),
 		).toEqual({
 			...empty,
 			detail: "safe-spending",
-			tab: "transactions",
+			tab: "details",
 			editTransaction: "invest",
 		});
 		expect(
@@ -162,7 +162,7 @@ describe("validateWorkspaceSearch", () => {
 			{ evidence: "position", id: "checking" },
 			{ editor: "transaction" },
 			{ id: "checking" },
-			{ tab: "transactions" },
+			{ tab: "details" },
 			{ detail: "safe-spending", tab: "cycle" },
 			{ detail: "safe-spending", tab: "last-cycle" },
 			{ detail: "safe-spending", tab: "ledger" },
@@ -194,7 +194,7 @@ describe("validateWorkspaceSearch", () => {
 	test("parameters must belong to the selected overlay", () => {
 		for (const search of [
 			{ evidence: "position", id: "checking" },
-			{ evidence: "position", tab: "transactions" },
+			{ evidence: "position", tab: "details" },
 			{ editor: "account", id: "new", editTransaction: "invest" },
 			{ detail: "safe-spending", id: "checking" },
 			{ editor: "account", id: "" },

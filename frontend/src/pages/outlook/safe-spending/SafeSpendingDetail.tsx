@@ -20,6 +20,7 @@ import {
 } from "../../../components/editors/EditorDialog.tsx";
 import { SafeSpendingConfigurePanel } from "./SafeSpendingConfigurePanel.tsx";
 import { SafeSpendingActivityPanel } from "./SafeSpendingActivityPanel.tsx";
+import { SafeSpendingBreakdown } from "./SafeSpendingBreakdown.tsx";
 import { SafeSpendingDetailShell } from "./SafeSpendingDetailShell.tsx";
 import {
 	emptySafeSpendingAutomatic,
@@ -27,7 +28,7 @@ import {
 } from "./useSafeSpendingSelections.ts";
 import {
 	activePeriodCaption,
-	isSafeSpendingTransactionsTab,
+	isSafeSpendingDetailsTab,
 	type SafeSpendingDetailTab,
 } from "./safeSpendingDetailModel.ts";
 import type { SafeSpendingActivity } from "./safeSpendingActivity.ts";
@@ -110,7 +111,7 @@ export function SafeSpendingDetail({
 			<SafeSpendingDetailShell
 				tab={tab}
 				onTabChange={onTabChange}
-				counts={{ transactions: activity?.count }}
+				counts={{ details: activity?.count }}
 				caption={caption}
 				onClose={() => guard.requestClose(onClose)}
 				headerStatus={
@@ -151,42 +152,48 @@ export function SafeSpendingDetail({
 					</>
 				}
 			>
-				{isSafeSpendingTransactionsTab(tab) &&
-					(transferLinks.isError ? (
-						<RetryAlert
-							alertLabel="Safe spending transactions"
-							message={
-								<>
-									Transactions could not be loaded. The Safe Spending budget is
-									still available.
-								</>
-							}
-							retryLabel="Retry transactions"
-							onRetry={
-								transferLinks.isFetching
-									? undefined
-									: () => void transferLinks.refetch()
-							}
-						/>
-					) : !activity || !summary ? (
-						<div className="grid content-start gap-3" aria-busy="true">
-							<Skeleton className="h-32 w-full" />
-							<p role="status" className="m-0 text-sm text-muted-foreground">
-								Loading transactions…
-							</p>
-						</div>
-					) : (
-						<SafeSpendingActivityPanel
-							key={tab}
-							activity={activity}
-							summary={summary}
-							accounts={accounts}
-							transactions={savedRows}
-							readOnly={readOnly}
-							transactionOrder={transactionOrder}
-							onTransactionOrderChange={onTransactionOrderChange}
-						/>
-					))}
+				{isSafeSpendingDetailsTab(tab) && (
+					<div className="grid content-start gap-6">
+						{summary && (
+							<SafeSpendingBreakdown summary={summary} accounts={accounts} />
+						)}
+						{transferLinks.isError ? (
+							<RetryAlert
+								alertLabel="Safe spending transactions"
+								message={
+									<>
+										Transactions could not be loaded. The Safe Spending budget
+										is still available.
+									</>
+								}
+								retryLabel="Retry transactions"
+								onRetry={
+									transferLinks.isFetching
+										? undefined
+										: () => void transferLinks.refetch()
+								}
+							/>
+						) : !activity || !summary ? (
+							<div className="grid content-start gap-3" aria-busy="true">
+								<Skeleton className="h-32 w-full" />
+								<p role="status" className="m-0 text-sm text-muted-foreground">
+									Loading transactions…
+								</p>
+							</div>
+						) : (
+							<SafeSpendingActivityPanel
+								key={tab}
+								activity={activity}
+								summary={summary}
+								accounts={accounts}
+								transactions={savedRows}
+								readOnly={readOnly}
+								transactionOrder={transactionOrder}
+								onTransactionOrderChange={onTransactionOrderChange}
+							/>
+						)}
+					</div>
+				)}
 				{tab === "configure" && (
 					<SafeSpendingConfigurePanel
 						formId={formId}

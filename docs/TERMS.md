@@ -251,6 +251,29 @@ calculation authority; the quoted labels are the exact interface strings.
 - A **savings goal per paycheck** is the monthly savings target applied once
   to each paycheck (`savingsGoal` on each paycheck, `savingsTarget` in
   settings). Displayed as "Savings goal per paycheck".
+- **Details** is the Safe Spending side-sheet tab (renamed from
+  Transactions) holding the **Spare cash breakdown**, the **Per-paycheck
+  breakdown**, and recorded activity; **Configure** is the other tab. The
+  card's **Details** link opens it. The transaction count stays on the tab.
+- **Spare cash breakdown** lists **Cash**, **Today's paycheck** when
+  present, **Due before …** (`cash.dueBeforeNextPaycheck`, displayed as
+  "Due before <Mon D>" or "Due before next paycheck"; `Unavailable` when
+  null), one indented row per `cash.dueItems` contribution in date order,
+  then **Spare cash**. Due rows read `<Mon D> <name>`; a `bill` uses the
+  bill name, a `statement` reads `<card name> statement`, a `purchase` uses
+  the purchase's display name. `cash.dueItems` (never null) items carry
+  `kind` (`bill`, `statement`, `purchase`), `date`, `amount` (null when
+  unknown), `billId?`, `name?` (bill name), `cardAccountId?`, `close?`
+  (statement close), `purchaseId?`. Contributions whose known amount is
+  exactly zero in cents are omitted. When `cash.dueBeforeNextPaycheck`
+  is known, item amounts sum to it exactly in cents; when it is unknown,
+  items still list what was found, with null `amount` for the unknown ones.
+- **Per-paycheck breakdown** renders one `PaycheckSection` per shown paycheck
+  (`shownPaychecks`); statement segments name the card and cycle dates
+  ("<card name> · <start> – <close>", e.g. "Card D · Nov 28 – Dec 27"),
+  keeping `paid` on a fully paid closed statement. `PaycheckSection`
+  applies the naming generally, including Planned purchases. No navigation
+  is added.
 - **Spending on open statements** is the drawer card rows from each card's
   open statement start. Displayed as "Spending on open statements".
 - **Cash payments this period** is the drawer cash rows from `periodStart`.

@@ -245,7 +245,7 @@ describe("Outlook projection ownership", () => {
 			transactions,
 		});
 		expect(screen.getByRole("region", { name: "Safe spending" })).toBeTruthy();
-		expect(screen.getByText("1 transaction this period")).toBeTruthy();
+		expect(screen.getByText("Details")).toBeTruthy();
 		expect(state.calls).toEqual([
 			{
 				enabled: true,
@@ -388,10 +388,10 @@ describe("Outlook projection ownership", () => {
 			pinned.kind === "netWorthThreshold"
 				? { ...pinned, enabled: false }
 				: pinned;
-		const disabledIndependence = independenceItem(
-			undefined,
-			{ ...independenceConfig(), enabled: false },
-		);
+		const disabledIndependence = independenceItem(undefined, {
+			...independenceConfig(),
+			enabled: false,
+		});
 		state.remote = remoteResult({
 			base: projectionFixture({
 				evaluations: [

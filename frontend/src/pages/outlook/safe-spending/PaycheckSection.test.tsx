@@ -319,10 +319,14 @@ describe("ported safe-spending regressions", () => {
 				}),
 			],
 		});
-		// amount unchanged; the open statement keeps its bare name
-		expect(document.body.textContent).toContain("Card A paid");
-		expect(document.body.textContent).toContain("Card B · $2,615.01");
-		expect(screen.queryByText("Card B paid")).toBeNull();
+		// amount unchanged; statement labels name the card and its cycle
+		expect(document.body.textContent).toContain(
+			"Card A · Oct 18 – Nov 17 paid",
+		);
+		expect(document.body.textContent).toContain(
+			"Card B · Oct 20 – Nov 19 · $2,615.01",
+		);
+		expect(screen.queryByText("Card B · Oct 20 – Nov 19 paid")).toBeNull();
 	});
 });
 describe("paycheck breakdown bar rendering", () => {
@@ -353,7 +357,7 @@ describe("paycheck breakdown bar rendering", () => {
 	it("describes the paycheck bar with exact values and draws every share", () => {
 		const html = renderPaycheckMarkup(novemberPaycheck());
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,449.65. Card A $275.55. Card B $2,615.01. Bills scheduled $3,963.57. Savings goal $500.00. Left $95.52."',
+			'aria-label="Nov 30 paycheck $7,449.65. Card A · Oct 18 – Nov 17 $275.55. Card B · Oct 20 – Nov 19 $2,615.01. Bills scheduled $3,963.57. Savings goal $500.00. Left $95.52."',
 		);
 		// Scope to the paycheck bar; other bars on the page draw their own shares.
 		const graphStart = html.indexOf('data-testid="paycheck-graph-2026-11-30"');
@@ -378,14 +382,14 @@ describe("paycheck breakdown bar rendering", () => {
 			["card-b", "card-a"],
 		);
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,449.65. Card B $2,615.01. Card A $275.55. Bills scheduled $3,963.57. Savings goal $500.00. Left $95.52."',
+			'aria-label="Nov 30 paycheck $7,449.65. Card B · Oct 20 – Nov 19 $2,615.01. Card A · Oct 18 – Nov 17 $275.55. Bills scheduled $3,963.57. Savings goal $500.00. Left $95.52."',
 		);
 	});
 
 	it("falls back to the account id when the account is gone", () => {
 		const html = renderPaycheckMarkup(novemberPaycheck(), []);
-		expect(html).toContain("card-a · $275.55");
-		expect(html).toContain("card-b · $2,615.01");
+		expect(html).toContain("card-a · Oct 18 – Nov 17 · $275.55");
+		expect(html).toContain("card-b · Oct 20 – Nov 19 · $2,615.01");
 	});
 
 	it("draws the obligations bar with a paycheck boundary for an overdrawn left", () => {
@@ -407,7 +411,7 @@ describe("paycheck breakdown bar rendering", () => {
 		expect(html).toContain("data-boundary-marker");
 		expect(html).toContain("Paycheck · $7,244.13");
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,354.13. Card A $275.55. Card B $2,615.01. Bills scheduled $3,963.57. Savings goal $500.00. Paycheck $7,244.13."',
+			'aria-label="Nov 30 paycheck $7,354.13. Card A · Oct 18 – Nov 17 $275.55. Card B · Oct 20 – Nov 19 $2,615.01. Bills scheduled $3,963.57. Savings goal $500.00. Paycheck $7,244.13."',
 		);
 		expect(html).not.toContain('data-testid="paycheck-statement-card-a"');
 	});

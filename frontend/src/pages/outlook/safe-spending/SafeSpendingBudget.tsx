@@ -23,7 +23,7 @@ import {
  * missing or unparseable, disabling the cutoff. Pure calendar arithmetic;
  * hidden rows stay counted in that paycheck's Left for card spending.
  */
-function firstOfNextMonth(
+export function firstOfNextMonth(
 	cashAsOf: string | null | undefined,
 ): string | undefined {
 	if (cashAsOf == null || !isIsoDate(cashAsOf)) return undefined;

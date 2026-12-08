@@ -20,16 +20,17 @@ test("seeded account demo", async ({ page }) => {
 	}
 	await page
 		.getByRole("button", {
-			name: /^(?:Transactions this period|\d+ transactions? this period)$/,
+			name: /^Details(?:\s+\d+)?$/,
 		})
 		.click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
 	await expect(
 		drawer.getByRole("heading", { name: "Spending on open statements" }),
 	).toBeVisible();
-	await expect(
-		drawer.getByRole("tab", { name: /Transactions/ }),
-	).toHaveAttribute("aria-selected", "true");
+	await expect(drawer.getByRole("tab", { name: /Details/ })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 	// Keep the headed browser open until the developer stops the command.
 	const exitAfter = Number(process.env.DEMO_EXIT_AFTER_MS ?? 0);
 	if (exitAfter > 0) await page.waitForTimeout(exitAfter);

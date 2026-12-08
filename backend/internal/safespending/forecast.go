@@ -62,6 +62,7 @@ func (f cashFlow) checkpoint(opening *float64, through string) (balance, low *fl
 // owed before the next paycheck; settled zero-outstanding has no effect.
 func computeCashCheck(st *cutState, statements []statementSlice, forecasts []paydayForecast, extra []timelineEvent) {
 	s := st.s
+	s.Cash.DueItems = []types.SafeSpendingDueItem{}
 	next := s.NextPaycheck
 	if next == nil {
 		if len(s.Paychecks) == 0 {
@@ -93,6 +94,7 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 	}
 	due := 0.0
 	known := true
+	dueItems := []types.SafeSpendingDueItem{}
 	// A tracked card with no statement closing day cannot prove its
 	// obligations are covered: spare stays unknown, never a silent zero.
 	if st.unknownClosingDay {
@@ -102,9 +104,20 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 	// bills: a placed cash purchase dated before it, and a card purchase
 	// whose payoff falls before it. Set-asides are not cash movements.
 	for _, event := range extra {
-		if event.date < *next {
-			due += event.amount
+		if event.date >= *next {
+			continue
 		}
+		amount := *money(event.amount)
+		due += amount
+		if amount == 0 {
+			continue
+		}
+		dueItems = append(dueItems, types.SafeSpendingDueItem{
+			Kind:       "purchase",
+			Date:       event.date,
+			Amount:     money(amount),
+			PurchaseID: event.purchaseID,
+		})
 	}
 	for _, bill := range s.Bills {
 		if bill.Date >= *next {
@@ -119,11 +132,24 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 		if !outstanding {
 			continue
 		}
+		item := types.SafeSpendingDueItem{
+			Kind:   "bill",
+			Date:   bill.Date,
+			BillID: bill.ID,
+			Name:   bill.Name,
+		}
 		if amount == nil {
 			known = false
+			dueItems = append(dueItems, item)
 			continue
 		}
-		due += *amount
+		rounded := *money(*amount)
+		due += rounded
+		if rounded == 0 {
+			continue
+		}
+		item.Amount = money(rounded)
+		dueItems = append(dueItems, item)
 	}
 	for _, slice := range statements {
 		if slice.payoff >= *next {
@@ -139,12 +165,27 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 			// zero-outstanding close is never counted again.
 			continue
 		}
+		item := types.SafeSpendingDueItem{
+			Kind:          "statement",
+			Date:          slice.payoff,
+			CardAccountID: slice.cardID,
+			Close:         slice.close,
+		}
 		if owed == nil {
 			known = false
+			dueItems = append(dueItems, item)
 			continue
 		}
-		due += *owed
+		rounded := *money(*owed)
+		due += rounded
+		if rounded == 0 {
+			continue
+		}
+		item.Amount = money(rounded)
+		dueItems = append(dueItems, item)
 	}
+	sort.SliceStable(dueItems, func(i, j int) bool { return dueItems[i].Date < dueItems[j].Date })
+	s.Cash.DueItems = dueItems
 	if known {
 		s.Cash.DueBeforeNextPaycheck = money(due)
 	}

@@ -36,6 +36,8 @@ const (
 type timelineEvent struct {
 	date   string
 	amount float64
+	// purchaseID names the planned purchase behind the debit.
+	purchaseID string
 }
 
 // purchaseDraw is one amount applied to a paycheck's left.
@@ -194,7 +196,7 @@ func applyPurchases(st *cutState, statements []statementSlice, base cashFlow, ho
 				accumulated += setAside
 				remaining -= setAside
 				if remaining <= purchaseMoneyEpsilon {
-					event, eventKnown := purchaseTimelineEvent(funding, st, statements, accountID, pkDate, p.Cost, dates)
+					event, eventKnown := purchaseTimelineEvent(funding, st, statements, accountID, pkDate, p.Cost, dates, p.ID)
 					if !eventKnown {
 						outcome.Status = purchaseStatusUnplaced
 						outcome.Reason = strptr(reasonUnknown)
@@ -271,7 +273,7 @@ func applyPurchases(st *cutState, statements []statementSlice, base cashFlow, ho
 				if left-p.Cost < -purchaseLeftEpsilon {
 					continue
 				}
-				event := &timelineEvent{date: eventDate, amount: p.Cost}
+				event := &timelineEvent{date: eventDate, amount: p.Cost, purchaseID: p.ID}
 				if okT, knownT := timelineOK(event); !knownT {
 					sawUnknown = true
 					continue
@@ -514,9 +516,9 @@ func findSlice(statements []statementSlice, cardID, close string) *statementSlic
 // purchaseTimelineEvent builds the extra dated cash debit for a save-over-time
 // covered purchase. Cash debits on buy date; card joins that date's statement
 // payoff. known=false when the target statement is unpriced.
-func purchaseTimelineEvent(funding fundingKind, st *cutState, statements []statementSlice, accountID string, buyDate string, cost float64, dates []string) (*timelineEvent, bool) {
+func purchaseTimelineEvent(funding fundingKind, st *cutState, statements []statementSlice, accountID string, buyDate string, cost float64, dates []string, purchaseID string) (*timelineEvent, bool) {
 	if funding == fundingCash {
-		return &timelineEvent{date: buyDate, amount: cost}, true
+		return &timelineEvent{date: buyDate, amount: cost, purchaseID: purchaseID}, true
 	}
 	win, found := cardWindowAt(st, statements, accountID, buyDate)
 	if !found {
@@ -530,7 +532,7 @@ func purchaseTimelineEvent(funding fundingKind, st *cutState, statements []state
 	if owner == "" {
 		return nil, false
 	}
-	return &timelineEvent{date: slice.payoff, amount: cost}, true
+	return &timelineEvent{date: slice.payoff, amount: cost, purchaseID: purchaseID}, true
 }
 
 // evalTimeline replays the base flow plus extra events; ok reports minimum

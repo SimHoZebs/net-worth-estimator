@@ -554,7 +554,7 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		).toBeVisible();
 		await card
 			.getByRole("button", {
-				name: /^(?:Transactions this period|\d+ transactions? this period)$/,
+				name: /^Details(?:\s+\d+)?$/,
 			})
 			.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
@@ -761,9 +761,9 @@ test("the dated allowance and recorded transactions come from the server", async
 		await expect(card.getByText("Bills before card payoff")).toHaveCount(0);
 		await expect(card.locator("details[open]")).toHaveCount(0);
 		const previewAction = card.getByRole("button", {
-			name: "1 transaction this period",
+			name: "Details",
 		});
-		await expect(previewAction).toHaveText("1 transaction this period");
+		await expect(previewAction).toHaveText("Details");
 		await expect(card.getByRole("button", { name: /^Details ·/ })).toHaveCount(
 			0,
 		);
@@ -771,10 +771,10 @@ test("the dated allowance and recorded transactions come from the server", async
 		await previewAction.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		const transactionsTab = drawer.getByRole("tab", {
-			name: /^Transactions/,
+			name: /^Details/,
 		});
 		await expect(transactionsTab).toHaveAttribute("aria-selected", "true");
-		await expect(transactionsTab).toHaveAccessibleName("Transactions 1");
+		await expect(transactionsTab).toHaveAccessibleName("Details 1");
 		await expect(drawer.getByText(expectedCaption)).toBeVisible();
 		await expect(
 			drawer.getByRole("heading", { name: "Spending on open statements" }),
@@ -831,17 +831,17 @@ test("transactions wait for confirmed links without blocking the budget", async 
 			});
 		});
 		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
-		await page.goto("/outlook?detail=safe-spending&tab=transactions");
+		await page.goto("/outlook?detail=safe-spending&tab=details");
 		// The modal drawer makes the background card inert, so assert its
 		// rendered state through DOM locators rather than the accessibility tree.
 		const card = page.locator('[role="region"][aria-label="Safe spending"]');
 		await expect(card.getByTestId("spare-cash")).toBeVisible();
 		const action = card.locator("button").filter({
-			hasText: /transactions this period$/i,
+			hasText: /^Details/,
 		});
 		await expect(action).toBeVisible();
 		await expect(action).toBeEnabled();
-		await expect(action).toHaveText("Transactions this period");
+		await expect(action).toHaveText("Details");
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		await expect(drawer.getByText("Loading transactions…")).toBeVisible();
 		await expect(drawer.getByText("Spent", { exact: true })).toHaveCount(0);
@@ -869,10 +869,10 @@ test("transactions wait for confirmed links without blocking the budget", async 
 		await expect(
 			spendingTable.getByText("Synthetic confirmed cash payment"),
 		).toHaveCount(0);
-		await expect(action).toHaveText("2 transactions this period");
+		await expect(action).toHaveText("Details");
 		await expect(
-			drawer.getByRole("tab", { name: /^Transactions/ }),
-		).toHaveAccessibleName("Transactions 2");
+			drawer.getByRole("tab", { name: /^Details/ }),
+		).toHaveAccessibleName("Details 2");
 	} finally {
 		api.dispose();
 	}
@@ -911,12 +911,12 @@ test("failed transaction links keep the budget usable and retry in the drawer", 
 		const card = page.getByRole("region", { name: "Safe spending" });
 		await expect(card.getByTestId("spare-cash")).toBeVisible();
 		const action = cardRegion.locator("button").filter({
-			hasText: /transactions this period$/i,
+			hasText: /^Details/,
 		});
 		await expect(action).toBeVisible();
 		await expect(action).toBeEnabled();
-		await expect(action).toHaveText("Transactions this period");
-		await page.goto("/outlook?detail=safe-spending&tab=transactions");
+		await expect(action).toHaveText("Details");
+		await page.goto("/outlook?detail=safe-spending&tab=details");
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		const alert = drawer.getByRole("alert", {
 			name: "Safe spending transactions",
@@ -941,7 +941,10 @@ test("failed transaction links keep the budget usable and retry in the drawer", 
 				name: /^View Synthetic confirmed cash payment /,
 			}),
 		).toBeVisible();
-		await expect(action).toHaveText("2 transactions this period");
+		await expect(action).toHaveText("Details");
+		await expect(
+			drawer.getByRole("tab", { name: /^Details/ }),
+		).toHaveAccessibleName("Details 2");
 		expect(attempts).toBeGreaterThanOrEqual(3);
 	} finally {
 		api.dispose();
@@ -960,7 +963,7 @@ test("changing included bills refreshes the allowance without changing recorded 
 		await (await initialResponse).json();
 		const card = page.getByRole("region", { name: "Safe spending" });
 		const transactionAction = card.getByRole("button", {
-			name: "1 transaction this period",
+			name: "Details",
 		});
 		await expect(transactionAction).toBeVisible();
 		const initialAllowance = await card.getByTestId("spare-cash").textContent();
@@ -1009,7 +1012,11 @@ test("changing included bills refreshes the allowance without changing recorded 
 			initialAllowance!,
 			{ timeout: 15_000 },
 		);
-		await expect(transactionAction).toHaveText("1 transaction this period");
+		await expect(transactionAction).toHaveText("Details");
+		await transactionAction.click();
+		await expect(
+			drawer.getByRole("tab", { name: /^Details/ }),
+		).toHaveAccessibleName("Details 1");
 	} finally {
 		await api.dispose();
 	}
@@ -1046,13 +1053,13 @@ test("no cash balance leaves recorded transactions visible", async ({
 		);
 		await expect(
 			card.getByRole("button", {
-				name: /^(?:Transactions this period|\d+ transactions? this period)$/,
+				name: /^Details(?:\s+\d+)?$/,
 			}),
 		).toBeVisible();
 		await expect(card.getByText("cash-baseline-missing")).toHaveCount(0);
 		await card
 			.getByRole("button", {
-				name: /^(?:Transactions this period|\d+ transactions? this period)$/,
+				name: /^Details(?:\s+\d+)?$/,
 			})
 			.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
@@ -1095,7 +1102,7 @@ test("a failed summary request stays retryable in the preview without data", asy
 		).toBeVisible();
 		await expect(card.getByTestId("spare-cash")).toHaveCount(0);
 		const previewAction = card.getByRole("button", {
-			name: /^(?:Transactions this period|\d+ transactions? this period)$/,
+			name: /^Details(?:\s+\d+)?$/,
 		});
 		await expect(previewAction).toHaveCount(0);
 		await card.getByRole("button", { name: "Retry evidence" }).click();
@@ -1136,7 +1143,7 @@ test("a linked transaction confirms its bill and keeps a numeric allowance", asy
 		await expect(card.getByTestId("spare-cash")).not.toHaveText("Unavailable");
 		await card
 			.getByRole("button", {
-				name: /^(?:Transactions this period|\d+ transactions? this period)$/,
+				name: /^Details(?:\s+\d+)?$/,
 			})
 			.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
@@ -1146,7 +1153,9 @@ test("a linked transaction confirms its bill and keeps a numeric allowance", asy
 		await expect(
 			drawer.getByRole("button", { name: /^View Synthetic linked payment / }),
 		).toBeVisible();
-		await expect(drawer.getByText("Synthetic confirmed bill")).toHaveCount(0);
+		await expect(
+			drawer.getByText("Synthetic confirmed bill").first(),
+		).toBeVisible();
 	} finally {
 		await api.dispose();
 	}
@@ -1188,7 +1197,7 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 		expect(leftTexts.some((text) => text !== "Unavailable")).toBe(true);
 		await card
 			.getByRole("button", {
-				name: /^(?:Transactions this period|\d+ transactions? this period)$/,
+				name: /^Details(?:\s+\d+)?$/,
 			})
 			.click();
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });

@@ -12,7 +12,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "visa",
+              "close": "2026-10-19"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -682,7 +691,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 250,
-          "spare": 750
+          "spare": 750,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": 250,
+              "cardAccountId": "visa",
+              "close": "2026-10-19"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -1349,7 +1367,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": 1000
+          "spare": 1000,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -2025,7 +2044,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": 1000
+          "spare": 1000,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -2701,7 +2721,16 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 250,
-          "spare": 4750
+          "spare": 4750,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 250,
+              "cardAccountId": "visa",
+              "close": "2026-11-19"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -3403,7 +3432,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 250,
-          "spare": 750
+          "spare": 750,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 250,
+              "cardAccountId": "visa",
+              "close": "2026-11-19"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -4105,7 +4143,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2027-02-28",
           "dueBeforeNextPaycheck": 250,
-          "spare": 750
+          "spare": 750,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2027-01-30",
+              "amount": 250,
+              "cardAccountId": "visa",
+              "close": "2027-01-19"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -4825,7 +4872,16 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2027-03-30",
           "dueBeforeNextPaycheck": 250,
-          "spare": 4750
+          "spare": 4750,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2027-02-28",
+              "amount": 250,
+              "cardAccountId": "visa",
+              "close": "2027-02-19"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -5528,7 +5584,16 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2028-03-30",
           "dueBeforeNextPaycheck": 250,
-          "spare": 4750
+          "spare": 4750,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2028-02-29",
+              "amount": 250,
+              "cardAccountId": "visa",
+              "close": "2028-02-19"
+            }
+          ]
         },
         "paychecks": [
           {

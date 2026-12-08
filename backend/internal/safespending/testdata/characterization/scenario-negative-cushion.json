@@ -12,7 +12,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -429,7 +430,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": -100
+          "spare": -100,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -844,7 +846,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": -100
+          "spare": -100,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -1259,7 +1262,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": -100
+          "spare": -100,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -1674,7 +1678,8 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": 3900
+          "spare": 3900,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -2105,7 +2110,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": -100
+          "spare": -100,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -2536,7 +2542,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2027-02-28",
           "dueBeforeNextPaycheck": 0,
-          "spare": -100
+          "spare": -100,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -2967,7 +2974,8 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2027-03-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": 3900
+          "spare": 3900,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -3382,7 +3390,8 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2028-03-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": 3900
+          "spare": 3900,
+          "dueItems": []
         },
         "paychecks": [
           {

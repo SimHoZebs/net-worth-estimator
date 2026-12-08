@@ -12,7 +12,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 1200,
-          "spare": 44.43
+          "spare": 44.43,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2026-11-15",
+              "amount": 1200,
+              "billId": "schedule:rent:2026-11-15",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -404,7 +413,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": 1244.43
+          "spare": 1244.43,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -785,7 +795,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": 1244.43
+          "spare": 1244.43,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -1166,7 +1177,8 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 0,
-          "spare": 1244.43
+          "spare": 1244.43,
+          "dueItems": []
         },
         "paychecks": [
           {
@@ -1547,7 +1559,16 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 1200,
-          "spare": 4044.43
+          "spare": 4044.43,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2026-12-15",
+              "amount": 1200,
+              "billId": "schedule:rent:2026-12-15",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -1944,7 +1965,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 1200,
-          "spare": 44.43
+          "spare": 44.43,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2026-12-15",
+              "amount": 1200,
+              "billId": "schedule:rent:2026-12-15",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -2341,7 +2371,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2027-02-28",
           "dueBeforeNextPaycheck": 1200,
-          "spare": 44.43
+          "spare": 44.43,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2027-02-15",
+              "amount": 1200,
+              "billId": "schedule:rent:2027-02-15",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -2794,7 +2833,16 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2027-03-30",
           "dueBeforeNextPaycheck": 1200,
-          "spare": 4044.43
+          "spare": 4044.43,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2027-03-15",
+              "amount": 1200,
+              "billId": "schedule:rent:2027-03-15",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -3259,7 +3307,16 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2028-03-30",
           "dueBeforeNextPaycheck": 1200,
-          "spare": 4044.43
+          "spare": 4044.43,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2028-03-15",
+              "amount": 1200,
+              "billId": "schedule:rent:2028-03-15",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {

@@ -56,6 +56,7 @@ function mockupSummary(
 	return summaryFixture({
 		cashAsOf: "2026-12-22",
 		cash: {
+			dueItems: [],
 			available: 392,
 			paycheckToday: null,
 			nextPaycheck: "2026-12-30",
@@ -353,6 +354,7 @@ describe("safe spending per-paycheck card cycles", () => {
 	it("shows a negative spare as short with the danger note kept separate", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: 392,
 				paycheckToday: null,
 				nextPaycheck: "2026-11-30",
@@ -369,6 +371,7 @@ describe("safe spending per-paycheck card cycles", () => {
 	it("shows unknown cash without a zero and names a missing baseline", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: null,
 				paycheckToday: null,
 				nextPaycheck: "2026-11-30",
@@ -386,6 +389,7 @@ describe("safe spending per-paycheck card cycles", () => {
 	it("shows today's paycheck in the cash line when one lands today", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: 392,
 				paycheckToday: 7449.65,
 				nextPaycheck: "2026-12-30",
@@ -400,6 +404,7 @@ describe("safe spending per-paycheck card cycles", () => {
 	it("reads Unknown when the next paycheck is unknown", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: 392,
 				paycheckToday: null,
 				nextPaycheck: null,
@@ -441,6 +446,7 @@ describe("safe spending per-paycheck card cycles", () => {
 	it("hides the timeline note when the low equals spare cash; shows only the headline", () => {
 		const equal = render({
 			cash: {
+				dueItems: [],
 				spare: -100,
 				available: 100,
 				paycheckToday: null,
@@ -458,6 +464,7 @@ describe("safe spending per-paycheck card cycles", () => {
 	it("shows Drops to when the timeline low is below spare cash", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				spare: 300,
 				available: 300,
 				paycheckToday: null,
@@ -727,6 +734,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 				paycheck({ date: "2026-12-30", received: false }),
 			],
 			cash: {
+				dueItems: [],
 				available: 500,
 				paycheckToday: null,
 				nextPaycheck: "2026-11-30",
@@ -862,6 +870,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 	it("draws a segmented bar splitting cash now into due and spare cash", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: 392,
 				paycheckToday: null,
 				nextPaycheck: "2026-11-30",
@@ -901,6 +910,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 	it("adds today's paycheck to cash now when one lands today", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: 392,
 				paycheckToday: 7449.65,
 				nextPaycheck: "2026-12-30",
@@ -926,6 +936,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 	it("keeps the text caption when spare cash is negative", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: 392,
 				paycheckToday: null,
 				nextPaycheck: "2026-11-30",
@@ -945,6 +956,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 	it("keeps the text caption when spare cash is unknown", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: 392,
 				paycheckToday: null,
 				nextPaycheck: "2026-11-30",
@@ -962,6 +974,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 	it("keeps the text caption when cash now is unknown", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: null,
 				paycheckToday: null,
 				nextPaycheck: "2026-11-30",
@@ -979,6 +992,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 	it("keeps the text caption when money due before the next paycheck is unknown", () => {
 		const html = render({
 			cash: {
+				dueItems: [],
 				available: 392,
 				paycheckToday: null,
 				nextPaycheck: "2026-11-30",

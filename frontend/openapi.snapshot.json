@@ -6174,6 +6174,13 @@
 						"format": "double",
 						"type": ["number", "null"]
 					},
+					"dueItems": {
+						"description": "Every counted contribution to dueBeforeNextPaycheck in date order; known-zero contributions are omitted; never null",
+						"items": {
+							"$ref": "#/components/schemas/SafeSpendingDueItem"
+						},
+						"type": ["array", "null"]
+					},
 					"nextPaycheck": {
 						"type": ["string", "null"]
 					},
@@ -6191,8 +6198,49 @@
 					"paycheckToday",
 					"nextPaycheck",
 					"dueBeforeNextPaycheck",
-					"spare"
+					"spare",
+					"dueItems"
 				],
+				"type": "object"
+			},
+			"SafeSpendingDueItem": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"description": "Contribution in dollars; null when unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"billId": {
+						"description": "Direct-bill id for kind=bill",
+						"type": "string"
+					},
+					"cardAccountId": {
+						"description": "Card account id for kind=statement",
+						"type": "string"
+					},
+					"close": {
+						"description": "Statement close date for kind=statement",
+						"type": "string"
+					},
+					"date": {
+						"description": "UTC calendar date the amount is due",
+						"type": "string"
+					},
+					"kind": {
+						"enum": ["bill", "statement", "purchase"],
+						"type": "string"
+					},
+					"name": {
+						"description": "Bill name for kind=bill",
+						"type": "string"
+					},
+					"purchaseId": {
+						"description": "Planned purchase id for kind=purchase",
+						"type": "string"
+					}
+				},
+				"required": ["kind", "date", "amount"],
 				"type": "object"
 			},
 			"SafeSpendingOutputBody": {

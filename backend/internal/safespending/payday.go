@@ -87,6 +87,9 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		// reported. Planned purchases remain model data; nothing is invented.
 		applyPurchases(st, nil, baseCashFlow(st, nil, nil, horizon), horizon)
 	}
+	if st.s.Cash.DueItems == nil {
+		st.s.Cash.DueItems = []types.SafeSpendingDueItem{}
+	}
 	st.sortReasons()
 	return *st.s
 }

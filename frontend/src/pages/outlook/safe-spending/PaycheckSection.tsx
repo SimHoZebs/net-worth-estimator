@@ -20,11 +20,15 @@ function statementLabel(
 	accounts: readonly Account[],
 ): string {
 	const name = cardName(accounts, statement.cardAccountId);
-	// A closed statement fully paid reads "paid". `amount` stays the
+	// Statement segments name the cycle as well as the card; a closed
+	// statement fully paid keeps the `paid` suffix. `amount` stays the
 	// statement figure; `outstanding` is what remains unpaid.
+	const start = budgetDate(statement.start) ?? statement.start;
+	const close = budgetDate(statement.close) ?? statement.close;
+	const cycleName = `${name} · ${start} – ${close}`;
 	if (statement.kind === "closed" && statement.outstanding === 0)
-		return `${name} ${labels.statementPaidSuffix}`;
-	return name;
+		return `${cycleName} ${labels.statementPaidSuffix}`;
+	return cycleName;
 }
 
 /**

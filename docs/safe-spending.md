@@ -198,9 +198,41 @@ Corollaries, each pinned where it is computed:
   claimed payday drops out of the future-only cash timeline because its money
   is already in cash.
 
+## Details
+
+The Safe Spending card's **Details** link opens the side sheet's **Details**
+tab; **Configure** remains a separate tab. The transaction count stays on
+the Details tab.
+
+The **Spare cash breakdown** lists **Cash** (`cash.available`), **Today's
+paycheck** when present (`cash.paycheckToday`), a **Due before …** subtotal
+(`cash.dueBeforeNextPaycheck`, labeled **Due before <Mon D>** or **Due
+before next paycheck**, `Unavailable` when null), one indented row per
+counted contribution in `cash.dueItems`, then **Spare cash** (`cash.spare`).
+Due item labels read `<Mon D> <name>`. `cash.dueItems` is never null and
+lists every counted contribution in date order; contributions whose known
+amount is exactly zero in cents are omitted. Each item carries `kind`
+(`bill`, `statement`, `purchase`), `date`, `amount` (null when unknown),
+`billId?`, `name?` (bill name), `cardAccountId?`, `close?` (statement
+close), `purchaseId?`. A bill row names the bill; a statement row reads
+`<card name> statement`; a purchase row uses the purchase's display name.
+Invariant: when `cash.dueBeforeNextPaycheck` is known, the items'
+amounts sum to it exactly in cents; when it is unknown, every contribution
+found is still listed, with null `amount` for the unknown ones.
+
+The **Per-paycheck breakdown** renders one `PaycheckSection` per shown
+paycheck (`shownPaychecks` in `cardCycles.ts`): the paycheck's card
+statements, **Bills paid**, **Bills scheduled**, savings goal, planned
+purchases, **Left for card spending**, **From income**, **After savings
+goal**, **With cash**, with `cardOrder` from `effectiveCardAccountIds` and
+itemized bills filtered like the card; nothing navigates. Statement bar
+segments name the card and its cycle dates, e.g. `Card D · Nov 28 – Dec
+27`, with `paid` appended for a fully paid closed statement; `PaycheckSection`
+applies this naming on Safe Spending, Planned purchases, and elsewhere.
+
 ## Recorded activity
 
-The Transactions drawer shows recorded activity for the first ledger period,
+The Details drawer shows recorded activity for the first ledger period,
 from that paycheck's date through its period end capped at the full
 `cashAsOf` UTC day. The server owns the window (the first entry of
 `paychecks` with its `date` and `periodEnd`, plus `cashAsOf`) and the

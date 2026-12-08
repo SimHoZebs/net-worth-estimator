@@ -1,18 +1,18 @@
 import { dateLabel, isIsoDate } from "../../../domain/format.ts";
 
 export const SAFE_SPENDING_DETAIL_TABS = [
-	{ id: "transactions", label: "Transactions" },
+	{ id: "details", label: "Details" },
 	{ id: "configure", label: "Configure" },
 ] as const;
 
 export type SafeSpendingDetailTab =
 	(typeof SAFE_SPENDING_DETAIL_TABS)[number]["id"];
 
-/** The transactions tab is the only non-configure tab. */
-export function isSafeSpendingTransactionsTab(
+/** The details tab is the only non-configure tab. */
+export function isSafeSpendingDetailsTab(
 	tab: SafeSpendingDetailTab,
-): tab is "transactions" {
-	return tab === "transactions";
+): tab is "details" {
+	return tab === "details";
 }
 
 /** The server owns both ends of the first ledger period. Without a published

@@ -12,7 +12,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",
@@ -43,7 +44,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",
@@ -73,7 +75,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",
@@ -103,7 +106,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",
@@ -133,7 +137,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",
@@ -163,7 +168,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",
@@ -193,7 +199,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",
@@ -223,7 +230,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",
@@ -253,7 +261,8 @@
           "paycheckToday": null,
           "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": []
         },
         "paychecks": [],
         "periodStart": "",

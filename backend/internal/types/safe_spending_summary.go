@@ -37,6 +37,35 @@ type SafeSpendingCash struct {
 	NextPaycheck          *string  `json:"nextPaycheck"`
 	DueBeforeNextPaycheck *float64 `json:"dueBeforeNextPaycheck"`
 	Spare                 *float64 `json:"spare"`
+	// DueItems itemizes every counted contribution behind
+	// DueBeforeNextPaycheck, in date order; never null. Contributions whose
+	// known amount is exactly zero in cents are omitted. When
+	// DueBeforeNextPaycheck is known, item amounts sum to it exactly
+	// in cents. When it is unknown, every contribution found is still
+	// listed, with null amount for the unknown ones.
+	DueItems []SafeSpendingDueItem `json:"dueItems" doc:"Every counted contribution to dueBeforeNextPaycheck in date order; known-zero contributions are omitted; never null"`
+}
+
+// SafeSpendingDueItem is one counted contribution to
+// SafeSpendingCash.DueBeforeNextPaycheck. kind "bill" is a direct bill,
+// kind "statement" is a card payoff (CardAccountID and Close name the
+// statement; Date is its payoff date), kind "purchase" is a placed purchase
+// draw (PurchaseID names it). Amount is null when the contribution's amount
+// is unknown. BillID and Name are set for bills; Name holds the bill name.
+type SafeSpendingDueItem struct {
+	Kind   string   `json:"kind" enum:"bill,statement,purchase"`
+	Date   string   `json:"date" doc:"UTC calendar date the amount is due"`
+	Amount *float64 `json:"amount" doc:"Contribution in dollars; null when unknown"`
+	// BillID identifies a kind=bill row.
+	BillID string `json:"billId,omitempty" doc:"Direct-bill id for kind=bill"`
+	// Name is the bill name for kind=bill.
+	Name string `json:"name,omitempty" doc:"Bill name for kind=bill"`
+	// CardAccountID identifies the card for kind=statement.
+	CardAccountID string `json:"cardAccountId,omitempty" doc:"Card account id for kind=statement"`
+	// Close is the statement close date for kind=statement.
+	Close string `json:"close,omitempty" doc:"Statement close date for kind=statement"`
+	// PurchaseID identifies the planned purchase for kind=purchase.
+	PurchaseID string `json:"purchaseId,omitempty" doc:"Planned purchase id for kind=purchase"`
 }
 
 // SafeSpendingPaycheck is one paycheck period, from its paycheck date through

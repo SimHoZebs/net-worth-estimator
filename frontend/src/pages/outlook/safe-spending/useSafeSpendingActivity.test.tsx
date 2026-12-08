@@ -1,4 +1,5 @@
 import { render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { defaultSafeSpendingSettings } from "@/mocks/safeSpendingTestBuilders.ts";
@@ -114,5 +115,28 @@ describe("useSafeSpendingActivity", () => {
 		expect(screen.getByRole("dialog")).toBeTruthy();
 		expect(observers.summary).toHaveBeenCalledOnce();
 		expect(observers.transactions).toHaveBeenCalledWith(accounts);
+	});
+});
+
+describe("SafeSpendingPreview details link", () => {
+	it("opens the Details tab; the card itself is unchanged apart from link text", async () => {
+		const user = userEvent.setup();
+		const onDetail = vi.fn();
+		render(
+			<SafeSpendingPreview
+				accounts={accounts}
+				detail={null}
+				onDetail={onDetail}
+				onTabChange={vi.fn()}
+			/>,
+		);
+
+		const action = screen.getByRole("button", { name: "Details" });
+		expect(action.textContent).toContain("Details");
+		expect(
+			screen.queryByRole("button", { name: /transactions this period/i }),
+		).toBeNull();
+		await user.click(action);
+		expect(onDetail).toHaveBeenCalledWith("details");
 	});
 });

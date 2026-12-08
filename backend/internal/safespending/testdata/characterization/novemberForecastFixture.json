@@ -12,7 +12,23 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "card-a",
+              "close": "2026-10-17"
+            },
+            {
+              "kind": "bill",
+              "date": "2026-11-21",
+              "amount": 91.08,
+              "billId": "schedule:rent:2026-11-21",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -583,7 +599,23 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "card-a",
+              "close": "2026-10-17"
+            },
+            {
+              "kind": "bill",
+              "date": "2026-11-21",
+              "amount": 91.08,
+              "billId": "schedule:rent:2026-11-21",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -1154,7 +1186,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 91.08,
-          "spare": 300.92
+          "spare": 300.92,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2026-11-21",
+              "amount": 91.08,
+              "billId": "schedule:rent:2026-11-21",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -1732,7 +1773,16 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 91.08,
-          "spare": 300.92
+          "spare": 300.92,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2026-11-21",
+              "amount": 91.08,
+              "billId": "schedule:rent:2026-11-21",
+              "name": "rent"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -2310,7 +2360,30 @@
           "paycheckToday": 7449.65,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 6854.13,
-          "spare": 987.52
+          "spare": 987.52,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 275.55,
+              "cardAccountId": "card-a",
+              "close": "2026-11-17"
+            },
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 2615.01,
+              "cardAccountId": "card-b",
+              "close": "2026-11-19"
+            },
+            {
+              "kind": "bill",
+              "date": "2026-12-01",
+              "amount": 3963.57,
+              "billId": "schedule:housing:2026-12-01",
+              "name": "housing"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -2932,7 +3005,30 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 6854.13,
-          "spare": -6462.13
+          "spare": -6462.13,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 275.55,
+              "cardAccountId": "card-a",
+              "close": "2026-11-17"
+            },
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 2615.01,
+              "cardAccountId": "card-b",
+              "close": "2026-11-19"
+            },
+            {
+              "kind": "bill",
+              "date": "2026-12-01",
+              "amount": 3963.57,
+              "billId": "schedule:housing:2026-12-01",
+              "name": "housing"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -3554,7 +3650,30 @@
           "paycheckToday": null,
           "nextPaycheck": "2027-02-28",
           "dueBeforeNextPaycheck": 3889.56,
-          "spare": -3497.56
+          "spare": -3497.56,
+          "dueItems": [
+            {
+              "kind": "bill",
+              "date": "2027-01-30",
+              "amount": 999,
+              "billId": "schedule:later-period:2027-01-30",
+              "name": "later-period"
+            },
+            {
+              "kind": "statement",
+              "date": "2027-01-30",
+              "amount": 275.55,
+              "cardAccountId": "card-a",
+              "close": "2027-01-17"
+            },
+            {
+              "kind": "statement",
+              "date": "2027-01-30",
+              "amount": 2615.01,
+              "cardAccountId": "card-b",
+              "close": "2027-01-19"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -4282,7 +4401,23 @@
           "paycheckToday": 7449.65,
           "nextPaycheck": "2027-03-30",
           "dueBeforeNextPaycheck": 2890.56,
-          "spare": 4951.09
+          "spare": 4951.09,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2027-02-28",
+              "amount": 275.55,
+              "cardAccountId": "card-a",
+              "close": "2027-02-17"
+            },
+            {
+              "kind": "statement",
+              "date": "2027-02-28",
+              "amount": 2615.01,
+              "cardAccountId": "card-b",
+              "close": "2027-02-19"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -5016,7 +5151,23 @@
           "paycheckToday": 7449.65,
           "nextPaycheck": "2028-03-30",
           "dueBeforeNextPaycheck": 2890.56,
-          "spare": 4951.09
+          "spare": 4951.09,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2028-02-29",
+              "amount": 275.55,
+              "cardAccountId": "card-a",
+              "close": "2028-02-17"
+            },
+            {
+              "kind": "statement",
+              "date": "2028-02-29",
+              "amount": 2615.01,
+              "cardAccountId": "card-b",
+              "close": "2028-02-19"
+            }
+          ]
         },
         "paychecks": [
           {

@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
 	activePeriodCaption,
-	isSafeSpendingTransactionsTab,
+	isSafeSpendingDetailsTab,
 	SAFE_SPENDING_DETAIL_TABS,
 } from "./safeSpendingDetailModel.ts";
 
 describe("safe spending detail model", () => {
-	it("keeps Transactions first and Configure second without a ledger alias", () => {
+	it("keeps Details first and Configure second without a ledger alias", () => {
 		expect(SAFE_SPENDING_DETAIL_TABS).toEqual([
-			{ id: "transactions", label: "Transactions" },
+			{ id: "details", label: "Details" },
 			{ id: "configure", label: "Configure" },
 		]);
-		expect(isSafeSpendingTransactionsTab("transactions")).toBe(true);
-		expect(isSafeSpendingTransactionsTab("configure")).toBe(false);
+		expect(isSafeSpendingDetailsTab("details")).toBe(true);
+		expect(isSafeSpendingDetailsTab("configure")).toBe(false);
 	});
 
 	it("captions the server-owned first ledger period", () => {

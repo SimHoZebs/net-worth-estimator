@@ -119,7 +119,9 @@ export function resolveOverlay(
 					});
 				if (!rows) return { state: "pending" };
 				if (!rows.evaluations) return { state: "pending" };
-				const evaluation = rows.evaluations.find((item) => item.instanceId === key);
+				const evaluation = rows.evaluations.find(
+					(item) => item.instanceId === key,
+				);
 				return evaluation
 					? ready({
 							kind: "editor",
@@ -130,7 +132,7 @@ export function resolveOverlay(
 		}
 	}
 	if (search.detail !== undefined) {
-		const tab = search.tab ?? "transactions";
+		const tab = search.tab ?? "details";
 		const editKey = search.editTransaction;
 		if (editKey === undefined)
 			return ready({ kind: "safeSpendingDetail", tab, edit: null });

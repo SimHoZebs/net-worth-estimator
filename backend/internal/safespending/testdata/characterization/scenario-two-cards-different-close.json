@@ -12,7 +12,23 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "visa",
+              "close": "2026-10-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "amex",
+              "close": "2026-10-25"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -908,7 +924,23 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "visa",
+              "close": "2026-10-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "amex",
+              "close": "2026-10-25"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -1804,7 +1836,23 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "visa",
+              "close": "2026-10-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "amex",
+              "close": "2026-10-25"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -2709,7 +2757,23 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
-          "spare": null
+          "spare": null,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "visa",
+              "close": "2026-10-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2026-10-30",
+              "amount": null,
+              "cardAccountId": "amex",
+              "close": "2026-10-25"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -3605,7 +3669,23 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 300,
-          "spare": 5700
+          "spare": 5700,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 100,
+              "cardAccountId": "visa",
+              "close": "2026-11-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 200,
+              "cardAccountId": "amex",
+              "close": "2026-11-25"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -4542,7 +4622,23 @@
           "paycheckToday": null,
           "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 300,
-          "spare": 1700
+          "spare": 1700,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 100,
+              "cardAccountId": "visa",
+              "close": "2026-11-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2026-11-30",
+              "amount": 200,
+              "cardAccountId": "amex",
+              "close": "2026-11-25"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -5479,7 +5575,23 @@
           "paycheckToday": null,
           "nextPaycheck": "2027-02-28",
           "dueBeforeNextPaycheck": 300,
-          "spare": 1700
+          "spare": 1700,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2027-01-30",
+              "amount": 100,
+              "cardAccountId": "visa",
+              "close": "2027-01-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2027-01-30",
+              "amount": 200,
+              "cardAccountId": "amex",
+              "close": "2027-01-25"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -6452,7 +6564,23 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2027-03-30",
           "dueBeforeNextPaycheck": 300,
-          "spare": 5700
+          "spare": 5700,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2027-02-28",
+              "amount": 100,
+              "cardAccountId": "visa",
+              "close": "2027-02-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2027-02-28",
+              "amount": 200,
+              "cardAccountId": "amex",
+              "close": "2027-02-25"
+            }
+          ]
         },
         "paychecks": [
           {
@@ -7408,7 +7536,23 @@
           "paycheckToday": 4000,
           "nextPaycheck": "2028-03-30",
           "dueBeforeNextPaycheck": 300,
-          "spare": 5700
+          "spare": 5700,
+          "dueItems": [
+            {
+              "kind": "statement",
+              "date": "2028-02-29",
+              "amount": 100,
+              "cardAccountId": "visa",
+              "close": "2028-02-05"
+            },
+            {
+              "kind": "statement",
+              "date": "2028-02-29",
+              "amount": 200,
+              "cardAccountId": "amex",
+              "close": "2028-02-25"
+            }
+          ]
         },
         "paychecks": [
           {

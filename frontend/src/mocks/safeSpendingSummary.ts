@@ -16,6 +16,15 @@ export function summaryFixture(
 			nextPaycheck: "2026-11-30",
 			dueBeforeNextPaycheck: 91.08,
 			spare: 300.92,
+			dueItems: [
+				{
+					kind: "bill",
+					date: "2026-11-21",
+					amount: 91.08,
+					billId: "schedule:rent:2026-11-21",
+					name: "rent",
+				},
+			],
 		},
 		paychecks: [
 			{

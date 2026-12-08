@@ -65,6 +65,23 @@ function statementLiteral(statement) {
 	return `{\n${indent(lines.join("\n"), 1)}\n}`;
 }
 
+function dueItemLiteral(item) {
+	const fields = [
+		"kind",
+		"date",
+		"amount",
+		"billId",
+		"name",
+		"cardAccountId",
+		"close",
+		"purchaseId",
+	];
+	const lines = fields
+		.filter((field) => item[field] !== undefined)
+		.map((field) => `${field}: ${literal(item[field])},`);
+	return `{\n${indent(lines.join("\n"), 1)}\n}`;
+}
+
 function purchaseDrawLiteral(draw) {
 	const fields = ["purchaseId", "amount", "kind"];
 	const lines = fields.map((field) => `${field}: ${literal(draw[field])},`);
@@ -102,6 +119,7 @@ export function renderSafeSpendingSummaryMock(cut) {
 	const summary = cut.summary;
 	const cash = summary.cash ?? {};
 	const bills = (summary.bills ?? []).map(billLiteral).join(",\n\t");
+	const dueItems = (cash.dueItems ?? []).map(dueItemLiteral).join(",\n");
 	const paychecks = (summary.paychecks ?? [])
 		.map(paycheckLiteral)
 		.join(",\n\t");
@@ -123,6 +141,7 @@ export function summaryFixture(
 			nextPaycheck: ${literal(cash.nextPaycheck)},
 			dueBeforeNextPaycheck: ${literal(cash.dueBeforeNextPaycheck)},
 			spare: ${literal(cash.spare)},
+			dueItems: ${dueItems ? `[\n${indent(dueItems, 1)}\n]` : "[]"},
 		},
 		paychecks: [
 	${paychecks},
