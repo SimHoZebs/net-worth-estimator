@@ -69,6 +69,7 @@ function mockupSummary(
 				periodEnd: "2027-01-29",
 				received: false,
 				left: -1297.12,
+				savingsGoal: 500,
 				bills: [
 					bill({
 						id: "housing",
@@ -108,6 +109,7 @@ function mockupSummary(
 				periodEnd: "2027-02-27",
 				received: false,
 				left: 2588.68,
+				savingsGoal: 500,
 				statements: [
 					statement("card-b", "2026-12-20", "2027-01-19", "open", "2027-01-30"),
 					statement(
@@ -178,11 +180,47 @@ describe("safe spending per-paycheck card cycles", () => {
 		);
 		expect(html).not.toContain("paycheck-amount-");
 		expect(html).toContain("Left for card spending");
-		// Signed left; danger tone on a negative.
+		expect(html).toContain("Savings goal");
+		// Left for card spending shows room before the goal; danger only
+		// when income itself is short.
 		expect(html).toContain(
-			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-12-30">−$1,297.12',
+			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-12-30">−$797.12',
 		);
-		expect(html).toContain('data-testid="paycheck-left-2027-01-30">$2,588.68');
+		expect(html).toContain('data-testid="paycheck-left-2027-01-30">$3,088.68');
+		// Savings goal status: full goal kept in normal tone when spending
+		// stays inside income; Missed in danger tone past income + goal.
+		expect(html).toContain(
+			'class="tabular-nums text-danger-text" data-testid="paycheck-goal-status-2026-12-30">Missed',
+		);
+		expect(html).toContain(
+			'class="tabular-nums" data-testid="paycheck-goal-status-2027-01-30">$500.00 kept',
+		);
+	});
+
+	it("renders partly-kept savings goal in warning tone while card spending stays affordable", () => {
+		const html = render({
+			effectiveCardAccountIds: [],
+			paychecks: [
+				paycheck({
+					date: "2026-12-30",
+					periodEnd: "2027-01-29",
+					received: false,
+					left: -300,
+					savingsGoal: 500,
+					statements: [],
+					bills: [],
+				}),
+			],
+		});
+		expect(html).toContain(
+			'class="tabular-nums" data-testid="paycheck-left-2026-12-30">$200.00',
+		);
+		expect(html).toContain(
+			'class="tabular-nums text-warning-text" data-testid="paycheck-goal-status-2026-12-30">$200.00 of $500.00 kept',
+		);
+		expect(html).not.toContain(
+			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-12-30"',
+		);
 	});
 
 	it("renders AccountEntry account icon + name captioned with cycle dates", () => {
@@ -253,15 +291,18 @@ describe("safe spending per-paycheck card cycles", () => {
 		expect(html).toContain(
 			'data-testid="paycheck-left-2026-12-30">Unavailable',
 		);
+		expect(html).toContain(
+			'data-testid="paycheck-goal-status-2026-12-30">Unavailable',
+		);
 		expect(html).not.toContain(
-			'data-testid="paycheck-left-2026-12-30">−$1,297.12',
+			'data-testid="paycheck-left-2026-12-30">−$797.12',
 		);
 	});
 
 	it("renders proven zero left as $0.00 and never as a status", () => {
 		const summary = mockupSummary();
 		const paychecks = (summary.paychecks ?? []).map((paycheck, index) =>
-			index === 0 ? { ...paycheck, left: 0 } : paycheck,
+			index === 0 ? { ...paycheck, left: 0, savingsGoal: 0 } : paycheck,
 		);
 		const html = renderToStaticMarkup(
 			<SafeSpendingBudget

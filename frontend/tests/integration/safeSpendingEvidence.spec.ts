@@ -1202,3 +1202,51 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 		await api.dispose();
 	}
 });
+
+test("a paycheck with a savings goal shows how much of the goal is kept", async ({
+	page,
+}) => {
+	const api = await request.newContext();
+	try {
+		await seedEvidence(api);
+		const response = await api.get(`${FIXTURE_API}/v1/safe-spending-summary`);
+		expect(response.ok(), await response.text()).toBe(true);
+		const summary = await response.json();
+		const firstPaycheck = summary.paychecks?.[0];
+		expect(firstPaycheck).toBeTruthy();
+		const date = firstPaycheck.date as string;
+
+		await page.route("**/v1/safe-spending-summary", async (route) => {
+			const current = await route.fetch();
+			const body = await current.json();
+			await route.fulfill({
+				response: current,
+				json: {
+					...body,
+					paychecks: [
+						{
+							...firstPaycheck,
+							left: -300,
+							savingsGoal: 500,
+							statements: [],
+							bills: [],
+						},
+					],
+				},
+			});
+		});
+		await page.goto("/outlook");
+		const card = page.getByRole("region", { name: "Safe spending" });
+		await expect(card.getByTestId(`paycheck-left-${date}`)).toHaveText(
+			"$200.00",
+		);
+		await expect(card.getByTestId(`paycheck-goal-status-${date}`)).toHaveText(
+			"$200.00 of $500.00 kept",
+		);
+		await expect(card.getByTestId(`paycheck-goal-status-${date}`)).toHaveClass(
+			/text-warning-text/,
+		);
+	} finally {
+		await api.dispose();
+	}
+});

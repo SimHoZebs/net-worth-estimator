@@ -10,6 +10,10 @@ export const SAFE_SPENDING_LABELS = {
 	withCash: "With cash",
 	savingsGoalPerPaycheck: "Savings goal per paycheck",
 	savingsGoal: "Savings goal",
+	/** Savings-goal status suffix/verb on the per-paycheck Savings goal row. */
+	kept: "kept",
+	/** Savings-goal status when spending passed the goal and income. */
+	missed: "Missed",
 	left: "Left",
 	billsPaid: "Bills paid",
 	billsScheduled: "Bills scheduled",

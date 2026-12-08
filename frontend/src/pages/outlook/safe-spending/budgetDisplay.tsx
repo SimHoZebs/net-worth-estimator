@@ -42,6 +42,7 @@ export function BudgetMetric({
 	missingText,
 	stacked,
 	primary,
+	display,
 }: {
 	label: string;
 	value: number | null | undefined;
@@ -51,6 +52,7 @@ export function BudgetMetric({
 	missingText?: string;
 	stacked?: boolean;
 	primary?: boolean;
+	display?: { text: string; className?: string };
 }) {
 	return (
 		<div
@@ -70,13 +72,22 @@ export function BudgetMetric({
 					primary && "text-xl font-semibold",
 				)}
 			>
-				<BudgetAmount
-					value={value}
-					testId={testId}
-					describeShortfall={describeShortfall}
-					showPlus={showPlus}
-					missingText={missingText}
-				/>
+				{display ? (
+					<span
+						className={cn("tabular-nums", display.className)}
+						data-testid={testId}
+					>
+						{display.text}
+					</span>
+				) : (
+					<BudgetAmount
+						value={value}
+						testId={testId}
+						describeShortfall={describeShortfall}
+						showPlus={showPlus}
+						missingText={missingText}
+					/>
+				)}
 			</dd>
 		</div>
 	);

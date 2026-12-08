@@ -3,11 +3,12 @@ import { useId } from "react";
 import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingPaycheckStatement } from "@/api/generated/model/safeSpendingPaycheckStatement.ts";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
-import { exactMoney, moneyCents } from "@/domain/format.ts";
+import { exactMoney } from "@/domain/format.ts";
 import type { Account } from "@/domain/model.ts";
 import { BudgetAmount, budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
 import { cardName, sortStatementsByCardOrder } from "./cardOrder.ts";
 import { PaycheckBills } from "./PaycheckBills.tsx";
+import { fromIncomeCents } from "./paycheckAmounts.ts";
 import {
 	buildPaycheckBudgetGraph,
 	type PurchaseSegmentInput,
@@ -106,12 +107,8 @@ export function PaycheckSection({
 	// the shared shortest-string rule so the row cannot disagree with the
 	// served left by a floating-point artifact. Null when left is unknown
 	// or an amount is outside the cent domain.
-	const leftCents = paycheck.left == null ? null : moneyCents(paycheck.left);
-	const savingsGoalCents = moneyCents(paycheck.savingsGoal);
-	const fromIncome =
-		leftCents === null || savingsGoalCents === null
-			? null
-			: (leftCents + savingsGoalCents) / 100;
+	const incomeCents = fromIncomeCents(paycheck.left, paycheck.savingsGoal);
+	const fromIncome = incomeCents === null ? null : incomeCents / 100;
 	return (
 		<section aria-label={heading} className="grid gap-2">
 			<div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

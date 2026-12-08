@@ -78,4 +78,25 @@ describe("safe spending budget amount", () => {
 		expect(html).not.toContain("—");
 		expect(html).not.toContain("Unavailable");
 	});
+
+	it("renders optional preformatted text with a tone in the existing value slot", () => {
+		const html = renderToStaticMarkup(
+			<BudgetMetric
+				label="Savings goal"
+				value={123}
+				testId="goal-status"
+				display={{
+					text: "$2.00 of $4.00 kept",
+					className: "text-warning-text",
+				}}
+			/>,
+		);
+		expect(html).toContain(
+			'<span class="tabular-nums text-warning-text" data-testid="goal-status">$2.00 of $4.00 kept</span>',
+		);
+		expect(html).toContain(
+			'<dd class="m-0 min-w-0 font-medium [overflow-wrap:anywhere]">',
+		);
+		expect(html).not.toContain("$123.00");
+	});
 });

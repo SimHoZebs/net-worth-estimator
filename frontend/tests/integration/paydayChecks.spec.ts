@@ -180,10 +180,13 @@ test("safe spending separates spare cash and paycheck left", async ({
 		card.getByRole("heading", { name: "Dec 30 paycheck", exact: true }),
 	).toBeVisible();
 	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
-		"$95.52",
+		"$595.52",
 	);
 	await expect(card.getByTestId("paycheck-left-2026-12-30")).toHaveText(
-		"$6,949.65",
+		"$7,449.65",
+	);
+	await expect(card.getByTestId("paycheck-goal-status-2026-11-30")).toHaveText(
+		"$500.00 kept",
 	);
 	await expect(card.getByTestId("card-cycle-card-b-2026-11-19")).toBeVisible();
 	await expect(card.getByTestId("card-cycle-card-a-2026-12-17")).toBeVisible();
@@ -296,13 +299,19 @@ test("missing and negative amounts leave independently known evidence visible", 
 	await expect(card.getByTestId("spare-cash")).toHaveText(
 		"Cash balance missing",
 	);
-	// independently known evidence stays visible; an overdrawn paycheck
-	// keeps its signed left with the danger tone
+	// independently known evidence stays visible; spending inside the
+	// savings goal shifts savings, not card-spending room
 	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
-		"−$110.00",
+		"$390.00",
 	);
-	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveClass(
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).not.toHaveClass(
 		/text-danger-text/,
+	);
+	await expect(card.getByTestId("paycheck-goal-status-2026-11-30")).toHaveText(
+		"$390.00 of $500.00 kept",
+	);
+	await expect(card.getByTestId("paycheck-goal-status-2026-11-30")).toHaveClass(
+		/text-warning-text/,
 	);
 	await expect(card.getByTestId("card-cycle-card-b-2026-11-19")).toBeVisible();
 	await expect(
@@ -371,7 +380,7 @@ test("paycheck budget uses header Save, native validation, and one complete requ
 		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
 	).toBeVisible();
 	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
-		"$95.52",
+		"$595.52",
 	);
 });
 

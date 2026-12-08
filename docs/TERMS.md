@@ -160,11 +160,17 @@ calculation authority; the quoted labels are the exact interface strings.
   still owed used by the cash check and timeline). It is signed and null
   when any input is unknown. Only paychecks with a live statement feeding
   them are published; a received paycheck that no live statement feeds is
-  omitted. Displayed as "Left for card spending".
+  omitted. Displayed as "Left for card spending". On the Safe Spending
+  card each paycheck's value under this label is **From income**, not the
+  served `left`: served `left` plus `savingsGoal`, in integer cents. It
+  shows room before the savings goal rather than a hard spending limit; a
+  negative value keeps the danger tone when From income is below zero; an
+  unknown value reads "Unavailable".
 - **Open card cycles** are currently accumulating card statements. On the
   Safe Spending card, every shown paycheck is a section whose heading is
-  "<Mon D> paycheck", followed by **Left for card spending**, open card
-  cycles, and bills. Closed and scheduled cycles are not rendered. Each
+  "<Mon D> paycheck", followed by **Left for card spending**, the
+  **Savings goal** status when the paycheck has a goal, open card cycles,
+  and bills. Closed and scheduled cycles are not rendered. Each
   open-cycle row shows the card's account icon and name, captioned with
   its cycle dates (`<start> – <close>`). Rows sort by `close` ascending,
   tie-broken by effective card order; no per-cycle amount, paycheck name,
@@ -178,18 +184,31 @@ calculation authority; the quoted labels are the exact interface strings.
   it ends at the later of the last paycheck paying an open statement,
   **Default**, and **ReceivedWithBills**; later paychecks are omitted.
   A shown paycheck without an open cycle still shows its header, **Left
-  for card spending**, and bills. The only per-paycheck amount shown on
-  this card is **Left for card spending**; **From income**, **After
-  savings goal** and **With cash** show on Planned purchases paycheck
-  sections.
+  for card spending**, **Savings goal** when its goal **G** > 0, and
+  bills. On this card per paycheck, **Left for card spending** shows
+  **From income** and **Savings goal** shows which part of **G** is kept;
+  **From income**, **After savings goal** and **With cash** show as
+  separate labels on Planned purchases paycheck sections.
 - **From income** is the paycheck minus the card statements it pays, the
   direct bills in its period and the planned purchases, which is left plus
   the savings goal back. It shows whether the paycheck alone covered its
   statements and bills. It is signed and null when left is unknown.
-  Displayed as "From income".
+  Displayed as "From income" on Planned purchases; on Safe Spending it is
+  the value under **Left for card spending**.
+- **Savings goal** on Safe Spending reports which part of the per-paycheck
+  savings goal **G** > 0 remains protected when served `left` dips into
+  the goal; it does not make ordinary goal-setting into overspending. Let
+  **K** = **G** + served `left`, in cents:
+  - served `left` ≥ 0 → `$G kept`, normal tone;
+  - −**G** ≤ served `left` < 0 → `$K of $G kept`, warning tone;
+  - served `left` < −**G** (From income < 0) → "Missed", danger tone;
+  - served `left` unknown → "Unavailable".
+
+  No row is shown when **G** = 0. Displayed as "Savings goal".
+
 - **After savings goal** is the served `left`: From income minus the
   per-paycheck savings goal. It is signed and null when any input is
-  unknown. Displayed as "After savings goal".
+  unknown. Displayed as "After savings goal" on Planned purchases.
 - **With cash** is the lowest projected cash balance within that paycheck's
   period (`cashLow`), on the same dated timeline that reports the overall
   guard. The first published paycheck's window starts at the cash cut using

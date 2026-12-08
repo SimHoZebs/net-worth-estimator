@@ -10,15 +10,24 @@ verbatim.
   period** runs from its paycheck through the day before the next paycheck.
 - **Left for card spending** is the paycheck minus the card statements it
   pays, the in-period direct bills, the savings goal and planned purchases.
-  This is how much more the cards feeding this paycheck can take. On the
-  Safe Spending card each shown paycheck shows only this signed amount; a
+  The served `left` is what remains after the savings goal. On the Safe
+  Spending card each shown paycheck displays **From income**: served left
+  plus the savings goal back, in integer cents. It shows room before the
+  savings goal rather than presenting the goal as a hard spending limit. A
   negative value keeps the danger tone with a minus sign; an unknown value
-  reads "Unavailable". **From income**, **After savings goal** and **With
-  cash** appear on Planned purchases paycheck sections only: **From income**
-  is the paycheck minus its statements, bills and planned purchases, which
-  is left plus the savings goal back; **After savings goal** is the served
-  left; **With cash** is the lowest projected cash within that paycheck's
-  period.
+  reads "Unavailable".
+- **Savings goal** on Safe Spending, shown when the per-paycheck savings
+  goal **G** is positive, reports how much of it is kept. Let **K** =
+  **G** + served left, in cents:
+  - served left ≥ 0 → `$G kept` in normal text;
+  - −**G** ≤ served left < 0 → `$K of $G kept` in warning tone;
+  - served left < −**G**, so From income < 0 → "Missed" in danger tone;
+  - served left unknown → "Unavailable".
+- **From income**, **After savings goal** and **With cash** appear on
+  Planned purchases paycheck sections only: **From income** is the paycheck
+  minus its statements, bills and planned purchases, which is left plus the
+  savings goal back; **After savings goal** is the served left; **With
+  cash** is the lowest projected cash within that paycheck's period.
 - **Spare cash** is cash now minus the direct bills and card payoffs dated
   before the next paycheck. It is separate from left and is never added to
   it. On the card the Spare cash block names the reserve source **From the
@@ -37,15 +46,16 @@ verbatim.
   unknown it reads "Short by $X before a scheduled payment". A shortage
   appears only in spare cash and this note, never in the paycheck amounts.
 - Each shown paycheck is a section headed "<Mon D> paycheck" with its
-  **Left for card spending** row and its in-period **Bills paid** and
-  **Bills scheduled** groups. Only **open** card cycles render, listed
-  under their paycheck. Closed and scheduled cycles are not shown. Each
-  open row shows the card's account icon and name, captioned with its cycle
-  dates ("<start> – <close>"); rows sort by `close` ascending, tie-broken
-  by effective card order. No per-cycle amounts, paycheck repetition,
-  status markers or indentation are shown. No per-paycheck totals beyond
-  **Left for card spending** are added on Safe Spending. Shown paychecks
-  form a contiguous range of the paycheck ledger. Let **Default** be the
+  **Left for card spending** row, **Savings goal** status when **G** > 0,
+  and its in-period **Bills paid** and **Bills scheduled** groups. Only
+  **open** card cycles render, listed under their paycheck. Closed and
+  scheduled cycles are not shown. Each open row shows the card's account
+  icon and name, captioned with its cycle dates ("<start> – <close>"); rows
+  sort by `close` ascending, tie-broken by effective card order. No
+  per-cycle amounts, paycheck repetition, status markers or indentation are
+  shown. No per-paycheck totals beyond **Left for card spending** and
+  **Savings goal** are added on Safe Spending. Shown paychecks form a
+  contiguous range of the paycheck ledger. Let **Default** be the
   first paycheck not yet received, or the last published one when all are
   received. Let **ReceivedWithBills** be the latest received paycheck when
   any bill row on it is shown under the itemized-row cutoff. The range
@@ -53,8 +63,9 @@ verbatim.
   **Default**, and **ReceivedWithBills**; it ends at the later of the last
   paycheck paying an open statement, **Default**, and **ReceivedWithBills**.
   Later paychecks are omitted. A shown paycheck without an open cycle
-  still shows its header, **Left for card spending**, and bills. A link to
-  Planned purchases appears when any shown paycheck has purchase draws.
+  still shows its header, **Left for card spending**, **Savings goal** when
+  **G** > 0, and bills. A link to Planned purchases appears when any shown
+  paycheck has purchase draws.
   Per paycheck, bills split into **Bills paid** (`paid` or `pending`) and
   **Bills scheduled** (`unpaid` or `unknown`); bills inside a paycheck
   are not separately grouped by paycheck. Bill rows are shown only for
@@ -316,6 +327,7 @@ statement feeding it — its only in-scope statement is the settled Oct 19
 close — while its period still drives the bills, the cash check and the
 dated timeline. The Nov 30 paycheck of $7,449.65 carries the $275.55
 card-a and $2,615.01 card-b statements plus the $3,963.57 housing bill,
-leaving $95.52 after the $500 goal. The $91.08 rent falls inside the received
+leaving $95.52 after the $500 goal. The card shows that paycheck as $595.52
+Left for card spending with "$500.00 kept" on its Savings goal row. The $91.08 rent falls inside the received
 period. Cash of $392 covers the $91.08 due before the Nov 30 paycheck,
 leaving $300.92 spare, and the dated timeline bottoms at the same $300.92.
