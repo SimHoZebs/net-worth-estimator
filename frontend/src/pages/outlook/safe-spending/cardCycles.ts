@@ -61,15 +61,17 @@ function findLastIndex(
 }
 
 /**
- * Contiguous slice of `summary.paychecks` (ascending). Start is the
- * earliest of the first paycheck paying an open statement, the default
- * paycheck, and the latest received paycheck when any of its bill rows is
- * visible under `visibleBefore`; end is the later of the last paycheck
- * paying an open statement and the same inclusions. The default paycheck is
- * the first not yet received, or the last published one when all are
- * received. Later paychecks are omitted. With no tracked cards only the
- * default paycheck remains; closed and scheduled statements do not extend
- * the range.
+ * Details-tab slice of `summary.paychecks` (ascending). Contiguous slice.
+ * Start is the earliest of the first paycheck paying an open statement,
+ * the default paycheck, and the latest received paycheck when any of its
+ * bill rows is visible under `visibleBefore`; end is the later of the
+ * last paycheck paying an open statement and the same inclusions. The
+ * default paycheck is the first not yet received, or the last published
+ * one when all are received. Later paychecks are omitted. With no open
+ * cycle on any paycheck the range is the default paycheck plus that
+ * received paycheck when it has visible bills; closed and scheduled
+ * statements do not extend the range. Wider than the card's `buildCardCyclePaychecks`:
+ * paychecks without an open cycle still render here.
  */
 export function shownPaychecks(
 	summary: SafeSpendingSummary,
@@ -132,18 +134,21 @@ function statementRow(
 }
 
 /**
- * Grouped Card cycles model. Per shown paycheck in order, open statements
- * sort by `close` ascending, tie-broken by effective card order. Closed
- * and scheduled statements are not rendered. Paychecks without an open
- * cycle still carry their header, left amount and bills.
+ * Grouped Card cycles model. Only paychecks paying at least one open
+ * card statement, in ledger order. Per paycheck, open statements sort by
+ * `close` ascending, tie-broken by effective card order. Closed and
+ * scheduled statements are not rendered. Paychecks without an open cycle
+ * are omitted from the card without changing any amount: their unpaid
+ * bills dated before the next paycheck still count in Due before, and the
+ * Details tab shows them when inside `shownPaychecks`. No contiguity
+ * padding.
  */
 export function buildCardCyclePaychecks(
 	summary: SafeSpendingSummary,
 	accounts: readonly Account[],
-	visibleBefore?: string,
 ): CardCyclePaycheck[] {
 	const cardOrder = summary.effectiveCardAccountIds ?? [];
-	return shownPaychecks(summary, visibleBefore).map((paycheck) => ({
+	return (summary.paychecks ?? []).filter(hasOpenStatement).map((paycheck) => ({
 		paycheck,
 		left: paycheck.left,
 		cycles: statementsOf(paycheck)

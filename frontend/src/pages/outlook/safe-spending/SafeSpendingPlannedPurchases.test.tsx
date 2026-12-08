@@ -47,7 +47,7 @@ describe("safe spending planned purchases link", () => {
 				],
 			}),
 		);
-		expect(plannedPurchasesLink()).toBeDefined();
+		expect(plannedPurchasesLink()).not.toBeNull();
 	});
 
 	it("ignores purchase draws on paychecks outside the shown range", () => {
@@ -87,12 +87,23 @@ describe("safe spending planned purchases link", () => {
 				paycheck({
 					date: "2026-11-30",
 					received: false,
+					statements: [
+						{
+							cardAccountId: "card-a",
+							start: "2026-10-18",
+							close: "2026-11-17",
+							payoffDate: "2026-11-30",
+							amount: 0,
+							kind: "open",
+							outstanding: 0,
+						},
+					],
 					purchases: [{ purchaseId: "x", amount: 10, kind: "buy" }],
 					purchasesTotal: 10,
 				}),
 			],
 		});
 		setup(summary);
-		expect(plannedPurchasesLink()).toBeDefined();
+		expect(plannedPurchasesLink()).not.toBeNull();
 	});
 });

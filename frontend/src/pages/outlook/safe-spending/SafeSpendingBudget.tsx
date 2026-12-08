@@ -110,13 +110,11 @@ export function SafeSpendingBudget({
 			</div>
 		);
 	}
-	// Every shown paycheck lists its card cycles and in-period bills;
-	// no paycheck stepping.
-	const cyclePaychecks = buildCardCyclePaychecks(
-		summary,
-		accounts,
-		billsVisibleBefore,
-	);
+	// Only paychecks paying an open card cycle; no paycheck stepping.
+	// Dropping paychecks without an open cycle changes no amount: their
+	// unpaid bills before the next paycheck still count in "Due before",
+	// and Details shows them when inside `shownPaychecks`.
+	const cyclePaychecks = buildCardCyclePaychecks(summary, accounts);
 	// A small link to the Planned purchases page when any shown paycheck
 	// carries purchase draws.
 	const hasPurchaseDraws = cyclePaychecks.some(

@@ -1179,12 +1179,51 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 		expect(summary.cash.available).not.toBeNull();
 		expect(summary.reasons).toContain("statement-balance-unavailable");
 
+		await page.route("**/v1/safe-spending-summary", async (route) => {
+			const current = await route.fetch();
+			const body = await current.json();
+			const paychecks = [...(body.paychecks ?? [])];
+			const firstOpenIndex = paychecks.findIndex(
+				(paycheck: { statements?: { kind: string }[] }) =>
+					(paycheck.statements ?? []).some(
+						(statement) => statement.kind === "open",
+					),
+			);
+			expect(firstOpenIndex).toBeGreaterThanOrEqual(0);
+			const template = paychecks[firstOpenIndex]!;
+			// One extra paycheck paying an open cycle with unknown left:
+			// paychecks without an open cycle no longer render at all.
+			paychecks.push({
+				...template,
+				date: "2999-01-01",
+				periodEnd: "2999-01-30",
+				left: null,
+				bills: [],
+				statements: [
+					{
+						cardAccountId: "unknown-checkpoint-card",
+						start: "2998-12-01",
+						close: "2998-12-19",
+						payoffDate: "2999-01-01",
+						amount: null,
+						kind: "open",
+						outstanding: null,
+					},
+				],
+			});
+			await route.fulfill({
+				response: current,
+				json: { ...body, paychecks },
+			});
+		});
 		await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
 		await page.goto("/outlook");
 		const card = page.getByRole("region", { name: "Safe spending" });
 		// Unknown card payoffs leave only the funding paycheck's left
 		// unknown rather than a clamped zero; a later paycheck still
 		// renders with its own figures. All shown paychecks list at once.
+		// Only paychecks paying an open card cycle render; paychecks
+		// without an open cycle are dropped from the card.
 		await expect(
 			card.getByText("Left for card spending").first(),
 		).toBeVisible();
@@ -1237,7 +1276,17 @@ test("a paycheck with a savings goal shows how much of the goal is kept", async 
 							...firstPaycheck,
 							left: -300,
 							savingsGoal: 500,
-							statements: [],
+							statements: [
+								{
+									cardAccountId: "evidence-card",
+									start: "2026-01-01",
+									close: "2026-01-02",
+									payoffDate: date,
+									amount: 0,
+									kind: "open",
+									outstanding: 0,
+								},
+							],
 							bills: [],
 						},
 					],

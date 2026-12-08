@@ -174,18 +174,13 @@ calculation authority; the quoted labels are the exact interface strings.
   open-cycle row shows the card's account icon and name, captioned with
   its cycle dates (`<start> – <close>`). Rows sort by `close` ascending,
   tie-broken by effective card order; no per-cycle amount, paycheck name,
-  status marker, or indentation is added. Shown paychecks are a contiguous
-  range of `paychecks`. Let
-  **Default** be the first paycheck not yet received, or the last
-  published paycheck when all are received. Let **ReceivedWithBills** be
-  the latest received paycheck when any bill row on it is shown under the
-  itemized-row cutoff. The range starts at the earliest of the first
-  paycheck paying an open statement, **Default**, and **ReceivedWithBills**;
-  it ends at the later of the last paycheck paying an open statement,
-  **Default**, and **ReceivedWithBills**; later paychecks are omitted.
-  A shown paycheck without an open cycle still shows its header, **Left
-  for card spending**, **Savings goal** when its goal **G** > 0, and
-  bills. On this card per paycheck, **Left for card spending** shows
+  status marker, or indentation is added. The card shows only paychecks
+  paying at least one open card cycle, in ledger order; paychecks without
+  an open cycle are dropped entirely — including the latest received
+  paycheck kept for its bills and the next paycheck when it has no open
+  cycle — with no contiguity padding. Dropping a paycheck from the card changes no amount: its unpaid bills dated before the next paycheck still count in **Due before …**, and the Details tab still shows it when it falls inside the Details range. If no paycheck
+  pays an open card cycle, the card shows **Spare cash** and no paycheck
+  sections. On this card per paycheck, **Left for card spending** shows
   **From income** and **Savings goal** shows which part of **G** is kept;
   **From income**, **After savings goal** and **With cash** show as
   separate labels on Planned purchases paycheck sections.
@@ -235,8 +230,8 @@ calculation authority; the quoted labels are the exact interface strings.
   the last such entry in `paychecks`). Displayed as "From the <date>
   paycheck" with the paycheck date in `<time>`. Omitted when no paycheck
   has been received; the paycheck's own bills are listed under **Bills
-  paid** and **Bills scheduled** on that paycheck when it is shown or it
-  is the latest received paycheck, never its card statements.
+  paid** and **Bills scheduled** on that paycheck when it is shown in
+  Details, never its card statements. Dropping a paycheck from the card changes no amount; its unpaid bills dated before the next paycheck still count in **Due before …**.
 - **Due before …** is the cash-pool segment for money due
   before the next paycheck (`cash.dueBeforeNextPaycheck`); with **Spare
   cash** it splits cash now in a segmented bar. Displayed as "Due before <Mon D>"
@@ -273,7 +268,18 @@ calculation authority; the quoted labels are the exact interface strings.
   ("<card name> · <start> – <close>", e.g. "Card D · Nov 28 – Dec 27"),
   keeping `paid` on a fully paid closed statement. `PaycheckSection`
   applies the naming generally, including Planned purchases. No navigation
-  is added.
+  is added. The Details set is wider than the card's shown-paycheck set:
+  `shownPaychecks` returns a contiguous range of `paychecks`. Let
+  **Default** be the first paycheck not yet received, or the last
+  published paycheck when all are received. Let **ReceivedWithBills** be
+  the latest received paycheck when any bill row on it is shown under the
+  itemized-row cutoff. The range starts at the earliest of the first
+  paycheck paying an open statement, **Default**, and **ReceivedWithBills**;
+  it ends at the later of the last paycheck paying an open statement,
+  **Default**, and **ReceivedWithBills**; later paychecks are omitted. A
+  paycheck without an open cycle still renders here when inside the range,
+  including a received paycheck kept for its bills. Dropping a paycheck from the card changes no amount; its unpaid bills dated before the next paycheck still count in **Due before …**. With no open cycle on any paycheck the range is **Default** plus **ReceivedWithBills** when present; closed and scheduled statements do not
+  extend the range.
 - **Spending on open statements** is the drawer card rows from each card's
   open statement start. Displayed as "Spending on open statements".
 - **Cash payments this period** is the drawer cash rows from `periodStart`.
@@ -287,16 +293,16 @@ calculation authority; the quoted labels are the exact interface strings.
   are the unpaid remainder (`billsScheduled`); itemized scheduled rows have
   status `unpaid` or `unknown`, itemized paid rows have status `paid` or
   `pending`. When known they sum to the period's bills in cents. Each
-  paycheck carries its bill rows (`bills` on each paycheck); per paycheck
-  the card lists them under those two labels. Bill rows are shown only for
-  bills dated before the first day of the month after the cash cut; bills
-  dated later are hidden, but their amounts remain in that paycheck's
-  **Left for card spending**, and in the **Bills paid** / **Bills
-  scheduled** totals on the Planned purchases paycheck section. On Safe
-  Spending only itemized bill rows are shown per paycheck; no separate
-  **Bills paid** / **Bills scheduled** totals are added. A missing or
-  unparseable cash cut hides no itemized rows. Displayed as "Bills paid"
-  and "Bills scheduled".
+  paycheck carries its bill rows (`bills` on each paycheck); per shown
+  paycheck the card lists them under those two labels. Bill rows are shown
+  only for bills dated before the first day of the month after the cash
+  cut; bills dated later are hidden, but their amounts remain in that
+  paycheck's **Left for card spending**, and in the **Bills paid** /
+  **Bills scheduled** totals on the Planned purchases paycheck section.
+  On Safe Spending only itemized bill rows are shown per paycheck; no
+  separate **Bills paid** / **Bills scheduled** totals are added. A
+  missing or unparseable cash cut hides no itemized rows. Displayed as
+  "Bills paid" and "Bills scheduled".
 - **Short by** is the dated cash guard (`forecastCashRoom`): the lowest
   projected cash before a scheduled payment. Displayed as "Short by" on a
   negative Spare cash headline and, when spare cash is unknown, as "Short by

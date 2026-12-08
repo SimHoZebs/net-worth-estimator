@@ -208,7 +208,15 @@ describe("safe spending per-paycheck card cycles", () => {
 					received: false,
 					left: -300,
 					savingsGoal: 500,
-					statements: [],
+					statements: [
+						statement(
+							"card-a",
+							"2026-11-18",
+							"2026-12-17",
+							"open",
+							"2026-12-30",
+						),
+					],
 					bills: [],
 				}),
 			],
@@ -317,7 +325,7 @@ describe("safe spending per-paycheck card cycles", () => {
 		);
 	});
 
-	it("shows only the default paycheck when no tracked cards", () => {
+	it("shows no paycheck sections when no tracked cards", () => {
 		const html = render({
 			effectiveCardAccountIds: [],
 			paychecks: [
@@ -328,10 +336,67 @@ describe("safe spending per-paycheck card cycles", () => {
 		const ids = [
 			...html.matchAll(/data-testid="(card-cycle-[^"]+|paycheck-left-[^"]+)"/g),
 		].map((match) => match[1]);
-		expect(ids).toEqual(["paycheck-left-2027-01-30"]);
+		expect(ids).toEqual([]);
+		expect(html).not.toContain("Dec 30 paycheck");
+		expect(html).not.toContain("Jan 30 paycheck");
+		// Spare cash stays.
+		expect(html).toContain('data-testid="spare-cash"');
 	});
 
-	it("renders a paycheck without open cycles with header, left and bills", () => {
+	it("a received paycheck with bills but no open cycles is not on the card", () => {
+		const html = render({
+			cashAsOf: "2026-12-22",
+			effectiveCardAccountIds: ["card-a"],
+			cash: {
+				dueItems: [],
+				available: 392,
+				paycheckToday: null,
+				nextPaycheck: "2026-12-30",
+				dueBeforeNextPaycheck: 10,
+				spare: 382,
+			},
+			paychecks: [
+				paycheck({
+					date: "2026-11-30",
+					periodEnd: "2026-12-29",
+					received: true,
+					statements: [
+						statement(
+							"card-a",
+							"2026-10-18",
+							"2026-11-17",
+							"closed",
+							"2026-11-30",
+							{ outstanding: 0 },
+						),
+					],
+					bills: [bill({ id: "received-bill", name: "received bill" })],
+					left: 100,
+				}),
+			],
+		});
+		expect(html).not.toContain("Nov 30 paycheck");
+		expect(html).not.toContain('data-testid="paycheck-left-2026-11-30"');
+		expect(html).not.toContain('data-testid="paycheck-bill-received-bill"');
+		expect(html).toContain('data-testid="spare-cash"');
+		// Bills on dropped paychecks still count in Due before.
+		expect(html).toContain("Due before Dec 30 · $10.00");
+	});
+
+	it("the next paycheck without open cycles is not on the card", () => {
+		const html = render({
+			cashAsOf: "2026-12-22",
+			effectiveCardAccountIds: ["card-a"],
+			paychecks: [
+				paycheck({ date: "2026-12-30", received: false, statements: [] }),
+			],
+		});
+		expect(html).not.toContain("Dec 30 paycheck");
+		expect(html).not.toContain('data-testid="paycheck-left-2026-12-30"');
+		expect(html).toContain('data-testid="spare-cash"');
+	});
+
+	it("a paycheck between two open-paying paychecks without open cycles is not on the card", () => {
 		const html = render({
 			cashAsOf: "2026-12-22",
 			effectiveCardAccountIds: ["card-a"],
@@ -340,14 +405,74 @@ describe("safe spending per-paycheck card cycles", () => {
 					date: "2026-12-30",
 					periodEnd: "2027-01-29",
 					received: false,
+					statements: [
+						statement(
+							"card-a",
+							"2026-11-18",
+							"2026-12-17",
+							"open",
+							"2026-12-30",
+						),
+					],
+				}),
+				paycheck({
+					date: "2027-01-30",
+					periodEnd: "2027-02-27",
+					received: false,
 					statements: [],
-					bills: [],
-					left: 100,
+					bills: [bill({ id: "middle-bill", name: "middle bill" })],
+				}),
+				paycheck({
+					date: "2027-02-28",
+					received: false,
+					statements: [
+						statement(
+							"card-a",
+							"2027-01-18",
+							"2027-02-17",
+							"open",
+							"2027-02-28",
+						),
+					],
 				}),
 			],
 		});
 		expect(html).toContain("Dec 30 paycheck");
-		expect(html).toContain('data-testid="paycheck-left-2026-12-30">$100.00');
+		expect(html).toContain("Feb 28 paycheck");
+		expect(html).not.toContain("Jan 30 paycheck");
+		expect(html).not.toContain('data-testid="paycheck-left-2027-01-30"');
+		expect(html).not.toContain('data-testid="paycheck-bill-middle-bill"');
+	});
+
+	it("no open cycles anywhere → no paycheck sections", () => {
+		const html = render({
+			cashAsOf: "2026-12-22",
+			effectiveCardAccountIds: ["card-a"],
+			paychecks: [
+				paycheck({
+					date: "2026-12-30",
+					received: false,
+					statements: [
+						statement(
+							"card-a",
+							"2026-11-18",
+							"2026-12-17",
+							"closed",
+							"2026-12-30",
+							{ outstanding: 0 },
+						),
+					],
+					bills: [bill({ id: "closed-only", name: "closed only" })],
+				}),
+			],
+		});
+		const ids = [
+			...html.matchAll(/data-testid="(card-cycle-[^"]+|paycheck-left-[^"]+)"/g),
+		].map((match) => match[1]);
+		expect(ids).toEqual([]);
+		expect(html).not.toContain("Dec 30 paycheck");
+		expect(html).not.toContain('data-testid="paycheck-bill-closed-only"');
+		expect(html).toContain('data-testid="spare-cash"');
 	});
 
 	// Forecast-cash notes shared with the rest of the card.
@@ -505,6 +630,15 @@ describe("safe spending per-paycheck bills", () => {
 				paycheck({
 					date: "2026-11-30",
 					received: false,
+					statements: [
+						statement(
+							"card-a",
+							"2026-10-18",
+							"2026-11-17",
+							"open",
+							"2026-11-30",
+						),
+					],
 					bills: [
 						bill({ id: "gym", name: "Gym", amount: 30, status: "unpaid" }),
 						bill({
@@ -529,14 +663,33 @@ describe("safe spending per-paycheck bills", () => {
 	});
 
 	it("renders no bill rows before 'Left for card spending'", () => {
-		const html = render();
+		const html = render({
+			paychecks: [
+				paycheck({
+					date: "2026-11-30",
+					periodEnd: "2026-12-29",
+					statements: [
+						statement(
+							"card-a",
+							"2026-10-18",
+							"2026-11-17",
+							"open",
+							"2026-11-30",
+						),
+					],
+					bills: [
+						bill({ id: "order-bill", name: "Order bill", date: "2026-11-21" }),
+					],
+				}),
+			],
+		});
 		const leftAt = html.indexOf("Left for card spending");
 		const firstBillAt = html.indexOf("paycheck-bill-");
 		expect(leftAt).toBeGreaterThan(-1);
 		expect(firstBillAt).toBeGreaterThan(leftAt);
 	});
 
-	it("includes the latest received paycheck when it has a bill row visible under the cutoff", () => {
+	it("a latest received paycheck with bills but no open cycles is not on the card", () => {
 		const html = render({
 			cashAsOf: "2026-11-17",
 			paychecks: [
@@ -555,11 +708,10 @@ describe("safe spending per-paycheck bills", () => {
 				paycheck({ date: "2026-11-30", periodEnd: "2026-12-29" }),
 			],
 		});
-		expect(
-			html.match(/data-testid="paycheck-bill-received-nov-bill"/g),
-		).toHaveLength(1);
-		const paycheckStart = html.indexOf('aria-label="Oct 30 paycheck"');
-		expect(paycheckStart).toBeGreaterThan(-1);
+		expect(html.match(/data-testid="paycheck-bill-received-nov-bill"/g)).toBe(
+			null,
+		);
+		expect(html).not.toContain('aria-label="Oct 30 paycheck"');
 	});
 
 	describe("itemized bill date cutoff", () => {
@@ -570,6 +722,15 @@ describe("safe spending per-paycheck bills", () => {
 					paycheck({
 						date: "2026-11-30",
 						periodEnd: "2026-12-29",
+						statements: [
+							statement(
+								"card-a",
+								"2026-10-18",
+								"2026-11-17",
+								"open",
+								"2026-11-30",
+							),
+						],
 						bills: [
 							bill({
 								id: "nov-30-bill",
@@ -596,6 +757,15 @@ describe("safe spending per-paycheck bills", () => {
 					paycheck({
 						date: "2026-12-30",
 						periodEnd: "2027-01-29",
+						statements: [
+							statement(
+								"card-a",
+								"2026-11-18",
+								"2026-12-17",
+								"open",
+								"2026-12-30",
+							),
+						],
 						bills: [
 							bill({
 								id: "dec-31-bill",
@@ -623,6 +793,15 @@ describe("safe spending per-paycheck bills", () => {
 						date: "2026-10-30",
 						periodEnd: "2026-11-29",
 						received: true,
+						statements: [
+							statement(
+								"card-a",
+								"2026-09-18",
+								"2026-10-17",
+								"open",
+								"2026-10-30",
+							),
+						],
 						bills: [
 							bill({
 								id: "received-nov-bill",
@@ -650,6 +829,15 @@ describe("safe spending per-paycheck bills", () => {
 				paycheck({
 					date: "2026-11-30",
 					periodEnd: "2026-12-29",
+					statements: [
+						statement(
+							"card-a",
+							"2026-10-18",
+							"2026-11-17",
+							"open",
+							"2026-11-30",
+						),
+					],
 					bills: [bill({ id: "far-future", date: "2030-01-01" })],
 				}),
 			];
@@ -670,6 +858,15 @@ describe("safe spending per-paycheck bills", () => {
 					paycheck({
 						date: "2026-11-30",
 						periodEnd: "2026-12-29",
+						statements: [
+							statement(
+								"card-a",
+								"2026-10-18",
+								"2026-11-17",
+								"open",
+								"2026-11-30",
+							),
+						],
 						bills: [
 							bill({ id: "jan-bill", date: "2026-12-01" }),
 							bill({ id: "feb-bill", date: "2027-02-01" }),
@@ -677,6 +874,8 @@ describe("safe spending per-paycheck bills", () => {
 					}),
 				],
 			});
+			// paycheck header stays; no bill rows render
+			expect(html).toContain("Nov 30 paycheck");
 			expect(html).not.toContain("paycheck-bill-");
 			expect(html).not.toContain("Bills scheduled");
 			expect(html).not.toContain("Bills paid");
@@ -757,6 +956,15 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 					date: "2026-10-30",
 					periodEnd: "2026-11-29",
 					received: true,
+					statements: [
+						statement(
+							"card-a",
+							"2026-09-18",
+							"2026-10-17",
+							"open",
+							"2026-10-30",
+						),
+					],
 					billsPaid: 50,
 					billsScheduled: 100,
 					billsTotal: 150,
@@ -811,6 +1019,15 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 					date: "2026-10-30",
 					periodEnd: "2026-11-29",
 					received: true,
+					statements: [
+						statement(
+							"card-a",
+							"2026-09-18",
+							"2026-10-17",
+							"open",
+							"2026-10-30",
+						),
+					],
 					billsPaid: 50,
 					billsTotal: 50,
 					bills: [
@@ -852,6 +1069,15 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 							payoffDate: "2026-10-30",
 							amount: 999,
 							kind: "closed",
+							outstanding: 0,
+						},
+						{
+							cardAccountId: "card-a",
+							start: "2026-09-18",
+							close: "2026-10-17",
+							payoffDate: "2026-10-30",
+							amount: 0,
+							kind: "open",
 							outstanding: 0,
 						},
 					],

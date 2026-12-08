@@ -171,11 +171,10 @@ describe("card cycles grouped row model", () => {
 			],
 		});
 		const groups = buildCardCyclePaychecks(summary, accounts);
-		expect(groups.map((group) => group.paycheck.date)).toEqual(["2026-12-30"]);
-		expect(groups[0]!.cycles).toEqual([]);
+		expect(groups).toEqual([]);
 	});
 
-	it("keeps paychecks without open cycles inside the shown range with header + left + bills", () => {
+	it("a paycheck between two open-paying paychecks without open cycles is not on the card", () => {
 		const summary = mockupSummary({
 			effectiveCardAccountIds: ["card-a"],
 			paychecks: [
@@ -241,26 +240,152 @@ describe("card cycles grouped row model", () => {
 		const groups = buildCardCyclePaychecks(summary, accounts);
 		expect(groups.map((group) => group.paycheck.date)).toEqual([
 			"2026-12-30",
-			"2027-01-30",
 			"2027-02-28",
 		]);
-		const middle = groups[1]!;
-		expect(middle.cycles).toEqual([]);
-		expect(middle.left).toBe(200);
-		expect(middle.paycheck.date).toBe("2027-01-30");
-		expect(middle.paycheck.bills?.[0]?.id).toBe("jan-bill");
+		expect(groups.some((group) => group.paycheck.date === "2027-01-30")).toBe(
+			false,
+		);
+	});
+
+	it("a received paycheck with bills but no open cycles is not on the card", () => {
+		const summary = mockupSummary({
+			effectiveCardAccountIds: ["card-a"],
+			paychecks: [
+				paycheck({
+					date: "2026-11-30",
+					received: true,
+					bills: [
+						{
+							id: "received-bill",
+							name: "received bill",
+							date: "2026-12-01",
+							amount: 10,
+							status: "unpaid",
+							accountId: "checking",
+							scheduleId: null,
+							transactionId: null,
+							actualDate: null,
+						},
+					],
+					statements: [
+						statement(
+							"card-a",
+							"2026-10-18",
+							"2026-11-17",
+							"closed",
+							"2026-11-30",
+							{ outstanding: 0 },
+						),
+					],
+				}),
+			],
+		});
+		expect(buildCardCyclePaychecks(summary, accounts)).toEqual([]);
+	});
+
+	it("the next paycheck without open cycles is not on the card", () => {
+		const summary = mockupSummary({
+			effectiveCardAccountIds: ["card-a"],
+			paychecks: [
+				paycheck({
+					date: "2026-12-30",
+					periodEnd: "2027-01-29",
+					received: false,
+					statements: [
+						statement(
+							"card-a",
+							"2026-11-18",
+							"2026-12-17",
+							"open",
+							"2026-12-30",
+						),
+					],
+				}),
+				paycheck({
+					date: "2027-01-30",
+					received: false,
+					statements: [],
+					bills: [
+						{
+							id: "next-bill",
+							name: "next bill",
+							date: "2027-01-15",
+							amount: 10,
+							status: "unpaid",
+							accountId: "checking",
+							scheduleId: null,
+							transactionId: null,
+							actualDate: null,
+						},
+					],
+				}),
+			],
+		});
+		const groups = buildCardCyclePaychecks(summary, accounts);
+		expect(groups.map((group) => group.paycheck.date)).toEqual(["2026-12-30"]);
+	});
+
+	it("no open cycles anywhere → no paycheck sections", () => {
+		const summary = mockupSummary({
+			effectiveCardAccountIds: ["card-a"],
+			paychecks: [
+				paycheck({
+					date: "2026-12-30",
+					received: true,
+					statements: [
+						statement(
+							"card-a",
+							"2026-11-18",
+							"2026-12-17",
+							"closed",
+							"2026-12-30",
+							{ outstanding: 0 },
+						),
+					],
+				}),
+				paycheck({ date: "2027-01-30", received: false, statements: [] }),
+				paycheck({
+					date: "2027-02-28",
+					received: false,
+					statements: [
+						statement(
+							"card-a",
+							"2027-01-18",
+							"2027-02-17",
+							"scheduled",
+							"2027-02-28",
+						),
+					],
+				}),
+			],
+		});
+		expect(buildCardCyclePaychecks(summary, accounts)).toEqual([]);
 	});
 
 	it("leaves null left unknown", () => {
 		const summary = mockupSummary({
 			effectiveCardAccountIds: [],
-			paychecks: [paycheck({ date: "2026-12-30", left: null })],
+			paychecks: [
+				paycheck({
+					date: "2026-12-30",
+					left: null,
+					statements: [
+						statement(
+							"card-a",
+							"2026-11-18",
+							"2026-12-17",
+							"open",
+							"2026-12-30",
+						),
+					],
+				}),
+			],
 		});
 		const [group] = buildCardCyclePaychecks(summary, accounts);
 		expect(group!.left).toBeNull();
 	});
 
-	it("shows only the default paycheck when no tracked cards", () => {
+	it("shows no paycheck sections when no paycheck pays an open cycle", () => {
 		const empty = mockupSummary({
 			effectiveCardAccountIds: [],
 			paychecks: [
@@ -269,24 +394,7 @@ describe("card cycles grouped row model", () => {
 			],
 		});
 		const groups = buildCardCyclePaychecks(empty, accounts);
-		expect(groups).toHaveLength(1);
-		expect(groups[0]!.paycheck.date).toBe("2027-01-30");
-		expect(groups[0]!.left).toBe(200);
-		expect(groups[0]!.cycles).toEqual([]);
-	});
-
-	it("shows only the last published paycheck when all are received", () => {
-		const received = mockupSummary({
-			effectiveCardAccountIds: [],
-			paychecks: [
-				paycheck({ date: "2026-12-30", received: true }),
-				paycheck({ date: "2027-01-30", received: true, left: null }),
-			],
-		});
-		const groups = buildCardCyclePaychecks(received, accounts);
-		expect(groups).toHaveLength(1);
-		expect(groups[0]!.paycheck.date).toBe("2027-01-30");
-		expect(groups[0]!.left).toBeNull();
+		expect(groups).toEqual([]);
 	});
 
 	it("sorts open rows by close ascending, tie-broken by effective card order", () => {

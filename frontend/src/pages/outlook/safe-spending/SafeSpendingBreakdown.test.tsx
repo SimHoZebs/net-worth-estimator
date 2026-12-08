@@ -196,6 +196,40 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 });
 
 describe("SafeSpendingBreakdown per-paycheck breakdown", () => {
+	it("still shows a received paycheck with bills but no open cycles", () => {
+		renderBreakdown(
+			summaryFixture({
+				paychecks: [
+					paycheck({
+						date: "2026-10-30",
+						periodEnd: "2026-11-29",
+						received: true,
+						statements: [],
+						bills: [
+							{
+								id: "received-rent",
+								name: "received rent",
+								date: "2026-11-21",
+								amount: 10,
+								status: "paid",
+								accountId: "checking",
+								scheduleId: null,
+								transactionId: null,
+								actualDate: null,
+							},
+						],
+					}),
+					paycheck({ date: "2026-11-30", periodEnd: "2026-12-29" }),
+				],
+			}),
+		);
+		const section = screen.getByRole("region", { name: "Oct 30 paycheck" });
+		expect(
+			within(section).getByTestId("paycheck-bill-received-rent"),
+		).toBeTruthy();
+		expect(within(section).getByText("received rent")).toBeTruthy();
+	});
+
 	it("renders one PaycheckSection per shown paycheck with card order and no navigation", () => {
 		const summary = summaryFixture({
 			effectiveCardAccountIds: ["card-b", "card-a"],

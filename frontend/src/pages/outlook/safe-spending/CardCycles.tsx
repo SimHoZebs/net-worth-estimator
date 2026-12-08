@@ -86,7 +86,10 @@ function PaycheckCycles({
 	);
 }
 
-/** Every shown paycheck: open card cycles plus bills, grouped under its paycheck. */
+/**
+ * Every shown paycheck (paying an open card cycle): open cycles plus
+ * bills, grouped under its paycheck.
+ */
 export function CardCycles({
 	paychecks,
 	accounts,

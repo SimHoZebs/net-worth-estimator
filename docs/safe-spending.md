@@ -45,26 +45,22 @@ verbatim.
   cash known it reads "Drops to −$X before a later payment"; with spare cash
   unknown it reads "Short by $X before a scheduled payment". A shortage
   appears only in spare cash and this note, never in the paycheck amounts.
-- Each shown paycheck is a section headed "<Mon D> paycheck" with its
+- The card shows only paychecks paying at least one **open** card cycle.
+  Each shown paycheck is a section headed "<Mon D> paycheck" with its
   **Left for card spending** row, **Savings goal** status when **G** > 0,
-  and its in-period **Bills paid** and **Bills scheduled** groups. Only
-  **open** card cycles render, listed under their paycheck. Closed and
-  scheduled cycles are not shown. Each open row shows the card's account
-  icon and name, captioned with its cycle dates ("<start> – <close>"); rows
-  sort by `close` ascending, tie-broken by effective card order. No
-  per-cycle amounts, paycheck repetition, status markers or indentation are
-  shown. No per-paycheck totals beyond **Left for card spending** and
-  **Savings goal** are added on Safe Spending. Shown paychecks form a
-  contiguous range of the paycheck ledger. Let **Default** be the
-  first paycheck not yet received, or the last published one when all are
-  received. Let **ReceivedWithBills** be the latest received paycheck when
-  any bill row on it is shown under the itemized-row cutoff. The range
-  starts at the earliest of the first paycheck paying an open statement,
-  **Default**, and **ReceivedWithBills**; it ends at the later of the last
-  paycheck paying an open statement, **Default**, and **ReceivedWithBills**.
-  Later paychecks are omitted. A shown paycheck without an open cycle
-  still shows its header, **Left for card spending**, **Savings goal** when
-  **G** > 0, and bills. A link to Planned purchases appears when any shown
+  its in-period **Bills paid** and **Bills scheduled** groups, and its
+  open card cycles. Closed and scheduled cycles are not shown. Each open
+  row shows the card's account icon and name, captioned with its cycle
+  dates ("<start> – <close>"); rows sort by `close` ascending,
+  tie-broken by effective card order. No per-cycle amounts, paycheck
+  repetition, status markers or indentation are shown. No per-paycheck
+  totals beyond **Left for card spending** and **Savings goal** are added
+  on Safe Spending. Shown paychecks keep ledger order; paychecks without
+  an open cycle are dropped from the card entirely — including the latest
+  received paycheck kept for its bills and the next paycheck when it has
+  no open cycle — with no contiguity padding. Dropping a paycheck from the card changes no amount: its unpaid bills dated before the next paycheck still count in **Due before …**, and the Details tab still shows it when it falls inside the Details range. If no
+  paycheck pays an open card cycle, the card shows **Spare cash** and no
+  paycheck sections. A link to Planned purchases appears when any shown
   paycheck has purchase draws.
   Per paycheck, bills split into **Bills paid** (`paid` or `pending`) and
   **Bills scheduled** (`unpaid` or `unknown`); bills inside a paycheck
@@ -229,6 +225,18 @@ itemized bills filtered like the card; nothing navigates. Statement bar
 segments name the card and its cycle dates, e.g. `Card D · Nov 28 – Dec
 27`, with `paid` appended for a fully paid closed statement; `PaycheckSection`
 applies this naming on Safe Spending, Planned purchases, and elsewhere.
+
+The Details set is wider than the card's. `shownPaychecks` returns a
+contiguous range of the paycheck ledger. Let **Default** be the first
+paycheck not yet received, or the last published one when all are
+received. Let **ReceivedWithBills** be the latest received paycheck when
+any bill row on it is shown under the itemized-row cutoff. The range
+starts at the earliest of the first paycheck paying an open statement,
+**Default**, and **ReceivedWithBills**; it ends at the later of the last
+paycheck paying an open statement, **Default**, and **ReceivedWithBills**.
+Later paychecks are omitted. A paycheck without an open cycle still
+renders here when inside the range — including a received paycheck kept
+for its bills and **Default**. Dropping a paycheck from the card changes no amount; its unpaid bills dated before the next paycheck still count in **Due before …**. With no open cycle on any paycheck the range is **Default** plus **ReceivedWithBills** when present; closed and scheduled statements do not extend the range.
 
 ## Recorded activity
 

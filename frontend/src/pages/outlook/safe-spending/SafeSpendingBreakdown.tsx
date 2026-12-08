@@ -43,7 +43,8 @@ export function dueItemLabel(
  * Details-tab breakdowns above the transaction list: the spare-cash
  * decomposition (cash now, today's paycheck when present, every counted
  * due contribution, spare cash) and one full paycheck breakdown per shown
- * paycheck, using the same shown-paycheck selection as the card.
+ * paycheck. `shownPaychecks` is wider than the card's shown-paycheck set:
+ * paychecks without an open card cycle still render here.
  */
 export function SafeSpendingBreakdown({
 	summary,
