@@ -13,7 +13,7 @@ import { budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
 import { buildCardCyclePaychecks } from "./cardCycles.ts";
 import { CardCycles } from "./CardCycles.tsx";
 import {
-	dueBeforePaycheckLabel,
+	dueBeforeLabel,
 	SAFE_SPENDING_LABELS as labels,
 } from "./safeSpendingLabels.ts";
 
@@ -81,7 +81,7 @@ export function SafeSpendingBudget({
 		spare >= 0 &&
 		dueBefore >= 0
 	) {
-		const dueLabel = dueBeforePaycheckLabel(nextPaycheckLabel);
+		const dueLabel = dueBeforeLabel(nextPaycheckLabel);
 		// Bills read as stripes, reserves as dots; tones match paycheckBudgetGraph.
 		const segments: BarSegment[] = [
 			{
@@ -153,13 +153,12 @@ export function SafeSpendingBudget({
 								· {labels.todaysPaycheck} {amountText(cash.paycheckToday)}
 							</>
 						)}{" "}
-						· {labels.dueBeforeThe}{" "}
+						· {labels.dueBefore}{" "}
 						{nextPaycheckLabel ? (
 							<>
 								<time dateTime={cash.nextPaycheck ?? undefined}>
 									{nextPaycheckLabel}
-								</time>{" "}
-								{labels.paycheck}
+								</time>
 							</>
 						) : (
 							labels.nextPaycheck

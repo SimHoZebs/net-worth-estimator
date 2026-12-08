@@ -337,8 +337,9 @@ describe("safe spending per-paycheck card cycles", () => {
 			reasons: ["cash-baseline-missing"],
 		});
 		expect(html).toContain('data-testid="spare-cash">Cash balance missing');
-		expect(html).toContain("Cash Unavailable · Due before the");
-		expect(html).toContain("paycheck Unavailable");
+		expect(html).toContain(
+			'Cash Unavailable · Due before <time dateTime="2026-11-30">Nov 30</time> Unavailable',
+		);
 	});
 
 	it("shows today's paycheck in the cash line when one lands today", () => {
@@ -352,7 +353,7 @@ describe("safe spending per-paycheck card cycles", () => {
 			},
 		});
 		expect(html).toContain("Cash $392.00 · Today&#x27;s paycheck $7,449.65");
-		expect(html).toContain("Due before the Dec 30 paycheck · $6,854.13");
+		expect(html).toContain("Due before Dec 30 · $6,854.13");
 	});
 
 	it("reads Unknown when the next paycheck is unknown", () => {
@@ -366,7 +367,7 @@ describe("safe spending per-paycheck card cycles", () => {
 			},
 			nextPaycheck: null,
 		});
-		expect(html).toContain("Due before the next paycheck · $91.08");
+		expect(html).toContain("Due before next paycheck · $91.08");
 	});
 
 	it("shows Drops to when spare is known and the timeline low is a lower negative", () => {
@@ -641,7 +642,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		expect(html).toContain("Spare cash");
 		expect(html).toContain('data-testid="spare-cash">$300.92');
 		expect(html).toContain("Cash $392.00");
-		expect(html).toContain("Due before the Nov 30 paycheck · $91.08");
+		expect(html).toContain("Due before Nov 30 · $91.08");
 		expect(html).toContain("Nov 30 paycheck");
 		expect(html).not.toContain("—");
 	});
@@ -833,7 +834,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		expect(top).toContain("Cash $392.00");
 		// segment labels + exact amounts
 		expect(top).toContain('data-testid="spare-cash-due">');
-		expect(top).toContain("Due before the Nov 30 paycheck · $91.08");
+		expect(top).toContain("Due before Nov 30 · $91.08");
 		expect(top).toContain('data-testid="spare-cash-reserve">');
 		expect(top).toContain("Spare cash · $300.92");
 		// bills read as stripes, reserves as dots; tones match paycheckBudgetGraph
@@ -850,7 +851,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 6);
 		// meaningful aria label
 		expect(top).toContain(
-			'aria-label="Cash $392.00. Due before the Nov 30 paycheck $91.08. Spare cash $300.92."',
+			'aria-label="Cash $392.00. Due before Nov 30 $91.08. Spare cash $300.92."',
 		);
 		// spare cash is never summed with left for card spending
 		expect(top).not.toContain("Left for card spending");
@@ -870,7 +871,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		expect(top).toContain("Cash $392.00 · Today&#x27;s paycheck $7,449.65");
 		// the bar's accessible name mirrors the visible caption
 		expect(top).toContain(
-			'aria-label="Cash $392.00 · Today&#x27;s paycheck $7,449.65. Due before the Dec 30 paycheck',
+			'aria-label="Cash $392.00 · Today&#x27;s paycheck $7,449.65. Due before Dec 30',
 		);
 		const graph = top.slice(top.indexOf("spare-cash-graph"));
 		const widths = [...graph.matchAll(/--segment-width:([0-9.]+)%/g)].map(
@@ -893,8 +894,9 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		});
 		const top = topSection(html);
 		expect(top).not.toContain("spare-cash-graph");
-		expect(top).toContain("Cash $392.00 · Due before the");
-		expect(top).toContain("paycheck $491.08");
+		expect(top).toContain(
+			'Cash $392.00 · Due before <time dateTime="2026-11-30">Nov 30</time> $491.08',
+		);
 		// keep the shortfall reading on the primary metric
 		expect(top).toContain('data-testid="spare-cash">Short by $99.08');
 	});
@@ -911,8 +913,9 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		});
 		const top = topSection(html);
 		expect(top).not.toContain("spare-cash-graph");
-		expect(top).toContain("Cash $392.00 · Due before the");
-		expect(top).toContain("paycheck $91.08");
+		expect(top).toContain(
+			'Cash $392.00 · Due before <time dateTime="2026-11-30">Nov 30</time> $91.08',
+		);
 	});
 
 	it("keeps the text caption when cash now is unknown", () => {
@@ -927,7 +930,9 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		});
 		const top = topSection(html);
 		expect(top).not.toContain("spare-cash-graph");
-		expect(top).toContain("Cash Unavailable · Due before the");
+		expect(top).toContain(
+			'Cash Unavailable · Due before <time dateTime="2026-11-30">Nov 30</time> $91.08',
+		);
 	});
 
 	it("keeps the text caption when money due before the next paycheck is unknown", () => {
@@ -942,7 +947,8 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		});
 		const top = topSection(html);
 		expect(top).not.toContain("spare-cash-graph");
-		expect(top).toContain("Cash $392.00 · Due before the");
-		expect(top).toContain("paycheck Unavailable");
+		expect(top).toContain(
+			'Cash $392.00 · Due before <time dateTime="2026-11-30">Nov 30</time> Unavailable',
+		);
 	});
 });

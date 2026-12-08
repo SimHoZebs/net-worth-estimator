@@ -218,14 +218,14 @@ calculation authority; the quoted labels are the exact interface strings.
   has been received; the paycheck's own bills are listed under **Bills
   paid** and **Bills scheduled** on that paycheck when it is shown or it
   is the latest received paycheck, never its card statements.
-- **Due before the … paycheck** is the cash-pool segment for money due
+- **Due before …** is the cash-pool segment for money due
   before the next paycheck (`cash.dueBeforeNextPaycheck`); with **Spare
-  cash** it splits cash now in a segmented bar. Displayed as "Due before
-  the <date> paycheck" ("Due before the next paycheck" when the date is
-  unknown). The bar shows only when cash now, due and spare are all known
-  and nonnegative; otherwise the text caption remains. **Cash** and
-  **Today's paycheck** (`cash.available`, `cash.paycheckToday`) are kept
-  on the caption.
+  cash** it splits cash now in a segmented bar. Displayed as "Due before <Mon D>"
+  ("Due before next paycheck" when the date is unknown). The bar shows only
+  when cash now, due and spare are all known and nonnegative; otherwise the
+  text caption remains. The window is strictly before the paycheck date;
+  anything dated on paycheck date is excluded. **Cash** and **Today's paycheck**
+  (`cash.available`, `cash.paycheckToday`) are kept on the caption.
 - **Cash** is spendable cash now (`cash.available`). Displayed as "Cash".
 - **Today's paycheck** is a ledger paycheck dated exactly today that is not
   already in cash (`cash.paycheckToday`). Displayed as "Today's paycheck".

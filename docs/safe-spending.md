@@ -24,10 +24,12 @@ verbatim.
   it. On the card the Spare cash block names the reserve source **From the
   … paycheck** (the latest received paycheck; omitted when none has been
   received), draws a segmented bar splitting cash now (`cash.available`
-  plus `cash.paycheckToday` when present) into **Due before the …
-  paycheck** and **Spare cash** with the `Cash` / `Today's paycheck` line
+  plus `cash.paycheckToday` when present) into **Due before …**
+  and **Spare cash** with the `Cash` / `Today's paycheck` line
   kept on the caption, keeps the text caption when any share is unknown
   or a remainder is negative; its card statements stay out of this block.
+  The **Due before …** window is strictly before the paycheck date;
+  anything dated on paycheck date is excluded.
 - **Short by** is the dated cash guard: the lowest projected cash before a
   scheduled payment. The card shows it only when that low is below zero and
   either spare cash is unknown or the low falls below spare cash. With spare

@@ -170,9 +170,7 @@ test("safe spending separates spare cash and paycheck left", async ({
 	await expect(card.getByTestId("spare-cash")).toHaveText("$300.92");
 	await expect(card.getByTestId("spare-cash-graph")).toBeVisible();
 	await expect(card.getByText("Cash $392.00", { exact: true })).toBeVisible();
-	await expect(
-		card.getByText("Due before the Nov 30 paycheck · $91.08"),
-	).toBeVisible();
+	await expect(card.getByText("Due before Nov 30 · $91.08")).toBeVisible();
 	// Every shown paycheck lists open card cycles + bills at once; no
 	// Previous/Next stepping.
 	await expect(
