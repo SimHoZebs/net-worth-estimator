@@ -181,24 +181,29 @@ describe("safe spending per-paycheck card cycles", () => {
 		);
 		expect(html).not.toContain("paycheck-amount-");
 		expect(html).toContain("Left for card spending");
-		expect(html).toContain("Savings goal");
-		// Left for card spending shows room before the goal; danger only
-		// when income itself is short.
+		// One row per paycheck: From income (room before the goal) beside
+		// After savings goal (served left).
+		expect(html).toContain("From income");
+		expect(html).toContain("After savings goal");
+		expect(html).toContain("grid-cols-2");
+		expect(html).not.toContain("paycheck-goal-status-");
+		// Income itself is short on Dec 30: both columns in danger tone.
 		expect(html).toContain(
-			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-12-30">−$797.12',
-		);
-		expect(html).toContain('data-testid="paycheck-left-2027-01-30">$3,088.68');
-		// Savings goal status: full goal kept in normal tone when spending
-		// stays inside income; Missed in danger tone past income + goal.
-		expect(html).toContain(
-			'class="tabular-nums text-danger-text" data-testid="paycheck-goal-status-2026-12-30">Missed',
+			'class="tabular-nums text-danger-text" data-testid="paycheck-from-income-2026-12-30">−$797.12',
 		);
 		expect(html).toContain(
-			'class="tabular-nums" data-testid="paycheck-goal-status-2027-01-30">$500.00 kept',
+			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-12-30">−$1,297.12',
+		);
+		// Within the goal on Jan 30: no tone.
+		expect(html).toContain(
+			'class="tabular-nums" data-testid="paycheck-from-income-2027-01-30">$3,088.68',
+		);
+		expect(html).toContain(
+			'class="tabular-nums" data-testid="paycheck-left-2027-01-30">$2,588.68',
 		);
 	});
 
-	it("renders partly-kept savings goal in warning tone while card spending stays affordable", () => {
+	it("shows After savings goal in warning tone while spending only eats into the goal", () => {
 		const html = render({
 			effectiveCardAccountIds: [],
 			paychecks: [
@@ -222,14 +227,13 @@ describe("safe spending per-paycheck card cycles", () => {
 			],
 		});
 		expect(html).toContain(
-			'class="tabular-nums" data-testid="paycheck-left-2026-12-30">$200.00',
+			'class="tabular-nums" data-testid="paycheck-from-income-2026-12-30">$200.00',
 		);
+		// Only eating into the goal: warning tone, never danger.
 		expect(html).toContain(
-			'class="tabular-nums text-warning-text" data-testid="paycheck-goal-status-2026-12-30">$200.00 of $500.00 kept',
+			'class="tabular-nums text-warning-text" data-testid="paycheck-left-2026-12-30">−$300.00',
 		);
-		expect(html).not.toContain(
-			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-12-30"',
-		);
+		expect(html).not.toContain('text-danger-text" data-testid="paycheck-');
 	});
 
 	it("renders AccountEntry account icon + name captioned with cycle dates", () => {
@@ -298,14 +302,12 @@ describe("safe spending per-paycheck card cycles", () => {
 			/>,
 		);
 		expect(html).toContain(
-			'data-testid="paycheck-left-2026-12-30">Unavailable',
+			'data-testid="paycheck-from-income-2026-12-30">Unavailable',
 		);
 		expect(html).toContain(
-			'data-testid="paycheck-goal-status-2026-12-30">Unavailable',
+			'data-testid="paycheck-left-2026-12-30">Unavailable',
 		);
-		expect(html).not.toContain(
-			'data-testid="paycheck-left-2026-12-30">−$797.12',
-		);
+		expect(html).not.toContain("−$797.12");
 	});
 
 	it("renders proven zero left as $0.00 and never as a status", () => {
@@ -380,7 +382,9 @@ describe("safe spending per-paycheck card cycles", () => {
 		expect(html).not.toContain('data-testid="paycheck-bill-received-bill"');
 		expect(html).toContain('data-testid="spare-cash"');
 		// Bills on dropped paychecks still count in Due before.
-		expect(html).toContain("Due before Dec 30 · $10.00");
+		expect(html).toContain(
+			'Due before <time dateTime="2026-12-30">Dec 30</time> $10.00',
+		);
 	});
 
 	it("the next paycheck without open cycles is not on the card", () => {
@@ -522,8 +526,9 @@ describe("safe spending per-paycheck card cycles", () => {
 				spare: 987.52,
 			},
 		});
-		expect(html).toContain("Cash $392.00 · Today&#x27;s paycheck $7,449.65");
-		expect(html).toContain("Due before Dec 30 · $6,854.13");
+		expect(html).toContain(
+			'Cash $392.00 · Today&#x27;s paycheck $7,449.65 · Due before <time dateTime="2026-12-30">Dec 30</time> $6,854.13',
+		);
 	});
 
 	it("reads Unknown when the next paycheck is unknown", () => {
@@ -538,7 +543,7 @@ describe("safe spending per-paycheck card cycles", () => {
 			},
 			nextPaycheck: null,
 		});
-		expect(html).toContain("Due before next paycheck · $91.08");
+		expect(html).toContain("Due before next paycheck $91.08");
 	});
 
 	it("shows Drops to when spare is known and the timeline low is a lower negative", () => {
@@ -888,8 +893,9 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		const html = render();
 		expect(html).toContain("Spare cash");
 		expect(html).toContain('data-testid="spare-cash">$300.92');
-		expect(html).toContain("Cash $392.00");
-		expect(html).toContain("Due before Nov 30 · $91.08");
+		expect(html).toContain(
+			'Cash $392.00 · Due before <time dateTime="2026-11-30">Nov 30</time> $91.08',
+		);
 		expect(html).toContain("Nov 30 paycheck");
 		expect(html).not.toContain("—");
 	});
@@ -1093,7 +1099,7 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 		expect(html).toContain("Left for card spending");
 	});
 
-	it("draws a segmented bar splitting cash now into due and spare cash", () => {
+	it("captions cash now and the due amount as text, with no bar", () => {
 		const html = render({
 			cash: {
 				dueItems: [],
@@ -1105,35 +1111,17 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 			},
 		});
 		const top = topSection(html);
-		expect(top).toContain('data-testid="spare-cash-graph"');
-		// cash now is kept on the bar caption
-		expect(top).toContain("Cash $392.00");
-		// segment labels + exact amounts
-		expect(top).toContain('data-testid="spare-cash-due">');
-		expect(top).toContain("Due before Nov 30 · $91.08");
-		expect(top).toContain('data-testid="spare-cash-reserve">');
-		expect(top).toContain("Spare cash · $300.92");
-		// bills read as stripes, reserves as dots; tones match paycheckBudgetGraph
-		expect(top).toContain('data-tone="orange" data-pattern="stripes"');
-		expect(top).toContain('data-tone="plum" data-pattern="dots"');
-		// shares normalize against cash now
-		const graph = top.slice(top.indexOf("spare-cash-graph"));
-		const widths = [...graph.matchAll(/--segment-width:([0-9.]+)%/g)].map(
-			(match) => Number(match[1]),
-		);
-		expect(widths).toHaveLength(2);
-		expect(widths[0]).toBeCloseTo((91.08 / 392) * 100, 6);
-		expect(widths[1]).toBeCloseTo((300.92 / 392) * 100, 6);
-		expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 6);
-		// meaningful aria label
 		expect(top).toContain(
-			'aria-label="Cash $392.00. Due before Nov 30 $91.08. Spare cash $300.92."',
+			'Cash $392.00 · Due before <time dateTime="2026-11-30">Nov 30</time> $91.08',
 		);
+		expect(top).not.toContain("spare-cash-graph");
+		expect(top).not.toContain("--segment-width");
+		expect(top).not.toContain("data-tone=");
 		// spare cash is never summed with left for card spending
 		expect(top).not.toContain("Left for card spending");
 	});
 
-	it("adds today's paycheck to cash now when one lands today", () => {
+	it("adds today's paycheck to the cash caption when one lands today", () => {
 		const html = render({
 			cash: {
 				dueItems: [],
@@ -1145,18 +1133,10 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 			},
 		});
 		const top = topSection(html);
-		expect(top).toContain("Cash $392.00 · Today&#x27;s paycheck $7,449.65");
-		// the bar's accessible name mirrors the visible caption
 		expect(top).toContain(
-			'aria-label="Cash $392.00 · Today&#x27;s paycheck $7,449.65. Due before Dec 30',
+			'Cash $392.00 · Today&#x27;s paycheck $7,449.65 · Due before <time dateTime="2026-12-30">Dec 30</time> $6,854.13',
 		);
-		const graph = top.slice(top.indexOf("spare-cash-graph"));
-		const widths = [...graph.matchAll(/--segment-width:([0-9.]+)%/g)].map(
-			(match) => Number(match[1]),
-		);
-		const pool = 392 + 7449.65;
-		expect(widths[0]).toBeCloseTo((6854.13 / pool) * 100, 6);
-		expect(widths[1]).toBeCloseTo((987.52 / pool) * 100, 6);
+		expect(top).not.toContain("spare-cash-graph");
 	});
 
 	it("keeps the text caption when spare cash is negative", () => {

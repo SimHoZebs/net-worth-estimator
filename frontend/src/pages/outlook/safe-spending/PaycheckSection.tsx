@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
-import { useId } from "react";
 import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingPaycheckStatement } from "@/api/generated/model/safeSpendingPaycheckStatement.ts";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
 import { exactMoney } from "@/domain/format.ts";
 import type { Account } from "@/domain/model.ts";
-import { BudgetAmount, budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
+import {
+	BudgetAmount,
+	BudgetColumns,
+	budgetDate,
+	BudgetMetric,
+} from "./budgetDisplay.tsx";
 import { cardName, sortStatementsByCardOrder } from "./cardOrder.ts";
 import { PaycheckBills } from "./PaycheckBills.tsx";
 import { fromIncomeCents } from "./paycheckAmounts.ts";
@@ -65,7 +69,6 @@ export function PaycheckSection({
 	billsVisibleBefore?: string;
 	children?: ReactNode;
 }) {
-	const captionId = useId();
 	const dateLabel = budgetDate(paycheck.date) ?? paycheck.date;
 	const heading = `${dateLabel} paycheck`;
 	const statements = sortStatementsByCardOrder(
@@ -124,49 +127,26 @@ export function PaycheckSection({
 					/>
 				</p>
 			</div>
-			<div className="grid gap-1">
-				<p id={captionId} className="m-0 text-sm font-medium">
-					{labels.leftForCardSpending}
-				</p>
-				<dl
-					aria-labelledby={captionId}
-					className="m-0 grid grid-cols-3 gap-x-2 gap-y-0.5 text-sm"
-				>
-					<div className="grid min-w-0 grid-rows-subgrid row-span-2 gap-y-0.5">
-						<dt className="self-end text-xs text-muted-foreground">
-							{labels.fromIncome}
-						</dt>
-						<dd className="m-0 font-medium">
-							<BudgetAmount
-								value={fromIncome}
-								testId={`paycheck-from-income-${paycheck.date}`}
-							/>
-						</dd>
-					</div>
-					<div className="grid min-w-0 grid-rows-subgrid row-span-2 gap-y-0.5">
-						<dt className="self-end text-xs text-muted-foreground">
-							{labels.afterSavingsGoal}
-						</dt>
-						<dd className="m-0 font-medium">
-							<BudgetAmount
-								value={paycheck.left}
-								testId={`paycheck-left-${paycheck.date}`}
-							/>
-						</dd>
-					</div>
-					<div className="grid min-w-0 grid-rows-subgrid row-span-2 gap-y-0.5">
-						<dt className="self-end text-xs text-muted-foreground">
-							{labels.withCash}
-						</dt>
-						<dd className="m-0 font-medium">
-							<BudgetAmount
-								value={paycheck.cashLow}
-								testId={`paycheck-cash-low-${paycheck.date}`}
-							/>
-						</dd>
-					</div>
-				</dl>
-			</div>
+			<BudgetColumns
+				caption={labels.leftForCardSpending}
+				columns={[
+					{
+						label: labels.fromIncome,
+						value: fromIncome,
+						testId: `paycheck-from-income-${paycheck.date}`,
+					},
+					{
+						label: labels.afterSavingsGoal,
+						value: paycheck.left,
+						testId: `paycheck-left-${paycheck.date}`,
+					},
+					{
+						label: labels.withCash,
+						value: paycheck.cashLow,
+						testId: `paycheck-cash-low-${paycheck.date}`,
+					},
+				]}
+			/>
 			{graph ? (
 				<div
 					className="grid gap-2"

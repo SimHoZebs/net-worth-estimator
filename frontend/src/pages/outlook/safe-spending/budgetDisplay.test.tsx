@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { amountText } from "./amountText.ts";
-import { BudgetAmount, BudgetMetric } from "./budgetDisplay.tsx";
+import {
+	BudgetAmount,
+	BudgetColumns,
+	type BudgetColumn,
+	BudgetMetric,
+} from "./budgetDisplay.tsx";
 
 describe("safe spending amount text", () => {
 	it("uses Unavailable for a missing amount and never a dash", () => {
@@ -79,24 +84,58 @@ describe("safe spending budget amount", () => {
 		expect(html).not.toContain("Unavailable");
 	});
 
-	it("renders optional preformatted text with a tone in the existing value slot", () => {
-		const html = renderToStaticMarkup(
-			<BudgetMetric
-				label="Savings goal"
-				value={123}
-				testId="goal-status"
-				display={{
-					text: "$2.00 of $4.00 kept",
+	describe("BudgetColumns", () => {
+		const renderColumns = (columns: BudgetColumn[], caption = "Caption") =>
+			renderToStaticMarkup(
+				<BudgetColumns caption={caption} columns={columns} />,
+			);
+
+		it("renders one caption over side-by-side columns with paired headers and values", () => {
+			const html = renderColumns(
+				[
+					{ label: "From income", value: 200, testId: "income" },
+					{ label: "After savings goal", value: -300, testId: "left" },
+				],
+				"Left for card spending",
+			);
+			expect(html).toContain("Left for card spending");
+			expect(html).toContain("From income");
+			expect(html).toContain("After savings goal");
+			expect(html).toContain('data-testid="income">$200.00');
+			expect(html).toContain('data-testid="left">−$300.00');
+			expect(html).toContain("grid-cols-2");
+			const labelledby = html.match(/aria-labelledby="([^"]+)"/);
+			expect(labelledby).not.toBeNull();
+			const id = labelledby![1]!;
+			expect(html).toContain(`id="${id}"`);
+		});
+
+		it("scales the grid to the column count", () => {
+			const three = renderColumns([
+				{ label: "A", value: 1 },
+				{ label: "B", value: 2 },
+				{ label: "C", value: 3 },
+			]);
+			expect(three).toContain("grid-cols-3");
+		});
+
+		it("renders Unavailable for a null value without inventing a zero", () => {
+			const html = renderColumns([{ label: "A", value: null, testId: "a" }]);
+			expect(html).toContain('data-testid="a">Unavailable');
+			expect(html).not.toContain("$0.00");
+		});
+
+		it("lets a column override the value classes", () => {
+			const html = renderColumns([
+				{
+					label: "A",
+					value: -1,
+					testId: "a",
 					className: "text-warning-text",
-				}}
-			/>,
-		);
-		expect(html).toContain(
-			'<span class="tabular-nums text-warning-text" data-testid="goal-status">$2.00 of $4.00 kept</span>',
-		);
-		expect(html).toContain(
-			'<dd class="m-0 min-w-0 font-medium [overflow-wrap:anywhere]">',
-		);
-		expect(html).not.toContain("$123.00");
+				},
+			]);
+			expect(html).toContain('class="tabular-nums text-warning-text"');
+			expect(html).not.toContain("text-danger-text");
+		});
 	});
 });

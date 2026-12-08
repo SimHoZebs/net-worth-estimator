@@ -168,9 +168,11 @@ test("safe spending separates spare cash and paycheck left", async ({
 	const card = page.getByRole("region", { name: "Safe spending" });
 	await expect(card.getByRole("region", { name: "Spare cash" })).toBeVisible();
 	await expect(card.getByTestId("spare-cash")).toHaveText("$300.92");
-	await expect(card.getByTestId("spare-cash-graph")).toBeVisible();
-	await expect(card.getByText("Cash $392.00", { exact: true })).toBeVisible();
-	await expect(card.getByText("Due before Nov 30 · $91.08")).toBeVisible();
+	// Spare cash is a text caption; there is no bar.
+	await expect(card.getByTestId("spare-cash-graph")).toHaveCount(0);
+	await expect(
+		card.getByText("Cash $392.00 · Due before Nov 30 $91.08", { exact: true }),
+	).toBeVisible();
 	// Every shown paycheck lists open card cycles + bills at once; no
 	// Previous/Next stepping.
 	await expect(
@@ -179,14 +181,18 @@ test("safe spending separates spare cash and paycheck left", async ({
 	await expect(
 		card.getByRole("heading", { name: "Dec 30 paycheck", exact: true }),
 	).toBeVisible();
-	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+	// Left for card spending: From income beside After savings goal.
+	await expect(card.getByTestId("paycheck-from-income-2026-11-30")).toHaveText(
 		"$595.52",
 	);
-	await expect(card.getByTestId("paycheck-left-2026-12-30")).toHaveText(
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+		"$95.52",
+	);
+	await expect(card.getByTestId("paycheck-from-income-2026-12-30")).toHaveText(
 		"$7,449.65",
 	);
-	await expect(card.getByTestId("paycheck-goal-status-2026-11-30")).toHaveText(
-		"$500.00 kept",
+	await expect(card.getByTestId("paycheck-left-2026-12-30")).toHaveText(
+		"$6,949.65",
 	);
 	await expect(card.getByTestId("card-cycle-card-b-2026-11-19")).toBeVisible();
 	await expect(card.getByTestId("card-cycle-card-a-2026-12-17")).toBeVisible();
@@ -299,17 +305,20 @@ test("missing and negative amounts leave independently known evidence visible", 
 	);
 	// independently known evidence stays visible; spending inside the
 	// savings goal shifts savings, not card-spending room
-	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+	await expect(card.getByTestId("paycheck-from-income-2026-11-30")).toHaveText(
 		"$390.00",
+	);
+	await expect(
+		card.getByTestId("paycheck-from-income-2026-11-30"),
+	).not.toHaveClass(/text-danger-text/);
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+		"−$110.00",
+	);
+	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveClass(
+		/text-warning-text/,
 	);
 	await expect(card.getByTestId("paycheck-left-2026-11-30")).not.toHaveClass(
 		/text-danger-text/,
-	);
-	await expect(card.getByTestId("paycheck-goal-status-2026-11-30")).toHaveText(
-		"$390.00 of $500.00 kept",
-	);
-	await expect(card.getByTestId("paycheck-goal-status-2026-11-30")).toHaveClass(
-		/text-warning-text/,
 	);
 	await expect(card.getByTestId("card-cycle-card-b-2026-11-19")).toBeVisible();
 	await expect(
@@ -377,7 +386,7 @@ test("paycheck budget uses header Save, native validation, and one complete requ
 	await expect(
 		card.getByRole("heading", { name: "Nov 30 paycheck", exact: true }),
 	).toBeVisible();
-	await expect(card.getByTestId("paycheck-left-2026-11-30")).toHaveText(
+	await expect(card.getByTestId("paycheck-from-income-2026-11-30")).toHaveText(
 		"$595.52",
 	);
 });

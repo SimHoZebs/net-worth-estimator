@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { isIsoDate, monthDay } from "@/domain/format.ts";
 import { cn } from "@/lib/utils.ts";
 import { amountText } from "./amountText.ts";
@@ -42,7 +43,6 @@ export function BudgetMetric({
 	missingText,
 	stacked,
 	primary,
-	display,
 }: {
 	label: string;
 	value: number | null | undefined;
@@ -52,7 +52,6 @@ export function BudgetMetric({
 	missingText?: string;
 	stacked?: boolean;
 	primary?: boolean;
-	display?: { text: string; className?: string };
 }) {
 	return (
 		<div
@@ -72,23 +71,75 @@ export function BudgetMetric({
 					primary && "text-xl font-semibold",
 				)}
 			>
-				{display ? (
-					<span
-						className={cn("tabular-nums", display.className)}
-						data-testid={testId}
-					>
-						{display.text}
-					</span>
-				) : (
-					<BudgetAmount
-						value={value}
-						testId={testId}
-						describeShortfall={describeShortfall}
-						showPlus={showPlus}
-						missingText={missingText}
-					/>
-				)}
+				<BudgetAmount
+					value={value}
+					testId={testId}
+					describeShortfall={describeShortfall}
+					showPlus={showPlus}
+					missingText={missingText}
+				/>
 			</dd>
+		</div>
+	);
+}
+
+export interface BudgetColumn {
+	label: string;
+	value: number | null | undefined;
+	testId?: string;
+	/** Extra classes for the value; overrides tone defaults. */
+	className?: string;
+}
+
+/** Grid template per column count; Tailwind needs literal class names. */
+const GRID_COLUMNS: Record<number, string> = {
+	1: "grid-cols-1",
+	2: "grid-cols-2",
+	3: "grid-cols-3",
+};
+
+/**
+ * Caption plus one side-by-side `dl` row; each column pairs its header
+ * with its value in one subgrid wrapper.
+ */
+export function BudgetColumns({
+	caption,
+	columns,
+}: {
+	caption: string;
+	columns: readonly BudgetColumn[];
+}) {
+	const captionId = useId();
+	return (
+		<div className="grid gap-1">
+			<p id={captionId} className="m-0 text-sm font-medium">
+				{caption}
+			</p>
+			<dl
+				aria-labelledby={captionId}
+				className={cn(
+					"m-0 grid gap-x-2 gap-y-0.5 text-sm",
+					GRID_COLUMNS[columns.length] ?? "grid-cols-3",
+				)}
+			>
+				{columns.map((column) => (
+					<div
+						key={column.label}
+						className="grid min-w-0 grid-rows-subgrid row-span-2 gap-y-0.5"
+					>
+						<dt className="self-end text-xs text-muted-foreground">
+							{column.label}
+						</dt>
+						<dd className="m-0 font-medium">
+							<BudgetAmount
+								value={column.value}
+								testId={column.testId}
+								className={column.className}
+							/>
+						</dd>
+					</div>
+				))}
+			</dl>
 		</div>
 	);
 }

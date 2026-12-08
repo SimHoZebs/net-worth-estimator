@@ -9,16 +9,12 @@ export const SAFE_SPENDING_LABELS = {
 	withCash: "With cash",
 	savingsGoalPerPaycheck: "Savings goal per paycheck",
 	savingsGoal: "Savings goal",
-	/** Savings-goal status suffix/verb on the per-paycheck Savings goal row. */
-	kept: "kept",
-	/** Savings-goal status when spending passed the goal and income. */
-	missed: "Missed",
 	left: "Left",
 	billsPaid: "Bills paid",
 	billsScheduled: "Bills scheduled",
-	/** Cash available now, the pool the spare-cash bar splits. */
+	/** Cash available now, first on the Spare cash caption. */
 	cash: "Cash",
-	/** Cash-pool segment prefix; money dated strictly before the next paycheck. */
+	/** Due prefix; money dated strictly before the next paycheck. */
 	dueBefore: "Due before",
 	/** Registered noun; completes "From the <date> paycheck". */
 	paycheck: "paycheck",
@@ -36,7 +32,7 @@ export const SAFE_SPENDING_LABELS = {
 	unavailable: "Unavailable",
 } as const;
 
-/** `Due before <Mon D>` cash-pool segment label; `Due before next paycheck` when the date is unknown. */
+/** `Due before <Mon D>` label; `Due before next paycheck` when the date is unknown. */
 export function dueBeforeLabel(dateLabel: string | null): string {
 	return `${SAFE_SPENDING_LABELS.dueBefore} ${dateLabel ?? SAFE_SPENDING_LABELS.nextPaycheck}`;
 }

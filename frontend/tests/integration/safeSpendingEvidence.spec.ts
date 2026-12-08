@@ -1251,7 +1251,7 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 	}
 });
 
-test("a paycheck with a savings goal shows how much of the goal is kept", async ({
+test("spending into the savings goal shows After savings goal in the warning tone", async ({
 	page,
 }) => {
 	const api = await request.newContext();
@@ -1295,13 +1295,13 @@ test("a paycheck with a savings goal shows how much of the goal is kept", async 
 		});
 		await page.goto("/outlook");
 		const card = page.getByRole("region", { name: "Safe spending" });
-		await expect(card.getByTestId(`paycheck-left-${date}`)).toHaveText(
+		await expect(card.getByTestId(`paycheck-from-income-${date}`)).toHaveText(
 			"$200.00",
 		);
-		await expect(card.getByTestId(`paycheck-goal-status-${date}`)).toHaveText(
-			"$200.00 of $500.00 kept",
+		await expect(card.getByTestId(`paycheck-left-${date}`)).toHaveText(
+			"−$300.00",
 		);
-		await expect(card.getByTestId(`paycheck-goal-status-${date}`)).toHaveClass(
+		await expect(card.getByTestId(`paycheck-left-${date}`)).toHaveClass(
 			/text-warning-text/,
 		);
 	} finally {

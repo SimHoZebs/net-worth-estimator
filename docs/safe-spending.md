@@ -10,33 +10,26 @@ verbatim.
   period** runs from its paycheck through the day before the next paycheck.
 - **Left for card spending** is the paycheck minus the card statements it
   pays, the in-period direct bills, the savings goal and planned purchases.
-  The served `left` is what remains after the savings goal. On the Safe
-  Spending card each shown paycheck displays **From income**: served left
-  plus the savings goal back, in integer cents. It shows room before the
-  savings goal rather than presenting the goal as a hard spending limit. A
-  negative value keeps the danger tone with a minus sign; an unknown value
-  reads "Unavailable".
-- **Savings goal** on Safe Spending, shown when the per-paycheck savings
-  goal **G** is positive, reports how much of it is kept. Let **K** =
-  **G** + served left, in cents:
-  - served left ≥ 0 → `$G kept` in normal text;
-  - −**G** ≤ served left < 0 → `$K of $G kept` in warning tone;
-  - served left < −**G**, so From income < 0 → "Missed" in danger tone;
-  - served left unknown → "Unavailable".
-- **From income**, **After savings goal** and **With cash** appear on
-  Planned purchases paycheck sections only: **From income** is the paycheck
-  minus its statements, bills and planned purchases, which is left plus the
-  savings goal back; **After savings goal** is the served left; **With
-  cash** is the lowest projected cash within that paycheck's period.
+  The served `left` is what remains after the savings goal. Under the
+  **Left for card spending** caption each paycheck shows signed numbers
+  side by side. **From income** is the paycheck minus its statements, bills
+  and planned purchases, which is left plus the savings goal back, in
+  integer cents: the room before the savings goal. **After savings goal**
+  is the served left. **With cash**, the lowest projected cash within that
+  paycheck's period, is a third column on Planned purchases only; the Safe
+  Spending card shows the first two. On the card, After savings goal takes
+  the warning tone when it is negative while From income is zero or more
+  (spending only eats into the savings goal), and the danger tone once From
+  income is below zero, so the goal never reads as a hard spending limit.
+  Any other negative value keeps the danger tone with a minus sign; an
+  unknown value reads "Unavailable".
 - **Spare cash** is cash now minus the direct bills and card payoffs dated
   before the next paycheck. It is separate from left and is never added to
   it. On the card the Spare cash block names the reserve source **From the
   … paycheck** (the latest received paycheck; omitted when none has been
-  received), draws a segmented bar splitting cash now (`cash.available`
-  plus `cash.paycheckToday` when present) into **Due before …**
-  and **Spare cash** with the `Cash` / `Today's paycheck` line
-  kept on the caption, keeps the text caption when any share is unknown
-  or a remainder is negative; its card statements stay out of this block.
+  received) and captions it with one text line: `Cash`, `Today's
+  paycheck` when one lands today, and **Due before …** with its amount.
+  There is no bar. Card statements stay out of this block.
   The **Due before …** window is strictly before the paycheck date;
   anything dated on paycheck date is excluded.
 - **Short by** is the dated cash guard: the lowest projected cash before a
@@ -47,15 +40,15 @@ verbatim.
   appears only in spare cash and this note, never in the paycheck amounts.
 - The card shows only paychecks paying at least one **open** card cycle.
   Each shown paycheck is a section headed "<Mon D> paycheck" with its
-  **Left for card spending** row, **Savings goal** status when **G** > 0,
+  **Left for card spending** row (From income and After savings goal),
   its in-period **Bills paid** and **Bills scheduled** groups, and its
   open card cycles. Closed and scheduled cycles are not shown. Each open
   row shows the card's account icon and name, captioned with its cycle
   dates ("<start> – <close>"); rows sort by `close` ascending,
   tie-broken by effective card order. No per-cycle amounts, paycheck
   repetition, status markers or indentation are shown. No per-paycheck
-  totals beyond **Left for card spending** and **Savings goal** are added
-  on Safe Spending. Shown paychecks keep ledger order; paychecks without
+  totals beyond the **Left for card spending** row are added on Safe
+  Spending. Shown paychecks keep ledger order; paychecks without
   an open cycle are dropped from the card entirely — including the latest
   received paycheck kept for its bills and the next paycheck when it has
   no open cycle — with no contiguity padding. Dropping a paycheck from the card changes no amount: its unpaid bills dated before the next paycheck still count in **Due before …**, and the Details tab still shows it when it falls inside the Details range. If no
@@ -367,7 +360,7 @@ statement feeding it — its only in-scope statement is the settled Oct 19
 close — while its period still drives the bills, the cash check and the
 dated timeline. The Nov 30 paycheck of $7,449.65 carries the $275.55
 card-a and $2,615.01 card-b statements plus the $3,963.57 housing bill,
-leaving $95.52 after the $500 goal. The card shows that paycheck as $595.52
-Left for card spending with "$500.00 kept" on its Savings goal row. The $91.08 rent falls inside the received
+leaving $95.52 after the $500 goal. The card shows that paycheck's Left for
+card spending as From income $595.52 beside After savings goal $95.52. The $91.08 rent falls inside the received
 period. Cash of $392 covers the $91.08 due before the Nov 30 paycheck,
 leaving $300.92 spare, and the dated timeline bottoms at the same $300.92.
