@@ -57,6 +57,25 @@ const waitForStatus = async (env, timeoutMs = 10000) => {
   }
 };
 
+// The wrapper writes "running" before executing the body, then rewrites the
+// status to "ok" or "failed" once the body exits. Polling must skip the
+// intermediate "running" state and wait for a terminal one.
+const waitForTerminalStatus = async (env, timeoutMs = 10000) => {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      const current = status(env);
+      if (current[0] === "ok" || current[0] === "failed") return current;
+    } catch {
+      // The status file has not appeared yet; keep polling until it does.
+    }
+    if (Date.now() > deadline) {
+      throw new Error("status file never reached a terminal state");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+};
+
 const makeZombie = () => new Promise((resolve, reject) => {
   const holder = spawn("sh", ["-c", "sh -c 'sleep 1; exit 7' & echo $!; exec sleep 30"], { stdio: ["ignore", "pipe", "ignore"] });
   let out = "";
@@ -268,7 +287,7 @@ test("an unlaunchable body surfaces as a failed status the await rejects", async
   const { env, directory } = setup("exit 0");
   chmodSync(join(directory, "migrate.sh"), 0o644);
   assert.equal((await run(migrateCommand, env)).code, 0);
-  const [state, code] = await waitForStatus(env);
+  const [state, code] = await waitForTerminalStatus(env);
   assert.equal(state, "failed");
   assert.ok(Number(code) !== 0);
   const awaited = await run(awaitCommand, env);
