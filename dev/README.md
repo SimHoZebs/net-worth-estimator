@@ -4,7 +4,7 @@
 
 ## One-time setup
 
-Requires Docker Compose 5.0+, Node 24+, and Bun 1.4.4.
+Requires Docker Compose 5.0+, Node 24+, and Bun 1.4.5.
 
 ```bash
 ./scripts/dev setup

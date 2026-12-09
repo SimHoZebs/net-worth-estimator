@@ -1,4 +1,4 @@
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.4.5
 FROM oven/bun:${BUN_VERSION}-alpine AS bun
 
 FROM node:24-alpine AS build
@@ -21,7 +21,7 @@ COPY frontend/ ./frontend/
 # with `bun --filter ./frontend openapi:refresh` whenever the backend API changes.
 RUN bun --filter ./frontend api:generate && (cd frontend && bun check) && bun --filter ./frontend build
 
-FROM nginx:alpine
+FROM nginx:1.31.10-alpine
 
 ENV BACKEND_URL=http://backend:8787 \
     NGINX_ENVSUBST_FILTER=^BACKEND_URL$

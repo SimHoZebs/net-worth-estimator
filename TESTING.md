@@ -171,7 +171,7 @@ bun --filter @waypoint/auth typecheck
 bun --filter @waypoint/auth test
 ```
 
-`scripts/smoke-compose.sh` checks the provisioned guest user on the authenticated stack; its viewer grants allow reads and projections on its own data. Run its request-contract regressions with `node --test scripts/smoke-compose.test.mjs`, and the real-Nginx provider-header regression with `NGINX_TEST_IMAGE=nginx:alpine node --test scripts/nginx-provider.test.mjs` (Docker required; it skips without the image). See [the authentication guide](auth/README.md) for provider setup and offline recovery.
+`scripts/smoke-compose.sh` checks the provisioned guest user on the authenticated stack; its viewer grants allow reads and projections on its own data. Run its request-contract regressions with `node --test scripts/smoke-compose.test.mjs`, and the real-Nginx provider-header regression with `NGINX_TEST_IMAGE=nginx:1.31.10-alpine node --test scripts/nginx-provider.test.mjs` (Docker required; it skips without the image). See [the authentication guide](auth/README.md) for provider setup and offline recovery.
 
 `E2E_TEST_MUTATIONS=1 scripts/test --e2e` runs the disposable end-to-end gate against real images and a real browser: owner, provisioned guest, and second-user isolation; OIDC, CSRF, restart persistence, private writes, guest projection/SSE, cross-user rejection, stale resource headers, logout, provider grants and revocation, plus share/inbox, group feed, receipt, migration, and proxy legs. See [the e2e gate](docs/e2e-gate.md). Physical passkeys and phone recovery use the [manual checklist](docs/authentication.md#manual-physical-device-and-recovery-checklist).
 

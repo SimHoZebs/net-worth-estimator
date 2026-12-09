@@ -37,7 +37,7 @@ that own existing data.
 
 ## Fresh installation
 
-Use Bun 1.4.4 and install dependencies from the repository root:
+Use Bun 1.4.5 and install dependencies from the repository root:
 
 ```bash
 bun install --frozen-lockfile

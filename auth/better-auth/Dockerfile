@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.4 AS build
+FROM oven/bun:1.4.5 AS build
 WORKDIR /app
 # Keep in sync with .github/workflows/images.yml reuse paths for the auth
 # component. deploy/images.test.mjs parses these COPY sources and verifies
@@ -14,7 +14,7 @@ COPY frontend/src/components/ui/control-styles.ts frontend/src/components/ui/con
 COPY frontend/src/components/ui/brand.ts frontend/src/components/ui/brand.ts
 RUN bun --filter @waypoint/auth build
 
-FROM oven/bun:1.4.4-slim AS runtime-deps
+FROM oven/bun:1.4.5-slim AS runtime-deps
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY auth/better-auth/package.json auth/better-auth/package.json
@@ -24,7 +24,7 @@ COPY auth/better-auth/package.json auth/better-auth/package.json
 RUN bun install --frozen-lockfile --production --filter @waypoint/auth --linker=hoisted \
     --omit=optional --omit=peer --no-progress
 
-FROM oven/bun:1.4.4-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 COPY --from=runtime-deps --chown=bun:bun /app/node_modules ./node_modules
 COPY --from=build --chown=bun:bun /app/auth/better-auth/package.json ./auth/better-auth/package.json

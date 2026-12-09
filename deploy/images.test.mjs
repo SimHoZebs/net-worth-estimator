@@ -225,7 +225,7 @@ test("publishes all four images and a production-only Bun identity runtime", () 
     auth,
     /bun install --frozen-lockfile --production --filter @waypoint\/auth --linker=hoisted \\\s+--omit=optional --omit=peer/,
   );
-  assert.match(auth, /FROM oven\/bun:1\.4\.4-slim/);
+  assert.match(auth, /FROM oven\/bun:1\.4\.5-slim/);
   assert.match(auth, /COPY --from=build[^\n]*\/app\/auth\/better-auth\/src/);
   assert.match(auth, /COPY --from=build[^\n]*\/app\/auth\/better-auth\/public/);
   assert.match(auth, /COPY --from=build[^\n]*control-styles\.ts/);
