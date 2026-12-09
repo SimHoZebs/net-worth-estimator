@@ -240,7 +240,7 @@ test("Northflank co-location is an explicit image target, not the default backen
     new URL("../.github/workflows/northflank-release.yml", import.meta.url),
     "utf8",
   );
-  assert.match(backend, /FROM python:3\.12-slim AS northflank/);
+  assert.match(backend, /FROM python:3\.14-slim AS northflank/);
   assert.doesNotMatch(backend, /8766\/health/);
   assert.match(backend, /FROM standalone AS default\s*$/);
   assert.match(backend, /COPY --from=standalone[^\n]*\/app\/repair-claimed-posted-time/);

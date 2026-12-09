@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pickle
 import shutil
 import sqlite3
@@ -68,6 +69,14 @@ def export_seed(src: Path, dest: Path) -> dict:
         if row is None:
             raise ValueError(f"no model row in {src}")
         generation, revision, state = row
+    # Reject incompatible state before writing anything, with the same
+    # operator guidance as model startup (see ml/model.py).
+    try:
+        info = pickle.loads(state)
+    except Exception as exc:
+        raise ValueError(
+            "incompatible learner state; configure a fresh ML_MODEL_PATH database before startup and archive the old DB"
+        ) from exc
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists():
         dest.unlink()
@@ -79,7 +88,6 @@ def export_seed(src: Path, dest: Path) -> dict:
                 "INSERT INTO model VALUES (1, ?, ?, ?)",
                 (generation, revision, state),
             )
-    info = pickle.loads(state)
     return {
         "path": str(dest),
         "generation": generation,

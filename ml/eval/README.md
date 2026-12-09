@@ -88,7 +88,7 @@ Reproducible: fixed seeds, no wall-clock dependence. Default run samples
 ## How to run
 
 From the repo root toolchain (Go; Python via `uv`, pinned
-`river==0.22.0`; `pyarrow`/`pandas` are `--with` extras, never project
+`river==0.27.0`; `pyarrow`/`pandas` are `--with` extras, never project
 dependencies):
 
 ```bash

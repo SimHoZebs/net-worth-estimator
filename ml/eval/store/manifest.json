@@ -51,7 +51,7 @@
       "rows_used": 55425,
       "license": "Derived artifact (MIT + CC BY 4.0 sources; mitul gated eval-use only)",
       "local_path_hint": "ml/seed.sqlite3 (versioned seed)",
-      "content_pointer": "sha256 51df0d5bf66b921d9711dc35cab3edd40c99a47cdc3bf910fbdd7c988f6c812f, 1024000 bytes, model row only",
+      "content_pointer": "sha256 1cca3d58b4e9779403a409f2c68a7008e0d73308c471576e12757ab1a7169bdd, 1019904 bytes, model row only",
       "sampling": "Deterministic concatenation with fixed seeds; see training.run_seed_recipe.",
       "mapping": "training.run_seed_recipe; seed_export.export_seed/verify_seed; training.order_requests interleaved mode",
       "alias": "N/A: seed stores weights only; alias tables are rebuilt per eval run.",

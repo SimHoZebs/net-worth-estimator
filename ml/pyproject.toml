@@ -2,5 +2,5 @@
 name = "ml"
 version = "0.1.0"
 description = "River implementation of the judgment provider"
-requires-python = "==3.12.*"
-dependencies = ["river==0.22.0"]
+requires-python = "==3.14.*"
+dependencies = ["river==0.27.0"]

@@ -287,6 +287,20 @@ class TestStore(unittest.TestCase):
             PaymentModelStore(path)
         self.assertIn("ML_MODEL_PATH", str(ctx.exception))
 
+    def test_garbage_state_bytes_raise(self):
+        path = os.path.join(self.tmp.name, "garbage.sqlite3")
+        seed = PaymentModelStore(path)
+        seed.close()
+        db = sqlite3.connect(path)
+        try:
+            with db:
+                db.execute("UPDATE model SET state=? WHERE id=1", (b"not-a-pickle",))
+        finally:
+            db.close()
+        with self.assertRaises(ValueError) as ctx:
+            PaymentModelStore(path)
+        self.assertIn("ML_MODEL_PATH", str(ctx.exception))
+
     def test_old_state_with_wrong_bucket_count_raises(self):
         import pickle
 

@@ -73,7 +73,7 @@ model failure.
 
 ## The seed (`ml/seed.sqlite3`)
 
-1000KB SQLite containing only the `model` row: warm weights and per-kind
+996KB SQLite containing only the `model` row: warm weights and per-kind
 example counts from training on the full HF v2 set plus all of MoneyData
 plus the 48,003-row mitul sample (55,425 stream-level events: 4,156
 payment-pattern plus 51,269 single-transaction category — 24,925 HF, 1,223

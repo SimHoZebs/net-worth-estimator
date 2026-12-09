@@ -21,7 +21,7 @@ from river import compose, linear_model, optim, preprocessing
 
 from evidence import FEATURE_BUCKETS, baseline_decision, features_from_request
 
-MODEL_FORMAT_VERSION = 2
+MODEL_FORMAT_VERSION = 3
 DEFAULT_THRESHOLD_HIGH = 0.75
 DEFAULT_THRESHOLD_LOW = 0.25
 
@@ -79,7 +79,15 @@ class PaymentModelStore:
         generation, revision, raw = self._db.execute("SELECT generation, revision, state FROM model WHERE id=1").fetchone()
         self._generation, self._revision = generation, revision
         # Corrupt or incompatible state is an operator-visible startup failure.
-        self._state = pickle.loads(raw)
+        # A learner-library upgrade can change the pickle layout so old bytes
+        # no longer unpickle at all; reject them with the same operator
+        # guidance instead of a library traceback.
+        try:
+            self._state = pickle.loads(raw)
+        except Exception as exc:
+            raise ValueError(
+                "incompatible learner state; configure a fresh ML_MODEL_PATH database before startup and archive the old DB"
+            ) from exc
         if not isinstance(self._state, ModelState) or "classification_counts" not in vars(self._state):
             raise ValueError("incompatible learner state; configure a fresh ML_MODEL_PATH database before startup and archive the old DB")
         state_vars = vars(self._state)

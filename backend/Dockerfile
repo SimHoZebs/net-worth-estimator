@@ -67,8 +67,8 @@ USER app:app
 CMD ["/app/server"]
 
 # Northflank Sandbox packaging only. The default backend image remains Go-only.
-FROM python:3.12-slim AS northflank
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+FROM python:3.14-slim AS northflank
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /bin/
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates sqlite3 busybox-static \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s /bin/busybox /usr/local/bin/busybox-extras \
