@@ -1,12 +1,16 @@
-import * as errore from "errore";
 import { isRecord } from "../domain/guards.ts";
 import { EVALUATION_KINDS } from "./contracts.ts";
 import type { FinancialModel } from "./index.ts";
 
-export class ModelImportError extends errore.createTaggedError({
-	name: "ModelImportError",
-	message: "$detail",
-}) {}
+export class ModelImportError extends Error {
+	readonly detail: string;
+
+	constructor({ detail, cause }: { detail: string; cause?: unknown }) {
+		super(detail, { cause });
+		this.name = "ModelImportError";
+		this.detail = detail;
+	}
+}
 
 export const MAX_IMPORT_BYTES = 2_000_000;
 
@@ -79,18 +83,17 @@ export function parseFinancialModel({
 	text: string;
 	malformedMessage: string;
 }): FinancialModel | ModelImportError {
-	return errore.try({
-		try: () => {
-			const value: unknown = JSON.parse(text);
-			if (!isFinancialModel(value))
-				return new ModelImportError({
-					detail:
-						"Choose a Waypoint server model JSON file with accounts, checkpoints, transactions, and evaluations.",
-				});
-			return value;
-		},
-		catch: (cause) => new ModelImportError({ detail: malformedMessage, cause }),
-	});
+	try {
+		const value: unknown = JSON.parse(text);
+		if (!isFinancialModel(value))
+			return new ModelImportError({
+				detail:
+					"Choose a Waypoint server model JSON file with accounts, checkpoints, transactions, and evaluations.",
+			});
+		return value;
+	} catch (cause) {
+		return new ModelImportError({ detail: malformedMessage, cause });
+	}
 }
 
 export async function readImportFile({

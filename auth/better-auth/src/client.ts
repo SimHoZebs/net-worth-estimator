@@ -1,9 +1,10 @@
 import { createAuthClient } from "better-auth/client";
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
+import { passkeyClient } from "@better-auth/passkey/client";
 import { registerPasskey, signInPasskey } from "./passkeys";
 import { ghostButton } from "./controls";
 
-const client = createAuthClient({ plugins: [oauthProviderClient()] });
+const client = createAuthClient({ plugins: [oauthProviderClient(), passkeyClient()] });
 const feedback = document.querySelector("#feedback")!;
 const report = (message: string, tone: "error" | "success" = "error") => {
   const error = tone === "error";
@@ -22,7 +23,7 @@ document.querySelector("#show-password")?.addEventListener("click", (event) => {
 });
 document.querySelector("#sign-in-passkey")?.addEventListener("click", async () => {
   try {
-    const { error, data } = await signInPasskey(client.$fetch);
+    const { error, data } = await signInPasskey(client);
     if (error) report(error.message || "Passkey sign-in did not complete.");
     else if (!(data as { redirect?: boolean })?.redirect)
       location.assign(
@@ -74,7 +75,7 @@ async function listPasskeys() {
 }
 document.querySelector("#add-passkey")?.addEventListener("click", async () => {
   try {
-    const { error } = await registerPasskey(client.$fetch);
+    const { error } = await registerPasskey(client);
     if (error) report(error.message || "Could not add the passkey.");
     else {
       report("Passkey added.", "success");

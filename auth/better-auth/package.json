@@ -7,7 +7,7 @@
     "setup": "bun run src/setup.ts",
     "build": "bun run build.ts",
     "typecheck": "bun check -p tsconfig.json",
-    "lint": "../../frontend/node_modules/.bin/oxlint src one-time test-support.ts build.ts && ../../frontend/node_modules/.bin/oxfmt --check src one-time test-support.ts build.ts",
+    "lint": "oxlint src one-time test-support.ts build.ts && oxfmt --check src one-time test-support.ts build.ts",
     "test": "bun test"
   },
   "dependencies": {
@@ -15,12 +15,15 @@
     "@better-auth/passkey": "1.7.30",
     "better-auth": "1.7.30",
     "class-variance-authority": "^0.7.1",
-    "pg": "8.23.1",
-    "webauthn-polyfills": "0.1.7"
+    "pg": "8.23.1"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/merriweather": "^5.3.1",
     "@tailwindcss/node": "4.3.5",
     "@types/bun": "1.4.5",
-    "@types/pg": "8.23.1"
+    "@types/pg": "8.23.1",
+    "oxfmt": "^0.82.0",
+    "oxlint": "1.97.0"
   }
 }

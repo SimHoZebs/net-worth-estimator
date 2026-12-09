@@ -11,5 +11,5 @@
 	"arrowParens": "always",
 	"bracketSameLine": false,
 	"bracketSpacing": true,
-	"ignorePatterns": ["src/routeTree.gen.ts"]
+	"ignorePatterns": ["src/routeTree.gen.ts", "src/styles/shadcn-preset.css"]
 }

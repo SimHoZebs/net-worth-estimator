@@ -4,9 +4,13 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"prepare": "husky",
 		"test:unit": "scripts/test --unit",
 		"test:integration": "scripts/test --integration",
 		"test:e2e": "scripts/test --e2e"
+	},
+	"devDependencies": {
+		"husky": "^9.1.7"
 	},
 	"workspaces": [
 		"auth/better-auth",

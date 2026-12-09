@@ -13,7 +13,7 @@
 @import "./typography.css";
 @import "./accessibility.css";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "./shadcn-preset.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/merriweather";
 

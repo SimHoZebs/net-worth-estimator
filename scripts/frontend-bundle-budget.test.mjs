@@ -10,7 +10,7 @@ import test from "node:test";
 //
 // Baselines measured 2026-12-02 with node zlib over frontend/dist (kibibytes
 // of gzip): react 63.36, index 40.87, charts 50.69, router 25.89,
-// query 9.92, zod 23.19, errore 1.25. Each budget is the baseline plus a
+// query 9.92, zod 23.19. Each budget is the baseline plus a
 // ~10% margin, rounded up. Splitting the router runtime and the chart
 // library out of the entry (vite.config.ts manualChunks) cut the entry from
 // 42.88 to 40.87, the total JS gzip from 584.6 to 577.3, and the chunk
@@ -24,7 +24,6 @@ const BUDGETS_KIB = {
   router: 29,
   query: 11,
   zod: 26,
-  errore: 2,
 };
 
 test("frontend entry and vendor chunks stay within their gzip budgets", () => {

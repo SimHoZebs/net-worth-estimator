@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -9,38 +9,6 @@ import test from "node:test";
 
 // Contract test for scripts/smoke-backend.sh: run the canned smoke against a
 // fake backend instead of a live server. Mirrors smoke-compose.test.mjs.
-
-// smoke-backend.sh shells out to jq, which may be absent on a dev machine.
-// Prefer the real binary; otherwise fall back to a shim that supports exactly
-// the `-r` string-interpolation filters the script uses.
-function jqPath(t) {
-  const found = spawnSync("sh", ["-c", "command -v jq"], { encoding: "utf8" });
-  if (found.status === 0) return null;
-  const dir = mkdtempSync(join(tmpdir(), "waypoint-smoke-jq-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(
-    join(dir, "jq.mjs"),
-    `let input = "";
-for await (const chunk of process.stdin) input += chunk;
-const data = JSON.parse(input || "null");
-const program = process.argv[2] ?? "";
-const get = (value, path) => path.split(".").filter(Boolean).reduce((acc, key) => acc?.[key], value);
-const out = program.replace(/\(([^)]+)\)/g, (_, expr) => {
-  const [path, pipe] = expr.split("|").map((part) => part.trim());
-  let value = path === "." ? data : get(data, path);
-  if (pipe === "length") value = value?.length ?? 0;
-  return typeof value === "string" ? value : JSON.stringify(value);
-});
-process.stdout.write(out.replace(/^"|"$/g, "") + "\\n");
-`,
-  );
-  writeFileSync(
-    join(dir, "jq"),
-    `#!/bin/sh\n# Minimal jq stand-in: only jq -r '<string with \\(...)>' over a file.\nexec node "${join(dir, "jq.mjs")}" "$2" < "$3"\n`,
-    { mode: 0o755 },
-  );
-  return dir;
-}
 
 async function smoke(t, { modelStatus = 200, syncStatus = 503 } = {}) {
   const server = createServer(async (request, response) => {
@@ -75,14 +43,12 @@ async function smoke(t, { modelStatus = 200, syncStatus = 503 } = {}) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const cookieJar = join(dir, "cookies.txt");
   writeFileSync(cookieJar, "");
-  const shim = jqPath(t);
   const child = spawn(
     "bash",
     [fileURLToPath(new URL("./smoke-backend.sh", import.meta.url))],
     {
       env: {
         ...process.env,
-        ...(shim ? { PATH: `${shim}:${process.env.PATH}` } : {}),
         BASE_URL: origin,
         COOKIE_FILE: cookieJar,
         RESOURCE_ID: `users/${"a".repeat(64)}`,

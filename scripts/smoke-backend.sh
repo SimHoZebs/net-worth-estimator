@@ -18,7 +18,7 @@ base="${BASE_URL:-http://localhost:8787}"
 : "${COOKIE_FILE:?Set COOKIE_FILE to a private disposable owner-session cookie jar}"
 : "${RESOURCE_ID:?Set RESOURCE_ID from session discovery}"
 : "${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN to the configured frontend origin}"
-for cmd in curl jq; do
+for cmd in curl node; do
 	if ! command -v "$cmd" >/dev/null 2>&1; then
 		echo "error: '$cmd' not found on PATH." >&2
 		exit 127
@@ -45,7 +45,12 @@ request GET "/healthz"
 echo "healthz body: $(cat "$tmp")"
 
 request GET "/v1/financial-model"
-jq -r '"model: \(.model.accounts | length) accounts, \(.model.transactions | length) transactions, \(.model.checkpoints | length) checkpoints, \(.issues | length) issues"' "$tmp"
+node --input-type=module -e '
+  let data = "";
+  for await (const chunk of process.stdin) data += chunk;
+  const body = JSON.parse(data);
+  process.stdout.write(`model: ${body.model.accounts.length} accounts, ${body.model.transactions.length} transactions, ${body.model.checkpoints.length} checkpoints, ${body.issues.length} issues\n`);
+' < "$tmp"
 
 # SimpleFIN sync stays unconfigured until a key is connected through
 # POST /v1/sync/simplefin/credential (setup token or access URL). Probing the
@@ -67,4 +72,9 @@ probe_sync() {
 }
 probe_sync
 request GET "/v1/sync/simplefin/credential"
-jq -r '"credential: \(.)"' "$tmp"
+node --input-type=module -e '
+  let data = "";
+  for await (const chunk of process.stdin) data += chunk;
+  const body = JSON.parse(data);
+  process.stdout.write(`credential: ${typeof body === "string" ? body : JSON.stringify(body)}\n`);
+' < "$tmp"

@@ -1,52 +1,33 @@
-import "webauthn-polyfills";
-import type { createAuthClient } from "better-auth/client";
+import type { passkeyClient } from "@better-auth/passkey/client";
 
-type AuthFetch = ReturnType<typeof createAuthClient>["$fetch"];
+type PasskeyActions = ReturnType<ReturnType<typeof passkeyClient>["getActions"]>;
+type PasskeyClient = Pick<PasskeyActions, "signIn" | "passkey">;
 
 function supported() {
   if (!globalThis.isSecureContext || typeof PublicKeyCredential === "undefined")
     throw new Error("Passkeys need a secure connection and a compatible browser.");
 }
 
-export async function signInPasskey(fetch: AuthFetch) {
+export async function signInPasskey(client: PasskeyClient) {
   supported();
-  const options = await fetch<PublicKeyCredentialRequestOptionsJSON>(
-    "/passkey/generate-authenticate-options",
-    { method: "GET" },
-  );
-  if (!options.data) return options;
-  const credential = (await navigator.credentials.get({
-    publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options.data),
-  })) as PublicKeyCredential | null;
-  if (!credential) throw new DOMException("Passkey sign-in was canceled.", "NotAllowedError");
-  const { clientExtensionResults: _, ...response } = credential.toJSON();
-  const result = await fetch<{ redirect?: boolean; url?: string }>(
-    "/passkey/verify-authentication",
-    { method: "POST", body: { response } },
-  );
+  const result = await client.signIn.passkey({ returnWebAuthnResponse: true });
   // Unknown-credential signals are optional browser synchronization. Never
   // remove a local credential after cancellation or a generic server failure.
   if (result.error?.status === 404 && PublicKeyCredential.signalUnknownCredential) {
-    await PublicKeyCredential.signalUnknownCredential({
-      rpId: options.data.rpId || location.hostname,
-      credentialId: response.id,
-    }).catch(() => {});
+    const credentialId = "webauthn" in result ? result.webauthn.response.id : undefined;
+    if (credentialId) {
+      await PublicKeyCredential.signalUnknownCredential({
+        // The server rpID is the issuer hostname (see the passkey plugin in
+        // auth.ts), and these pages are served from that origin.
+        rpId: location.hostname,
+        credentialId,
+      }).catch(() => {});
+    }
   }
   return result;
 }
 
-export async function registerPasskey(fetch: AuthFetch) {
+export async function registerPasskey(client: PasskeyClient) {
   supported();
-  const name = "My device";
-  const options = await fetch<PublicKeyCredentialCreationOptionsJSON>(
-    "/passkey/generate-register-options",
-    { method: "GET", query: { name } },
-  );
-  if (!options.data) return options;
-  const credential = (await navigator.credentials.create({
-    publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options.data),
-  })) as PublicKeyCredential | null;
-  if (!credential) throw new DOMException("Passkey enrollment was canceled.", "NotAllowedError");
-  const { clientExtensionResults: _, ...response } = credential.toJSON();
-  return fetch("/passkey/verify-registration", { method: "POST", body: { response, name } });
+  return client.passkey.addPasskey({ name: "My device" });
 }

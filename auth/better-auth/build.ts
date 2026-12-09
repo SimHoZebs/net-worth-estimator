@@ -24,18 +24,15 @@ await Bun.write(new URL("auth.css", output), compiler.build([...candidates]));
 await Bun.write(
   new URL("geist.woff2", output),
   Bun.file(
-    new URL(
-      "../../frontend/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
-      import.meta.url,
-    ),
+    new URL(import.meta.resolve("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")),
   ),
 );
 await Bun.write(
   new URL("merriweather.woff2", output),
   Bun.file(
     new URL(
-      "../../frontend/node_modules/@fontsource-variable/merriweather/files/merriweather-latin-wght-normal.woff2",
-      import.meta.url,
+      import.meta
+        .resolve("@fontsource-variable/merriweather/files/merriweather-latin-wght-normal.woff2"),
     ),
   ),
 );

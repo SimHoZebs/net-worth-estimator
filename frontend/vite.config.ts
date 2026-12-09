@@ -20,8 +20,8 @@ export default defineConfig({
 		rollupOptions: {
 			output: {
 				// Rolldown accepts only the function form. Keep the framework,
-				// query, validator, and error libraries in their own chunks so a
-				// page that uses either one never pays for the other. The router
+				// query, and validator libraries in their own chunks so a
+				// page that uses one never pays for the others. The router
 				// runtime and the chart library get their own chunks too: every
 				// route imports the router, and charts stay off the entry path.
 				manualChunks: (id: string) => {
@@ -29,7 +29,6 @@ export default defineConfig({
 					if (id.includes("node_modules/@tanstack/react-query/"))
 						return "query";
 					if (id.includes("node_modules/zod/")) return "zod";
-					if (id.includes("node_modules/errore/")) return "errore";
 					if (
 						id.includes("node_modules/@tanstack/react-router/") ||
 						id.includes("node_modules/@tanstack/router-core/")

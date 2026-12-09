@@ -1,4 +1,3 @@
-import * as errore from "errore";
 import {
 	type FinancialModel,
 	toGeneratedFinancialModel,
@@ -10,10 +9,15 @@ import { importModel } from "@/api/generated/endpoints.ts";
 export const READ_ONLY_IMPORT_MESSAGE =
 	"The server is read-only. The selected model was not uploaded.";
 
-export class ServerModelImportError extends errore.createTaggedError({
-	name: "ServerModelImportError",
-	message: "$detail",
-}) {}
+export class ServerModelImportError extends Error {
+	readonly detail: string;
+
+	constructor({ detail, cause }: { detail: string; cause?: unknown }) {
+		super(detail, { cause });
+		this.name = "ServerModelImportError";
+		this.detail = detail;
+	}
+}
 
 export type ServerModelImportOptions = {
 	preconditions: {

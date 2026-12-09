@@ -13,7 +13,7 @@
 		"dev": "vite --host 0.0.0.0",
 		"format": "oxfmt",
 		"format:check": "oxfmt --check",
-		"lint": "oxlint & a=$!; bun run lint:styles & c=$!; wait $a; ra=$?; wait $c; rc=$?; [ \"$ra\" -eq 0 ] && [ \"$rc\" -eq 0 ]",
+		"lint": "oxlint & a=$!; bun run lint:styles & b=$!; oxfmt --check & c=$!; wait $a; ra=$?; wait $b; rb=$?; wait $c; rc=$?; [ \"$ra\" -eq 0 ] && [ \"$rb\" -eq 0 ] && [ \"$rc\" -eq 0 ]",
 		"lint:fix": "oxlint --fix",
 		"lint:styles": "node scripts/lint-design-system.ts",
 		"typecheck": "bun check & a=$!; bun check -p tests & b=$!; wait $a; ra=$?; wait $b; rb=$?; [ \"$ra\" -eq 0 ] && [ \"$rb\" -eq 0 ]",
@@ -34,7 +34,6 @@
 		"@tanstack/react-router": "^1.171.0",
 		"class-variance-authority": "^0.7.1",
 		"cn": "^0.5.2",
-		"errore": "^0.14.1",
 		"lucide-react": "^1.89.0",
 		"motion": "^15.0.2",
 		"react": "^19.3.1",
@@ -44,7 +43,6 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@axe-core/playwright": "^4.14.1",
 		"@playwright/test": "1.65.2",
 		"@tailwindcss/vite": "^4.3.5",
 		"@tanstack/router-plugin": "^1.170.1",
@@ -59,9 +57,7 @@
 		"oxfmt": "^0.82.0",
 		"oxlint": "1.97.0",
 		"postcss": "^8.5.34",
-		"shadcn": "^4.24.1",
 		"tailwindcss": "^4.3.5",
-		"typescript": "^7.0.2",
 		"vite": "^8.4.2",
 		"vitest": "^5.1.2"
 	}

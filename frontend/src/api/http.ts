@@ -1,4 +1,3 @@
-import * as errore from "errore";
 import { isRecord } from "@/domain/guards.ts";
 import type { ProblemDetails } from "@/api/contracts.ts";
 
@@ -180,12 +179,11 @@ async function readBody(response: Response): Promise<ParsedBody> {
 		isJsonContentType(response.headers.get("content-type")) ||
 		(!response.headers.get("content-type") && looksLikeJson(text));
 	if (shouldParseJson) {
-		const parsed = errore.try({
-			try: () => JSON.parse(text) as unknown,
-			catch: (cause) => new ApiParseError(cause),
-		});
-		if (parsed instanceof Error) return parsed;
-		return { kind: "json", value: parsed };
+		try {
+			return { kind: "json", value: JSON.parse(text) as unknown };
+		} catch (cause) {
+			return new ApiParseError(cause);
+		}
 	}
 	return { kind: "text", value: text };
 }
