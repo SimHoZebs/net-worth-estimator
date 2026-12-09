@@ -564,6 +564,38 @@ test("transaction detail sheet uses the canonical right-side shell", async ({
 	await expect(row).toBeFocused();
 });
 
+test("opening transaction detail does not focus or select the header Name", async ({
+	page,
+}) => {
+	const { sheet, row } = await openTransactionDetail(page);
+	const name = detailNameInput(sheet);
+	await expect(name).toBeVisible();
+	// Focus lands on the sheet container itself, not the Name input, so
+	// opening with the mouse neither focuses the title field nor selects
+	// its text (Base UI's touch default already behaves this way).
+	await expect(sheet).toBeFocused();
+	await expect(name).not.toBeFocused();
+	const state = await name.evaluate((el) => {
+		const input = el as HTMLInputElement;
+		return {
+			start: input.selectionStart,
+			end: input.selectionEnd,
+			value: input.value,
+			active: document.activeElement === input,
+		};
+	});
+	expect(state.value.length).toBeGreaterThan(0);
+	expect(state.active).toBe(false);
+	expect(state.start === 0 && state.end === state.value.length).toBe(false);
+	// Tab from the container reaches the first control normally, and a
+	// clean Escape still closes the sheet back to the row.
+	await page.keyboard.press("Tab");
+	await expect(name).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(sheet).not.toBeVisible();
+	await expect(row).toBeFocused();
+});
+
 test("transaction rows group under a date header with no date column", async ({
 	page,
 }) => {

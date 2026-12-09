@@ -860,6 +860,9 @@ export function TransactionDetail({
 				: "Private";
 	const scheduleSectionRef = useRef<HTMLDivElement | null>(null);
 	const scheduleControlRef = useRef<HTMLInputElement | null>(null);
+	// Opening focuses the sheet container itself, mirroring Base UI's touch
+	// behavior, so the Name input is not autofocused with its text selected.
+	const sheetPopupRef = useRef<HTMLDivElement | null>(null);
 	const scrollToSchedule = () => {
 		scheduleSectionRef.current?.scrollIntoView({ block: "start" });
 		scheduleControlRef.current?.focus();
@@ -974,7 +977,12 @@ export function TransactionDetail({
 				if (!open && edit.requestClose()) onClose();
 			}}
 		>
-			<SheetContent side="right" showCloseButton={false}>
+			<SheetContent
+				side="right"
+				showCloseButton={false}
+				ref={sheetPopupRef}
+				initialFocus={sheetPopupRef}
+			>
 				<SheetHeader className="pr-4">
 					<SheetTitle className="sr-only">
 						{savedTransaction.kind === "schedule"
