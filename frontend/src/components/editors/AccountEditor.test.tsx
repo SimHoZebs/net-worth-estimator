@@ -118,45 +118,56 @@ beforeEach(() => {
 });
 
 describe("AccountEditor shared detail state", () => {
-	it("tracks ordinary dirty state, guards discard, and keeps failed saves retryable", async () => {
-		const editor = renderEditor();
-		const user = userEvent.setup();
-		expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
+	it(
+		"tracks ordinary dirty state, guards discard, and keeps failed saves retryable",
+		{ timeout: 30000 },
+		async () => {
+			const editor = renderEditor();
+			const user = userEvent.setup();
+			expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
 
-		await user.clear(screen.getByLabelText("Balance"));
-		await user.type(screen.getByLabelText("Balance"), "150");
-		expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
+			await user.clear(screen.getByLabelText("Balance"));
+			await user.type(screen.getByLabelText("Balance"), "150");
+			expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
 
-		await user.click(screen.getByRole("button", { name: "Cancel" }));
-		expect(
-			await screen.findByRole("alertdialog", { name: "Discard changes?" }),
-		).toBeTruthy();
-		await user.click(screen.getByRole("button", { name: "Continue editing" }));
-		expect(editor.onClose).not.toHaveBeenCalled();
+			await user.click(screen.getByRole("button", { name: "Cancel" }));
+			expect(
+				await screen.findByRole("alertdialog", { name: "Discard changes?" }),
+			).toBeTruthy();
+			await user.click(
+				screen.getByRole("button", { name: "Continue editing" }),
+			);
+			expect(editor.onClose).not.toHaveBeenCalled();
 
-		mocks.saveOk = false;
-		// The discard confirmation unmounts on Base UI's exit transition;
-		// click Save only once it has left the tree instead of racing the
-		// teardown, and budget the async save for suite-parallel load.
-		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull(), {
-			timeout: 10000,
-		});
-		await user.click(saveButton());
-		expect(
-			await screen.findByText(
-				"The account could not be saved.",
-				{},
-				{ timeout: 10000 },
-			),
-		).toBeTruthy();
-		expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
-		expect(editor.onSaved).not.toHaveBeenCalled();
+			mocks.saveOk = false;
+			// The discard confirmation unmounts on Base UI's exit transition;
+			// click Save only once it has left the tree instead of racing the
+			// teardown, and budget the async save for suite-parallel load.
+			await waitFor(
+				() => expect(screen.queryByRole("alertdialog")).toBeNull(),
+				{
+					timeout: 10000,
+				},
+			);
+			await user.click(saveButton());
+			expect(
+				await screen.findByText(
+					"The account could not be saved.",
+					{},
+					{ timeout: 10000 },
+				),
+			).toBeTruthy();
+			expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
+			expect(editor.onSaved).not.toHaveBeenCalled();
 
-		mocks.saveOk = true;
-		await user.click(saveButton());
-		await waitFor(() => expect(editor.onSaved).toHaveBeenCalledOnce());
-		expect(mocks.updateAccount).toHaveBeenCalledTimes(2);
-	});
+			mocks.saveOk = true;
+			await user.click(saveButton());
+			await waitFor(() => expect(editor.onSaved).toHaveBeenCalledOnce(), {
+				timeout: 10000,
+			});
+			expect(mocks.updateAccount).toHaveBeenCalledTimes(2);
+		},
+	);
 
 	it("submits the detail form from an external submit event", async () => {
 		const editor = renderEditor();
