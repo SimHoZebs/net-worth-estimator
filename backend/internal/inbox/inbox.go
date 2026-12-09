@@ -9,16 +9,24 @@
 // 404 (store.ErrNotFound) so shared data is not enumerable. Rejected
 // input reports 400 (store.ErrGroupInvalid, message safe to show), and
 // anything else reports 503 without leaking internals.
+//
+// Handlers register on the plan API's Huma router through Register (the
+// composition root supplies Handler values over the application database)
+// and enforce the read-only kill switch themselves so the established
+// problem details below reach the client unchanged. Routes builds a
+// standalone Huma router for embedders and tests.
 package inbox
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
-	"io"
 	"net/http"
 	"sort"
 	"strings"
 
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
@@ -54,55 +62,58 @@ func New(db database, issuer string, config Config) *Handler {
 	return &Handler{db: db, issuer: issuer, readOnly: config.ReadOnly, origins: config.AllowedOrigins}
 }
 
+// Routes builds a standalone router serving the inbox operations with
+// the shared CORS enforcement and panic recovery. Production mounts
+// Register on the plan API router instead, which owns CORS and the
+// OpenAPI spec.
 func (h *Handler) Routes() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/v1/inbox", h.serveInbox)
-	mux.HandleFunc("/v1/inbox/shares/accept", h.serveAccept)
-	mux.HandleFunc("/v1/inbox/shares/decline", h.serveDecline)
-	mux.HandleFunc("/v1/inbox/shares/dismiss", h.serveDismiss)
-	mux.HandleFunc("/v1/inbox/shares/read", h.serveRead)
-	return middleware.Recoverer(api.CORSMiddleware(h.origins)(mux))
+	router := chi.NewRouter()
+	router.Use(middleware.Recoverer)
+	config := huma.DefaultConfig("Net Worth Estimator API", "1.0.0")
+	humaAPI := humachi.New(router, config)
+	h.Register(humaAPI)
+	return api.CORSMiddleware(h.origins)(router)
 }
 
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
+// Register adds every inbox operation to the given Huma API. Request
+// fields stay optional at the transport layer so the handlers keep their
+// established 400 contract for malformed share references.
+func (h *Handler) Register(humaAPI huma.API) {
+	op := func(id, method, path, summary string) huma.Operation {
+		return huma.Operation{
+			OperationID: id, Method: method, Path: path, Summary: summary, DefaultStatus: http.StatusOK,
+			Metadata: map[string]any{api.OperationReadOnlyHandlerKey: true},
+		}
+	}
+	huma.Register(humaAPI, op("list-inbox", "GET", "/v1/inbox", "List received shares"), h.listInbox)
+	huma.Register(humaAPI, op("accept-inbox-share", "POST", "/v1/inbox/shares/accept", "Accept a received share"), h.acceptShare)
+	huma.Register(humaAPI, op("decline-inbox-share", "POST", "/v1/inbox/shares/decline", "Decline a received share"), h.declineShare)
+	huma.Register(humaAPI, op("dismiss-inbox-share", "POST", "/v1/inbox/shares/dismiss", "Dismiss or unhide a received share"), h.dismissShare)
+	huma.Register(humaAPI, op("mark-inbox-share-read", "POST", "/v1/inbox/shares/read", "Mark a received share read or unread"), h.markShareRead)
 }
 
-func writeProblem(w http.ResponseWriter, status int, detail string) {
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "title": http.StatusText(status), "detail": detail})
-}
-
-// writeStoreError maps store results to the status contract. Validation
+// storeError maps store results to the status contract. Validation
 // messages are safe to show; anything else becomes a generic 503 without
 // internals. Missing and denied shares both map to 404 upstream: the
 // store reports ErrNotFound for either so existence is not enumerable.
-func writeStoreError(w http.ResponseWriter, err error, notFound string) {
+func storeError(err error, notFound string) error {
 	switch {
 	case err == nil:
-		return
+		return nil
 	case errors.Is(err, store.ErrGroupForbidden):
-		writeProblem(w, http.StatusForbidden, "This action is not permitted for shared transactions.")
+		return api.SocialProblem(http.StatusForbidden, "This action is not permitted for shared transactions.")
 	case errors.Is(err, store.ErrNotFound), store.IsNotFound(err):
-		writeProblem(w, http.StatusNotFound, notFound)
+		return api.SocialProblem(http.StatusNotFound, notFound)
 	case errors.Is(err, store.ErrGroupInvalid):
-		writeProblem(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), "invalid group request: "))
+		return api.SocialProblem(http.StatusBadRequest, strings.TrimPrefix(err.Error(), "invalid group request: "))
 	default:
-		writeProblem(w, http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
+		return api.SocialProblem(http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
 	}
 }
 
-func readBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {
-	r.Body = http.MaxBytesReader(w, r.Body, limit)
-	return io.ReadAll(r.Body)
-}
-
 // caller resolves the authenticated subject to its stable user ID.
-func (h *Handler) caller(r *http.Request) (string, string, bool) {
-	subject := identity.Subject(r.Context())
+func (h *Handler) caller(ctx context.Context) (string, string, bool) {
+	subject := identity.Subject(ctx)
 	if subject == "" {
 		return "", "", false
 	}
@@ -115,12 +126,11 @@ func (h *Handler) caller(r *http.Request) (string, string, bool) {
 
 // locked rejects state-changing requests while the server is read-only,
 // mirroring the plan API kill switch.
-func (h *Handler) locked(w http.ResponseWriter, r *http.Request) bool {
+func (h *Handler) locked() error {
 	if h.readOnly {
-		writeProblem(w, http.StatusForbidden, "The server is read-only. The inbox cannot be changed right now.")
-		return true
+		return api.SocialProblem(http.StatusForbidden, "The server is read-only. The inbox cannot be changed right now.")
 	}
-	return false
+	return nil
 }
 
 // resourceOwner converts the user-resource form (users/<64hex>) used by
@@ -140,15 +150,11 @@ func resourceOwner(resource string) (string, error) {
 }
 
 type shareInput struct {
-	Owner         string `json:"owner"`
-	TransactionID string `json:"transactionId"`
+	Owner         string `json:"owner,omitempty"`
+	TransactionID string `json:"transactionId,omitempty"`
 }
 
-func decodeShareInput(body []byte) (owner, transactionID string, ok bool) {
-	var input shareInput
-	if err := json.Unmarshal(body, &input); err != nil {
-		return "", "", false
-	}
+func decodeShareInput(input shareInput) (owner, transactionID string, ok bool) {
 	owner, err := resourceOwner(strings.TrimSpace(input.Owner))
 	if err != nil {
 		return "", "", false
@@ -160,38 +166,46 @@ func decodeShareInput(body []byte) (owner, transactionID string, ok bool) {
 	return owner, transactionID, true
 }
 
-// serveInbox lists the recipient's received shares, newest first. The
+type listInboxInput struct {
+	Status        string `query:"status"`
+	ShowDismissed string `query:"showDismissed"`
+	CountOnly     string `query:"countOnly"`
+}
+
+// inboxListOutput carries items through a pointer so the count-only
+// badge response omits the key entirely, as the mux handler did, while
+// ordinary lists always serialize the (possibly empty) array.
+type inboxListOutput struct {
+	Body struct {
+		Items       *[]store.InboxShareItem `json:"items,omitempty"`
+		UnreadCount int                     `json:"unreadCount"`
+	}
+}
+
+// listInbox lists the recipient's received shares, newest first. The
 // status filter names one of pending, accepted, declined, canceled, or
 // all (default pending); dismissed items leave the list unless
 // showDismissed=1. unreadCount covers every unread non-dismissed item so
 // the badge survives tab switches.
-func (h *Handler) serveInbox(w http.ResponseWriter, r *http.Request) {
-	recipient, _, ok := h.caller(r)
+func (h *Handler) listInbox(ctx context.Context, input *listInboxInput) (*inboxListOutput, error) {
+	recipient, _, ok := h.caller(ctx)
 	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to view your inbox.")
-		return
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to view your inbox.")
 	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
-	}
-	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	status := strings.TrimSpace(input.Status)
 	if status == "" {
 		status = store.InboxStatusPending
 	}
 	switch status {
 	case store.InboxStatusPending, store.InboxStatusAccepted, store.InboxStatusDeclined, store.InboxStatusCanceled, "all":
 	default:
-		writeProblem(w, http.StatusBadRequest, "The inbox filter is invalid.")
-		return
+		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox filter is invalid.")
 	}
-	showDismissed := r.URL.Query().Get("showDismissed") == "1" || strings.EqualFold(r.URL.Query().Get("showDismissed"), "true")
-	countOnly := r.URL.Query().Get("countOnly") == "1" || strings.EqualFold(r.URL.Query().Get("countOnly"), "true")
+	showDismissed := input.ShowDismissed == "1" || strings.EqualFold(input.ShowDismissed, "true")
+	countOnly := input.CountOnly == "1" || strings.EqualFold(input.CountOnly, "true")
 	items, err := h.db.ListInboxItems(recipient)
 	if err != nil {
-		writeStoreError(w, err, "Inbox not found.")
-		return
+		return nil, storeError(err, "Inbox not found.")
 	}
 	unread := 0
 	filtered := []store.InboxShareItem{}
@@ -207,179 +221,146 @@ func (h *Handler) serveInbox(w http.ResponseWriter, r *http.Request) {
 		}
 		filtered = append(filtered, item)
 	}
+	output := &inboxListOutput{}
+	output.Body.UnreadCount = unread
 	if countOnly {
 		// The badge asks one question. Do not serialize the item list for it.
-		writeJSON(w, http.StatusOK, map[string]any{"unreadCount": unread})
-		return
+		return output, nil
 	}
 	sort.SliceStable(filtered, func(i, j int) bool { return filtered[i].ReceivedAt > filtered[j].ReceivedAt })
-	writeJSON(w, http.StatusOK, map[string]any{"items": filtered, "unreadCount": unread})
+	output.Body.Items = &filtered
+	return output, nil
 }
 
-// serveAccept records acceptance and saves one personal copy. Retries
+type shareBodyInput struct {
+	Body shareInput
+}
+
+type inboxItemOutput struct {
+	Body struct {
+		Item store.InboxShareItem `json:"item"`
+	}
+}
+
+// acceptShare records acceptance and saves one personal copy. Retries
 // return the recorded item without minting another copy.
-func (h *Handler) serveAccept(w http.ResponseWriter, r *http.Request) {
-	recipient, subject, ok := h.caller(r)
+func (h *Handler) acceptShare(ctx context.Context, input *shareBodyInput) (*inboxItemOutput, error) {
+	recipient, subject, ok := h.caller(ctx)
 	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to accept shared transactions.")
-		return
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to accept shared transactions.")
 	}
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
+	if err := h.locked(); err != nil {
+		return nil, err
 	}
-	if h.locked(w, r) {
-		return
-	}
-	body, err := readBody(w, r, 1<<16)
-	if err != nil {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
-	}
-	owner, transactionID, ok := decodeShareInput(body)
+	owner, transactionID, ok := decodeShareInput(input.Body)
 	if !ok {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
+		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox request is invalid.")
 	}
 	// Accepting seeds the recipient's private model when this is their
 	// first financial access, mirroring the shared-copies path. Copies
 	// are ordinary recipient rows afterwards.
 	if err := h.db.EnsureFinancialUser(recipient, h.issuer, subject); err != nil {
-		writeProblem(w, http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
-		return
+		return nil, api.SocialProblem(http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
 	}
 	item, err := h.db.AcceptInboxShare(recipient, owner, transactionID)
 	if err != nil {
-		writeStoreError(w, err, "Shared transaction not found.")
-		return
+		return nil, storeError(err, "Shared transaction not found.")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"item": item})
+	output := &inboxItemOutput{}
+	output.Body.Item = item
+	return output, nil
 }
 
-// serveDecline records the refusal and withdraws the recipient's own
+// declineShare records the refusal and withdraws the recipient's own
 // direct grant, so they leave the sender's sharing list. Group-audience
 // shares keep their grant and the refusal stays recipient-local.
-func (h *Handler) serveDecline(w http.ResponseWriter, r *http.Request) {
-	recipient, _, ok := h.caller(r)
+func (h *Handler) declineShare(ctx context.Context, input *shareBodyInput) (*inboxItemOutput, error) {
+	recipient, _, ok := h.caller(ctx)
 	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to decline shared transactions.")
-		return
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to decline shared transactions.")
 	}
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
+	if err := h.locked(); err != nil {
+		return nil, err
 	}
-	if h.locked(w, r) {
-		return
-	}
-	body, err := readBody(w, r, 1<<16)
-	if err != nil {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
-	}
-	owner, transactionID, ok := decodeShareInput(body)
+	owner, transactionID, ok := decodeShareInput(input.Body)
 	if !ok {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
+		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox request is invalid.")
 	}
 	item, err := h.db.DeclineInboxShare(recipient, owner, transactionID)
 	if err != nil {
-		writeStoreError(w, err, "Shared transaction not found.")
-		return
+		return nil, storeError(err, "Shared transaction not found.")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"item": item})
+	output := &inboxItemOutput{}
+	output.Body.Item = item
+	return output, nil
 }
 
-// serveDismiss hides an item without changing its decision, or unhides it
+type dismissShareInput struct {
+	Body struct {
+		Owner         string `json:"owner,omitempty"`
+		TransactionID string `json:"transactionId,omitempty"`
+		Dismissed     *bool  `json:"dismissed,omitempty"`
+	}
+}
+
+// dismissShare hides an item without changing its decision, or unhides it
 // when dismissed=false. Retries return the recorded item.
-func (h *Handler) serveDismiss(w http.ResponseWriter, r *http.Request) {
-	recipient, _, ok := h.caller(r)
+func (h *Handler) dismissShare(ctx context.Context, input *dismissShareInput) (*inboxItemOutput, error) {
+	recipient, _, ok := h.caller(ctx)
 	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to manage your inbox.")
-		return
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to manage your inbox.")
 	}
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
+	if err := h.locked(); err != nil {
+		return nil, err
 	}
-	if h.locked(w, r) {
-		return
-	}
-	body, err := readBody(w, r, 1<<16)
-	if err != nil {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
-	}
-	var input struct {
-		shareInput
-		Dismissed *bool `json:"dismissed"`
-	}
-	if err := json.Unmarshal(body, &input); err != nil {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
-	}
-	owner, err := resourceOwner(strings.TrimSpace(input.Owner))
-	if err != nil || strings.TrimSpace(input.TransactionID) == "" {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
+	owner, err := resourceOwner(strings.TrimSpace(input.Body.Owner))
+	if err != nil || strings.TrimSpace(input.Body.TransactionID) == "" {
+		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox request is invalid.")
 	}
 	dismissed := true
-	if input.Dismissed != nil {
-		dismissed = *input.Dismissed
+	if input.Body.Dismissed != nil {
+		dismissed = *input.Body.Dismissed
 	}
-	item, err := h.db.SetInboxShareDismissed(recipient, owner, strings.TrimSpace(input.TransactionID), dismissed)
+	item, err := h.db.SetInboxShareDismissed(recipient, owner, strings.TrimSpace(input.Body.TransactionID), dismissed)
 	if err != nil {
-		writeStoreError(w, err, "Shared transaction not found.")
-		return
+		return nil, storeError(err, "Shared transaction not found.")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"item": item})
+	output := &inboxItemOutput{}
+	output.Body.Item = item
+	return output, nil
 }
 
-// serveRead marks an item read, or unread when read=false. Listing,
+type markReadInput struct {
+	Body struct {
+		Owner         string `json:"owner,omitempty"`
+		TransactionID string `json:"transactionId,omitempty"`
+		Read          *bool  `json:"read,omitempty"`
+	}
+}
+
+// markShareRead marks an item read, or unread when read=false. Listing,
 // viewing, and deciding never change unread state; only this action does.
-func (h *Handler) serveRead(w http.ResponseWriter, r *http.Request) {
-	recipient, _, ok := h.caller(r)
+func (h *Handler) markShareRead(ctx context.Context, input *markReadInput) (*inboxItemOutput, error) {
+	recipient, _, ok := h.caller(ctx)
 	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to manage your inbox.")
-		return
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to manage your inbox.")
 	}
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
+	if err := h.locked(); err != nil {
+		return nil, err
 	}
-	if h.locked(w, r) {
-		return
-	}
-	body, err := readBody(w, r, 1<<16)
-	if err != nil {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
-	}
-	var input struct {
-		shareInput
-		Read *bool `json:"read"`
-	}
-	if err := json.Unmarshal(body, &input); err != nil {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
-	}
-	owner, err := resourceOwner(strings.TrimSpace(input.Owner))
-	if err != nil || strings.TrimSpace(input.TransactionID) == "" {
-		writeProblem(w, http.StatusBadRequest, "The inbox request is invalid.")
-		return
+	owner, err := resourceOwner(strings.TrimSpace(input.Body.Owner))
+	if err != nil || strings.TrimSpace(input.Body.TransactionID) == "" {
+		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox request is invalid.")
 	}
 	read := true
-	if input.Read != nil {
-		read = *input.Read
+	if input.Body.Read != nil {
+		read = *input.Body.Read
 	}
-	item, err := h.db.SetInboxShareRead(recipient, owner, strings.TrimSpace(input.TransactionID), read)
+	item, err := h.db.SetInboxShareRead(recipient, owner, strings.TrimSpace(input.Body.TransactionID), read)
 	if err != nil {
-		writeStoreError(w, err, "Shared transaction not found.")
-		return
+		return nil, storeError(err, "Shared transaction not found.")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"item": item})
+	output := &inboxItemOutput{}
+	output.Body.Item = item
+	return output, nil
 }

@@ -2,12 +2,14 @@ package sharing_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 const feedGroupTransactionA = "01900000-0000-7000-8000-0000000000d1"
@@ -211,6 +213,78 @@ func TestGroupFeedExclusionsTotals(t *testing.T) {
 	code, response := getFeed(t, h, "/v1/shared/groups/"+group+"/feed", "bob")
 	if code != 200 || len(response.Items) != 1 || response.Totals.Count != 1 || response.Totals.TotalAmount != 10 {
 		t.Fatalf("excluded feed = %d %+v, want one 10-unit survivor", code, response.Totals)
+	}
+}
+
+// Repeated member and direction query parameters bind every value, as
+// the legacy url.Values handler did: a two-member filter keeps both
+// owners' rows, and a two-direction filter keeps both money directions.
+// The comma form is one literal filter value and fails validation.
+func TestGroupFeedRepeatedMemberAndDirectionParams(t *testing.T) {
+	h, db, alice, group, aliceResource := feedSetup(t)
+	for _, id := range []string{feedGroupTransactionA, feedGroupTransactionB} {
+		if _, err := db.GrantSharedTransaction(alice, id, store.SharingAudienceGroup, group, testRequestKey(t)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Carol joins the group and grants one money-in transaction, so the
+	// feed holds two owners and both directions.
+	carol, storeCarol := mustUser(t, db, "carol")
+	_, code, err := db.CreateInvite(group, alice, 5, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.AcceptInvite(code, carol, "carol"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := storeCarol.CreateTransaction(types.Transaction{
+		ID: feedGroupTransactionC, Name: "Transaction " + feedGroupTransactionC,
+		Destinations:    []string{"checking"},
+		Amount:          types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "10"}, Inputs: map[string]types.AmountInputBinding{}},
+		PostedTime:      1782950400,
+		TransactionTime: 1782950400,
+		Enabled:         true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.GrantSharedTransaction(carol, feedGroupTransactionC, store.SharingAudienceGroup, group, testRequestKey(t)); err != nil {
+		t.Fatal(err)
+	}
+	carolResource := ownerResource(carol)
+	base := "/v1/shared/groups/" + group + "/feed"
+
+	code2, all := getFeed(t, h, base, "bob")
+	if code2 != 200 || len(all.Items) != 3 || all.Totals.Count != 3 {
+		t.Fatalf("unfiltered feed = %d %+v, want 3 items", code2, all.Totals)
+	}
+	for _, query := range []string{
+		"?member=" + aliceResource + "&member=" + carolResource,
+		"?member=" + carolResource + "&member=" + aliceResource,
+	} {
+		code2, both := getFeed(t, h, base+query, "bob")
+		if code2 != 200 || len(both.Items) != 3 || both.Totals.Count != 3 {
+			t.Fatalf("repeated members %s = %d %+v, want both owners' 3 items", query, code2, both.Totals)
+		}
+	}
+	code2, aliceOnly := getFeed(t, h, base+"?member="+aliceResource, "bob")
+	if code2 != 200 || len(aliceOnly.Items) != 2 {
+		t.Fatalf("single member = %d items, want alice's 2", len(aliceOnly.Items))
+	}
+	code2, bothDirections := getFeed(t, h, base+"?direction=in&direction=out", "bob")
+	if code2 != 200 || len(bothDirections.Items) != 3 || bothDirections.Totals.Count != 3 {
+		t.Fatalf("repeated directions = %d %+v, want both directions' 3 items", code2, bothDirections.Totals)
+	}
+	code2, moneyIn := getFeed(t, h, base+"?direction=in", "bob")
+	if code2 != 200 || len(moneyIn.Items) != 1 || moneyIn.Items[0].Transaction.ID != feedGroupTransactionC {
+		t.Fatalf("money-in only = %d %+v, want carol's transaction", code2, moneyIn.Items)
+	}
+	code2, moneyOut := getFeed(t, h, base+"?direction=out", "bob")
+	if code2 != 200 || len(moneyOut.Items) != 2 {
+		t.Fatalf("money-out only = %d items, want alice's 2", len(moneyOut.Items))
+	}
+	w := do(t, h, "GET", base+"?direction=in,out", "bob", "")
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "Direction filters are money in, money out, or transfer.") {
+		t.Fatalf("comma direction = %d %s, want legacy 400", w.Code, w.Body.String())
 	}
 }
 

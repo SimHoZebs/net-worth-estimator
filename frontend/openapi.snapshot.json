@@ -1,12 +1,14 @@
 {
 	"components": {
 		"schemas": {
-			"AcceptInvite": {
+			"AcceptInviteInputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/AcceptInvite.json"],
+						"examples": [
+							"https://example.com/schemas/AcceptInviteInputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -15,7 +17,6 @@
 						"type": "string"
 					}
 				},
-				"required": ["code"],
 				"type": "object"
 			},
 			"Account": {
@@ -1413,6 +1414,45 @@
 				"required": ["link", "revision"],
 				"type": "object"
 			},
+			"CopyInputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": ["https://example.com/schemas/CopyInputBody.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"owner": {
+						"type": "string"
+					},
+					"requestId": {
+						"type": "string"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"type": "object"
+			},
+			"CopyOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": ["https://example.com/schemas/CopyOutputBody.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"transaction": {
+						"$ref": "#/components/schemas/Transaction"
+					}
+				},
+				"required": ["transaction"],
+				"type": "object"
+			},
 			"Create-pattern-to-new-scheduleResponse": {
 				"additionalProperties": false,
 				"properties": {
@@ -1447,29 +1487,14 @@
 				"required": ["value", "issues", "saved", "revision", "patternKey"],
 				"type": "object"
 			},
-			"CreateGroup": {
+			"CreateInviteInputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/CreateGroup.json"],
-						"format": "uri",
-						"readOnly": true,
-						"type": "string"
-					},
-					"name": {
-						"type": "string"
-					}
-				},
-				"required": ["name"],
-				"type": "object"
-			},
-			"CreateInvite": {
-				"additionalProperties": false,
-				"properties": {
-					"$schema": {
-						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/CreateInvite.json"],
+						"examples": [
+							"https://example.com/schemas/CreateInviteInputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -1646,12 +1671,14 @@
 				"required": ["deletedId"],
 				"type": "object"
 			},
-			"DeletedGroup": {
+			"DeletedGroupOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/DeletedGroup.json"],
+						"examples": [
+							"https://example.com/schemas/DeletedGroupOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -1868,6 +1895,30 @@
 					}
 				},
 				"required": ["id", "dismissed"],
+				"type": "object"
+			},
+			"DismissShareInputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/DismissShareInputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"dismissed": {
+						"type": "boolean"
+					},
+					"owner": {
+						"type": "string"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
 				"type": "object"
 			},
 			"EmailReceipt": {
@@ -2620,12 +2671,14 @@
 				"required": ["type", "name", "enabled"],
 				"type": "object"
 			},
-			"ExclusionOutput": {
+			"ExclusionOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/ExclusionOutput.json"],
+						"examples": [
+							"https://example.com/schemas/ExclusionOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -2981,6 +3034,19 @@
 					"requestedAmount",
 					"shortfallAmount"
 				],
+				"type": "object"
+			},
+			"FeedPage": {
+				"additionalProperties": false,
+				"properties": {
+					"hasMore": {
+						"type": "boolean"
+					},
+					"nextCursor": {
+						"type": "string"
+					}
+				},
+				"required": ["nextCursor", "hasMore"],
 				"type": "object"
 			},
 			"FinancialModel": {
@@ -3585,12 +3651,39 @@
 				},
 				"type": "object"
 			},
-			"GrantList": {
+			"GrantInput": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/GrantList.json"],
+						"examples": ["https://example.com/schemas/GrantInput.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"audienceId": {
+						"type": "string"
+					},
+					"audienceType": {
+						"type": "string"
+					},
+					"requestId": {
+						"type": "string"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"type": "object"
+			},
+			"GrantListOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/GrantListOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -3605,12 +3698,12 @@
 				"required": ["grants"],
 				"type": "object"
 			},
-			"GrantOutput": {
+			"GrantOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/GrantOutput.json"],
+						"examples": ["https://example.com/schemas/GrantOutputBody.json"],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -3620,38 +3713,6 @@
 					}
 				},
 				"required": ["grant"],
-				"type": "object"
-			},
-			"GrantRequest": {
-				"additionalProperties": false,
-				"properties": {
-					"$schema": {
-						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/GrantRequest.json"],
-						"format": "uri",
-						"readOnly": true,
-						"type": "string"
-					},
-					"audienceId": {
-						"type": "string"
-					},
-					"audienceType": {
-						"enum": ["user", "group", "all"],
-						"type": "string"
-					},
-					"requestId": {
-						"type": "string"
-					},
-					"transactionId": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"transactionId",
-					"audienceType",
-					"audienceId",
-					"requestId"
-				],
 				"type": "object"
 			},
 			"Group": {
@@ -3679,12 +3740,14 @@
 				"required": ["id", "name", "role", "memberCount", "createdAt"],
 				"type": "object"
 			},
-			"GroupDetail": {
+			"GroupDetailOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/GroupDetail.json"],
+						"examples": [
+							"https://example.com/schemas/GroupDetailOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -3700,6 +3763,103 @@
 					}
 				},
 				"required": ["group", "members"],
+				"type": "object"
+			},
+			"GroupFeedAudience": {
+				"additionalProperties": false,
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"type": {
+						"type": "string"
+					}
+				},
+				"required": ["type", "name"],
+				"type": "object"
+			},
+			"GroupFeedItem": {
+				"additionalProperties": false,
+				"properties": {
+					"audiences": {
+						"items": {
+							"$ref": "#/components/schemas/GroupFeedAudience"
+						},
+						"type": ["array", "null"]
+					},
+					"ownerUserId": {
+						"type": "string"
+					},
+					"sourceDisplayName": {
+						"type": "string"
+					},
+					"transaction": {
+						"$ref": "#/components/schemas/Transaction"
+					}
+				},
+				"required": [
+					"ownerUserId",
+					"sourceDisplayName",
+					"audiences",
+					"transaction"
+				],
+				"type": "object"
+			},
+			"GroupFeedOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/GroupFeedOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"groupId": {
+						"type": "string"
+					},
+					"items": {
+						"items": {
+							"$ref": "#/components/schemas/GroupFeedItem"
+						},
+						"type": ["array", "null"]
+					},
+					"page": {
+						"$ref": "#/components/schemas/FeedPage"
+					},
+					"totals": {
+						"$ref": "#/components/schemas/GroupFeedTotals"
+					}
+				},
+				"required": ["groupId", "items", "totals", "page"],
+				"type": "object"
+			},
+			"GroupFeedTotals": {
+				"additionalProperties": false,
+				"properties": {
+					"count": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"pendingCount": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"totalAmount": {
+						"format": "double",
+						"type": "number"
+					},
+					"varyingCount": {
+						"format": "int64",
+						"type": "integer"
+					}
+				},
+				"required": ["count", "totalAmount", "varyingCount", "pendingCount"],
 				"type": "object"
 			},
 			"GroupInvite": {
@@ -3742,12 +3902,14 @@
 				],
 				"type": "object"
 			},
-			"GroupList": {
+			"GroupListOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/GroupList.json"],
+						"examples": [
+							"https://example.com/schemas/GroupListOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -3783,12 +3945,12 @@
 				"required": ["accountId", "role", "displayName", "joinedAt"],
 				"type": "object"
 			},
-			"GroupWrite": {
+			"GroupOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/GroupWrite.json"],
+						"examples": ["https://example.com/schemas/GroupOutputBody.json"],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -3845,12 +4007,14 @@
 				"required": ["issues", "saved", "revision"],
 				"type": "object"
 			},
-			"InboxItemOutput": {
+			"InboxItemOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/InboxItemOutput.json"],
+						"examples": [
+							"https://example.com/schemas/InboxItemOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -3862,12 +4026,14 @@
 				"required": ["item"],
 				"type": "object"
 			},
-			"InboxList": {
+			"InboxListOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/InboxList.json"],
+						"examples": [
+							"https://example.com/schemas/InboxListOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -3876,40 +4042,14 @@
 						"items": {
 							"$ref": "#/components/schemas/InboxShareItem"
 						},
-						"type": ["array", "null"]
+						"type": "array"
 					},
 					"unreadCount": {
 						"format": "int64",
 						"type": "integer"
 					}
 				},
-				"required": ["items", "unreadCount"],
-				"type": "object"
-			},
-			"InboxMutation": {
-				"additionalProperties": false,
-				"properties": {
-					"$schema": {
-						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/InboxMutation.json"],
-						"format": "uri",
-						"readOnly": true,
-						"type": "string"
-					},
-					"dismissed": {
-						"type": "boolean"
-					},
-					"owner": {
-						"type": "string"
-					},
-					"read": {
-						"type": "boolean"
-					},
-					"transactionId": {
-						"type": "string"
-					}
-				},
-				"required": ["owner", "transactionId"],
+				"required": ["unreadCount"],
 				"type": "object"
 			},
 			"InboxShareItem": {
@@ -3986,12 +4126,14 @@
 				"required": ["providers"],
 				"type": "object"
 			},
-			"InviteList": {
+			"InviteListOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/InviteList.json"],
+						"examples": [
+							"https://example.com/schemas/InviteListOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -4006,12 +4148,14 @@
 				"required": ["invites"],
 				"type": "object"
 			},
-			"InviteWrite": {
+			"InviteWriteOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/InviteWrite.json"],
+						"examples": [
+							"https://example.com/schemas/InviteWriteOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -4148,12 +4292,14 @@
 				],
 				"type": "object"
 			},
-			"LeftGroup": {
+			"LeftGroupOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/LeftGroup.json"],
+						"examples": [
+							"https://example.com/schemas/LeftGroupOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -4381,12 +4527,36 @@
 				"required": ["logoutURL"],
 				"type": "object"
 			},
-			"MemberList": {
+			"MarkReadInputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/MemberList.json"],
+						"examples": ["https://example.com/schemas/MarkReadInputBody.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"owner": {
+						"type": "string"
+					},
+					"read": {
+						"type": "boolean"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"type": "object"
+			},
+			"MemberListOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/MemberListOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -4525,6 +4695,22 @@
 						"type": "string"
 					},
 					"beforeId": {
+						"type": "string"
+					}
+				},
+				"type": "object"
+			},
+			"NameInputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": ["https://example.com/schemas/NameInputBody.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"name": {
 						"type": "string"
 					}
 				},
@@ -5043,15 +5229,14 @@
 						"type": "string"
 					}
 				},
-				"required": ["enabled", "accountIds"],
 				"type": "object"
 			},
-			"PolicyOutput": {
+			"PolicyOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/PolicyOutput.json"],
+						"examples": ["https://example.com/schemas/PolicyOutputBody.json"],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -5222,38 +5407,12 @@
 				"required": ["preview"],
 				"type": "object"
 			},
-			"PreviewInput": {
+			"PreviewOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/PreviewInput.json"],
-						"format": "uri",
-						"readOnly": true,
-						"type": "string"
-					},
-					"accountIds": {
-						"items": {
-							"type": "string"
-						},
-						"type": ["array", "null"]
-					},
-					"endDate": {
-						"type": "string"
-					},
-					"startDate": {
-						"type": "string"
-					}
-				},
-				"required": ["accountIds"],
-				"type": "object"
-			},
-			"PreviewOutput": {
-				"additionalProperties": false,
-				"properties": {
-					"$schema": {
-						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/PreviewOutput.json"],
+						"examples": ["https://example.com/schemas/PreviewOutputBody.json"],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -5910,12 +6069,14 @@
 				"required": ["revision"],
 				"type": "object"
 			},
-			"RemovedExclusion": {
+			"RemovedExclusionOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/RemovedExclusion.json"],
+						"examples": [
+							"https://example.com/schemas/RemovedExclusionOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -5927,12 +6088,14 @@
 				"required": ["removed"],
 				"type": "object"
 			},
-			"RemovedMember": {
+			"RemovedMemberOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/RemovedMember.json"],
+						"examples": [
+							"https://example.com/schemas/RemovedMemberOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -6027,12 +6190,14 @@
 				"required": ["revision", "details", "confirm"],
 				"type": "object"
 			},
-			"RevokedGrant": {
+			"RevokedGrantOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/RevokedGrant.json"],
+						"examples": [
+							"https://example.com/schemas/RevokedGrantOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -6044,12 +6209,14 @@
 				"required": ["revoked"],
 				"type": "object"
 			},
-			"RevokedInvite": {
+			"RevokedInviteOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/RevokedInvite.json"],
+						"examples": [
+							"https://example.com/schemas/RevokedInviteOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -7324,6 +7491,82 @@
 				"required": ["transactionId", "candidates", "revision"],
 				"type": "object"
 			},
+			"ShareInput": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": ["https://example.com/schemas/ShareInput.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"owner": {
+						"type": "string"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"type": "object"
+			},
+			"SharedListOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/SharedListOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"shared": {
+						"items": {
+							"$ref": "#/components/schemas/SharedTransactionRef"
+						},
+						"type": ["array", "null"]
+					}
+				},
+				"required": ["shared"],
+				"type": "object"
+			},
+			"SharedReadOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/SharedReadOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"ownerUserId": {
+						"type": "string"
+					},
+					"transaction": {
+						"$ref": "#/components/schemas/Transaction"
+					}
+				},
+				"required": ["ownerUserId", "transaction"],
+				"type": "object"
+			},
+			"SharedTransactionRef": {
+				"additionalProperties": false,
+				"properties": {
+					"ownerUserId": {
+						"type": "string"
+					},
+					"transaction": {
+						"$ref": "#/components/schemas/Transaction"
+					}
+				},
+				"required": ["ownerUserId", "transaction"],
+				"type": "object"
+			},
 			"SharingGrant": {
 				"additionalProperties": false,
 				"properties": {
@@ -8568,12 +8811,14 @@
 				"required": ["legA", "legB", "findingId", "actor", "createdAt"],
 				"type": "object"
 			},
-			"UpdateGroup": {
+			"UpdateGroupInputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/UpdateGroup.json"],
+						"examples": [
+							"https://example.com/schemas/UpdateGroupInputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -8582,33 +8827,34 @@
 						"type": "string"
 					}
 				},
-				"required": ["name"],
 				"type": "object"
 			},
-			"UpdateMemberRole": {
+			"UpdateMemberRoleInputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/UpdateMemberRole.json"],
+						"examples": [
+							"https://example.com/schemas/UpdateMemberRoleInputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
 					},
 					"role": {
-						"enum": ["owner", "admin", "member"],
 						"type": "string"
 					}
 				},
-				"required": ["role"],
 				"type": "object"
 			},
-			"UpdatedMember": {
+			"UpdatedMemberOutputBody": {
 				"additionalProperties": false,
 				"properties": {
 					"$schema": {
 						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/UpdatedMember.json"],
+						"examples": [
+							"https://example.com/schemas/UpdatedMemberOutputBody.json"
+						],
 						"format": "uri",
 						"readOnly": true,
 						"type": "string"
@@ -10314,16 +10560,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/GroupList"
+									"$ref": "#/components/schemas/GroupListOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "List the caller's groups"
 			},
 			"post": {
 				"operationId": "create-group",
@@ -10331,27 +10585,35 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/CreateGroup"
+								"$ref": "#/components/schemas/NameInputBody"
 							}
 						}
 					},
 					"required": true
 				},
 				"responses": {
-					"200": {
+					"201": {
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/GroupWrite"
+									"$ref": "#/components/schemas/GroupOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "Created"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Create a group"
 			}
 		},
 		"/v1/groups/{groupId}": {
@@ -10372,16 +10634,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/DeletedGroup"
+									"$ref": "#/components/schemas/DeletedGroupOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Delete a group"
 			},
 			"get": {
 				"operationId": "get-group",
@@ -10400,16 +10670,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/GroupDetail"
+									"$ref": "#/components/schemas/GroupDetailOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Read one group and its members"
 			},
 			"patch": {
 				"operationId": "update-group",
@@ -10427,7 +10705,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/UpdateGroup"
+								"$ref": "#/components/schemas/UpdateGroupInputBody"
 							}
 						}
 					},
@@ -10438,16 +10716,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/GroupWrite"
+									"$ref": "#/components/schemas/GroupOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Rename a group"
 			}
 		},
 		"/v1/groups/{groupId}/invites": {
@@ -10468,16 +10754,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/InviteList"
+									"$ref": "#/components/schemas/InviteListOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "List a group's invites"
 			},
 			"post": {
 				"operationId": "create-invite",
@@ -10495,30 +10789,35 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/CreateInvite"
+								"$ref": "#/components/schemas/CreateInviteInputBody"
 							}
 						}
 					},
 					"required": true
 				},
 				"responses": {
-					"200": {
+					"201": {
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/InviteWrite"
+									"$ref": "#/components/schemas/InviteWriteOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "Created"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
-					},
-					"409": {
-						"description": "Conflict with the current server state"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Create a group invite"
 			}
 		},
 		"/v1/groups/{groupId}/invites/{inviteId}": {
@@ -10547,16 +10846,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/RevokedInvite"
+									"$ref": "#/components/schemas/RevokedInviteOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Revoke a group invite"
 			}
 		},
 		"/v1/groups/{groupId}/leave": {
@@ -10577,16 +10884,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/LeftGroup"
+									"$ref": "#/components/schemas/LeftGroupOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Leave a group"
 			}
 		},
 		"/v1/groups/{groupId}/members": {
@@ -10607,16 +10922,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/MemberList"
+									"$ref": "#/components/schemas/MemberListOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "List a group's members"
 			}
 		},
 		"/v1/groups/{groupId}/members/{accountId}": {
@@ -10645,16 +10968,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/RemovedMember"
+									"$ref": "#/components/schemas/RemovedMemberOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Remove a group member"
 			},
 			"patch": {
 				"operationId": "update-member-role",
@@ -10680,7 +11011,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/UpdateMemberRole"
+								"$ref": "#/components/schemas/UpdateMemberRoleInputBody"
 							}
 						}
 					},
@@ -10691,36 +11022,78 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/UpdatedMember"
+									"$ref": "#/components/schemas/UpdatedMemberOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Change a member's role"
 			}
 		},
 		"/v1/inbox": {
 			"get": {
 				"operationId": "list-inbox",
+				"parameters": [
+					{
+						"explode": false,
+						"in": "query",
+						"name": "status",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"explode": false,
+						"in": "query",
+						"name": "showDismissed",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"explode": false,
+						"in": "query",
+						"name": "countOnly",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
 				"responses": {
 					"200": {
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/InboxList"
+									"$ref": "#/components/schemas/InboxListOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "List received shares"
 			}
 		},
 		"/v1/inbox/shares/accept": {
@@ -10730,7 +11103,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/InboxMutation"
+								"$ref": "#/components/schemas/ShareInput"
 							}
 						}
 					},
@@ -10741,19 +11114,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/InboxItemOutput"
+									"$ref": "#/components/schemas/InboxItemOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
-					},
-					"409": {
-						"description": "Conflict with the current server state"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Accept a received share"
 			}
 		},
 		"/v1/inbox/shares/decline": {
@@ -10763,7 +11141,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/InboxMutation"
+								"$ref": "#/components/schemas/ShareInput"
 							}
 						}
 					},
@@ -10774,19 +11152,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/InboxItemOutput"
+									"$ref": "#/components/schemas/InboxItemOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
-					},
-					"409": {
-						"description": "Conflict with the current server state"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Decline a received share"
 			}
 		},
 		"/v1/inbox/shares/dismiss": {
@@ -10796,7 +11179,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/InboxMutation"
+								"$ref": "#/components/schemas/DismissShareInputBody"
 							}
 						}
 					},
@@ -10807,16 +11190,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/InboxItemOutput"
+									"$ref": "#/components/schemas/InboxItemOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Dismiss or unhide a received share"
 			}
 		},
 		"/v1/inbox/shares/read": {
@@ -10826,7 +11217,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/InboxMutation"
+								"$ref": "#/components/schemas/MarkReadInputBody"
 							}
 						}
 					},
@@ -10837,16 +11228,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/InboxItemOutput"
+									"$ref": "#/components/schemas/InboxItemOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Mark a received share read or unread"
 			}
 		},
 		"/v1/integrations": {
@@ -11194,7 +11593,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/AcceptInvite"
+								"$ref": "#/components/schemas/AcceptInviteInputBody"
 							}
 						}
 					},
@@ -11205,19 +11604,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/GroupWrite"
+									"$ref": "#/components/schemas/GroupOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
-					},
-					"409": {
-						"description": "Conflict with the current server state"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Join a group with an invite code"
 			}
 		},
 		"/v1/loans": {
@@ -12673,6 +13077,44 @@
 				"summary": "Change the cadence or window of one schedule"
 			}
 		},
+		"/v1/shared/copies": {
+			"post": {
+				"operationId": "copy-shared-transaction",
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CopyInputBody"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CopyOutputBody"
+								}
+							}
+						},
+						"description": "Created"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Copy an authorized shared transaction"
+			}
+		},
 		"/v1/shared/exclusions": {
 			"delete": {
 				"operationId": "remove-shared-exclusion",
@@ -12680,7 +13122,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/GrantRequest"
+								"$ref": "#/components/schemas/GrantInput"
 							}
 						}
 					},
@@ -12691,16 +13133,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/RemovedExclusion"
+									"$ref": "#/components/schemas/RemovedExclusionOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Remove a transaction exclusion"
 			},
 			"post": {
 				"operationId": "exclude-shared-transaction",
@@ -12708,30 +13158,35 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/GrantRequest"
+								"$ref": "#/components/schemas/GrantInput"
 							}
 						}
 					},
 					"required": true
 				},
 				"responses": {
-					"200": {
+					"201": {
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/ExclusionOutput"
+									"$ref": "#/components/schemas/ExclusionOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "Created"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
-					},
-					"409": {
-						"description": "Conflict with the current server state"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Exclude one audience from a transaction"
 			}
 		},
 		"/v1/shared/grants": {
@@ -12741,7 +13196,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/GrantRequest"
+								"$ref": "#/components/schemas/GrantInput"
 							}
 						}
 					},
@@ -12752,16 +13207,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/RevokedGrant"
+									"$ref": "#/components/schemas/RevokedGrantOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Revoke a transaction grant"
 			},
 			"get": {
 				"operationId": "list-sharing-grants",
@@ -12770,16 +13233,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/GrantList"
+									"$ref": "#/components/schemas/GrantListOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "List the caller's sharing grants and exclusions"
 			},
 			"post": {
 				"operationId": "grant-shared-transaction",
@@ -12787,30 +13258,127 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/GrantRequest"
+								"$ref": "#/components/schemas/GrantInput"
 							}
 						}
 					},
 					"required": true
 				},
 				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/GrantOutputBody"
+								}
+							}
+						},
+						"description": "Created"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Grant one transaction to an audience"
+			}
+		},
+		"/v1/shared/groups/{groupId}/feed": {
+			"get": {
+				"operationId": "get-group-feed",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "groupId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"explode": false,
+						"in": "query",
+						"name": "startDate",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"explode": false,
+						"in": "query",
+						"name": "endDate",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"explode": true,
+						"in": "query",
+						"name": "member",
+						"schema": {
+							"items": {
+								"type": "string"
+							},
+							"type": ["array", "null"]
+						}
+					},
+					{
+						"explode": true,
+						"in": "query",
+						"name": "direction",
+						"schema": {
+							"items": {
+								"type": "string"
+							},
+							"type": ["array", "null"]
+						}
+					},
+					{
+						"explode": false,
+						"in": "query",
+						"name": "limit",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"explode": false,
+						"in": "query",
+						"name": "cursor",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
 					"200": {
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/GrantOutput"
+									"$ref": "#/components/schemas/GroupFeedOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
-					},
-					"409": {
-						"description": "Conflict with the current server state"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Read one group's authorized shared feed"
 			}
 		},
 		"/v1/shared/policies/{groupId}": {
@@ -12831,16 +13399,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/PolicyOutput"
+									"$ref": "#/components/schemas/PolicyOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Read the caller's automatic-sharing preference for a group"
 			},
 			"put": {
 				"operationId": "set-sharing-policy",
@@ -12869,19 +13445,24 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/PolicyOutput"
+									"$ref": "#/components/schemas/PolicyOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
-					},
-					"409": {
-						"description": "Conflict with the current server state"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Set the caller's automatic-sharing preference for a group"
 			}
 		},
 		"/v1/shared/policies/{groupId}/preview": {
@@ -12901,7 +13482,7 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/PreviewInput"
+								"$ref": "#/components/schemas/PolicyInput"
 							}
 						}
 					},
@@ -12912,16 +13493,106 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/PreviewOutput"
+									"$ref": "#/components/schemas/PreviewOutputBody"
 								}
 							}
 						},
-						"description": "Success"
+						"description": "OK"
 					},
-					"404": {
-						"description": "Missing resource or unauthorized access"
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
 					}
-				}
+				},
+				"summary": "Preview exposure under a sharing preference draft"
+			}
+		},
+		"/v1/shared/transactions": {
+			"get": {
+				"operationId": "list-shared-transactions",
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SharedListOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "List transactions shared with the caller"
+			}
+		},
+		"/v1/shared/transactions/{ownerKind}/{ownerHash}/{transactionId}": {
+			"get": {
+				"operationId": "get-shared-transaction",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "ownerKind",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "path",
+						"name": "ownerHash",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "path",
+						"name": "transactionId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SharedReadOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Read one authorized shared transaction"
 			}
 		},
 		"/v1/statement-allocations/{id}": {

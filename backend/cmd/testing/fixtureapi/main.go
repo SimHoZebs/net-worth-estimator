@@ -382,46 +382,34 @@ func main() {
 			}
 		}
 		readOnly = nextReadOnly
-		apiHandler := api.New(database, api.Config{
+		// Social operations register on the plan API router over the same
+		// fixture database so browser tests exercise real group and
+		// sharing behavior through the generated spec. The read-only
+		// guard is rebuilt with every restore like the plan API. The
+		// fixture principal wrapper supplies the subject the social
+		// handlers read from context, as production identity does.
+		apiHandler := withFixturePrincipal(api.New(database, api.Config{
 			ReceiptSource:  receiptSource,
 			AllowedOrigins: allowedOrigins,
 			ReadOnly:       readOnly,
 			ResourceID:     fixtureResourceID,
 			AssetService:   assetService,
-		})
-		// Social routes ride the same fixture database as the plan API so
-		// browser tests exercise real group and sharing behavior. The
-		// read-only guard is rebuilt with every restore like the plan API.
-		groupRoutes := withFixturePrincipal(groups.New(application, fixtureIssuer, groups.Config{
-			AllowedOrigins: allowedOrigins,
-			ReadOnly:       readOnly,
-		}).Routes())
-		sharingRoutes := withFixturePrincipal(sharing.New(application, fixtureIssuer, sharing.Config{
-			AllowedOrigins: allowedOrigins,
-			ReadOnly:       readOnly,
-		}).Routes())
-		// Inbox routes ride the same seam: the handler reads the verified
-		// principal from context, which the fixture supplies, and the
-		// read-only guard is rebuilt with every restore like the plan API.
-		inboxRoutes := withFixturePrincipal(inbox.New(application, fixtureIssuer, inbox.Config{
-			AllowedOrigins: allowedOrigins,
-			ReadOnly:       readOnly,
-		}).Routes())
-		live.set(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if identity.IsGroupRoute(r.URL.Path) {
-				groupRoutes.ServeHTTP(w, r)
-				return
-			}
-			if identity.IsSharingRoute(r.URL.Path) {
-				sharingRoutes.ServeHTTP(w, r)
-				return
-			}
-			if identity.IsInboxRoute(r.URL.Path) {
-				inboxRoutes.ServeHTTP(w, r)
-				return
-			}
-			apiHandler.ServeHTTP(w, r)
+			Social: []api.SocialRegistrar{
+				groups.New(application, fixtureIssuer, groups.Config{
+					AllowedOrigins: allowedOrigins,
+					ReadOnly:       readOnly,
+				}),
+				sharing.New(application, fixtureIssuer, sharing.Config{
+					AllowedOrigins: allowedOrigins,
+					ReadOnly:       readOnly,
+				}),
+				inbox.New(application, fixtureIssuer, inbox.Config{
+					AllowedOrigins: allowedOrigins,
+					ReadOnly:       readOnly,
+				}),
+			},
 		}))
+		live.set(apiHandler)
 		return nil
 	}
 

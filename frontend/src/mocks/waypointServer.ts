@@ -218,6 +218,7 @@ export function stubTestServer(
 	const shareOutcomes = new Map<string, unknown>();
 	let inboxRows: Array<Record<string, unknown>> = [];
 	const sharedFeedPages = new Map<string, Record<string, unknown>>();
+	let sharedTransactionRows: Array<Record<string, unknown>> = [];
 	// Invite codes leave the server once, on create; lists never carry them.
 	const inviteCodes = new Map<string, string>();
 	const scopeOwner = () =>
@@ -1336,6 +1337,21 @@ export function stubTestServer(
 				},
 			}));
 		}
+		if (route === "/v1/shared/transactions" && method === "GET")
+			return ok({ shared: structuredClone(sharedTransactionRows) });
+		const sharedTransactionMatch = (route ?? "").match(
+			/^\/v1\/shared\/transactions\/([^/]+)\/([^/]+)\/([^/]+)$/,
+		);
+		if (sharedTransactionMatch && method === "GET") {
+			const transactionId = decodeURIComponent(sharedTransactionMatch[3]!);
+			const item = sharedTransactionRows.find(
+				(row) =>
+					(row.transaction as Record<string, unknown> | undefined)?.id ===
+					transactionId,
+			);
+			if (!item) return notFound("Shared transaction not found.");
+			return ok(structuredClone(item));
+		}
 		throw new Error(`Unexpected test API call: ${method} ${path}`);
 	});
 	vi.stubGlobal("fetch", fetcher);
@@ -1411,6 +1427,11 @@ export function stubTestServer(
 				groupId,
 				structuredClone(page) as Record<string, unknown>,
 			);
+		},
+		setSharedTransactions: (rows: Array<object>) => {
+			sharedTransactionRows = structuredClone(rows) as Array<
+				Record<string, unknown>
+			>;
 		},
 		setSettleCandidates: (transactionId: string, candidates: unknown[]) => {
 			settleCandidates.set(transactionId, candidates);

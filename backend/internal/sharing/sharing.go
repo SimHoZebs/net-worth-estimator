@@ -32,19 +32,27 @@
 // attempts never consume the key. The refresh route accepts an optional
 // `requestId` body and mints a server key when none travels. Committed
 // mutations append one identity-only audit row each; there is no read route.
+//
+// Handlers register on the plan API's Huma router through Register (the
+// composition root supplies Handler values over the application database)
+// and enforce the read-only kill switch themselves so the established
+// problem details below reach the client unchanged. Routes builds a
+// standalone Huma router for embedders and tests.
 package sharing
 
 import (
+	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
@@ -90,64 +98,74 @@ func New(db database, issuer string, config Config) *Handler {
 	return &Handler{db: db, issuer: issuer, readOnly: config.ReadOnly, origins: config.AllowedOrigins}
 }
 
+// Routes builds a standalone router serving the sharing operations with
+// the shared CORS enforcement and panic recovery. Production mounts
+// Register on the plan API router instead, which owns CORS and the
+// OpenAPI spec.
 func (h *Handler) Routes() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/v1/shared/grants", h.serveGrants)
-	mux.HandleFunc("/v1/shared/exclusions", h.serveExclusions)
-	mux.HandleFunc("/v1/shared/copies", h.serveCopies)
-	mux.HandleFunc("/v1/shared/transactions", h.serveSharedList)
-	mux.HandleFunc("/v1/shared/transactions/", h.serveSharedRead)
-	mux.HandleFunc("/v1/shared/policies/", h.servePolicies)
-	mux.HandleFunc("/v1/shared/groups/", h.serveGroupFeed)
-	return middleware.Recoverer(api.CORSMiddleware(h.origins)(mux))
+	router := chi.NewRouter()
+	router.Use(middleware.Recoverer)
+	config := huma.DefaultConfig("Net Worth Estimator API", "1.0.0")
+	humaAPI := humachi.New(router, config)
+	h.Register(humaAPI)
+	return api.CORSMiddleware(h.origins)(router)
 }
 
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
+// Register adds every sharing operation to the given Huma API. Request
+// fields stay optional at the transport layer so domain validation in the
+// store keeps its established 400 contract. The shared-read path splits
+// the users/<hash> owner resource across two path segments; the handler
+// rejoins them through resourceOwner.
+func (h *Handler) Register(humaAPI huma.API) {
+	op := func(id, method, path, summary string, status int) huma.Operation {
+		return huma.Operation{
+			OperationID: id, Method: method, Path: path, Summary: summary, DefaultStatus: status,
+			Metadata: map[string]any{api.OperationReadOnlyHandlerKey: true},
+		}
+	}
+	huma.Register(humaAPI, op("list-sharing-grants", "GET", "/v1/shared/grants", "List the caller's sharing grants and exclusions", http.StatusOK), h.listGrants)
+	huma.Register(humaAPI, op("grant-shared-transaction", "POST", "/v1/shared/grants", "Grant one transaction to an audience", http.StatusCreated), h.grantTransaction)
+	huma.Register(humaAPI, op("revoke-shared-transaction", "DELETE", "/v1/shared/grants", "Revoke a transaction grant", http.StatusOK), h.revokeTransaction)
+	huma.Register(humaAPI, op("exclude-shared-transaction", "POST", "/v1/shared/exclusions", "Exclude one audience from a transaction", http.StatusCreated), h.excludeTransaction)
+	huma.Register(humaAPI, op("remove-shared-exclusion", "DELETE", "/v1/shared/exclusions", "Remove a transaction exclusion", http.StatusOK), h.removeExclusion)
+	huma.Register(humaAPI, op("list-shared-transactions", "GET", "/v1/shared/transactions", "List transactions shared with the caller", http.StatusOK), h.listShared)
+	huma.Register(humaAPI, op("get-shared-transaction", "GET", "/v1/shared/transactions/{ownerKind}/{ownerHash}/{transactionId}", "Read one authorized shared transaction", http.StatusOK), h.readShared)
+	huma.Register(humaAPI, op("get-sharing-policy", "GET", "/v1/shared/policies/{groupId}", "Read the caller's automatic-sharing preference for a group", http.StatusOK), h.getPolicy)
+	huma.Register(humaAPI, op("set-sharing-policy", "PUT", "/v1/shared/policies/{groupId}", "Set the caller's automatic-sharing preference for a group", http.StatusOK), h.setPolicy)
+	huma.Register(humaAPI, op("preview-sharing-policy", "POST", "/v1/shared/policies/{groupId}/preview", "Preview exposure under a sharing preference draft", http.StatusOK), h.previewPolicy)
+	huma.Register(humaAPI, op("copy-shared-transaction", "POST", "/v1/shared/copies", "Copy an authorized shared transaction", http.StatusCreated), h.copyTransaction)
+	huma.Register(humaAPI, op("get-group-feed", "GET", "/v1/shared/groups/{groupId}/feed", "Read one group's authorized shared feed", http.StatusOK), h.groupFeed)
 }
 
-func writeProblem(w http.ResponseWriter, status int, detail string) {
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "title": http.StatusText(status), "detail": detail})
-}
-
-// writeStoreError maps store results to the status contract. Validation
+// storeError maps store results to the status contract. Validation
 // messages are safe to show; conflicts carry no identities and are safe
 // to show; anything else becomes a generic 503 without internals. Denied
 // and missing reads both map to 404 upstream: the store reports ErrNotFound
 // for either so existence is not enumerable. Conflict (409) carries no
 // problem code, so unlike RESOURCE_CHANGED it never triggers session
 // discovery.
-func writeStoreError(w http.ResponseWriter, err error, notFound string) {
+func storeError(err error, notFound string) error {
 	switch {
 	case err == nil:
-		return
+		return nil
 	case errors.Is(err, store.ErrGroupForbidden):
-		writeProblem(w, http.StatusForbidden, "This action is not permitted for shared transactions.")
+		return api.SocialProblem(http.StatusForbidden, "This action is not permitted for shared transactions.")
 	case errors.Is(err, store.ErrSharingConflict):
-		writeProblem(w, http.StatusConflict, err.Error())
+		return api.SocialProblem(http.StatusConflict, err.Error())
 	case errors.Is(err, store.ErrNotFound), store.IsNotFound(err):
-		writeProblem(w, http.StatusNotFound, notFound)
+		return api.SocialProblem(http.StatusNotFound, notFound)
 	case errors.Is(err, store.ErrGroupInvalid):
-		writeProblem(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), "invalid group request: "))
+		return api.SocialProblem(http.StatusBadRequest, strings.TrimPrefix(err.Error(), "invalid group request: "))
 	default:
-		writeProblem(w, http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
+		return api.SocialProblem(http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
 	}
-}
-
-func readBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {
-	r.Body = http.MaxBytesReader(w, r.Body, limit)
-	return io.ReadAll(r.Body)
 }
 
 // caller resolves the authenticated subject to its stable user ID. It is
 // always the source owner for grant paths: there is no owner field to
 // forge because the owner is never read from the request.
-func (h *Handler) caller(r *http.Request) (string, string, bool) {
-	subject := identity.Subject(r.Context())
+func (h *Handler) caller(ctx context.Context) (string, string, bool) {
+	subject := identity.Subject(ctx)
 	if subject == "" {
 		return "", "", false
 	}
@@ -160,347 +178,356 @@ func (h *Handler) caller(r *http.Request) (string, string, bool) {
 
 // locked rejects state-changing requests while the server is read-only,
 // mirroring the plan API kill switch.
-func (h *Handler) locked(w http.ResponseWriter, r *http.Request) bool {
+func (h *Handler) locked() error {
 	if h.readOnly {
-		writeProblem(w, http.StatusForbidden, "The server is read-only. Sharing cannot be changed right now.")
-		return true
+		return api.SocialProblem(http.StatusForbidden, "The server is read-only. Sharing cannot be changed right now.")
 	}
-	return false
+	return nil
 }
 
 type grantInput struct {
-	TransactionID string `json:"transactionId"`
-	AudienceType  string `json:"audienceType"`
-	AudienceID    string `json:"audienceId"`
-	RequestID     string `json:"requestId"`
+	TransactionID string `json:"transactionId,omitempty"`
+	AudienceType  string `json:"audienceType,omitempty"`
+	AudienceID    string `json:"audienceId,omitempty"`
+	RequestID     string `json:"requestId,omitempty"`
 }
 
-func decodeGrantInput(body []byte) (grantInput, error) {
-	var input grantInput
-	if err := json.Unmarshal(body, &input); err != nil {
-		return grantInput{}, err
-	}
+func trimGrantInput(input grantInput) grantInput {
 	input.TransactionID = strings.TrimSpace(input.TransactionID)
 	input.AudienceType = strings.TrimSpace(input.AudienceType)
 	input.AudienceID = strings.TrimSpace(input.AudienceID)
 	input.RequestID = strings.TrimSpace(input.RequestID)
-	return input, nil
+	return input
 }
 
-func (h *Handler) serveGrants(w http.ResponseWriter, r *http.Request) {
-	owner, _, ok := h.caller(r)
-	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to share transactions.")
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		grants, err := h.db.ListSharingGrants(owner)
-		if err != nil {
-			writeStoreError(w, err, "Shared transactions not found.")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"grants": grants})
-	case http.MethodPost:
-		if h.locked(w, r) {
-			return
-		}
-		body, err := readBody(w, r, 1<<16)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		input, err := decodeGrantInput(body)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		grant, err := h.db.GrantSharedTransaction(owner, input.TransactionID, input.AudienceType, input.AudienceID, input.RequestID)
-		if err != nil {
-			writeStoreError(w, err, "Transaction not found.")
-			return
-		}
-		writeJSON(w, http.StatusCreated, map[string]any{"grant": grant})
-	case http.MethodDelete:
-		if h.locked(w, r) {
-			return
-		}
-		body, err := readBody(w, r, 1<<16)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		input, err := decodeGrantInput(body)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		if err := h.db.RevokeSharedTransaction(owner, input.TransactionID, input.AudienceType, input.AudienceID, input.RequestID); err != nil {
-			writeStoreError(w, err, "Grant not found.")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"revoked": input.TransactionID})
-	default:
-		w.Header().Set("Allow", "GET, POST, DELETE")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
+type grantRequestInput struct {
+	Body grantInput
+}
+
+type grantListOutput struct {
+	Body struct {
+		Grants []store.SharingGrant `json:"grants"`
 	}
 }
 
-func (h *Handler) serveExclusions(w http.ResponseWriter, r *http.Request) {
-	owner, _, ok := h.caller(r)
-	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to share transactions.")
-		return
-	}
-	switch r.Method {
-	case http.MethodPost:
-		if h.locked(w, r) {
-			return
-		}
-		body, err := readBody(w, r, 1<<16)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		input, err := decodeGrantInput(body)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		exclusion, err := h.db.ExcludeSharedTransaction(owner, input.TransactionID, input.AudienceType, input.AudienceID, input.RequestID)
-		if err != nil {
-			writeStoreError(w, err, "Transaction not found.")
-			return
-		}
-		writeJSON(w, http.StatusCreated, map[string]any{"exclusion": exclusion})
-	case http.MethodDelete:
-		if h.locked(w, r) {
-			return
-		}
-		body, err := readBody(w, r, 1<<16)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		input, err := decodeGrantInput(body)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		if err := h.db.RemoveSharedExclusion(owner, input.TransactionID, input.AudienceType, input.AudienceID, input.RequestID); err != nil {
-			writeStoreError(w, err, "Exclusion not found.")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"removed": input.TransactionID})
-	default:
-		w.Header().Set("Allow", "POST, DELETE")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
+type grantOutput struct {
+	Body struct {
+		Grant store.SharingGrant `json:"grant"`
 	}
 }
 
-func (h *Handler) serveSharedList(w http.ResponseWriter, r *http.Request) {
-	requester, _, ok := h.caller(r)
-	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to view shared transactions.")
-		return
+type revokedGrantOutput struct {
+	Body struct {
+		Revoked string `json:"revoked"`
 	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
+}
+
+type exclusionOutput struct {
+	Body struct {
+		Exclusion store.SharingGrant `json:"exclusion"`
+	}
+}
+
+type removedExclusionOutput struct {
+	Body struct {
+		Removed string `json:"removed"`
+	}
+}
+
+func (h *Handler) listGrants(ctx context.Context, _ *struct{}) (*grantListOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
+	}
+	grants, err := h.db.ListSharingGrants(owner)
+	if err != nil {
+		return nil, storeError(err, "Shared transactions not found.")
+	}
+	output := &grantListOutput{}
+	output.Body.Grants = grants
+	return output, nil
+}
+
+func (h *Handler) grantTransaction(ctx context.Context, input *grantRequestInput) (*grantOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
+	}
+	if err := h.locked(); err != nil {
+		return nil, err
+	}
+	body := trimGrantInput(input.Body)
+	grant, err := h.db.GrantSharedTransaction(owner, body.TransactionID, body.AudienceType, body.AudienceID, body.RequestID)
+	if err != nil {
+		return nil, storeError(err, "Transaction not found.")
+	}
+	output := &grantOutput{}
+	output.Body.Grant = grant
+	return output, nil
+}
+
+func (h *Handler) revokeTransaction(ctx context.Context, input *grantRequestInput) (*revokedGrantOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
+	}
+	if err := h.locked(); err != nil {
+		return nil, err
+	}
+	body := trimGrantInput(input.Body)
+	if err := h.db.RevokeSharedTransaction(owner, body.TransactionID, body.AudienceType, body.AudienceID, body.RequestID); err != nil {
+		return nil, storeError(err, "Grant not found.")
+	}
+	output := &revokedGrantOutput{}
+	output.Body.Revoked = body.TransactionID
+	return output, nil
+}
+
+func (h *Handler) excludeTransaction(ctx context.Context, input *grantRequestInput) (*exclusionOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
+	}
+	if err := h.locked(); err != nil {
+		return nil, err
+	}
+	body := trimGrantInput(input.Body)
+	exclusion, err := h.db.ExcludeSharedTransaction(owner, body.TransactionID, body.AudienceType, body.AudienceID, body.RequestID)
+	if err != nil {
+		return nil, storeError(err, "Transaction not found.")
+	}
+	output := &exclusionOutput{}
+	output.Body.Exclusion = exclusion
+	return output, nil
+}
+
+func (h *Handler) removeExclusion(ctx context.Context, input *grantRequestInput) (*removedExclusionOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
+	}
+	if err := h.locked(); err != nil {
+		return nil, err
+	}
+	body := trimGrantInput(input.Body)
+	if err := h.db.RemoveSharedExclusion(owner, body.TransactionID, body.AudienceType, body.AudienceID, body.RequestID); err != nil {
+		return nil, storeError(err, "Exclusion not found.")
+	}
+	output := &removedExclusionOutput{}
+	output.Body.Removed = body.TransactionID
+	return output, nil
+}
+
+type sharedListOutput struct {
+	Body struct {
+		Shared []store.SharedTransactionRef `json:"shared"`
+	}
+}
+
+func (h *Handler) listShared(ctx context.Context, _ *struct{}) (*sharedListOutput, error) {
+	requester, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to view shared transactions.")
 	}
 	refs, err := h.db.ListSharedTransactions(requester)
 	if err != nil {
-		writeStoreError(w, err, "Shared transactions not found.")
-		return
+		return nil, storeError(err, "Shared transactions not found.")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"shared": refs})
+	output := &sharedListOutput{}
+	output.Body.Shared = refs
+	return output, nil
 }
 
-// serveSharedRead returns one authorized transaction in the existing
+type sharedReadInput struct {
+	OwnerKind     string `path:"ownerKind"`
+	OwnerHash     string `path:"ownerHash"`
+	TransactionID string `path:"transactionId"`
+}
+
+type sharedReadOutput struct {
+	Body struct {
+		OwnerUserID string            `json:"ownerUserId"`
+		Transaction types.Transaction `json:"transaction"`
+	}
+}
+
+// readShared returns one authorized transaction in the existing
 // transaction shape. The owner segment uses the user-resource form
 // (users/<64hex>) matching Waypoint-Resource values; anything else,
 // including forged owner IDs, reports 404.
-func (h *Handler) serveSharedRead(w http.ResponseWriter, r *http.Request) {
-	requester, _, ok := h.caller(r)
+func (h *Handler) readShared(ctx context.Context, input *sharedReadInput) (*sharedReadOutput, error) {
+	requester, _, ok := h.caller(ctx)
 	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to view shared transactions.")
-		return
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to view shared transactions.")
 	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		writeProblem(w, http.StatusMethodNotAllowed, "Editing another member's original transaction is deferred; shared originals are read-only.")
-		return
-	}
-	rest := strings.TrimPrefix(r.URL.Path, "/v1/shared/transactions/")
-	parts := strings.SplitN(rest, "/", 3)
-	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" || strings.Contains(parts[2], "/") {
-		writeProblem(w, http.StatusNotFound, "Shared transaction not found.")
-		return
-	}
-	owner, err := resourceOwner(parts[0] + "/" + parts[1])
+	owner, err := resourceOwner(input.OwnerKind + "/" + input.OwnerHash)
 	if err != nil {
-		writeProblem(w, http.StatusNotFound, "Shared transaction not found.")
-		return
+		return nil, api.SocialProblem(http.StatusNotFound, "Shared transaction not found.")
 	}
-	transaction, err := h.db.ReadSharedTransaction(owner, parts[2], requester)
+	transaction, err := h.db.ReadSharedTransaction(owner, input.TransactionID, requester)
 	if err != nil {
-		writeStoreError(w, err, "Shared transaction not found.")
-		return
+		return nil, storeError(err, "Shared transaction not found.")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ownerUserId": owner, "transaction": transaction})
-}
-
-// servePolicies serves one member's automatic-sharing preference for one
-// group (GRP-02) plus the counts-only consent preview (GRP-04). The owner
-// is always the authenticated caller: there is no owner field to forge,
-// so a group administrator cannot read or force another member's consent.
-// An absent preference reports 404, which means automatic sharing is off.
-func (h *Handler) servePolicies(w http.ResponseWriter, r *http.Request) {
-	owner, _, ok := h.caller(r)
-	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to share transactions.")
-		return
-	}
-	rest := strings.TrimPrefix(r.URL.Path, "/v1/shared/policies/")
-	groupID, tail, _ := strings.Cut(rest, "/")
-	if groupID == "" || strings.Contains(tail, "/") {
-		writeProblem(w, http.StatusNotFound, "Sharing preference not found.")
-		return
-	}
-	if tail == "preview" {
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", "POST")
-			writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-			return
-		}
-		// Preview persists nothing, so the read-only guard does not apply:
-		// the consent screen can count exposure while writes are locked.
-		body, err := readBody(w, r, 1<<16)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		input, err := decodePolicyInput(body)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		preview, err := h.db.PreviewSharingPolicyDraft(owner, groupID, input)
-		if err != nil {
-			writeStoreError(w, err, "Sharing preference not found.")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"preview": preview})
-		return
-	}
-	if tail != "" {
-		writeProblem(w, http.StatusNotFound, "Sharing preference not found.")
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		policy, err := h.db.GetSharingPolicy(owner, groupID)
-		if err != nil {
-			writeStoreError(w, err, "Sharing preference not found.")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"policy": policy})
-	case http.MethodPut:
-		if h.locked(w, r) {
-			return
-		}
-		body, err := readBody(w, r, 1<<16)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		input, err := decodePolicyInput(body)
-		if err != nil {
-			writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-			return
-		}
-		policy, err := h.db.SetSharingPolicy(owner, groupID, input)
-		if err != nil {
-			writeStoreError(w, err, "Sharing preference not found.")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"policy": policy})
-	default:
-		w.Header().Set("Allow", "GET, PUT")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-	}
+	output := &sharedReadOutput{}
+	output.Body.OwnerUserID = owner
+	output.Body.Transaction = transaction
+	return output, nil
 }
 
 type policyInput struct {
-	Enabled    bool     `json:"enabled"`
-	AccountIDs []string `json:"accountIds"`
-	StartDate  string   `json:"startDate"`
-	EndDate    string   `json:"endDate"`
+	Enabled    bool     `json:"enabled,omitempty"`
+	AccountIDs []string `json:"accountIds,omitempty"`
+	StartDate  string   `json:"startDate,omitempty"`
+	EndDate    string   `json:"endDate,omitempty"`
 }
 
-func decodePolicyInput(body []byte) (store.SharingPolicyInput, error) {
-	var input policyInput
-	if err := json.Unmarshal(body, &input); err != nil {
-		return store.SharingPolicyInput{}, err
-	}
+func (input policyInput) storeInput() store.SharingPolicyInput {
 	return store.SharingPolicyInput{
 		Enabled:    input.Enabled,
 		AccountIDs: input.AccountIDs,
 		StartDate:  strings.TrimSpace(input.StartDate),
 		EndDate:    strings.TrimSpace(input.EndDate),
-	}, nil
+	}
 }
 
-func (h *Handler) serveCopies(w http.ResponseWriter, r *http.Request) {
-	requester, subject, ok := h.caller(r)
+type policyPathInput struct {
+	GroupID string `path:"groupId"`
+}
+
+type policyBodyInput struct {
+	GroupID string `path:"groupId"`
+	Body    policyInput
+}
+
+type policyOutput struct {
+	Body struct {
+		Policy store.SharingPolicy `json:"policy"`
+	}
+}
+
+type previewOutput struct {
+	Body struct {
+		Preview store.SharingPolicyPreview `json:"preview"`
+	}
+}
+
+// servePolicies semantics: the owner is always the authenticated caller:
+// there is no owner field to forge, so a group administrator cannot read
+// or force another member's consent. An absent preference reports 404,
+// which means automatic sharing is off.
+func (h *Handler) getPolicy(ctx context.Context, input *policyPathInput) (*policyOutput, error) {
+	owner, _, ok := h.caller(ctx)
 	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to accept shared transactions.")
-		return
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
 	}
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
-	}
-	if h.locked(w, r) {
-		return
-	}
-	body, err := readBody(w, r, 1<<16)
+	policy, err := h.db.GetSharingPolicy(owner, input.GroupID)
 	if err != nil {
-		writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-		return
+		return nil, storeError(err, "Sharing preference not found.")
 	}
-	var input struct {
-		Owner         string `json:"owner"`
-		TransactionID string `json:"transactionId"`
-		RequestID     string `json:"requestId"`
+	output := &policyOutput{}
+	output.Body.Policy = policy
+	return output, nil
+}
+
+func (h *Handler) setPolicy(ctx context.Context, input *policyBodyInput) (*policyOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
 	}
-	if err := json.Unmarshal(body, &input); err != nil {
-		writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-		return
+	if err := h.locked(); err != nil {
+		return nil, err
 	}
-	owner, err := resourceOwner(strings.TrimSpace(input.Owner))
-	if err != nil || strings.TrimSpace(input.TransactionID) == "" {
-		writeProblem(w, http.StatusBadRequest, "The sharing request is invalid.")
-		return
+	policy, err := h.db.SetSharingPolicy(owner, input.GroupID, input.Body.storeInput())
+	if err != nil {
+		return nil, storeError(err, "Sharing preference not found.")
+	}
+	output := &policyOutput{}
+	output.Body.Policy = policy
+	return output, nil
+}
+
+func (h *Handler) previewPolicy(ctx context.Context, input *policyBodyInput) (*previewOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share transactions.")
+	}
+	// Preview persists nothing, so the read-only guard does not apply:
+	// the consent screen can count exposure while writes are locked.
+	preview, err := h.db.PreviewSharingPolicyDraft(owner, input.GroupID, input.Body.storeInput())
+	if err != nil {
+		return nil, storeError(err, "Sharing preference not found.")
+	}
+	output := &previewOutput{}
+	output.Body.Preview = preview
+	return output, nil
+}
+
+type copyInput struct {
+	Body struct {
+		Owner         string `json:"owner,omitempty"`
+		TransactionID string `json:"transactionId,omitempty"`
+		RequestID     string `json:"requestId,omitempty"`
+	}
+}
+
+type copyOutput struct {
+	Body struct {
+		Transaction types.Transaction `json:"transaction"`
+	}
+}
+
+func (h *Handler) copyTransaction(ctx context.Context, input *copyInput) (*copyOutput, error) {
+	requester, subject, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to accept shared transactions.")
+	}
+	if err := h.locked(); err != nil {
+		return nil, err
+	}
+	owner, err := resourceOwner(strings.TrimSpace(input.Body.Owner))
+	if err != nil || strings.TrimSpace(input.Body.TransactionID) == "" {
+		return nil, api.SocialProblem(http.StatusBadRequest, "The sharing request is invalid.")
 	}
 	// Accepting seeds the recipient's private model when this is their
 	// first financial access, mirroring first-authorized-access
 	// provisioning. Copies are ordinary recipient rows afterwards.
 	if err := h.db.EnsureFinancialUser(requester, h.issuer, subject); err != nil {
-		writeProblem(w, http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
-		return
+		return nil, api.SocialProblem(http.StatusServiceUnavailable, "Shared transaction storage is temporarily unavailable.")
 	}
-	copied, err := h.db.CopySharedTransaction(owner, strings.TrimSpace(input.TransactionID), requester, strings.TrimSpace(input.RequestID))
+	copied, err := h.db.CopySharedTransaction(owner, strings.TrimSpace(input.Body.TransactionID), requester, strings.TrimSpace(input.Body.RequestID))
 	if err != nil {
-		writeStoreError(w, err, "Shared transaction not found.")
-		return
+		return nil, storeError(err, "Shared transaction not found.")
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"transaction": copied})
+	output := &copyOutput{}
+	output.Body.Transaction = copied
+	return output, nil
 }
 
-// serveGroupFeed serves one group's shared transaction feed (GRP-03): the
+type groupFeedInput struct {
+	GroupID   string   `path:"groupId"`
+	StartDate string   `query:"startDate"`
+	EndDate   string   `query:"endDate"`
+	Member    []string `query:"member,explode"`
+	Direction []string `query:"direction,explode"`
+	Limit     string   `query:"limit"`
+	Cursor    string   `query:"cursor"`
+}
+
+type feedPage struct {
+	NextCursor string `json:"nextCursor"`
+	HasMore    bool   `json:"hasMore"`
+}
+
+type groupFeedOutput struct {
+	Body struct {
+		GroupID string                `json:"groupId"`
+		Items   []store.GroupFeedItem `json:"items"`
+		Totals  store.GroupFeedTotals `json:"totals"`
+		Page    feedPage              `json:"page"`
+	}
+}
+
+// groupFeed serves one group's shared transaction feed (GRP-03): the
 // requester's authorized transactions in that group, each listed once with its
 // source member and audiences, plus viewer-specific totals over the
 // filtered set. Date, member, and direction filters narrow the authorized
@@ -508,47 +535,50 @@ func (h *Handler) serveCopies(w http.ResponseWriter, r *http.Request) {
 // keyset over the owner-then-transaction order: cursor names the last item of
 // the previous page. Filters, totals, and pages all derive from the same
 // gated read, so counts and sums always describe exactly the listed set.
-func (h *Handler) serveGroupFeed(w http.ResponseWriter, r *http.Request) {
-	requester, _, ok := h.caller(r)
+func (h *Handler) groupFeed(ctx context.Context, input *groupFeedInput) (*groupFeedOutput, error) {
+	requester, _, ok := h.caller(ctx)
 	if !ok {
-		writeProblem(w, http.StatusUnauthorized, "Sign in to view shared transactions.")
-		return
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to view shared transactions.")
 	}
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", "GET")
-		writeProblem(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
+	if _, err := uuid.Parse(input.GroupID); err != nil {
+		return nil, api.SocialProblem(http.StatusNotFound, "Shared transactions not found.")
 	}
-	rest := strings.TrimPrefix(r.URL.Path, "/v1/shared/groups/")
-	parts := strings.SplitN(rest, "/", 3)
-	if len(parts) != 2 || parts[0] == "" || parts[1] != "feed" {
-		writeProblem(w, http.StatusNotFound, "Shared transactions not found.")
-		return
-	}
-	if _, err := uuid.Parse(parts[0]); err != nil {
-		writeProblem(w, http.StatusNotFound, "Shared transactions not found.")
-		return
-	}
-	groupID := parts[0]
-	items, err := h.db.ListGroupSharedFeed(requester, groupID)
+	items, err := h.db.ListGroupSharedFeed(requester, input.GroupID)
 	if err != nil {
-		writeStoreError(w, err, "Shared transactions not found.")
-		return
+		return nil, storeError(err, "Shared transactions not found.")
 	}
-	filters, err := parseFeedFilters(r.URL.Query())
+	query := url.Values{}
+	if input.StartDate != "" {
+		query.Set("startDate", input.StartDate)
+	}
+	if input.EndDate != "" {
+		query.Set("endDate", input.EndDate)
+	}
+	for _, member := range input.Member {
+		query.Add("member", member)
+	}
+	for _, direction := range input.Direction {
+		query.Add("direction", direction)
+	}
+	if input.Limit != "" {
+		query.Set("limit", input.Limit)
+	}
+	if input.Cursor != "" {
+		query.Set("cursor", input.Cursor)
+	}
+	filters, err := parseFeedFilters(query)
 	if err != nil {
-		writeProblem(w, http.StatusBadRequest, err.Error())
-		return
+		return nil, api.SocialProblem(http.StatusBadRequest, err.Error())
 	}
 	filtered := applyFeedFilters(items, filters)
 	totals := sumFeedTotals(filtered)
 	page, next, hasMore := pageFeedItems(filtered, filters.cursor, filters.limit)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"groupId": groupID,
-		"items":   page,
-		"totals":  totals,
-		"page":    map[string]any{"nextCursor": next, "hasMore": hasMore},
-	})
+	output := &groupFeedOutput{}
+	output.Body.GroupID = input.GroupID
+	output.Body.Items = page
+	output.Body.Totals = totals
+	output.Body.Page = feedPage{NextCursor: next, HasMore: hasMore}
+	return output, nil
 }
 
 // feedDirection classifies a transaction by money movement: external inflow,

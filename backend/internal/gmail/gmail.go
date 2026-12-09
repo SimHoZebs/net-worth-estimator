@@ -20,10 +20,19 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
-	"golang.org/x/oauth2/google"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
+
+// googleEndpoint mirrors google.Endpoint from
+// oauth2 v0.37.0 without importing that subpackage, whose credential
+// discovery would drag cloud.google.com/go/compute/metadata into the graph.
+var googleEndpoint = oauth2.Endpoint{
+	AuthURL:       "https://accounts.google.com/o/oauth2/auth",
+	TokenURL:      "https://oauth2.googleapis.com/token",
+	DeviceAuthURL: "https://oauth2.googleapis.com/device/code",
+	AuthStyle:     oauth2.AuthStyleInParams,
+}
 
 // ScopeReadonly is the only Gmail scope the product requests. Message
 // metadata and bodies are readable; nothing is ever sent, deleted, or
@@ -122,7 +131,7 @@ func New(config Config) *Service {
 			ClientSecret: config.ClientSecret,
 			RedirectURL:  config.RedirectURL,
 			Scopes:       []string{ScopeReadonly},
-			Endpoint:     google.Endpoint,
+			Endpoint:     googleEndpoint,
 		},
 	}
 }
@@ -140,7 +149,7 @@ type oauthExchange struct {
 func (e *oauthExchange) ExchangeCode(ctx context.Context, code string) (*oauth2.Token, error) {
 	config := oauth2.Config{
 		ClientID: e.config.ClientID, ClientSecret: e.config.ClientSecret,
-		RedirectURL: e.config.RedirectURL, Scopes: []string{ScopeReadonly}, Endpoint: google.Endpoint,
+		RedirectURL: e.config.RedirectURL, Scopes: []string{ScopeReadonly}, Endpoint: googleEndpoint,
 	}
 	return config.Exchange(oauthContext(ctx, e.config), code)
 }
@@ -148,7 +157,7 @@ func (e *oauthExchange) ExchangeCode(ctx context.Context, code string) (*oauth2.
 func (e *oauthExchange) Refresh(ctx context.Context, refreshToken string) (*oauth2.Token, error) {
 	config := oauth2.Config{
 		ClientID: e.config.ClientID, ClientSecret: e.config.ClientSecret,
-		RedirectURL: e.config.RedirectURL, Scopes: []string{ScopeReadonly}, Endpoint: google.Endpoint,
+		RedirectURL: e.config.RedirectURL, Scopes: []string{ScopeReadonly}, Endpoint: googleEndpoint,
 	}
 	return config.TokenSource(oauthContext(ctx, e.config), &oauth2.Token{RefreshToken: refreshToken}).Token()
 }

@@ -16,7 +16,6 @@ require (
 )
 
 require (
-	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.7 // indirect
 	github.com/casbin/govaluate v1.11.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect

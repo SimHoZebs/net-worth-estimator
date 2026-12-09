@@ -42,6 +42,25 @@ func resourceHandler(ctx context.Context, database *sqlite.Database, config reso
 	}
 	apiConfig.CanWrite = identity.CanWrite
 	apiConfig.Actor = identity.Subject
+	// Social routes register on the per-user Huma router like every other
+	// user route. Their handlers hold the application database because
+	// groups and sharing cross users; identity.Wrap still enforces the
+	// own-user permission checks and resource header, and each handler
+	// re-checks membership or consent per call.
+	apiConfig.Social = []api.SocialRegistrar{
+		groups.New(database, loginConfig.Issuer, groups.Config{
+			AllowedOrigins: apiConfig.AllowedOrigins,
+			ReadOnly:       apiConfig.ReadOnly,
+		}),
+		sharing.New(database, loginConfig.Issuer, sharing.Config{
+			AllowedOrigins: apiConfig.AllowedOrigins,
+			ReadOnly:       apiConfig.ReadOnly,
+		}),
+		inbox.New(database, loginConfig.Issuer, inbox.Config{
+			AllowedOrigins: apiConfig.AllowedOrigins,
+			ReadOnly:       apiConfig.ReadOnly,
+		}),
+	}
 	router, err := newUserRouter(database, userRouterConfig{
 		Sync: syncMgr,
 		API:  apiConfig,
@@ -68,46 +87,7 @@ func resourceHandler(ctx context.Context, database *sqlite.Database, config reso
 		permissions.Close()
 		return nil, nil, err
 	}
-	// Social routes carry the same own-user permission checks and resource
-	// header as every other user route (enforced in identity.Wrap) plus
-	// existing membership in the groups handler.
-	groupHandler := groups.New(database, loginConfig.Issuer, groups.Config{
-		AllowedOrigins: apiConfig.AllowedOrigins,
-		ReadOnly:       apiConfig.ReadOnly,
-	})
-	groupRoutes := groupHandler.Routes()
-	// Sharing routes carry the same own-user permission checks and resource
-	// header as every other user route (enforced in identity.Wrap) plus
-	// per-transaction source-owner consent in the sharing handler.
-	sharingHandler := sharing.New(database, loginConfig.Issuer, sharing.Config{
-		AllowedOrigins: apiConfig.AllowedOrigins,
-		ReadOnly:       apiConfig.ReadOnly,
-	})
-	sharingRoutes := sharingHandler.Routes()
-	// Inbox routes carry the same own-user permission checks and resource
-	// header as every other user route (enforced in identity.Wrap) plus
-	// per-share authorization in the inbox handler on every call.
-	inboxHandler := inbox.New(database, loginConfig.Issuer, inbox.Config{
-		AllowedOrigins: apiConfig.AllowedOrigins,
-		ReadOnly:       apiConfig.ReadOnly,
-	})
-	inboxRoutes := inboxHandler.Routes()
-	combined := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if identity.IsGroupRoute(r.URL.Path) {
-			groupRoutes.ServeHTTP(w, r)
-			return
-		}
-		if identity.IsSharingRoute(r.URL.Path) {
-			sharingRoutes.ServeHTTP(w, r)
-			return
-		}
-		if identity.IsInboxRoute(r.URL.Path) {
-			inboxRoutes.ServeHTTP(w, r)
-			return
-		}
-		router.ServeHTTP(w, r)
-	})
-	return login.Wrap(combined), func() error { return errors.Join(login.Close(), router.Close(), permissions.Close()) }, nil
+	return login.Wrap(router), func() error { return errors.Join(login.Close(), router.Close(), permissions.Close()) }, nil
 }
 
 // The subject comes only from a verified identity grant. Casbin must authorize
@@ -178,9 +158,12 @@ func newUserRouter(database store.Database, config userRouterConfig) (*userRoute
 	if config.Sync == nil {
 		return nil, errors.New("user routing requires the SimpleFIN sync manager")
 	}
-	// Health and status probes do not access financial state.
+	// Health and status probes do not access financial state. Social
+	// operations stay off the public router: their preflight answers come
+	// from the shared CORS middleware, which runs before routing.
 	publicConfig := config.API
 	publicConfig.SyncRunner = nil
+	publicConfig.Social = nil
 	return &userRouter{database: database, config: config, public: api.New(nil, publicConfig), opened: map[string]http.Handler{}}, nil
 }
 
@@ -188,8 +171,13 @@ func (p *userRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Catalog logos are shared, curated bytes with no user scope. Route them
 	// to the single public handler before requiring a verified scope so a
 	// same-origin <img> works for every user.
+	// Social preflight carries no session or verified scope, mirroring
+	// the identity.Wrap exemption: the public router's CORS middleware
+	// answers it before any operation runs.
+	socialPreflight := r.Method == http.MethodOptions &&
+		(identity.IsGroupRoute(r.URL.Path) || identity.IsSharingRoute(r.URL.Path) || identity.IsInboxRoute(r.URL.Path))
 	if (r.URL.Path != "/v1" && !strings.HasPrefix(r.URL.Path, "/v1/")) ||
-		identity.IsCatalogAssetRequest(r) {
+		identity.IsCatalogAssetRequest(r) || socialPreflight {
 		p.public.ServeHTTP(w, r)
 		return
 	}

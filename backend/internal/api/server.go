@@ -26,6 +26,15 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
+// SocialRegistrar registers the social operations (groups, sharing,
+// inbox) on the per-user Huma API. The handlers hold the application
+// database, not the scoped financial store, so the composition root
+// supplies them; a nil Social leaves the routes unregistered (public
+// probes and spec-only constructions that pass no handlers).
+type SocialRegistrar interface {
+	Register(huma.API)
+}
+
 // Config controls HTTP integration behavior.
 type Config struct {
 	ReceiptSource *receipts.Source
@@ -51,6 +60,9 @@ type Config struct {
 	// to public assets. Nil disables asset routes in probes and tests that have
 	// no asset store; account recognition metadata is unaffected.
 	AssetService *businesslogos.Service
+	// Social registers group, sharing, and inbox operations. Nil leaves
+	// every social route unregistered on this router instance.
+	Social []SocialRegistrar
 }
 
 // New builds the chi router with all routes.
@@ -78,6 +90,11 @@ func New(st store.Store, serverConfig Config) http.Handler {
 	model.Register(api, st, receiptService, serverConfig.ReadOnly, serverConfig.Actor)
 	synchttp.Register(api, st, serverConfig.SyncRunner)
 	gmailhttp.Register(api, st, serverConfig.GmailService, serverConfig.ReadOnly)
+	for _, social := range serverConfig.Social {
+		if social != nil {
+			social.Register(api)
+		}
+	}
 	integrationshttp.Register(api, integrations.NewRegistry(
 		integrations.NewSimpleFIN(st, serverConfig.SyncRunner),
 		integrations.NewGmail(st, serverConfig.GmailService),

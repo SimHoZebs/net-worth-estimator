@@ -1,24 +1,108 @@
-package api
+package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/api/apitest"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/groups"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/inbox"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
+
+// openAPIHandler builds the router under the full production
+// registration, social handlers included, so the served spec is the
+// generated-client contract. Social operations register from handlers
+// over the application database; the spec never calls them.
+func openAPIHandler(t *testing.T) http.Handler {
+	t.Helper()
+	st := apitest.OpenStore(t)
+	// Registration alone builds the spec, so the social handlers carry
+	// their own throwaway application database.
+	full, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "openapi-social.db"))
+	if err != nil {
+		t.Fatalf("setup social database: %v", err)
+	}
+	t.Cleanup(func() { _ = full.Close() })
+	return api.New(st, api.Config{Social: []api.SocialRegistrar{
+		groups.New(full, "https://issuer.test", groups.Config{}),
+		sharing.New(full, "https://issuer.test", sharing.Config{}),
+		inbox.New(full, "https://issuer.test", inbox.Config{}),
+	}})
+}
+
+// validSpecKeys mirrors the production generator-safety check for the
+// served spec: every component key matches the OpenAPI key pattern and
+// every local schema reference resolves. The production check lives in
+// package api, which this external test package cannot call.
+func validSpecKeys(names []string, raw []byte) error {
+	for _, key := range names {
+		if !specKeyPattern.MatchString(key) {
+			return fmt.Errorf("invalid schema key %q", key)
+		}
+	}
+	var decoded any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return fmt.Errorf("round-trip spec: %w", err)
+	}
+	present := make(map[string]struct{}, len(names))
+	for _, name := range names {
+		present[name] = struct{}{}
+	}
+	var refs []string
+	var walk func(node any)
+	walk = func(node any) {
+		switch value := node.(type) {
+		case map[string]any:
+			for field, child := range value {
+				if field == "$ref" {
+					if ref, ok := child.(string); ok {
+						refs = append(refs, ref)
+					}
+					continue
+				}
+				walk(child)
+			}
+		case []any:
+			for _, child := range value {
+				walk(child)
+			}
+		}
+	}
+	walk(decoded)
+	for _, ref := range refs {
+		const prefix = "#/components/schemas/"
+		if !strings.HasPrefix(ref, prefix) {
+			continue
+		}
+		if _, ok := present[strings.TrimPrefix(ref, prefix)]; !ok {
+			return fmt.Errorf("dangling schema reference %q", ref)
+		}
+	}
+	return nil
+}
+
+var specKeyPattern = regexp.MustCompile(`^[a-zA-Z0-9.\-_]+$`)
 
 func TestServedOpenAPIMatchesSnapshot(t *testing.T) {
 	response := httptest.NewRecorder()
-	New(openAPIStore(t), Config{}).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	openAPIHandler(t).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("OpenAPI status = %d", response.Code)
 	}
-	snapshot, err := os.ReadFile(filepath.Join(apiProjectRoot(t), "frontend", "openapi.snapshot.json"))
+	snapshot, err := os.ReadFile(filepath.Join(apitest.ProjectRoot(t), "frontend", "openapi.snapshot.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +120,7 @@ func TestServedOpenAPIMatchesSnapshot(t *testing.T) {
 
 func TestRawRoutesAppearInOpenAPI(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	New(openAPIStore(t), Config{}).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	openAPIHandler(t).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	var document struct {
 		Paths map[string]map[string]struct {
 			OperationID string `json:"operationId"`
@@ -81,7 +165,7 @@ func TestRawRoutesAppearInOpenAPI(t *testing.T) {
 
 func TestFinancialModelContract(t *testing.T) {
 	response := httptest.NewRecorder()
-	New(openAPIStore(t), Config{}).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	openAPIHandler(t).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("OpenAPI status = %d", response.Code)
 	}
@@ -127,7 +211,7 @@ func TestFinancialModelContract(t *testing.T) {
 
 func TestStochasticStreamDocumentsHumaErrors(t *testing.T) {
 	response := httptest.NewRecorder()
-	New(openAPIStore(t), Config{}).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	openAPIHandler(t).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	var document struct {
 		Paths map[string]*huma.PathItem `json:"paths"`
 	}
@@ -141,7 +225,7 @@ func TestStochasticStreamDocumentsHumaErrors(t *testing.T) {
 }
 
 func TestServedSpecKeysAreGeneratorSafe(t *testing.T) {
-	router := New(openAPIStore(t), Config{})
+	router := openAPIHandler(t)
 	request := httptest.NewRequest(http.MethodGet, "/openapi.json", nil)
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
@@ -163,7 +247,7 @@ func TestServedSpecKeysAreGeneratorSafe(t *testing.T) {
 	if len(names) == 0 {
 		t.Fatal("served spec declares no component schemas")
 	}
-	if err := checkOpenAPIKeys(names, recorder.Body.Bytes()); err != nil {
+	if err := validSpecKeys(names, recorder.Body.Bytes()); err != nil {
 		t.Fatal(err)
 	}
 }

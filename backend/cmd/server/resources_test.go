@@ -300,3 +300,48 @@ func TestServerBridgeCredentialsStayInTheirUser(t *testing.T) {
 		}
 	}
 }
+
+// Social preflight carries no session or verified scope: the router
+// sends it to the public handler, whose CORS middleware answers before
+// routing. Data calls and non-social preflight still fail closed
+// without a verified scope context.
+func TestSocialPreflightThroughUserRouter(t *testing.T) {
+	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	router, err := newUserRouter(database, userRouterConfig{
+		Sync: testSyncManager(t, database),
+		API:  api.Config{AllowedOrigins: []string{"https://app.example"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer router.Close()
+	preflight := func(path string) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodOptions, path, nil)
+		request.Header.Set("Origin", "https://app.example")
+		request.Header.Set("Access-Control-Request-Method", "POST")
+		request.Header.Set("Access-Control-Request-Headers", "Content-Type")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response
+	}
+	for _, path := range []string{"/v1/groups", "/v1/shared/grants", "/v1/inbox"} {
+		response := preflight(path)
+		if response.Code != http.StatusNoContent {
+			t.Fatalf("preflight %s = %d, want 204, body %s", path, response.Code, response.Body.String())
+		}
+		if got := response.Header().Get("Access-Control-Allow-Origin"); got != "https://app.example" {
+			t.Fatalf("preflight %s allow-origin = %q, want the configured origin", path, got)
+		}
+	}
+	if response := post(t, router, "GET", "/v1/groups", ""); response.Code != http.StatusForbidden {
+		t.Fatalf("unverified social read = %d, want 403", response.Code)
+	}
+	if response := preflight("/v1/accounts"); response.Code != http.StatusForbidden {
+		t.Fatalf("unverified non-social preflight = %d, want 403", response.Code)
+	}
+}

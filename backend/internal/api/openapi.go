@@ -1,18 +1,11 @@
 package api
 
 import (
-	"encoding/json"
-	"fmt"
 	"reflect"
-	"regexp"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 )
-
-// openAPIComponentKeyPattern is the Components Object key rule.
-// Code generators reject anything else, so the emitted spec must comply.
-var openAPIComponentKeyPattern = regexp.MustCompile(`^[a-zA-Z0-9.\-_]+$`)
 
 // waypointSchemaNamer wraps huma's default registry naming and strips
 // characters the OpenAPI Components Object forbids. Huma derives generic
@@ -41,51 +34,4 @@ func sanitizeOpenAPIComponentKey(name string) string {
 		}
 	}
 	return clean.String()
-}
-
-func checkOpenAPIKeys(names []string, raw []byte) error {
-	for _, key := range names {
-		if !openAPIComponentKeyPattern.MatchString(key) {
-			return fmt.Errorf("invalid schema key %q", key)
-		}
-	}
-	var decoded any
-	if err := json.Unmarshal(raw, &decoded); err != nil {
-		return fmt.Errorf("round-trip spec: %w", err)
-	}
-	var refs []string
-	var walk func(node any)
-	walk = func(node any) {
-		switch value := node.(type) {
-		case map[string]any:
-			for field, child := range value {
-				if field == "$ref" {
-					if ref, ok := child.(string); ok {
-						refs = append(refs, ref)
-					}
-					continue
-				}
-				walk(child)
-			}
-		case []any:
-			for _, child := range value {
-				walk(child)
-			}
-		}
-	}
-	walk(decoded)
-	present := make(map[string]struct{}, len(names))
-	for _, key := range names {
-		present[key] = struct{}{}
-	}
-	for _, ref := range refs {
-		const prefix = "#/components/schemas/"
-		if !strings.HasPrefix(ref, prefix) {
-			continue
-		}
-		if _, ok := present[strings.TrimPrefix(ref, prefix)]; !ok {
-			return fmt.Errorf("dangling schema reference %q", ref)
-		}
-	}
-	return nil
 }
