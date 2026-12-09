@@ -1,4 +1,4 @@
-"""River learner runs, ordering, experiment arms, and the seed recipe for the training harness."""
+"""Learner runs, ordering, experiment arms, and the seed recipe for the training harness."""
 
 from __future__ import annotations
 
@@ -292,12 +292,11 @@ def run_seed_recipe(
 
 def _model_counts(db_path: Path) -> dict:
     """Read per-kind training counts straight from a model row."""
-    import pickle
     import sqlite3
 
     with sqlite3.connect(db_path) as db:
         row = db.execute("SELECT state FROM model WHERE id=1").fetchone()
     if row is None:
         return {}
-    state = pickle.loads(row[0])
-    return dict(getattr(state, "classification_counts", {}) or {})
+    state = json.loads(row[0])
+    return dict(state.get("classification_counts") or {}) if isinstance(state, dict) else {}

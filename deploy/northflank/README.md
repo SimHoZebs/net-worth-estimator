@@ -1,18 +1,18 @@
 # Northflank Sandbox deployment
 
-Co-locating Go and River is a **Northflank Sandbox deployment decision**, not a
+Co-locating Go and the ML sidecar is a **Northflank Sandbox deployment decision**, not a
 feature requirement. The application depends only on the judgment provider
 contract. Other deployments can use the default Go-only image and any compatible
 separate provider at `ML_JUDGMENT_URL`, or omit it for deterministic analysis.
 
 The explicit `northflank` target in `backend/Dockerfile` is published as
-`ghcr.io/simhozebs/net-worth-estimator-backend-northflank:sha-<commit>`. It adds Python, River, and
-a small process supervisor. River runs on loopback port 8766 and the API runs on
+`ghcr.io/simhozebs/net-worth-estimator-backend-northflank:sha-<commit>`. It adds Python, the ML sidecar, and
+a small process supervisor. The ML sidecar runs on loopback port 8766 and the API runs on
 its public port. The supervisor starts the API first, then optionally starts
-River; it does not wait for River readiness, and a River exit is reported and
+the ML sidecar; it does not wait for ML sidecar readiness, and an ML sidecar exit is reported and
 reaped without terminating the API. An API exit still stops the deployment, and
 SIGTERM is forwarded to both children with a bounded shutdown grace period.
-`ML_DISABLE=1` skips River and removes `ML_JUDGMENT_URL` from the API
+`ML_DISABLE=1` skips the ML sidecar and removes `ML_JUDGMENT_URL` from the API
 environment for deterministic-only operation. The image healthcheck and API
 readiness depend only on the API.
 
@@ -36,7 +36,7 @@ come from the service environment:
   feedback audit.
 - `$NET_WORTH_ESTIMATOR_AUTHZ_DB` (live `/data/authorization.db`): embedded
   Casbin policy assignments and rules.
-- `$ML_MODEL_PATH` (live `/data/ml-v2.sqlite3`): River learner, deduplication
+- `$ML_MODEL_PATH` (live `/data/ml-v2.sqlite3`): ML model, deduplication
   receipts, and owner cursors.
 
 The volume also retains older files from earlier revisions, including
@@ -61,7 +61,7 @@ a successful image build does not prove capacity. The constrained image test
 exercises startup, feedback, duplicate delivery, provider failure, persisted
 restart, and graceful shutdown at those limits.
 
-River commits model and delivery state atomically. Back up persistent storage with SQLite's backup API; the application migration backup does not include the River database, and no automatic volume snapshot is assumed.
+The ML service commits model and delivery state atomically. Back up persistent storage with SQLite's backup API; the application migration backup does not include the ML database, and no automatic volume snapshot is assumed.
 
 ## Release webhook
 

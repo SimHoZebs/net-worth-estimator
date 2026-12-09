@@ -4,14 +4,14 @@
 Proves the pipeline on public data: downloads a labeled bank-descriptor
 dataset, normalizes rows through the existing Go backend (grouping,
 recurrence, signals, classifications), scores deterministic output against
-dataset labels, trains the River learner (PaymentModelStore.state/evaluate/
+dataset labels, trains the online learner (PaymentModelStore.state/evaluate/
 observe only) to measure lift, and measures per-event train/eval latency plus
 peak RSS to substantiate the online-learner volume claim.
 
 Reads and writes only; never modifies model.py or server.py.
 Run with the repo toolchain from the ml directory, e.g.::
 
-    cd ml && uv run --with pyarrow --with pandas eval/harness.py --slice 5000
+    cd ml && uv run --group eval eval/harness.py --slice 5000
 
 Layout: fixture JSON and findings JSON live under ml/eval/.cache/ (gitignored);
 the learner uses a throwaway ML_MODEL_PATH under /tmp. Nothing is vendored

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic seed-database export for the River payment learner.
+"""Deterministic seed-database export for the online payment learner.
 
 After an eval training run, produces a seed database containing ONLY the
 model row (warm weights, classification counts, generation, revision) with
@@ -13,14 +13,14 @@ verbatim and differs per export.
 Schema authority is ml/model.py; the DDL below mirrors it verbatim and the
 verify step proves compatibility by loading the seed through
 PaymentModelStore. Reproducibility: fixed fixture seed, fixed training order,
-deterministic River updates, documented command. The `generation` UUID is
+deterministic learner updates, documented command. The `generation` UUID is
 preserved verbatim from the training run, so two exports differ in that
 identity marker only; the verify step proves decision-identity (identical
 evaluate output on a probe set), which is the reproducibility claim.
 
 Usage from the ml directory::
 
-    uv run --with pyarrow --with pandas eval/harness.py --slice 5000 \\
+    uv run --group eval eval/harness.py --slice 5000 \\
         --export-seed /tmp/opencode/seed-ml.sqlite3
 
 Standalone::
@@ -34,7 +34,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import pickle
 import shutil
 import sqlite3
 import sys
@@ -72,7 +71,7 @@ def export_seed(src: Path, dest: Path) -> dict:
     # Reject incompatible state before writing anything, with the same
     # operator guidance as model startup (see ml/model.py).
     try:
-        info = pickle.loads(state)
+        info = json.loads(state)
     except Exception as exc:
         raise ValueError(
             "incompatible learner state; configure a fresh ML_MODEL_PATH database before startup and archive the old DB"
@@ -92,9 +91,9 @@ def export_seed(src: Path, dest: Path) -> dict:
         "path": str(dest),
         "generation": generation,
         "revision": revision,
-        "examples_seen": getattr(info, "examples_seen", None),
+        "examples_seen": info.get("examples_seen") if isinstance(info, dict) else None,
         "classification_counts": dict(
-            getattr(info, "classification_counts", {})
+            info.get("classification_counts", {}) if isinstance(info, dict) else {}
         ),
         "note": "generation UUID preserved verbatim; identity marker only",
     }

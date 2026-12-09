@@ -15,7 +15,7 @@ commit. No deployment credentials enter the build.
 | Image | Runtime |
 | --- | --- |
 | `ghcr.io/simhozebs/net-worth-estimator-backend` | Provider-agnostic Go API and maintenance binaries |
-| `ghcr.io/simhozebs/net-worth-estimator-backend-northflank` | Northflank image with the Python/River sidecar and supervisor |
+| `ghcr.io/simhozebs/net-worth-estimator-backend-northflank` | Northflank image with the Python ML sidecar and supervisor |
 | `ghcr.io/simhozebs/net-worth-estimator-frontend` | Nginx frontend and same-origin proxy |
 | `ghcr.io/simhozebs/net-worth-estimator-auth` | Better Auth on Bun with explicit provisioning/import tools |
 

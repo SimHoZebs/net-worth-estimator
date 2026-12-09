@@ -66,9 +66,20 @@ USER app:app
 # CMD lets an operator select a separate maintenance process without rebuilding.
 CMD ["/app/server"]
 
+FROM python:3.14-slim AS ml-deps
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /bin/
+
+WORKDIR /ml
+COPY ml/pyproject.toml ml/uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
+    uv venv /opt/venv && \
+    uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt && \
+    uv pip install --python /opt/venv/bin/python --no-cache --compile-bytecode -r /tmp/requirements.txt && \
+    rm /tmp/requirements.txt
+
 # Northflank Sandbox packaging only. The default backend image remains Go-only.
 FROM python:3.14-slim AS northflank
-COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /bin/
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates sqlite3 busybox-static \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s /bin/busybox /usr/local/bin/busybox-extras \
@@ -76,11 +87,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && mkdir -p /app /data /home/app/.ssh && chmod 0700 /home/app/.ssh \
     && chown -R app:app /data /home/app
 WORKDIR /app
-COPY ml/pyproject.toml ml/uv.lock /app/ml/
-RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
-    uv export --frozen --no-dev --no-hashes --no-emit-project --project /app/ml -o /tmp/requirements.txt && \
-    uv pip install --system --no-cache --compile-bytecode -r /tmp/requirements.txt && \
-    rm /tmp/requirements.txt
+COPY --from=ml-deps /opt/venv /opt/venv
 # Copy only the runtime binaries the Sandbox needs. refreshmodel and
 # upgrade-transaction-rename stay operator-only outside the migration body;
 # repair-claimed-posted-time is included because migrate.sh runs it on the
@@ -96,6 +103,7 @@ ENV HOST=0.0.0.0 PORT=8787 NET_WORTH_ESTIMATOR_DB=/data/net-worth-estimator.db \
     ML_JUDGMENT_URL=http://127.0.0.1:8766 ML_MODEL_PATH=/data/ml.sqlite3 \
     ML_SEED_PATH=/app/ml/seed.sqlite3 \
     PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    PATH=/opt/venv/bin:$PATH \
     OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 GOMEMLIMIT=96MiB
 USER app:app
 EXPOSE 8787

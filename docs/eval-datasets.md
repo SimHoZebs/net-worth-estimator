@@ -1,6 +1,6 @@
 # Evaluation datasets and the seeded learner
 
-The payment-pattern detector and the River learner are proven on public
+The payment-pattern detector and the seeded learner are proven on public
 labeled data before production feedback arrives. This document records
 what data, what is real versus synthesized, and how the deployable seed
 was produced. No dataset is vendored into the repo; the harness downloads

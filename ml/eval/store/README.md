@@ -11,7 +11,7 @@ from a local gated parquet that is never committed.
 Regenerate the 48k sample from a local gated parquet:
 
 ```bash
-cd ml && uv run --with pyarrow --with pandas -- python3 -c "from pathlib import Path; from eval.datasets import load_mitul; print(len(load_mitul(Path('<path/to/transaction-categorization/default/train/0000.parquet>'))))"
+cd ml && uv run --group eval -- python3 -c "from pathlib import Path; from eval.datasets import load_mitul; print(len(load_mitul(Path('<path/to/transaction-categorization/default/train/0000.parquet>'))))"
 ```
 
 Expect 48,003 rows: UNIQUE descriptions per mapped key, 4,000 per key

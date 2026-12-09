@@ -4,14 +4,14 @@ The frontend and API can use different providers. They share one public browser 
 
 Application and data migrations run through the shared migration SOP in `MIGRATIONS.md`. Every deployment adapter invokes the target image's `/app/migrate.sh` with the API stopped; it is not part of server startup. Stop all API writers and take a verified backup before any migration.
 
-`backend/Dockerfile` has a default Go-only target plus an explicit `northflank` target that adds the Python/River sidecar and its supervisor. `deploy/` owns the host adapters and runtime hooks that wrap either image, including the boot wrapper, the migration body, and the release definitions.
+`backend/Dockerfile` has a default Go-only target plus an explicit `northflank` target that adds the Python ML sidecar and its supervisor. `deploy/` owns the host adapters and runtime hooks that wrap either image, including the boot wrapper, the migration body, and the release definitions.
 
 ## Runtime contract
 
 | Component | Contract |
 | --- | --- |
 | Frontend | Static `frontend/dist` assets, built with Node.js 24 or newer |
-| API | `backend/Dockerfile` with repository-root context, or the Go server binary; the `northflank` target adds the Python/River sidecar and supervisor |
+| API | `backend/Dockerfile` with repository-root context, or the Go server binary; the `northflank` target adds the Python ML sidecar and supervisor |
 | Browser API | `/v1/*` on the frontend's HTTPS origin, including `/v1/auth/*` |
 | Process | One always-on API instance, with outbound access to Better Auth and enabled integrations |
 | Listener | `HOST=0.0.0.0`, configurable `PORT` (default `8787`) |

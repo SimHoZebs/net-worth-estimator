@@ -1,4 +1,4 @@
-"""River-specific evidence validation and feature engineering.
+"""Evidence validation and feature engineering for the online learner.
 
 The application sends domain evidence. Scaling, categorical encoding, cold
 start, and probability thresholds are private implementation details here.

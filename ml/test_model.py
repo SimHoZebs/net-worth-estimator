@@ -268,19 +268,19 @@ class TestStore(unittest.TestCase):
                         PaymentModelStore(os.path.join(self.tmp.name, f"bad-{index}.sqlite3"))
 
     def test_legacy_state_without_bucket_keys_raises(self):
-        import pickle
+        import json
 
-        from model import ModelState
+        from model import ModelState, _serialize_state
         path = os.path.join(self.tmp.name, "legacy.sqlite3")
         seed = PaymentModelStore(path)
         seed.close()
-        legacy = ModelState()
-        del legacy.__dict__["buckets"]
-        del legacy.__dict__["format_version"]
+        plain = json.loads(_serialize_state(ModelState()))
+        del plain["buckets"]
+        del plain["format_version"]
         db = sqlite3.connect(path)
         try:
             with db:
-                db.execute("UPDATE model SET state=? WHERE id=1", (pickle.dumps(legacy),))
+                db.execute("UPDATE model SET state=? WHERE id=1", (json.dumps(plain).encode(),))
         finally:
             db.close()
         with self.assertRaises(ValueError) as ctx:
@@ -302,22 +302,103 @@ class TestStore(unittest.TestCase):
         self.assertIn("ML_MODEL_PATH", str(ctx.exception))
 
     def test_old_state_with_wrong_bucket_count_raises(self):
-        import pickle
+        import json
 
-        from model import ModelState
+        from model import ModelState, _serialize_state
         path = os.path.join(self.tmp.name, "old.sqlite3")
         seed = PaymentModelStore(path)
         seed.close()
-        old_state = ModelState(buckets=8192, format_version=1)
+        plain = json.loads(_serialize_state(ModelState(buckets=8192, format_version=1)))
         db = sqlite3.connect(path)
         try:
             with db:
-                db.execute("UPDATE model SET state=? WHERE id=1", (pickle.dumps(old_state),))
+                db.execute("UPDATE model SET state=? WHERE id=1", (json.dumps(plain).encode(),))
         finally:
             db.close()
         with self.assertRaises(ValueError) as ctx:
             PaymentModelStore(path)
         self.assertIn("ML_MODEL_PATH", str(ctx.exception))
+
+    def test_malformed_state_raises(self):
+        import json
+
+        from model import ModelState, _serialize_state
+
+        def valid_plain():
+            plain = json.loads(_serialize_state(ModelState()))
+            plain["model"].update({
+                "counts": [[1, 1]],
+                "means": [[1, 0.5]],
+                "variances": [[1, 0.25]],
+                "weights": [[1, 0.1]],
+                "intercept": 0.5,
+            })
+            plain["examples_seen"] = 1
+            plain["classification_counts"] = {"income": 1}
+            return plain
+
+        cases = {
+            "nan intercept": lambda p: p["model"].__setitem__("intercept", float("nan")),
+            "string intercept": lambda p: p["model"].__setitem__("intercept", "0.5"),
+            "bool intercept": lambda p: p["model"].__setitem__("intercept", True),
+            "string classification count": lambda p: p.__setitem__("classification_counts", {"income": "2"}),
+            "negative classification count": lambda p: p.__setitem__("classification_counts", {"income": -1}),
+            "negative variance": lambda p: p["model"].__setitem__("variances", [[1, -0.25]]),
+            "negative scaler count": lambda p: p["model"].__setitem__("counts", [[1, -1]]),
+            "float scaler count": lambda p: p["model"].__setitem__("counts", [[1, 1.9]]),
+            "string examples_seen": lambda p: p.__setitem__("examples_seen", "5"),
+            "float buckets": lambda p: p.__setitem__("buckets", float(FEATURE_BUCKETS)),
+            "duplicate pair entry": lambda p: p["model"].__setitem__("means", [[1, 0.5], [1, 0.6]]),
+            "disjoint weights keys": lambda p: p["model"].__setitem__("weights", [[2, 0.1]]),
+        }
+        for index, (name, mutate) in enumerate(cases.items()):
+            with self.subTest(name=name):
+                path = os.path.join(self.tmp.name, f"malformed-{index}.sqlite3")
+                seed = PaymentModelStore(path)
+                seed.close()
+                plain = valid_plain()
+                mutate(plain)
+                db = sqlite3.connect(path)
+                try:
+                    with db:
+                        db.execute("UPDATE model SET state=? WHERE id=1", (json.dumps(plain).encode(),))
+                finally:
+                    db.close()
+                with self.assertRaises(ValueError) as ctx:
+                    PaymentModelStore(path)
+                self.assertIn("ML_MODEL_PATH", str(ctx.exception))
+
+    def test_predict_only_scaler_entries_load(self):
+        import json
+
+        from model import ModelState, _serialize_state
+        path = os.path.join(self.tmp.name, "predict-only.sqlite3")
+        seed = PaymentModelStore(path)
+        seed.close()
+        plain = json.loads(_serialize_state(ModelState()))
+        # Predict-time transforms add means/variances entries for unseen
+        # features without counts or weights; that shape must still load.
+        plain["model"].update({
+            "counts": [[1, 1]],
+            "means": [[1, 0.5], [2, 0.0]],
+            "variances": [[1, 0.25], [2, 0.0]],
+            "weights": [[1, 0.1]],
+            "intercept": 0.5,
+        })
+        plain["examples_seen"] = 1
+        plain["classification_counts"] = {"income": 1}
+        db = sqlite3.connect(path)
+        try:
+            with db:
+                db.execute("UPDATE model SET state=? WHERE id=1", (json.dumps(plain).encode(),))
+        finally:
+            db.close()
+        loaded = PaymentModelStore(path)
+        try:
+            self.assertEqual(loaded._state.examples_seen, 1)
+            self.assertEqual(loaded._state.model.means[2], 0.0)
+        finally:
+            loaded.close()
 
 
 if __name__ == "__main__":

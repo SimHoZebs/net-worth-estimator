@@ -3,7 +3,7 @@
 Proves the payment-pattern pipeline on public data: descriptor rows from a
 real labeled dataset are normalized through the existing Go backend
 (grouping, recurrence, signals, classifications), scored against dataset
-labels, and used to train the River learner. Timing measurements substantiate
+labels, and used to train the online learner. Timing measurements substantiate
 the online-learner volume claim.
 
 ## Dataset
@@ -87,14 +87,13 @@ Reproducible: fixed seeds, no wall-clock dependence. Default run samples
 
 ## How to run
 
-From the repo root toolchain (Go; Python via `uv`, pinned
-`river==0.27.0`; `pyarrow`/`pandas` are `--with` extras, never project
-dependencies):
+From the repo root toolchain (Go; Python via `uv` with the `eval`
+dependency group declaring `pyarrow` and `openpyxl`):
 
 ```bash
-cd ml && uv run --with pyarrow --with pandas eval/harness.py --slice 5000
-uv run --with pyarrow --with pandas eval/harness.py --full   # all 68k rows
-uv run --with pyarrow --with pandas --with openpyxl eval/harness.py \
+cd ml && uv run --group eval eval/harness.py --slice 5000
+uv run --group eval eval/harness.py --full   # all 68k rows
+uv run --group eval eval/harness.py \
   --source all --moneydata-path <path/to/laramee26openBankTransactionData.xlsx> \
   --mitul-path <path/to/transaction-categorization/default/train/0000.parquet> \
   --slice 5000 --export-seed /absolute/path/to/task-scratch/seed.sqlite3
@@ -134,7 +133,7 @@ umask 077
 mkdir -p "$scratch_root"
 scratch=$(mktemp -d "$scratch_root/nwe-seed.XXXXXX")
 cd ml
-uv run --with pyarrow --with pandas --with openpyxl \
+uv run --group eval \
   eval/harness.py --source all \
   --moneydata-path /absolute/path/to/laramee26openBankTransactionData.xlsx \
   --mitul-path /absolute/path/to/transaction-categorization/default/train/0000.parquet \

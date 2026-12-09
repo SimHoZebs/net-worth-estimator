@@ -12,7 +12,7 @@ gitignored; production wiring is untouched.
 | Component | Owns | Lives |
 | --- | --- | --- |
 | Go backend detection | Kinds, grouping, recurrence, signals, classifications; emits judgment inputs | `backend/` |
-| Python River service (`ml/`) | Assessments behind the opaque revision protocol (`PaymentModelStore.state`/`evaluate`/`observe` only) | `ml/model.py`, `ml/server.py` |
+| Python learner service (`ml/`) | Assessments behind the opaque revision protocol (`PaymentModelStore.state`/`evaluate`/`observe` only) | `ml/model.py`, `ml/server.py` |
 | Training harness | Turns backend behavior into ordered training and measurement events; scores lift, learning trajectories, and per-event latency | `backend/cmd/testing/evalharness/main.go` plus `ml/eval/` |
 
 ## Halves
@@ -70,8 +70,8 @@ Measure (default) scores the cold-start baseline without training a kept
 model:
 
 ```bash
-cd ml && uv run --with pyarrow --with pandas eval/harness.py --slice 5000
-uv run --with pyarrow --with pandas eval/harness.py --full   # all 68k rows
+cd ml && uv run --group eval eval/harness.py --slice 5000
+uv run --group eval eval/harness.py --full   # all 68k rows
 ```
 
 Per-source reports land under `ml/eval/.cache/report{suffix}.json` with a
@@ -91,7 +91,7 @@ copy to the versioned seed. Provenance counts live in
 ## Ownership boundaries
 
 - The backend owns detection behavior and the Go driver's location.
-- The River service owns assessment policy and the revision protocol; the
+- The learner service owns assessment policy and the revision protocol; the
   harness touches only `state`/`evaluate`/`observe` and trains throwaway
   stores (`ML_MODEL_PATH` under `/tmp`, fixed seeds, no wall-clock
   dependence).

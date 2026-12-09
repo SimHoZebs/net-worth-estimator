@@ -14,7 +14,7 @@
       "mapping": "datasets.EXPECTED_KIND, datasets.EXPECTED_CATEGORY, datasets.resolve_expected_category",
       "alias": "datasets.build_aliases + datasets.merchant_token first-token heuristic; ALIAS_SIGNAL Utilities/Insurance.",
       "seed_contribution": "Payment interleaved order first, then category interleaved order first (24,925 of 51,269 category events).",
-      "regenerate": "cd ml && uv run --with pyarrow --with pandas eval/harness.py --source hf-v2 --full"
+      "regenerate": "cd ml && uv run --group eval eval/harness.py --source hf-v2 --full"
     },
     {
       "id": "moneydata",
@@ -28,7 +28,7 @@
       "mapping": "datasets.load_moneydata keyword-hint table; datasets.MONEYDATASET_ID",
       "alias": "Same build_aliases path; UK descriptors often miss first-token keys (VIRGIN MEDIA); hit rate reported.",
       "seed_contribution": "Payment interleaved order second, then category interleaved order second (1,223 category events).",
-      "regenerate": "cd ml && uv run --with pyarrow --with pandas --with openpyxl eval/harness.py --source moneydata --moneydata-path <path/to/laramee26openBankTransactionData.xlsx> --full"
+      "regenerate": "cd ml && uv run --group eval eval/harness.py --source moneydata --moneydata-path <path/to/laramee26openBankTransactionData.xlsx> --full"
     },
     {
       "id": "mitul-sample",
@@ -42,7 +42,7 @@
       "mapping": "datasets.resolve_expected_mitul; datasets.MITUL_HOME_RE/GYM_RE/LOAN_RE/INS_RE/WD_RE; datasets.load_mitul; datasets.MITUL_PER_KEY; datasets.SEED",
       "alias": "build_aliases runs but yields ~no entries (no mitul label in ALIAS_SIGNAL); descriptor breadth only.",
       "seed_contribution": "Payment excluded (single occurrences carry no recurrence signal); category interleaved order third (25,121 events).",
-      "regenerate": "cd ml && uv run --with pyarrow --with pandas -- python3 -c \"from pathlib import Path; from eval.datasets import load_mitul; print(len(load_mitul(Path('<path/to/0000.parquet>'))))\" # expect 48003"
+      "regenerate": "cd ml && uv run --group eval -- python3 -c \"from pathlib import Path; from eval.datasets import load_mitul; print(len(load_mitul(Path('<path/to/0000.parquet>'))))\" # expect 48003"
     },
     {
       "id": "seed",
@@ -51,7 +51,7 @@
       "rows_used": 55425,
       "license": "Derived artifact (MIT + CC BY 4.0 sources; mitul gated eval-use only)",
       "local_path_hint": "ml/seed.sqlite3 (versioned seed)",
-      "content_pointer": "sha256 1cca3d58b4e9779403a409f2c68a7008e0d73308c471576e12757ab1a7169bdd, 1019904 bytes, model row only",
+      "content_pointer": "sha256 f6ee4d48dbdbc9e9760157961334fc94b8660cc5fe5843b6b37701f56cf444e0, 2109440 bytes, model row only",
       "sampling": "Deterministic concatenation with fixed seeds; see training.run_seed_recipe.",
       "mapping": "training.run_seed_recipe; seed_export.export_seed/verify_seed; training.order_requests interleaved mode",
       "alias": "N/A: seed stores weights only; alias tables are rebuilt per eval run.",

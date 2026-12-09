@@ -1,6 +1,12 @@
 [project]
 name = "ml"
 version = "0.1.0"
-description = "River implementation of the judgment provider"
+description = "Stdlib implementation of the judgment provider"
 requires-python = "==3.14.*"
-dependencies = ["river==0.27.0"]
+dependencies = []
+
+[dependency-groups]
+eval = [
+    "pyarrow",
+    "openpyxl",
+]

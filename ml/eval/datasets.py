@@ -235,7 +235,7 @@ def load_moneydata(xlsx_path: Path) -> list[dict]:
         import openpyxl
     except ImportError as exc:
         raise SystemExit(
-            "moneydata source needs openpyxl: uv run --with openpyxl ..."
+            "moneydata source needs openpyxl: uv run --group eval ..."
         ) from exc
     wb = openpyxl.load_workbook(xlsx_path, read_only=True, data_only=True)
     ws = wb["Anonymized Original with Catego"]

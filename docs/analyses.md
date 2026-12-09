@@ -274,7 +274,7 @@ a different compatible service at that URL changes no detector, persistence,
 or UI code. In-process adapters implement the same Provider port. See
 [the provider contract](judgment-providers.md) for replacement and privacy rules.
 
-The supplied implementation is the River service in `ml`. It alone
+The supplied implementation is the ML service in `ml`. It alone
 owns scaling, probability thresholds, example counts, and one
 shared online-learning model per deployment. Those details are absent from the
 application contract. See `ml/README.md` for its private storage and
