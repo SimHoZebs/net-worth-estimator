@@ -119,7 +119,11 @@ describe("FinancialIndependenceModal", () => {
 		).toBe(analysis);
 
 		fireEvent.click(screen.getByRole("tab", { name: "Configure" }));
-		expect(configureMock).toHaveBeenCalledWith({ instanceId: item.evaluation.instanceId });
-		expect(screen.getByText(`Configure target: ${item.evaluation.instanceId}`)).toBeTruthy();
+		expect(configureMock).toHaveBeenCalledWith({
+			instanceId: item.evaluation.instanceId,
+		});
+		expect(
+			screen.getByText(`Configure target: ${item.evaluation.instanceId}`),
+		).toBeTruthy();
 	});
 });

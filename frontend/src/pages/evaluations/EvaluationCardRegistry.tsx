@@ -21,7 +21,11 @@ export const EVAL_CARD_REGISTRY: Record<
 		<FinancialIndependenceCard
 			item={props.item}
 			pin={props.pin}
-			range={props.range?.financialIndependence?.[props.item.evaluation.instanceId] ?? null}
+			range={
+				props.range?.financialIndependence?.[
+					props.item.evaluation.instanceId
+				] ?? null
+			}
 		/>
 	),
 	cycleFulfillment: CycleFulfillmentCard,

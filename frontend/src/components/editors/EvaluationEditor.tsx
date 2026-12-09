@@ -21,11 +21,14 @@ import { EditorField, EditorSelect, MoneyField } from "./editorFields.tsx";
 type EditableKind = "netWorthThreshold" | "accountBalance";
 
 function initialKind(item: Evaluation | null): EditableKind {
-	return item?.kind === "accountBalance" ? "accountBalance" : "netWorthThreshold";
+	return item?.kind === "accountBalance"
+		? "accountBalance"
+		: "netWorthThreshold";
 }
 
 function initialTarget(item: Evaluation | null): number {
-	return item && (item.kind === "netWorthThreshold" || item.kind === "accountBalance")
+	return item &&
+		(item.kind === "netWorthThreshold" || item.kind === "accountBalance")
 		? (item.config.target ?? 1000000)
 		: 1000000;
 }

@@ -49,7 +49,9 @@ export function FinancialIndependenceModal({
 		>
 			<SheetContent side="right">
 				<SheetHeader>
-					<SheetTitle>{item.evaluation.name || item.evaluation.instanceId}</SheetTitle>
+					<SheetTitle>
+						{item.evaluation.name || item.evaluation.instanceId}
+					</SheetTitle>
 					<SheetDescription className="sr-only">
 						Financial independence detail view
 					</SheetDescription>
@@ -91,7 +93,9 @@ export function FinancialIndependenceModal({
 								<p className="m-0 text-xs text-muted-foreground">
 									Saving recalculates the projection.
 								</p>
-								<IndependenceConfigure instanceId={item.evaluation.instanceId} />
+								<IndependenceConfigure
+									instanceId={item.evaluation.instanceId}
+								/>
 							</div>
 						</TabsContent>
 					</Tabs>

@@ -708,7 +708,6 @@ export function useRemoteProjection({
 		serverQueryClient(),
 	);
 
-
 	return {
 		base,
 		status: !enabled

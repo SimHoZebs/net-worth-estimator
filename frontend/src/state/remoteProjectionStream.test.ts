@@ -271,9 +271,7 @@ describe("remote projection stream", () => {
 				stream().close();
 			});
 			const remaining = consumers[leaving === 0 ? 1 : 0];
-			await waitFor(() =>
-				expect(remaining.result().range).not.toBeNull(),
-			);
+			await waitFor(() => expect(remaining.result().range).not.toBeNull());
 			expect(client.projectStochastic).toHaveBeenCalledTimes(1);
 			remaining.unmount();
 			const remounted = renderProjection();
@@ -351,19 +349,13 @@ describe("remote projection stream", () => {
 			stream().close();
 		});
 		await waitFor(() => {
-			const notice = published.find(
-				(entry) => entry.id === "projection-range",
-			);
+			const notice = published.find((entry) => entry.id === "projection-range");
 			expect(notice).toMatchObject({ description: "range failed" });
 		});
 		expect(client.projectStochastic).toHaveBeenCalledTimes(1);
 		await act(async () => {
-			const notice = published.find(
-				(entry) => entry.id === "projection-range",
-			);
-			const retry = notice?.actionProps?.onClick as
-				| (() => void)
-				| undefined;
+			const notice = published.find((entry) => entry.id === "projection-range");
+			const retry = notice?.actionProps?.onClick as (() => void) | undefined;
 			if (!retry) throw new Error("Expected a shared retry notice");
 			retry();
 		});

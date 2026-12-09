@@ -286,7 +286,8 @@ describe("unified persisted prefs", () => {
 			sanitizeSafeSpendingSettings({ incomeScheduleIds: [] }).incomeScheduleIds,
 		).toEqual([]);
 		expect(
-			sanitizeSafeSpendingSettings({ incomeScheduleIds: [123] }).incomeScheduleIds,
+			sanitizeSafeSpendingSettings({ incomeScheduleIds: [123] })
+				.incomeScheduleIds,
 		).toEqual([]);
 	});
 

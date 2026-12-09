@@ -75,9 +75,7 @@ describe("roundMoney parity with backend cents", () => {
 		expect(moneyCents(Number.POSITIVE_INFINITY)).toBeNull();
 		expect(moneyCents(Number.NaN)).toBeNull();
 		expect(moneyCents(1e13 + 1)).toBeNull();
-		expect(roundMoney(Number.POSITIVE_INFINITY)).toBe(
-			Number.POSITIVE_INFINITY,
-		);
+		expect(roundMoney(Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
 		expect(Object.is(roundMoney(-0.004), -0)).toBe(false);
 		expect(roundMoney(-0.004)).toBe(0);
 	});

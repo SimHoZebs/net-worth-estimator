@@ -1,11 +1,11 @@
 import { money, percent } from "../domain/format.ts";
 import { fundingLabels } from "../domain/fundingTerminology.ts";
-import type { FundingGap, FundingTransactionKind } from "../domain/fundingGaps.ts";
-import type { Evaluation } from "../domain/model.ts";
 import type {
-	EvaluationDisplay,
-	TransactionResult,
-} from "../domain/result.ts";
+	FundingGap,
+	FundingTransactionKind,
+} from "../domain/fundingGaps.ts";
+import type { Evaluation } from "../domain/model.ts";
+import type { EvaluationDisplay, TransactionResult } from "../domain/result.ts";
 import { financialIndependenceDisplay } from "./financialIndependence.ts";
 import type {
 	AccountBalanceEnvelope,
@@ -97,8 +97,7 @@ function reachedDateDisplay(
 		status,
 		firstDate,
 		reached: deterministic?.reached ?? false,
-		alreadyMet:
-			firstDate !== null && firstDate === context.firstProjectedDate,
+		alreadyMet: firstDate !== null && firstDate === context.firstProjectedDate,
 		current,
 		outcomeDate: firstDate,
 		outcomeText: statusLabel(status),
@@ -143,8 +142,7 @@ function fundingGapsFromEvidence(
 	transactionIds: string[] | null,
 	categoryById: Map<string, string | null>,
 ): FundingGap[] {
-	const selected =
-		transactionIds === null ? null : new Set(transactionIds);
+	const selected = transactionIds === null ? null : new Set(transactionIds);
 	const occurrenceByKey = new Map<string, number>();
 	return transactions.flatMap((transaction): FundingGap[] => {
 		const evidence = transaction.fundingGap;
@@ -306,8 +304,5 @@ export const EVALUATION_OUTCOME_RENDERERS: {
 			context,
 		),
 	cycleFulfillment: (evaluation, envelope) =>
-		cycleDisplay(
-			evaluation,
-			envelope as CycleFulfillmentEnvelope | undefined,
-		),
+		cycleDisplay(evaluation, envelope as CycleFulfillmentEnvelope | undefined),
 };

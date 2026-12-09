@@ -1,9 +1,15 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { EVALUATION_OUTCOME_RENDERERS, type EvaluationOutcomeContext } from "@/api/evalOutcomes.ts";
+import {
+	EVALUATION_OUTCOME_RENDERERS,
+	type EvaluationOutcomeContext,
+} from "@/api/evalOutcomes.ts";
 import { evaluationFromInstance } from "@/domain/model.ts";
 import type { TransactionResult } from "@/domain/result.ts";
-import { independenceEnvelope, independenceRow } from "@/mocks/financialIndependence.ts";
+import {
+	independenceEnvelope,
+	independenceRow,
+} from "@/mocks/financialIndependence.ts";
 import { EvaluationCardForItem } from "./EvaluationCardRegistry.tsx";
 import { EvaluationDiagnostics } from "./EvaluationDiagnostics.tsx";
 
@@ -60,11 +66,15 @@ describe("evaluation card registry", () => {
 		const card = screen.getByRole("region", { name: "Target" });
 		expect(within(card).getByText(/2027/)).toBeTruthy();
 		expect(within(card).queryByText("Already reached")).toBeNull();
-		expect(within(card).getByText("First reached in the projection")).toBeTruthy();
+		expect(
+			within(card).getByText("First reached in the projection"),
+		).toBeTruthy();
 	});
 
 	it("renders warning differently from indeterminate", () => {
-		const warning = render(<EvaluationCardForItem item={reachedDisplay("warning")} />);
+		const warning = render(
+			<EvaluationCardForItem item={reachedDisplay("warning")} />,
+		);
 		const warningCard = screen.getByRole("region", { name: "Target" });
 		expect(within(warningCard).getByText("Warning")).toBeTruthy();
 		warning.unmount();
@@ -234,18 +244,21 @@ describe("evaluation card registry", () => {
 			envelope,
 			context(),
 		);
-		expect(display.financialIndependence?.verdict.reachedDate).toBe("2031-06-30");
+		expect(display.financialIndependence?.verdict.reachedDate).toBe(
+			"2031-06-30",
+		);
 		render(<EvaluationCardForItem item={display} />);
 		const card = screen.getByRole("region", { name: "Financial independence" });
 		expect(within(card).getAllByText(/2031/).length).toBeGreaterThan(0);
 
 		screen
-			.getByRole("button", { name: "Inspect independence for Financial independence" })
+			.getByRole("button", {
+				name: "Inspect independence for Financial independence",
+			})
 			.click();
 		expect(
-			(
-				await screen.findAllByText(/Self-sustaining/, {}, { timeout: 10000 })
-			).length,
+			(await screen.findAllByText(/Self-sustaining/, {}, { timeout: 10000 }))
+				.length,
 		).toBeGreaterThan(0);
 		expect(screen.getAllByText(/2031/).length).toBeGreaterThan(0);
 	});

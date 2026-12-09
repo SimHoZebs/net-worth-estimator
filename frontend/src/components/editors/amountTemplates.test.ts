@@ -80,7 +80,9 @@ describe("claimed-average template", () => {
 		expect(
 			templates.filter((template) => template.id === "claimed-average"),
 		).toHaveLength(1);
-		expect(templates.find((template) => template.id === "claimed-average")).toBe(
+		expect(
+			templates.find((template) => template.id === "claimed-average"),
+		).toBe(
 			FALLBACK_TEMPLATES.find((template) => template.id === "claimed-average"),
 		);
 	});

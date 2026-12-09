@@ -59,7 +59,6 @@ function event(overrides: Partial<TransactionEvent> = {}): TransactionEvent {
 	};
 }
 
-
 function fundingGapsOf(transactions: TransactionResult[]) {
 	return EVALUATION_OUTCOME_RENDERERS.transactionFulfillment(
 		evaluationFromInstance("transactionFulfillment", {

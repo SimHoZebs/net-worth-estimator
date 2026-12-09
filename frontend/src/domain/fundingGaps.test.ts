@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { orderedFundingGaps, summarizeFundingGap, type FundingGap } from "./fundingGaps.ts";
+import {
+	orderedFundingGaps,
+	summarizeFundingGap,
+	type FundingGap,
+} from "./fundingGaps.ts";
 
 /** A gap laid out from backend evidence; amounts are the server's numbers. */
 function gap(overrides: Partial<FundingGap> = {}): FundingGap {
@@ -48,9 +52,8 @@ describe("summarizeFundingGap", () => {
 	it("orders gaps by date for display", () => {
 		const later = gap({ id: "later", date: "2026-03-01" });
 		const earlier = gap({ id: "earlier", date: "2026-02-01" });
-		expect(orderedFundingGaps([later, earlier]).map((entry) => entry.id)).toEqual([
-			"earlier",
-			"later",
-		]);
+		expect(
+			orderedFundingGaps([later, earlier]).map((entry) => entry.id),
+		).toEqual(["earlier", "later"]);
 	});
 });

@@ -203,7 +203,10 @@ describe("financial independence evidence mapping", () => {
 			independenceEnvelope({
 				rows: [independenceRow()],
 				runOutcomes: [],
-				milestones: { firstCoverageDate: "2036-02-01", firstSelfSustainingDate: null },
+				milestones: {
+					firstCoverageDate: "2036-02-01",
+					firstSelfSustainingDate: null,
+				},
 			}),
 		).financialIndependence!;
 		expect(analysis.firstCoverageDate).toBe("2036-02-01");

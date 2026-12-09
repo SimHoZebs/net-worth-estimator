@@ -87,7 +87,10 @@ function dirtyBreakdown(
 		Object.values(numeric).some(Boolean) ||
 		!sameIds(baselineSelections.trackedIds, draftSelections.trackedIds) ||
 		!sameIds(baselineSelections.spendingIds, draftSelections.spendingIds) ||
-		!sameIds(baselineSelections.incomeScheduleIds, draftSelections.incomeScheduleIds) ||
+		!sameIds(
+			baselineSelections.incomeScheduleIds,
+			draftSelections.incomeScheduleIds,
+		) ||
 		!sameIds(baselineSelections.trackedBillIds, draftSelections.trackedBillIds);
 	return { numeric, trackedIds, spendingIds, incomeIds, billIds, dirty };
 }

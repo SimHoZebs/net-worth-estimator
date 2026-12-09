@@ -297,6 +297,7 @@ export function TransactionInsightsPanel({
 	// Reset the step when the queue head changes. The dialog stays mounted
 	// across the refetch boundary via dialogFinding.
 	useEffect(() => {
+		// oxlint-disable-next-line react/set-state-in-effect -- keyed reset of the step state when the queue head changes; the dialog intentionally stays mounted.
 		setPhase(
 			active?.kind === "bnpl" && active.finding.review?.decision
 				? "details"

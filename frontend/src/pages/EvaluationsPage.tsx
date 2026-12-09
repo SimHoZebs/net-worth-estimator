@@ -166,8 +166,7 @@ export function EvaluationsPage() {
 								onPinChange: () => {
 									void togglePin(evaluation.instanceId);
 								},
-								disabled:
-									pinsBlocked || !savedIds.has(evaluation.instanceId),
+								disabled: pinsBlocked || !savedIds.has(evaluation.instanceId),
 							}}
 							onEdit={editable ? () => onEdit(evaluation) : undefined}
 							onRemove={editable ? () => onRemove(evaluation) : undefined}

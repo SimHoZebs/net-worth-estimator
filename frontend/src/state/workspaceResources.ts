@@ -594,9 +594,8 @@ export function evalSummaryOptions(scope = getUserScope()) {
 				// means no rows of that kind.
 				const evaluations = {} as EvaluationTables;
 				for (const kind of EVALUATION_KINDS) {
-					evaluations[kind] = (tables[kind] ?? []) as EvaluationTables[
-						typeof kind
-					];
+					evaluations[kind] = (tables[kind] ??
+						[]) as EvaluationTables[typeof kind];
 				}
 				return {
 					evaluations,

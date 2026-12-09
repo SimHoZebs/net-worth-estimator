@@ -113,7 +113,10 @@ export function fixtureModel(
 			transactionFulfillment: [],
 			cycleFulfillment: [],
 			netWorthThreshold: data.evaluations
-				.filter((row): row is Extract<Evaluation, { kind: "netWorthThreshold" }> => row.kind === "netWorthThreshold")
+				.filter(
+					(row): row is Extract<Evaluation, { kind: "netWorthThreshold" }> =>
+						row.kind === "netWorthThreshold",
+				)
 				.map((row) => ({
 					instanceId: row.instanceId,
 					name: row.name,
@@ -121,7 +124,10 @@ export function fixtureModel(
 					config: row.config,
 				})),
 			accountBalance: data.evaluations
-				.filter((row): row is Extract<Evaluation, { kind: "accountBalance" }> => row.kind === "accountBalance")
+				.filter(
+					(row): row is Extract<Evaluation, { kind: "accountBalance" }> =>
+						row.kind === "accountBalance",
+				)
 				.map((row) => ({
 					instanceId: row.instanceId,
 					name: row.name,

@@ -137,7 +137,9 @@ describe("remote projection mapping and SSE", () => {
 		const indeterminate = projectionResultToLocal(
 			withoutResult,
 			modelWithoutResult,
-		).evaluations.find((evaluation) => evaluation.evaluation.instanceId === "missing");
+		).evaluations.find(
+			(evaluation) => evaluation.evaluation.instanceId === "missing",
+		);
 		expect(indeterminate?.firstDate).toBeNull();
 		expect(indeterminate?.evaluation.instanceId).toBe("missing");
 	});
@@ -376,7 +378,9 @@ describe("remote projection mapping and SSE", () => {
 		]);
 		const local = projectionResultToLocal(result, model);
 		expect(
-			local.evaluations.find((entry) => entry.evaluation.instanceId === "fulfillment"),
+			local.evaluations.find(
+				(entry) => entry.evaluation.instanceId === "fulfillment",
+			),
 		).toMatchObject({
 			evaluation: { name: model.evaluations.transactionFulfillment[0]!.name },
 			outcomeDate: "2026-05-01",
@@ -412,7 +416,9 @@ describe("remote projection mapping and SSE", () => {
 		]);
 		const local = projectionResultToLocal(result, model);
 		expect(
-			local.evaluations.find((entry) => entry.evaluation.instanceId === "fulfillment"),
+			local.evaluations.find(
+				(entry) => entry.evaluation.instanceId === "fulfillment",
+			),
 		).toMatchObject({
 			status: "satisfied",
 			transactionIds: null,
@@ -439,21 +445,21 @@ describe("remote projection mapping and SSE", () => {
 						instanceId: "cycle",
 						status: "not-satisfied" as const,
 						deterministic: {
-						accountIds: ["cash"],
-						budget: 5000,
-						cycleEnd: "2026-02-01",
-						cycleStart: "2026-01-01",
-						daysLeft: 0,
-						daysTotal: 31,
-						recordedSpend: 5600,
-						remaining: -600,
-						scheduledSpend: 5600,
-						shortfall: 600,
-						spent: 5600,
-						statementDay: 1,
-						windowStart: "2026-01-01",
-						withinBudget: false,
-					},
+							accountIds: ["cash"],
+							budget: 5000,
+							cycleEnd: "2026-02-01",
+							cycleStart: "2026-01-01",
+							daysLeft: 0,
+							daysTotal: 31,
+							recordedSpend: 5600,
+							remaining: -600,
+							scheduledSpend: 5600,
+							shortfall: 600,
+							spent: 5600,
+							statementDay: 1,
+							windowStart: "2026-01-01",
+							withinBudget: false,
+						},
 						probabilistic: null,
 						diagnostics: [],
 					},
@@ -469,21 +475,21 @@ describe("remote projection mapping and SSE", () => {
 						instanceId: "cycle",
 						status: "satisfied" as const,
 						deterministic: {
-						accountIds: ["cash"],
-						budget: 5000,
-						cycleEnd: "2026-02-01",
-						cycleStart: "2026-01-01",
-						daysLeft: 10,
-						daysTotal: 31,
-						recordedSpend: 4200,
-						remaining: 800,
-						scheduledSpend: 4200,
-						shortfall: 0,
-						spent: 4200,
-						statementDay: 1,
-						windowStart: "2026-01-01",
-						withinBudget: true,
-					},
+							accountIds: ["cash"],
+							budget: 5000,
+							cycleEnd: "2026-02-01",
+							cycleStart: "2026-01-01",
+							daysLeft: 10,
+							daysTotal: 31,
+							recordedSpend: 4200,
+							remaining: 800,
+							scheduledSpend: 4200,
+							shortfall: 0,
+							spent: 4200,
+							statementDay: 1,
+							windowStart: "2026-01-01",
+							withinBudget: true,
+						},
 						probabilistic: null,
 						diagnostics: [],
 					},

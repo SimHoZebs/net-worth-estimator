@@ -70,14 +70,10 @@ describe("SafeSpendingConfigurePanel income", () => {
 		// Automatic: salary effective, nothing explicit.
 		expect(hook.result.current.draft.incomeScheduleIds).toBeNull();
 		// User picks (toggles salary off): explicit empty list means none.
-		act(() =>
-			hook.result.current.selections.toggleIncomeSource("salary"),
-		);
+		act(() => hook.result.current.selections.toggleIncomeSource("salary"));
 		expect(hook.result.current.draft.incomeScheduleIds).toEqual([]);
 		// Toggling back to the automatic set collapses to null.
-		act(() =>
-			hook.result.current.selections.toggleIncomeSource("salary"),
-		);
+		act(() => hook.result.current.selections.toggleIncomeSource("salary"));
 		expect(hook.result.current.draft.incomeScheduleIds).toBeNull();
 	});
 });

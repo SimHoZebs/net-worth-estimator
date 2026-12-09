@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { EVALUATION_OUTCOME_RENDERERS, type EvaluationOutcomeContext } from "./evalOutcomes.ts";
+import {
+	EVALUATION_OUTCOME_RENDERERS,
+	type EvaluationOutcomeContext,
+} from "./evalOutcomes.ts";
 import { evaluationFromInstance } from "../domain/model.ts";
 import type {
 	AccountBalanceEnvelope,
@@ -267,7 +270,13 @@ describe("funding and cycle outcome rendering", () => {
 				amount: 500,
 				kind: "income",
 			},
-			{ id: "bill-1", date: "2026-02-06", name: "Bill", amount: -300, kind: "other" },
+			{
+				id: "bill-1",
+				date: "2026-02-06",
+				name: "Bill",
+				amount: -300,
+				kind: "other",
+			},
 		]);
 	});
 
@@ -407,6 +416,9 @@ describe("funding and cycle outcome rendering", () => {
 			context(),
 		);
 		expect(display.outcomeText).toBe("Over budget");
-		expect(display.progress).toMatchObject({ fraction: 1.12, current: "$5,600.00" });
+		expect(display.progress).toMatchObject({
+			fraction: 1.12,
+			current: "$5,600.00",
+		});
 	});
 });

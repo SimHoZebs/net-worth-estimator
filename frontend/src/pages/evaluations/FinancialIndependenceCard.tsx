@@ -196,18 +196,20 @@ export function FinancialIndependenceCard({
 					)}
 				</CardContent>
 			</Card>
-			{evaluation.enabled && item.financialIndependence && inspector !== null && (
-				<Suspense fallback={null}>
-					<FinancialIndependenceModal
-						item={{
-							...item,
-							financialIndependence: item.financialIndependence,
-						}}
-						range={range}
-						onClose={() => setInspector(null)}
-					/>
-				</Suspense>
-			)}
+			{evaluation.enabled &&
+				item.financialIndependence &&
+				inspector !== null && (
+					<Suspense fallback={null}>
+						<FinancialIndependenceModal
+							item={{
+								...item,
+								financialIndependence: item.financialIndependence,
+							}}
+							range={range}
+							onClose={() => setInspector(null)}
+						/>
+					</Suspense>
+				)}
 		</>
 	);
 }

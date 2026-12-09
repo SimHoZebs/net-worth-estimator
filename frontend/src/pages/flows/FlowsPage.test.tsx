@@ -187,7 +187,9 @@ describe("flows without balance corrections", () => {
 		expect(screen.getByText(/Partial coverage: 1 account has no/)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Table" }));
 		expect(
-			screen.getByText(/\$25\.00 moved without a recorded path \(1 transaction\)/),
+			screen.getByText(
+				/\$25\.00 moved without a recorded path \(1 transaction\)/,
+			),
 		).toBeTruthy();
 		expect(
 			screen.getByText(/no starting balance observation: New account/),

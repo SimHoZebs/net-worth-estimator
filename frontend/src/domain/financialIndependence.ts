@@ -121,7 +121,12 @@ export function independenceFunding(candidate: IndependenceCandidate) {
 export function independenceVerdict(
 	analysis: Pick<
 		FinancialIndependenceAnalysis,
-		"available" | "candidates" | "endDate" | "evaluationYears" | "firstSelfSustainingDate" | "startDate"
+		| "available"
+		| "candidates"
+		| "endDate"
+		| "evaluationYears"
+		| "firstSelfSustainingDate"
+		| "startDate"
 	>,
 ): IndependenceVerdictInfo {
 	const availableYears = analysis.endDate

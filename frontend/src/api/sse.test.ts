@@ -19,7 +19,10 @@ const wireResult = {
 				deterministic: {
 					rows: [],
 					runOutcomes: [],
-					milestones: { firstCoverageDate: null, firstSelfSustainingDate: null },
+					milestones: {
+						firstCoverageDate: null,
+						firstSelfSustainingDate: null,
+					},
 				},
 				probabilistic: {
 					fiCycleSuccessProbability: 0.9,
@@ -123,7 +126,15 @@ describe("incremental POST-SSE parser", () => {
 		["progress", { progress: { completedRuns: 2, totalRuns: 4 } }],
 		["progress", { progress: { ...progress, fraction: "0.5" } }],
 		["result", { unrelated: true }],
-		["result", { result: { config: { runCount: 0 }, evaluations: { financialIndependence: [] } } }],
+		[
+			"result",
+			{
+				result: {
+					config: { runCount: 0 },
+					evaluations: { financialIndependence: [] },
+				},
+			},
+		],
 		["result", { result: { config: { runCount: 4 }, evaluations: {} } }],
 		["error", { error: 42 }],
 	] as const)(

@@ -1,6 +1,4 @@
-import type {
-	Evaluation,
-} from "../domain/model.ts";
+import type { Evaluation } from "../domain/model.ts";
 import type {
 	FinancialIndependenceAnalysis,
 	FinancialIndependenceRange,
@@ -53,7 +51,10 @@ function mapOutcome(raw: FIRunOutcome): IndependenceOutcome | null {
 			? raw.simulationAttempted === true
 			: kind === "evaluated" || trajectory.length > 0;
 	const firstShortfallDate =
-		raw.firstShortfallDate ?? raw.withdrawals?.firstShortfallDate ?? first?.date ?? null;
+		raw.firstShortfallDate ??
+		raw.withdrawals?.firstShortfallDate ??
+		first?.date ??
+		null;
 	return {
 		kind,
 		attempted,
@@ -173,11 +174,14 @@ function mapAnalysis(
 			(model?.accounts ?? []).map((account) => [account.id, account.name]),
 		),
 		incomeNames: (config.sources ?? [])
-			.filter((source) => source.included === true && source.type === "cashflow")
+			.filter(
+				(source) => source.included === true && source.type === "cashflow",
+			)
 			.map(
 				(source) =>
 					transactions.get(source.transactionId ?? "") ??
-					(source.transactionId ?? ""),
+					source.transactionId ??
+					"",
 			),
 		continuingNames: (config.continuingTransactionIds ?? []).map(
 			(id) => transactions.get(id) ?? id,
@@ -188,7 +192,9 @@ function mapAnalysis(
 
 /** Map one financial independence envelope to its display row. */
 export function financialIndependenceDisplay(
-	evaluation: FinancialIndependenceEvaluation & { kind: "financialIndependence" },
+	evaluation: FinancialIndependenceEvaluation & {
+		kind: "financialIndependence";
+	},
 	envelope: FinancialIndependenceEnvelope | undefined,
 	model: ProjectionNaming | null,
 	startDate: string,
@@ -242,13 +248,14 @@ export function financialIndependenceDisplay(
 				: !first && evaluationYears
 					? `No ${evaluationYears}-year window fits`
 					: null,
-		progress: hasProgress && first
-			? {
-					fraction,
-					current: money(first.annualCapacity ?? 0),
-					share: percent(fraction),
-				}
-			: null,
+		progress:
+			hasProgress && first
+				? {
+						fraction,
+						current: money(first.annualCapacity ?? 0),
+						share: percent(fraction),
+					}
+				: null,
 		transactionIds: null,
 		fundingGaps: [],
 		financialIndependence: analysis,

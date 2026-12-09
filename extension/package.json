@@ -11,9 +11,9 @@
     "build": "node scripts/package.js"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.0",
+    "@playwright/test": "1.65.2",
     "jsdom": "^31.0.0",
-    "oxfmt": "^0.76.0",
-    "oxlint": "1.94.0"
+    "oxfmt": "^0.82.0",
+    "oxlint": "1.97.0"
   }
 }

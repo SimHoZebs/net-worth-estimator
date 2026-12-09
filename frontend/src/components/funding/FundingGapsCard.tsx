@@ -8,8 +8,14 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useId, useMemo, useState } from "react";
 import { dateLabel, money } from "@/domain/format.ts";
-import { orderedFundingGaps, summarizeFundingGap } from "@/domain/fundingGaps.ts";
-import { fundingEvaluationName, fundingLabels } from "@/domain/fundingTerminology.ts";
+import {
+	orderedFundingGaps,
+	summarizeFundingGap,
+} from "@/domain/fundingGaps.ts";
+import {
+	fundingEvaluationName,
+	fundingLabels,
+} from "@/domain/fundingTerminology.ts";
 import type { EvaluationDisplay } from "@/domain/result.ts";
 import type { EvaluationPin } from "@/components/evaluationCard.ts";
 import { EvaluationDiagnostics } from "@/pages/evaluations/EvaluationDiagnostics.tsx";
@@ -40,14 +46,11 @@ export function FundingGapsCard({
 	pin?: EvaluationPin | null;
 }) {
 	const evaluation = item.evaluation;
-	const name = fundingEvaluationName(
-		evaluation.name || evaluation.instanceId,
-	);
+	const name = fundingEvaluationName(evaluation.name || evaluation.instanceId);
 	// The backend evidence travels on the display item; the card lists
 	// exactly those entries and never re-derives fundability.
 	const gaps = useMemo(
-		() =>
-			evaluation.enabled ? orderedFundingGaps(item.fundingGaps) : [],
+		() => (evaluation.enabled ? orderedFundingGaps(item.fundingGaps) : []),
 		[evaluation.enabled, item.fundingGaps],
 	);
 	const [selectedId, setSelectedId] = useState<string | null>(null);

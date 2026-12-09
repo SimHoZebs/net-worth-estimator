@@ -79,7 +79,11 @@ describe("saved rows", () => {
 		});
 		await waitFor(() => expect(evaluations.result.current).not.toBeNull());
 		expect(evaluations.result.current).toMatchObject([
-			{ instanceId: "target", kind: "netWorthThreshold", config: { target: 500 } },
+			{
+				instanceId: "target",
+				kind: "netWorthThreshold",
+				config: { target: 500 },
+			},
 		]);
 		await waitFor(() => expect(purchases.result.current).not.toBeNull());
 		expect(purchases.result.current).toEqual([]);

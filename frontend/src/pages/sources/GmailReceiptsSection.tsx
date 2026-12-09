@@ -259,17 +259,13 @@ function CorrectionForm({
 		event.preventDefault();
 		if (disabled || busy) return;
 		const parsed = Number.parseFloat(amount);
-		if (
-			amount.trim() !== "" &&
-			!(Number.isFinite(parsed) && parsed >= 0)
-		) {
+		if (amount.trim() !== "" && !(Number.isFinite(parsed) && parsed >= 0)) {
 			setError("Enter the amount as dollars and cents, for example 42.50.");
 			return;
 		}
 		// Shared shortest-string cent conversion (never Math.round(parsed*100)):
 		// an unrepresentable amount rejects here instead of zeroing.
-		const amountCents =
-			amount.trim() === "" ? undefined : moneyCents(parsed);
+		const amountCents = amount.trim() === "" ? undefined : moneyCents(parsed);
 		if (amountCents === null) {
 			setError("Enter the amount as dollars and cents, for example 42.50.");
 			return;

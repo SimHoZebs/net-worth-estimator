@@ -347,21 +347,16 @@ type NormalizedEnvelope<Item> = Omit<Item, "diagnostics"> & {
 	diagnostics: EvaluationDiagnostic[];
 };
 
-export type FinancialIndependenceEnvelope = NormalizedEnvelope<
-	GeneratedFinancialIndependenceResult
->;
-export type NetWorthThresholdEnvelope = NormalizedEnvelope<
-	GeneratedNetWorthThresholdResult
->;
-export type AccountBalanceEnvelope = NormalizedEnvelope<
-	GeneratedAccountBalanceResult
->;
-export type TransactionFulfillmentEnvelope = NormalizedEnvelope<
-	GeneratedTransactionFulfillmentResult
->;
-export type CycleFulfillmentEnvelope = NormalizedEnvelope<
-	GeneratedCycleFulfillmentResult
->;
+export type FinancialIndependenceEnvelope =
+	NormalizedEnvelope<GeneratedFinancialIndependenceResult>;
+export type NetWorthThresholdEnvelope =
+	NormalizedEnvelope<GeneratedNetWorthThresholdResult>;
+export type AccountBalanceEnvelope =
+	NormalizedEnvelope<GeneratedAccountBalanceResult>;
+export type TransactionFulfillmentEnvelope =
+	NormalizedEnvelope<GeneratedTransactionFulfillmentResult>;
+export type CycleFulfillmentEnvelope =
+	NormalizedEnvelope<GeneratedCycleFulfillmentResult>;
 
 export type EvaluationResultEnvelope =
 	| FinancialIndependenceEnvelope
@@ -748,9 +743,7 @@ function normalizeDiagnostic(value: unknown): EvaluationDiagnostic {
 const ENVELOPE_ERROR =
 	"The server returned an invalid evaluation result envelope.";
 
-function payloadRecord(
-	value: unknown,
-): Record<string, unknown> | null {
+function payloadRecord(value: unknown): Record<string, unknown> | null {
 	if (value === null) return null;
 	if (isRecord(value)) return value;
 	throw new Error(ENVELOPE_ERROR);
@@ -954,7 +947,10 @@ export function normalizeEvaluationResultTables(
 		throw new Error("The server returned no evaluation result tables.");
 	const tables = {} as EvaluationResultTables;
 	for (const kind of EVALUATION_KINDS) {
-		(tables as unknown as Record<string, unknown>)[kind] = requiredEnvelopes(value, kind);
+		(tables as unknown as Record<string, unknown>)[kind] = requiredEnvelopes(
+			value,
+			kind,
+		);
 	}
 	// A synthetic or future kind still flows through the generic shell.
 	for (const key of Object.keys(value)) {
