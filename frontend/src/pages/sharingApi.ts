@@ -1,5 +1,5 @@
 import type {
-	ExclusionOutput as GeneratedExclusionOutput,
+	ExclusionOutputBody as GeneratedExclusionOutput,
 	PolicyInput as GeneratedPolicyInput,
 	SharingGrant as GeneratedSharingGrant,
 	SharingPolicy as GeneratedSharingPolicy,
