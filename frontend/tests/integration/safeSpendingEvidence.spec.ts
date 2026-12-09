@@ -1088,10 +1088,16 @@ test("a failed summary request stays retryable in the preview without data", asy
 	try {
 		await seedEvidence(api);
 		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
+		// Keep every summary request failing until the error state has been
+		// asserted: the query can refetch on rekey/focus independent of
+		// retry, and a single succeeded request would render data instead
+		// of the error. Clear the flag only when the retry click below is
+		// meant to succeed.
+		let failSummary = true;
 		let attempts = 0;
 		await page.route("**/v1/safe-spending-summary", async (route) => {
 			attempts += 1;
-			if (attempts === 1)
+			if (failSummary)
 				await route.fulfill({
 					status: 500,
 					contentType: "application/json",
@@ -1109,6 +1115,7 @@ test("a failed summary request stays retryable in the preview without data", asy
 			name: /^Details(?:\s+\d+)?$/,
 		});
 		await expect(previewAction).toHaveCount(0);
+		failSummary = false;
 		await card.getByRole("button", { name: "Retry evidence" }).click();
 		await expect(card.getByTestId("spare-cash")).toBeVisible();
 		await expect(previewAction).toBeVisible();
