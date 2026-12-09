@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -80,7 +81,13 @@ func TestRunnerLogsChangedAndFlaggedTransactions(t *testing.T) {
 	if flagged, _ := finished["flagged_transactions"].([]any); finished["state"] != "succeeded" || finished["finding_count"] != float64(1) || len(flagged) != 1 || flagged[0] != charge+":bnpl" {
 		t.Fatalf("finished = %v", finished)
 	}
-	if strings.Contains(logs.String(), "KLARNA") || strings.Contains(logs.String(), "-25") {
+	// The amount check must be token-aware: a plain "-25" substring also
+	// matches inside random UUID segments ("...-257d279bf660") and
+	// timestamps ("2026-12-25T..."), which are not leaks. "-25" counts as
+	// a leak only as a standalone amount token, as in `"amount":"-25"` or
+	// a numeric -25.
+	amountToken := regexp.MustCompile(`(^|[^0-9A-Za-z-])-25($|[^0-9A-Za-z])`)
+	if strings.Contains(logs.String(), "KLARNA") || amountToken.MatchString(logs.String()) {
 		t.Fatalf("logs carry transaction details: %s", logs.String())
 	}
 }
