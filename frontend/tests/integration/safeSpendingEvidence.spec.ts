@@ -472,7 +472,11 @@ async function seedFallbackNumeric(
 					{
 						...account("evidence-unknown-card", "Synthetic unknown card"),
 						kind: "credit_card",
-						statementClosingDay: 19,
+						// Closing on the payday day-of-month makes the latest
+						// closed statement pay off on the first paycheck on
+						// any run date; a fixed day drifts off payday as
+						// today moves through the month.
+						statementClosingDay: Number(payday.slice(-2)),
 						statementClosingDaySource: "owner",
 					},
 				],
