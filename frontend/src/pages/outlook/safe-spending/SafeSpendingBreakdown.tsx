@@ -1,7 +1,12 @@
+import type { ReactNode } from "react";
+import type { SafeSpendingCash } from "@/api/generated/model/safeSpendingCash.ts";
 import type { SafeSpendingDueItem } from "@/api/generated/model/safeSpendingDueItem.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
+import { SegmentedBar, type BarSegment } from "@/components/SegmentedBar.tsx";
+import { exactMoney } from "@/domain/format.ts";
 import type { Account } from "@/domain/model.ts";
 import { useSavedPurchases } from "@/state/savedState.ts";
+import { amountText } from "./amountText.ts";
 import { BudgetMetric, budgetDate } from "./budgetDisplay.tsx";
 import { cardName } from "./cardOrder.ts";
 import { shownPaychecks } from "./cardCycles.ts";
@@ -15,6 +20,14 @@ import {
 /** `<Mon D>` for an ISO calendar date; the raw value when unparseable. */
 function monthDay(value: string): string {
 	return budgetDate(value) ?? value;
+}
+
+/** `Cash $X · Today's paycheck $Y` cash-pool line; today's paycheck only when one lands today. */
+function cashPoolCaption(cash: SafeSpendingCash): string {
+	const parts = [`${labels.cash} ${amountText(cash.available)}`];
+	if (cash.paycheckToday != null)
+		parts.push(`${labels.todaysPaycheck} ${amountText(cash.paycheckToday)}`);
+	return parts.join(" · ");
 }
 
 /**
@@ -65,11 +78,54 @@ export function SafeSpendingBreakdown({
 	const billsVisibleBefore = firstOfNextMonth(summary.cashAsOf);
 	const paychecks = shownPaychecks(summary, billsVisibleBefore);
 	const cardOrder = summary.effectiveCardAccountIds ?? [];
+	const dueBefore = cash.dueBeforeNextPaycheck;
+	const spare = cash.spare;
+	// The bar splits cash now into due + spare; it draws only when every
+	// share is known and nonnegative, otherwise the dl rows remain alone.
+	let cashBar: ReactNode = null;
+	if (
+		cash.available != null &&
+		dueBefore != null &&
+		spare != null &&
+		spare >= 0 &&
+		dueBefore >= 0
+	) {
+		const dueLabel = dueBeforeLabel(budgetDate(cash.nextPaycheck));
+		// Bills read as stripes, reserves as dots; tones match paycheckBudgetGraph.
+		const segments: BarSegment[] = [
+			{
+				label: dueLabel,
+				amount: dueBefore,
+				tone: "orange",
+				pattern: "stripes",
+				testId: "spare-cash-due",
+			},
+			{
+				label: labels.spareCash,
+				amount: spare,
+				tone: "plum",
+				pattern: "dots",
+				testId: "spare-cash-reserve",
+			},
+		];
+		const caption = cashPoolCaption(cash);
+		cashBar = (
+			<div data-testid="spare-cash-graph">
+				<SegmentedBar
+					caption={caption}
+					formatAmount={exactMoney}
+					ariaLabel={`${caption}. ${dueLabel} ${exactMoney(dueBefore)}. ${labels.spareCash} ${exactMoney(spare)}.`}
+					segments={segments}
+				/>
+			</div>
+		);
+	}
 
 	return (
 		<div className="grid content-start gap-6">
 			<section aria-label="Spare cash breakdown" className="grid gap-2">
 				<h3 className="m-0 text-sm font-semibold">Spare cash breakdown</h3>
+				{cashBar}
 				<dl className="m-0 grid text-sm">
 					<BudgetMetric
 						label={labels.cash}

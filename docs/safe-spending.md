@@ -29,7 +29,8 @@ verbatim.
   … paycheck** (the latest received paycheck; omitted when none has been
   received) and captions it with one text line: `Cash`, `Today's
   paycheck` when one lands today, and **Due before …** with its amount.
-  There is no bar. Card statements stay out of this block.
+  There is no bar on the card; **Details** draws it inside the **Spare cash
+  breakdown** (see below). Card statements stay out of this block.
   The **Due before …** window is strictly before the paycheck date;
   anything dated on paycheck date is excluded.
 - **Short by** is the dated cash guard: the lowest projected cash before a
@@ -198,7 +199,12 @@ paycheck** when present (`cash.paycheckToday`), a **Due before …** subtotal
 (`cash.dueBeforeNextPaycheck`, labeled **Due before <Mon D>** or **Due
 before next paycheck**, `Unavailable` when null), one indented row per
 counted contribution in `cash.dueItems`, then **Spare cash** (`cash.spare`).
-Due item labels read `<Mon D> <name>`. `cash.dueItems` is never null and
+Above that list it draws a segmented bar splitting cash now into **Due
+before …** (orange, stripes) and **Spare cash** (plum, dots), captioned
+`Cash` and `Today's paycheck` when present. The bar draws only when
+`cash.available`, `cash.dueBeforeNextPaycheck` and `cash.spare` are known
+and the due and spare amounts are nonnegative; otherwise only the list
+shows. Due item labels read `<Mon D> <name>`. `cash.dueItems` is never null and
 lists every counted contribution in date order; contributions whose known
 amount is exactly zero in cents are omitted. Each item carries `kind`
 (`bill`, `statement`, `purchase`), `date`, `amount` (null when unknown),

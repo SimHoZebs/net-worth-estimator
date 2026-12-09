@@ -239,7 +239,12 @@ calculation authority; the quoted labels are the exact interface strings.
   present, **Due before …** (`cash.dueBeforeNextPaycheck`, displayed as
   "Due before <Mon D>" or "Due before next paycheck"; `Unavailable` when
   null), one indented row per `cash.dueItems` contribution in date order,
-  then **Spare cash**. Due rows read `<Mon D> <name>`; a `bill` uses the
+  then **Spare cash**. Above the list it draws a segmented bar splitting
+  cash now into **Due before …** (orange, stripes) and **Spare cash**
+  (plum, dots), captioned with **Cash** and **Today's paycheck** when
+  present, only when **Cash**, **Due before …** and **Spare cash** are
+  known and the due and spare amounts are nonnegative. Due rows read
+  `<Mon D> <name>`; a `bill` uses the
   bill name, a `statement` reads `<card name> statement`, a `purchase` uses
   the purchase's display name. `cash.dueItems` (never null) items carry
   `kind` (`bill`, `statement`, `purchase`), `date`, `amount` (null when
