@@ -248,19 +248,9 @@ export function SafeSpendingSpendingPanel({
 
 				{uncategorized && (
 					<section aria-label="Uncategorized" className="grid gap-1">
-						<div className="flex items-center justify-between gap-3 px-2">
-							<div className="flex min-w-0 flex-col gap-0.5">
-								<h3 className="m-0 text-xs font-semibold text-foreground">
-									Uncategorized
-								</h3>
-								<p className="m-0 text-xs text-muted-foreground">
-									{secondaryText(uncategorized)}
-								</p>
-							</div>
-							<strong className="shrink-0 text-sm font-bold tabular-nums text-foreground">
-								{amountText(uncategorized.total)}
-							</strong>
-						</div>
+						<h3 className="m-0 px-2 text-xs font-semibold text-foreground">
+							Uncategorized
+						</h3>
 						<ul className="m-0 grid list-none gap-0.5 p-0">
 							<SpendingRow
 								row={uncategorized}

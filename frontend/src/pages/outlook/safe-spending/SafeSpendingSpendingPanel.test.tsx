@@ -274,6 +274,24 @@ describe("safe spending Spending tab", () => {
 		const uncategorized = screen.getByRole("button", {
 			name: /Uncategorized/,
 		});
+		// The section heading is label-only, like Top merchants; the single
+		// Uncategorized row carries the count, average, and total once.
+		const uncategorizedSection = screen.getByRole("region", {
+			name: "Uncategorized",
+		});
+		expect(
+			within(uncategorizedSection).getAllByText("$18.00", { exact: true }),
+		).toHaveLength(1);
+		expect(
+			within(uncategorizedSection).getAllByText("1 × $18.00 avg"),
+		).toHaveLength(1);
+		expect(
+			within(uncategorizedSection).getByRole("heading", {
+				name: "Uncategorized",
+			}),
+		).toBeTruthy();
+		expect(uncategorized.textContent).toContain("$18.00");
+		expect(uncategorized.textContent).toContain("1 × $18.00 avg");
 		fireEvent.click(uncategorized);
 		expect(screen.getByText("mystery-shop")).toBeTruthy();
 	});
