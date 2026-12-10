@@ -1,9 +1,6 @@
 import type { ReactNode } from "react";
 import { BusinessLogo } from "../BusinessLogo.tsx";
-import {
-	StretchedOpenButton,
-	aboveStretchedOpenClassName,
-} from "@/components/ui/stretched-button.tsx";
+import { StretchedOpenButton } from "@/components/ui/stretched-button.tsx";
 import { cn } from "@/lib/utils.ts";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table.tsx";
 import {
@@ -144,10 +141,15 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 
 	// One accessible open action shared by the whole row: the shared
 	// stretched-open button in the row header stretches its hit area over
-	// the relatively positioned row. Cell content sits below that area; the
-	// leading slot and the amount wrapper are lifted above it as single
-	// groups so their controls keep their own clicks. Read-only rows render
-	// no action and no stretched area.
+	// the relatively positioned row. Cell content sits below that area, so
+	// only genuinely interactive descendants are lifted above it: native
+	// interactive elements and any element carrying tabindex (custom role
+	// widgets carry tabindex), excluding the row-open button itself. Plain
+	// text and spans — notably the amount and leading wrappers — stay
+	// static so their clicks fall through to the stretched ::after and
+	// open the row. Read-only rows render no action and no stretched area.
+	const RAISE_INTERACTIVE =
+		"[&_a]:relative [&_a]:z-10 [&_button:not([data-row-open])]:relative [&_button:not([data-row-open])]:z-10 [&_input]:relative [&_input]:z-10 [&_select]:relative [&_select]:z-10 [&_textarea]:relative [&_textarea]:z-10 [&_label]:relative [&_label]:z-10 [&_summary]:relative [&_summary]:z-10 [&_[tabindex]:not([data-row-open])]:relative [&_[tabindex]:not([data-row-open])]:z-10";
 	return (
 		<TableRow
 			className={cn(
@@ -155,6 +157,7 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 				"relative",
 				divider?.label && "relative border-b-0",
 				shortfall && transactionShortfallRowStyles(),
+				RAISE_INTERACTIVE,
 			)}
 		>
 			<TableHead
@@ -163,14 +166,7 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 			>
 				{leading != null ? (
 					<div className="flex w-full min-w-0 items-center gap-2 max-sm:gap-1.5">
-						<span
-							className={cn(
-								aboveStretchedOpenClassName,
-								"flex shrink-0 items-center",
-							)}
-						>
-							{leading}
-						</span>
+						<span className="flex shrink-0 items-center">{leading}</span>
 						{nameCell(nameContent, props, title, true)}
 					</div>
 				) : (
@@ -178,14 +174,7 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 				)}
 			</TableHead>
 			<TableCell className={transactionCellStyles({ column: "amount" })}>
-				<span
-					className={cn(
-						aboveStretchedOpenClassName,
-						"flex flex-col items-end gap-0.5",
-					)}
-				>
-					{amount}
-				</span>
+				<span className="flex flex-col items-end gap-0.5">{amount}</span>
 				{divider?.label && (
 					<span
 						data-spending-divider={divider.tone}
