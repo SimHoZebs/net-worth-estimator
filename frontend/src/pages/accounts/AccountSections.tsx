@@ -4,6 +4,7 @@ import { TransactionSortButton } from "../../components/activity/TransactionSort
 import { TablePagination } from "../../components/TablePagination.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { FieldLabel } from "@/components/ui/field.tsx";
 import {
@@ -124,17 +125,10 @@ function AccountsView({
 			{balances.isPending ? (
 				<p role="status">Loading accounts…</p>
 			) : balances.isError ? (
-				<p role="alert">
-					Accounts could not be loaded.{" "}
-					<Button
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => void balances.refetch()}
-					>
-						Retry
-					</Button>
-				</p>
+				<RetryAlert
+					message="Accounts could not be loaded."
+					onRetry={() => void balances.refetch()}
+				/>
 			) : (
 				<AccountsPanel accounts={accounts} onAccount={onAccount} />
 			)}
@@ -324,20 +318,13 @@ function TransactionsView({
 					rulesQuery.isPending ? (
 						<p role="status">Loading transactions…</p>
 					) : transactionsQuery.isError || rulesQuery.isError ? (
-						<p role="alert">
-							Transactions could not be loaded.{" "}
-							<Button
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => {
-									void transactionsQuery.refetch();
-									void rulesQuery.refetch();
-								}}
-							>
-								Retry
-							</Button>
-						</p>
+						<RetryAlert
+							message="Transactions could not be loaded."
+							onRetry={() => {
+								void transactionsQuery.refetch();
+								void rulesQuery.refetch();
+							}}
+						/>
 					) : (
 						<TransactionsPanel
 							transactions={pagedTransactions}

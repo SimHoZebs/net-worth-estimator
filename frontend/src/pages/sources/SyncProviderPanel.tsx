@@ -115,7 +115,7 @@ export function SyncProviderPanel() {
 	if (credential.isPending) {
 		return (
 			<div className="grid gap-6">
-				<Skeleton className="h-40 w-full" />
+				<Skeleton className="h-40 w-full" label="Loading sync connection…" />
 			</div>
 		);
 	}
@@ -231,8 +231,8 @@ export function SyncProviderPanel() {
 								/>
 							)}
 							{status.data?.syncError && (
-								<Alert className="border-warning-border bg-warning-bg text-warning-text">
-									<AlertDescription className="text-warning-text">
+								<Alert variant="warning">
+									<AlertDescription>
 										<p className="m-0 text-sm leading-relaxed">
 											{status.data.syncError.message}
 										</p>
@@ -246,12 +246,8 @@ export function SyncProviderPanel() {
 								</Alert>
 							)}
 							{syncUnavailable && (
-								<Alert
-									variant="default"
-									role="note"
-									className="border-warning-border bg-warning-bg text-warning-text"
-								>
-									<AlertDescription className="text-sm text-warning-text">
+								<Alert variant="warning">
+									<AlertDescription className="text-sm">
 										Your connection is saved, but the server has not enabled
 										sync for this user. Ask your server administrator to check
 										the sync configuration.

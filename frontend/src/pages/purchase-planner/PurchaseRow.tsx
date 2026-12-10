@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
-import { cn } from "@/lib/utils.ts";
+import { reorderTouchButtonClassName } from "@/components/ui/control-styles.ts";
 import { money } from "../../domain/format.ts";
 import type { PlannedPurchase } from "../../domain/model.ts";
 import type {
@@ -75,9 +75,7 @@ export function PurchaseRow({
 						aria-label={`Move ${item.purchase.name} up`}
 						disabled={disabledMove || !reorder.canMoveUp}
 						onClick={() => reorder.onMove(item.purchase, -1)}
-						className={cn(
-							"min-h-8 min-w-8 max-sm:min-h-9 max-sm:min-w-9 [@media(pointer:coarse)]:min-h-12 [@media(pointer:coarse)]:min-w-12",
-						)}
+						className={reorderTouchButtonClassName}
 					>
 						<ArrowUp size={16} aria-hidden="true" />
 					</Button>
@@ -89,9 +87,7 @@ export function PurchaseRow({
 						aria-label={`Move ${item.purchase.name} down`}
 						disabled={disabledMove || !reorder.canMoveDown}
 						onClick={() => reorder.onMove(item.purchase, 1)}
-						className={cn(
-							"min-h-8 min-w-8 max-sm:min-h-9 max-sm:min-w-9 [@media(pointer:coarse)]:min-h-12 [@media(pointer:coarse)]:min-w-12",
-						)}
+						className={reorderTouchButtonClassName}
 					>
 						<ArrowDown size={16} aria-hidden="true" />
 					</Button>

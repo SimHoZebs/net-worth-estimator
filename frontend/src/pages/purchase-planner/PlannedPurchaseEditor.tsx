@@ -477,7 +477,7 @@ export function PlannedPurchaseEditor({
 			}
 		>
 			{readOnly && (
-				<Alert variant="default" role="note">
+				<Alert>
 					<AlertDescription>
 						These planned purchases are read-only.
 					</AlertDescription>

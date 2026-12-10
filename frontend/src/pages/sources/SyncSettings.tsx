@@ -12,7 +12,10 @@ export function SyncSettings() {
 			<Card aria-label="Bank sync">
 				<CardContent>
 					{providers.isPending ? (
-						<Skeleton className="h-10 w-full" />
+						<Skeleton
+							className="h-10 w-full"
+							label="Loading sync connection…"
+						/>
 					) : (
 						<RetryAlert
 							icon

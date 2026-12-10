@@ -9,6 +9,10 @@ import { dateLabel, exactMoney, money } from "@/domain/format.ts";
 const amount = (value: number) =>
 	value > 0 && value < 1 ? exactMoney(value) : money(value);
 
+/** Secondary-stat figure shared by the paired spending figures. */
+const spendingFigureClassName =
+	"m-0 mt-1 text-2xl leading-tight font-bold tabular-nums [overflow-wrap:anywhere] max-sm:text-xl";
+
 export function IndependenceSpending({
 	candidate,
 }: {
@@ -34,12 +38,7 @@ export function IndependenceSpending({
 			<dl className="m-0 grid grid-cols-2 gap-3">
 				<div>
 					<dt className="text-xs text-muted-foreground">Annual spending</dt>
-					<dd
-						className={cn(
-							"m-0 mt-1 text-2xl leading-tight font-bold tabular-nums [overflow-wrap:anywhere] max-sm:text-xl",
-							"text-foreground",
-						)}
-					>
+					<dd className={cn(spendingFigureClassName, "text-foreground")}>
 						{amount(spending)}
 						<span className="text-sm font-normal text-muted-foreground">
 							/yr
@@ -50,7 +49,7 @@ export function IndependenceSpending({
 					<dt className="text-xs text-muted-foreground">Unfunded</dt>
 					<dd
 						className={cn(
-							"m-0 mt-1 text-2xl leading-tight font-bold tabular-nums [overflow-wrap:anywhere] max-sm:text-xl",
+							spendingFigureClassName,
 							gap > 0 ? "text-danger-text" : "text-success-text",
 						)}
 					>

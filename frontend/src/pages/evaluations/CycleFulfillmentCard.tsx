@@ -80,7 +80,7 @@ export function CycleFulfillmentCard({
 				)}
 			</CardHeader>
 			<CardContent>
-				<div className="type-value-display mb-1 [overflow-wrap:anywhere]">
+				<div className="type-value-display mb-1">
 					{!evaluation.enabled ? "Paused" : item.outcomeText}
 				</div>
 				{evaluation.enabled && item.qualifier && (

@@ -22,7 +22,7 @@ export function CurrentPositionDialog() {
 	}
 	return (
 		<div aria-busy="true">
-			<Skeleton className="h-32 w-full" />
+			<Skeleton className="h-32 w-full" label="Loading current position…" />
 		</div>
 	);
 }

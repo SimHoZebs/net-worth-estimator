@@ -17,7 +17,8 @@ import {
 	type KeyedSelectionChange,
 } from "@tanstack/charts/selection";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useScrollOverflow } from "@/state/useScrollOverflow.ts";
 import { toneToken } from "../../components/texture/texture.ts";
 import {
 	describeLaneTooltip,
@@ -139,6 +140,8 @@ export function FlowSankey({
 	onSelectLane: (laneId: string | null) => void;
 }) {
 	const { nodes, lanes } = input;
+	const contentRef = useRef<HTMLDivElement>(null);
+	const [containerRef, overflows] = useScrollOverflow(contentRef);
 	const labelRoom = labelRoomFor(nodes);
 	const chartMinWidth = Math.max(
 		MIN_CHART_WIDTH,
@@ -268,12 +271,13 @@ export function FlowSankey({
 		<div className="grid gap-2">
 			{/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- A scroll region must accept focus so keyboard users can pan the diagram. */}
 			<div
-				className="overflow-x-auto p-4"
+				ref={containerRef}
+				className="overflow-x-auto p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 				role="region"
 				aria-label="Scrollable money-flow diagram"
-				tabIndex={0}
+				tabIndex={overflows ? 0 : undefined}
 			>
-				<div style={{ minWidth: chartMinWidth }}>
+				<div ref={contentRef} style={{ minWidth: chartMinWidth }}>
 					<Chart
 						definition={definition}
 						ariaLabel={ariaLabel}
@@ -283,9 +287,11 @@ export function FlowSankey({
 				</div>
 			</div>
 			{/* oxlint-enable jsx-a11y/no-noninteractive-tabindex */}
-			<p className="text-xs text-muted-foreground sm:hidden">
-				Scroll sideways to see the whole diagram.
-			</p>
+			{overflows && (
+				<p className="text-xs text-muted-foreground">
+					Scroll sideways to see the whole diagram.
+				</p>
+			)}
 			{/* oxlint-disable jsx-a11y/no-redundant-roles -- Safari removes semantics from unstyled flex lists. */}
 			<ul
 				className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-xs text-muted-foreground"

@@ -51,11 +51,7 @@ export function SafeSpendingDetailShell({
 		>
 			<SheetContent side="right" aria-label={title} showCloseButton={false}>
 				<SheetHeader className={cn(headerActions && "relative pr-20")}>
-					{caption && (
-						<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-							{caption}
-						</p>
-					)}
+					{caption && <p className="mb-2 type-eyebrow">{caption}</p>}
 					<SheetTitle>{title}</SheetTitle>
 					<SheetDescription className="sr-only">
 						SafeSpending detail view

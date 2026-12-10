@@ -88,11 +88,7 @@ export function SafeSpendingConfigurePanel({
 								<div className="flex items-center justify-between gap-2">
 									<Label htmlFor={id}>{label}</Label>
 									{dirty && (
-										<Badge
-											id={`${id}-unsaved`}
-											variant="outline"
-											className="border-warning-border bg-warning-bg text-warning-text"
-										>
+										<Badge id={`${id}-unsaved`} variant="warning">
 											Unsaved
 										</Badge>
 									)}

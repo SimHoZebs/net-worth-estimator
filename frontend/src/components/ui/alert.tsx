@@ -8,6 +8,8 @@ const alertVariants = cva(
 		variants: {
 			variant: {
 				default: "bg-card text-card-foreground",
+				warning:
+					"border-warning-border bg-warning-bg text-warning-text *:data-[slot=alert-description]:text-warning-text",
 				destructive:
 					"bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
 			},
@@ -21,12 +23,13 @@ const alertVariants = cva(
 function Alert({
 	className,
 	variant,
+	role,
 	...props
 }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
 	return (
 		<div
 			data-slot="alert"
-			role="alert"
+			role={role ?? (variant === "destructive" ? "alert" : "note")}
 			className={cn(alertVariants({ variant }), className)}
 			{...props}
 		/>

@@ -312,7 +312,7 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 			</FieldSet>
 
 			{staleSelections.length > 0 && (
-				<Alert role="note">
+				<Alert>
 					<AlertDescription>
 						{staleSelections.length} previously selected{" "}
 						{staleSelections.length === 1
@@ -370,7 +370,7 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 			</div>
 
 			{draftAccounts.length > 0 && (
-				<Alert role="note">
+				<Alert>
 					<AlertDescription>
 						<p className="m-0 text-foreground">
 							<strong>Before sharing.</strong> Matching transactions within

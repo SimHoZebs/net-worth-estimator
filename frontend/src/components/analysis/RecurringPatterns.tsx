@@ -211,9 +211,7 @@ export function NewScheduleDialog({
 		>
 			<AnalysisDialogContent>
 				<DialogHeader>
-					<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-						{eyebrow}
-					</p>
+					<p className="mb-2 type-eyebrow">{eyebrow}</p>
 					<DialogTitle>{`Forecast plan for ${title}`}</DialogTitle>
 				</DialogHeader>
 				{preview.isPending ? (
@@ -391,9 +389,7 @@ export function ExistingScheduleDialog({
 		>
 			<AnalysisDialogContent>
 				<DialogHeader>
-					<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-						{title}
-					</p>
+					<p className="mb-2 type-eyebrow">{title}</p>
 					<DialogTitle>{heading}</DialogTitle>
 				</DialogHeader>
 				<div className="space-y-4">

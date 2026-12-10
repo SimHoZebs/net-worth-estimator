@@ -88,7 +88,10 @@ export function GmailReceiptsSection({ readOnly }: { readOnly: boolean }) {
 			<CardContent>
 				{receipts.isPending ? (
 					<div aria-busy="true">
-						<Skeleton className="h-16 w-full" />
+						<Skeleton
+							className="h-16 w-full"
+							label="Loading extracted receipts…"
+						/>
 					</div>
 				) : receipts.isError ? (
 					<RetryAlert

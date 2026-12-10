@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
@@ -62,52 +63,54 @@ export function TransactionDateModal({
 				if (!next) onClose();
 			}}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] max-w-sm overflow-y-auto">
+			<DialogContent className="flex max-w-sm flex-col overflow-hidden">
 				<DialogHeader>
 					<DialogTitle>Transaction dates</DialogTitle>
 					<DialogDescription className="sr-only">
 						Edit the occurred and posted dates for this transaction
 					</DialogDescription>
 				</DialogHeader>
-				<div className="flex flex-col gap-4">
-					<Field>
-						<FieldLabel htmlFor={occurredId}>Occurred</FieldLabel>
-						<Input
-							id={occurredId}
-							type="date"
-							required
-							value={occurredDate}
-							disabled={locked}
-							onChange={(event) => {
-								setOccurredDate(event.target.value);
-								setError(null);
-							}}
-						/>
-						<FieldDescription>
-							The day the transaction happened.
-						</FieldDescription>
-					</Field>
-					<Field>
-						<FieldLabel htmlFor={postedId}>Posted</FieldLabel>
-						<Input
-							id={postedId}
-							type="date"
-							required={false}
-							value={postedDate}
-							disabled={locked}
-							onChange={(event) => {
-								setPostedDate(event.target.value);
-								setError(null);
-							}}
-						/>
-						<FieldDescription>
-							{pending
-								? "Not yet posted — set a date to mark as posted."
-								: "The day the bank posted the transaction."}
-						</FieldDescription>
-					</Field>
-				</div>
-				{error && <FieldError>{error}</FieldError>}
+				<DialogBody className="flex flex-col gap-4">
+					<div className="flex flex-col gap-4">
+						<Field>
+							<FieldLabel htmlFor={occurredId}>Occurred</FieldLabel>
+							<Input
+								id={occurredId}
+								type="date"
+								required
+								value={occurredDate}
+								disabled={locked}
+								onChange={(event) => {
+									setOccurredDate(event.target.value);
+									setError(null);
+								}}
+							/>
+							<FieldDescription>
+								The day the transaction happened.
+							</FieldDescription>
+						</Field>
+						<Field>
+							<FieldLabel htmlFor={postedId}>Posted</FieldLabel>
+							<Input
+								id={postedId}
+								type="date"
+								required={false}
+								value={postedDate}
+								disabled={locked}
+								onChange={(event) => {
+									setPostedDate(event.target.value);
+									setError(null);
+								}}
+							/>
+							<FieldDescription>
+								{pending
+									? "Not yet posted — set a date to mark as posted."
+									: "The day the bank posted the transaction."}
+							</FieldDescription>
+						</Field>
+					</div>
+					{error && <FieldError>{error}</FieldError>}
+				</DialogBody>
 				<DialogFooter>
 					<Button type="button" variant="secondary" onClick={onClose}>
 						Cancel

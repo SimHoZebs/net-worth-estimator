@@ -120,7 +120,10 @@ export function SafeSpendingPreview({
 						</Alert>
 					) : !summary.data || summary.isPending || settingsState.pending ? (
 						<div aria-busy="true">
-							<Skeleton className="h-32 w-full" />
+							<Skeleton
+								className="h-32 w-full"
+								label="Loading safe spending evidence…"
+							/>
 						</div>
 					) : noCashAccount ? (
 						<Empty>

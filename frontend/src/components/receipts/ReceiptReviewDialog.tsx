@@ -220,14 +220,8 @@ function ReceiptEditor({
 		>
 			<WideDialogContent title="Receipt details">
 				{receipt.problem && (
-					<Alert
-						variant="default"
-						role="status"
-						className={cn(
-							"border-warning-border bg-warning-bg text-warning-text",
-						)}
-					>
-						<AlertDescription className="text-warning-text">
+					<Alert variant="warning" role="status">
+						<AlertDescription>
 							<p>{receipt.problem.message}</p>
 						</AlertDescription>
 					</Alert>
@@ -238,14 +232,8 @@ function ReceiptEditor({
 					</p>
 				)}
 				{receipt.status === "interrupted" && (
-					<Alert
-						variant="default"
-						role="status"
-						className={cn(
-							"border-warning-border bg-warning-bg text-warning-text",
-						)}
-					>
-						<AlertDescription className="text-warning-text">
+					<Alert variant="warning" role="status">
+						<AlertDescription>
 							<p>
 								The previous extraction was interrupted. Retry extraction or
 								enter the details manually.
@@ -313,13 +301,8 @@ function ReceiptEditor({
 						)}
 						{payload.diagnostics?.length ||
 						receipt.extraction?.diagnostics?.length ? (
-							<Alert
-								variant="default"
-								className={cn(
-									"border-warning-border bg-warning-bg text-warning-text",
-								)}
-							>
-								<AlertDescription className="text-warning-text">
+							<Alert variant="warning">
+								<AlertDescription>
 									<ul className="list-disc space-y-2 pl-4 text-sm">
 										{[
 											...(payload.diagnostics ?? []),

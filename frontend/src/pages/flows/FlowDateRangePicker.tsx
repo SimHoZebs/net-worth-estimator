@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { Calendar } from "@/components/ui/calendar.tsx";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogFooter,
 	DialogHeader,
@@ -125,45 +126,46 @@ export function FlowDateRangePicker({
 		</Button>
 	);
 
-	const panel = (
-		<>
-			<div className="flex gap-4 max-sm:flex-col">
-				<div
-					role="group"
-					aria-label="Date range presets"
-					className="flex w-36 flex-none flex-col gap-1 max-sm:w-auto max-sm:flex-row max-sm:flex-wrap"
-				>
-					{FLOW_RANGE_PRESETS.map((preset) => (
-						<Button
-							key={preset.id}
-							type="button"
-							variant={draftMatched === preset.id ? "secondary" : "ghost"}
-							size="sm"
-							aria-pressed={draftMatched === preset.id}
-							onClick={() => choosePreset(preset.id)}
-							className="justify-start"
-						>
-							{preset.label}
-						</Button>
-					))}
-				</div>
-				<Calendar
-					mode="range"
-					numberOfMonths={compact ? 1 : 2}
-					defaultMonth={draft?.from ?? isoToLocalDate(startDate)}
-					selected={draft}
-					onSelect={selectDraft}
-				/>
+	const panelBody = (
+		<div className="flex gap-4 max-sm:flex-col">
+			<div
+				role="group"
+				aria-label="Date range presets"
+				className="flex w-36 flex-none flex-col gap-1 max-sm:w-auto max-sm:flex-row max-sm:flex-wrap"
+			>
+				{FLOW_RANGE_PRESETS.map((preset) => (
+					<Button
+						key={preset.id}
+						type="button"
+						variant={draftMatched === preset.id ? "secondary" : "ghost"}
+						size="sm"
+						aria-pressed={draftMatched === preset.id}
+						onClick={() => choosePreset(preset.id)}
+						className="justify-start"
+					>
+						{preset.label}
+					</Button>
+				))}
 			</div>
-			<DialogFooter className="mt-4">
-				<Button variant="secondary" size="sm" onClick={closePanel}>
-					Cancel
-				</Button>
-				<Button variant="default" size="sm" onClick={applyDraft}>
-					Apply
-				</Button>
-			</DialogFooter>
-		</>
+			<Calendar
+				mode="range"
+				numberOfMonths={compact ? 1 : 2}
+				defaultMonth={draft?.from ?? isoToLocalDate(startDate)}
+				selected={draft}
+				onSelect={selectDraft}
+			/>
+		</div>
+	);
+
+	const panelFooter = (
+		<DialogFooter className="mt-4">
+			<Button variant="secondary" size="sm" onClick={closePanel}>
+				Cancel
+			</Button>
+			<Button variant="default" size="sm" onClick={applyDraft}>
+				Apply
+			</Button>
+		</DialogFooter>
 	);
 
 	return (
@@ -180,11 +182,12 @@ export function FlowDateRangePicker({
 					}}
 				>
 					<DialogTrigger render={trigger} />
-					<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+					<DialogContent className="flex flex-col overflow-hidden">
 						<DialogHeader>
 							<DialogTitle>Choose date range</DialogTitle>
 						</DialogHeader>
-						{panel}
+						<DialogBody>{panelBody}</DialogBody>
+						{panelFooter}
 					</DialogContent>
 				</Dialog>
 			) : (
@@ -197,7 +200,8 @@ export function FlowDateRangePicker({
 				>
 					<PopoverTrigger render={trigger} />
 					<PopoverContent align="start" className="w-auto">
-						{panel}
+						{panelBody}
+						{panelFooter}
 					</PopoverContent>
 				</Popover>
 			)}

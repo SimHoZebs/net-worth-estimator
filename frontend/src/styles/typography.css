@@ -34,20 +34,25 @@
 	.type-value {
 		font-variant-numeric: tabular-nums;
 	}
+	/* Section eyebrow labels above headings share one recipe; margins stay
+	   at call sites as layout. */
+	.type-eyebrow {
+		@apply text-xs font-bold tracking-widest text-muted-foreground;
+	}
 	/* Large standalone amounts and outcomes share one size stack so cards do
 	   not repeat arbitrary font-size or line-height literals. Components keep
 	   layout, spacing, and overflow handling; this owns family, numerals, and
-	   display size. */
+	   display size. Single intentional size exception: the position evidence
+	   hero keeps text-4xl on top of this stack so the dialog's primary net
+	   worth reads as a page-level hero. Size is the only override; family,
+	   numerals, leading, weight, tracking, and wrapping still come from the
+	   token. */
 	.type-value-display {
 		@apply text-3xl leading-[1.2] font-medium tracking-tight;
 		font-family: var(--font-ui);
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
-	/* Single intentional size exception: the position evidence hero keeps
-	   text-4xl on top of this stack so the dialog's primary net worth reads
-	   as a page-level hero. Size is the only override; family, numerals,
-	   leading, weight, tracking, and wrapping still come from the token. */
 	body {
 		@apply min-w-xs text-sm leading-relaxed;
 	}

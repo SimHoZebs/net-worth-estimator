@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { BusinessLogo } from "../BusinessLogo.tsx";
-import { Button } from "@/components/ui/button.tsx";
+import {
+	StretchedOpenButton,
+	aboveStretchedOpenClassName,
+} from "@/components/ui/stretched-button.tsx";
 import { cn } from "@/lib/utils.ts";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table.tsx";
 import {
@@ -124,14 +127,9 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 			);
 		}
 		return (
-			<Button
+			<StretchedOpenButton
 				type="button"
-				variant="ghost"
-				data-row-open
-				className={cn(
-					"h-auto w-full justify-start rounded-[inherit] p-0 text-left font-normal has-disabled:opacity-60 active:translate-none! after:absolute after:inset-0 after:z-1",
-					inFlexRow && "min-w-0 flex-1",
-				)}
+				className={cn("has-disabled:opacity-60", inFlexRow && "min-w-0 flex-1")}
 				aria-label={props.actionLabel}
 				title={title}
 				onClick={props.onSelect}
@@ -140,21 +138,16 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 				<span className="flex w-full min-w-0 items-center gap-3 px-2 py-1 text-left max-sm:gap-2 max-sm:px-0">
 					{nameContent}
 				</span>
-			</Button>
+			</StretchedOpenButton>
 		);
 	}
 
-	// One accessible open action shared by the whole row. The button lives
-	// in the row header and stretches its hit area over the row with
-	// ::after, anchored to the relatively positioned row. It stays
-	// statically positioned so that anchor holds and suppresses the base
-	// button's press translate, which would otherwise become its containing
-	// block and collapse the stretched area. Cell content sits below that
-	// area; genuinely interactive descendants in any cell are lifted above
-	// it (the open button is excluded) so they keep their own clicks.
-	// Read-only rows render no action and no stretched area.
-	const RAISE_INTERACTIVE =
-		"[&_a]:relative [&_a]:z-10 [&_button:not([data-row-open])]:relative [&_button:not([data-row-open])]:z-10 [&_input]:relative [&_input]:z-10 [&_select]:relative [&_select]:z-10 [&_textarea]:relative [&_textarea]:z-10 [&_summary]:relative [&_summary]:z-10 [&_label]:relative [&_label]:z-10 [&_[role=button]:not([data-row-open])]:relative [&_[role=button]:not([data-row-open])]:z-10 [&_[role=checkbox]]:relative [&_[role=checkbox]]:z-10 [&_[role=combobox]]:relative [&_[role=combobox]]:z-10 [&_[role=link]]:relative [&_[role=link]]:z-10 [&_[role=listbox]]:relative [&_[role=listbox]]:z-10 [&_[role=menu]]:relative [&_[role=menu]]:z-10 [&_[role=menubar]]:relative [&_[role=menubar]]:z-10 [&_[role=menuitem]]:relative [&_[role=menuitem]]:z-10 [&_[role=menuitemcheckbox]]:relative [&_[role=menuitemcheckbox]]:z-10 [&_[role=menuitemradio]]:relative [&_[role=menuitemradio]]:z-10 [&_[role=option]]:relative [&_[role=option]]:z-10 [&_[role=radio]]:relative [&_[role=radio]]:z-10 [&_[role=searchbox]]:relative [&_[role=searchbox]]:z-10 [&_[role=slider]]:relative [&_[role=slider]]:z-10 [&_[role=spinbutton]]:relative [&_[role=spinbutton]]:z-10 [&_[role=switch]]:relative [&_[role=switch]]:z-10 [&_[role=tab]]:relative [&_[role=tab]]:z-10 [&_[role=textbox]]:relative [&_[role=textbox]]:z-10 [&_[role=treeitem]]:relative [&_[role=treeitem]]:z-10 [&_[tabindex]:not([data-row-open])]:relative [&_[tabindex]:not([data-row-open])]:z-10";
+	// One accessible open action shared by the whole row: the shared
+	// stretched-open button in the row header stretches its hit area over
+	// the relatively positioned row. Cell content sits below that area; the
+	// leading slot and the amount wrapper are lifted above it as single
+	// groups so their controls keep their own clicks. Read-only rows render
+	// no action and no stretched area.
 	return (
 		<TableRow
 			className={cn(
@@ -162,7 +155,6 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 				"relative",
 				divider?.label && "relative border-b-0",
 				shortfall && transactionShortfallRowStyles(),
-				RAISE_INTERACTIVE,
 			)}
 		>
 			<TableHead
@@ -171,7 +163,12 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 			>
 				{leading != null ? (
 					<div className="flex w-full min-w-0 items-center gap-2 max-sm:gap-1.5">
-						<span className="relative z-10 flex shrink-0 items-center">
+						<span
+							className={cn(
+								aboveStretchedOpenClassName,
+								"flex shrink-0 items-center",
+							)}
+						>
 							{leading}
 						</span>
 						{nameCell(nameContent, props, title, true)}
@@ -181,7 +178,14 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 				)}
 			</TableHead>
 			<TableCell className={transactionCellStyles({ column: "amount" })}>
-				<span className="flex flex-col items-end gap-0.5">{amount}</span>
+				<span
+					className={cn(
+						aboveStretchedOpenClassName,
+						"flex flex-col items-end gap-0.5",
+					)}
+				>
+					{amount}
+				</span>
 				{divider?.label && (
 					<span
 						data-spending-divider={divider.tone}

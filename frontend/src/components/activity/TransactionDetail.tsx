@@ -201,7 +201,7 @@ function ReadOnlyNotice({
 	// charge. The row is editable and can be restored.
 	if (!savedTransaction.void) return null;
 	return (
-		<Alert role="note" className="my-4">
+		<Alert className="my-4">
 			<LockKeyhole size={18} className="mt-px" aria-hidden="true" />
 			<AlertDescription>
 				This hold vanished without a posted charge. You can edit it or restore
@@ -1547,9 +1547,7 @@ export function TransactionDetail({
 				>
 					<AlertDialogContent>
 						<AlertDialogHeader>
-							<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-								Changes
-							</p>
+							<p className="mb-2 type-eyebrow">Changes</p>
 							<AlertDialogTitle>
 								{`Delete ${savedTransaction.name}?`}
 							</AlertDialogTitle>
@@ -1593,9 +1591,7 @@ export function TransactionDetail({
 				>
 					<AlertDialogContent>
 						<AlertDialogHeader>
-							<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-								Changes
-							</p>
+							<p className="mb-2 type-eyebrow">Changes</p>
 							<AlertDialogTitle>
 								{`End ${savedTransaction.name} with a transaction?`}
 							</AlertDialogTitle>

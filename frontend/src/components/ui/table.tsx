@@ -1,7 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils.ts";
-
-const SCROLL_SLOP = 1;
+import { useScrollOverflow } from "@/state/useScrollOverflow.ts";
 
 function Table({
 	className,
@@ -17,38 +16,26 @@ function Table({
 }) {
 	// A scroll region must accept focus so keyboard users can pan the
 	// table, but an always-focusable container adds a dead tab stop when
-	// nothing overflows. Overflow uses the same edge test as the swipe
-	// arbitration (scrollWidth past clientWidth plus slop) and re-measures
-	// on resize.
-	const containerRef = React.useRef<HTMLDivElement>(null);
-	const [overflows, setOverflows] = React.useState(false);
-	React.useEffect(() => {
-		const node = containerRef.current;
-		if (!node) return;
-		const measure = () => {
-			const horizontal = getComputedStyle(node).overflowX;
-			const scrollable = horizontal === "auto" || horizontal === "scroll";
-			setOverflows(
-				scrollable && node.scrollWidth > node.clientWidth + SCROLL_SLOP,
-			);
-		};
-		measure();
-		if (typeof ResizeObserver === "undefined") return;
-		const observer = new ResizeObserver(measure);
-		observer.observe(node);
-		return () => observer.disconnect();
-	}, []);
+	// nothing overflows. The shared hook re-measures on container, content,
+	// and window resize so a table that grows or shrinks after mount never
+	// leaves a stale measurement.
+	const tableRef = React.useRef<HTMLTableElement>(null);
+	const [containerRef, overflows] = useScrollOverflow(tableRef);
 	return (
 		<div
 			{...containerProps}
 			data-slot="table-container"
 			ref={containerRef}
-			className={cn("relative w-full overflow-x-auto", containerClassName)}
+			className={cn(
+				"relative w-full overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+				containerClassName,
+			)}
 			// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A scroll region must accept focus so keyboard users can pan the table.
 			tabIndex={overflows ? 0 : undefined}
 		>
 			<table
 				data-slot="table"
+				ref={tableRef}
 				className={cn("w-full caption-bottom text-sm", className)}
 				{...props}
 			/>

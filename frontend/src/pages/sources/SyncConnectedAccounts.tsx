@@ -86,7 +86,7 @@ export function SyncConnectedAccounts({
 				</Alert>
 			) : null}
 			{links.isPending ? (
-				<Skeleton className="h-16 w-full" />
+				<Skeleton className="h-16 w-full" label="Loading synced accounts…" />
 			) : links.isError ? (
 				<Alert variant="destructive">
 					<AlertCircle size={16} aria-hidden="true" />

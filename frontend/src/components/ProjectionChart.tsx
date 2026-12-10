@@ -161,7 +161,10 @@ export function ProjectionChart({
 				</CardHeader>
 				<CardContent>
 					<div aria-busy="true">
-						<Skeleton className="h-56 w-full" />
+						<Skeleton
+							className="h-56 w-full"
+							label="Loading recent net worth."
+						/>
 					</div>
 				</CardContent>
 			</Card>

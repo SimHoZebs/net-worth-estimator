@@ -145,17 +145,13 @@ export function EvaluationCard({
 			<CardContent>
 				<div className="type-value-display mb-1">
 					{outcomePending ? (
-						<Skeleton className="h-7 w-36" role="status" />
+						<Skeleton className="h-7 w-36" label={`Loading ${name}`} />
 					) : (
 						mainText
 					)}
 				</div>
 				<div className="m-0 text-sm leading-relaxed text-muted-foreground">
-					{outcomePending ? (
-						<Skeleton className="h-4 w-44" role="status" />
-					) : (
-						subText
-					)}
+					{outcomePending ? <Skeleton className="h-4 w-44" /> : subText}
 				</div>
 				{evaluation.enabled && !outcomePending && (
 					<div className="mt-3">
@@ -166,7 +162,7 @@ export function EvaluationCard({
 			<CardFooter className="mt-auto flex-col items-stretch gap-4">
 				{evaluation.enabled &&
 					(outcomePending ? (
-						<Skeleton className="h-8 w-full" role="status" />
+						<Skeleton className="h-8 w-full" />
 					) : (
 						item.current !== null && (
 							<div className="m-0">

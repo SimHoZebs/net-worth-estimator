@@ -108,7 +108,7 @@ export function StatementPaymentSuggestion({
 			<div className="mb-5 grid size-11 place-items-center rounded-xl bg-success-bg text-success-text">
 				<CreditCard size={21} aria-hidden="true" />
 			</div>
-			<p className="mb-2 text-xs font-extrabold tracking-widest text-muted-foreground uppercase">
+			<p className="mb-2 type-eyebrow">
 				{`Card payment · ${Math.min(position, total)} of ${total}`}
 			</p>
 			<h3 className="m-0 mb-3 text-xl leading-snug font-bold tracking-tight">

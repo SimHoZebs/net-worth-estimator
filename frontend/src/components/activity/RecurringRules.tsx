@@ -37,6 +37,7 @@ import {
 	EmptyTitle,
 } from "@/components/ui/empty.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { reorderTouchButtonClassName } from "@/components/ui/control-styles.ts";
 import {
 	Item,
 	ItemActions,
@@ -407,6 +408,7 @@ export function RecurringRules({
 										title={`Move ${transaction.name} up`}
 										disabled={index === 0}
 										onClick={() => moveBy(transaction.id, -1)}
+										className={reorderTouchButtonClassName}
 									>
 										<ChevronUp aria-hidden="true" />
 									</Button>
@@ -418,6 +420,7 @@ export function RecurringRules({
 										title={`Move ${transaction.name} down`}
 										disabled={index === orderedRules.length - 1}
 										onClick={() => moveBy(transaction.id, 1)}
+										className={reorderTouchButtonClassName}
 									>
 										<ChevronDown aria-hidden="true" />
 									</Button>

@@ -108,9 +108,11 @@ export function SegmentedBar({
 				{showBoundary && (
 					<span
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-card"
+						className="pointer-events-none absolute inset-y-0 left-(--boundary-left) z-10 w-0.5 -translate-x-1/2 bg-card"
 						data-boundary-marker="true"
-						style={{ left: `${(boundary!.amount / total) * 100}%` }}
+						style={cssVariables({
+							"--boundary-left": `${(boundary!.amount / total) * 100}%`,
+						})}
 					/>
 				)}
 			</div>

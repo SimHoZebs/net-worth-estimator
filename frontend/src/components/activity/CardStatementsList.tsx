@@ -4,7 +4,7 @@ import { statementStatusLabel } from "@/domain/statementPayment.ts";
 import { toDerivedCardStatement } from "@/domain/statementPaymentAdapter.ts";
 import { useCardStatements } from "@/state/cardStatements.ts";
 import { Badge } from "@/components/ui/badge.tsx";
-import { Button } from "@/components/ui/button.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { cn } from "@/lib/utils.ts";
 import { transactionAmountStyles } from "./activityStyles.ts";
 import { TransactionItemRow } from "./TransactionItem.tsx";
@@ -28,17 +28,10 @@ export function CardStatementsList({ accountId }: { accountId: string }) {
 	return (
 		<section aria-label="Card statements" className="grid gap-4">
 			{state === "error" ? (
-				<p role="alert">
-					Card statements could not be loaded.{" "}
-					<Button
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => void query.refetch()}
-					>
-						Retry
-					</Button>
-				</p>
+				<RetryAlert
+					message="Card statements could not be loaded."
+					onRetry={() => void query.refetch()}
+				/>
 			) : state === "pending" ? (
 				<p className="text-sm text-muted-foreground">Loading statements…</p>
 			) : statements.length === 0 ? (

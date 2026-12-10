@@ -8,7 +8,7 @@ export function IndependenceVerdict({ item }: { item: EvaluationDisplay }) {
 	const enabled = item.evaluation.enabled;
 	return (
 		<div>
-			<div className="type-value text-3xl font-medium leading-tight tracking-tight [overflow-wrap:anywhere]">
+			<div className="type-value-display">
 				{!enabled
 					? "Paused"
 					: item.status === "warning"

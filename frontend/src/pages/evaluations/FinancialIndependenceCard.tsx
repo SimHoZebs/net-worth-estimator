@@ -11,6 +11,10 @@ import {
 } from "@/components/ui/card.tsx";
 import type { EvaluationPin } from "@/components/evaluationCard.ts";
 import { Progress, ProgressLabel } from "@/components/ui/progress.tsx";
+import {
+	StretchedOpenButton,
+	aboveStretchedOpenClassName,
+} from "@/components/ui/stretched-button.tsx";
 import { SegmentedBar } from "@/components/SegmentedBar.tsx";
 import { cn } from "@/lib/utils.ts";
 import {
@@ -101,16 +105,7 @@ export function FinancialIndependenceCard({
 					!evaluation.enabled && "bg-muted",
 				)}
 			>
-				{evaluation.enabled && analysis && (
-					<button
-						type="button"
-						aria-haspopup="dialog"
-						aria-label={`Inspect independence for ${name}`}
-						onClick={() => setInspector(true)}
-						className="absolute inset-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-[-3px]"
-					/>
-				)}
-				<CardHeader className="relative">
+				<CardHeader>
 					<CardTitle>
 						<h2
 							id={headingId}
@@ -121,7 +116,19 @@ export function FinancialIndependenceCard({
 								aria-hidden="true"
 								className="shrink-0 text-primary"
 							/>
-							{name}
+							{evaluation.enabled && analysis ? (
+								<StretchedOpenButton
+									type="button"
+									aria-haspopup="dialog"
+									aria-label={`Inspect independence for ${name}`}
+									onClick={() => setInspector(true)}
+									className="rounded-xl text-base font-bold tracking-tight"
+								>
+									{name}
+								</StretchedOpenButton>
+							) : (
+								name
+							)}
 						</h2>
 					</CardTitle>
 					{pin?.onPinChange && (
@@ -134,7 +141,10 @@ export function FinancialIndependenceCard({
 								onClick={pin.onPinChange}
 								disabled={pin.disabled}
 								aria-pressed={pin.pinned}
-								className="relative z-(--z-local) aria-pressed:bg-success-bg aria-pressed:text-success-text"
+								className={cn(
+									aboveStretchedOpenClassName,
+									"aria-pressed:bg-success-bg aria-pressed:text-success-text",
+								)}
 							>
 								<Pin size={16} aria-hidden="true" />
 							</Button>

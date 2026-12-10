@@ -140,9 +140,7 @@ export function PlannedPurchasePanel() {
 				>
 					<AlertDialogContent>
 						<AlertDialogHeader>
-							<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
-								Planned purchases
-							</p>
+							<p className="mb-2 type-eyebrow">Planned purchases</p>
 							<AlertDialogTitle>
 								{removeMode === "bought"
 									? `Mark ${remove.name} as bought?`

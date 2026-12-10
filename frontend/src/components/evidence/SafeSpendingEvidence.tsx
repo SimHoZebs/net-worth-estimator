@@ -55,7 +55,7 @@ export function SafeSpendingEvidence({
 	}
 	return (
 		<>
-			<p className="mb-2 text-xs font-bold tracking-widest text-muted-foreground">
+			<p className="mb-2 type-eyebrow">
 				{`${dateLabel(startDate, true)} to ${dateLabel(window.end, true)}`}
 			</p>
 			<p className="mb-6 text-sm text-muted-foreground">
@@ -112,7 +112,6 @@ export function SafeSpendingEvidence({
 				<p>No transactions scheduled in this period.</p>
 			)}
 			<Alert
-				role="note"
 				className={cn(
 					"border-success-border bg-success-bg text-success-text",
 					"my-4",

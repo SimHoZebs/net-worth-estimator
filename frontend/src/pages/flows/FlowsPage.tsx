@@ -70,12 +70,8 @@ function TotalsSummary({ graph }: { graph: FlowGraph }) {
 				.
 			</p>
 			{!graph.reconciliation.reconciled && (
-				<Alert
-					variant="default"
-					role="note"
-					className="border-warning-border bg-warning-bg text-warning-text"
-				>
-					<AlertDescription className="text-xs text-warning-text">
+				<Alert variant="warning">
+					<AlertDescription className="text-xs">
 						Edge totals do not fully reconcile with their source records; the
 						table below carries the exact figures.
 					</AlertDescription>
@@ -190,11 +186,7 @@ export function FlowsPage() {
 				onFiltersChange={changeFilters}
 			/>
 			{query.isPending && window.startDate !== "" && window.endDate !== "" && (
-				<Skeleton
-					className="h-64"
-					role="status"
-					aria-label="Loading money flows"
-				/>
+				<Skeleton className="h-64 w-full" label="Loading money flows" />
 			)}
 			{(window.startDate === "" || window.endDate === "") && (
 				<Empty>
@@ -271,12 +263,8 @@ export function FlowsPage() {
 						<FlowTable graph={graph} visible={visible} />
 					) : cyclic || !measurable ? (
 						<>
-							<Alert
-								variant="default"
-								role="note"
-								className="border-warning-border bg-warning-bg text-warning-text"
-							>
-								<AlertDescription className="text-xs text-warning-text">
+							<Alert variant="warning">
+								<AlertDescription className="text-xs">
 									{cyclic
 										? "Looping flows cannot form a one-way diagram. The table lists every flow and exact amount."
 										: "All flows are zero, so diagram widths cannot show them. The table lists every flow and exact amount."}

@@ -108,7 +108,7 @@ export function WorkspaceDialogs({
 					if (!next) overlays.closeUnavailable();
 				}}
 			>
-				<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>Linked item unavailable</DialogTitle>
 						<DialogDescription>

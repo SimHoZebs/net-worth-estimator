@@ -27,6 +27,7 @@ import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
 import { dateLabel } from "../../domain/format.ts";
 import { TablePagination } from "../TablePagination.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { RetryAlert } from "@/components/ui/retry-alert.tsx";
 import { TransactionAnalysisProvider } from "../analysis/TransactionAnalysis.tsx";
 import {
 	transactionTransferState,
@@ -161,17 +162,11 @@ export function Transactions({
 						<p role="status">Loading projected activity…</p>
 					) : null}
 					{projected?.error ? (
-						<p role="alert">
-							{projected.error}{" "}
-							<Button
-								type="button"
-								variant="link"
-								size="sm"
-								onClick={projected.retry}
-							>
-								Retry projection
-							</Button>
-						</p>
+						<RetryAlert
+							message={projected.error}
+							retryLabel="Retry projection"
+							onRetry={projected.retry}
+						/>
 					) : null}
 				</div>
 			)}

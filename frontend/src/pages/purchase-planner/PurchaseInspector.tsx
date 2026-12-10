@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
@@ -58,14 +59,14 @@ export function PurchaseInspector({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+			<DialogContent className="flex flex-col overflow-hidden sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle className="pr-10">{purchase.name}</DialogTitle>
 					<DialogDescription>
 						Priority {item.priority} · Planned purchase
 					</DialogDescription>
 				</DialogHeader>
-				<div className="space-y-4">
+				<DialogBody className="space-y-4">
 					<div className="flex flex-wrap items-start justify-between gap-3">
 						<div>
 							<p className="text-xs text-muted-foreground">Cost</p>
@@ -152,63 +153,58 @@ export function PurchaseInspector({
 								.
 							</p>
 						)}
-					<DialogFooter>
-						{canEdit && onMove && (
-							<>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									aria-label={`Move ${purchase.name} up`}
-									disabled={!canMoveUp}
-									onClick={() => onMove(-1)}
-								>
-									<ArrowUp size={16} aria-hidden="true" />
-								</Button>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									aria-label={`Move ${purchase.name} down`}
-									disabled={!canMoveDown}
-									onClick={() => onMove(1)}
-								>
-									<ArrowDown size={16} aria-hidden="true" />
-								</Button>
-							</>
-						)}
-						{canEdit && onRemove && (
+				</DialogBody>
+				<DialogFooter>
+					{canEdit && onMove && (
+						<>
 							<Button
 								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={onRemove}
+								variant="ghost"
+								size="icon"
+								aria-label={`Move ${purchase.name} up`}
+								disabled={!canMoveUp}
+								onClick={() => onMove(-1)}
 							>
-								Remove
+								<ArrowUp size={16} aria-hidden="true" />
 							</Button>
-						)}
-						{canEdit && onBought && (
 							<Button
 								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={onBought}
+								variant="ghost"
+								size="icon"
+								aria-label={`Move ${purchase.name} down`}
+								disabled={!canMoveDown}
+								onClick={() => onMove(1)}
 							>
-								Bought it
+								<ArrowDown size={16} aria-hidden="true" />
 							</Button>
-						)}
-						{canEdit && onEdit && (
-							<Button
-								type="button"
-								variant="default"
-								size="sm"
-								onClick={onEdit}
-							>
-								Edit
-							</Button>
-						)}
-					</DialogFooter>
-				</div>
+						</>
+					)}
+					{canEdit && onRemove && (
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onRemove}
+						>
+							Remove
+						</Button>
+					)}
+					{canEdit && onBought && (
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onBought}
+						>
+							Bought it
+						</Button>
+					)}
+					{canEdit && onEdit && (
+						<Button type="button" variant="default" size="sm" onClick={onEdit}>
+							Edit
+						</Button>
+					)}
+				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

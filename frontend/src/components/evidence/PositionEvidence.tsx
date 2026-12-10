@@ -58,7 +58,6 @@ export function PositionEvidence({
 					})}
 			</ItemGroup>
 			<Alert
-				role="note"
 				className={cn(
 					"border-success-border bg-success-bg text-success-text",
 					"my-4",

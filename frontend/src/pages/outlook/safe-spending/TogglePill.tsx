@@ -41,10 +41,7 @@ export function TogglePill({
 		>
 			<TogglePillLabel name={name} detail={detail} />
 			{dirty && (
-				<Badge
-					variant="outline"
-					className="ml-auto self-start mt-0.5 border-warning-border bg-warning-bg text-warning-text"
-				>
+				<Badge variant="warning" className="ml-auto self-start mt-0.5">
 					Unsaved
 				</Badge>
 			)}

@@ -4,6 +4,7 @@ import { AccountToggle } from "../../components/AccountToggle.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogFooter,
 	DialogHeader,
@@ -66,54 +67,54 @@ export function SyncLinkAccountDialog({
 				onClose();
 			}}
 		>
-			<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+			<DialogContent className="flex flex-col overflow-hidden">
 				<DialogHeader>
-					<p className="text-xs font-bold tracking-widest text-muted-foreground uppercase">
-						Bank sync
-					</p>
+					<p className="type-eyebrow">Bank sync</p>
 					<DialogTitle>Link a manual account</DialogTitle>
 				</DialogHeader>
-				<p className="m-0 text-sm leading-relaxed text-muted-foreground">
-					Choose the manual account that <strong>{syncedAccount.name}</strong>{" "}
-					replaces. The synced account keeps its bridge link and imported bank
-					history.
-				</p>
-				{manualAccounts.length === 0 ? (
+				<DialogBody className="flex flex-col gap-4">
+					<p className="m-0 text-sm leading-relaxed text-muted-foreground">
+						Choose the manual account that <strong>{syncedAccount.name}</strong>{" "}
+						replaces. The synced account keeps its bridge link and imported bank
+						history.
+					</p>
+					{manualAccounts.length === 0 ? (
+						<Alert>
+							<AlertDescription>
+								No manual accounts are available. Every account is already
+								synced or read-only.
+							</AlertDescription>
+						</Alert>
+					) : (
+						<div
+							role="group"
+							aria-label="Manual accounts to link"
+							className="grid max-h-64 gap-2 overflow-y-auto p-1"
+						>
+							{manualAccounts.map((account) => (
+								<AccountToggle
+									key={account.id}
+									account={account}
+									checked={account.id === selectedID}
+									disabled={busy}
+									onToggle={() => {
+										setError(null);
+										setSelectedID(account.id);
+									}}
+									className="w-full"
+								/>
+							))}
+						</div>
+					)}
 					<Alert>
 						<AlertDescription>
-							No manual accounts are available. Every account is already synced
-							or read-only.
+							The manual account and its history are permanently deleted.
+							Sharing permissions that include it will apply to the synced
+							account, including its imported bank history.
 						</AlertDescription>
 					</Alert>
-				) : (
-					<div
-						role="group"
-						aria-label="Manual accounts to link"
-						className="grid max-h-64 gap-2 overflow-y-auto p-1"
-					>
-						{manualAccounts.map((account) => (
-							<AccountToggle
-								key={account.id}
-								account={account}
-								checked={account.id === selectedID}
-								disabled={busy}
-								onToggle={() => {
-									setError(null);
-									setSelectedID(account.id);
-								}}
-								className="w-full"
-							/>
-						))}
-					</div>
-				)}
-				<Alert>
-					<AlertDescription>
-						The manual account and its history are permanently deleted. Sharing
-						permissions that include it will apply to the synced account,
-						including its imported bank history.
-					</AlertDescription>
-				</Alert>
-				{error ? <p role="alert">{error}</p> : null}
+					{error ? <p role="alert">{error}</p> : null}
+				</DialogBody>
 				<DialogFooter>
 					<Button
 						type="button"

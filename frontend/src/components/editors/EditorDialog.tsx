@@ -138,7 +138,7 @@ export function EditorDialog({
 		>
 			<DialogContent
 				fullScreenOnMobile
-				className="overflow-hidden sm:max-h-[calc(100dvh-2rem)] sm:max-w-3xl"
+				className="overflow-hidden sm:max-w-3xl"
 			>
 				<DialogHeader className="max-sm:p-4 max-sm:pr-12">
 					<DialogTitle>{title}</DialogTitle>

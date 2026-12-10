@@ -1,6 +1,6 @@
 import { Wallet } from "lucide-react";
 import { AccountLabel } from "../../components/AccountIcon.tsx";
-import { Button } from "@/components/ui/button.tsx";
+import { StretchedOpenButton } from "@/components/ui/stretched-button.tsx";
 import {
 	Empty,
 	EmptyHeader,
@@ -68,23 +68,15 @@ export function AccountsPanel({
 			)}
 			<TableBody>
 				{accounts.map((account) => (
-					<TableRow
-						key={account.id}
-						className="group cursor-pointer hover:bg-muted"
-						onClick={(event) => {
-							if ((event.target as HTMLElement).closest("button")) return;
-							onAccount(account.id);
-						}}
-					>
+					<TableRow key={account.id} className="group relative hover:bg-muted">
 						<TableHead
 							scope="row"
 							className="py-5 max-sm:min-w-0 max-sm:whitespace-normal max-sm:px-2 max-sm:py-4"
 						>
-							<Button
+							<StretchedOpenButton
 								type="button"
-								variant="ghost"
 								size="sm"
-								className="group h-auto max-w-full justify-start gap-3 px-1 py-0.5 text-left font-normal max-sm:min-w-0 max-sm:gap-1.5 max-sm:px-0"
+								className="group max-w-full gap-3 px-1 py-0.5 max-sm:min-w-0 max-sm:gap-1.5 max-sm:px-0"
 								aria-label={`Open ${account.name} transactions`}
 								onClick={() => onAccount(account.id)}
 							>
@@ -95,7 +87,7 @@ export function AccountsPanel({
 									nameClassName="truncate group-hover:text-primary group-hover:underline group-hover:underline-offset-4"
 									suffix={!account.enabled ? " · excluded" : undefined}
 								/>
-							</Button>
+							</StretchedOpenButton>
 						</TableHead>
 						<TableCell className="text-right max-sm:whitespace-normal max-sm:px-1 max-sm:py-4">
 							<AccountBalances

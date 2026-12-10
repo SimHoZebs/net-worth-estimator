@@ -92,13 +92,9 @@ export function AnalysisFindings() {
 						onRetry={() => void analyses.refetch()}
 					/>
 				) : state === "failed" ? (
-					<Alert
-						variant="default"
-						role="status"
-						className="border-warning-border bg-warning-bg text-warning-text"
-					>
+					<Alert variant="warning" role="status">
 						<AlertCircle size={16} aria-hidden="true" />
-						<AlertDescription className="text-warning-text">
+						<AlertDescription>
 							Analysis failed. Automatic retry pending. Account sync is
 							unaffected.
 						</AlertDescription>

@@ -150,21 +150,9 @@ export function PurchasePlanner({
 					aria-label="Loading planned purchases"
 					aria-busy="true"
 				>
-					<Skeleton
-						className="h-16"
-						role="status"
-						aria-label="Loading purchase totals"
-					/>
-					<Skeleton
-						className="h-10 w-48"
-						role="status"
-						aria-label="Loading purchase views"
-					/>
-					<Skeleton
-						className="h-24"
-						role="status"
-						aria-label="Loading purchases"
-					/>
+					<Skeleton className="h-16" label="Loading planned purchases" />
+					<Skeleton className="h-10 w-48" />
+					<Skeleton className="h-24" />
 				</div>
 			) : items.length === 0 ? (
 				<Empty>

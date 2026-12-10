@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog.tsx";
 import {
 	Dialog,
+	DialogBody,
 	DialogContent,
 	DialogFooter,
 	DialogHeader,
@@ -516,20 +517,22 @@ export function GroupsPage({
 						if (!open) setShowCreate(false);
 					}}
 				>
-					<DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+					<DialogContent className="flex flex-col overflow-hidden">
 						<DialogHeader>
 							<DialogTitle>Create group</DialogTitle>
 						</DialogHeader>
-						<form onSubmit={onCreate} className="grid gap-4">
-							<Field>
-								<FieldLabel htmlFor={groupNameId}>Group name</FieldLabel>
-								<Input
-									id={groupNameId}
-									value={name}
-									maxLength={100}
-									onChange={(event) => setName(event.target.value)}
-								/>
-							</Field>
+						<form onSubmit={onCreate} className="flex min-h-0 flex-1 flex-col">
+							<DialogBody>
+								<Field>
+									<FieldLabel htmlFor={groupNameId}>Group name</FieldLabel>
+									<Input
+										id={groupNameId}
+										value={name}
+										maxLength={100}
+										onChange={(event) => setName(event.target.value)}
+									/>
+								</Field>
+							</DialogBody>
 							<DialogFooter>
 								<Button
 									type="button"

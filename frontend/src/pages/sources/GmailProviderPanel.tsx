@@ -44,7 +44,7 @@ export function GmailProviderPanel() {
 	if (credential.isPending) {
 		return (
 			<div className="grid gap-6">
-				<Skeleton className="h-40 w-full" />
+				<Skeleton className="h-40 w-full" label="Loading Gmail connection…" />
 			</div>
 		);
 	}

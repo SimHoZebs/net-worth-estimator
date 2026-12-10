@@ -591,9 +591,7 @@ export function TransactionInsightsPanel({
 			<div className="mb-5 grid size-11 place-items-center rounded-xl bg-success-bg text-success-text">
 				<Icon size={21} aria-hidden="true" />
 			</div>
-			<p className="mb-2 text-xs font-extrabold tracking-widest text-muted-foreground uppercase">
-				{kicker}
-			</p>
+			<p className="mb-2 type-eyebrow">{kicker}</p>
 			<h3 className="m-0 mb-3 text-xl leading-snug font-bold tracking-tight">
 				{question}
 			</h3>

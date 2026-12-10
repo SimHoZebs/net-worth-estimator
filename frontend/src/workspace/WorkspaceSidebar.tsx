@@ -190,7 +190,7 @@ export function WorkspaceSidebar({ page }: { page: Page | null }) {
 				<ThemeToggle />
 				<div className="px-2 pt-1 pb-2 text-xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
 					{statusQuery.isPending ? (
-						<Skeleton className="h-3 w-28" />
+						<Skeleton className="h-3 w-28" label="Loading sync status…" />
 					) : (
 						<LastSync status={status ?? null} />
 					)}

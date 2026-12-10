@@ -49,12 +49,8 @@ export function ConnectionPanel({
 				</header>
 			)}
 			{readOnly && (
-				<Alert
-					variant="default"
-					role="note"
-					className="border-warning-border bg-warning-bg text-warning-text"
-				>
-					<AlertDescription className="text-sm text-warning-text">
+				<Alert variant="warning">
+					<AlertDescription className="text-sm">
 						{readOnlyNotice}
 					</AlertDescription>
 				</Alert>
