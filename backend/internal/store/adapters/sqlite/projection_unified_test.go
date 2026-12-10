@@ -196,9 +196,8 @@ func TestRowWritesMarkDirty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create account: %v", err)
 	}
-	if dirty() {
-		t.Fatal("empty create must not dirty")
-	}
+	expectDirty("account create")
+	mustClean()
 	renamed := account
 	renamed.Name = "Renamed"
 	if _, err := s.UpdateAccount(renamed); err != nil {
@@ -255,6 +254,11 @@ func TestRowWritesMarkDirty(t *testing.T) {
 	}
 	expectDirty("rule delete")
 	mustClean()
+
+	if _, err := s.CreateAccountWithBalance(types.Account{ID: "savings", Name: "Savings"}, nil, 0); err != nil {
+		t.Fatalf("create account without balance: %v", err)
+	}
+	expectDirty("account create without balance")
 }
 
 func TestDeterministicProjectionReplacesPayloadAndEvents(t *testing.T) {

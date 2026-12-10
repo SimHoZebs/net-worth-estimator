@@ -40,7 +40,18 @@ func (s *sqliteStore) deleteAccount(id string, loanOnly bool) error {
 }
 
 // deleteAccountTx runs the account-deletion cascade inside an open
-// transaction; it never marks the projection dirty itself.
+// transaction. It does not call markProjectionDirtyTx itself: the
+// cascade guarantees the dirty invariant through a stronger fence in
+// this same transaction. applyAccountDeletion starts with
+// purgeProjectionArtifactsTx, which deletes every published projection
+// artifact, and ends with invalidateProjectionStateTx, which bumps the
+// revision, resets published_revision to 0, sets dirty, and clears the
+// evaluation fingerprints (a first-ever state is instead created
+// unpublished at revision 1, with published_revision 0). Readers serve
+// only a clean state whose published_revision equals the revision, so
+// no clean revision predating the deletion can be served after commit;
+// a validation failure after the cascade rolls the whole transaction
+// back, artifacts included.
 func deleteAccountTx(tx *userTx, id string, loanOnly bool) error {
 	baseline, err := loadModel(tx)
 	if err != nil {

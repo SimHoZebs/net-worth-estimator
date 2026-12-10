@@ -90,3 +90,59 @@ func TestRowWriteDirtyFailureRollsBack(t *testing.T) {
 		t.Fatalf("successful write did not dirty in its transaction: %+v", after)
 	}
 }
+
+// TestPlainAccountCreateDirtiesCleanProjection is the 127 proof: a
+// plain CreateAccount and a nil-balance CreateAccountWithBalance each
+// change the model, so each must dirty inside its transaction and the
+// previously published clean revision must stop being served.
+func TestPlainAccountCreateDirtiesCleanProjection(t *testing.T) {
+	database := openSQLiteStore(t)
+	seedAccount(t, database, "checking")
+
+	publishClean := func(revision int64) {
+		t.Helper()
+		published, err := database.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+			StateID: defaultProjectionStateID, Revision: revision, EvaluationsJSON: `{}`,
+			Rows: []types.ProjectionRow{{Date: "2026-06-01", NetWorth: 10}},
+		})
+		if err != nil || !published {
+			t.Fatalf("publish clean revision %d: published=%v err=%v", revision, published, err)
+		}
+		if _, _, served, err := database.ReadDeterministicProjection(defaultProjectionStateID, revision); err != nil || !served {
+			t.Fatalf("clean revision %d not served before create: served=%v err=%v", revision, served, err)
+		}
+	}
+	assertDirtied := func(label string, cleanRevision int64) {
+		t.Helper()
+		after, err := database.GetProjectionState()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !after.Dirty || after.Revision != cleanRevision+1 {
+			t.Fatalf("%s did not dirty exactly once: clean rev %d after %+v", label, cleanRevision, after)
+		}
+		if _, _, served, err := database.ReadDeterministicProjection(defaultProjectionStateID, cleanRevision); err != nil || served {
+			t.Fatalf("%s left stale clean revision %d served: served=%v err=%v", label, cleanRevision, served, err)
+		}
+	}
+
+	state, err := database.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishClean(state.Revision)
+	if _, err := database.CreateAccount(types.Account{ID: "plain-new", Name: "Plain New", Enabled: true}); err != nil {
+		t.Fatalf("plain create: %v", err)
+	}
+	assertDirtied("plain CreateAccount", state.Revision)
+
+	state, err = database.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishClean(state.Revision)
+	if _, err := database.CreateAccountWithBalance(types.Account{ID: "nil-balance-new", Name: "Nil Balance New", Enabled: true}, nil, 0); err != nil {
+		t.Fatalf("nil-balance create: %v", err)
+	}
+	assertDirtied("nil-balance CreateAccountWithBalance", state.Revision)
+}

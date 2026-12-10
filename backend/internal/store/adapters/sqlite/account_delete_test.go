@@ -136,7 +136,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if afterState.Revision != beforeState.Revision+1 || afterState.PublishedRevision != 0 {
+	if afterState.Revision != beforeState.Revision+1 || afterState.PublishedRevision != 0 || !afterState.Dirty {
 		t.Fatalf("projection state was not invalidated: before=%+v after=%+v", beforeState, afterState)
 	}
 }

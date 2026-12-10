@@ -276,6 +276,11 @@ func upsertCheckpointTx(tx *userTx, checkpoint types.Checkpoint) error {
 	return nil
 }
 
+// CreateAccount inserts one owner account. An empty ID gets a UUIDv7.
+// Account writes dirty from projection start: a new account changes the
+// model even with no balance, so it marks dirty as the last step of its
+// transaction like UpdateAccount — a clean projection published before
+// the create must never be served after it.
 func (s *sqliteStore) CreateAccount(account types.Account) (types.Account, error) {
 	if account.ID == "" {
 		id, err := newRowID()
@@ -289,7 +294,10 @@ func (s *sqliteStore) CreateAccount(account types.Account) (types.Account, error
 		account.Display = types.PassthroughDisplay(account.ID, account.Name)
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		return createAccountTx(tx, account)
+		if err := createAccountTx(tx, account); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
 		return types.Account{}, err
@@ -349,12 +357,13 @@ func (s *sqliteStore) CreateAccountWithBalance(account types.Account, balance *f
 		if err := createAccountTx(tx, account); err != nil {
 			return err
 		}
-		if balance == nil {
-			return nil
+		if balance != nil {
+			if err := upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: SourceUser, ObservedAt: observedAt}); err != nil {
+				return err
+			}
 		}
-		if err := upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: SourceUser, ObservedAt: observedAt}); err != nil {
-			return err
-		}
+		// The account itself changes the model even when no balance was
+		// given, so the nil-balance branch dirties too, as the last step.
 		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
