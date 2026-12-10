@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
-import { FINANCIAL_PROFILES_DDL, backups, migrate, migrateScript, profileOf, rows, run, sha256File, sqlite, tools } from "./migration-test-fixture.mjs";
+import { FINANCIAL_PROFILES_DDL, backups, migrate, migrateScript, profileOf, rows, run, runTool, sha256File, sqlite, tools } from "./migration-test-fixture.mjs";
 
 const readJSON = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
 
@@ -23,7 +23,7 @@ const DAY_CLOSE_0311 = 1773273599; // 2026-03-11 23:59:59 UTC
 // Full current base from this image's setupdb, with one owner user.
 async function fullBase(directory, name = "application.db") {
   const db = join(directory, name);
-  await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "owner"]);
+  await runTool("setupdb", ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "owner"]);
   const owner = await rows(db, "SELECT id FROM users;");
   return { db, owner };
 }
@@ -629,7 +629,7 @@ test("Safe Spending carries the reserve into a missing or zero goal and preserve
   const { db, owner } = await fullBase(directory);
   const guest = await secondUser(db);
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:c', 'https://fixture.invalid', 'both');");
-  await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
+  await runTool("setupdb", ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
   await dropFinancialProfileMarker(db);
   const authored = '{ "cycleStartDay": 1, "paydayDay": 31, "savingsTarget": 105.75 }';
   await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
@@ -664,7 +664,7 @@ test("Safe Spending renames retired wire keys and preserves every other row", as
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:c', 'https://fixture.invalid', 'both');");
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:d', 'https://fixture.invalid', 'all-null');");
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:e', 'https://fixture.invalid', 'null-payday-authored-payoff');");
-  await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
+  await runTool("setupdb", ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
   await dropFinancialProfileMarker(db);
   await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
     ('${owner}',1,'{"cycleStartDay":1,"paydayDay":28,"savingsTarget":5,"accountIds":["card"],"spendingAccountIds":["cash"],"incomeScheduleIds":["salary"],"transactionIds":["rent"],"note":"keep me"}'),
@@ -767,7 +767,7 @@ test("financial profiles carry legacy savings goals and strip savingsTarget", as
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:c', 'https://fixture.invalid', 'reserve-only');");
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:d', 'https://fixture.invalid', 'null-goal-reserve');");
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:e', 'https://fixture.invalid', 'goal-and-reserve');");
-  await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
+  await runTool("setupdb", ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
   await dropFinancialProfiles(db);
   await dropFinancialProfileMarker(db);
   await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
@@ -1076,7 +1076,7 @@ test("a database with no users gains an empty financial profile table and no row
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-empty-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const db = join(directory, "application.db");
-  await run(join(tools, "setupdb"), ["--db", db]);
+  await runTool("setupdb", ["--db", db]);
   await dropFinancialProfiles(db);
   await dropFinancialProfileMarker(db);
   assert.equal(await rows(db, "SELECT COUNT(*) FROM users;"), "0");
@@ -1725,7 +1725,7 @@ test("pre-sharing database gains empty sharing tracks, validates, and serves sha
 
   // Schema setup validates the migrated database without changing it.
   const setupHashBefore = await sha256File(db);
-  await run(join(tools, "setupdb"), ["--db", db]);
+  await runTool("setupdb", ["--db", db]);
   assert.equal(await sha256File(db), setupHashBefore);
 
   // Every sharing track serves its flow against the migrated schema.

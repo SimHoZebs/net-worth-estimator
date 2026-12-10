@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -11,8 +11,9 @@ if (process.env.REQUIRE_NGINX_TEST_IMAGE === "1") assert.ok(image, "E2E must sup
 test(
   "provider gateway accepts bounded large headers that fail with the default buffer",
   { skip: !image },
-  async () => {
+  async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "nginx-provider-headers-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
     const source = await readFile(
       new URL("../frontend/nginx.conf.template", import.meta.url),
       "utf8",

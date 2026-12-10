@@ -14,6 +14,7 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
 fi
 
 cd "$(dirname "$0")/.."
+. ../scripts/lib/dev-tmp.sh
 export CGO_ENABLED=0
 
 scenario="${1:-${BENCH_SCENARIO:-deterministic}}"

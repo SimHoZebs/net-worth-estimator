@@ -13,10 +13,14 @@ test("empty UI baseline skips provisioning but explicit selectors still fail", a
   await mkdir(scratch, { recursive: true, mode: 0o700 });
   const root = await mkdtemp(join(scratch, "ui-baseline-contract-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await mkdir(join(root, "scripts"));
-  await mkdir(join(root, "tests/integration"), { recursive: true });
-  const runner = join(root, "scripts/test-integration.mjs");
+  // Mirror the repo layout: the runner imports the shared dev temp helper
+  // from ../../scripts/lib relative to frontend/scripts.
+  await mkdir(join(root, "frontend/scripts"), { recursive: true });
+  await mkdir(join(root, "scripts/lib"), { recursive: true });
+  await mkdir(join(root, "frontend/tests/integration"), { recursive: true });
+  const runner = join(root, "frontend/scripts/test-integration.mjs");
   await copyFile(new URL("../frontend/scripts/test-integration.mjs", import.meta.url), runner);
+  await copyFile(new URL("./lib/dev-tmp.mjs", import.meta.url), join(root, "scripts/lib/dev-tmp.mjs"));
 
   for (const args of [[], ["--shard=1/4"], ["--shards=4"]]) {
     const { stdout } = await exec(process.execPath, [runner, ...args]);
@@ -38,7 +42,7 @@ test("empty UI baseline skips provisioning but explicit selectors still fail", a
       return true;
     });
   }
-  await rm(join(root, "tests/integration"), { recursive: true });
+  await rm(join(root, "frontend/tests/integration"), { recursive: true });
   await assert.rejects(exec(process.execPath, [runner]), (error) => {
     assert.match(error.stderr, /ENOENT/);
     assert.doesNotMatch(error.stdout, /empty baseline/);

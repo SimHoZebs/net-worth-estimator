@@ -6,6 +6,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+. scripts/lib/dev-tmp.sh
 
 usage() {
   cat <<'EOF'

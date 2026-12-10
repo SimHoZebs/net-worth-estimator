@@ -14,6 +14,8 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
 	exit 0
 fi
 
+. "$(dirname "$0")/lib/dev-tmp.sh"
+
 base="${BASE_URL:-http://localhost:8787}"
 : "${COOKIE_FILE:?Set COOKIE_FILE to a private disposable owner-session cookie jar}"
 : "${RESOURCE_ID:?Set RESOURCE_ID from session discovery}"

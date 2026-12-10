@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { snapshotFile, validateSnapshot } from "./database.mjs";
+import { ensureDevTmp } from "../scripts/lib/dev-tmp.mjs";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -48,6 +49,47 @@ test("online snapshot includes committed WAL data, excludes uncommitted rows, an
     await assert.rejects(() => snapshotFile(source, target), { code: "EEXIST" });
   } finally {
     writer.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("snapshot --stdout streams a validated snapshot and leaves no temp file behind", async () => {
+  const dir = await mkdtemp(resolve(tmpdir(), "waypoint-snapshot-stdout-"));
+  const source = resolve(dir, "source.db");
+  const writer = seed(source, "streamed");
+  writer.close();
+  // Any snapshot-prefixed leftover (db or -wal/-shm/-journal sidecar)
+  // counts, listed from the resolved tmpdir the CLI actually used.
+  const spill = async () => {
+    try {
+      return (await readdir(ensureDevTmp().tmpdir)).filter((name) => name.startsWith("snapshot-"));
+    } catch (error) {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    }
+  };
+  const before = await spill();
+  try {
+    // The CLI entry guard stands down under the test runner env; spawn as
+    // a real terminal would.
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const { stdout } = await exec(process.execPath, [resolve(root, "dev/database.mjs"), source, "--stdout"], { encoding: "buffer", env });
+    assert.equal(stdout.subarray(0, 15).toString("utf8"), "SQLite format 3");
+    const streamed = resolve(dir, "streamed.db");
+    await writeFile(streamed, stdout);
+    validateSnapshot(streamed);
+    const copy = new DatabaseSync(streamed, { readOnly: true });
+    try {
+      assert.deepEqual(
+        copy.prepare("SELECT value FROM facts").all().map((row) => row.value),
+        ["streamed"],
+      );
+    } finally {
+      copy.close();
+    }
+    assert.deepEqual(await spill(), before);
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });

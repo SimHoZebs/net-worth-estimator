@@ -50,6 +50,7 @@
 ## Start and verify
 
 - Set an expiry of at most 6 hours for any command, job, automation, or process whose runtime cannot be predicted.
+- Development, test, and agent scratch files never go in `/tmp`, which is RAM-backed on the dev machine, unless `TMPDIR` already names an explicit non-`/tmp` directory (CI, an operator choice), which is respected. Repo scripts set `TMPDIR` and `GOTMPDIR` to the on-disk dev temp root (`${XDG_CACHE_HOME:-$HOME/.cache}/net-worth-estimator/tmp`) through `scripts/lib/dev-tmp.sh`; direct bun, node, or go runs rely on the ambient env unless you source that helper (`. scripts/lib/dev-tmp.sh`) or export `TMPDIR` and `GOTMPDIR` to the dev temp root first.
 - Run the narrowest local check for what you touched and fix from the hosted run. Do not run every suite locally before each push.
 - Every branch push triggers the `Tests` workflow. Watch the run for your exact commit before landing. Mixed changes run every gate, and manual dispatch always runs every gate. A documentation-only push is classified by `scripts/ci-code-gate.mjs`; see [release gates](docs/release-gates.md) for what that classification does to the run and to downstream releases. `scripts/ci-changed-paths.sh` resolves the first-push, PR, and force-push ranges, and `scripts/ci-code-gate.test.mjs` plus `scripts/ci-changed-paths.test.mjs` cover them:
 

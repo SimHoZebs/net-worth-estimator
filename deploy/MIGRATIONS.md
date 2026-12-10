@@ -113,6 +113,11 @@ Do not infer coverage from a successful build.
 Run `node --test deploy/analysis-migration.test.mjs deploy/migrations.test.mjs`
 for the current body's preflight, backup, row-preservation, failure, retry, and
 repeat checks. These local checks need Go and SQLite CLI, not live credentials.
+The fixture builds its Go tools once per content key into the on-disk cache at
+`${XDG_CACHE_HOME:-$HOME/.cache}/net-worth-estimator/migration-tools/<key>`
+(never `/tmp`, which is RAM-backed on the dev machine) and prunes keys unused
+for two days or beyond the newest few; see the temp file rules in
+[TESTING.md](../TESTING.md#testing).
 
 SQL conversion and provider-policy updates use the same path. Their bodies
 differ; their deployment contract does not. Pass target-specific values through

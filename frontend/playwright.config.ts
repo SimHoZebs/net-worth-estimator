@@ -1,12 +1,12 @@
 import { randomInt } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
 	defineConfig,
 	devices,
 	type ReporterDescription,
 } from "@playwright/test";
+import { ensureDevTmp } from "../scripts/lib/dev-tmp.mjs";
 
 const production = process.env.TEST_PRODUCTION === "1";
 
@@ -26,9 +26,14 @@ const baseURL = `http://127.0.0.1:${frontendPort}`;
 // A fresh database per run. Reusing a port-named file breaks the suite as soon
 // as the schema changes, and two agents would share one file. The directory is
 // removed when Playwright exits; the runner prunes leftovers from crashes.
-const temporaryRoot =
-	process.env.TMPDIR ??
-	(existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir());
+// Keep disposable browser state on disk: the shared helper resolves an
+// unset, empty, or /tmp-pointing TMPDIR to the on-disk dev temp root and
+// respects an explicit non-/tmp TMPDIR (CI). It also exports TMPDIR,
+// GOTMPDIR, and NWE_DEV_TMP_ROOT into this process for the workers and
+// web servers below.
+const devTmp = ensureDevTmp();
+const temporaryRoot = devTmp.tmpdir;
+const goTmpRoot = devTmp.gotmpdir;
 const runDirectory = mkdtempSync(join(temporaryRoot, "waypoint-browser-"));
 const databasePath = join(runDirectory, "app.db");
 process.on("exit", () => {
@@ -94,6 +99,8 @@ export default defineConfig({
 				// The backend uses the pure-Go SQLite driver, matching
 				// backend/scripts/verify.sh.
 				CGO_ENABLED: "0",
+				TMPDIR: temporaryRoot,
+				GOTMPDIR: goTmpRoot,
 				PORT: String(apiPort),
 				NET_WORTH_ESTIMATOR_DB: databasePath,
 				// INTEGRATION_PACK seeds the harness from an integration

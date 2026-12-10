@@ -14,14 +14,15 @@ import {
 	statSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { availableParallelism, tmpdir } from "node:os";
+import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ensureDevTmp } from "../../scripts/lib/dev-tmp.mjs";
 
 const frontendDirectory = join(dirname(fileURLToPath(import.meta.url)), "..");
-const temporaryRoot =
-	process.env.TMPDIR ??
-	(existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir());
+// Keep disposable browser state on disk: an unset or /tmp TMPDIR resolves
+// to the shared dev temp root, an explicit non-/tmp TMPDIR is respected.
+const temporaryRoot = ensureDevTmp().tmpdir;
 const resultsRoot = join(frontendDirectory, "test-results");
 // Unique per invocation: concurrent runs in one worktree must never share
 // trace and screenshot blobs, not even for single-shard runs.

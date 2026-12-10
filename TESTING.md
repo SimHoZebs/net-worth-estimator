@@ -14,6 +14,8 @@ E2E_TEST_MUTATIONS=1 scripts/test --e2e  # disposable end-to-end gate
 
 Unit tests run without application servers. Package and configuration tests may create disposable local HTTP listeners. Browser integration owns its servers and database. None of these commands needs the dev stack.
 
+Temp files stay on disk. `/tmp` is RAM-backed on the dev machine, so the repo entry points source `scripts/lib/dev-tmp.sh` (the Node twin is `scripts/lib/dev-tmp.mjs`), which exports `TMPDIR` and `GOTMPDIR` pointing at `${XDG_CACHE_HOME:-$HOME/.cache}/net-worth-estimator/tmp` unless `TMPDIR` already names a non-`/tmp` directory, as CI does. Interrupted Go builds leave `go-build*` work directories behind; the helpers prune a real `go-build*` directory only when every file and directory inside it has been untouched for two days. The migration suites cache their built Go tools under `${XDG_CACHE_HOME:-$HOME/.cache}/net-worth-estimator/migration-tools/<key>` and prune keys unused for two days or beyond the newest few. For ad hoc go, bun, or node test commands, source the shell helper first (`. scripts/lib/dev-tmp.sh`) or export `TMPDIR` and `GOTMPDIR` to that root yourself.
+
 | Layer | Entry point | Location | Boots |
 | --- | --- | --- | --- |
 | Unit | `scripts/test --unit`, `bun --filter ./frontend test:unit` | Frontend, Go, provider, script and deployment contracts | Disposable package fixtures; no Docker daemon |
@@ -98,8 +100,9 @@ bun --filter ./frontend test:integration
 The production build is a prerequisite for `TEST_PRODUCTION=1`; the preview
 server serves `frontend/dist` and does not build it. The harness supplies the
 sharding runner, Playwright config, fixture API, frontend server, demo harness,
-and per-run isolated ports, databases, and blob reports. `TMPDIR` can put
-disposable browser state in a task-owned scratch directory.
+and per-run isolated ports, databases, and blob reports. Disposable browser
+state defaults to the on-disk dev temp root described above; an explicit
+non-`/tmp` `TMPDIR` puts it in a task-owned scratch directory instead.
 
 Passing an explicit file or grep selector that matches nothing still fails, so
 a typo or deleted-spec command never passes silently. Add specs for observed
@@ -260,6 +263,7 @@ curl() {
     -H "Waypoint-Resource: $RESOURCE_ID" -H "Origin: $PUBLIC_ORIGIN" "$@"
 }
 
+mkdir -p tmp
 cp <backup>.db tmp/net-worth-estimator-test.db
 CGO_ENABLED=0 go -C backend run ./cmd/server
 ```
@@ -286,6 +290,7 @@ Expect `/healthz` to return `ok`; `/v1/status` to report `readOnly`, `hasModel`,
 Choose a projection start on or after the latest checkpoint:
 
 ```bash
+mkdir -p tmp
 START_DATE="$(curl -fsS "$BASE_URL/v1/financial-model" \
   | jq -r '[.model.checkpoints[].observedAt | gmtime | strftime("%Y-%m-%d")] | max // empty')"
 START_DATE="${START_DATE:-$(date -u +%F)}"
@@ -296,11 +301,11 @@ jq -n --arg start "$START_DATE" '{
     horizonYears: 1
   },
   range: { startDate: "2000-01-01", endDate: "2100-01-01" }
-}' > /tmp/deterministic-request.json
+}' > tmp/deterministic-request.json
 
 curl -fsS \
   -H 'Content-Type: application/json' \
-  --data-binary @/tmp/deterministic-request.json \
+  --data-binary @tmp/deterministic-request.json \
   "$BASE_URL/v1/projections/deterministic" \
   | jq '{hasResult: (.result != null), issueCount: (.issues | length // 0), error}'
 ```
@@ -311,15 +316,15 @@ Seeded stochastic request:
 
 ```bash
 jq '. + {config: {runCount: 20, seed: 42}}' \
-  /tmp/deterministic-request.json > /tmp/stochastic-request.json
+  tmp/deterministic-request.json > tmp/stochastic-request.json
 
 curl -fsS -N \
   -H 'Content-Type: application/json' \
-  --data-binary @/tmp/stochastic-request.json \
+  --data-binary @tmp/stochastic-request.json \
   "$BASE_URL/v1/projections/stochastic" \
-  | tee /tmp/stochastic-events.sse
+  | tee tmp/stochastic-events.sse
 
-grep '^event:' /tmp/stochastic-events.sse
+grep '^event:' tmp/stochastic-events.sse
 ```
 
 A small seeded run terminates with one `result` event and may include `progress` and `partial` events. Sending `"seed": null` exercises the request-bound path; disconnecting that stream cancels its work and stores no result.
@@ -362,7 +367,8 @@ curl -sS -o /dev/null -D - -X OPTIONS \
 Disallowed origin returns 403:
 
 ```bash
-curl -sS -o /tmp/disallowed-origin.txt -w '%{http_code}\n' \
+mkdir -p tmp
+curl -sS -o tmp/disallowed-origin.txt -w '%{http_code}\n' \
   -H 'Origin: https://other.example.com' \
   "$BASE_URL/v1/financial-model"
 ```

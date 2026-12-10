@@ -2,7 +2,7 @@
 // stub contexts prove saveTraces writes per-context archives, keeps
 // recording across saves, and stays quiet without a trace directory.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -63,6 +63,7 @@ test("saves one archive per context and keeps recording", async () => {
     assert.equal(readdirSync(directory).length, 4);
   } finally {
     delete process.env.E2E_TRACE_DIR;
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
@@ -84,5 +85,6 @@ test("a failed stop is reported, not thrown", async () => {
     assert.deepEqual(failing.state.stopped, [], "failed stops record nothing");
   } finally {
     delete process.env.E2E_TRACE_DIR;
+    rmSync(directory, { recursive: true, force: true });
   }
 });

@@ -1,14 +1,14 @@
 import { test, expect, chromium } from "@playwright/test";
 import { createServer } from "node:http";
-import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ensureDevTmp } from "../../scripts/lib/dev-tmp.mjs";
 
-// This host pre-creates /tmp/opencode for disposable tooling; CI runners do
-// not, and mkdtemp needs an existing parent.
-const temporaryRoot = existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir();
+// Keep the disposable browser profile on disk: an unset or /tmp TMPDIR
+// resolves to the shared dev temp root, an explicit non-/tmp TMPDIR (CI)
+// is respected. ensureDevTmp creates the parent mkdtemp needs.
+const temporaryRoot = ensureDevTmp().tmpdir;
 
 test("installed extension connects, captures, picks, persists drafts, and retries one save", async () => {
   const requests = [];

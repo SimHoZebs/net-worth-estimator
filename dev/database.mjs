@@ -1,8 +1,10 @@
 import { DatabaseSync, backup } from "node:sqlite";
+import { randomUUID } from "node:crypto";
 import { open, chmod, unlink } from "node:fs/promises";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
+import { ensureDevTmp } from "../scripts/lib/dev-tmp.mjs";
 import { runIfCli } from "./lib/entry.mjs";
 
 export const databaseName = "net-worth-estimator.db";
@@ -44,9 +46,21 @@ async function cli(args) {
   process.umask(0o077);
   const [source, destination] = args;
   if (!source || !destination) throw new Error("Usage: snapshot.mjs SOURCE_DB DESTINATION_DB");
-  const target = destination === "--stdout" ? "/tmp/snapshot.db" : destination;
-  await snapshotFile(source, target);
-  if (destination === "--stdout") await pipeline(createReadStream(target), process.stdout);
+  if (destination !== "--stdout") {
+    await snapshotFile(source, destination);
+    return;
+  }
+  // Stream through a unique private file under the on-disk dev temp root,
+  // never a fixed /tmp path; snapshotFile creates it mode 0600.
+  const target = join(ensureDevTmp().tmpdir, `snapshot-${process.pid}-${randomUUID()}.db`);
+  try {
+    await snapshotFile(source, target);
+    await pipeline(createReadStream(target), process.stdout);
+  } finally {
+    // A validated-then-opened snapshot can leave WAL sidecars behind.
+    for (const suffix of ["", "-wal", "-shm", "-journal"])
+      await unlink(`${target}${suffix}`).catch(() => {});
+  }
 }
 
 runIfCli(import.meta.url, process.argv, cli);

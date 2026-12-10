@@ -6,6 +6,7 @@
 # inside frontend/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/lib/dev-tmp.sh
 OPENAPI_SNAPSHOT="$PWD/frontend/openapi.snapshot.json" CGO_ENABLED=0 \
   go -C backend test ./internal/api -run '^TestRawRoutesAppearInOpenAPI$' -count=1
 (cd frontend && bunx --no-install oxfmt openapi.snapshot.json)

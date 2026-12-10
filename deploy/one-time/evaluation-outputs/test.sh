@@ -6,6 +6,7 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 script="$script_dir/migrate-evaluation-outputs.sh"
+. "$script_dir/../../../scripts/lib/dev-tmp.sh"
 work=$(mktemp -d "${TMPDIR:-/tmp}/eval-outputs-test.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 db="$work/state.db"

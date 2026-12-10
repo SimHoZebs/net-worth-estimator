@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promise
 import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
 import test, { after } from "node:test";
-import { backups, migrate, run, sha256File, tools } from "./migration-test-fixture.mjs";
+import { backups, migrate, run, runTool, sha256File, tools } from "./migration-test-fixture.mjs";
 
 const owned = new Set();
 after(async () => { for (const directory of owned) await rm(directory, { recursive: true, force: true }); });
@@ -18,7 +18,7 @@ async function sourceDatabase() {
   const directory = await mkdtemp(join(tmpdir(), "bnpl-migration-db-"));
   owned.add(directory);
   const db = join(directory, "application.db");
-  await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "owner"]);
+  await runTool("setupdb", ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "owner"]);
   const owner = await sql(db, "SELECT id FROM users;");
   await sql(db, dropAnalysisSchema);
   await sql(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES
