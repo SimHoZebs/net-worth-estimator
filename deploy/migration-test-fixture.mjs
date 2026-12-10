@@ -177,7 +177,10 @@ export const profileOf = async (db, userId) =>
     await rows(db, `SELECT profile_json FROM financial_profiles WHERE user_id = '${userId}' AND id = 1;`),
   );
 
-export const sqlite = (db, sql) => run("sqlite3", [db, sql]);
+// A busy timeout lets concurrent readers (tests query profiles in parallel
+// right after migrating) wait out WAL recovery instead of failing with
+// "database is locked".
+export const sqlite = (db, sql) => run("sqlite3", ["-cmd", ".timeout 5000", db, sql]);
 export const rows = async (db, sql) => (await sqlite(db, sql)).stdout.trim();
 export const sha256File = async (path) =>
   createHash("sha256").update(await readFile(path)).digest("hex");
