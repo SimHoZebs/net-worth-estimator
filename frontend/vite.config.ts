@@ -1,15 +1,26 @@
-import react from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 export default defineConfig({
 	plugins: [
 		// The router plugin must come before the React plugin: it generates
-		// the route tree and splits route chunks.
+		// the route tree and splits route chunks. The Babel plugin must stay
+		// after both: it and the router plugin are enforce "pre", so array
+		// order is transform order and splitting must run on source before
+		// compilation.
 		tanstackRouter({ target: "react", autoCodeSplitting: true }),
 		react(),
+		// The React Compiler runs through the official Babel preset from the
+		// React plugin README. Babel stays on 7 because on Babel 8 the
+		// compiler silently skips compilation for affected components at
+		// the default threshold (build stays green, coverage drops 910 to
+		// 855 files); re-enumerate when a compiler release supports Babel
+		// 8. The ^7.29.0 pin in package.json is the guard.
+		babel({ presets: [reactCompilerPreset()] }),
 		tailwindcss(),
 	],
 	resolve: {

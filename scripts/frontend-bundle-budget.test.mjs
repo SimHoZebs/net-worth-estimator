@@ -20,10 +20,13 @@ import test from "node:test";
 // 42.88 to 40.87, the total JS gzip from 584.6 to 577.3, and the chunk
 // count from 115 to 101 by deduplicating the router runtime that every
 // route chunk carried. The animation library stays in its single route
-// chunk: one usage is not a split win.
+// chunk: one usage is not a split win. Enabling the React Compiler
+// (reactCompilerPreset, default threshold) raised the entry to 48.80 on
+// 2026-12-10, so the index budget is 48.80 plus the same ~10% margin,
+// rounded up; revisit it after the manual-memo removal phase.
 const BUDGETS_KIB = {
   react: 70,
-  index: 45,
+  index: 54,
   charts: 56,
   router: 29,
   query: 11,
