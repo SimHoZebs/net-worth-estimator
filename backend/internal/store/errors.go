@@ -76,6 +76,11 @@ var ErrAccountSynced = errors.New("synced accounts cannot be deleted")
 // map it to 422 and may show its message.
 var ErrAccountSupersedeInvalid = errors.New("account cannot be replaced by a synced account")
 
+// ErrEvaluationConfigInvalid reports an evaluation configuration the
+// kind-dispatched parser rejected during a model import. Handlers map it
+// to 422; anything else from the import transaction is a store failure.
+var ErrEvaluationConfigInvalid = errors.New("invalid evaluation configuration")
+
 var (
 	ErrReceiptNotFound   = errors.New("receipt or transaction not found")
 	ErrReceiptConflict   = errors.New("receipt changed; reload before retrying")

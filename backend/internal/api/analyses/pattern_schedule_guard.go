@@ -1,7 +1,6 @@
 package analyses
 
 import (
-	"context"
 	"errors"
 	"sync"
 
@@ -34,11 +33,4 @@ func patternScheduleError(err error, invalid, conflict error, unavailable string
 	default:
 		return huma.Error500InternalServerError(unavailable)
 	}
-}
-
-func (s *handler) requirePatternWrite(ctx context.Context) error {
-	if s.canWrite != nil && !s.canWrite(ctx) {
-		return huma.Error403Forbidden("Write permission is required")
-	}
-	return nil
 }

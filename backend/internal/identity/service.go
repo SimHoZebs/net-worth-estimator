@@ -139,7 +139,7 @@ func (s *Service) guestPrincipal() Principal {
 
 func CanWrite(ctx context.Context) bool {
 	scope, ok := Scope(ctx)
-	return ok && slices.Contains(scope.Permissions, "user:write")
+	return ok && slices.Contains(scope.Permissions, authorization.Write)
 }
 
 func (s *Service) principal(r *http.Request) (Principal, error) {

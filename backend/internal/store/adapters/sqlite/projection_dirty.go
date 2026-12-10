@@ -8,15 +8,13 @@ import (
 )
 
 // Dirty marking is coarse: any authoritative write invalidates the whole
-// projection window and advances its revision.
-func (s *sqliteStore) markDirty() error {
-	_, err := s.MarkProjectionDirty()
-	return err
-}
+// projection window and advances its revision. Every row writer marks
+// dirty through markProjectionDirtyTx inside its own transaction, so a
+// row write and its invalidation commit atomically with no clean-window
+// between them and a dirty failure rolls the row write back.
 
 // markProjectionDirtyTx sets the coarse dirty flag and bumps the revision
-// inside the caller's transaction, so sync writes and their invalidation
-// commit atomically with no clean-window between them.
+// inside the caller's transaction.
 func markProjectionDirtyTx(tx *userTx) error {
 	return markProjectionDirty(tx)
 }

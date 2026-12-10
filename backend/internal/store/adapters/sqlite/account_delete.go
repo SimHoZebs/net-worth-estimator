@@ -35,68 +35,74 @@ func (s *sqliteStore) DeleteLoan(id string) error {
 
 func (s *sqliteStore) deleteAccount(id string, loanOnly bool) error {
 	return withRowTx(s.db, func(tx *userTx) error {
-		baseline, err := loadModel(tx)
-		if err != nil {
-			return err
-		}
-		if baseline == nil {
-			return NotFound(id)
-		}
-		if _, ok := supersedeFindAccount(baseline, id); !ok {
-			return NotFound(id)
-		}
-		accountIDs, ownerID, err := resolveDeletionAccounts(baseline, id)
-		if err != nil {
-			return err
-		}
-		if loanOnly && ownerID != id {
-			return NotFound(id)
-		}
-		accounts := stringSet(accountIDs)
-		synced, err := deletionHasDirectSyncedEvidence(tx, baseline, accounts)
-		if err != nil {
-			return err
-		}
-		if synced {
+		return deleteAccountTx(tx, id, loanOnly)
+	})
+}
+
+// deleteAccountTx runs the account-deletion cascade inside an open
+// transaction; it never marks the projection dirty itself.
+func deleteAccountTx(tx *userTx, id string, loanOnly bool) error {
+	baseline, err := loadModel(tx)
+	if err != nil {
+		return err
+	}
+	if baseline == nil {
+		return NotFound(id)
+	}
+	if _, ok := supersedeFindAccount(baseline, id); !ok {
+		return NotFound(id)
+	}
+	accountIDs, ownerID, err := resolveDeletionAccounts(baseline, id)
+	if err != nil {
+		return err
+	}
+	if loanOnly && ownerID != id {
+		return NotFound(id)
+	}
+	accounts := stringSet(accountIDs)
+	synced, err := deletionHasDirectSyncedEvidence(tx, baseline, accounts)
+	if err != nil {
+		return err
+	}
+	if synced {
+		return store.ErrAccountSynced
+	}
+	owner, _ := supersedeFindAccount(baseline, ownerID)
+	managedRuleIDs := []string{}
+	if owner.Display != nil {
+		managedRuleIDs = []string{owner.Display.InterestScheduleID, owner.Display.PaymentScheduleID}
+	}
+	plan, issues, err := buildAccountDeletionPlan(baseline, accountIDs, managedRuleIDs)
+	if err != nil {
+		return err
+	}
+	if hasValidationErrors(issues) {
+		return store.AccountDeletionRejected{Issues: issues}
+	}
+	for _, transaction := range baseline.Transactions {
+		if plan.transactions[transaction.ID] && transaction.Source != SourceUser {
 			return store.ErrAccountSynced
 		}
-		owner, _ := supersedeFindAccount(baseline, ownerID)
-		managedRuleIDs := []string{}
-		if owner.Display != nil {
-			managedRuleIDs = []string{owner.Display.InterestScheduleID, owner.Display.PaymentScheduleID}
-		}
-		plan, issues, err := buildAccountDeletionPlan(baseline, accountIDs, managedRuleIDs)
-		if err != nil {
-			return err
-		}
-		if hasValidationErrors(issues) {
-			return store.AccountDeletionRejected{Issues: issues}
-		}
-		for _, transaction := range baseline.Transactions {
-			if plan.transactions[transaction.ID] && transaction.Source != SourceUser {
-				return store.ErrAccountSynced
-			}
-		}
-		candidate := accountDeletionCandidate(baseline, plan)
-		if issues = deletionValidationIssues(baseline, candidate); hasValidationErrors(issues) {
-			return store.AccountDeletionRejected{Issues: issues}
-		}
-		if err := applyAccountDeletion(tx, plan); err != nil {
-			return err
-		}
-		reloaded, err := loadModel(tx)
-		if err != nil {
-			return err
-		}
-		if reloaded == nil {
-			return fmt.Errorf("delete account %s: model disappeared", id)
-		}
-		issues = deletionValidationIssues(baseline, reloaded)
-		if hasValidationErrors(issues) {
-			return store.AccountDeletionRejected{Issues: issues}
-		}
-		return nil
-	})
+	}
+	candidate := accountDeletionCandidate(baseline, plan)
+	if issues = deletionValidationIssues(baseline, candidate); hasValidationErrors(issues) {
+		return store.AccountDeletionRejected{Issues: issues}
+	}
+	if err := applyAccountDeletion(tx, plan); err != nil {
+		return err
+	}
+	reloaded, err := loadModel(tx)
+	if err != nil {
+		return err
+	}
+	if reloaded == nil {
+		return fmt.Errorf("delete account %s: model disappeared", id)
+	}
+	issues = deletionValidationIssues(baseline, reloaded)
+	if hasValidationErrors(issues) {
+		return store.AccountDeletionRejected{Issues: issues}
+	}
+	return nil
 }
 
 func deletionValidationIssues(baseline, candidate *types.FinancialModel) []types.ModelValidationIssue {

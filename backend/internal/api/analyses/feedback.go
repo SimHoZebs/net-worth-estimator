@@ -18,9 +18,6 @@ func (s *handler) reviewAnalysisFinding(ctx context.Context, input *struct {
 		Feedback types.AnalysisFeedback `json:"feedback"`
 	}
 }, error) {
-	if s.canWrite != nil && !s.canWrite(ctx) {
-		return nil, huma.Error403Forbidden("Write permission is required")
-	}
 	if s.actor != nil {
 		input.Body.Actor = s.actor(ctx)
 	}

@@ -61,110 +61,132 @@ func (s *sqliteStore) CreatePlannedPurchase(p types.PlannedPurchase) (types.Plan
 		return types.PlannedPurchase{}, InvalidID(p.ID)
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if err := claimRowID(tx, p.ID, "planned-purchase"); err != nil {
+		if err := createPlannedPurchaseTx(tx, p); err != nil {
 			return err
 		}
-		position, err := nextTablePosition(tx, "planned_purchases")
-		if err != nil {
-			return err
-		}
-		return insertPlannedPurchase(tx, position, p)
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
 		return types.PlannedPurchase{}, err
 	}
-	if err := s.markDirty(); err != nil {
-		return types.PlannedPurchase{}, err
-	}
 	return p, err
+}
+
+// createPlannedPurchaseTx claims and inserts one planned purchase inside
+// an open transaction; it never marks the projection dirty itself.
+func createPlannedPurchaseTx(tx *userTx, p types.PlannedPurchase) error {
+	if err := claimRowID(tx, p.ID, "planned-purchase"); err != nil {
+		return err
+	}
+	position, err := nextTablePosition(tx, "planned_purchases")
+	if err != nil {
+		return err
+	}
+	return insertPlannedPurchase(tx, position, p)
 }
 
 func (s *sqliteStore) UpdatePlannedPurchase(p types.PlannedPurchase) (types.PlannedPurchase, error) {
 	err := withRowTx(s.db, func(tx *userTx) error {
-		result, err := tx.Exec(`UPDATE planned_purchases SET name = ?, funding_account_id = ?, cost = ?, earliest_date = ?, priority = ?, enabled = ?, set_aside_per_paycheck = ? WHERE id = ? AND user_id = :user_id`,
-			p.Name, nullable(p.FundingAccountID), p.Cost, p.EarliestDate, p.Priority, boolToInt(p.Enabled), nullable(p.SetAsidePerPaycheck), p.ID)
-		if err != nil {
+		if err := updatePlannedPurchaseTx(tx, p); err != nil {
 			return err
 		}
-		count, err := result.RowsAffected()
-		if err == nil && count == 0 {
-			return NotFound(p.ID)
-		}
-		return err
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
-		return types.PlannedPurchase{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.PlannedPurchase{}, err
 	}
 	return p, err
 }
 
-func (s *sqliteStore) DeletePlannedPurchase(id string) error {
-	err := withRowTx(s.db, func(tx *userTx) error {
-		result, err := tx.Exec(`DELETE FROM planned_purchases WHERE id = ? AND user_id = :user_id`, id)
-		if err != nil {
-			return err
-		}
-		count, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return NotFound(id)
-		}
-		return releaseRowID(tx, id)
-	})
+// updatePlannedPurchaseTx replaces one planned purchase inside an open
+// transaction; it never marks the projection dirty itself.
+func updatePlannedPurchaseTx(tx *userTx, p types.PlannedPurchase) error {
+	result, err := tx.Exec(`UPDATE planned_purchases SET name = ?, funding_account_id = ?, cost = ?, earliest_date = ?, priority = ?, enabled = ?, set_aside_per_paycheck = ? WHERE id = ? AND user_id = :user_id`,
+		p.Name, nullable(p.FundingAccountID), p.Cost, p.EarliestDate, p.Priority, boolToInt(p.Enabled), nullable(p.SetAsidePerPaycheck), p.ID)
 	if err != nil {
 		return err
 	}
-	return s.markDirty()
+	count, err := result.RowsAffected()
+	if err == nil && count == 0 {
+		return NotFound(p.ID)
+	}
+	return err
+}
+
+func (s *sqliteStore) DeletePlannedPurchase(id string) error {
+	return withRowTx(s.db, func(tx *userTx) error {
+		if err := deletePlannedPurchaseTx(tx, id); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
+	})
+}
+
+// deletePlannedPurchaseTx deletes one planned purchase inside an open
+// transaction; it never marks the projection dirty itself.
+func deletePlannedPurchaseTx(tx *userTx, id string) error {
+	result, err := tx.Exec(`DELETE FROM planned_purchases WHERE id = ? AND user_id = :user_id`, id)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return NotFound(id)
+	}
+	return releaseRowID(tx, id)
 }
 
 // Purchases order by priority, then position. A move normalizes both so equal
 // priorities and later imports cannot undo the owner's requested queue order.
 func (s *sqliteStore) MovePlannedPurchase(id, beforeID string) error {
-	err := withRowTx(s.db, func(tx *userTx) error {
-		purchases, err := loadPlannedPurchases(tx)
-		if err != nil {
+	return withRowTx(s.db, func(tx *userTx) error {
+		if err := movePlannedPurchaseTx(tx, id, beforeID); err != nil {
 			return err
 		}
-		from, to := -1, len(purchases)
-		for i, p := range purchases {
-			if p.ID == id {
-				from = i
-			}
-			if p.ID == beforeID {
-				to = i
-			}
-		}
-		if from < 0 {
-			return NotFound(id)
-		}
-		if beforeID != "" && to == len(purchases) {
-			return NotFound(beforeID)
-		}
-		if id == beforeID {
-			return nil
-		}
-		moving := purchases[from]
-		purchases = append(purchases[:from], purchases[from+1:]...)
-		if from < to {
-			to--
-		}
-		purchases = append(purchases, types.PlannedPurchase{})
-		copy(purchases[to+1:], purchases[to:])
-		purchases[to] = moving
-		for i, p := range purchases {
-			if _, err := tx.Exec(`UPDATE planned_purchases SET position = ?, priority = ? WHERE id = ? AND user_id = :user_id`, i, i, p.ID); err != nil {
-				return fmt.Errorf("move planned purchase: %w", err)
-			}
-		}
-		return nil
+		return markProjectionDirtyTx(tx)
 	})
+}
+
+// movePlannedPurchaseTx reorders one planned purchase inside an open
+// transaction; it never marks the projection dirty itself.
+func movePlannedPurchaseTx(tx *userTx, id, beforeID string) error {
+	purchases, err := loadPlannedPurchases(tx)
 	if err != nil {
 		return err
 	}
-	return s.markDirty()
+	from, to := -1, len(purchases)
+	for i, p := range purchases {
+		if p.ID == id {
+			from = i
+		}
+		if p.ID == beforeID {
+			to = i
+		}
+	}
+	if from < 0 {
+		return NotFound(id)
+	}
+	if beforeID != "" && to == len(purchases) {
+		return NotFound(beforeID)
+	}
+	if id == beforeID {
+		return nil
+	}
+	moving := purchases[from]
+	purchases = append(purchases[:from], purchases[from+1:]...)
+	if from < to {
+		to--
+	}
+	purchases = append(purchases, types.PlannedPurchase{})
+	copy(purchases[to+1:], purchases[to:])
+	purchases[to] = moving
+	for i, p := range purchases {
+		if _, err := tx.Exec(`UPDATE planned_purchases SET position = ?, priority = ? WHERE id = ? AND user_id = :user_id`, i, i, p.ID); err != nil {
+			return fmt.Errorf("move planned purchase: %w", err)
+		}
+	}
+	return nil
 }

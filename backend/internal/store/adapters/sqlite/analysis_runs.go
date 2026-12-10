@@ -156,13 +156,13 @@ func (s *sqliteStore) CompleteAnalysis(run types.AnalysisRun, findings []types.A
 		AND NOT EXISTS(SELECT 1 FROM analysis_feedback f WHERE f.user_id = analysis_runs.user_id AND f.run_id = analysis_runs.id)`); err != nil {
 		return err
 	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
 	if filled {
-		if err := s.markDirty(); err != nil {
+		if err := markProjectionDirtyTx(tx); err != nil {
 			return err
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	return nil
 }

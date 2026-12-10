@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	gmailservice "github.com/simhozebs/net-worth-estimator/backend/internal/gmail"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
@@ -45,6 +46,10 @@ func Register(api huma.API, st handlerStore, service *gmailservice.Service, read
 		Method:      "GET",
 		Path:        "/auth-url",
 		Summary:     "Start Gmail consent with the read-only scope",
+		// Consent issuance stores OAuth pending state: a write despite
+		// the GET method, so the read-only switch, the per-user write
+		// check, and the identity boundary all require write.
+		Metadata: map[string]any{authorization.OperationEffectKey: authorization.EffectWrite},
 	}, s.getAuthURL)
 	huma.Register(api, huma.Operation{
 		OperationID: "disconnect-gmail-credential",

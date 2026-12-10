@@ -58,9 +58,6 @@ func (s *handler) addPatternToExistingSchedule(ctx context.Context, input *struc
 		ScheduleID string                       `json:"scheduleId"`
 	}
 }, error) {
-	if err := s.requirePatternWrite(ctx); err != nil {
-		return nil, err
-	}
 	if input.Body.ScheduleID == "" {
 		return nil, huma.Error422UnprocessableEntity("scheduleId is required")
 	}

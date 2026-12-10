@@ -38,9 +38,6 @@ func (s *handler) confirmTransferPair(ctx context.Context, input *struct {
 		Revision string             `json:"revision"`
 	}
 }, error) {
-	if s.canWrite != nil && !s.canWrite(ctx) {
-		return nil, huma.Error403Forbidden("Write permission is required")
-	}
 	if input.Body.PeerTransactionID == "" {
 		return nil, huma.Error422UnprocessableEntity("peerTransactionId is required")
 	}
@@ -77,9 +74,6 @@ func (s *handler) removeTransferLink(ctx context.Context, input *struct {
 		Revision string `json:"revision"`
 	}
 }, error) {
-	if s.canWrite != nil && !s.canWrite(ctx) {
-		return nil, huma.Error403Forbidden("Write permission is required")
-	}
 	// Removing a confirmed link must not strand a live statement allocation
 	// whose card identity came from that link.
 	links, err := s.store.ListTransferLinks()

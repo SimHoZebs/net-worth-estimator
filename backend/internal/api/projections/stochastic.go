@@ -172,7 +172,9 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
-	useSavedRange := savedProjectionEligible(body.Model, body.Overrides)
+	// Read-only mode skips the saved range entirely and computes inline
+	// inside the shared run below.
+	useSavedRange := !s.readOnly && savedProjectionEligible(body.Model, body.Overrides)
 
 	// Ranges are seeded, shared, and stored: an unseeded request has no
 	// production caller and cannot join the shared run or the stored range.

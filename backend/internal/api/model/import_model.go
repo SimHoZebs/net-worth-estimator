@@ -16,9 +16,9 @@ import (
 // importModel replaces the reviewed model. The server owns the diff:
 // authored fields come from the document, server-owned lifecycle fields stay
 // as stored, and row order follows the document. Every row is validated
-// against the resulting candidate before any write starts. Writes are per
-// row, so a store failure after the first write leaves the applied prefix;
-// callers must reload authoritative state after an error.
+// against the resulting candidate before any write starts, then the diff
+// executes inside one store transaction with a single dirty bump, so a
+// failure anywhere leaves the stored model and revision unchanged.
 type importModelBody struct {
 	Model types.FinancialModel `json:"model"`
 }
@@ -60,13 +60,9 @@ func (s *handler) importModel(_ context.Context, input *struct {
 			}
 			return nil, huma.Error422UnprocessableEntity(err.Error())
 		}
-		if err := store.ApplyImportPlan(s.store, current, &candidate); err != nil {
-			return nil, huma.Error422UnprocessableEntity(err.Error())
-		}
-	} else {
-		if err := store.CreateImportModel(s.store, &candidate); err != nil {
-			return nil, huma.Error422UnprocessableEntity(err.Error())
-		}
+	}
+	if err := s.store.ImportReviewedModel(current, &candidate); err != nil {
+		return nil, importPlanError(err)
 	}
 	revision, revErr := modelstate.CurrentRevision(s.store)
 	if revErr != nil {
@@ -77,6 +73,26 @@ func (s *handler) importModel(_ context.Context, input *struct {
 	output.Body.Saved = true
 	output.Body.Revision = revision
 	return output, nil
+}
+
+// importPlanError maps a failed reviewed import: validation failures
+// (a rejected deletion candidate, a synced-account refusal, an invalid
+// evaluation configuration, and the row errors the shared writer maps
+// to 422) stay 422, while store and infrastructure failures are 500.
+// The candidate was fully validated before the transaction started, so
+// an unclassified error here is not a validation failure.
+func importPlanError(err error) error {
+	var rejected store.AccountDeletionRejected
+	switch {
+	case errors.As(err, &rejected):
+		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, store.ErrAccountSynced):
+		return huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, store.ErrEvaluationConfigInvalid):
+		return huma.Error422UnprocessableEntity(err.Error())
+	default:
+		return modelstate.WriteError(err)
+	}
 }
 
 // rejectSelectedCashEvidenceRemoval keeps the Safe Spending invariant: an

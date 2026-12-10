@@ -155,12 +155,9 @@ func (s *sqliteStore) SaveLoan(bundle types.LoanBundle, create bool) (types.Acco
 				return err
 			}
 		}
-		return nil
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
-		return types.Account{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.Account{}, err
 	}
 	return bundle.Accounts[0], nil

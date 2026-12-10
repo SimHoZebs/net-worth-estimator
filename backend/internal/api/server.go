@@ -73,41 +73,8 @@ func New(st store.Store, serverConfig Config) http.Handler {
 	// text/event-stream is not a compressible type, so stochastic SSE
 	// streams pass through uncompressed with flushing intact.
 	router.Use(middleware.Compress(5, "application/json"))
-	config := huma.DefaultConfig("Net Worth Estimator API", "1.0.0")
-	// Registry naming must satisfy the OpenAPI Components key rule or code
-	// generators reject the served spec. Name at registration so every $ref
-	// stays consistent; wire schemas are unchanged.
-	if config.Components == nil {
-		config.Components = &huma.Components{}
-	}
-	config.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", waypointSchemaNamer)
-	api := humachi.New(router, config)
-	api.UseMiddleware(readOnlyMiddleware(api, serverConfig.ReadOnly))
-	modelRawRoutes(api)
 	receiptService := receipts.NewService(st, serverConfig.ReceiptSource, serverConfig.ResourceID)
-	receipthttp.Register(api, receiptService, st)
-	analyses.Register(api, st, serverConfig.CanWrite, serverConfig.Actor)
-	model.Register(api, st, receiptService, serverConfig.ReadOnly, serverConfig.Actor)
-	synchttp.Register(api, st, serverConfig.SyncRunner)
-	gmailhttp.Register(api, st, serverConfig.GmailService, serverConfig.ReadOnly)
-	for _, social := range serverConfig.Social {
-		if social != nil {
-			social.Register(api)
-		}
-	}
-	integrationshttp.Register(api, integrations.NewRegistry(
-		integrations.NewSimpleFIN(st, serverConfig.SyncRunner),
-		integrations.NewGmail(st, serverConfig.GmailService),
-	))
-	compute := huma.NewGroup(api)
-	compute.UseSimpleModifier(func(op *huma.Operation) {
-		if op.Metadata == nil {
-			op.Metadata = map[string]any{}
-		}
-		op.Metadata[operationEffectKey] = operationEffectCompute
-	})
-	projections.Register(compute, st, serverConfig.ResourceID)
-	registerStatus(api, st, serverConfig)
+	buildAPI(router, st, serverConfig, receiptService)
 
 	if serverConfig.AssetService != nil {
 		// Catalog-only raw route: the identity boundary exempts GET and HEAD on
@@ -127,4 +94,40 @@ func New(st store.Store, serverConfig Config) http.Handler {
 	router.Get("/v1/integrations/gmail/callback", gmailhttp.CallbackHandler(serverConfig.GmailService, st, serverConfig.GmailFrontendBaseURL, serverConfig.ReadOnly).ServeHTTP)
 
 	return router
+}
+
+// buildAPI creates the Huma API on the router and registers every Huma
+// operation, including the raw-route spec descriptions. The read-only
+// kill switch and the per-user write check both derive from the shared
+// operation effect classification (see read_only.go).
+func buildAPI(router *chi.Mux, st store.Store, serverConfig Config, receiptService *receipts.Service) huma.API {
+	config := huma.DefaultConfig("Net Worth Estimator API", "1.0.0")
+	// Registry naming must satisfy the OpenAPI Components key rule or code
+	// generators reject the served spec. Name at registration so every $ref
+	// stays consistent; wire schemas are unchanged.
+	if config.Components == nil {
+		config.Components = &huma.Components{}
+	}
+	config.Components.Schemas = huma.NewMapRegistry("#/components/schemas/", waypointSchemaNamer)
+	api := humachi.New(router, config)
+	api.UseMiddleware(readOnlyMiddleware(api, serverConfig.ReadOnly))
+	api.UseMiddleware(writePermissionMiddleware(api, serverConfig.CanWrite))
+	modelRawRoutes(api)
+	receipthttp.Register(api, receiptService, st)
+	analyses.Register(api, st, serverConfig.Actor)
+	model.Register(api, st, receiptService, serverConfig.ReadOnly, serverConfig.Actor)
+	synchttp.Register(api, st, serverConfig.SyncRunner)
+	gmailhttp.Register(api, st, serverConfig.GmailService, serverConfig.ReadOnly)
+	for _, social := range serverConfig.Social {
+		if social != nil {
+			social.Register(api)
+		}
+	}
+	integrationshttp.Register(api, integrations.NewRegistry(
+		integrations.NewSimpleFIN(st, serverConfig.SyncRunner),
+		integrations.NewGmail(st, serverConfig.GmailService),
+	))
+	projections.Register(api, st, serverConfig.ResourceID, serverConfig.ReadOnly)
+	registerStatus(api, st, serverConfig)
+	return api
 }

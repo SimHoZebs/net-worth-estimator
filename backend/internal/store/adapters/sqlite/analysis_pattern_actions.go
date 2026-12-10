@@ -100,12 +100,12 @@ func (s *sqliteStore) CreatePatternSchedule(findingID, patternKey, merchantKey, 
 		}
 		_, err = tx.Exec(`INSERT INTO analysis_promotions(pattern_key, rule_id, created_at, merchant_key, user_id) VALUES (?, ?, ?, ?, :user_id)
 			ON CONFLICT(user_id, pattern_key) DO UPDATE SET rule_id = excluded.rule_id, created_at = excluded.created_at, merchant_key = excluded.merchant_key`, patternKey, schedule.ID, time.Now().Unix(), merchantKey)
-		return err
+		if err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
-		return types.Schedule{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.Schedule{}, err
 	}
 	return schedule, nil

@@ -12,6 +12,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/receipts"
 )
 
@@ -32,7 +33,7 @@ func TestReadOnlyPolicyUsesMatchedOperations(t *testing.T) {
 	}
 	huma.Register(api, huma.Operation{
 		OperationID: "future-compute", Method: http.MethodPost, Path: "/future-compute",
-		Metadata: map[string]any{operationEffectKey: operationEffectCompute},
+		Metadata: map[string]any{authorization.OperationEffectKey: authorization.EffectCompute},
 	}, handler)
 	for _, test := range []struct {
 		method, path, body string

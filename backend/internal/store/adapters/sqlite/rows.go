@@ -289,15 +289,45 @@ func (s *sqliteStore) CreateAccount(account types.Account) (types.Account, error
 		account.Display = types.PassthroughDisplay(account.ID, account.Name)
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if err := insertAccountTx(tx, &account); err != nil {
-			return err
-		}
-		return saveAccountDisplay(tx, account)
+		return createAccountTx(tx, account)
 	})
 	if err != nil {
 		return types.Account{}, err
 	}
 	return account, nil
+}
+
+// createAccountTx inserts one account and its display inside an open
+// transaction. It never marks the projection dirty; callers that dirty
+// do so inside their own transaction after this succeeds.
+func createAccountTx(tx *userTx, account types.Account) error {
+	account.DisplayBasis = types.NormalizeDisplayBasis(account.DisplayBasis)
+	if account.Display == nil {
+		account.Display = types.PassthroughDisplay(account.ID, account.Name)
+	}
+	if err := insertAccountTx(tx, &account); err != nil {
+		return err
+	}
+	return saveAccountDisplay(tx, account)
+}
+
+// updateAccountWithDisplayTx updates one account row and its display
+// inside an open transaction, following the public UpdateAccount rules.
+func updateAccountWithDisplayTx(tx *userTx, account types.Account) error {
+	if err := updateAccountTx(tx, &account); err != nil {
+		return err
+	}
+	if account.Display != nil {
+		return saveAccountDisplay(tx, account)
+	}
+	grouped, err := existingDisplayIsGrouped(tx, account.ID)
+	if err != nil {
+		return err
+	}
+	if grouped {
+		return nil
+	}
+	return savePassthroughDisplayTx(tx, account.ID, account.Name)
 }
 
 // CreateAccountWithBalance creates one account and records its opening
@@ -316,24 +346,19 @@ func (s *sqliteStore) CreateAccountWithBalance(account types.Account, balance *f
 		account.Display = types.PassthroughDisplay(account.ID, account.Name)
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if err := insertAccountTx(tx, &account); err != nil {
-			return err
-		}
-		if err := saveAccountDisplay(tx, account); err != nil {
+		if err := createAccountTx(tx, account); err != nil {
 			return err
 		}
 		if balance == nil {
 			return nil
 		}
-		return upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: SourceUser, ObservedAt: observedAt})
+		if err := upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: SourceUser, ObservedAt: observedAt}); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
 		return types.Account{}, err
-	}
-	if balance != nil {
-		if err := s.markDirty(); err != nil {
-			return types.Account{}, err
-		}
 	}
 	return account, nil
 }
@@ -346,24 +371,11 @@ func (s *sqliteStore) UpdateAccount(account types.Account) (types.Account, error
 	}
 	account.DisplayBasis = types.NormalizeDisplayBasis(account.DisplayBasis)
 	if err := withRowTx(s.db, func(tx *userTx) error {
-		if err := updateAccountTx(tx, &account); err != nil {
+		if err := updateAccountWithDisplayTx(tx, account); err != nil {
 			return err
 		}
-		if account.Display != nil {
-			return saveAccountDisplay(tx, account)
-		}
-		grouped, err := existingDisplayIsGrouped(tx, account.ID)
-		if err != nil {
-			return err
-		}
-		if grouped {
-			return nil
-		}
-		return savePassthroughDisplayTx(tx, account.ID, account.Name)
+		return markProjectionDirtyTx(tx)
 	}); err != nil {
-		return types.Account{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.Account{}, err
 	}
 	if account.Display == nil {
@@ -380,32 +392,16 @@ func (s *sqliteStore) UpdateAccountWithBalance(account types.Account, balance *f
 	}
 	account.DisplayBasis = types.NormalizeDisplayBasis(account.DisplayBasis)
 	if err := withRowTx(s.db, func(tx *userTx) error {
-		if err := updateAccountTx(tx, &account); err != nil {
+		if err := updateAccountWithDisplayTx(tx, account); err != nil {
 			return err
 		}
-		if account.Display != nil {
-			if err := saveAccountDisplay(tx, account); err != nil {
+		if balance != nil {
+			if err := upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: SourceUser, ObservedAt: observedAt}); err != nil {
 				return err
 			}
-		} else {
-			grouped, err := existingDisplayIsGrouped(tx, account.ID)
-			if err != nil {
-				return err
-			}
-			if !grouped {
-				if err := savePassthroughDisplayTx(tx, account.ID, account.Name); err != nil {
-					return err
-				}
-			}
 		}
-		if balance == nil {
-			return nil
-		}
-		return upsertCheckpointTx(tx, types.Checkpoint{AccountID: account.ID, Balance: *balance, Source: SourceUser, ObservedAt: observedAt})
+		return markProjectionDirtyTx(tx)
 	}); err != nil {
-		return types.Account{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.Account{}, err
 	}
 	if account.Display == nil {
@@ -431,22 +427,29 @@ func (s *sqliteStore) CreateSchedule(rule types.Schedule) (types.Schedule, error
 		rule.ID = id
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if err := claimRowID(tx, rule.ID, "rule"); err != nil {
+		if err := createScheduleTx(tx, rule); err != nil {
 			return err
 		}
-		position, err := nextTablePosition(tx, "recurrence_rules")
-		if err != nil {
-			return err
-		}
-		return insertRule(tx, position, &rule)
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
 		return types.Schedule{}, err
 	}
-	if err := s.markDirty(); err != nil {
-		return types.Schedule{}, err
-	}
 	return rule, nil
+}
+
+// createScheduleTx claims and inserts one recurrence rule inside an open
+// transaction. It never marks the projection dirty; callers that dirty
+// do so inside their own transaction after this succeeds.
+func createScheduleTx(tx *userTx, rule types.Schedule) error {
+	if err := claimRowID(tx, rule.ID, "rule"); err != nil {
+		return err
+	}
+	position, err := nextTablePosition(tx, "recurrence_rules")
+	if err != nil {
+		return err
+	}
+	return insertRule(tx, position, &rule)
 }
 
 // UpdateSchedule replaces one recurrence rule by ID.
@@ -455,12 +458,12 @@ func (s *sqliteStore) UpdateSchedule(rule types.Schedule) (types.Schedule, error
 		return types.Schedule{}, NotFound("")
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		return replaceRuleTx(tx, &rule)
+		if err := replaceRuleTx(tx, &rule); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
-		return types.Schedule{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.Schedule{}, err
 	}
 	return rule, nil
@@ -485,23 +488,22 @@ func replaceRuleTx(tx *userTx, rule *types.Schedule) error {
 
 // DeleteSchedule removes one recurrence rule.
 func (s *sqliteStore) DeleteSchedule(id string) error {
-	err := withRowTx(s.db, func(tx *userTx) error {
-		return deleteRuleTx(tx, id)
+	return withRowTx(s.db, func(tx *userTx) error {
+		if err := deleteRuleTx(tx, id); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
 	})
-	if err != nil {
-		return err
-	}
-	return s.markDirty()
 }
 
 // MoveSchedule positions one rule before another (or appends).
 func (s *sqliteStore) MoveSchedule(id, beforeID string) error {
-	if err := withRowTx(s.db, func(tx *userTx) error {
-		return moveRow(tx, RowRule, "", id, beforeID)
-	}); err != nil {
-		return err
-	}
-	return s.markDirty()
+	return withRowTx(s.db, func(tx *userTx) error {
+		if err := moveRow(tx, RowRule, "", id, beforeID); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
+	})
 }
 
 // SaveCheckpoint upserts one owner checkpoint by account/instant. An owner
@@ -509,12 +511,12 @@ func (s *sqliteStore) MoveSchedule(id, beforeID string) error {
 func (s *sqliteStore) SaveCheckpoint(checkpoint types.Checkpoint) (types.Checkpoint, error) {
 	checkpoint.Source = SourceUser
 	err := withRowTx(s.db, func(tx *userTx) error {
-		return upsertCheckpointTx(tx, checkpoint)
+		if err := upsertCheckpointTx(tx, checkpoint); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
-		return types.Checkpoint{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.Checkpoint{}, err
 	}
 	return checkpoint, nil
@@ -524,12 +526,12 @@ func (s *sqliteStore) SaveCheckpoint(checkpoint types.Checkpoint) (types.Checkpo
 // account/instant, regardless of owner. A deleted sync row returns on
 // the next sync.
 func (s *sqliteStore) DeleteCheckpointAt(accountID string, observedAt int64) error {
-	if err := withRowTx(s.db, func(tx *userTx) error {
-		return deleteCheckpoints(tx, accountID, observedAt)
-	}); err != nil {
-		return err
-	}
-	return s.markDirty()
+	return withRowTx(s.db, func(tx *userTx) error {
+		if err := deleteCheckpoints(tx, accountID, observedAt); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
+	})
 }
 
 func deleteCheckpoints(tx *userTx, accountID string, observedAt int64) error {
@@ -574,21 +576,27 @@ func (s *sqliteStore) CreateEvaluation(item EvaluationUpdate) (EvaluationUpdate,
 		item.Config = map[string]any{}
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		if err := claimRowID(tx, item.InstanceID, "evaluation"); err != nil {
-			return err
-		}
-		var position int
-		if err := tx.QueryRow(`SELECT COALESCE(MAX(position), -1) + 1 FROM evaluations WHERE type = ? AND user_id = :user_id`, item.Type).Scan(&position); err != nil {
-			return fmt.Errorf("next evaluation position: %w", err)
-		}
-		return saveEvaluationTable(tx, item.Type, []evaluationRow{{
-			instanceID: item.InstanceID, position: position, name: item.Name, enabled: item.Enabled, configValue: item.Config,
-		}})
+		return createEvaluationTx(tx, item)
 	})
 	if err != nil {
 		return EvaluationUpdate{}, err
 	}
 	return item, nil
+}
+
+// createEvaluationTx claims and inserts one evaluation inside an open
+// transaction. Evaluations deliberately do not dirty the projection.
+func createEvaluationTx(tx *userTx, item EvaluationUpdate) error {
+	if err := claimRowID(tx, item.InstanceID, "evaluation"); err != nil {
+		return err
+	}
+	var position int
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(position), -1) + 1 FROM evaluations WHERE type = ? AND user_id = :user_id`, item.Type).Scan(&position); err != nil {
+		return fmt.Errorf("next evaluation position: %w", err)
+	}
+	return saveEvaluationTable(tx, item.Type, []evaluationRow{{
+		instanceID: item.InstanceID, position: position, name: item.Name, enabled: item.Enabled, configValue: item.Config,
+	}})
 }
 
 // UpdateEvaluation replaces one evaluation instance. The instance ID is
@@ -603,71 +611,7 @@ func (s *sqliteStore) UpdateEvaluation(item EvaluationUpdate) (EvaluationUpdate,
 		item.Config = map[string]any{}
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
-		var position int
-		var storedType string
-		if err := tx.QueryRow(`SELECT type, position FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID).Scan(&storedType, &position); err != nil {
-			if err == sql.ErrNoRows {
-				return NotFound(item.InstanceID)
-			}
-			return fmt.Errorf("read evaluation %s: %w", item.InstanceID, err)
-		}
-		if item.Type != "" && item.Type != storedType {
-			if !validEvaluationType(item.Type) {
-				return fmt.Errorf("unknown evaluation type %q", item.Type)
-			}
-			// The pin keys on the instance ID, but the row delete cascades
-			// it away: capture and restore it so a move keeps the pin.
-			type pinnedRow struct {
-				id       string
-				position int
-			}
-			var pinned []pinnedRow
-			pinRows, err := tx.Query(`SELECT instance_id, position FROM pinned_evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID)
-			if err != nil {
-				return fmt.Errorf("read pin %s: %w", item.InstanceID, err)
-			}
-			for pinRows.Next() {
-				var row pinnedRow
-				if err := pinRows.Scan(&row.id, &row.position); err != nil {
-					pinRows.Close()
-					return fmt.Errorf("scan pin %s: %w", item.InstanceID, err)
-				}
-				pinned = append(pinned, row)
-			}
-			pinRows.Close()
-			if err := pinRows.Err(); err != nil {
-				return fmt.Errorf("read pins %s: %w", item.InstanceID, err)
-			}
-			if _, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID); err != nil {
-				return fmt.Errorf("move evaluation %s: %w", item.InstanceID, err)
-			}
-			var moved int
-			if err := tx.QueryRow(`SELECT COALESCE(MAX(position), -1) + 1 FROM evaluations WHERE type = ? AND user_id = :user_id`, item.Type).Scan(&moved); err != nil {
-				return fmt.Errorf("next evaluation position: %w", err)
-			}
-			if err := saveEvaluationTable(tx, item.Type, []evaluationRow{{
-				instanceID: item.InstanceID, position: moved, name: item.Name, enabled: item.Enabled, configValue: item.Config,
-			}}); err != nil {
-				return err
-			}
-			for _, pin := range pinned {
-				if _, err := tx.Exec(`INSERT INTO pinned_evaluations (instance_id, position, user_id) VALUES (?,?, :user_id)`, pin.id, pin.position); err != nil {
-					return fmt.Errorf("restore pin %s: %w", pin.id, err)
-				}
-			}
-			return nil
-		}
-		configJSON, err := json.Marshal(item.Config)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(
-			`UPDATE evaluations SET name = ?, enabled = ?, config_json = ? WHERE instance_id = ? AND user_id = :user_id`,
-			item.Name, boolToInt(item.Enabled), configJSON, item.InstanceID,
-		); err != nil {
-			return fmt.Errorf("update evaluation %s: %w", item.InstanceID, err)
-		}
-		return nil
+		return updateEvaluationTx(tx, item)
 	})
 	if err != nil {
 		return EvaluationUpdate{}, err
@@ -682,26 +626,101 @@ func (s *sqliteStore) UpdateEvaluation(item EvaluationUpdate) (EvaluationUpdate,
 	return item, nil
 }
 
+// updateEvaluationTx replaces one evaluation inside an open transaction.
+func updateEvaluationTx(tx *userTx, item EvaluationUpdate) error {
+	var position int
+	var storedType string
+	if err := tx.QueryRow(`SELECT type, position FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID).Scan(&storedType, &position); err != nil {
+		if err == sql.ErrNoRows {
+			return NotFound(item.InstanceID)
+		}
+		return fmt.Errorf("read evaluation %s: %w", item.InstanceID, err)
+	}
+	if item.Type != "" && item.Type != storedType {
+		if !validEvaluationType(item.Type) {
+			return fmt.Errorf("unknown evaluation type %q", item.Type)
+		}
+		// The pin keys on the instance ID, but the row delete cascades
+		// it away: capture and restore it so a move keeps the pin.
+		type pinnedRow struct {
+			id       string
+			position int
+		}
+		var pinned []pinnedRow
+		pinRows, err := tx.Query(`SELECT instance_id, position FROM pinned_evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID)
+		if err != nil {
+			return fmt.Errorf("read pin %s: %w", item.InstanceID, err)
+		}
+		for pinRows.Next() {
+			var row pinnedRow
+			if err := pinRows.Scan(&row.id, &row.position); err != nil {
+				pinRows.Close()
+				return fmt.Errorf("scan pin %s: %w", item.InstanceID, err)
+			}
+			pinned = append(pinned, row)
+		}
+		pinRows.Close()
+		if err := pinRows.Err(); err != nil {
+			return fmt.Errorf("read pins %s: %w", item.InstanceID, err)
+		}
+		if _, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID); err != nil {
+			return fmt.Errorf("move evaluation %s: %w", item.InstanceID, err)
+		}
+		var moved int
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(position), -1) + 1 FROM evaluations WHERE type = ? AND user_id = :user_id`, item.Type).Scan(&moved); err != nil {
+			return fmt.Errorf("next evaluation position: %w", err)
+		}
+		if err := saveEvaluationTable(tx, item.Type, []evaluationRow{{
+			instanceID: item.InstanceID, position: moved, name: item.Name, enabled: item.Enabled, configValue: item.Config,
+		}}); err != nil {
+			return err
+		}
+		for _, pin := range pinned {
+			if _, err := tx.Exec(`INSERT INTO pinned_evaluations (instance_id, position, user_id) VALUES (?,?, :user_id)`, pin.id, pin.position); err != nil {
+				return fmt.Errorf("restore pin %s: %w", pin.id, err)
+			}
+		}
+		return nil
+	}
+	configJSON, err := json.Marshal(item.Config)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		`UPDATE evaluations SET name = ?, enabled = ?, config_json = ? WHERE instance_id = ? AND user_id = :user_id`,
+		item.Name, boolToInt(item.Enabled), configJSON, item.InstanceID,
+	); err != nil {
+		return fmt.Errorf("update evaluation %s: %w", item.InstanceID, err)
+	}
+	return nil
+}
+
 // DeleteEvaluation removes one evaluation instance. Its pin, if any,
 // is dropped in the same transaction so pins never dangle.
 func (s *sqliteStore) DeleteEvaluation(instanceID string) error {
 	return withRowTx(s.db, func(tx *userTx) error {
-		result, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, instanceID)
-		if err != nil {
-			return fmt.Errorf("delete evaluation %s: %w", instanceID, err)
-		}
-		affected, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if affected == 0 {
-			return NotFound(instanceID)
-		}
-		if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE instance_id = ? AND user_id = :user_id`, instanceID); err != nil {
-			return fmt.Errorf("unpin evaluation %s: %w", instanceID, err)
-		}
-		return releaseRowID(tx, instanceID)
+		return deleteEvaluationTx(tx, instanceID)
 	})
+}
+
+// deleteEvaluationTx deletes one evaluation and its pin inside an open
+// transaction. Evaluations deliberately do not dirty the projection.
+func deleteEvaluationTx(tx *userTx, instanceID string) error {
+	result, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, instanceID)
+	if err != nil {
+		return fmt.Errorf("delete evaluation %s: %w", instanceID, err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return NotFound(instanceID)
+	}
+	if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE instance_id = ? AND user_id = :user_id`, instanceID); err != nil {
+		return fmt.Errorf("unpin evaluation %s: %w", instanceID, err)
+	}
+	return releaseRowID(tx, instanceID)
 }
 
 // MoveEvaluation positions one instance before another within its type.
@@ -730,12 +749,9 @@ func (s *sqliteStore) SavePaymentTerms(terms types.PaymentTerms) (types.PaymentT
 		); err != nil {
 			return fmt.Errorf("save payment terms %s: %w", terms.AccountID, err)
 		}
-		return nil
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
-		return types.PaymentTerms{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.PaymentTerms{}, err
 	}
 	return terms, nil
@@ -743,7 +759,7 @@ func (s *sqliteStore) SavePaymentTerms(terms types.PaymentTerms) (types.PaymentT
 
 // DeletePaymentTerms removes the terms row for one account.
 func (s *sqliteStore) DeletePaymentTerms(accountID string) error {
-	err := withRowTx(s.db, func(tx *userTx) error {
+	return withRowTx(s.db, func(tx *userTx) error {
 		result, err := tx.Exec(`DELETE FROM payment_terms WHERE model_account_id = ? AND user_id = :user_id`, accountID)
 		if err != nil {
 			return fmt.Errorf("delete payment terms %s: %w", accountID, err)
@@ -755,12 +771,8 @@ func (s *sqliteStore) DeletePaymentTerms(accountID string) error {
 		if affected == 0 {
 			return NotFound(accountID)
 		}
-		return nil
+		return markProjectionDirtyTx(tx)
 	})
-	if err != nil {
-		return err
-	}
-	return s.markDirty()
 }
 
 // ListAccountLinks returns all bridge-to-model bindings.

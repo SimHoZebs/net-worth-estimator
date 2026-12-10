@@ -502,3 +502,64 @@ func TestInitializeProjectionStateEngineVersionPurgesArtifacts(t *testing.T) {
 		t.Fatalf("canonical account lost in engine purge: %+v", model.Accounts)
 	}
 }
+
+// TestDeterministicPublishDeletesPriorRevisions pins the 066 retention
+// rule: publishing at a new revision deletes the previous revision's
+// payload and events in the same transaction, leaving exactly one
+// deterministic revision per state.
+func TestDeterministicPublishDeletesPriorRevisions(t *testing.T) {
+	d := openSharedTestDatabase(t)
+	s := privateTestPlan(t, d, "publish-prunes")
+	state, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish := func(revision int64, netWorth float64) {
+		t.Helper()
+		published, err := s.SaveDeterministicProjection(store.DeterministicProjectionWrite{
+			StateID: state.ID, Revision: revision, EvaluationsJSON: `{}`,
+			Rows:   []types.ProjectionRow{{Date: "2026-06-01", NetWorth: netWorth}},
+			Events: []store.ProjectionEvent{{StateID: state.ID, Revision: revision, Date: "2026-06-01", Sequence: 1, EventJSON: `{"sequence":1}`}},
+		})
+		if err != nil || !published {
+			t.Fatalf("publish revision %d: %v %v", revision, published, err)
+		}
+	}
+	counts := func() (results, events int) {
+		t.Helper()
+		var userID string
+		if err := s.db.DB.QueryRow(`SELECT user_id FROM projection_states WHERE id = ?`, state.ID).Scan(&userID); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.db.DB.QueryRow(`SELECT COUNT(*) FROM projection_results WHERE projection_state_id = ? AND user_id = ?`, state.ID, userID).Scan(&results); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.db.DB.QueryRow(`SELECT COUNT(*) FROM projection_events WHERE projection_state_id = ? AND user_id = ?`, state.ID, userID).Scan(&events); err != nil {
+			t.Fatal(err)
+		}
+		return results, events
+	}
+
+	publish(state.Revision, 10)
+	if results, events := counts(); results != 1 || events != 1 {
+		t.Fatalf("after first publish: results=%d events=%d, want 1/1", results, events)
+	}
+	if _, err := s.MarkProjectionDirty(); err != nil {
+		t.Fatal(err)
+	}
+	dirty, err := s.GetProjectionState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish(dirty.Revision, 20)
+	if results, events := counts(); results != 1 || events != 1 {
+		t.Fatalf("after republish: results=%d events=%d, want exactly one revision", results, events)
+	}
+	payload, storedEvents, served, err := s.ReadDeterministicProjection(state.ID, dirty.Revision)
+	if err != nil || !served {
+		t.Fatalf("read republished: served=%v err=%v", served, err)
+	}
+	if len(payload.Rows) != 1 || payload.Rows[0].NetWorth != 20 || len(storedEvents) != 1 {
+		t.Fatalf("republished payload wrong: %+v events=%d", payload.Rows, len(storedEvents))
+	}
+}

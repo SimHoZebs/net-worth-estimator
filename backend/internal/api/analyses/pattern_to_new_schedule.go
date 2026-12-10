@@ -51,9 +51,6 @@ func (s *handler) createPatternToNewSchedule(ctx context.Context, input *struct 
 		PatternKey string                       `json:"patternKey"`
 	}
 }, error) {
-	if err := s.requirePatternWrite(ctx); err != nil {
-		return nil, err
-	}
 	patternScheduleMu.Lock()
 	defer patternScheduleMu.Unlock()
 	preview, err := s.store.PreviewPatternToNewSchedule(input.ID)

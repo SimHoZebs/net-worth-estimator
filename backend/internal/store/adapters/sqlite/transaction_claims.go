@@ -39,7 +39,10 @@ func (s *sqliteStore) SetPatternTransactionClaimsAndSchedule(findingID, actor st
 				return err
 			}
 		}
-		return nil
+		// Claims dirty from projection start inside this transaction: a
+		// claim enables a pending row whose own dates can predate the
+		// occurrence, and only a stored read would reveal that.
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
 		return nil, err
@@ -58,12 +61,6 @@ func (s *sqliteStore) SetPatternTransactionClaimsAndSchedule(findingID, actor st
 			return nil, NotFound(item.TransactionID)
 		}
 		updated = append(updated, transaction)
-	}
-	// Claims dirty from projection start: a claim enables a pending row
-	// whose own dates can predate the occurrence, and only a stored read
-	// would reveal that. The uniform rule needs no reads.
-	if err := s.markDirty(); err != nil {
-		return nil, err
 	}
 	return updated, nil
 }
@@ -172,7 +169,10 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 				return err
 			}
 		}
-		return nil
+		// Claims dirty from projection start inside this transaction: a
+		// claim enables a pending row whose own dates can predate the
+		// occurrence, and only a stored read would reveal that.
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
 		return nil, err
@@ -191,12 +191,6 @@ func (s *sqliteStore) setTransactionClaims(claims []types.TransactionClaimUpdate
 			return nil, NotFound(item.TransactionID)
 		}
 		updated = append(updated, transaction)
-	}
-	// Claims dirty from projection start: a claim enables a pending row
-	// whose own dates can predate the occurrence, and only a stored read
-	// would reveal that. The uniform rule needs no reads.
-	if err := s.markDirty(); err != nil {
-		return nil, err
 	}
 	return updated, nil
 }

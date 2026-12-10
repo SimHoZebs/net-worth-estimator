@@ -54,9 +54,11 @@ func (s *Service) resolveAccess(ctx context.Context, p Principal) (authorization
 }
 
 // Every unknown state-changing route requires write permission by default.
-// Read-only-safe compute (position, projections, and the flow graph, which
-// aggregates the same projection without storing anything) requires only
-// the project permission, so guests and read-only contexts can load it.
+// Read-only-safe compute (position, projections, the flow graph, and the
+// safe-spending preview) requires only the project permission, so guests
+// and read-only contexts can load it; the Gmail auth-url GET stores OAuth
+// pending state and requires write permission despite its method. The
+// classification lives in authorization.EffectForRequest.
 const clientErrorsPath = "/v1/client-errors"
 
 // IsClientErrorBeacon reports the browser error beacon. sendBeacon cannot
@@ -77,20 +79,17 @@ func IsCatalogAssetRequest(r *http.Request) bool {
 	return strings.HasPrefix(r.URL.Path, businesslogos.PathPrefix)
 }
 
-// Action strings are user:* under the application Casbin model.
+// requestAction maps a request to its Casbin action through the shared
+// effect classification (authorization.EffectForRequest), so computing
+// POSTs need only project permission, the Gmail auth-url GET needs
+// write permission, and safe methods read. The browser error beacon is
+// the one exception: it writes nothing and needs only read access so
+// anonymous and guest viewers can report errors.
 func requestAction(r *http.Request) string {
-	// The browser error beacon writes nothing to the store. It requires
-	// only read access so anonymous and guest viewers can report errors.
 	if IsClientErrorBeacon(r) {
-		return "user:read"
+		return authorization.Read
 	}
-	if r.Method == http.MethodPost && (r.URL.Path == "/v1/position" || r.URL.Path == "/v1/projections/deterministic" || r.URL.Path == "/v1/projections/stochastic" || r.URL.Path == "/v1/flows") {
-		return "user:project"
-	}
-	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
-		return "user:read"
-	}
-	return "user:write"
+	return authorization.EffectForRequest(r.Method, r.URL.Path).Action()
 }
 
 // IsGroupRoute reports social group routes. Group calls require the standard

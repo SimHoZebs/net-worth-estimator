@@ -111,16 +111,13 @@ func (s *sqliteStore) SupersedeAccount(manualID, syncedID, bridgeID string) (sto
 			}
 		}
 		result.Persisted = true
-		return nil
+		return markProjectionDirtyTx(tx)
 	})
 	if errors.Is(err, errSupersedeValidation) {
 		return result, nil
 	}
 	if err != nil {
 		return store.AccountSupersedeResult{}, err
-	}
-	if err := s.markDirty(); err != nil {
-		return result, err
 	}
 	return result, nil
 }

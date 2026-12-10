@@ -40,6 +40,10 @@ func registerStatus(api huma.API, st statusStore, config Config) {
 		Summary:     "Report server write availability and auth state",
 	}, func(ctx context.Context, _ *struct{}) (*statusOutput, error) {
 		output := &statusOutput{}
+		// ReadOnly reports whether this caller may write at all: the
+		// server kill switch, or the per-user write permission the
+		// write middleware enforces from the shared effect
+		// classification (see read_only.go).
 		output.Body.ReadOnly = config.ReadOnly
 		if config.CanWrite != nil && !config.CanWrite(ctx) {
 			output.Body.ReadOnly = true

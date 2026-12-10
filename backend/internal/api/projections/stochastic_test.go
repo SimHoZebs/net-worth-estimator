@@ -57,7 +57,7 @@ func projectionTestHandler(t *testing.T) http.Handler {
 func projectionTestHandlerWithStore(t *testing.T, st handlerStore) http.Handler {
 	router := chi.NewRouter()
 	api := humachi.New(router, huma.DefaultConfig("Test", "1.0.0"))
-	Register(api, st, t.Name())
+	Register(api, st, t.Name(), false)
 	return router
 }
 

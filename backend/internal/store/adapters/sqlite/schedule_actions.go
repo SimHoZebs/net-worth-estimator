@@ -48,12 +48,9 @@ func (s *sqliteStore) CreateScheduleClaimingTransaction(schedule types.Schedule,
 		); err != nil {
 			return fmt.Errorf("claim transaction %s for schedule %s: %w", transactionID, schedule.ID, err)
 		}
-		return nil
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
-		return types.Schedule{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.Schedule{}, err
 	}
 	return schedule, nil
@@ -100,12 +97,12 @@ func (s *sqliteStore) DeleteScheduleCreatingTransaction(scheduleID string, trans
 		if err != nil {
 			return err
 		}
-		return insertTransaction(tx, position, &transaction, store.SourceUser)
+		if err := insertTransaction(tx, position, &transaction, store.SourceUser); err != nil {
+			return err
+		}
+		return markProjectionDirtyTx(tx)
 	})
 	if err != nil {
-		return types.Transaction{}, err
-	}
-	if err := s.markDirty(); err != nil {
 		return types.Transaction{}, err
 	}
 	return transaction, nil

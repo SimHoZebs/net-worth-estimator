@@ -2,10 +2,12 @@ package integration
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -323,5 +325,108 @@ func TestImportModelAcceptsFractionalEvaluationYears(t *testing.T) {
 	config, ok := rows[0].Config.(map[string]any)
 	if !ok || config["evaluationYears"] != 2.7 {
 		t.Fatalf("stored FI config = %+v, want fractional evaluationYears preserved raw", rows[0].Config)
+	}
+}
+
+// TestImportModelPreservesIdenticalSyncCheckpoint pins the 064
+// provenance rule: importing a document whose checkpoint is
+// byte-identical to the stored banksync row (balance and available
+// balance) leaves the sync row sync-owned, so a later sync at the same
+// instant still updates it; a changed balance makes the owner row win.
+func TestImportModelPreservesIdenticalSyncCheckpoint(t *testing.T) {
+	database := openAPIStore(t)
+	seed := importTestModel()
+	if _, err := database.ImportModel(&seed); err != nil {
+		t.Fatalf("seed import: %v", err)
+	}
+	const instant = int64(1785542400)
+	available := 90.0
+	summary, err := database.ApplySync([]store.SyncCheckpoint{{
+		AccountID: "checking", Balance: 100, AvailableBalance: &available,
+		Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: instant,
+	}}, nil)
+	if err != nil || summary.CheckpointsInserted != 1 {
+		t.Fatalf("seed sync checkpoint: %+v, %v", summary, err)
+	}
+	handler := New(database, Config{})
+
+	stored, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := importRequest(t, handler, map[string]any{"model": *stored})
+	if !result.Saved {
+		t.Fatalf("identical import issues = %+v", result.Issues)
+	}
+	after, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Checkpoints) != 1 {
+		t.Fatalf("checkpoints = %+v, want the sync row", after.Checkpoints)
+	}
+	cp := after.Checkpoints[0]
+	if cp.Source != store.SourceBankSync || cp.Balance != 100 || cp.AvailableBalance == nil || *cp.AvailableBalance != 90 {
+		t.Fatalf("checkpoint after identical import = %+v, want banksync 100/90", cp)
+	}
+
+	// The row is still sync-owned by the same provider: a same-instant
+	// sync refresh updates it instead of being skipped.
+	refreshed := 95.0
+	summary, err = database.ApplySync([]store.SyncCheckpoint{{
+		AccountID: "checking", Balance: 110, AvailableBalance: &refreshed,
+		Source: store.SourceBankSync, Provider: store.ProviderSimpleFIN, ObservedAt: instant,
+	}}, nil)
+	if err != nil || summary.CheckpointsUpdated != 1 {
+		t.Fatalf("same-instant sync after import: %+v, %v", summary, err)
+	}
+
+	// A genuinely differing balance makes the owner checkpoint win and
+	// clears the bank available balance.
+	document, err := database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	document.Checkpoints[0].Balance = 50
+	result = importRequest(t, handler, map[string]any{"model": *document})
+	if !result.Saved {
+		t.Fatalf("changed-balance import issues = %+v", result.Issues)
+	}
+	after, err = database.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp = after.Checkpoints[0]
+	if cp.Source != store.SourceUser || cp.Balance != 50 || cp.AvailableBalance != nil {
+		t.Fatalf("checkpoint after changed import = %+v, want owner 50 with no available balance", cp)
+	}
+}
+
+// failingImportStore injects a store failure into the reviewed import.
+type failingImportStore struct {
+	store.Store
+}
+
+func (failingImportStore) ImportReviewedModel(current, next *types.FinancialModel) error {
+	return errors.New("injected store failure")
+}
+
+// TestImportModelStoreErrorIs500Not422 pins the 065 error mapping: a
+// store failure during the import transaction is a 500, never the
+// validation 422 reserved for invalid documents.
+func TestImportModelStoreErrorIs500Not422(t *testing.T) {
+	database := openAPIStore(t)
+	seed := importTestModel()
+	if _, err := database.ImportModel(&seed); err != nil {
+		t.Fatalf("seed import: %v", err)
+	}
+	handler := New(failingImportStore{Store: database}, Config{})
+	payload, err := json.Marshal(map[string]any{"model": importTestModel()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := doRowRequest(t, handler, http.MethodPost, "/v1/model/import", string(payload))
+	if response.Code != http.StatusInternalServerError {
+		t.Fatalf("store failure status = %d, want 500, body %s", response.Code, response.Body.String())
 	}
 }

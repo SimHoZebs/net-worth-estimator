@@ -13,6 +13,13 @@ type ModelStore interface {
 	LoadModel() (*types.FinancialModel, error)
 	ModelExists() (bool, error)
 	InitializeModel() error
+	// ImportReviewedModel executes the reviewed-document diff against
+	// current (or a fresh create when current is nil) inside one store
+	// transaction with a single projection dirty bump. The caller has
+	// already merged stored lifecycle fields into next and validated the
+	// candidate; a failure anywhere rolls the whole import back and
+	// leaves the stored model and projection revision unchanged.
+	ImportReviewedModel(current, next *types.FinancialModel) error
 	CreateAccount(account types.Account) (types.Account, error)
 	SaveLoan(bundle types.LoanBundle, create bool) (types.Account, error)
 	DeleteLoan(id string) error

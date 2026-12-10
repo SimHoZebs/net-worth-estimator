@@ -57,7 +57,11 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 	}
 
 	// Unified read path: canonical requests assemble from stored slices.
-	if savedProjectionEligible(input.Body.Model, input.Body.Overrides) {
+	// Read-only mode skips the saved path entirely (no canonical-state
+	// ensure, no publish) and computes inline below, still reading the
+	// stored transfer links so confirmed pairs net exactly as the saved
+	// build nets them.
+	if !s.readOnly && savedProjectionEligible(input.Body.Model, input.Body.Overrides) {
 		if _, canonical, err := s.ensureCanonicalState(&input.Body.Settings); err != nil {
 			return nil, huma.Error500InternalServerError(err.Error())
 		} else if canonical {
@@ -68,7 +72,16 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 				output.Body.Result = clipProjectionRange(result, input.Body.Range)
 				return output, nil
 			}
-			if err := s.buildDeterministic(model, &input.Body.Settings); err == nil {
+			built, err := s.buildDeterministic(model, &input.Body.Settings)
+			if err == nil && built != nil {
+				// Serve the computed result the build assembled for
+				// storage; do not reread storage for the cold path.
+				output := &deterministicOutput{Status: http.StatusOK}
+				output.Body.Result = clipProjectionRange(built, input.Body.Range)
+				return output, nil
+			} else if err == nil {
+				// The build found the published payload already
+				// satisfied and computed nothing new; read it back.
 				if result, served, err := s.readDeterministic(model, &input.Body.Settings); err == nil && served {
 					output := &deterministicOutput{Status: http.StatusOK}
 					output.Body.Result = clipProjectionRange(result, input.Body.Range)
@@ -84,7 +97,21 @@ func (s *handler) projectDeterministic(ctx context.Context, input *struct {
 		len(model.Accounts), len(model.Transactions), len(model.Checkpoints),
 		input.Body.Settings.HorizonYears, formatProjectionRange(input.Body.Range))
 
-	result, err := domain.ProjectFinancialModel(model, &input.Body.Settings, input.Body.Overrides, nil)
+	// The inline path mirrors the saved build's transfer netting for
+	// canonical (saved-eligible) requests: the stored links are a read,
+	// safe under the kill switch, and this also covers an eligible
+	// request whose saved build failed or refused the canonical window
+	// and fell through to inline compute. Supplied-model and override
+	// requests keep the link-less hypothetical compute.
+	var links []domain.TransferLinkPair
+	if savedProjectionEligible(input.Body.Model, input.Body.Overrides) {
+		storedLinks, linkErr := s.store.ListTransferLinks()
+		if linkErr != nil {
+			return nil, huma.Error500InternalServerError(linkErr.Error())
+		}
+		links = domain.TransferLinkPairs(storedLinks)
+	}
+	_, result, err := domain.ProjectCore(model, &input.Body.Settings, input.Body.Overrides, nil, links, true)
 	// huma writes Status verbatim; leaving it zero panics the writer.
 	output := &deterministicOutput{Status: http.StatusOK}
 	if err != nil {

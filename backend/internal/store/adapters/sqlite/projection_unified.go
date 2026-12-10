@@ -178,6 +178,15 @@ func (s *sqliteStore) SaveDeterministicProjection(write store.DeterministicProje
 		return false, nil
 	}
 
+	// Readers only ever read the exact published revision, so prior
+	// revisions' payloads and events are deleted in this transaction:
+	// exactly one deterministic revision survives each publish.
+	for _, table := range []string{"projection_results", "projection_events"} {
+		if _, err := tx.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND revision <> ? AND user_id = :user_id`, write.StateID, write.Revision); err != nil {
+			return false, fmt.Errorf("delete prior deterministic %s revisions: %w", table, err)
+		}
+	}
+
 	encoded, err := json.Marshal(&store.ProjectionPayload{Rows: write.Rows})
 	if err != nil {
 		return false, fmt.Errorf("encode deterministic projection rows: %w", err)

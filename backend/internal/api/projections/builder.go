@@ -74,15 +74,32 @@ var buildFlight singleflight.Group
 // evaluations build independently instead of joining the wrong build and
 // recomputing inline after the read misses. The revision-guarded publish
 // still fences stale writes.
-func (s *handler) buildDeterministic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) error {
+func (s *handler) buildDeterministic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) (*types.ProjectionResult, error) {
 	key, err := s.deterministicFlightKey(model, settings)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err, _ = buildFlight.Do(key, func() (any, error) {
-		return nil, s.buildDeterministicLocked(model, settings)
+	built, err, _ := buildFlight.Do(key, func() (any, error) {
+		result, err := s.buildDeterministicLocked(model, settings)
+		if err != nil {
+			return nil, err
+		}
+		if result == nil {
+			return nil, nil
+		}
+		return result, nil
 	})
-	return err
+	if err != nil {
+		return nil, err
+	}
+	if built == nil {
+		return nil, nil
+	}
+	result, ok := built.(*types.ProjectionResult)
+	if !ok {
+		return nil, fmt.Errorf("deterministic build returned %T, want *ProjectionResult", built)
+	}
+	return result, nil
 }
 
 // deterministicFlightKey identifies one deterministic build: the owning
@@ -99,65 +116,100 @@ func (s *handler) deterministicFlightKey(model *types.FinancialModel, settings *
 	return "det:" + s.resourceID + "\x00" + start + "\x00" + domain.AddYearsClamped(start, settings.HorizonYears) + "\x00" + evalJSON, nil
 }
 
-func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) error {
+func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) (*types.ProjectionResult, error) {
 	state, canonical, err := s.ensureCanonicalState(settings)
 	if err != nil || !canonical {
 		if err == nil {
 			err = fmt.Errorf("settings do not address the canonical state")
 		}
-		return err
+		return nil, err
 	}
 	selected := domain.SelectedModelEvaluations(model, settings)
 	evalJSON, err := canonicalEvalJSON(&selected)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !state.Dirty && evalJSON == state.DetEvaluationsJSON {
 		// An offline cache conversion can leave outputs without the assembled
 		// payload. Both must be present before a build is skipped.
 		if _, _, payloadServed, err := s.store.ReadDeterministicProjection(state.ID, state.Revision); err != nil {
-			return err
+			return nil, err
 		} else if payloadServed {
 			served, err := s.outputsSatisfy(state.ID, "deterministic", &selected, state.Revision)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if served {
-				return nil
+				return nil, nil
 			}
 		}
 	}
 
 	storedLinks, err := s.store.ListTransferLinks()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	path, base, err := domain.ProjectCore(model, settings, types.ModelOverrides{}, nil, domain.TransferLinkPairs(storedLinks), true)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	result := *base
 
 	// Re-check the state before publishing: a concurrent model write wins.
 	currentState, err := s.store.GetProjectionState()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if currentState.Revision != state.Revision {
-		return fmt.Errorf("projection inputs changed while building; skipping the stale write")
+		return nil, fmt.Errorf("projection inputs changed while building; skipping the stale write")
 	}
 	write, err := s.deterministicWrite(state, path, result, evalJSON, &selected)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	// Assemble the served result from the computed rows and events the
+	// write carries, exactly as the stored reader assembles it (live
+	// recorded history plus the projected rows, events sorted, the
+	// stored model), so the cold response equals the warm one without
+	// rereading storage.
+	served, err := s.assembleComputedDeterministic(model, settings, state, write, result)
+	if err != nil {
+		return nil, err
 	}
 	published, err := s.store.SaveDeterministicProjection(write)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !published {
-		return fmt.Errorf("projection inputs changed while building; skipping the stale write")
+		return nil, fmt.Errorf("projection inputs changed while building; skipping the stale write")
 	}
-	return nil
+	return served, nil
+}
+
+// assembleComputedDeterministic renders the public result from one
+// computed deterministic write the same way readDeterministic renders it
+// from storage: recorded history computed live, the write's projected
+// rows, its events sorted by date and sequence, and the computed
+// evaluation tables.
+func (s *handler) assembleComputedDeterministic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, state types.ProjectionState, write store.DeterministicProjectionWrite, computed types.ProjectionResult) (*types.ProjectionResult, error) {
+	history, initialBalances, err := domain.HistoricalProjectionRows(model, settings, types.ModelOverrides{})
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]types.ProjectionRow, 0, len(history)+len(write.Rows))
+	rows = append(rows, history...)
+	rows = append(rows, write.Rows...)
+	events := make([]types.TransactionEventWire, len(computed.TransactionEvents))
+	copy(events, computed.TransactionEvents)
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].Date != events[j].Date {
+			return events[i].Date < events[j].Date
+		}
+		return events[i].Sequence < events[j].Sequence
+	})
+	served := domain.RenderProjectionResult(rows, events, *model, initialBalances, types.IsoDate(state.ProjectionStart))
+	served.Evaluations = computed.Evaluations
+	return served, nil
 }
 
 // deterministicWrite assembles one full-window payload: the projected rows,
@@ -423,7 +475,7 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	if state.Dirty {
 		// The stochastic and deterministic endpoints can request the same
 		// rebuild concurrently; the deterministic build flight is the one gate.
-		if err := s.buildDeterministic(model, settings); err != nil {
+		if _, err := s.buildDeterministic(model, settings); err != nil {
 			return nil, err
 		}
 		state, err = s.store.GetProjectionState()

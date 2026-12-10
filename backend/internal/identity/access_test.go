@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
@@ -159,6 +160,37 @@ func TestGuestComputeAndFutureWriteBoundary(t *testing.T) {
 		r.Body.Close()
 		if r.StatusCode != test.want {
 			t.Errorf("%s %s=%d want=%d", test.method, test.path, r.StatusCode, test.want)
+		}
+	}
+}
+
+// TestRequestActionUsesSharedEffectClassification pins the identity
+// side of the 069 unification: computing POSTs (projections, position,
+// flows, and the safe-spending preview) need only project permission,
+// the Gmail auth-url GET needs write permission, safe methods read,
+// and the error beacon stays read-only for anonymous viewers.
+func TestRequestActionUsesSharedEffectClassification(t *testing.T) {
+	for _, test := range []struct {
+		method, path string
+		want         string
+	}{
+		{http.MethodGet, "/v1/accounts", authorization.Read},
+		{http.MethodHead, "/v1/financial-model", authorization.Read},
+		{http.MethodPost, "/v1/projections/deterministic", authorization.Project},
+		{http.MethodPost, "/v1/projections/stochastic", authorization.Project},
+		{http.MethodPost, "/v1/position", authorization.Project},
+		{http.MethodPost, "/v1/flows", authorization.Project},
+		{http.MethodPost, "/v1/safe-spending-summary/preview", authorization.Project},
+		{http.MethodGet, "/v1/integrations/gmail/auth-url", authorization.Write},
+		{http.MethodPost, "/v1/accounts", authorization.Write},
+		{http.MethodPatch, "/v1/analysis-findings/a", authorization.Write},
+		{http.MethodDelete, "/v1/accounts/a", authorization.Write},
+		{http.MethodPost, "/v1/model/import", authorization.Write},
+		{http.MethodPost, "/v1/client-errors", authorization.Read},
+	} {
+		request := httptest.NewRequest(test.method, test.path, nil)
+		if got := requestAction(request); got != test.want {
+			t.Errorf("%s %s action = %q, want %q", test.method, test.path, got, test.want)
 		}
 	}
 }

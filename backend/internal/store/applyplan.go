@@ -104,11 +104,11 @@ func CheckpointMergeKey(accountID string, observedAt int64) string {
 	return accountID + "\x00" + strconv.FormatInt(observedAt, 10)
 }
 
-// ApplyImportPlan reconciles the reviewed document against the stored model.
-// Writes are per row, matching the documented multi-row import promise;
-// every row was validated against the candidate before any write starts. A
-// store failure after the first write leaves the applied prefix; callers
-// must reload authoritative state after an error.
+// ApplyImportPlan reconciles the reviewed document against the stored model
+// through a ModelImportTarget. Production executes it inside one store
+// transaction (SQLite ImportReviewedModel) with a single dirty bump, so a
+// failure anywhere rolls the whole import back; every row was validated
+// against the candidate before any write starts.
 func ApplyImportPlan(target ModelImportTarget, current *types.FinancialModel, next *types.FinancialModel) error {
 	// Deletions run children-first so account removal cannot strand rows.
 	for _, transaction := range current.Transactions {
@@ -183,6 +183,13 @@ func ApplyImportPlan(target ModelImportTarget, current *types.FinancialModel, ne
 		}
 	}
 	for _, checkpoint := range next.Checkpoints {
+		// A checkpoint byte-identical to the stored sync row stays
+		// sync-owned with its available balance, exactly as the seed
+		// re-merge leaves it; only a genuinely differing checkpoint is
+		// written as an owner row.
+		if identicalStoredSyncCheckpoint(current, checkpoint) {
+			continue
+		}
 		if _, err := target.SaveCheckpoint(checkpoint); err != nil {
 			return err
 		}
@@ -294,7 +301,7 @@ func upsertImportEvaluations(target ModelImportTarget, next *types.FinancialMode
 		for _, instance := range table.rows {
 			config, err := DecodeEvaluationConfigMap(table.kind, instance.Config)
 			if err != nil {
-				return fmt.Errorf("evaluation %s config: %w", instance.InstanceID, err)
+				return fmt.Errorf("%w: evaluation %s config: %w", ErrEvaluationConfigInvalid, instance.InstanceID, err)
 			}
 			update := EvaluationUpdate{
 				Type:       table.kind,
@@ -394,6 +401,31 @@ func RestoreDocumentOrder(ids []string, move func(id, beforeID string) error) er
 		}
 	}
 	return nil
+}
+
+// identicalStoredSyncCheckpoint reports whether checkpoint is
+// byte-identical (balance and available balance) to the stored sync-owned
+// row at the same account/instant, mirroring the seed re-merge rule in
+// the SQLite sync path.
+func identicalStoredSyncCheckpoint(current *types.FinancialModel, checkpoint types.Checkpoint) bool {
+	if current == nil {
+		return false
+	}
+	for _, stored := range current.Checkpoints {
+		if stored.AccountID != checkpoint.AccountID || stored.ObservedAt != checkpoint.ObservedAt {
+			continue
+		}
+		return stored.Source != SourceUser && stored.Balance == checkpoint.Balance &&
+			equalAvailableBalance(stored.AvailableBalance, checkpoint.AvailableBalance)
+	}
+	return false
+}
+
+func equalAvailableBalance(left, right *float64) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return *left == *right
 }
 
 func containsImportCheckpoint(rows []types.Checkpoint, target types.Checkpoint) bool {

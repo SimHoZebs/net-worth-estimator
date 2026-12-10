@@ -56,14 +56,15 @@ type handlerStore interface {
 }
 
 type handler struct {
-	store    handlerStore
-	canWrite func(context.Context) bool
-	actor    func(context.Context) string
+	store handlerStore
+	actor func(context.Context) string
 }
 
 // Register adds passive Analysis reads and explicit review operations.
-func Register(api huma.API, st handlerStore, canWrite func(context.Context) bool, actor func(context.Context) string) {
-	s := &handler{store: st, canWrite: canWrite, actor: actor}
+// Write permission is enforced centrally in api.New from the shared
+// operation effect classification; these handlers carry no local check.
+func Register(api huma.API, st handlerStore, actor func(context.Context) string) {
+	s := &handler{store: st, actor: actor}
 	huma.Register(api, huma.Operation{OperationID: "list-analyses", Method: "GET", Path: "/v1/analyses", Summary: "Read background analysis status without starting work"}, s.listAnalyses)
 	huma.Register(api, huma.Operation{OperationID: "list-analysis-findings", Method: "GET", Path: "/v1/analysis-findings", Summary: "Read saved transaction findings"}, s.listAnalysisFindings)
 	huma.Register(api, huma.Operation{OperationID: "dismiss-analysis-finding", Method: "PATCH", Path: "/v1/analysis-findings/{id}", Summary: "Dismiss or restore a transaction finding"}, s.dismissAnalysisFinding)
@@ -202,9 +203,6 @@ func (s *handler) dismissAnalysisFinding(ctx context.Context, input *struct {
 		Dismissed bool   `json:"dismissed"`
 	}
 }, error) {
-	if s.canWrite != nil && !s.canWrite(ctx) {
-		return nil, huma.Error403Forbidden("Write permission is required")
-	}
 	actor := ""
 	if s.actor != nil {
 		actor = s.actor(ctx)

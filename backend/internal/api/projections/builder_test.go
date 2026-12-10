@@ -295,7 +295,7 @@ func runConcurrentBuilds(t *testing.T, h *handler, model *types.FinancialModel, 
 			defer wg.Done()
 			ready <- struct{}{}
 			<-start
-			errs[i] = h.buildDeterministic(model, settings)
+			_, errs[i] = h.buildDeterministic(model, settings)
 		}(i, settings)
 	}
 	<-ready
@@ -328,7 +328,7 @@ func TestConcurrentDeterministicBuildsWithDifferentEvaluations(t *testing.T) {
 	// Each request's own build serves its own selection.
 	want := map[*types.ProjectionRuntimeSettings]int{plain: 0, withEval: 1}
 	for _, settings := range []*types.ProjectionRuntimeSettings{plain, withEval} {
-		if err := h.buildDeterministic(model, settings); err != nil {
+		if _, err := h.buildDeterministic(model, settings); err != nil {
 			t.Fatal(err)
 		}
 		result, served, err := h.readDeterministic(model, settings)
