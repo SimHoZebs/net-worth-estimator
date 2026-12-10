@@ -4,6 +4,20 @@ A transaction holds one user-facing category. This is separate from Evidence
 Analysis claims: a transaction may be BNPL, recurring, and a transfer at the same
 time, but it has at most one category assignment.
 
+## Keys and labels
+
+Category keys are permanent identifiers. Stored assignments, the feedback
+journal, the API contract, and the learner (request kinds
+`category:<KEY>`) all hold the key, never the display name. Labels live only
+in the frontend label map, so renaming what a category is called changes one
+label and needs no data conversion, contract change, or retraining. Never
+rename a key to match new wording, even when the key and the label drift
+apart.
+
+Changing what a category means does need training work, whatever its key:
+merging categories maps old labels forward, and splitting one needs new
+labels for the affected rows before the learner can tell the parts apart.
+
 ## Supported set
 
 The server owns a fixed set of Plaid personal finance primary categories. The
