@@ -11,9 +11,10 @@ import (
 // Claimed-average amounts: a schedule can project its future occurrences at
 // the robust average of its recent claimed actuals instead of a fixed literal.
 //
-// Inputs are claimed actuals of the owning schedule: enabled, non-void,
-// non-pending transactions whose Claim.ScheduleID names the schedule, carrying
-// a literal amount (same parsing as auto-claim), ordered by Claim.OccurrenceDate.
+// Inputs are claimed actuals of the owning schedule: enabled, non-void
+// transactions whose Claim.ScheduleID names the schedule (a claimed
+// pending hold counts, per ClaimedActualParticipates), carrying a literal
+// amount (same parsing as auto-claim), ordered by Claim.OccurrenceDate.
 // Resolving an occurrence dated D uses only claims whose occurrence date is
 // before D, so modeled history and the future stay consistent and deterministic.
 //
@@ -115,13 +116,14 @@ func ClaimedAverageSpikeClaimAllowed(claims []ClaimedAmount, candidate ClaimedAm
 }
 
 // ClaimedAmountsBySchedule precomputes per-schedule claimed-actual amounts,
-// sorted by occurrence date. Claims on void, disabled, or pending rows and
-// transactions without a literal amount are not claimed actuals.
+// sorted by occurrence date. Claims on void or disabled rows and
+// transactions without a literal amount are not claimed actuals; a claimed
+// pending hold is one, because claiming enabled it to execute.
 func ClaimedAmountsBySchedule(transactions []types.Transaction) map[string][]ClaimedAmount {
 	out := map[string][]ClaimedAmount{}
 	for index := range transactions {
 		transaction := &transactions[index]
-		if transaction.Claim == nil || !transaction.Enabled || transaction.Void || transaction.Pending {
+		if !ClaimedActualParticipates(*transaction) {
 			continue
 		}
 		cents, ok := autoClaimLiteralCents(transaction.Amount)

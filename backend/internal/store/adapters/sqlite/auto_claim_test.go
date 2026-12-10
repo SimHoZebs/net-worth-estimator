@@ -225,7 +225,7 @@ func TestAutoClaimSweepSkipsDisabledAndVoid(t *testing.T) {
 			voidID = transaction.ID
 		}
 	}
-	if voided, err := database.ApplySync(nil, []BankDirective{{Void: voidID}}); err != nil || voided.PendingDeleted != 1 {
+	if voided, err := database.ApplySync(nil, []BankDirective{{Void: voidID}}); err != nil || voided.PendingVoided != 1 {
 		t.Fatalf("void = %+v, err %v", voided, err)
 	}
 

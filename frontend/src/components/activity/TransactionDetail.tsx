@@ -18,10 +18,11 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
-	detailExcludedBadge,
+	isExcluded,
 	scheduleTransaction,
 	type AccountTransaction,
 } from "../../domain/accountActivity.ts";
+import { isManagedLoanSchedule } from "../../domain/accountDisplay.ts";
 import { dateLabel, todayIso } from "../../domain/format.ts";
 import {
 	transactionDetailControlStyles,
@@ -151,7 +152,7 @@ import { useClaimOccurrenceOptions } from "../../state/scheduleOccurrences.ts";
 
 type AccountRef = Pick<
 	Account,
-	"id" | "kind" | "color" | "name" | "recognizedBusinessKey"
+	"id" | "kind" | "color" | "name" | "recognizedBusinessKey" | "display"
 >;
 
 const EMPTY_SETTLE_CANDIDATES: SettleCandidateRow[] = [];
@@ -211,23 +212,31 @@ function ReadOnlyNotice({
 		</Alert>
 	);
 }
-function readOnlyReasonFor(savedTransaction: Transaction): string | undefined {
+function readOnlyReasonFor(
+	savedTransaction: Transaction,
+	accounts: AccountRef[],
+): string | undefined {
+	// Rows carry no per-row read-only state. A calculated amount locks its
+	// own field, and a grouped loan's interest or payment schedule locks
+	// the whole detail: it is managed through the loan form.
 	return savedTransaction.amountKnown === false &&
 		savedTransaction.kind !== "schedule"
 		? "This amount is calculated each time. See the transaction list for the resolved amounts."
-		: savedTransaction.readOnly
+		: isManagedLoanSchedule(savedTransaction.id, accounts)
 			? "Read-only."
 			: undefined;
 }
 
 function useTransactionEdit({
 	savedTransaction,
+	accounts,
 	readOnly: readOnlyProp,
 	onClose,
 	scheduleRecurrence,
 	storedRecurrence: storedScheduleRecurrence,
 }: {
 	savedTransaction: Transaction;
+	accounts: AccountRef[];
 	readOnly?: boolean;
 	onClose: () => void;
 	scheduleRecurrence: Recurrence | null;
@@ -236,7 +245,7 @@ function useTransactionEdit({
 	// Standard form state: every permitted field stays editable and the
 	// footer Save commits. activeField only feeds the locked-row
 	// claim-only permission gate below, never UI activation.
-	const rowReason = readOnlyReasonFor(savedTransaction);
+	const rowReason = readOnlyReasonFor(savedTransaction, accounts);
 	const readOnlyReason = readOnlyProp ? "Read-only." : rowReason;
 	const claimEditable = canClaimOccurrence(savedTransaction);
 	const editor = useInlineEditor<TransactionDraft>({
@@ -602,8 +611,13 @@ export function TransactionDetail({
 	const storedRecurrence = rawSchedule
 		? (recurrenceFromScheduleLike(rawSchedule) ?? undefined)
 		: undefined;
+	const managedLoanSchedule = isManagedLoanSchedule(
+		savedTransaction.id,
+		accounts,
+	);
 	const edit = useTransactionEdit({
 		savedTransaction,
+		accounts,
 		readOnly,
 		onClose,
 		scheduleRecurrence: storedRecurrence ?? null,
@@ -654,12 +668,12 @@ export function TransactionDetail({
 		currentTransactionId: savedTransaction.id,
 		selectedDate: edit.draft.claimOccurrenceDate || null,
 	});
-	// Vanished holds resolve by hand, as do pending holds in profiles that
-	// never auto-convert. The server answers an empty list for pending holds
-	// that convert on their own, so the picker stays hidden for those.
+	// Any bank hold fetches candidates; the server owns eligibility and
+	// answers an empty list for pending holds that convert on their own,
+	// so the picker stays hidden for those without a browser recheck.
 	const settleCandidates = useSettleCandidates(
 		savedTransaction.id,
-		transaction.void || savedTransaction.pending === true,
+		savedTransaction.void || savedTransaction.pending === true,
 		modelRevision,
 	);
 	const settleCandidateRows =
@@ -667,7 +681,7 @@ export function TransactionDetail({
 	const showShortfall = transaction.shortfall > 0.01;
 	// TERMS reserves "Excluded from account" for an owner-disabled settled
 	// row; pending and void rows are lifecycle states, never exclusions.
-	const showExcluded = detailExcludedBadge(transaction) !== null;
+	const showExcluded = isExcluded(savedTransaction);
 	// Display the posted date even when it matches the occurred date.
 	const hasPostedDate = edit.draft.postedDate !== "";
 	const fromAccount = accountFor(accounts, edit.draft.fromId || null);
@@ -756,7 +770,7 @@ export function TransactionDetail({
 	// A hold's suggestion merges it into the posted charge. The posted
 	// charge keeps its amount and date; an occurrence recorded on the hold
 	// moves to it when the charge records none.
-	const mergeVoidHold = async (candidateId: string): Promise<boolean> => {
+	const mergeHold = async (candidateId: string): Promise<boolean> => {
 		if (deleting || readOnly) return false;
 		const candidate = settleCandidateRows.find(
 			(row) => row.transactionId === candidateId,
@@ -824,7 +838,7 @@ export function TransactionDetail({
 				? buildInsightSuggestions({
 						findings: findingsQuery.data?.findings ?? [],
 						transactionId: savedTransaction.id,
-						voidRow: savedTransaction,
+						holdRow: savedTransaction,
 						candidates: settleCandidateRows,
 						statementMatches: statementSuggestion ? [statementSuggestion] : [],
 					})
@@ -837,11 +851,12 @@ export function TransactionDetail({
 			statementSuggestion,
 		],
 	);
-	// A void hold is read-only as a row, but its merge suggestion stays
-	// actionable for the owner. Only the app-level read-only gate blocks it.
+	// A hold's merge suggestion stays actionable for the owner: only the
+	// app-level read-only gate blocks a void hold. A managed loan schedule
+	// locks insights with the rest of the detail.
 	const insightReadOnly = savedTransaction.void
 		? Boolean(readOnly)
-		: Boolean(readOnly ?? savedTransaction.readOnly);
+		: Boolean(readOnly) || managedLoanSchedule;
 	const sharedIntents = useMemo(
 		() =>
 			(grantsQuery.data ?? []).filter(
@@ -1359,14 +1374,14 @@ export function TransactionDetail({
 					{once && (
 						<TransactionAnalysisPanel
 							transactionId={savedTransaction.id}
-							readOnly={Boolean(readOnly ?? savedTransaction.readOnly)}
+							readOnly={Boolean(readOnly) || managedLoanSchedule}
 						/>
 					)}
 					{once && (
 						<div id={`${edit.formId}-receipts`} className="scroll-mt-4">
 							<ReceiptPanel
 								transaction={savedTransaction}
-								readOnly={Boolean(readOnly ?? savedTransaction.readOnly)}
+								readOnly={Boolean(readOnly) || managedLoanSchedule}
 							/>
 						</div>
 					)}
@@ -1446,9 +1461,9 @@ export function TransactionDetail({
 								names={insightNames}
 								readOnly={insightReadOnly}
 								onDone={() => setInsightsOpen(false)}
-								onMergeVoid={
+								onMergeHold={
 									savedTransaction.void || savedTransaction.pending
-										? mergeVoidHold
+										? mergeHold
 										: undefined
 								}
 								onApplyStatement={statementReview.apply}
@@ -1476,7 +1491,7 @@ export function TransactionDetail({
 						<SheetBody>
 							<TransactionSharing
 								transactionId={savedTransaction.id}
-								readOnly={Boolean(readOnly ?? savedTransaction.readOnly)}
+								readOnly={Boolean(readOnly) || managedLoanSchedule}
 							/>
 						</SheetBody>
 					</SheetContent>

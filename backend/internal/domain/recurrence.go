@@ -552,7 +552,7 @@ func claimsByRule(transactions []types.Transaction) map[string]map[string]bool {
 	claims := map[string]map[string]bool{}
 	for index := range transactions {
 		transaction := &transactions[index]
-		if !transaction.Enabled || transaction.Void || transaction.Claim == nil {
+		if !ExecutionParticipates(*transaction) || transaction.Void || transaction.Claim == nil {
 			continue
 		}
 		dates, ok := claims[transaction.Claim.ScheduleID]
@@ -650,7 +650,7 @@ func ResolveOccurrences(rules []types.Schedule, transactions []types.Transaction
 	}
 	for transactionIndex := range transactions {
 		transaction := &transactions[transactionIndex]
-		if !transaction.Enabled {
+		if !ExecutionParticipates(*transaction) {
 			continue
 		}
 		day := transactionDay(transaction)

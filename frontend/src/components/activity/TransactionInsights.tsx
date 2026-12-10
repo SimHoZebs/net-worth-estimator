@@ -52,8 +52,8 @@ import {
 
 export type InsightSuggestion =
 	| {
-			kind: "void";
-			voidRow: Transaction;
+			kind: "hold";
+			holdRow: Transaction;
 			candidates: SettleCandidateRow[];
 			priority: number;
 	  }
@@ -84,19 +84,19 @@ function isPendingBnpl(finding: AnalysisFinding): boolean {
  * posted charge keeps the current move path.
  */
 export function voidMergeConflict(
-	voidRow: Pick<Transaction, "claimScheduleId" | "claimOccurrenceDate">,
+	holdRow: Pick<Transaction, "claimScheduleId" | "claimOccurrenceDate">,
 	candidate:
 		| Pick<SettleCandidateRow, "claimScheduleId" | "claimOccurrenceDate">
 		| null
 		| undefined,
 ): boolean {
 	return Boolean(
-		voidRow.claimScheduleId &&
-		voidRow.claimOccurrenceDate &&
+		holdRow.claimScheduleId &&
+		holdRow.claimOccurrenceDate &&
 		candidate?.claimScheduleId &&
 		candidate?.claimOccurrenceDate &&
-		(candidate.claimScheduleId !== voidRow.claimScheduleId ||
-			candidate.claimOccurrenceDate !== voidRow.claimOccurrenceDate),
+		(candidate.claimScheduleId !== holdRow.claimScheduleId ||
+			candidate.claimOccurrenceDate !== holdRow.claimOccurrenceDate),
 	);
 }
 
@@ -131,14 +131,14 @@ function isActionablePattern(pattern: RecurringPattern): boolean {
 export function buildInsightSuggestions({
 	findings,
 	transactionId,
-	voidRow,
+	holdRow,
 	candidates,
 	statementMatches = [],
 }: {
 	findings: AnalysisFinding[];
 	transactionId: string;
 	/** Settling a hold is an action too, not just a badge. */
-	voidRow?: Transaction;
+	holdRow?: Transaction;
 	/** Server-ranked posted charges for this hold. */
 	candidates?: SettleCandidateRow[];
 	/** Exact remaining-balance matches for this card payment, suggestion only. */
@@ -148,16 +148,14 @@ export function buildInsightSuggestions({
 	for (const match of statementMatches) {
 		suggestions.push({ kind: "statement", match, priority: 0 });
 	}
-	// Settling a hold is an action too, not just a badge: vanished holds and
-	// pending holds in profiles that never auto-convert resolve by hand.
-	if (
-		voidRow?.id === transactionId &&
-		(voidRow.void || voidRow.pending) &&
-		candidates?.length
-	) {
+	// Settling a hold is an action too, not just a badge. The server owns
+	// eligibility and answers candidates only for servable holds, so the
+	// queue reacts to the returned list alone and never rechecks the
+	// row's lifecycle.
+	if (holdRow?.id === transactionId && candidates?.length) {
 		suggestions.push({
-			kind: "void",
-			voidRow,
+			kind: "hold",
+			holdRow,
 			candidates,
 			priority: 0,
 		});
@@ -205,7 +203,7 @@ export function TransactionInsightsTrigger({
 }
 
 function suggestionKey(suggestion: InsightSuggestion): string {
-	if (suggestion.kind === "void") return `void-${suggestion.voidRow.id}`;
+	if (suggestion.kind === "hold") return `hold-${suggestion.holdRow.id}`;
 	if (suggestion.kind === "statement")
 		return statementSuggestionKey(suggestion.match);
 	return suggestion.kind === "bnpl"
@@ -215,7 +213,7 @@ function suggestionKey(suggestion: InsightSuggestion): string {
 
 function suggestionEvidence(suggestion: InsightSuggestion): string {
 	if (suggestion.kind === "statement") return suggestion.match.evidence ?? "";
-	if (suggestion.kind === "void") {
+	if (suggestion.kind === "hold") {
 		const first = suggestion.candidates[0];
 		if (!first) return "A posted charge matches this hold.";
 		if (suggestion.candidates.length === 1)
@@ -239,7 +237,7 @@ export function TransactionInsightsPanel({
 	names,
 	readOnly,
 	onDone,
-	onMergeVoid,
+	onMergeHold,
 	onApplyStatement,
 	onChooseStatement,
 	onDismissStatement,
@@ -250,7 +248,7 @@ export function TransactionInsightsPanel({
 	readOnly: boolean;
 	onDone: () => void;
 	/** Merge a vanished hold into its posted charge, then remove the hold. */
-	onMergeVoid?: (candidateId: string) => Promise<boolean>;
+	onMergeHold?: (candidateId: string) => Promise<boolean>;
 	/** Apply an amount of the card payment to a statement. */
 	onApplyStatement?: (
 		statementId: string,
@@ -272,9 +270,9 @@ export function TransactionInsightsPanel({
 		"months",
 	);
 	const [error, setError] = useState<string | null>(null);
-	const [voidCandidateId, setVoidCandidateId] = useState("");
-	const [voidSaving, setVoidSaving] = useState(false);
-	const [voidError, setVoidError] = useState<string | null>(null);
+	const [holdCandidateId, setHoldCandidateId] = useState("");
+	const [holdSaving, setHoldSaving] = useState(false);
+	const [holdError, setHoldError] = useState<string | null>(null);
 	const [ruleDialog, setRuleDialog] = useState<"new" | "existing" | null>(null);
 	// The forecast dialog is keyed by finding id so acceptance can refresh the
 	// queue without unmounting it. Preview data follows the id, never a stale
@@ -306,12 +304,12 @@ export function TransactionInsightsPanel({
 		setError(null);
 		setDurationCount("");
 		setDurationUnit("months");
-		setVoidCandidateId(
-			active?.kind === "void"
+		setHoldCandidateId(
+			active?.kind === "hold"
 				? (active.candidates[0]?.transactionId ?? "")
 				: "",
 		);
-		setVoidError(null);
+		setHoldError(null);
 		// Keyed reset: re-run only when the queue head changes.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [activeKey]);
@@ -329,8 +327,8 @@ export function TransactionInsightsPanel({
 		setDurationUnit("months");
 		setRuleDialog(null);
 		setDialogFinding(null);
-		setVoidCandidateId("");
-		setVoidError(null);
+		setHoldCandidateId("");
+		setHoldError(null);
 	};
 
 	// A statement match leaves the queue only when the server confirms the
@@ -444,11 +442,11 @@ export function TransactionInsightsPanel({
 		);
 	}
 
-	const busy = review.isPending || dismiss.isPending || voidSaving;
+	const busy = review.isPending || dismiss.isPending || holdSaving;
 	const isBnpl = shown.kind === "bnpl";
-	const isVoid = shown.kind === "void";
-	const holdPending = shown.kind === "void" && shown.voidRow.pending === true;
-	const Icon = isVoid ? Link2 : isBnpl ? Wallet : Repeat;
+	const isHold = shown.kind === "hold";
+	const holdPending = shown.kind === "hold" && shown.holdRow.pending === true;
+	const Icon = isHold ? Link2 : isBnpl ? Wallet : Repeat;
 	const doneCount = handled.filter((key) =>
 		suggestions.some((item) => suggestionKey(item) === key),
 	).length;
@@ -457,12 +455,12 @@ export function TransactionInsightsPanel({
 	const position = doneCount + 1;
 	const total = Math.max(doneCount + open.length, 1);
 	const shownPosition = Math.min(position, total);
-	const kicker = isVoid
+	const kicker = isHold
 		? `${holdPending ? "Pending hold" : "Vanished hold"} · ${shownPosition} of ${total}`
 		: isBnpl
 			? `Payment plan · ${shownPosition} of ${total}`
 			: `Repeating payment · ${shownPosition} of ${total}`;
-	const question = isVoid
+	const question = isHold
 		? "Did this hold post as one of these charges?"
 		: isBnpl
 			? `Is this a buy now, pay later payment from ${providerLabel(shown.finding.provider)}?`
@@ -489,18 +487,18 @@ export function TransactionInsightsPanel({
 	const patternTitleText = detailsPattern
 		? patternTitle(detailsPattern, names)
 		: (dialogFinding?.title ?? "");
-	const selectedVoid =
-		shown.kind === "void"
+	const selectedHold =
+		shown.kind === "hold"
 			? (shown.candidates.find(
-					(candidate) => candidate.transactionId === voidCandidateId,
+					(candidate) => candidate.transactionId === holdCandidateId,
 				) ??
 				shown.candidates[0] ??
 				null)
 			: null;
-	const voidCandidateLabel = (value: string | null): string => {
+	const holdCandidateLabel = (value: string | null): string => {
 		if (!value) return "Choose the posted charge";
 		const candidate =
-			shown.kind === "void"
+			shown.kind === "hold"
 				? (shown.candidates.find(
 						(candidate) => candidate.transactionId === value,
 					) ?? null)
@@ -508,17 +506,17 @@ export function TransactionInsightsPanel({
 		if (!candidate) return "Unknown charge";
 		return `${candidate.name} — ${money(candidate.amount)} on ${dateLabel(candidate.date, true)}`;
 	};
-	const movesVoidClaim = Boolean(
-		shown.kind === "void" &&
-		shown.voidRow.claimScheduleId &&
-		shown.voidRow.claimOccurrenceDate &&
-		!selectedVoid?.claimScheduleId,
+	const movesHoldClaim = Boolean(
+		shown.kind === "hold" &&
+		shown.holdRow.claimScheduleId &&
+		shown.holdRow.claimOccurrenceDate &&
+		!selectedHold?.claimScheduleId,
 	);
-	const voidConflict =
-		shown.kind === "void" && voidMergeConflict(shown.voidRow, selectedVoid);
+	const holdConflict =
+		shown.kind === "hold" && voidMergeConflict(shown.holdRow, selectedHold);
 
 	const answer = (action: "confirm" | "reject") => {
-		if (busy || readOnly || isVoid) return;
+		if (busy || readOnly || isHold) return;
 		setError(null);
 		review.mutate(
 			answerInput({ id: findingId, runId, feedbackRevision: revision }, action),
@@ -535,7 +533,7 @@ export function TransactionInsightsPanel({
 
 	const snooze = () => {
 		if (busy || readOnly) return;
-		if (isVoid) {
+		if (isHold) {
 			if (active) markHandled(active);
 			return;
 		}
@@ -551,23 +549,23 @@ export function TransactionInsightsPanel({
 		);
 	};
 
-	const mergeVoid = async () => {
-		if (shown.kind !== "void" || busy || readOnly) return;
-		if (!voidCandidateId || !onMergeVoid) {
-			setVoidError("Pick the posted charge first.");
+	const mergeHold = async () => {
+		if (shown.kind !== "hold" || busy || readOnly) return;
+		if (!holdCandidateId || !onMergeHold) {
+			setHoldError("Pick the posted charge first.");
 			return;
 		}
-		setVoidError(null);
-		setVoidSaving(true);
-		const merged = await onMergeVoid(voidCandidateId);
-		setVoidSaving(false);
+		setHoldError(null);
+		setHoldSaving(true);
+		const merged = await onMergeHold(holdCandidateId);
+		setHoldSaving(false);
 		if (merged) markHandled(shown);
-		else setVoidError("The hold could not be merged. Try again.");
+		else setHoldError("The hold could not be merged. Try again.");
 	};
 
 	const saveDuration = (event?: { preventDefault?: () => void }) => {
 		event?.preventDefault?.();
-		if (busy || readOnly || isVoid) return;
+		if (busy || readOnly || isHold) return;
 		const count = Number(durationCount);
 		if (!Number.isInteger(count) || count < 1 || count > 5200) {
 			setError("Check the plan length.");
@@ -613,15 +611,15 @@ export function TransactionInsightsPanel({
 				<AlertDescription>{suggestionEvidence(shown)}</AlertDescription>
 			</Alert>
 
-			{shown.kind === "void" ? (
+			{shown.kind === "hold" ? (
 				<div className="grid gap-3">
 					{shown.candidates.length > 1 && (
 						<Field>
 							<FieldLabel htmlFor="suggestedPostedCharge">Posted as</FieldLabel>
 							<Select
-								value={voidCandidateId}
+								value={holdCandidateId}
 								onValueChange={(value) => {
-									if (value !== null) setVoidCandidateId(value);
+									if (value !== null) setHoldCandidateId(value);
 								}}
 							>
 								<SelectTrigger
@@ -629,7 +627,7 @@ export function TransactionInsightsPanel({
 									aria-label="Posted as"
 								>
 									<SelectValue placeholder="Choose the posted charge">
-										{(value: string | null) => voidCandidateLabel(value)}
+										{(value: string | null) => holdCandidateLabel(value)}
 									</SelectValue>
 								</SelectTrigger>
 								<SelectContent>
@@ -646,23 +644,23 @@ export function TransactionInsightsPanel({
 							</Select>
 						</Field>
 					)}
-					{movesVoidClaim && shown.voidRow.claimScheduleId && (
+					{movesHoldClaim && shown.holdRow.claimScheduleId && (
 						<p className="m-0 text-xs leading-relaxed text-muted-foreground">
 							The posted charge records the occurrence of{" "}
-							{names.get(shown.voidRow.claimScheduleId) ?? "its rule"} on{" "}
-							{dateLabel(shown.voidRow.claimOccurrenceDate ?? "", true)}.
+							{names.get(shown.holdRow.claimScheduleId) ?? "its rule"} on{" "}
+							{dateLabel(shown.holdRow.claimOccurrenceDate ?? "", true)}.
 						</p>
 					)}
-					{voidConflict && (
+					{holdConflict && (
 						<p className="m-0 text-xs leading-relaxed text-muted-foreground">
 							This hold and the posted charge record different occurrences.
 							Release one claim before merging so no claim is lost.
 						</p>
 					)}
-					{!movesVoidClaim &&
-						!voidConflict &&
-						shown.voidRow.claimScheduleId &&
-						selectedVoid?.claimScheduleId && (
+					{!movesHoldClaim &&
+						!holdConflict &&
+						shown.holdRow.claimScheduleId &&
+						selectedHold?.claimScheduleId && (
 							<p className="m-0 text-xs leading-relaxed text-muted-foreground">
 								The posted charge already records an occurrence. Its claim
 								stays; this hold's claim is cleared with the hold.
@@ -670,7 +668,7 @@ export function TransactionInsightsPanel({
 						)}
 					<p className="m-0 text-xs leading-relaxed text-muted-foreground">
 						The posted charge keeps its amount and date.{" "}
-						{shown.voidRow.pending
+						{shown.holdRow.pending
 							? "This removes the hold record."
 							: "This clears the vanished hold record."}
 					</p>
@@ -788,13 +786,13 @@ export function TransactionInsightsPanel({
 			)}
 
 			{(error ??
-				voidError ??
+				holdError ??
 				(review.isError || dismiss.isError
 					? "Your answer could not be saved."
 					: null)) && (
 				<FieldError>
 					{error ??
-						voidError ??
+						holdError ??
 						(review.isError || dismiss.isError
 							? "Your answer could not be saved."
 							: null)}
@@ -802,7 +800,7 @@ export function TransactionInsightsPanel({
 			)}
 
 			<div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-				{shown.kind === "void" ? (
+				{shown.kind === "hold" ? (
 					<>
 						<Button
 							type="button"
@@ -817,10 +815,10 @@ export function TransactionInsightsPanel({
 							type="button"
 							variant="default"
 							size="sm"
-							disabled={busy || readOnly || !selectedVoid || voidConflict}
-							onClick={() => void mergeVoid()}
+							disabled={busy || readOnly || !selectedHold || holdConflict}
+							onClick={() => void mergeHold()}
 						>
-							{voidSaving ? "Merging…" : "Merge and remove hold"}
+							{holdSaving ? "Merging…" : "Merge and remove hold"}
 						</Button>
 					</>
 				) : phase === "question" ? (

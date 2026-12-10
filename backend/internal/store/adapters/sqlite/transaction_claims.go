@@ -214,9 +214,6 @@ func insertClaimTx(tx *userTx, item types.TransactionClaimUpdate) error {
 	if err != nil {
 		return err
 	}
-	if !lifecycle.ownerEditable() {
-		return SyncOwned(item.TransactionID)
-	}
 	claiming := lifecycle.source != SourceUser && lifecycle.pending
 	if claiming {
 		// A claimed pending hold stays pending with no fabricated posted

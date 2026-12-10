@@ -7,7 +7,6 @@ export function transactionResponse(
 	return {
 		...transaction,
 		syncOwned: Boolean(transaction.source && transaction.source !== "user"),
-		readOnly: false,
 		source: transaction.source ?? "user",
 	};
 }

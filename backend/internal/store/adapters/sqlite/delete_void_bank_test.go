@@ -31,7 +31,7 @@ func seedVoidBankRow(t *testing.T, database store.Store, name, account, amount, 
 		t.Fatalf("seeded pending row %s missing", key)
 	}
 	voided := applyDirectives(t, database, []BankDirective{{Void: id}})
-	if voided.PendingDeleted != 1 {
+	if voided.PendingVoided != 1 {
 		t.Fatalf("void = %+v", voided)
 	}
 	return id

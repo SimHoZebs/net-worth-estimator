@@ -38,7 +38,6 @@ function transaction(
 		endDate: null,
 		annualIncrease: 0,
 		enabled: true,
-		readOnly: false,
 		claimScheduleId: null,
 		claimOccurrenceDate: null,
 		postedDate: null,

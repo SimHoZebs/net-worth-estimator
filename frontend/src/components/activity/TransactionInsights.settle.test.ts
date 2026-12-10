@@ -28,22 +28,22 @@ describe("settle suggestions in the insight queue", () => {
 		const suggestions = buildInsightSuggestions({
 			findings: [],
 			transactionId: "hold",
-			voidRow: hold({ void: true }),
+			holdRow: hold({ void: true }),
 			candidates: posted,
 		});
 		expect(suggestions).toHaveLength(1);
-		expect(suggestions[0]?.kind).toBe("void");
+		expect(suggestions[0]?.kind).toBe("hold");
 	});
 
 	it("queues a pending hold with server-ranked candidates", () => {
 		const suggestions = buildInsightSuggestions({
 			findings: [],
 			transactionId: "hold",
-			voidRow: hold({ pending: true }),
+			holdRow: hold({ pending: true }),
 			candidates: posted,
 		});
 		expect(suggestions).toHaveLength(1);
-		expect(suggestions[0]).toMatchObject({ kind: "void" });
+		expect(suggestions[0]).toMatchObject({ kind: "hold" });
 	});
 
 	it("queues no suggestion without candidates", () => {
@@ -51,20 +51,23 @@ describe("settle suggestions in the insight queue", () => {
 			buildInsightSuggestions({
 				findings: [],
 				transactionId: "hold",
-				voidRow: hold({ pending: true }),
+				holdRow: hold({ pending: true }),
 				candidates: [],
 			}),
 		).toEqual([]);
 	});
 
-	it("queues no suggestion for a settled row", () => {
-		expect(
-			buildInsightSuggestions({
-				findings: [],
-				transactionId: "hold",
-				voidRow: hold(),
-				candidates: posted,
-			}),
-		).toEqual([]);
+	it("reacts to the server list without rechecking row lifecycle", () => {
+		// Eligibility is the server's classification: settled rows never
+		// receive candidates and auto-converting pending holds receive an
+		// empty list, so a non-empty list always queues the hold action.
+		const suggestions = buildInsightSuggestions({
+			findings: [],
+			transactionId: "hold",
+			holdRow: hold(),
+			candidates: posted,
+		});
+		expect(suggestions).toHaveLength(1);
+		expect(suggestions[0]).toMatchObject({ kind: "hold" });
 	});
 });

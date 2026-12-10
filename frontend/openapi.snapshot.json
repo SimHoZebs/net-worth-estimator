@@ -7468,14 +7468,11 @@
 						},
 						"type": ["array", "null"]
 					},
-					"revision": {
-						"type": "string"
-					},
 					"transactionId": {
 						"type": "string"
 					}
 				},
-				"required": ["transactionId", "candidates", "revision"],
+				"required": ["transactionId", "candidates"],
 				"type": "object"
 			},
 			"ShareInput": {
@@ -8731,9 +8728,6 @@
 						"format": "int64",
 						"type": "integer"
 					},
-					"readOnly": {
-						"type": "boolean"
-					},
 					"receiptIds": {
 						"items": {
 							"type": "string"
@@ -8770,8 +8764,7 @@
 					"startDate",
 					"endDate",
 					"enabled",
-					"syncOwned",
-					"readOnly"
+					"syncOwned"
 				],
 				"type": "object"
 			},

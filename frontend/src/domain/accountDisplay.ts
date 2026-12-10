@@ -19,6 +19,32 @@ export function isGroupedDisplay(
 	return (account?.display?.components?.length ?? 0) > 1;
 }
 
+/**
+ * The interest and payment schedules of a grouped loan display are managed
+ * through the loan form, so the generic transaction detail treats them as
+ * read-only. Rows carry no per-row read-only signal; this derivation from
+ * the grouped display is the lock. Passthrough (1:1) displays manage no
+ * schedules, and an account list without display info cannot lock.
+ */
+export function isManagedLoanSchedule(
+	transactionId: string,
+	accounts: readonly {
+		display?: {
+			components?: readonly unknown[] | null;
+			interestScheduleId?: string | null;
+			paymentScheduleId?: string | null;
+		} | null;
+	}[],
+): boolean {
+	if (!transactionId) return false;
+	return accounts.some(
+		(account) =>
+			isGroupedDisplay(account) &&
+			(account.display?.interestScheduleId === transactionId ||
+				account.display?.paymentScheduleId === transactionId),
+	);
+}
+
 export function componentIds(account: DisplayIdentity): string[] {
 	return account.display?.components.map((c) => c.accountId) ?? [account.id];
 }
@@ -166,16 +192,6 @@ export function toDisplayTransaction(
 ): Transaction {
 	return {
 		...transaction,
-		readOnly:
-			transaction.readOnly ||
-			accounts.some(
-				(a) =>
-					isGroupedDisplay(a) &&
-					[
-						a.display!.interestScheduleId,
-						a.display!.paymentScheduleId,
-					].includes(transaction.id),
-			),
 		fromId: transaction.fromId
 			? displayAccountId(accounts, transaction.fromId)
 			: null,

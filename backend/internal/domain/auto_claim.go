@@ -378,7 +378,7 @@ func FindAutoClaims(transactions []types.Transaction, schedules []types.Schedule
 			continue
 		}
 		// Claims on void or disabled rows do not reserve their occurrence.
-		if transaction.Void || !transaction.Enabled {
+		if !ClaimedActualParticipates(*transaction) {
 			continue
 		}
 		dates, ok := claimed[transaction.Claim.ScheduleID]
@@ -414,9 +414,10 @@ func FindAutoClaims(transactions []types.Transaction, schedules []types.Schedule
 		dates[match.OccurrenceDate] = true
 		// A literal claimed actual assigned earlier in the batch counts
 		// toward the window and spike allowance for later transactions.
-		// Claimed-average inputs stay restricted to enabled, non-void,
-		// non-pending rows, matching ClaimedAmountsBySchedule.
-		if transaction.Enabled && !transaction.Void && !transaction.Pending {
+		// The match supplies the claim, so this row joins the baseline
+		// under the same rule as ClaimedAmountsBySchedule: enabled and
+		// non-void (pending claimed rows included).
+		if ExecutionParticipates(*transaction) && !transaction.Void {
 			if transactionCents, literal := autoClaimLiteralCents(transaction.Amount); literal {
 				claimsBySchedule[match.ScheduleID] = insertClaimedAmountSorted(claimsBySchedule[match.ScheduleID], ClaimedAmount{
 					OccurrenceDate: match.OccurrenceDate,

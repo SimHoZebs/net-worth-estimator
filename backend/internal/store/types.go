@@ -168,16 +168,21 @@ type SyncCheckpointKey struct {
 	Provider   string
 }
 
-// SyncApplySummary counts applied sync rows.
+// SyncApplySummary counts applied sync rows by before-and-after lifecycle:
+// pending refreshes count as pendingUpdated, settled corrections and
+// same-key settlements as settledUpdated, and a vanished hold flipping to
+// void in place counts as pendingVoided (the row is retained, not deleted).
+// Unchanged re-deliveries count nothing.
 type SyncApplySummary struct {
 	CheckpointsInserted int `json:"checkpointsInserted"`
 	CheckpointsUpdated  int `json:"checkpointsUpdated"`
 	CheckpointsSkipped  int `json:"checkpointsSkipped"`
-	PendingDeleted      int `json:"pendingDeleted"`
 	PendingInserted     int `json:"pendingInserted"`
 	PendingUpdated      int `json:"pendingUpdated"`
+	PendingVoided       int `json:"pendingVoided"`
 	SettledConverted    int `json:"settledConverted"`
 	SettledInserted     int `json:"settledInserted"`
+	SettledUpdated      int `json:"settledUpdated"`
 }
 
 // SyncProvision is one bridge account needing link resolution: an

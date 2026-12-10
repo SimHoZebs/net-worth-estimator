@@ -139,15 +139,13 @@ describe("schedule history derived from the canonical list", () => {
 		).toBeTruthy();
 	});
 
-	it("offers direct release only where the owner may remove the occurrence", async () => {
+	it("offers direct release for every recorded occurrence", async () => {
 		const editable = transaction("editable");
-		const locked = transaction("locked", { readOnly: true });
 		const pending = transaction("pending", {
-			readOnly: true,
 			pending: true,
 			syncOwned: true,
 		});
-		renderHistory([editable, locked, pending]);
+		renderHistory([editable, pending]);
 
 		expect(
 			screen.getByRole("button", { name: "Remove editable from history" }),
@@ -155,9 +153,6 @@ describe("schedule history derived from the canonical list", () => {
 		expect(
 			screen.getByRole("button", { name: "Remove pending from history" }),
 		).toBeTruthy();
-		expect(
-			screen.queryByRole("button", { name: "Remove locked from history" }),
-		).toBeNull();
 
 		fireEvent.click(
 			screen.getByRole("button", { name: "Remove editable from history" }),

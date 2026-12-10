@@ -9,6 +9,7 @@ import {
 	displayBalance,
 	effectiveDisplayBasis,
 	isGroupedDisplay,
+	isManagedLoanSchedule,
 	toDisplayAccounts,
 	toDisplayTransaction,
 } from "./accountDisplay.ts";
@@ -418,13 +419,35 @@ describe("visible accounts", () => {
 				id: "pay",
 				fromId: "checking",
 				toId: "i",
-				readOnly: false,
 				recognizedBusinessKey: "spotify",
 			} as Parameters<typeof toDisplayTransaction>[0],
 			accounts,
 		);
 		expect(row.toId).toBe("p");
-		expect(row.readOnly).toBe(true);
 		expect(row.recognizedBusinessKey).toBe("spotify");
+	});
+	it("locks grouped loan schedules as managed and leaves ordinary rows editable", () => {
+		const accounts = toDisplayAccounts(fixture());
+		// The managed payment and interest schedules derive read-only in the
+		// generic detail; no per-row readOnly field carries it.
+		expect(isManagedLoanSchedule("pay", accounts)).toBe(true);
+		expect(isManagedLoanSchedule("charge", accounts)).toBe(true);
+		expect(isManagedLoanSchedule("ordinary-row", accounts)).toBe(false);
+		expect(isManagedLoanSchedule("", accounts)).toBe(false);
+		const row = toDisplayTransaction(
+			{
+				id: "pay",
+				fromId: "checking",
+				toId: "i",
+			} as Parameters<typeof toDisplayTransaction>[0],
+			accounts,
+		);
+		expect("readOnly" in row).toBe(false);
+		// A 1:1 passthrough display manages nothing, even with schedule ids.
+		const ordinary = passthrough("cash", 100);
+		ordinary.display!.interestScheduleId = "charge";
+		ordinary.display!.paymentScheduleId = "pay";
+		expect(isManagedLoanSchedule("pay", [ordinary])).toBe(false);
+		expect(isManagedLoanSchedule("charge", [ordinary])).toBe(false);
 	});
 });

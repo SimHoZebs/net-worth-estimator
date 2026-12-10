@@ -81,7 +81,7 @@ func TestAnalysisDirtyTracksSyncChanges(t *testing.T) {
 	}
 	rev = dirty[id].Revision
 	// Void flip records distinctly.
-	if got := applyDirectives(t, s, []BankDirective{{Void: id}}); got.PendingDeleted != 1 {
+	if got := applyDirectives(t, s, []BankDirective{{Void: id}}); got.PendingVoided != 1 {
 		t.Fatalf("void = %+v", got)
 	}
 	dirty = dirtyByID(t, s, rev)

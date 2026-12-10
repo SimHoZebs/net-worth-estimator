@@ -581,10 +581,11 @@ func fundingProjectedEntry(event *types.TransactionEvent, source *fundingSourceI
 	}
 }
 
-// fundingRecordedEntry maps one settled recorded actual in the window to its
+// fundingRecordedEntry maps one recorded actual in the window to its
 // evidence entry. The amount is the realized movement from the history
-// replay; pending and void rows never reach the replay and stay
-// inspector-side concerns.
+// replay. Callers admit rows through FundingRecordedParticipates, so a
+// claimed pending hold that already executed appears here while void and
+// unclaimed pending rows do not.
 func fundingRecordedEntry(transaction *types.Transaction, accountID string, day string, realized float64, accountsByID map[string]types.Account) (types.FundingGapLedgerEntry, bool) {
 	magnitude := math.Max(0, realized)
 	amount := magnitude
@@ -697,7 +698,7 @@ func fundingGapLedgerEntries(path *types.ProjectionPath, failure *types.Transact
 	}
 	for index := range path.EffectiveModel.Transactions {
 		transaction := &path.EffectiveModel.Transactions[index]
-		if !transaction.Enabled || transaction.Pending || transaction.Void {
+		if !FundingRecordedParticipates(*transaction) {
 			continue
 		}
 		occurredDay := displayOccurredDay(transaction)

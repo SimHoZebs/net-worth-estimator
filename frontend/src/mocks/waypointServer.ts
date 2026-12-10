@@ -419,6 +419,29 @@ export function stubTestServer(
 			return ok({
 				transactionId,
 				candidates: settleCandidates.get(transactionId) ?? [],
+			});
+		}
+		// Empty-default reads for detail surfaces with no seeded evidence:
+		// findings, transfer links, receipts, and schedule occurrences.
+		if (route === "/v1/analysis-findings" && method === "GET") {
+			return ok({ findings: [], nextCursor: "" });
+		}
+		if (route === "/v1/transfer-links" && method === "GET") {
+			return ok({ links: [] });
+		}
+		const receiptsRoute = route?.match(
+			/^\/v1\/transactions\/([^/]+)\/receipts$/,
+		);
+		if (receiptsRoute && method === "GET") {
+			return ok({ receipts: [], extractionAvailable: false });
+		}
+		const occurrencesRoute = route?.match(
+			/^\/v1\/schedules\/([^/]+)\/occurrences$/,
+		);
+		if (occurrencesRoute && method === "GET") {
+			return ok({
+				scheduleId: occurrencesRoute[1],
+				occurrences: [],
 				revision: revisionValue,
 			});
 		}

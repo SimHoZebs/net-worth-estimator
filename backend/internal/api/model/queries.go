@@ -282,7 +282,6 @@ type transactionRow struct {
 	Priority        *int                              `json:"priority,omitempty"`
 	Enabled         bool                              `json:"enabled"`
 	SyncOwned       bool                              `json:"syncOwned"`
-	ReadOnly        bool                              `json:"readOnly"`
 	Claim           *types.TransactionClaim           `json:"claim,omitempty"`
 	Pending         bool                              `json:"pending,omitempty"`
 	Void            bool                              `json:"void,omitempty"`
@@ -365,8 +364,7 @@ func (s *handler) listTransactions(_ context.Context, input *struct {
 				Enabled:         transaction.Enabled,
 				SyncOwned:       syncOwned,
 				// Bank rows are owner-editable including pending and void,
-				// so the owner can edit, un-pend, or un-void them.
-				ReadOnly:        false,
+				// so the row carries no readOnly field at all.
 				Claim:           transaction.Claim,
 				Pending:         transaction.Pending,
 				Void:            transaction.Void,

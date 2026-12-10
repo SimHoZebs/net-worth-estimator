@@ -71,7 +71,9 @@ func paymentCandidate(statement types.DerivedStatement, payment paymentEvidence,
 // directPayment recognizes a single-row transfer from a cash or investment
 // account into the statement's card.
 func directPayment(model *types.FinancialModel, tx types.Transaction, statementAccounts map[string]bool) *paymentEvidence {
-	if !tx.Enabled || tx.Pending || tx.Void || tx.SourceAccountID == nil || len(tx.Destinations) != 1 || !statementAccounts[tx.Destinations[0]] {
+	// The confirmed-payment rule keeps the pending exclusion: a pending
+	// credit is not confirmed even when claiming already enabled it.
+	if !ConfirmedPaymentParticipates(tx) || tx.SourceAccountID == nil || len(tx.Destinations) != 1 || !statementAccounts[tx.Destinations[0]] {
 		return nil
 	}
 	if !isCashPayer(model, *tx.SourceAccountID) {
@@ -97,7 +99,7 @@ func linkedPayment(model *types.FinancialModel, first, second types.Transaction,
 	var outflow, inflow *types.Transaction
 	for _, candidate := range []*types.Transaction{&first, &second} {
 		tx := *candidate
-		if !tx.Enabled || tx.Pending || tx.Void {
+		if !ConfirmedPaymentParticipates(tx) {
 			continue
 		}
 		if tx.SourceAccountID != nil && len(tx.Destinations) == 0 && isCashPayer(model, *tx.SourceAccountID) {

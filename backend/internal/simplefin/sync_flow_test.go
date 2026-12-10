@@ -89,7 +89,7 @@ func TestSyncFlowPendingConvertsToSettled(t *testing.T) {
 	// the posted charge, keeping its UUID and original occurred date.
 	second := applyFlow(t, database, nil,
 		[]store.SyncTransaction{flowSettledTransaction("post-a", "Corner Store", "prime_card", "42.10", "2026-08-02", "2026-08-03")})
-	if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingDeleted != 0 {
+	if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingVoided != 0 {
 		t.Fatalf("settle = %+v, want one convert of the hold", second)
 	}
 	after := bankRowIDs(t, database)
@@ -110,7 +110,7 @@ func TestSyncFlowPendingConvertsToSettled(t *testing.T) {
 	// The settled charge stays in later feeds without duplicating.
 	third := applyFlow(t, database, nil,
 		[]store.SyncTransaction{flowSettledTransaction("post-a", "Corner Store", "prime_card", "42.10", "2026-08-02", "2026-08-03")})
-	if third.SettledConverted != 0 || third.SettledInserted != 0 || third.PendingDeleted != 0 || third.PendingUpdated != 0 {
+	if third.SettledConverted != 0 || third.SettledInserted != 0 || third.PendingVoided != 0 || third.PendingUpdated != 0 {
 		t.Fatalf("repeat = %+v", third)
 	}
 	if len(bankRowIDs(t, database)) != 1 {
@@ -151,7 +151,7 @@ func TestSyncFlowClaimedHoldSettlesInPlace(t *testing.T) {
 	// instead of inserting beside it, and the claim survives.
 	second := applyFlow(t, database, nil,
 		[]store.SyncTransaction{flowTransaction("post-a", "Corner Store", "prime_card", "42.10", false, "2026-08-03")})
-	if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingDeleted != 0 {
+	if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingVoided != 0 {
 		t.Fatalf("settle = %+v, want one convert of the claimed hold", second)
 	}
 	after := bankRowIDs(t, database)
@@ -282,7 +282,7 @@ func TestSyncFlowTipAdjustedSettleConverts(t *testing.T) {
 	}
 	second := applyFlow(t, database, nil,
 		[]store.SyncTransaction{flowTransaction("post-a", "Bistro", "prime_card", "58.00", false, "2026-08-03")})
-	if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingDeleted != 0 {
+	if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingVoided != 0 {
 		t.Fatalf("tip settle = %+v, want one convert of the hold", second)
 	}
 	after := bankRowIDs(t, database)
@@ -297,7 +297,7 @@ func TestSyncFlowTipAdjustedSettleConverts(t *testing.T) {
 	// A repeat of the identical feed is a stable no-op.
 	third := applyFlow(t, database, nil,
 		[]store.SyncTransaction{flowTransaction("post-a", "Bistro", "prime_card", "58.00", false, "2026-08-03")})
-	if third.SettledConverted != 0 || third.SettledInserted != 0 || third.PendingDeleted != 0 {
+	if third.SettledConverted != 0 || third.SettledInserted != 0 || third.PendingVoided != 0 {
 		t.Fatalf("repeat = %+v", third)
 	}
 }
@@ -308,7 +308,7 @@ func TestSyncFlowVanishedPendingVoidsAndHeals(t *testing.T) {
 	applyFlow(t, database,
 		[]store.SyncTransaction{flowTransaction("pend-a", "Corner Store", "prime_card", "42.10", true, "2026-08-02")}, nil)
 	voided := applyFlow(t, database, nil, nil)
-	if voided.PendingDeleted != 1 {
+	if voided.PendingVoided != 1 {
 		t.Fatalf("void = %+v", voided)
 	}
 	rows := bankRowIDs(t, database)
@@ -339,7 +339,7 @@ func TestSyncFlowAmbiguousSettleVoidsAndInsertsBoth(t *testing.T) {
 		flowTransaction("post-a", "Corner Store", "prime_card", "42.10", false, "2026-08-03"),
 		flowTransaction("post-b", "Corner Store late", "prime_card", "42.10", false, "2026-08-04"),
 	})
-	if summary.SettledConverted != 0 || summary.SettledInserted != 2 || summary.PendingDeleted != 1 {
+	if summary.SettledConverted != 0 || summary.SettledInserted != 2 || summary.PendingVoided != 1 {
 		t.Fatalf("ambiguous = %+v", summary)
 	}
 	if len(bankRowIDs(t, database)) != 3 {
@@ -551,7 +551,7 @@ func TestSettledBankActualEndToEndFromProviderFeed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("repeat: %v", err)
 	}
-	if repeat.SettledInserted != 0 || repeat.SettledConverted != 0 || repeat.PendingUpdated != 0 || repeat.PendingDeleted != 0 || repeat.CheckpointsInserted != 0 {
+	if repeat.SettledInserted != 0 || repeat.SettledConverted != 0 || repeat.PendingUpdated != 0 || repeat.PendingVoided != 0 || repeat.CheckpointsInserted != 0 {
 		t.Fatalf("repeat feed must be a no-op: %+v", repeat)
 	}
 	again, err := database.LoadModel()
@@ -596,10 +596,10 @@ func TestPendingSeedSettlementPreservesDatesForSameAndNewKeys(t *testing.T) {
 			feed := settledFlowFeedWithoutTransactedAt(test.postedID, posted)
 			second, model := applyProviderFeed(t, database, feed, time.Unix(1773140400, 0).UTC())
 			if test.sameKey {
-				if second.PendingUpdated != 1 || second.SettledInserted != 0 || second.SettledConverted != 0 || second.PendingDeleted != 0 {
-					t.Fatalf("same-key settlement = %+v, want one upsert", second)
+				if second.SettledUpdated != 1 || second.PendingUpdated != 0 || second.SettledInserted != 0 || second.SettledConverted != 0 || second.PendingVoided != 0 {
+					t.Fatalf("same-key settlement = %+v, want one settled update", second)
 				}
-			} else if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingUpdated != 0 || second.PendingDeleted != 0 {
+			} else if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingUpdated != 0 || second.PendingVoided != 0 {
 				t.Fatalf("new-key settlement = %+v, want one conversion", second)
 			}
 			if len(model.Transactions) != 1 {
@@ -676,8 +676,8 @@ func TestSameKeyClaimedHoldReceivesRealPostingEndToEnd(t *testing.T) {
 
 	feed := settledFlowFeedWithoutTransactedAt("auth1", posted)
 	second, settledModel := applyProviderFeed(t, database, feed, time.Unix(1773140400, 0).UTC())
-	if second.PendingUpdated != 1 || second.SettledInserted != 0 || second.SettledConverted != 0 || second.PendingDeleted != 0 {
-		t.Fatalf("real posting = %+v, want one same-key upsert", second)
+	if second.SettledUpdated != 1 || second.PendingUpdated != 0 || second.SettledInserted != 0 || second.SettledConverted != 0 || second.PendingVoided != 0 {
+		t.Fatalf("real posting = %+v, want one same-key settled update", second)
 	}
 	bank, err := database.LoadBankTransactions()
 	if err != nil || len(bank) != 1 {
@@ -741,8 +741,8 @@ func TestAutoClaimedHoldReceivesSameInstantFinalPostingEndToEnd(t *testing.T) {
 	finalFeed.Accounts[0].Transactions[0].Amount = "-125.00"
 	finalFeed.Accounts[0].Transactions[0].Description = "GROCERIES FINAL"
 	second, settledModel := applyProviderFeed(t, database, finalFeed, time.Unix(1773140400, 0).UTC())
-	if second.PendingUpdated != 1 || second.SettledInserted != 0 || second.SettledConverted != 0 || second.PendingDeleted != 0 {
-		t.Fatalf("same-instant final posting = %+v, want one same-key upsert", second)
+	if second.SettledUpdated != 1 || second.PendingUpdated != 0 || second.SettledInserted != 0 || second.SettledConverted != 0 || second.PendingVoided != 0 {
+		t.Fatalf("same-instant final posting = %+v, want one same-key settled update", second)
 	}
 	if len(settledModel.Transactions) != 1 {
 		t.Fatalf("settled rows = %+v, want exactly one", settledModel.Transactions)
@@ -829,8 +829,8 @@ func TestBankCorrectionAfterOwnerEditAppliesBankFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("apply correction: %v", err)
 	}
-	if summary.PendingUpdated != 1 {
-		t.Fatalf("correction summary = %+v, want one update", summary)
+	if summary.SettledUpdated != 1 || summary.PendingUpdated != 0 {
+		t.Fatalf("correction summary = %+v, want one settled update", summary)
 	}
 	after, err := database.LoadBankTransactions()
 	if err != nil || len(after) != 1 {
@@ -880,7 +880,7 @@ func TestPendingSeedConvertsToSettledEndToEnd(t *testing.T) {
 	}
 	settled := settledFeed(t, 1773140400, 1773129600)
 	second, converted := applyProviderFeed(t, database, &settled, time.Unix(1773140400, 0).UTC())
-	if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingDeleted != 0 {
+	if second.SettledConverted != 1 || second.SettledInserted != 0 || second.PendingVoided != 0 {
 		t.Fatalf("settlement = %+v, want one convert of the hold", second)
 	}
 	if len(converted.Transactions) != 1 {

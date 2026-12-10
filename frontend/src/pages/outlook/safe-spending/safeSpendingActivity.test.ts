@@ -207,10 +207,12 @@ describe("safe spending recorded activity", () => {
 
 	it("includes pending rows and omits void, disabled, excluded, and scheduled rows", () => {
 		const result = activity([
-			transaction("pending", {
+			transaction("pending-disabled", {
 				enabled: false,
 				pending: true,
 				syncOwned: true,
+				claimScheduleId: null,
+				claimOccurrenceDate: null,
 			}),
 			transaction("void", { void: true, enabled: false, syncOwned: true }),
 			transaction("disabled", { enabled: false }),
@@ -223,11 +225,18 @@ describe("safe spending recorded activity", () => {
 				startDate: "2026-12-01",
 			}),
 		]);
-		expect(ids(result.spending)).toEqual(["pending"]);
+		// A pending-disabled unclaimed hold counts as evidence: it appears
+		// in the list and in the count and totals.
+		expect(ids(result.spending)).toEqual(["pending-disabled"]);
 		expect(result.spending[0]).toMatchObject({
 			pending: true,
 			excluded: false,
 		});
+		expect(result.count).toBe(1);
+		expect(result.summary.total).toBe(10);
+		expect(result.summary.byCard).toEqual([
+			{ id: card.id, name: "Test card", amount: 10 },
+		]);
 	});
 
 	it("omits income and retains categorized refunds as spending credits", () => {

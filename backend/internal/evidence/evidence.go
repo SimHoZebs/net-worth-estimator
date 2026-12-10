@@ -14,9 +14,10 @@ import (
 
 // Fact reports whether a stored movement is owner or bank evidence rather than
 // a projection row. Pending is bank evidence even when simulation intentionally
-// disables it.
+// disables it. The rule is owned by domain.EvidenceParticipates so every
+// participation surface shares one definition.
 func Fact(t types.Transaction) bool {
-	return (t.Enabled || t.Pending) && !t.Void && t.Source != "projected"
+	return domain.EvidenceParticipates(t)
 }
 
 // Posted reports whether a stored movement is posted evidence at the cut.

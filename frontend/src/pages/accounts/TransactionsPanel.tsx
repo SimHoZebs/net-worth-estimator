@@ -13,7 +13,10 @@ import {
 	TransactionGroupHeader,
 	TransactionTable,
 } from "../../components/activity/TransactionTable.tsx";
-import { scheduleTransaction } from "../../domain/accountActivity.ts";
+import {
+	isExcluded,
+	scheduleTransaction,
+} from "../../domain/accountActivity.ts";
 import { dateLabel, money } from "../../domain/format.ts";
 import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
 import { cn } from "@/lib/utils.ts";
@@ -96,13 +99,7 @@ export function TransactionsPanel({
 							</TransactionGroupHeader>
 							{group.items.map((transaction) => {
 								const pending = isPendingTransaction(transaction);
-								// Bank lifecycle states are evidence, never exclusions: a
-								// settled sync row counts as excluded only when the owner
-								// disables it.
-								const excluded =
-									!transaction.enabled &&
-									(transaction.syncOwned !== true ||
-										(!pending && transaction.void !== true));
+								const excluded = isExcluded(transaction);
 								// External endpoints only restate the direction, so the
 								// route names real accounts only. Dates and cadences
 								// live in the group headers above the rows.

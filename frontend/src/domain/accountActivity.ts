@@ -231,10 +231,7 @@ export function accountTransactions({
 				requested: transaction.amount,
 				shortfall: 0,
 				constraint: null,
-				excluded:
-					!transaction.enabled &&
-					(transaction.syncOwned !== true ||
-						(!isPendingTransaction(transaction) && transaction.void !== true)),
+				excluded: isExcluded(transaction),
 				pending: isPendingTransaction(transaction),
 				void: transaction.void === true,
 			});
@@ -308,17 +305,23 @@ export function accountTransactions({
 }
 
 /**
- * Exclusion badge for one activity row. TERMS reserves "Excluded from
- * account" for an owner-disabled settled row only: pending and void bank
- * rows are lifecycle states with their own labels, so they never show an
- * exclusion badge. Anything else shows none.
+ * The one exclusion rule for every activity surface. TERMS reserves
+ * "Excluded from account" for an owner-disabled settled row only:
+ * pending and void bank rows are lifecycle states with their own labels,
+ * so they never count as excluded. Schedules carry no bank lifecycle, so
+ * the kind is explicit: a schedule is excluded exactly when disabled.
+ * Activity producers, the transactions panel, recurring rules, and the
+ * schedule capsule all read this boolean instead of re-deriving it.
  */
-export function detailExcludedBadge(
-	row: Pick<AccountTransaction, "excluded" | "pending" | "void">,
-): "excluded-from-account" | null {
-	return row.excluded && !row.pending && !row.void
-		? "excluded-from-account"
-		: null;
+export function isExcluded(
+	transaction: Pick<Transaction, "kind" | "enabled" | "pending" | "void">,
+): boolean {
+	if (transaction.kind === "schedule") return !transaction.enabled;
+	return (
+		!transaction.enabled &&
+		!isPendingTransaction(transaction) &&
+		transaction.void !== true
+	);
 }
 
 /**
@@ -377,10 +380,7 @@ export function scheduleTransaction({
 		requested,
 		shortfall: Math.max(0, requested - amount),
 		constraint: null,
-		excluded:
-			!transaction.enabled &&
-			(transaction.syncOwned !== true ||
-				(!pending && transaction.void !== true)),
+		excluded: isExcluded(transaction),
 		pending,
 		void: transaction.void === true,
 	};

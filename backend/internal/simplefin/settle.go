@@ -12,11 +12,10 @@ import (
 // SettleCandidate is one settled bank row that could be the posted version
 // of a hold, with evidence used to rank it.
 type SettleCandidate struct {
-	Transaction       types.Transaction
-	Cents             int64
-	DayGapDays        int
-	AmountDeltaCents  int64
-	DescriptorChanged bool
+	Transaction      types.Transaction
+	Cents            int64
+	DayGapDays       int
+	AmountDeltaCents int64
 }
 
 func absInt64(value int64) int64 {
@@ -40,25 +39,51 @@ func settleCandidate(voidRow types.Transaction, candidate types.Transaction) (Se
 	}
 	gap := reconciliationInstant(candidate) - reconciliationInstant(voidRow)
 	return SettleCandidate{
-		Transaction:       candidate,
-		Cents:             candidateCents,
-		DayGapDays:        int(math.Round(math.Abs(float64(gap)) / 86400)),
-		AmountDeltaCents:  candidateCents - staleCents,
-		DescriptorChanged: !merchantNamesContain(voidRow.Name, candidate.Name),
+		Transaction:      candidate,
+		Cents:            candidateCents,
+		DayGapDays:       int(math.Round(math.Abs(float64(gap)) / 86400)),
+		AmountDeltaCents: candidateCents - staleCents,
 	}, true
+}
+
+// SettleHoldClass is the one settlement-eligibility classification every
+// layer reads. ServableHold rows receive ranked candidates; a live
+// pending hold in an auto-converting profile is still a hold (the matcher
+// answers an empty list and the picker stays hidden) but never serves
+// candidates; anything else is not a hold at all.
+type SettleHoldClass int
+
+const (
+	SettleHoldNotHold SettleHoldClass = iota
+	SettleHoldServable
+	SettleHoldAutoConverting
+)
+
+// ClassifySettleHold decides settlement eligibility in one place: a
+// vanished hold always qualifies, a live pending hold qualifies only when
+// its merchant profile never auto-converts, and non-bank or settled rows
+// are not holds.
+func ClassifySettleHold(transaction types.Transaction) SettleHoldClass {
+	if transaction.Source != store.SourceBankSync {
+		return SettleHoldNotHold
+	}
+	if transaction.Void && !transaction.Pending {
+		return SettleHoldServable
+	}
+	if transaction.Pending && !transaction.Void {
+		if profileForTransaction(transaction).AutoConvert {
+			return SettleHoldAutoConverting
+		}
+		return SettleHoldServable
+	}
+	return SettleHoldNotHold
 }
 
 // SettleHoldEligible reports whether the row can receive settlement
 // candidates: a vanished hold, or a live pending hold in a profile that
 // never auto-converts; auto-converting holds need no picker.
 func SettleHoldEligible(transaction types.Transaction) bool {
-	if transaction.Source != store.SourceBankSync {
-		return false
-	}
-	if transaction.Void && !transaction.Pending {
-		return true
-	}
-	return transaction.Pending && !transaction.Void && !profileForTransaction(transaction).AutoConvert
+	return ClassifySettleHold(transaction) == SettleHoldServable
 }
 
 // SettleCandidates returns settled bank rows that could be the posted
@@ -66,7 +91,7 @@ func SettleHoldEligible(transaction types.Transaction) bool {
 // then amount closeness; the caller decides whether the pair is unique.
 func SettleCandidates(hold store.BankRow, bank []store.BankRow) []SettleCandidate {
 	voidRow := hold.Transaction
-	if !SettleHoldEligible(voidRow) || !hasSimpleFINKey(hold) {
+	if ClassifySettleHold(voidRow) != SettleHoldServable || !hasSimpleFINKey(hold) {
 		return nil
 	}
 	if cents, ok := transactionAmountCents(voidRow); !ok || cents <= 0 {

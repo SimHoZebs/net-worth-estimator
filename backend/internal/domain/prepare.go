@@ -89,11 +89,11 @@ func collectHistoryEvents(model *types.FinancialModel, earliestDay, projectionSt
 	addedTransaction := map[string]bool{}
 	for date, occurrences := range history.ByDate {
 		for _, occurrence := range occurrences {
-			// Enabled alone decides execution. Pending and void are
-			// stored provider lifecycle metadata; translation assigns
-			// them Enabled false, and the engine never reinterprets
-			// them here.
-			if !occurrence.Transaction.Enabled {
+			// The execution rule (domain.ExecutionParticipates) decides:
+			// enabled alone. Pending and void are stored provider
+			// lifecycle metadata; translation assigns them Enabled
+			// false, and the engine never reinterprets them here.
+			if !ExecutionParticipates(*occurrence.Transaction) {
 				continue
 			}
 			instant, err := EffectiveOccurrenceInstant(occurrence, date)
@@ -123,7 +123,7 @@ func collectHistoryEvents(model *types.FinancialModel, earliestDay, projectionSt
 		if addedTransaction[transaction.ID] {
 			continue
 		}
-		if !transaction.Enabled {
+		if !ExecutionParticipates(*transaction) {
 			continue
 		}
 		day := transactionDay(transaction)

@@ -869,7 +869,7 @@ func testApplySyncRefreshesPendingSnapshot(t *testing.T, newStore func(*testing.
 		syncPendingDirective(syncPendingTransaction("c", "prime_card", "2026-08-03")),
 		{Void: ids["Pending a"]},
 	})
-	if err != nil || second.PendingDeleted != 1 || second.PendingInserted != 1 || second.PendingUpdated != 1 {
+	if err != nil || second.PendingVoided != 1 || second.PendingInserted != 1 || second.PendingUpdated != 1 {
 		t.Fatalf("second apply = %+v, err %v", second, err)
 	}
 	reloaded, err := st.LoadModel()

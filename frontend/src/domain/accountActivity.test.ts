@@ -8,8 +8,8 @@ import {
 import {
 	accountTransactions,
 	defaultActivityFilters,
-	detailExcludedBadge,
 	filterTransactions,
+	isExcluded,
 } from "./accountActivity.ts";
 
 const projection = activityProjection();
@@ -72,7 +72,6 @@ describe("account-scoped transactions", () => {
 			endDate: null,
 			annualIncrease: 0,
 			enabled: true,
-			readOnly: true,
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: "2026-01-05",
@@ -217,7 +216,6 @@ describe("account-scoped transactions", () => {
 			endDate: null,
 			annualIncrease: 0,
 			enabled: true,
-			readOnly: false,
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
@@ -338,7 +336,6 @@ describe("account-scoped transactions", () => {
 			endDate: null,
 			annualIncrease: 0,
 			enabled: false,
-			readOnly: true,
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
@@ -379,7 +376,6 @@ describe("account-scoped transactions", () => {
 			endDate: null,
 			annualIncrease: 0,
 			enabled: false,
-			readOnly: true,
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
@@ -420,7 +416,6 @@ describe("account-scoped transactions", () => {
 				kind: "transaction",
 				startDate: "2026-09-25",
 				enabled: false,
-				readOnly: true,
 				pending: true,
 			});
 			const fixtureProjection = activityProjection(data);
@@ -437,7 +432,8 @@ describe("account-scoped transactions", () => {
 					amount: 42.1,
 					source: "historical",
 					pending: true,
-					excluded: true,
+					// Pending is a lifecycle label, never an exclusion.
+					excluded: false,
 				}),
 			]);
 		},
@@ -559,7 +555,6 @@ describe("bank evidence statuses", () => {
 			endDate: null,
 			annualIncrease: 0,
 			enabled: true,
-			readOnly: true,
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
@@ -580,7 +575,6 @@ describe("bank evidence statuses", () => {
 			endDate: null,
 			annualIncrease: 0,
 			enabled: false,
-			readOnly: false,
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
@@ -626,7 +620,6 @@ describe("bank evidence statuses", () => {
 			endDate: null,
 			annualIncrease: 0,
 			enabled: false,
-			readOnly: true,
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
@@ -649,22 +642,61 @@ describe("bank evidence statuses", () => {
 	});
 });
 
-describe("detail exclusion badge", () => {
+describe("isExcluded", () => {
 	it("reserves Excluded from account for an owner-disabled settled row", () => {
 		expect(
-			detailExcludedBadge({ excluded: true, pending: false, void: false }),
-		).toBe("excluded-from-account");
+			isExcluded({
+				kind: "transaction",
+				enabled: false,
+				pending: false,
+				void: false,
+			}),
+		).toBe(true);
 	});
 
-	it("shows no exclusion badge for pending or void lifecycle states", () => {
+	it("never excludes pending or void lifecycle states", () => {
 		expect(
-			detailExcludedBadge({ excluded: true, pending: true, void: false }),
-		).toBeNull();
+			isExcluded({
+				kind: "transaction",
+				enabled: false,
+				pending: true,
+				void: false,
+			}),
+		).toBe(false);
 		expect(
-			detailExcludedBadge({ excluded: true, pending: false, void: true }),
-		).toBeNull();
+			isExcluded({
+				kind: "transaction",
+				enabled: false,
+				pending: false,
+				void: true,
+			}),
+		).toBe(false);
 		expect(
-			detailExcludedBadge({ excluded: false, pending: false, void: false }),
-		).toBeNull();
+			isExcluded({
+				kind: "transaction",
+				enabled: true,
+				pending: false,
+				void: false,
+			}),
+		).toBe(false);
+	});
+
+	it("excludes a schedule exactly when it is disabled", () => {
+		expect(
+			isExcluded({
+				kind: "schedule",
+				enabled: false,
+				pending: false,
+				void: false,
+			}),
+		).toBe(true);
+		expect(
+			isExcluded({
+				kind: "schedule",
+				enabled: true,
+				pending: false,
+				void: false,
+			}),
+		).toBe(false);
 	});
 });

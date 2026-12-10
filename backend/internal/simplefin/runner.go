@@ -249,9 +249,10 @@ func (r *Runner) fetchAndApply(ctx context.Context) error {
 		"checkpoints_skipped", out.Applied.CheckpointsSkipped,
 		"pending_inserted", out.Applied.PendingInserted,
 		"pending_updated", out.Applied.PendingUpdated,
-		"pending_deleted", out.Applied.PendingDeleted,
+		"pending_voided", out.Applied.PendingVoided,
 		"settled_inserted", out.Applied.SettledInserted,
 		"settled_converted", out.Applied.SettledConverted,
+		"settled_updated", out.Applied.SettledUpdated,
 		"notices", len(out.Notices), "skipped", skipped)
 	return nil
 }

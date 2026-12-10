@@ -49,12 +49,12 @@ function candidate(
 	};
 }
 
-function renderVoidPanel(
-	voidRow: Transaction,
+function renderHoldPanel(
+	holdRow: Transaction,
 	candidates: SettleCandidateRow[],
 ) {
 	const suggestions: InsightSuggestion[] = [
-		{ kind: "void", voidRow, candidates, priority: 0 },
+		{ kind: "hold", holdRow, candidates, priority: 0 },
 	];
 	render(
 		<QueryClientProvider client={new QueryClient()}>
@@ -63,7 +63,7 @@ function renderVoidPanel(
 				names={new Map()}
 				readOnly={false}
 				onDone={() => {}}
-				onMergeVoid={async () => true}
+				onMergeHold={async () => true}
 			/>
 		</QueryClientProvider>,
 	);
@@ -117,7 +117,7 @@ describe("voidMergeConflict", () => {
 
 describe("merge and remove hold", () => {
 	it("disables the merge with an explanation when occurrences differ", () => {
-		renderVoidPanel(hold(), [
+		renderHoldPanel(hold(), [
 			candidate({ claimScheduleId: "rule", claimOccurrenceDate: "2026-10-22" }),
 		]);
 		expect(
@@ -131,7 +131,7 @@ describe("merge and remove hold", () => {
 	});
 
 	it("keeps the merge when both sides record the same occurrence", () => {
-		renderVoidPanel(hold(), [
+		renderHoldPanel(hold(), [
 			candidate({ claimScheduleId: "rule", claimOccurrenceDate: "2026-10-15" }),
 		]);
 		expect(
@@ -145,7 +145,7 @@ describe("merge and remove hold", () => {
 	});
 
 	it("moves the claim when the posted charge records none", () => {
-		renderVoidPanel(hold(), [candidate()]);
+		renderHoldPanel(hold(), [candidate()]);
 		expect(
 			(
 				screen.getByRole("button", {

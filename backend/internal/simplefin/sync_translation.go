@@ -91,18 +91,6 @@ func checkpointInstant(balanceDate int64, now time.Time) int64 {
 	return now.Unix()
 }
 
-func truncateLabel(description string) string {
-	name := strings.TrimSpace(description)
-	if name == "" {
-		return "Pending card charge"
-	}
-	runes := []rune(name)
-	if len(runes) > 80 {
-		return string(runes[:80])
-	}
-	return name
-}
-
 // Translate converts an account set into checkpoints plus bank mirror
 // rows. Every mapped USD account contributes its transactions: pending
 // ones seed pending rows, posted ones become settled candidates. Charges,
@@ -182,7 +170,7 @@ func Translate(set *AccountSet, resolved map[string]string, now time.Time) (*Tra
 				TransactionID:     transaction.ID,
 				Facts:             transactionFacts(transaction, account.Currency, accountTypeHint(account)),
 				Transaction: types.Transaction{
-					Name:   truncateLabel(transaction.Description),
+					Name:   domain.TruncateBankName(transaction.Description),
 					Source: store.SourceBankSync,
 					Amount: types.TransactionAmountResolution{
 						Resolver: "expression",

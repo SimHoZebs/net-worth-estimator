@@ -1,8 +1,30 @@
 # Pending settlement and occurrence claims
 
 A pending bank row is an authorization, not a posted charge. Sync stores it
-disabled, so it never moves balances. A live hold shows **Pending**; a hold
-that vanished without a posted charge shows **Did not post**.
+disabled. A live hold shows **Pending**; a hold that vanished without a
+posted charge shows **Did not post**. Which rows each surface counts is
+defined once as the named participation rules in
+[TERMS section B](TERMS.md#b-balance-check); the matrix below is those
+rules applied to the six lifecycle states.
+
+## Participation matrix
+
+| State | Execution | Evidence | Confirmed payment | Funding entries | Claimed-average baseline |
+| --- | --- | --- | --- | --- | --- |
+| Pending, disabled, unclaimed | No | Yes | No | No | No |
+| Pending, enabled, claimed | Yes | Yes | No | Yes | Yes |
+| Void, disabled | No | No | No | No | No |
+| Void, enabled | Yes | No | No | No | No |
+| Settled, enabled, unclaimed | Yes | Yes | Yes | Yes | No |
+| Settled, owner-disabled | No | No | No | No | No |
+
+The claimed-average column counts claimed rows only, so a settled enabled
+claimed row counts there too. A claimed pending hold therefore already
+moves balances, funding ledgers, and the claimed-average baseline while a
+statement payment still refuses it as unconfirmed credit; that refusal is
+the conservative-credit exception named in TERMS, kept deliberately. An
+unclaimed pending hold counts only as evidence, and an enabled void row
+executes while counting as evidence nowhere.
 
 ## Settlement decision table
 
@@ -42,10 +64,10 @@ leaves the posted charge unchanged.
 
 ### Pending claims on holds
 
-Claiming keeps a pending hold pending and only enables it so it participates in
-projections and Safe Spending; it stays pending with no fabricated posted date.
-The normal same-key settlement fills the real posted date. A claim that supplies
-a posted date settles immediately with that date. The editor rejects a claim
+Claiming keeps a pending hold pending and only enables it (see the matrix
+above); it stays pending with no fabricated posted date. The normal
+same-key settlement fills the real posted date. A claim that supplies a
+posted date settles immediately with that date. The editor rejects a claim
 with no occurrence date instead of saving the row unlinked.
 
 ### Settled rows and later bank rows
@@ -91,21 +113,9 @@ dates modal, which promotes the row to settled enabled with that posted instant.
 There is no manual void; void is a sync-only concept. Clear-only is enforced from
 the sync side: the owner cannot set pending or void, and a settled row never
 becomes pending or void by an owner write. A pending seed has no posted date.
-Setting a posted date while the bank still reports the same pending key is
-ephemeral; the next sync refresh restores the bank's pending lifecycle.
-
-Owner lifecycle transition matrix (bank rows only):
-
-| From | Owner action | Result |
-| --- | --- | --- |
-| Settled | Set pending/void true | Ignored, remains settled |
-| Settled | Change dates | Enabled stays as stored |
-| Pending | Set a posted date | Settled enabled with that posted date |
-| Pending | Set void true | Ignored |
-| Void | Set a posted date | Settled enabled with that posted date |
-| Void | Set pending true | Ignored |
-
-Void rows are editable and may be restored the same way by setting a posted date.
+Void rows are editable and may be restored the same way by setting a posted
+date. The full owner transition table, including the ephemeral-settle
+note, is [Appendix B](#appendix-b-owner-lifecycle-edits-and-claimed-average-matching).
 
 Validation requires each claimed occurrence to be a scheduled date of an
 existing rule, with one claim per rule and date.
@@ -119,21 +129,12 @@ the schedule leaves its automatic claims intact. Schedules with no promotion
 keep the name-based match, and every other route, date-window, and
 single-winner gate stays unchanged.
 
-Amount matching depends on the schedule's amount. A literal schedule claims a
-row whose amount is within ±15% of the literal. A claimed-average schedule
-(`claimed-average` amount provider, see the amounts section of
-TECHNICAL_OVERVIEW) claims a row within ±15% of its robust-average baseline:
-the robust average over the last-window claims, computed by the same function
-the provider uses and falling back to the schedule's `fallback` amount when
-fewer than two claims are in the window. A row outside ±15% of that baseline
-still claims as a spike when simulating its insertion into the same
-last-window claims keeps spikes within the schedule's spike allowance and
-the new amount is itself an excluded spike (developer configuration
-`ClaimedAverageConfig.SpikeAllowance` in `DefaultClaimedAverageConfig`, not a
-user setting); otherwise it does not claim. A claim assigned earlier in the
-same batch counts toward the window and spike allowance for later
-transactions in that batch. Within-±15% candidates beat spike candidates,
-and zero or multiple winners still means no automatic claim.
+Amount matching depends on the schedule's amount: a literal schedule claims
+within ±15% of the literal, and a claimed-average schedule claims within
+±15% of its robust-average baseline (with spike handling for rows outside
+the band). The full matching arithmetic, including spike allowance and
+same-batch counting, is
+[Appendix B](#appendix-b-owner-lifecycle-edits-and-claimed-average-matching).
 
 ## Appendix A: merchant profiles
 
@@ -156,3 +157,35 @@ The shared conformance fixture in
 `backend/internal/simplefin/testdata/settle-cases.json` is the behavior
 contract. It covers renamed authorizations, tips, estimates, gas floors,
 longer lodging windows, marketplace splits, and the rejection cases.
+
+## Appendix B: owner lifecycle edits and claimed-average matching
+
+Setting a posted date while the bank still reports the same pending key is
+ephemeral; the next sync refresh restores the bank's pending lifecycle.
+
+Owner lifecycle transition matrix (bank rows only):
+
+| From | Owner action | Result |
+| --- | --- | --- |
+| Settled | Set pending/void true | Ignored, remains settled |
+| Settled | Change dates | Enabled stays as stored |
+| Pending | Set a posted date | Settled enabled with that posted date |
+| Pending | Set void true | Ignored |
+| Void | Set a posted date | Settled enabled with that posted date |
+| Void | Set pending true | Ignored |
+
+Amount matching depends on the schedule's amount. A literal schedule claims a
+row whose amount is within ±15% of the literal. A claimed-average schedule
+(`claimed-average` amount provider, see the amounts section of
+TECHNICAL_OVERVIEW) claims a row within ±15% of its robust-average baseline:
+the robust average over the last-window claims, computed by the same function
+the provider uses and falling back to the schedule's `fallback` amount when
+fewer than two claims are in the window. A row outside ±15% of that baseline
+still claims as a spike when simulating its insertion into the same
+last-window claims keeps spikes within the schedule's spike allowance and
+the new amount is itself an excluded spike (developer configuration
+`ClaimedAverageConfig.SpikeAllowance` in `DefaultClaimedAverageConfig`, not a
+user setting); otherwise it does not claim. A claim assigned earlier in the
+same batch counts toward the window and spike allowance for later
+transactions in that batch. Within-±15% candidates beat spike candidates,
+and zero or multiple winners still means no automatic claim.

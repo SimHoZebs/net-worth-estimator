@@ -70,7 +70,7 @@ export function fixtureModel(
 				postedTime: stamp(row.postedDate ?? row.startDate),
 				transactionTime: stamp(row.startDate),
 				enabled: row.enabled,
-				source: row.readOnly ? "banksync" : "user",
+				source: row.syncOwned ? "banksync" : "user",
 				pending: row.pending ?? false,
 				void: row.void,
 				...(row.claimScheduleId && row.claimOccurrenceDate

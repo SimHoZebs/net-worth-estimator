@@ -256,17 +256,8 @@ func bankFactsAmountCents(raw string) (int64, bool) {
 	return money.Cents(parsed.Value)
 }
 
-func truncateBankName(description string) string {
-	name := strings.TrimSpace(description)
-	if name == "" {
-		return "Pending card charge"
-	}
-	runes := []rune(name)
-	if len(runes) > 80 {
-		return string(runes[:80])
-	}
-	return name
-}
+// Bank names use the shared domain.TruncateBankName rule so a claimed-row
+// refresh compares the stored name against exactly what translation wrote.
 
 // tryApplySettledBankCorrection applies a same-key settled bank correction
 // without touching owner-owned fields. It compares the incoming bank values
@@ -389,11 +380,7 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 			if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&factsRaw); err == nil {
 				var storedFacts types.TransactionFacts
 				if err := json.Unmarshal([]byte(factsRaw), &storedFacts); err == nil {
-					expected := storedFacts.Description
-					if len([]rune(expected)) > 80 {
-						expected = string([]rune(expected)[:80])
-					}
-					expected = truncateBankName(expected)
+					expected := domain.TruncateBankName(storedFacts.Description)
 					if storedName != expected && storedName != storedFacts.Description {
 						name = storedName
 					}
@@ -469,10 +456,42 @@ func mirrorAccount(transaction types.Transaction) (string, bool) {
 	return "", false
 }
 
+// bankRowSnapshot is the comparable stored state of one bank row across a
+// writeBankValues refresh: every core column the refresh writes plus the
+// sim-side enabled flag. Before/after equality decides whether an upsert
+// changed anything, and the after lifecycle decides which counter moves.
+type bankRowSnapshot struct {
+	name            string
+	sourceAccountID sql.NullString
+	destinations    string
+	amount          string
+	postedTime      int64
+	transactionTime int64
+	pending         bool
+	void            bool
+	enabled         bool
+}
+
+func loadBankRowSnapshot(tx *userTx, id string) (bankRowSnapshot, error) {
+	var snapshot bankRowSnapshot
+	var pending, voided, enabled int64
+	err := tx.QueryRow(`SELECT t.name, t.source_account_id, t.destination_account_ids, t.amount_resolution_json, t.posted_time, t.transaction_time, t.pending, t.void, COALESCE(s.enabled, 0)
+		FROM transactions t LEFT JOIN transaction_sim s ON s.transaction_id = t.id AND s.user_id = t.user_id
+		WHERE t.id = ? AND t.user_id = :user_id`, id).Scan(
+		&snapshot.name, &snapshot.sourceAccountID, &snapshot.destinations, &snapshot.amount,
+		&snapshot.postedTime, &snapshot.transactionTime, &pending, &voided, &enabled)
+	if err != nil {
+		return snapshot, fmt.Errorf("read bank row %s: %w", id, err)
+	}
+	snapshot.pending, snapshot.void, snapshot.enabled = pending != 0, voided != 0, enabled != 0
+	return snapshot, nil
+}
+
 // applyBankDirectives executes reconciled bank writes in the caller's
 // transaction. Counters classify by before/after state, never by provider
-// behavior: inserts split on the carried lifecycle flag, updates count as
-// refreshes, conversions and void flips count on actual change.
+// behavior: inserts split on the carried lifecycle flag, updates count by
+// their after lifecycle only when the row actually changed, conversions
+// count on the matched pair, and void flips count as voided-retained.
 //
 // It returns the directives actually applied (not emitted no-ops) and whether
 // a same-key settled bank correction changed a row, so projection dirtying
@@ -519,7 +538,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 0 WHERE transaction_id = ? AND user_id = :user_id`, directive.Void); err != nil {
 					return nil, false, err
 				}
-				summary.PendingDeleted++
+				summary.PendingVoided++
 				applied = append(applied, directive)
 			}
 		case directive.Convert != nil:
@@ -604,6 +623,10 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				continue
 			}
 			transaction.ID = transactionID
+			before, err := loadBankRowSnapshot(tx, transactionID)
+			if err != nil {
+				return nil, false, err
+			}
 			handled, changed, err := tryApplySettledBankCorrection(tx, transaction.ID, upsert)
 			if err != nil {
 				return nil, false, err
@@ -618,7 +641,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 					}
 				}
 				if changed {
-					summary.PendingUpdated++
+					summary.SettledUpdated++
 					appliedCorrection = true
 					applied = append(applied, directive)
 				}
@@ -632,7 +655,24 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 					return nil, false, err
 				}
 			}
-			summary.PendingUpdated++
+			after, err := loadBankRowSnapshot(tx, transaction.ID)
+			if err != nil {
+				return nil, false, err
+			}
+			if after == before {
+				// Unchanged re-delivery: the write landed identical
+				// values, so no counter moves and the directive is
+				// not applied work.
+				continue
+			}
+			switch {
+			case after.pending && !after.void:
+				summary.PendingUpdated++
+			case after.void && !after.pending:
+				summary.PendingVoided++
+			default:
+				summary.SettledUpdated++
+			}
 			applied = append(applied, directive)
 		default:
 			return nil, false, fmt.Errorf("bank directive sets no action")

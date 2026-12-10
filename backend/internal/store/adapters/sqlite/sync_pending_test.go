@@ -68,9 +68,10 @@ func TestClaimedPendingSurvivesBankRefresh(t *testing.T) {
 		t.Fatalf("claim = %v", err)
 	}
 	// The bank still shows the authorization as pending: the refresh must
-	// not demote the claimed occurrence back to a disabled seed.
-	if second := applyDirectives(t, database, []BankDirective{upsert}); second.PendingUpdated != 1 {
-		t.Fatalf("refresh = %+v", second)
+	// not demote the claimed occurrence back to a disabled seed. The
+	// re-delivery is unchanged, so no counter moves.
+	if second := applyDirectives(t, database, []BankDirective{upsert}); second.PendingUpdated != 0 || second.SettledUpdated != 0 || second.PendingInserted != 0 {
+		t.Fatalf("unchanged refresh = %+v, want no counts", second)
 	}
 	after, err := database.LoadModel()
 	if err != nil || len(after.Transactions) != 1 {
@@ -120,8 +121,10 @@ func TestClaimedSettledPreservesPostedTimeOnPendingRefresh(t *testing.T) {
 	pendingRefresh := bankSeedTransaction("BANK OF AMERICA ONLINE PMT", "prime_card", "363.62", true)
 	pendingRefresh.PostedTime = 0
 	pendingRefresh.TransactionTime = 1794657600
-	if second := applyDirectives(t, database, []BankDirective{bankUpsertDirective(pendingRefresh, ProviderSimpleFIN, "bridge-prime", "post1")}); second.PendingUpdated != 1 {
-		t.Fatalf("refresh = %+v", second)
+	// The claimed settled row stays settled with identical values, so the
+	// refresh is an unchanged re-delivery under the settled lifecycle.
+	if second := applyDirectives(t, database, []BankDirective{bankUpsertDirective(pendingRefresh, ProviderSimpleFIN, "bridge-prime", "post1")}); second.SettledUpdated != 0 || second.PendingUpdated != 0 {
+		t.Fatalf("unchanged refresh = %+v, want no counts", second)
 	}
 	after, err := database.LoadModel()
 	if err != nil || len(after.Transactions) != 1 {
@@ -450,10 +453,12 @@ func TestBankUpsertInsertsAndUpdatesByKey(t *testing.T) {
 	if err != nil || len(after.Transactions) != 1 || after.Transactions[0].ID != id || after.Transactions[0].Name != "Corner Store updated" {
 		t.Fatalf("update changed identity or missed values: %+v", after)
 	}
-	// Duplicate delivery of the same key stays one row.
+	// Duplicate delivery of the same key stays one row. Both copies carry
+	// the values already stored (the updated directive shares the
+	// upsert), so the unchanged re-deliveries count nothing.
 	third := applyDirectives(t, database, []BankDirective{upsert, upsert})
-	if third.PendingUpdated != 2 {
-		t.Fatalf("duplicate = %+v", third)
+	if third.PendingUpdated != 0 {
+		t.Fatalf("duplicate = %+v, want no counts for unchanged copies", third)
 	}
 	if got := countRows(t, database, "transactions", ""); got != 1 {
 		t.Fatalf("duplicate delivery created a second row: %d", got)
@@ -478,11 +483,11 @@ func TestBankVoidFlipsOnceAndIgnoresMissing(t *testing.T) {
 	}
 	id := loaded.Transactions[0].ID
 	first := applyDirectives(t, database, []BankDirective{{Void: id}})
-	if first.PendingDeleted != 1 {
+	if first.PendingVoided != 1 {
 		t.Fatalf("void = %+v", first)
 	}
 	second := applyDirectives(t, database, []BankDirective{{Void: id}})
-	if second.PendingDeleted != 0 {
+	if second.PendingVoided != 0 {
 		t.Fatalf("repeat void churned: %+v", second)
 	}
 	after, err := database.LoadModel()
@@ -566,7 +571,7 @@ func TestDeleteVoidSuppressesNothingAndSameKeyStillImports(t *testing.T) {
 		t.Fatalf("rows = %+v, err %v", loaded, err)
 	}
 	id := loaded.Transactions[0].ID
-	if first := applyDirectives(t, database, []BankDirective{{Void: id}}); first.PendingDeleted != 1 {
+	if first := applyDirectives(t, database, []BankDirective{{Void: id}}); first.PendingVoided != 1 {
 		t.Fatalf("void = %+v", first)
 	}
 	// Removing a void hold records nothing: its keys already left the

@@ -134,8 +134,8 @@ func TestAppliedSettledCorrectionDirtiesProjection(t *testing.T) {
 	}
 }
 
-// Unchanged re-delivery after an owner edit is a true no-op: no PendingUpdated
-// and no projection dirty (finding 008 D2-F1/D2-N1).
+// Unchanged re-delivery after an owner edit is a true no-op: no settled
+// update counted and no projection dirty (finding 008 D2-F1/D2-N1).
 func TestUnchangedRedeliveryAfterOwnerEditDoesNotDirty(t *testing.T) {
 	s := openSQLiteStore(t)
 	account := "checking"
@@ -164,7 +164,7 @@ func TestUnchangedRedeliveryAfterOwnerEditDoesNotDirty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if summary.PendingUpdated != 0 {
+	if summary.SettledUpdated != 0 || summary.PendingUpdated != 0 {
 		t.Fatalf("unchanged re-delivery counted update: %+v", summary)
 	}
 	after, err := s.GetProjectionState()

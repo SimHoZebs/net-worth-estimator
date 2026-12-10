@@ -95,7 +95,6 @@ export interface Transaction {
 	endDate: string | null;
 	annualIncrease: number;
 	enabled: boolean;
-	readOnly: boolean;
 	// Manual link to a schedule occurrence, validated by the server.
 	claimScheduleId: string | null;
 	claimOccurrenceDate: string | null;

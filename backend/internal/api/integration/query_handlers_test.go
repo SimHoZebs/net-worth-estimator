@@ -3,6 +3,7 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -281,24 +282,27 @@ func TestListTransactionsReportsVoid(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("list status = %d, body %s", response.Code, response.Body.String())
 	}
+	// Transaction rows carry no readOnly field: every row is editable.
+	if strings.Contains(response.Body.String(), `"readOnly"`) {
+		t.Fatalf("transaction rows still carry readOnly: %s", response.Body.String())
+	}
 	var payload struct {
 		Transactions []struct {
 			ID        string `json:"id"`
 			Void      bool   `json:"void"`
 			SyncOwned bool   `json:"syncOwned"`
-			ReadOnly  bool   `json:"readOnly"`
 		} `json:"transactions"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	seen := map[string]struct {
-		void, syncOwned, readOnly bool
+		void, syncOwned bool
 	}{}
 	for _, row := range payload.Transactions {
 		seen[row.ID] = struct {
-			void, syncOwned, readOnly bool
-		}{row.Void, row.SyncOwned, row.ReadOnly}
+			void, syncOwned bool
+		}{row.Void, row.SyncOwned}
 	}
 	if len(seen) != 3 {
 		t.Fatalf("rows = %+v, want owner, void, and settled bank rows", payload.Transactions)
@@ -312,12 +316,8 @@ func TestListTransactionsReportsVoid(t *testing.T) {
 		}
 	}
 	// Every bank row is owner-editable: pending and settled rows participate
-	// like manual actuals and void rows may be edited or restored.
-	for _, row := range payload.Transactions {
-		if row.ReadOnly {
-			t.Fatalf("row %s readOnly = true, want owner-editable", row.ID)
-		}
-	}
+	// like manual actuals and void rows may be edited or restored. The raw
+	// body check above pins the absence of any per-row readOnly field.
 }
 
 func TestListTransactionsExcludesPlannedPurchases(t *testing.T) {

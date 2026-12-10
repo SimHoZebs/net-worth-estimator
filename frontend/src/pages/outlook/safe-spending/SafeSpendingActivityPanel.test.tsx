@@ -237,6 +237,8 @@ describe("safe spending transactions panel", () => {
 				pending: true,
 				enabled: false,
 				syncOwned: true,
+				claimScheduleId: null,
+				claimOccurrenceDate: null,
 				receiptIds: ["receipt-1", "receipt-2"],
 			}),
 			transaction("analyzed", {
@@ -287,6 +289,9 @@ describe("safe spending transactions panel", () => {
 		).toBe("/v1/assets/business-logos/spotify");
 		expect(screen.getByText("−$12.34")).toBeTruthy();
 		expect(screen.getByText("+$5.00")).toBeTruthy();
+		// The pending-disabled unclaimed hold is evidence: $12.34 + $40.00
+		// analyzed − $5.00 refund reaches both the Spent and per-card totals.
+		expect(screen.getAllByText("$47.34")).toHaveLength(2);
 		const payment = screen.getByRole("button", {
 			name: /^View Recorded card payment /,
 		});

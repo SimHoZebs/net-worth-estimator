@@ -70,7 +70,6 @@ describe("transaction rows", () => {
 			enabled: true,
 			endDate: null,
 			name: "Row",
-			readOnly: false,
 			sourceAccountId: null,
 			syncOwned: false,
 		};
@@ -145,7 +144,6 @@ describe("transaction rows", () => {
 				endDate: null,
 				enabled: true,
 				syncOwned: false,
-				readOnly: false,
 			},
 			{ requested: 515 },
 		);
@@ -176,7 +174,6 @@ describe("transaction rows", () => {
 			endDate: null,
 			enabled: true,
 			syncOwned: false,
-			readOnly: false,
 		} as never);
 		expect(transaction).toMatchObject({
 			kind: "transaction",
@@ -195,7 +192,6 @@ describe("transaction rows", () => {
 				endDate: null,
 				enabled: true,
 				syncOwned: false,
-				readOnly: false,
 			},
 			null,
 		);
@@ -218,7 +214,6 @@ describe("transaction rows", () => {
 			endDate: null,
 			enabled: false,
 			syncOwned: true,
-			readOnly: true,
 			pending: false,
 			void: true,
 			postedTime: 1785817200,
@@ -242,7 +237,6 @@ describe("transaction rows", () => {
 			endDate: null,
 			enabled: false,
 			syncOwned: true,
-			readOnly: true,
 			pending: true,
 			transactionTime: 1785800000,
 		} as never);
@@ -268,7 +262,6 @@ describe("transaction rows", () => {
 			endDate: null,
 			enabled: true,
 			syncOwned: false,
-			readOnly: false,
 			claim: "salary",
 			receiptIds: ["r1", 7],
 		} as never);
@@ -294,7 +287,6 @@ describe("transaction rows", () => {
 			endDate: null,
 			enabled: true,
 			syncOwned: true,
-			readOnly: false,
 			pending: false,
 			void: false,
 			postedTime,
@@ -324,7 +316,6 @@ describe("transaction rows", () => {
 			endDate: null,
 			enabled: true,
 			syncOwned: true,
-			readOnly: false,
 			recognizedBusinessKey: "spotify",
 		});
 		expect(row.recognizedBusinessKey).toBe("spotify");

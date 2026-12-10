@@ -33,7 +33,7 @@ export function ConstraintSnapshot({
 	failure: TransactionResult;
 	accounts: Pick<
 		Account,
-		"id" | "kind" | "color" | "name" | "recognizedBusinessKey"
+		"id" | "kind" | "color" | "name" | "recognizedBusinessKey" | "display"
 	>[];
 	/** Saved rules, for the detail view's rule lookups and edit controls. */
 	transactions: Transaction[];

@@ -33,11 +33,21 @@ Source identifies provenance and idempotency, not balance mathematics.
 Recorded-history application order is owned in
 [Applying Recorded History and Checkpoints](../TECHNICAL_OVERVIEW.md#7-applying-recorded-history-and-checkpoints).
 
-- Only an owner-disabled row shows **Excluded from account**. A
-  pending or void bank row is recorded bank evidence. Settled bank rows
-  participate like manual actuals once imported. Enabled alone decides
-  execution: sync translation stores pending and void rows disabled, so
-  they never move balances until settlement converts them enabled.
+- Only an owner-disabled settled row shows **Excluded from account**. A
+  pending or void bank row is recorded bank evidence with its own label,
+  never an exclusion. Settled bank rows participate like manual actuals
+  once imported.
+- Participation has three named rules. **Execution**: enabled alone
+  decides whether a recorded row moves current and projected balances,
+  and sync stores pending and void rows disabled. **Evidence**: Safe
+  Spending and card statements count a row that is enabled or pending
+  and not void. **Confirmed payment**: a statement payment counts only
+  when it is enabled, not pending, and not void, so a pending credit is
+  not confirmed. Funding-gap recorded entries and the claimed-average
+  baseline follow execution for claimed rows, so a claimed pending hold
+  that already executed counts there as well. The six-state application
+  is the participation matrix in
+  [pending settlement](pending-settlement.md#participation-matrix).
 - A bank hold that vanished without a posted charge shows **Did not post**; a live
   hold shows **Pending**.
 
@@ -129,8 +139,7 @@ never back. A transfer between two tracked cards keeps its charge leg on the
 source card and its payment leg on the destination card. A split credit with
 more than one destination has no per-card share and leaves the outstanding
 remainder of every statement on that card unknown; billed amounts at close
-stay known. A pending credit is not confirmed and keeps the conservative
-gate. A statement's **billed amount** at close does not change when a later
+stay known. A statement's **billed amount** at close does not change when a later
 credit posts; only its **outstanding remainder**, which Safe Spending uses for
 the cash check, falls. **Apply payment**
 records which statement a posted card payment covers. The **remaining statement

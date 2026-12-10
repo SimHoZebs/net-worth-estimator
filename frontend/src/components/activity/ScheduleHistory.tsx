@@ -20,17 +20,6 @@ import {
 } from "./useTransferPeers.ts";
 
 /**
- * Pending bank rows stay owner-editable for the occurrence claim even when
- * the row is otherwise read-only, so removal follows the same gate.
- */
-function canRemoveOccurrence(transaction: Transaction): boolean {
-	return (
-		!transaction.readOnly ||
-		(transaction.pending === true && transaction.syncOwned === true)
-	);
-}
-
-/**
  * Transactions that record an occurrence of one schedule, newest first. The
  * claim is the association, so this reads saved transactions rather than the
  * projected occurrence list. The shared transaction table owns the row
@@ -121,9 +110,7 @@ export function ScheduleHistory({
 									)}
 									onEdit={onSelect}
 									onRemove={
-										!readOnly && canRemoveOccurrence(transaction)
-											? () => void remove(transaction)
-											: undefined
+										!readOnly ? () => void remove(transaction) : undefined
 									}
 									removing={removingId === transaction.id}
 								/>

@@ -371,7 +371,6 @@ describe("safe spending summary query", () => {
 			destinations: null,
 			enabled: true,
 			endDate: null,
-			readOnly: false,
 			sourceAccountId: null,
 			startDate: "2026-11-15",
 			syncOwned: false,

@@ -21,15 +21,18 @@ type settleCandidatesOutput struct {
 	Body struct {
 		TransactionID string               `json:"transactionId"`
 		Candidates    []settleCandidateRow `json:"candidates"`
-		Revision      string               `json:"revision"`
 	} `json:"body"`
 }
 
 // listSettleCandidates answers "which posted charges could this hold
 // have become". The matcher runs on the server so the browser never keeps a
-// second copy of the settlement policy. Vanished holds and pending holds in
-// profiles that never auto-convert receive ranked candidates; pending holds
-// that convert on their own receive an empty list.
+// second copy of the settlement policy. Eligibility is the matcher's own
+// classification (simplefin.ClassifySettleHold): vanished holds and pending
+// holds in profiles that never auto-convert receive ranked candidates;
+// pending holds that convert on their own receive an empty list; settled
+// and other non-hold rows are rejected. The response carries no revision:
+// the browser fences stale pairs with the schedule-list revision it
+// already keys on, so a second revision source would only invite skew.
 func (s *handler) listSettleCandidates(_ context.Context, input *struct {
 	ID string `path:"id"`
 }) (*settleCandidatesOutput, error) {
@@ -47,17 +50,8 @@ func (s *handler) listSettleCandidates(_ context.Context, input *struct {
 	if hold == nil {
 		return nil, huma.Error404NotFound("transaction not found")
 	}
-	pendingHold := hold.Transaction.Pending && !hold.Transaction.Void
-	if !simplefin.SettleHoldEligible(hold.Transaction) && !pendingHold {
+	if simplefin.ClassifySettleHold(hold.Transaction) == simplefin.SettleHoldNotHold {
 		return nil, huma.Error400BadRequest("transaction is not a vanished or pending hold")
-	}
-	model, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	revision, err := store.ModelETag(model)
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
 	}
 	candidates := simplefin.SettleCandidates(*hold, bank)
 	rows := make([]settleCandidateRow, 0, len(candidates))
@@ -79,6 +73,5 @@ func (s *handler) listSettleCandidates(_ context.Context, input *struct {
 	output := &settleCandidatesOutput{}
 	output.Body.TransactionID = input.ID
 	output.Body.Candidates = rows
-	output.Body.Revision = revision
 	return output, nil
 }

@@ -140,7 +140,6 @@ export const financialModelFixture: FinancialModelFixture = {
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
-			readOnly: false,
 			void: false,
 		},
 		{
@@ -159,7 +158,6 @@ export const financialModelFixture: FinancialModelFixture = {
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
-			readOnly: false,
 			void: false,
 		},
 		{
@@ -178,7 +176,6 @@ export const financialModelFixture: FinancialModelFixture = {
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
-			readOnly: false,
 			void: false,
 		},
 		{
@@ -197,7 +194,6 @@ export const financialModelFixture: FinancialModelFixture = {
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
-			readOnly: false,
 			void: false,
 		},
 		{
@@ -216,7 +212,6 @@ export const financialModelFixture: FinancialModelFixture = {
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
-			readOnly: false,
 			void: false,
 		},
 		{
@@ -235,7 +230,6 @@ export const financialModelFixture: FinancialModelFixture = {
 			claimScheduleId: null,
 			claimOccurrenceDate: null,
 			postedDate: null,
-			readOnly: false,
 			void: false,
 		},
 		...["2026-06-28", "2026-07-28", "2026-08-28"].map((startDate, index) => ({

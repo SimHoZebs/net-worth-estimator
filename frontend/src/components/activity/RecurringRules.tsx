@@ -20,7 +20,10 @@ import {
 	refreshTransactions,
 	useServerStatus,
 } from "../../state/workspaceResources.ts";
-import { scheduleTransaction } from "../../domain/accountActivity.ts";
+import {
+	isExcluded,
+	scheduleTransaction,
+} from "../../domain/accountActivity.ts";
 import {
 	recurrenceFromScheduleLike,
 	recurrenceSentence,
@@ -327,7 +330,7 @@ export function RecurringRules({
 						{directionLabel(direction)} · {cadenceOf(transaction.id)} ·{" "}
 						{transaction.amountKnown ? money(transaction.amount) : "Varies"}
 					</ItemDescription>
-					{!transaction.enabled && (
+					{isExcluded(transaction) && (
 						<span className="m-0 flex flex-wrap gap-1">
 							<Badge variant="warning">Excluded from account</Badge>
 						</span>

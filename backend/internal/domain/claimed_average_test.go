@@ -176,8 +176,10 @@ func TestClaimedAmountsByScheduleFilters(t *testing.T) {
 	}
 	got := ClaimedAmountsBySchedule(transactions)
 	claims := got["sub"]
-	if len(claims) != 1 || claims[0].Cents != 10800 {
-		t.Fatalf("claims = %+v, want single 10800-cent claim", claims)
+	// The settled ok row and the pending enabled claimed row both count;
+	// void, disabled, unclaimed, and non-literal rows do not.
+	if len(claims) != 2 || claims[0].Cents != 10800 || claims[1].Cents != 11200 {
+		t.Fatalf("claims = %+v, want 10800 and 11200 cents", claims)
 	}
 }
 

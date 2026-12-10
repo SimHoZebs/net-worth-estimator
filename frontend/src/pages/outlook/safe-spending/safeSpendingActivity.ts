@@ -203,7 +203,6 @@ export function buildSafeSpendingActivity({
 				row.source !== "historical" ||
 				saved.void ||
 				(!saved.enabled && !saved.pending) ||
-				(!saved.pending && row.excluded) ||
 				day < start ||
 				day > summary.cashAsOf
 			)

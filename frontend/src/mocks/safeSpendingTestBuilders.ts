@@ -24,7 +24,6 @@ export function transaction(
 		startDate: "2026-11-10",
 		endDate: null,
 		enabled: true,
-		readOnly: false,
 		void: false,
 		pending: false,
 		transactionTime: null,

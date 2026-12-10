@@ -138,7 +138,6 @@ export function transactionToDisplay(
 		endDate: row.endDate,
 		annualIncrease: growthPercentOf(row.amount),
 		enabled: row.enabled,
-		readOnly: row.readOnly,
 		claimScheduleId: claim.scheduleId,
 		claimOccurrenceDate: claim.occurrenceDate,
 		// Pending holds and vanished holds have no posted date.
@@ -184,7 +183,6 @@ export function scheduleToDisplay(rule: Schedule): Transaction {
 		endDate: rule.endDate,
 		annualIncrease: growthPercentOf(rule.amount),
 		enabled: rule.enabled,
-		readOnly: false,
 		claimScheduleId: null,
 		claimOccurrenceDate: null,
 		postedDate: null,

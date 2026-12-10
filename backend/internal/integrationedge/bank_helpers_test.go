@@ -46,7 +46,7 @@ func advVoid(t *testing.T, scoped store.Store, rowID string) {
 	if err != nil {
 		t.Fatalf("void row: %v", err)
 	}
-	if summary.PendingDeleted != 1 {
+	if summary.PendingVoided != 1 {
 		t.Fatalf("void summary = %+v, want the single pending row flipped", summary)
 	}
 }

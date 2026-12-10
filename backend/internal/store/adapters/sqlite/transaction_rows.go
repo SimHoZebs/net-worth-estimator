@@ -15,12 +15,9 @@ type transactionLifecycle struct {
 	pending, void bool
 }
 
-// ownerEditable reports whether an owner write may touch the row. Owner
-// rows are always editable. Bank rows are owner-editable including while
-// pending or void, so the owner can edit, un-pend, or un-void them.
-func (l transactionLifecycle) ownerEditable() bool {
-	return true
-}
+// Every row is owner-editable, including bank rows while pending or
+// void, so the owner can edit, un-pend, or un-void them. There is no
+// owner-editable gate to consult.
 
 func transactionLifecycleOf(tx *userTx, id string) (transactionLifecycle, error) {
 	var out transactionLifecycle
@@ -79,9 +76,6 @@ func (s *sqliteStore) UpdateTransaction(transaction types.Transaction) (types.Tr
 		lifecycle, err := transactionLifecycleOf(tx, transaction.ID)
 		if err != nil {
 			return err
-		}
-		if !lifecycle.ownerEditable() {
-			return SyncOwned(transaction.ID)
 		}
 		// A pending bank row with a claim stays pending; claiming only enables
 		// it so it participates while the bank still reports the hold.
@@ -188,9 +182,6 @@ func (s *sqliteStore) DeleteTransaction(id string) error {
 		// Every row is owner-removable. Bank ids move to the do-not-import
 		// list first, so later feeds skip them. Void rows suppress nothing:
 		// their keys already left the feed.
-		if !lifecycle.ownerEditable() {
-			return SyncOwned(id)
-		}
 		// Copy the row's bank ids onto the do-not-import list before the
 		// cascade drops them: a removed charge stays removed on later feeds.
 		// Void holds suppress nothing: their keys already left the feed, and

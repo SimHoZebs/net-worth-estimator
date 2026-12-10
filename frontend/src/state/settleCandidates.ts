@@ -11,9 +11,9 @@ export const settleCandidatesKey = (
 ) => ["settle-candidates", scope.key, transactionId, revision ?? ""] as const;
 
 /**
- * Server-owned settlement candidates for one vanished hold. The model
- * revision belongs in the key so a sync or a transaction edit cannot serve a
- * stale pair list.
+ * Server-owned settlement candidates for one bank hold. The schedule-list
+ * revision belongs in the key so a sync or a transaction edit cannot serve
+ * a stale pair list; the endpoint returns no revision of its own.
  */
 export function useSettleCandidates(
 	transactionId: string,
