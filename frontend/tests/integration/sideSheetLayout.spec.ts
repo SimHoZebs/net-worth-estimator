@@ -1458,7 +1458,6 @@ test("safe spending and transaction sheets share the canonical shell", async ({
 		const settings = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 			data: {
 				cardPayoffDay: 30,
-				savingsTarget: 0,
 				cardAccountIds: null,
 				cashAccountIds: ["checking"],
 				incomeScheduleIds: ["salary"],

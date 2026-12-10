@@ -8,6 +8,13 @@ import type { SafeSpendingActivity } from "./safeSpendingActivity.ts";
 
 vi.mock("@/state/useUserScope.ts", () => ({
 	useUserReadOnly: () => false,
+	useUserScope: () => ({
+		status: "pending",
+		key: "pending",
+		apiBaseUrl: "",
+		resource: null,
+		subject: null,
+	}),
 }));
 vi.mock("@/state/analyses.ts", () => ({
 	useTransferLinks: () => ({

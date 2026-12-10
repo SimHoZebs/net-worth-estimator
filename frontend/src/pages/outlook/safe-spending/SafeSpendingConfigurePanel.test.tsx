@@ -20,6 +20,7 @@ const salary = schedule({
 function renderPanel(
 	settings: Partial<typeof defaultSafeSpendingSettings>,
 	automatic: typeof emptySafeSpendingAutomatic,
+	monthlySavingsGoal?: number,
 ) {
 	const hook = renderHook(() =>
 		useSafeSpendingDraft({
@@ -35,6 +36,7 @@ function renderPanel(
 			formId="form"
 			draft={hook.result.current}
 			disabled={false}
+			monthlySavingsGoal={monthlySavingsGoal}
 		/>,
 	);
 	return hook;
@@ -43,6 +45,29 @@ function renderPanel(
 function incomePill(name: string): HTMLElement {
 	return screen.getByRole("button", { name: new RegExp(name) });
 }
+
+describe("SafeSpendingConfigurePanel monthly savings goal", () => {
+	it("shows the monthly goal read-only with a link to About you, never a savings input", () => {
+		renderPanel({}, emptySafeSpendingAutomatic, 500);
+		expect(screen.queryByLabelText("Savings goal per paycheck ($)")).toBeNull();
+		expect(
+			screen.getByText(
+				/Monthly savings goal \$500\.00, split across each month's paychecks\./,
+			),
+		).toBeTruthy();
+		const link = screen.getByRole("link", { name: "Update in About you" });
+		expect(link.getAttribute("href")).toBe("/sources#about-you");
+	});
+
+	it("shows the split wording without an amount while the goal loads", () => {
+		renderPanel({}, emptySafeSpendingAutomatic);
+		expect(
+			screen.getByText(
+				/Monthly savings goal, split across each month's paychecks\./,
+			),
+		).toBeTruthy();
+	});
+});
 
 describe("SafeSpendingConfigurePanel income", () => {
 	it("null income is automatic: shows the server effective selection", () => {

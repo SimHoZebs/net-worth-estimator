@@ -1,6 +1,8 @@
 import { LoaderCircle, Save, X } from "lucide-react";
-import { useId } from "react";
+import { useContext, useId } from "react";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
+import { SessionContext } from "@/auth/sessionContext.ts";
+import { useFinancialProfile } from "@/state/useFinancialProfile.ts";
 import { useUserReadOnly } from "@/state/useUserScope.ts";
 import { useTransferLinks } from "@/state/analyses.ts";
 import {
@@ -62,6 +64,8 @@ export function SafeSpendingDetail({
 	onTransactionOrderChange: (order: TransactionOrder) => void;
 }) {
 	const formId = useId();
+	const session = useContext(SessionContext)?.session ?? null;
+	const financialProfile = useFinancialProfile(session);
 	const readOnly = useUserReadOnly();
 	const transferLinks = useTransferLinks();
 	const savedSchedules = useSavedSchedules();
@@ -193,6 +197,7 @@ export function SafeSpendingDetail({
 						formId={formId}
 						draft={draft}
 						disabled={!settingsReady || draft.saving}
+						monthlySavingsGoal={financialProfile.profile?.monthlySavingsGoal}
 					/>
 				)}
 			</SafeSpendingDetailShell>

@@ -37,6 +37,7 @@ import type {
 	AmountInputBinding as GeneratedAmountInputBinding,
 	AmountPreset as GeneratedAmountPreset,
 	Checkpoint as GeneratedCheckpoint,
+	CitySearchResult as GeneratedCitySearchResult,
 	CurrentPosition as GeneratedCurrentPosition,
 	DeterministicOutputBody as GeneratedDeterministicOutputBody,
 	EvaluationDiagnostic as GeneratedEvaluationDiagnostic,
@@ -77,12 +78,16 @@ import type {
 	TransactionFulfillmentProbabilisticResult as GeneratedTransactionFulfillmentProbabilisticResult,
 	FinancialModel as GeneratedFinancialModel,
 	FinancialModelResponse as GeneratedFinancialModelResponse,
+	FinancialProfile as GeneratedFinancialProfile,
+	FinancialProfileView as GeneratedFinancialProfileView,
 	FundingGapEvidence as GeneratedFundingGapEvidence,
 	FundingGapLedgerEntry as GeneratedFundingGapLedgerEntry,
 	TransactionAccountDeltaWire as GeneratedTransactionAccountDelta,
+	LikelyIncome as GeneratedLikelyIncome,
 	ModelValidationIssue as GeneratedModelValidationIssue,
 	PaymentTerms as GeneratedPaymentTerms,
 	PlannedPurchase as GeneratedPlannedPurchase,
+	ProfileCity as GeneratedProfileCity,
 	PositionRequestBody as GeneratedPositionRequestBody,
 	ProjectionAccountSummary as GeneratedProjectionAccountSummary,
 	ProjectionRequestBody as GeneratedProjectionRequestBody,
@@ -636,14 +641,67 @@ export interface ResultSSEData {
 export interface ErrorSSEData {
 	error: string;
 }
-export type SafeSpendingSettings = Omit<
+export type SafeSpendingSettings = Pick<
 	GeneratedSafeSpendingSettings,
-	"cardPayoffDay" | "savingsTarget" | "incomeScheduleIds"
+	"cardAccountIds" | "cashAccountIds" | "billScheduleIds"
 > & {
 	cardPayoffDay: number;
-	savingsTarget: number;
 	/** Null means automatic income; an explicit list (empty means none) is authoritative. */
 	incomeScheduleIds: string[] | null;
+};
+
+/** Canonical city record stored on a financial profile and returned by city search. */
+export type ProfileCity = Omit<
+	GeneratedProfileCity,
+	"geonameId" | "name" | "region" | "countryCode" | "country"
+> & {
+	geonameId: number;
+	name: string;
+	/** GeoNames admin1 display name; may be empty. */
+	region: string;
+	countryCode: string;
+	country: string;
+};
+
+/** Per-user financial profile ("About you"), distinct from the identity profile. */
+export type FinancialProfile = Omit<
+	GeneratedFinancialProfile,
+	"city" | "monthlySavingsGoal" | "statedAnnualIncome" | "onboardedAt"
+> & {
+	city: ProfileCity | null;
+	monthlySavingsGoal: number;
+	statedAnnualIncome: number | null;
+	/** RFC3339 instant onboarding finished or was skipped; null until then. */
+	onboardedAt: string | null;
+};
+
+/** Read-only income evidence derived by the server; never planned income. */
+export type LikelyIncome = Omit<
+	GeneratedLikelyIncome,
+	"annualEstimate" | "currency" | "merchant" | "cadence"
+> & {
+	annualEstimate: number;
+	currency: string;
+	merchant: string;
+	cadence: string;
+};
+
+export type LikelyIncomeUnavailable = "no-evidence" | "mixed-currencies";
+
+/** GET and PUT response for the financial profile. */
+export type FinancialProfileView = Omit<
+	GeneratedFinancialProfileView,
+	"profile" | "likelyIncome" | "likelyIncomeUnavailable"
+> & {
+	profile: FinancialProfile;
+	likelyIncome: LikelyIncome | null;
+	/** Present only when likelyIncome is null. */
+	likelyIncomeUnavailable?: LikelyIncomeUnavailable;
+};
+
+/** Response for a city prefix search. */
+export type CitySearchResult = Omit<GeneratedCitySearchResult, "cities"> & {
+	cities: ProfileCity[];
 };
 
 // Typed adapters from the client view to the generated wire shapes. They are
@@ -816,9 +874,93 @@ export function toGeneratedSafeSpendingBody(
 		cardAccountIds: settings.cardAccountIds,
 		incomeScheduleIds: settings.incomeScheduleIds,
 		cardPayoffDay: settings.cardPayoffDay,
-		savingsTarget: settings.savingsTarget,
 		cashAccountIds: settings.cashAccountIds,
 		billScheduleIds: settings.billScheduleIds,
+	};
+}
+
+function toGeneratedProfileCity(city: ProfileCity): GeneratedProfileCity {
+	return {
+		geonameId: city.geonameId,
+		name: city.name,
+		region: city.region,
+		countryCode: city.countryCode,
+		country: city.country,
+	};
+}
+
+/** The PUT body is the full profile object, not wrapped in a view. */
+export function toGeneratedFinancialProfile(
+	profile: FinancialProfile,
+): GeneratedFinancialProfile {
+	return {
+		city: profile.city ? toGeneratedProfileCity(profile.city) : null,
+		monthlySavingsGoal: profile.monthlySavingsGoal,
+		statedAnnualIncome: profile.statedAnnualIncome,
+		onboardedAt: profile.onboardedAt,
+	};
+}
+
+function normalizeProfileCity(city: GeneratedProfileCity): ProfileCity {
+	return {
+		geonameId: city.geonameId,
+		name: city.name,
+		region: city.region,
+		countryCode: city.countryCode,
+		country: city.country,
+	};
+}
+
+function normalizeLikelyIncome(
+	income: GeneratedLikelyIncome | null | undefined,
+): LikelyIncome | null {
+	if (income === null || income === undefined) return null;
+	return {
+		annualEstimate: income.annualEstimate,
+		currency: income.currency,
+		merchant: income.merchant,
+		cadence: income.cadence,
+	};
+}
+
+function normalizeLikelyIncomeUnavailable(
+	value: string | undefined,
+): LikelyIncomeUnavailable | undefined {
+	return value === "no-evidence" || value === "mixed-currencies"
+		? value
+		: undefined;
+}
+
+/** A missing profile object is a server contract failure, never a default
+ * profile the onboarding could mistake for a new account. */
+export function normalizeFinancialProfileView(
+	view: GeneratedFinancialProfileView,
+): FinancialProfileView {
+	if (!isRecord(view) || !isRecord(view.profile))
+		throw new Error("The server returned an invalid financial profile.");
+	const profile = view.profile;
+	return {
+		profile: {
+			city: profile.city ? normalizeProfileCity(profile.city) : null,
+			monthlySavingsGoal: profile.monthlySavingsGoal ?? 0,
+			statedAnnualIncome: profile.statedAnnualIncome ?? null,
+			onboardedAt: profile.onboardedAt ?? null,
+		},
+		likelyIncome: normalizeLikelyIncome(view.likelyIncome),
+		likelyIncomeUnavailable: normalizeLikelyIncomeUnavailable(
+			view.likelyIncomeUnavailable,
+		),
+	};
+}
+
+export function normalizeCitySearchResult(
+	result: GeneratedCitySearchResult,
+): CitySearchResult {
+	if (!isRecord(result))
+		throw new Error("The server returned an invalid city search result.");
+	return {
+		// A null city list means no matches were reported.
+		cities: (result.cities ?? []).map(normalizeProfileCity),
 	};
 }
 

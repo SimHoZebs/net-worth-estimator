@@ -12,6 +12,7 @@ import (
 
 type modelStore interface {
 	store.ModelStore
+	ListAnalysisFindings(types.AnalysisFindingFilter) ([]types.AnalysisFinding, error)
 	ListAccountLinks() ([]store.AccountLink, error)
 	LoadBankTransactions() ([]store.BankRow, error)
 	LoadTransactionCategories([]string) (map[string]types.TransactionCategory, error)
@@ -39,6 +40,9 @@ func Register(api huma.API, st modelStore, receiptService *receipts.Service, rea
 	huma.Register(api, huma.Operation{OperationID: "update-loan", Method: "PUT", Path: "/loans/{id}", Summary: "Update a loan and its managed rules atomically"}, s.updateLoan)
 	huma.Register(api, huma.Operation{OperationID: "get-safe-spending-settings", Method: "GET", Path: "/safe-spending-settings", Summary: "Load safe card spending settings"}, s.getSafeSpendingSettings)
 	huma.Register(api, huma.Operation{OperationID: "set-safe-spending-settings", Method: "PUT", Path: "/safe-spending-settings", Summary: "Save safe card spending settings"}, s.setSafeSpendingSettings)
+	huma.Register(api, huma.Operation{OperationID: "get-financial-profile", Method: "GET", Path: "/financial-profile", Summary: "Load the financial profile with likely income evidence"}, s.getFinancialProfile)
+	huma.Register(api, huma.Operation{OperationID: "set-financial-profile", Method: "PUT", Path: "/financial-profile", Summary: "Replace the financial profile"}, s.setFinancialProfile)
+	huma.Register(api, huma.Operation{OperationID: "search-cities", Method: "GET", Path: "/cities", Summary: "Search cities by name prefix"}, s.searchCities)
 	huma.Register(api, huma.Operation{
 		OperationID: "get-financial-model",
 		Method:      "GET",

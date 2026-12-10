@@ -112,7 +112,7 @@ function FinancialPreferencesProbe() {
 	const settings = useSafeSpendingSettings();
 	return (
 		<p data-testid="financial-preferences">
-			{settings.savingsTarget}:{(settings.incomeScheduleIds ?? []).join(",")}
+			{settings.cardPayoffDay}:{(settings.incomeScheduleIds ?? []).join(",")}
 		</p>
 	);
 }
@@ -181,14 +181,14 @@ describe("authentication resource isolation", () => {
 		// The workspace is already interactive with defaults; the owner's
 		// stored preferences arrive without gating the shell.
 		expect(screen.getByTestId("financial-preferences").textContent).toBe(
-			`${defaultSafeSpendingSettings().savingsTarget}:`,
+			`${defaultSafeSpendingSettings().cardPayoffDay}:`,
 		);
 		await act(async () =>
 			finish(
 				response({
 					settings: {
 						...defaultSafeSpendingSettings(),
-						savingsTarget: 123,
+						cardPayoffDay: 15,
 						incomeScheduleIds: ["private-a-income"],
 					},
 				}),
@@ -196,7 +196,7 @@ describe("authentication resource isolation", () => {
 		);
 		expect(
 			(await screen.findByTestId("financial-preferences")).textContent,
-		).toBe("123:private-a-income");
+		).toBe("15:private-a-income");
 	});
 
 	it("resets financial preferences during a cross-tab identity check before the next owner's children mount", async () => {
@@ -213,7 +213,7 @@ describe("authentication resource isolation", () => {
 		await screen.findByTestId("financial-preferences");
 		act(() => {
 			safeSpendingSettingsObserver.getState().updateSettings({
-				savingsTarget: 123456,
+				cardPayoffDay: 15,
 				incomeScheduleIds: ["private-a-income"],
 			});
 		});
@@ -245,7 +245,7 @@ describe("authentication resource isolation", () => {
 		// visible until discovery proves the new owner.
 		await waitFor(() =>
 			expect(screen.getByTestId("financial-preferences").textContent).toBe(
-				"123456:private-a-income",
+				"15:private-a-income",
 			),
 		);
 		await waitFor(() =>
@@ -256,16 +256,16 @@ describe("authentication resource isolation", () => {
 			).toHaveLength(2),
 		);
 		expect(screen.getByTestId("financial-preferences").textContent).toBe(
-			"123456:private-a-income",
+			"15:private-a-income",
 		);
 		await act(async () => finish(response(session(B), B)));
 		await waitFor(() => expect(getUserScope().resource?.id).toBe(B));
-		expect(safeSpendingSettingsObserver.getState().savingsTarget).toBe(
-			defaultSafeSpendingSettings().savingsTarget,
+		expect(safeSpendingSettingsObserver.getState().cardPayoffDay).toBe(
+			defaultSafeSpendingSettings().cardPayoffDay,
 		);
 		await waitFor(() =>
 			expect(screen.getByTestId("financial-preferences").textContent).toBe(
-				`${defaultSafeSpendingSettings().savingsTarget}:`,
+				`${defaultSafeSpendingSettings().cardPayoffDay}:`,
 			),
 		);
 	});

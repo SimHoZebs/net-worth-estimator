@@ -54,6 +54,18 @@
 #  20. Closing-day provenance is provisioned additively on accounts when
 #      absent, backfilling owner for credit-card rows that already carry a
 #      day, with no other row rewrites.
+#  21. Financial profiles are provisioned one time only, after the Safe
+#      Spending settings conversions and guarded by the
+#      financial-profile-v1 schema_migrations marker: while the marker is
+#      absent, each user's remaining savingsTarget becomes
+#      monthlySavingsGoal in a new profile row (onboardedAt set to the run
+#      timestamp for existing users), existing profile rows are never
+#      overwritten, savingsTarget is stripped from every settings document,
+#      and the marker is inserted in the same transaction. With the marker
+#      present no profile row is ever created (a user without one has not
+#      onboarded yet). A malformed financial_profiles table, and any
+#      inconsistent marker shape, fail closed on the candidate before any
+#      write to it.
 #      setupdb then validates the complete candidate without upgrades.
 # The verified candidate is then published over the original database with
 # SQLite's backup API. The original file is never mutated before publication:
@@ -796,10 +808,60 @@ closing_day_source_state() {
   esac
 }
 
-safe_spending_defaults_missing() {
+# A document carries a payoff day when either the retired paydayDay or the
+# current cardPayoffDay holds a value. The settings conversions below still
+# fill a wholly missing day with 30; a document already on cardPayoffDay is
+# complete and needs no fill for the day.
+safe_spending_payday_missing() {
   sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
-    WHERE (json_type(settings_json, '\$.paydayDay') IS NULL OR json_type(settings_json, '\$.paydayDay') = 'null') AND (json_type(settings_json, '\$.cardPayoffDay') IS NULL OR json_type(settings_json, '\$.cardPayoffDay') = 'null')
-       OR json_type(settings_json, '\$.savingsTarget') IS NULL OR json_type(settings_json, '\$.savingsTarget') = 'null';"
+    WHERE (json_type(settings_json, '\$.paydayDay') IS NULL OR json_type(settings_json, '\$.paydayDay') = 'null')
+      AND (json_type(settings_json, '\$.cardPayoffDay') IS NULL OR json_type(settings_json, '\$.cardPayoffDay') = 'null');"
+}
+
+# Documents still carrying the retired savingsTarget key in any form,
+# including an explicit JSON null. A converted document reads zero here:
+# the goal lives in financial_profiles now, so an absent key is the current
+# shape and must not count as missing anywhere outside the intermediate
+# legacy fill.
+safe_spending_savings_present() {
+  sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
+    WHERE json_type(settings_json, '\$.savingsTarget') IS NOT NULL;"
+}
+
+# The one-time financial profile conversion is marked in schema_migrations,
+# like statement-closing-day-nullable-v1 and derived-card-statements-v1.
+# Fresh databases carry it from setupdb. Once present the conversion has run
+# (or setupdb provisioned the current schema): users who signed up since and
+# have not finished onboarding legitimately have no profile row, and no
+# migration run may ever create one for them.
+financial_profile_marker_count() {
+  sqlite3 -readonly "$1" "SELECT COUNT(*) FROM schema_migrations WHERE name = 'financial-profile-v1';"
+}
+
+# Documents whose legacy goal the intermediate fill must still materialize:
+# savingsTarget absent or null for a user with no profile row, while the
+# marker is absent. On a database without financial_profiles every user
+# lacks a profile, so absent counts; on a partially converted database a
+# profiled user's goal already lives in their profile, so their absent key
+# does not count. With the marker present nothing counts: the key is gone
+# by design for every user, profiled or not. Callers use this only where
+# the profile table is absent or exact; a malformed table is reported by
+# financial_profile_state and fails on the candidate before the fill runs.
+safe_spending_goal_missing() {
+  fp_marker=$(financial_profile_marker_count "$1") || return 1
+  if [ "$fp_marker" = 1 ]; then
+    echo 0
+    return 0
+  fi
+  has_profiles=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'financial_profiles';") || return 1
+  if [ "$has_profiles" = 0 ]; then
+    sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
+      WHERE json_type(settings_json, '\$.savingsTarget') IS NULL OR json_type(settings_json, '\$.savingsTarget') = 'null';"
+  else
+    sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings s
+      WHERE (json_type(s.settings_json, '\$.savingsTarget') IS NULL OR json_type(s.settings_json, '\$.savingsTarget') = 'null')
+        AND NOT EXISTS (SELECT 1 FROM financial_profiles p WHERE p.user_id = s.user_id);"
+  fi
 }
 
 safe_spending_reserve_present() {
@@ -807,6 +869,75 @@ safe_spending_reserve_present() {
     WHERE json_type(settings_json, '\$.reserve') IS NOT NULL;"
 }
 
+# Financial profiles are provision-if-missing like gmail_credentials, with
+# one addition: the table also carries CHECK (id = 1), which the generic
+# strict shape does not compare, so the SQL text, the column types and NOT
+# NULL flags, the single users foreign key, and the absence of unique
+# indexes are checked here as well. Prints absent or current for a supported
+# shape and malformed for any other present shape; callers fail closed on
+# malformed rather than guessing a repair.
+financial_profile_state() {
+  fp_state=$(strict_table_state "$1" financial_profiles financial_profiles \
+    'user_id,id,profile_json' 'user_id id' 1 - 2>/dev/null) || { echo malformed; return 0; }
+  if [ "$fp_state" = absent ]; then echo absent; return 0; fi
+  fp_bad=$(sqlite3 -readonly "$1" "SELECT
+      (SELECT COUNT(*) FROM pragma_table_info('financial_profiles')
+        WHERE NOT ((name = 'user_id' AND type = 'TEXT' AND \"notnull\" = 1)
+          OR (name = 'id' AND type = 'INTEGER' AND \"notnull\" = 1)
+          OR (name = 'profile_json' AND type = 'TEXT' AND \"notnull\" = 1)))
+      + (SELECT COUNT(*) FROM pragma_foreign_key_list('financial_profiles')
+          WHERE NOT (\"table\" = 'users' AND \"from\" = 'user_id' AND \"to\" = 'id' AND on_delete = 'CASCADE'))
+      + (SELECT COUNT(*) FROM pragma_index_list('financial_profiles') WHERE origin = 'u')
+      + (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'financial_profiles'
+          AND replace(replace(replace(replace(sql, ' ', ''), char(9), ''), char(10), ''), char(13), '') NOT LIKE '%CHECK(id=1)%');") || return 1
+  test "$fp_bad" = 0 || { echo malformed; return 0; }
+  echo current
+}
+
+# Every profile document matches the current shape: all four keys present,
+# city null or a complete geoname object, a non-negative numeric monthly
+# goal, income null or non-negative numeric, and onboardedAt null or an
+# RFC3339 UTC timestamp. Assumes the exact table shape above. Type
+# comparisons use IS NOT (and COALESCE around NOT IN) so an absent key,
+# whose json_type is NULL, reads as a mismatch instead of escaping through
+# three-valued logic; the BETWEEN checks are backed by those type checks.
+financial_profiles_ok() {
+  fp_bad=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM financial_profiles p
+    WHERE p.id IS NOT 1
+      OR NOT EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id)
+      OR json_valid(p.profile_json) IS NOT 1
+      OR json_type(p.profile_json) IS NOT 'object'
+      OR (SELECT COUNT(*) FROM json_each(p.profile_json)) IS NOT 4
+      OR json_type(p.profile_json, '\$.city') IS NULL
+      OR json_type(p.profile_json, '\$.monthlySavingsGoal') IS NULL
+      OR json_type(p.profile_json, '\$.statedAnnualIncome') IS NULL
+      OR json_type(p.profile_json, '\$.onboardedAt') IS NULL
+      OR (json_type(p.profile_json, '\$.city') IS NOT 'null'
+        AND (json_type(p.profile_json, '\$.city') IS NOT 'object'
+          OR (SELECT COUNT(*) FROM json_each(p.profile_json, '\$.city')) IS NOT 5
+          OR json_type(p.profile_json, '\$.city.geonameId') IS NOT 'integer'
+          OR json_type(p.profile_json, '\$.city.name') IS NOT 'text'
+          OR json_type(p.profile_json, '\$.city.region') IS NOT 'text'
+          OR json_type(p.profile_json, '\$.city.countryCode') IS NOT 'text'
+          OR json_type(p.profile_json, '\$.city.country') IS NOT 'text'))
+      OR COALESCE(json_type(p.profile_json, '\$.monthlySavingsGoal'), 'absent') NOT IN ('integer', 'real')
+      OR json_extract(p.profile_json, '\$.monthlySavingsGoal') NOT BETWEEN 0 AND 1e15
+      OR (json_type(p.profile_json, '\$.statedAnnualIncome') IS NOT 'null'
+        AND (COALESCE(json_type(p.profile_json, '\$.statedAnnualIncome'), 'absent') NOT IN ('integer', 'real')
+          OR json_extract(p.profile_json, '\$.statedAnnualIncome') NOT BETWEEN 0 AND 1e15))
+      OR (json_type(p.profile_json, '\$.onboardedAt') IS NOT 'null'
+        AND (json_type(p.profile_json, '\$.onboardedAt') IS NOT 'text'
+          OR json_extract(p.profile_json, '\$.onboardedAt') NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]*'
+          OR strftime('%Y-%m-%d', json_extract(p.profile_json, '\$.onboardedAt')) IS NOT substr(json_extract(p.profile_json, '\$.onboardedAt'), 1, 10)
+          OR strftime('%H:%M:%S', json_extract(p.profile_json, '\$.onboardedAt')) IS NOT substr(json_extract(p.profile_json, '\$.onboardedAt'), 12, 8)));") || return 1
+  test "$fp_bad" = 0
+}
+
+# Stored settings documents are valid when every recognized key that is
+# present holds an in-range value. savingsTarget is validated here only
+# while a legacy document still carries it; absent is the converted shape
+# and passes, and the financial profile step proves the key is gone before
+# publication.
 safe_spending_settings_ok() {
   bad=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM safe_spending_settings
     WHERE json_valid(settings_json) IS NOT 1 OR json_type(settings_json) != 'object'
@@ -963,7 +1094,22 @@ statement_closing=$(statement_closing_state "$db") || fail "Cannot inspect state
 nullable=$(statement_closing_nullable_state "$db") || fail "Cannot inspect statement closing day nullable shape."
 closing_day_source=$(closing_day_source_state "$db") || fail "Cannot inspect closing-day provenance shape."
 safe_spending_settings_ok "$db" || fail "Invalid Safe Spending settings; refusing automatic repair."
-safe_spending_missing=$(safe_spending_defaults_missing "$db") || fail "Cannot inspect Safe Spending settings."
+safe_spending_payday_missing=$(safe_spending_payday_missing "$db") || fail "Cannot inspect Safe Spending settings."
+safe_spending_savings=$(safe_spending_savings_present "$db") || fail "Cannot inspect Safe Spending savings targets."
+financial_state=$(financial_profile_state "$db") || fail "Cannot inspect financial profile schema; refusing to guess."
+financial_marker=$(financial_profile_marker_count "$db") || fail "Cannot inspect financial profile marker; refusing to guess."
+case "$financial_marker" in
+  0|1) ;;
+  *) fail "Partial financial profile marker shape; refusing to guess." ;;
+esac
+if [ "$financial_state" = malformed ]; then
+  # Sentinel only: no profile query runs against a malformed table here.
+  # The candidate validation after the verified backup fails closed on it,
+  # with the backup retained and the original database untouched.
+  safe_spending_goal_missing=1
+else
+  safe_spending_goal_missing=$(safe_spending_goal_missing "$db") || fail "Cannot inspect Safe Spending goals; refusing to guess."
+fi
 safe_spending_reserve=$(safe_spending_reserve_present "$db") || fail "Cannot inspect retired Safe Spending reserve."
 safe_spending_legacy_keys=$(safe_spending_legacy_keys_present "$db") || fail "Cannot inspect retired Safe Spending wire keys."
 legacy_cards=$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM accounts a WHERE a.kind = 'debt' AND EXISTS (SELECT 1 FROM safe_spending_settings s, json_each(s.settings_json, '$.accountIds') j WHERE s.user_id = a.user_id AND j.value = a.id);") \
@@ -1085,8 +1231,15 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # at open time. A source that predates any requirement cannot be dry run, so the
 # gate below carries every additive one and a failed dry run falls through to
 # the full path instead of stranding the window. The full path provisions the
-# candidate and keeps a verified backup either way.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='whatIf';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$closing_day_source" = current ] && [ "$safe_spending_missing" = 0 ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ]; then
+# candidate and keeps a verified backup either way. For financial profiles
+# the gate is the marker, the exact table, valid documents for the rows that
+# exist, and no savingsTarget key in any settings document. A user with no
+# profile row is the legitimate not-yet-onboarded shape once the marker is
+# present and must not force the full path (or gain an onboarded row from a
+# release). Anything else (absent marker, absent or malformed table, a key
+# still present, malformed documents) takes the full path, where the profile
+# step converts or fails closed on the candidate.
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='whatIf';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$closing_day_source" = current ] && [ "$safe_spending_payday_missing" = 0 ] && [ "$safe_spending_savings" = 0 ] && [ "$financial_marker" = 1 ] && [ "$financial_state" = current ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ] && financial_profiles_ok "$db"; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -1136,6 +1289,63 @@ printf '%s\n' "$sha" > "$backup/sha256sum.txt"
 info "Backup ready at $backup ($sha)"
 candidate="$backup/candidate.db"
 cp "$before" "$candidate" || fail "Cannot stage the migration candidate."
+
+# A malformed financial_profiles table, and every inconsistent marker
+# shape, fail here, before any candidate write: the verified backup is
+# retained and the original database stays byte-identical. Absent (with no
+# marker) is provisioned by the profile step after the Safe Spending
+# conversions; current is verified again after that step. Validating the
+# shape before the conversion (rather than in the source preflight) is what
+# keeps the retained backup for these failures. With the marker present the
+# conversion has already run, so a missing or malformed table, a stored
+# savingsTarget key, or a stored reserve key is inconsistent and fails
+# closed instead of being converted or silently dropped.
+candidate_financial_state=$(financial_profile_state "$candidate") \
+  || fail "Cannot inspect candidate financial profile schema. Original unchanged; backup retained at $backup. Keep the API stopped."
+candidate_financial_marker=$(financial_profile_marker_count "$candidate") \
+  || fail "Cannot inspect candidate financial profile marker. Original unchanged; backup retained at $backup. Keep the API stopped."
+case "$candidate_financial_marker" in
+  0|1) ;;
+  *) fail "Partial financial-profile-v1 marker shape on the candidate. Original unchanged; backup retained at $backup. Keep the API stopped." ;;
+esac
+if [ "$candidate_financial_state" = malformed ]; then
+  fail "Incompatible financial_profiles schema (expected absent or the current user_id, id, profile_json table with CHECK (id = 1)); refusing automatic repair. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+if [ "$candidate_financial_marker" = 1 ] && { [ "$candidate_financial_state" != current ] || [ "$(safe_spending_savings_present "$candidate")" != 0 ] || [ "$(safe_spending_reserve_present "$candidate")" != 0 ]; }; then
+  fail "Inconsistent financial profile shape: financial-profile-v1 marker present but the financial_profiles table is not current or a settings document still carries savingsTarget or reserve; refusing automatic repair. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+
+# The backend accepts financial profile money only up to 1e15. On the
+# marker-absent conversion, count every user without a profile whose carried
+# goal (the intermediate savingsTarget after reserve carry, which the
+# conversion below would insert as monthlySavingsGoal; zero for a user with
+# no settings document) exceeds that bound, and refuse before any candidate
+# write rather than publishing a profile the runtime refuses to decode.
+# Stored profiles, which are never overwritten, are checked separately by
+# financial_profiles_ok. Fails on the candidate after a verified backup
+# exists; the original database is byte-identical and the backup retained.
+if [ "$candidate_financial_marker" = 0 ]; then
+  if [ "$candidate_financial_state" = current ]; then
+    fp_unprofiled="AND NOT EXISTS (SELECT 1 FROM financial_profiles p WHERE p.user_id = u.id)"
+  else
+    fp_unprofiled=""
+  fi
+  carried_over=$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM users u
+    WHERE 1 = 1
+      $fp_unprofiled
+      AND COALESCE((
+        SELECT CASE
+            WHEN COALESCE(json_extract(s.settings_json, '\$.savingsTarget'), 0) != 0
+              THEN json_extract(s.settings_json, '\$.savingsTarget')
+            ELSE COALESCE(json_extract(s.settings_json, '\$.reserve'), 0)
+          END
+          FROM safe_spending_settings s
+          WHERE s.user_id = u.id
+          ORDER BY s.id LIMIT 1
+      ), 0) > 1e15;") || fail "Cannot inspect carried financial goals. Original unchanged; backup retained at $backup. Keep the API stopped."
+  test "$carried_over" = 0 \
+    || fail "Cannot convert financial profiles: $carried_over user(s) have a carried monthlySavingsGoal above 1e15. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
 
 # Flatten the slice-partitioned projection cache on the candidate. The offline
 # tool rebuilds projection_states with a coarse dirty flag, provisions the flat
@@ -2128,8 +2338,11 @@ fi
 # The provisional-posting retirement legitimately flips pending on the re-pended
 # rows, which dirties analysis for exactly those rows through the lifecycle
 # trigger. analysis_fact_dirty is verified by the dedicated retirement check
-# below instead of this byte-identical pass.
-tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','checkpoints','transactions','transaction_sim','transaction_claims','transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','account_links','transaction_sync_keys','suppressed_sync_keys','account_displays','recurrence_rules','accounts','payment_terms','safe_spending_settings','transaction_provisional_postings','analysis_fact_dirty'$statement_exclude$projection_exclude) ORDER BY name;") \
+# below instead of this byte-identical pass. financial_profiles is excluded
+# for the same reason: the profile step below inserts rows for users who
+# have none and is verified by its dedicated check against the snapshot it
+# takes before converting.
+tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','checkpoints','transactions','transaction_sim','transaction_claims','transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','account_links','transaction_sync_keys','suppressed_sync_keys','account_displays','recurrence_rules','accounts','payment_terms','safe_spending_settings','transaction_provisional_postings','financial_profiles','analysis_fact_dirty'$statement_exclude$projection_exclude) ORDER BY name;") \
   || fail "Cannot list backup tables; refusing to publish."
 for table in $tables; do
   case "$table" in *[!a-z0-9_]*) fail "Unsupported application table name." ;; esac
@@ -2153,9 +2366,34 @@ verify_statement_closing_day || fail "Candidate statement closing day verificati
 # reserve stays zero. Retries leave the converted document alone. No row is
 # created for an unsaved user, and other authored keys are untouched. The
 # retired spending reset day is not filled here; the wire-key rename below
-# strips it instead.
-if [ "$safe_spending_missing" != 0 ] || [ "$safe_spending_reserve" != 0 ]; then
-  if ! sqlite3 "$candidate" > "$backup/safe-spending.log" 2>&1 <<'SQL'
+# strips it instead. While the financial-profile-v1 marker is absent, the
+# savingsTarget written here is only the intermediate the profile step below
+# reads: that step runs after the rename, carries this value into
+# monthlySavingsGoal for every user without a profile, strips the key from
+# every document, and inserts the marker in the same transaction. The fill
+# is therefore skipped when the key is already gone by design (the marker is
+# present, or every such user already has a profile), the payoff day is
+# present, and no reserve remains; when it does run for another document,
+# profiled documents may gain the intermediate key for that step and lose it
+# again there, profiles intact. With the marker present the profile step
+# never runs, so this fill must never write savingsTarget at all: only the
+# payoff-day fill below runs, for documents carrying neither day.
+if [ "$safe_spending_payday_missing" != 0 ] || [ "$safe_spending_goal_missing" != 0 ] || [ "$safe_spending_reserve" != 0 ]; then
+  if [ "$candidate_financial_marker" = 1 ]; then
+    if ! sqlite3 "$candidate" > "$backup/safe-spending-payday.log" 2>&1 <<'SQL'
+.bail on
+BEGIN IMMEDIATE;
+UPDATE safe_spending_settings
+SET settings_json = json_set(settings_json,
+  '$.paydayDay', COALESCE(json_extract(settings_json, '$.paydayDay'), 30))
+WHERE (json_type(settings_json, '$.paydayDay') IS NULL OR json_type(settings_json, '$.paydayDay') = 'null')
+  AND (json_type(settings_json, '$.cardPayoffDay') IS NULL OR json_type(settings_json, '$.cardPayoffDay') = 'null');
+COMMIT;
+SQL
+    then
+      fail "Candidate Safe Spending payoff-day conversion failed. Original unchanged; backup retained at $backup."
+    fi
+  elif ! sqlite3 "$candidate" > "$backup/safe-spending.log" 2>&1 <<'SQL'
 .bail on
 BEGIN IMMEDIATE;
 UPDATE safe_spending_settings
@@ -2180,26 +2418,73 @@ SQL
   fi
 fi
 verify_safe_spending_goal() {
-  sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
-    SELECT (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
-      OR EXISTS(
-        SELECT 1 FROM before.safe_spending_settings o
-        WHERE NOT EXISTS (
-          SELECT 1 FROM main.safe_spending_settings n
-          WHERE n.user_id = o.user_id AND n.id = o.id
-            AND json_type(n.settings_json, '\$.reserve') IS NULL
-            AND json_extract(n.settings_json, '\$.savingsTarget') IS
-              CASE WHEN COALESCE(json_extract(o.settings_json, '\$.savingsTarget'), 0) != 0
-                THEN json_extract(o.settings_json, '\$.savingsTarget')
-                ELSE COALESCE(json_extract(o.settings_json, '\$.reserve'), 0) END
-            AND json_extract(n.settings_json, '\$.paydayDay') IS CASE WHEN json_type(o.settings_json, '\$.cardPayoffDay') = 'integer' THEN json_extract(o.settings_json, '\$.paydayDay') ELSE COALESCE(json_extract(o.settings_json, '\$.paydayDay'), 30) END
-            AND json_remove(n.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
-              IS json_remove(o.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
-        )
-      );" || return 1
+  # Intermediate postcondition, checked against the backup before the
+  # profile step strips savingsTarget. With the marker present every
+  # document must still read absent for savingsTarget (the payday-only fill
+  # above never writes it). Without the marker, on a partially converted
+  # source a document whose user already had a profile may legitimately
+  # still read absent here (the fill was skipped for it); every other
+  # document must read the carried value (authored nonzero goal, else
+  # reserve, else zero).
+  if [ "$financial_marker" = 1 ]; then
+    changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+      SELECT (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
+        OR EXISTS(
+          SELECT 1 FROM before.safe_spending_settings o
+          WHERE NOT EXISTS (
+            SELECT 1 FROM main.safe_spending_settings n
+            WHERE n.user_id = o.user_id AND n.id = o.id
+              AND json_type(n.settings_json, '\$.reserve') IS NULL
+              AND json_type(n.settings_json, '\$.savingsTarget') IS NULL
+              AND json_extract(n.settings_json, '\$.paydayDay') IS CASE WHEN json_type(o.settings_json, '\$.cardPayoffDay') = 'integer' THEN json_extract(o.settings_json, '\$.paydayDay') ELSE COALESCE(json_extract(o.settings_json, '\$.paydayDay'), 30) END
+              AND json_remove(n.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
+                IS json_remove(o.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
+          )
+        );") || return 1
+  elif [ "$financial_state" = current ]; then
+    changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+      SELECT (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
+        OR EXISTS(
+          SELECT 1 FROM before.safe_spending_settings o
+          WHERE NOT EXISTS (
+            SELECT 1 FROM main.safe_spending_settings n
+            WHERE n.user_id = o.user_id AND n.id = o.id
+              AND json_type(n.settings_json, '\$.reserve') IS NULL
+              AND (json_extract(n.settings_json, '\$.savingsTarget') IS
+                CASE WHEN COALESCE(json_extract(o.settings_json, '\$.savingsTarget'), 0) != 0
+                  THEN json_extract(o.settings_json, '\$.savingsTarget')
+                  ELSE COALESCE(json_extract(o.settings_json, '\$.reserve'), 0) END
+                OR (json_type(n.settings_json, '\$.savingsTarget') IS NULL
+                  AND EXISTS (SELECT 1 FROM before.financial_profiles p WHERE p.user_id = o.user_id)))
+              AND json_extract(n.settings_json, '\$.paydayDay') IS CASE WHEN json_type(o.settings_json, '\$.cardPayoffDay') = 'integer' THEN json_extract(o.settings_json, '\$.paydayDay') ELSE COALESCE(json_extract(o.settings_json, '\$.paydayDay'), 30) END
+              AND json_remove(n.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
+                IS json_remove(o.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
+          )
+        );") || return 1
+  else
+    changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
+      SELECT (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
+        OR EXISTS(
+          SELECT 1 FROM before.safe_spending_settings o
+          WHERE NOT EXISTS (
+            SELECT 1 FROM main.safe_spending_settings n
+            WHERE n.user_id = o.user_id AND n.id = o.id
+              AND json_type(n.settings_json, '\$.reserve') IS NULL
+              AND json_extract(n.settings_json, '\$.savingsTarget') IS
+                CASE WHEN COALESCE(json_extract(o.settings_json, '\$.savingsTarget'), 0) != 0
+                  THEN json_extract(o.settings_json, '\$.savingsTarget')
+                  ELSE COALESCE(json_extract(o.settings_json, '\$.reserve'), 0) END
+              AND json_extract(n.settings_json, '\$.paydayDay') IS CASE WHEN json_type(o.settings_json, '\$.cardPayoffDay') = 'integer' THEN json_extract(o.settings_json, '\$.paydayDay') ELSE COALESCE(json_extract(o.settings_json, '\$.paydayDay'), 30) END
+              AND json_remove(n.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
+                IS json_remove(o.settings_json, '\$.paydayDay', '\$.savingsTarget', '\$.reserve', '\$.statementDay', '\$.statementDaySet', '\$.cycleStartDay')
+          )
+        );") || return 1
+  fi
+  test "$changed" = 0
 }
 safe_spending_settings_ok "$candidate" &&
-  test "$(safe_spending_defaults_missing "$candidate")" = 0 &&
+  test "$(safe_spending_payday_missing "$candidate")" = 0 &&
+  test "$(safe_spending_goal_missing "$candidate")" = 0 &&
   test "$(safe_spending_reserve_present "$candidate")" = 0 &&
   verify_safe_spending_goal \
   || fail "Candidate Safe Spending settings verification failed. Original unchanged; backup retained at $backup."
@@ -2273,6 +2558,155 @@ safe_spending_settings_ok "$candidate" &&
   test "$(safe_spending_legacy_keys_present "$candidate")" = 0 &&
   verify_safe_spending_rename \
   || fail "Candidate Safe Spending wire-key verification failed. Original unchanged; backup retained at $backup."
+
+# Financial profiles: a one-time conversion guarded by the
+# financial-profile-v1 marker, like the other schema_migrations markers.
+# While the marker is absent this step carries the intermediate
+# savingsTarget into a new profile row per user who has none, strips the
+# retired key from every settings document, and inserts the marker, all in
+# one transaction. It runs last among the settings conversions so it
+# consumes the reserve carry, the payoff-day fill, and the wire-key rename
+# above: the goal read here is already the authored nonzero goal, else the
+# reserve, else zero, and it is carried unchanged; only its meaning
+# changes, from a whole-cycle target to a monthly goal split across
+# paychecks.
+#
+# Partial shapes, reasoned explicitly:
+# - Marker absent, table absent (legacy): every user gains a profile. The
+#   goal is the intermediate savingsTarget, or zero when the user saved no
+#   document.
+# - Marker absent, table current with some documents still carrying
+#   savingsTarget (a partially converted target): users without a profile
+#   gain one from that document; users with a profile keep it
+#   byte-identical and never read the stale key, which is stripped like
+#   every other document. A malformed pre-existing profile document fails
+#   closed below instead of being overwritten or preserved silently.
+# - Marker absent, table current with no savingsTarget anywhere: every
+#   user gains a profile with goal zero (or the reserve carry already
+#   applied to the intermediate by the fill above, when it ran), and the
+#   marker is inserted. This is the pre-marker converted shape converging
+#   to the marked one; it is not the already-current shape below.
+# - Marker present (converted, or fresh from setupdb): this step never
+#   runs and never creates a row. A user with no profile row signed up
+#   after the conversion and has not finished or skipped onboarding yet;
+#   stamping onboardedAt on them from a release would hide onboarding
+#   forever, and gating releases on their missing row would pay the full
+#   candidate-copy cost every time. The no-op gate normally keeps such a
+#   target off the full path entirely; on the full path for unrelated work
+#   only the shape checks in the else branch below run.
+# Existing users are onboarded by the marker-inserting run (city and
+# income null, onboardedAt set to the run timestamp) because they are
+# already set up and must not be shown first-run onboarding again. A
+# database with no users gains the empty table, no rows, and the marker;
+# fresh databases receive the table and marker from setupdb instead. The
+# conversion is verified against a snapshot taken immediately before it, so
+# the strip is proven against the already-verified intermediate documents
+# above, and the profile-count-equals-user-count postcondition applies only
+# to this marker-inserting run.
+if [ "$candidate_financial_marker" = 0 ]; then
+financial_snapshot="$backup/before-financial.db"
+sqlite3 "$candidate" ".backup '$(esc "$financial_snapshot")'" \
+  || fail "Cannot snapshot candidate before financial profile conversion. Original unchanged; backup retained at $backup."
+if [ "$candidate_financial_state" = current ]; then
+  financial_profiles_ok "$candidate" \
+    || fail "Candidate carries an invalid financial profile document; refusing automatic repair. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+if ! sqlite3 "$candidate" > "$backup/financial-profiles.log" 2>&1 <<'SQL'
+.bail on
+PRAGMA foreign_keys=ON;
+BEGIN IMMEDIATE;
+CREATE TABLE IF NOT EXISTS financial_profiles (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id INTEGER NOT NULL CHECK (id = 1),
+    profile_json TEXT NOT NULL,
+    PRIMARY KEY (user_id, id)
+);
+INSERT INTO financial_profiles (user_id, id, profile_json)
+SELECT u.id, 1, json_object(
+    'city', NULL,
+    'monthlySavingsGoal', COALESCE(json_extract(s.settings_json, '$.savingsTarget'), 0),
+    'statedAnnualIncome', NULL,
+    'onboardedAt', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+  FROM users u
+  LEFT JOIN safe_spending_settings s ON s.user_id = u.id
+  WHERE NOT EXISTS (SELECT 1 FROM financial_profiles p WHERE p.user_id = u.id);
+UPDATE safe_spending_settings
+SET settings_json = json_remove(settings_json, '$.savingsTarget')
+WHERE json_type(settings_json, '$.savingsTarget') IS NOT NULL;
+INSERT OR IGNORE INTO schema_migrations(name) VALUES ('financial-profile-v1');
+COMMIT;
+SQL
+then
+  printf 'migrate: financial profile conversion failed: %s\n' "$(cat "$backup/financial-profiles.log")" >&2
+  fail "Candidate financial profile conversion failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+verify_financial_profiles() {
+  test "$(financial_profile_state "$candidate")" = current || return 1
+  financial_profiles_ok "$candidate" || return 1
+  if [ "$candidate_financial_state" = current ]; then
+    changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$financial_snapshot")' AS before;
+      SELECT (SELECT COUNT(*) FROM main.schema_migrations WHERE name = 'financial-profile-v1') != 1
+        OR (SELECT COUNT(*) FROM before.schema_migrations WHERE name = 'financial-profile-v1') != 0
+        OR (SELECT COUNT(*) FROM main.users) != (SELECT COUNT(*) FROM main.financial_profiles)
+        OR EXISTS(SELECT 1 FROM main.users u WHERE NOT EXISTS (SELECT 1 FROM main.financial_profiles p WHERE p.user_id = u.id))
+        OR EXISTS(SELECT 1 FROM main.financial_profiles p WHERE NOT EXISTS (SELECT 1 FROM main.users u WHERE u.id = p.user_id))
+        OR EXISTS(SELECT 1 FROM main.safe_spending_settings WHERE json_type(settings_json, '\$.savingsTarget') IS NOT NULL)
+        OR (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
+        OR EXISTS(SELECT 1 FROM before.safe_spending_settings o WHERE NOT EXISTS (
+          SELECT 1 FROM main.safe_spending_settings n
+          WHERE n.user_id = o.user_id AND n.id = o.id
+            AND json_remove(n.settings_json, '\$.savingsTarget') IS json_remove(o.settings_json, '\$.savingsTarget')))
+        OR EXISTS(SELECT 1 FROM before.financial_profiles o WHERE NOT EXISTS (
+          SELECT 1 FROM main.financial_profiles n
+          WHERE n.user_id = o.user_id AND n.id = o.id AND n.profile_json IS o.profile_json))
+        OR EXISTS(SELECT 1 FROM main.users u WHERE NOT EXISTS (SELECT 1 FROM before.financial_profiles bp WHERE bp.user_id = u.id)
+          AND NOT EXISTS (SELECT 1 FROM main.financial_profiles n
+            WHERE n.user_id = u.id AND n.id = 1
+              AND json_type(n.profile_json, '\$.city') = 'null'
+              AND json_type(n.profile_json, '\$.statedAnnualIncome') = 'null'
+              AND json_type(n.profile_json, '\$.onboardedAt') = 'text'
+              AND json_extract(n.profile_json, '\$.monthlySavingsGoal') IS COALESCE((SELECT json_extract(o.settings_json, '\$.savingsTarget') FROM before.safe_spending_settings o WHERE o.user_id = u.id ORDER BY o.id LIMIT 1), 0)));") || return 1
+  else
+    changed=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$financial_snapshot")' AS before;
+      SELECT (SELECT COUNT(*) FROM main.schema_migrations WHERE name = 'financial-profile-v1') != 1
+        OR (SELECT COUNT(*) FROM before.schema_migrations WHERE name = 'financial-profile-v1') != 0
+        OR (SELECT COUNT(*) FROM main.users) != (SELECT COUNT(*) FROM main.financial_profiles)
+        OR EXISTS(SELECT 1 FROM main.users u WHERE NOT EXISTS (SELECT 1 FROM main.financial_profiles p WHERE p.user_id = u.id))
+        OR EXISTS(SELECT 1 FROM main.financial_profiles p WHERE NOT EXISTS (SELECT 1 FROM main.users u WHERE u.id = p.user_id))
+        OR EXISTS(SELECT 1 FROM main.safe_spending_settings WHERE json_type(settings_json, '\$.savingsTarget') IS NOT NULL)
+        OR (SELECT COUNT(*) FROM main.safe_spending_settings) != (SELECT COUNT(*) FROM before.safe_spending_settings)
+        OR EXISTS(SELECT 1 FROM before.safe_spending_settings o WHERE NOT EXISTS (
+          SELECT 1 FROM main.safe_spending_settings n
+          WHERE n.user_id = o.user_id AND n.id = o.id
+            AND json_remove(n.settings_json, '\$.savingsTarget') IS json_remove(o.settings_json, '\$.savingsTarget')))
+        OR EXISTS(SELECT 1 FROM main.users u WHERE
+          NOT EXISTS (SELECT 1 FROM main.financial_profiles n
+            WHERE n.user_id = u.id AND n.id = 1
+              AND json_type(n.profile_json, '\$.city') = 'null'
+              AND json_type(n.profile_json, '\$.statedAnnualIncome') = 'null'
+              AND json_type(n.profile_json, '\$.onboardedAt') = 'text'
+              AND json_extract(n.profile_json, '\$.monthlySavingsGoal') IS COALESCE((SELECT json_extract(o.settings_json, '\$.savingsTarget') FROM before.safe_spending_settings o WHERE o.user_id = u.id ORDER BY o.id LIMIT 1), 0)));") || return 1
+  fi
+  test "$changed" = 0
+}
+safe_spending_settings_ok "$candidate" &&
+  test "$(safe_spending_reserve_present "$candidate")" = 0 &&
+  verify_financial_profiles \
+  || fail "Candidate financial profile verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+else
+  # Marker present: the conversion already ran. Never create a profile row
+  # here; a user without one has not onboarded yet and must stay that way
+  # until they do. Only the current shape is re-proven (the early candidate
+  # check already failed closed on a missing/malformed table or a stored
+  # savingsTarget/reserve key before any candidate write).
+  test "$(financial_profile_state "$candidate")" = current &&
+    test "$(financial_profile_marker_count "$candidate")" = 1 &&
+    financial_profiles_ok "$candidate" &&
+    test "$(safe_spending_savings_present "$candidate")" = 0 &&
+    test "$(safe_spending_reserve_present "$candidate")" = 0 \
+    || fail "Candidate financial profile verification failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+fi
+check_integrity "$candidate" || fail "Candidate integrity check failed after financial profile conversion. Original unchanged; backup retained at $backup. Keep the API stopped."
 
 # Schedule frequencies convert to recurrences, so the generic byte-identical
 # check cannot apply to that table on a legacy source. Every preexisting rule
@@ -2923,6 +3357,21 @@ test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned
   || fail "Published database is missing the planned_purchases set_aside_per_paycheck column. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(closing_day_source_state "$db")" = current \
   || fail "Published database failed closing-day provenance verification. Recover from the verified backup at $backup. Keep the API stopped."
+test "$(financial_profile_state "$db")" = current \
+  || fail "Published database failed financial profile schema verification. Recover from the verified backup at $backup. Keep the API stopped."
+test "$(financial_profile_marker_count "$db")" = 1 \
+  || fail "Published database is missing the financial-profile-v1 marker. Recover from the verified backup at $backup. Keep the API stopped."
+financial_profiles_ok "$db" \
+  || fail "Published database failed financial profile verification. Recover from the verified backup at $backup. Keep the API stopped."
+# A profile row per user is proven only by the run that inserted the marker.
+# When the marker was already present, a user without a row has simply not
+# onboarded yet and is the current shape, so no such check runs.
+if [ "$financial_marker" = 0 ]; then
+  test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM users u WHERE NOT EXISTS (SELECT 1 FROM financial_profiles p WHERE p.user_id = u.id);")" = 0 \
+    || fail "Published database is missing a financial profile row for a user. Recover from the verified backup at $backup. Keep the API stopped."
+fi
+test "$(safe_spending_savings_present "$db")" = 0 \
+  || fail "Published database still carries savingsTarget in Safe Spending settings. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type = 'plannedPurchases';")" = 0 \
   || fail "Published database still carries plannedPurchases evaluation rows. Recover from the verified backup at $backup. Keep the API stopped."
 test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type = 'whatIf';")" = 0 \
@@ -2937,7 +3386,7 @@ if [ "$recurrence" = legacy ]; then
   info "Converted schedule frequencies to recurrences from $backup."
 fi
 if [ "$mode" = convert ]; then
-  info "Converted legacy checkpoints to UTC day-close instants, repaired settled bank rows, pruned no-op checkpoints, and provisioned Analysis, unified projection, account institution, account display-basis, and promotion merchant-key schema from $backup."
+  info "Converted legacy checkpoints to UTC day-close instants, repaired settled bank rows, pruned no-op checkpoints, and provisioned Analysis, unified projection, account institution, account display-basis, promotion merchant-key, and financial profile schema from $backup."
 else
-  info "Completed current application, unified projection, account institution, account display-basis, and promotion merchant-key schema with no-op checkpoint prune on final checkpoints from $backup."
+  info "Completed current application, unified projection, account institution, account display-basis, promotion merchant-key, and financial profile schema with no-op checkpoint prune on final checkpoints from $backup."
 fi

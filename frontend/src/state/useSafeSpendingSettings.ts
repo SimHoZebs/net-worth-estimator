@@ -46,13 +46,6 @@ const settingsFields: { [K in SettingKey]: SettingsField<K> } = {
 		default: 30,
 		read: (value: unknown) => monthlyDay(value, 30),
 	},
-	savingsTarget: {
-		default: 0,
-		read: (value: unknown) =>
-			typeof value === "number" && Number.isFinite(value)
-				? Math.max(0, value)
-				: 0,
-	},
 	cardAccountIds: {
 		default: null as string[] | null,
 		read: stringIds,
@@ -91,7 +84,6 @@ function assignSetting<K extends SettingKey>(
 
 export const defaultSafeSpendingSettings = (): SafeSpendingSettings => ({
 	cardPayoffDay: freshSetting("cardPayoffDay"),
-	savingsTarget: freshSetting("savingsTarget"),
 	cardAccountIds: freshSetting("cardAccountIds"),
 	cashAccountIds: freshSetting("cashAccountIds"),
 	incomeScheduleIds: freshSetting("incomeScheduleIds"),
@@ -218,7 +210,7 @@ export function updateSettingsForScope(scope: UserScope = getUserScope()) {
 							}
 						: undefined,
 				);
-				// Don't pair a server summary with a goal the server did not save.
+				// Don't pair a server summary with settings the server did not save.
 				// A preceding queued write may have succeeded, so re-read the saved
 				// values without putting the query into an error state. If that read
 				// also fails, restore the pre-write snapshot. Both writes are guarded

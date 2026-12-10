@@ -457,15 +457,15 @@ describe("safe spending summary query", () => {
 				serverQueryClient().getQueryState(safeSpendingSettingsKey())?.status,
 			).toBe("success"),
 		);
-		const pending = updateSettingsForScope()({ savingsTarget: 450 });
+		const pending = updateSettingsForScope()({ cardPayoffDay: 29 });
 		expect(pending).not.toBeUndefined();
 		expect(
 			serverQueryClient().getQueryData(safeSpendingSettingsKey()),
-		).toMatchObject({ savingsTarget: 450 });
+		).toMatchObject({ cardPayoffDay: 29 });
 		await pending;
 		expect(
 			serverQueryClient().getQueryData(safeSpendingSettingsKey()),
-		).toMatchObject({ savingsTarget: 450 });
+		).toMatchObject({ cardPayoffDay: 29 });
 		await waitFor(() => expect(summaryCalls).toHaveBeenCalledTimes(2));
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(summaryCalls).toHaveBeenCalledTimes(2);

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
-import { backups, migrate, migrateScript, rows, run, sha256File, sqlite, tools } from "./migration-test-fixture.mjs";
+import { FINANCIAL_PROFILES_DDL, backups, migrate, migrateScript, profileOf, rows, run, sha256File, sqlite, tools } from "./migration-test-fixture.mjs";
 
 const readJSON = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
 
@@ -207,6 +207,29 @@ const currentObjectRows = (db) => rows(db, `SELECT user_id, transaction_id, cate
   SELECT user_id, seq, transaction_id, action, category, name, direction, facts_json, created_at FROM category_feedback ORDER BY 1, 2;
   SELECT user_id, id, refresh_token, access_token, access_expiry, email_address, scopes, connected_at, pending_state, pending_at, lookback_days, last_history_id, last_scan_at FROM gmail_credentials ORDER BY 1, 2;
   SELECT user_id, id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at FROM email_receipts ORDER BY 1, 2;`);
+
+// Model the pre-profile and already-current financial profile shapes,
+// whatever this image's setupdb already provisions.
+async function dropFinancialProfiles(db) {
+  await sqlite(db, "DROP TABLE IF EXISTS financial_profiles;");
+}
+
+async function createFinancialProfiles(db) {
+  await sqlite(db, FINANCIAL_PROFILES_DDL);
+}
+
+// Model the pre-conversion marker state, whatever this image's setupdb
+// already provisions: legacy fixtures delete it, current ones insert it.
+async function dropFinancialProfileMarker(db) {
+  await sqlite(db, "DELETE FROM schema_migrations WHERE name = 'financial-profile-v1';");
+}
+
+async function addFinancialProfileMarker(db) {
+  await sqlite(db, "INSERT OR IGNORE INTO schema_migrations(name) VALUES ('financial-profile-v1');");
+}
+
+const financialProfileMarkerCount = (db) =>
+  rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'financial-profile-v1';");
 
 async function secondUser(db) {
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:b', 'https://fixture.invalid', 'guest');");
@@ -561,6 +584,7 @@ test("retired cycle start becomes each card's closing day", async (t) => {
     ALTER TABLE payment_terms ADD COLUMN statement_day INTEGER;
     DELETE FROM schema_migrations WHERE name = 'statement-closing-day-v1';
     DELETE FROM schema_migrations WHERE name = 'statement-closing-day-nullable-v1';
+    DELETE FROM schema_migrations WHERE name = 'financial-profile-v1';
     INSERT INTO accounts(user_id, id, position, name, kind, enabled) VALUES ('${owner}','card-a',0,'A','credit_card',1),('${owner}','card-b',1,'B','credit_card',1),('${owner}','card-c',2,'C','credit_card',1),('${owner}','card-no-terms',3,'D','credit_card',1),('${owner}','checking',4,'E','cash',1);
     INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"statementDay":22,"statementDaySet":true,"reserve":100}');
     INSERT INTO payment_terms(user_id, model_account_id, position, minimum_fixed, due_day, statement_day) VALUES
@@ -579,7 +603,13 @@ test("retired cycle start becomes each card's closing day", async (t) => {
   const settings = await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}' AND id = 1;`);
   assert.doesNotMatch(settings, /statementDay/);
   assert.doesNotMatch(settings, /"reserve"/);
-  assert.deepEqual(JSON.parse(settings), { cardPayoffDay: 30, savingsTarget: 100 });
+  assert.deepEqual(JSON.parse(settings), { cardPayoffDay: 30 });
+  // The reserve reached the goal through savingsTarget into the profile.
+  const profile = await profileOf(db, owner);
+  assert.equal(profile.monthlySavingsGoal, 100);
+  assert.equal(profile.city, null);
+  assert.equal(profile.statedAnnualIncome, null);
+  assert.match(profile.onboardedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   assert.equal((await backups(directory)).length, 1);
 
   const hashAfter = await sha256File(db);
@@ -595,6 +625,7 @@ test("Safe Spending carries the reserve into a missing or zero goal and preserve
   const guest = await secondUser(db);
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:c', 'https://fixture.invalid', 'both');");
   await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
+  await dropFinancialProfileMarker(db);
   const authored = '{ "cycleStartDay": 1, "paydayDay": 31, "savingsTarget": 105.75 }';
   await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
     ('${owner}',1,'{"reserve":100,"accountIds":["card"],"spendingAccountIds":null,"paydayDay":28}'),
@@ -603,12 +634,17 @@ test("Safe Spending carries the reserve into a missing or zero goal and preserve
 
   await migrate(db);
   assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings;"), "3");
+  // savingsTarget is gone from every document; the goals live in profiles.
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}';`)),
-    { cardAccountIds: ["card"], cashAccountIds: null, cardPayoffDay: 28, savingsTarget: 100 });
+    { cardAccountIds: ["card"], cashAccountIds: null, cardPayoffDay: 28 });
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${guest}';`)),
-    { cardPayoffDay: 31, savingsTarget: 105.75 });
+    { cardPayoffDay: 31 });
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = 'user:c';`)),
-    { cardPayoffDay: 30, savingsTarget: 250 });
+    { cardPayoffDay: 30 });
+  assert.equal((await profileOf(db, owner)).monthlySavingsGoal, 100);
+  assert.equal((await profileOf(db, guest)).monthlySavingsGoal, 105.75);
+  assert.equal((await profileOf(db, "user:c")).monthlySavingsGoal, 250);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings WHERE json_type(settings_json, '$.savingsTarget') IS NOT NULL;"), "0");
   assert.equal((await backups(directory)).length, 1);
   const hashAfter = await sha256File(db);
   assert.match((await migrate(db)).stdout, /verified, nothing to do/);
@@ -624,6 +660,7 @@ test("Safe Spending renames retired wire keys and preserves every other row", as
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:d', 'https://fixture.invalid', 'all-null');");
   await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:e', 'https://fixture.invalid', 'null-payday-authored-payoff');");
   await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
+  await dropFinancialProfileMarker(db);
   await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
     ('${owner}',1,'{"cycleStartDay":1,"paydayDay":28,"savingsTarget":5,"accountIds":["card"],"spendingAccountIds":["cash"],"incomeScheduleIds":["salary"],"transactionIds":["rent"],"note":"keep me"}'),
     ('${guest}',1,'{"cycleStartDay":20,"cardPayoffDay":30,"savingsTarget":0,"cardAccountIds":null,"cashAccountIds":null,"incomeScheduleIds":[],"billScheduleIds":null}'),
@@ -635,20 +672,27 @@ test("Safe Spending renames retired wire keys and preserves every other row", as
   assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings;"), "5");
   // Every retired key moves its saved value to the Go name; no other key changes.
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}';`)),
-    { cardPayoffDay: 28, savingsTarget: 5, cardAccountIds: ["card"], cashAccountIds: ["cash"], incomeScheduleIds: ["salary"], billScheduleIds: ["rent"], note: "keep me" });
-  // A document already on the new keys is byte-identical; an unconfigured
-  // user gains no document.
+    { cardPayoffDay: 28, cardAccountIds: ["card"], cashAccountIds: ["cash"], incomeScheduleIds: ["salary"], billScheduleIds: ["rent"], note: "keep me" });
+  // A document already on the new keys keeps every other key byte-identical
+  // with only savingsTarget removed; an unconfigured user gains no document.
   assert.equal(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${guest}';`),
-    '{"cardPayoffDay":30,"savingsTarget":0,"cardAccountIds":null,"cashAccountIds":null,"incomeScheduleIds":[],"billScheduleIds":null}');
+    '{"cardPayoffDay":30,"cardAccountIds":null,"cashAccountIds":null,"incomeScheduleIds":[],"billScheduleIds":null}');
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = 'user:c';`)),
-    { cardPayoffDay: 30, savingsTarget: 5 });
+    { cardPayoffDay: 30 });
   // Explicit JSON null days read as absent: the payoff day normalizes to 30
   // and nothing else changes.
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = 'user:d';`)),
-    { cardPayoffDay: 30, savingsTarget: 0 });
+    { cardPayoffDay: 30 });
   // A null paydayDay is dropped while an authored cardPayoffDay is kept.
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = 'user:e';`)),
-    { savingsTarget: 0, cardPayoffDay: 15 });
+    { cardPayoffDay: 15 });
+  // Every user's goal (reserve carry included) lands in their profile.
+  assert.equal((await profileOf(db, owner)).monthlySavingsGoal, 5);
+  assert.equal((await profileOf(db, guest)).monthlySavingsGoal, 0);
+  assert.equal((await profileOf(db, "user:c")).monthlySavingsGoal, 5);
+  assert.equal((await profileOf(db, "user:d")).monthlySavingsGoal, 0);
+  assert.equal((await profileOf(db, "user:e")).monthlySavingsGoal, 0);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings WHERE json_type(settings_json, '$.savingsTarget') IS NOT NULL;"), "0");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings WHERE settings_json LIKE '%paydayDay%' OR settings_json LIKE '%\"accountIds\"%' OR settings_json LIKE '%spendingAccountIds%' OR settings_json LIKE '%transactionIds%' OR settings_json LIKE '%cycleStartDay%';"), "0");
   assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
@@ -663,6 +707,7 @@ test("Safe Spending strips the retired cycle start day", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-safe-spending-cycle-start-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { db, owner } = await fullBase(directory);
+  await dropFinancialProfileMarker(db);
   const guest = await secondUser(db);
   await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
     ('${owner}',1,'{"cycleStartDay":20,"cardPayoffDay":30,"savingsTarget":5,"note":"keep me"}'),
@@ -672,9 +717,11 @@ test("Safe Spending strips the retired cycle start day", async (t) => {
   assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings;"), "2");
   // The retired reset day is dropped outright while every other key survives.
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}';`)),
-    { cardPayoffDay: 30, savingsTarget: 5, note: "keep me" });
+    { cardPayoffDay: 30, note: "keep me" });
   assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${guest}';`)),
-    { cardPayoffDay: 30, savingsTarget: 0 });
+    { cardPayoffDay: 30 });
+  assert.equal((await profileOf(db, owner)).monthlySavingsGoal, 5);
+  assert.equal((await profileOf(db, guest)).monthlySavingsGoal, 0);
   assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings WHERE settings_json LIKE '%cycleStartDay%';"), "0");
   assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
@@ -705,6 +752,337 @@ test("Safe Spending rejects invalid authored settings before backup", async (t) 
     assert.equal(await sha256File(db), hashBefore, raw);
     assert.deepEqual(await backups(directory), [], raw);
   }
+});
+
+test("financial profiles carry legacy savings goals and strip savingsTarget", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  const guest = await secondUser(db);
+  await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:c', 'https://fixture.invalid', 'reserve-only');");
+  await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:d', 'https://fixture.invalid', 'null-goal-reserve');");
+  await sqlite(db, "INSERT INTO users(id, issuer, subject) VALUES ('user:e', 'https://fixture.invalid', 'goal-and-reserve');");
+  await run(join(tools, "setupdb"), ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "unsaved"]);
+  await dropFinancialProfiles(db);
+  await dropFinancialProfileMarker(db);
+  await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
+    ('${owner}',1,'{"cardPayoffDay":30,"savingsTarget":725.5,"note":"keep me"}'),
+    ('${guest}',1,'{"cardPayoffDay":30,"savingsTarget":0}'),
+    ('user:c',1,'{"cardPayoffDay":30,"reserve":321}'),
+    ('user:d',1,'{"cardPayoffDay":30,"savingsTarget":null,"reserve":42}'),
+    ('user:e',1,'{"cardPayoffDay":30,"savingsTarget":500,"reserve":999}');`);
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  // 0, 500, and 725.5 carry unchanged; a reserve-only document contributes
+  // its reserve; a null goal falls back to the reserve; a nonzero authored
+  // goal beats the reserve.
+  const goals = Object.fromEntries(
+    await Promise.all(
+      [owner, guest, "user:c", "user:d", "user:e"].map(async (user) => [(user), (await profileOf(db, user)).monthlySavingsGoal]),
+    ),
+  );
+  assert.deepEqual(goals, { [owner]: 725.5, [guest]: 0, "user:c": 321, "user:d": 42, "user:e": 500 });
+  // The unsaved user has no settings document and gains a zero-goal profile.
+  const unsaved = await rows(db, "SELECT id FROM users WHERE subject = 'unsaved';");
+  const unsavedProfile = await profileOf(db, unsaved);
+  assert.equal(unsavedProfile.monthlySavingsGoal, 0);
+  assert.equal(unsavedProfile.city, null);
+  assert.equal(unsavedProfile.statedAnnualIncome, null);
+  assert.match(unsavedProfile.onboardedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  // Every created profile is onboarded by this run with the same shape.
+  for (const user of [owner, guest, "user:c", "user:d", "user:e"]) {
+    const profile = await profileOf(db, user);
+    assert.deepEqual(Object.keys(profile).sort(), ["city", "monthlySavingsGoal", "onboardedAt", "statedAnnualIncome"]);
+    assert.match(profile.onboardedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  }
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM financial_profiles;"), await rows(db, "SELECT COUNT(*) FROM users;"));
+  assert.equal(await financialProfileMarkerCount(db), "1");
+  // Settings keep every other key and lose savingsTarget and reserve.
+  assert.deepEqual(JSON.parse(await rows(db, `SELECT settings_json FROM safe_spending_settings WHERE user_id = '${owner}';`)),
+    { cardPayoffDay: 30, note: "keep me" });
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings WHERE json_type(settings_json, '$.savingsTarget') IS NOT NULL OR json_type(settings_json, '$.reserve') IS NOT NULL;"), "0");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  assert.equal((await backups(directory)).length, 1);
+
+  // Rerun is idempotent: the no-op path leaves every profile untouched.
+  const profilesAfter = await rows(db, "SELECT user_id, id, profile_json FROM financial_profiles ORDER BY user_id;");
+  const hashAfter = await sha256File(db);
+  assert.match((await migrate(db)).stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+  assert.equal(await rows(db, "SELECT user_id, id, profile_json FROM financial_profiles ORDER BY user_id;"), profilesAfter);
+});
+
+test("an already-current financial profile target takes the no-op path byte-identical", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-current-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await dropFinancialProfiles(db);
+  await createFinancialProfiles(db);
+  await addFinancialProfileMarker(db);
+  const guest = await secondUser(db);
+  const city = { geonameId: 2643743, name: "London", region: "England", countryCode: "GB", country: "United Kingdom" };
+  await sqlite(db, `INSERT INTO financial_profiles(user_id, id, profile_json) VALUES
+    ('${owner}',1,'${JSON.stringify({ city, monthlySavingsGoal: 777, statedAnnualIncome: 120000, onboardedAt: "2025-01-01T00:00:00Z" })}'),
+    ('${guest}',1,'${JSON.stringify({ city: null, monthlySavingsGoal: 0, statedAnnualIncome: null, onboardedAt: null })}');
+    INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
+    ('${owner}',1,'{"cardPayoffDay":30,"cardAccountIds":null,"note":"keep me"}'),
+    ('${guest}',1,'{"cardPayoffDay":15}');`);
+  const hashBefore = await sha256File(db);
+
+  const result = await migrate(db);
+  assert.match(result.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashBefore);
+  assert.deepEqual(await backups(directory), []);
+  assert.deepEqual(await profileOf(db, owner), { city, monthlySavingsGoal: 777, statedAnnualIncome: 120000, onboardedAt: "2025-01-01T00:00:00Z" });
+});
+
+test("marker present with a user who has no profile row yet takes the no-op path and creates none", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-pending-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await dropFinancialProfiles(db);
+  await createFinancialProfiles(db);
+  await addFinancialProfileMarker(db);
+  // The guest signed up after the conversion and has not onboarded yet:
+  // no profile row is the current shape, not missing work.
+  const guest = await secondUser(db);
+  await sqlite(db, `INSERT INTO financial_profiles(user_id, id, profile_json) VALUES
+    ('${owner}',1,'{"city":null,"monthlySavingsGoal":100,"statedAnnualIncome":null,"onboardedAt":"2026-01-01T00:00:00Z"}');
+    INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
+    ('${owner}',1,'{"cardPayoffDay":30}'),
+    ('${guest}',1,'{"cardPayoffDay":15}');`);
+  const hashBefore = await sha256File(db);
+
+  const result = await migrate(db);
+  assert.match(result.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashBefore);
+  assert.deepEqual(await backups(directory), []);
+  assert.equal(await rows(db, `SELECT COUNT(*) FROM financial_profiles WHERE user_id = '${guest}';`), "0");
+  assert.equal((await profileOf(db, owner)).monthlySavingsGoal, 100);
+});
+
+test("a pre-existing financial profile row is preserved, not overwritten", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-partial-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await dropFinancialProfiles(db);
+  await createFinancialProfiles(db);
+  await dropFinancialProfileMarker(db);
+  const guest = await secondUser(db);
+  const city = { geonameId: 2988507, name: "Paris", region: "Ile-de-France", countryCode: "FR", country: "France" };
+  const existing = { city, monthlySavingsGoal: 777, statedAnnualIncome: 90000, onboardedAt: "2025-06-01T12:00:00Z" };
+  await sqlite(db, `INSERT INTO financial_profiles(user_id, id, profile_json) VALUES
+    ('${owner}',1,'${JSON.stringify(existing)}');
+    INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES
+    ('${owner}',1,'{"cardPayoffDay":30,"savingsTarget":500}'),
+    ('${guest}',1,'{"cardPayoffDay":30,"savingsTarget":250}');`);
+  const existingText = await rows(db, `SELECT profile_json FROM financial_profiles WHERE user_id = '${owner}';`);
+
+  await migrate(db);
+  // The stale savingsTarget does not overwrite the existing profile, and the
+  // user without one gains a freshly onboarded profile from theirs.
+  assert.equal(await rows(db, `SELECT profile_json FROM financial_profiles WHERE user_id = '${owner}';`), existingText);
+  assert.deepEqual(await profileOf(db, owner), existing);
+  const guestProfile = await profileOf(db, guest);
+  assert.equal(guestProfile.monthlySavingsGoal, 250);
+  assert.match(guestProfile.onboardedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings WHERE json_type(settings_json, '$.savingsTarget') IS NOT NULL;"), "0");
+  assert.equal(await financialProfileMarkerCount(db), "1");
+  const hashAfter = await sha256File(db);
+  assert.match((await migrate(db)).stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("financial profile money cap carries a goal of 1e15", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-cap-max-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `DELETE FROM financial_profiles;
+    DELETE FROM schema_migrations WHERE name = 'financial-profile-v1';
+    INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"cardPayoffDay":30,"savingsTarget":1000000000000000}')
+    ON CONFLICT(user_id,id) DO UPDATE SET settings_json=excluded.settings_json;`);
+
+  await migrate(db);
+  assert.equal((await profileOf(db, owner)).monthlySavingsGoal, 1e15);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM safe_spending_settings WHERE json_type(settings_json, '$.savingsTarget') IS NOT NULL;"), "0");
+  const hashAfter = await sha256File(db);
+  assert.match((await migrate(db)).stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("financial profile money cap rejects a carried goal above 1e15 with the backup retained", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-cap-over-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `DELETE FROM financial_profiles;
+    DELETE FROM schema_migrations WHERE name = 'financial-profile-v1';
+    INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"cardPayoffDay":30,"savingsTarget":1000000000000001}')
+    ON CONFLICT(user_id,id) DO UPDATE SET settings_json=excluded.settings_json;`);
+  const hashBefore = await sha256File(db);
+  const expected = (await sqlite(db, ".dump")).stdout;
+
+  const error = await migrateFails(db);
+  const output = error.stderr ?? error.stdout ?? "";
+  assert.match(output, /financial profile/i);
+  assert.match(output, /1 user\(s\).*above 1e15/i); // names the count affected
+  assert.ok(output.includes("1e15"), output);
+  assert.equal(await sha256File(db), hashBefore);
+  assert.equal((await sqlite(db, ".dump")).stdout, expected);
+  assert.equal((await backups(directory)).length, 1);
+});
+
+test("financial profile money cap rejects a stored profile amount above 1e15 with the original unchanged", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-cap-stored-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  // Marker present, table exact, every key present; only the amount exceeds
+  // the backend's money bound.
+  const overCap = { city: null, monthlySavingsGoal: 1.1e15, statedAnnualIncome: null, onboardedAt: "2026-01-01T00:00:00Z" };
+  await sqlite(db, `DELETE FROM financial_profiles;
+    INSERT INTO financial_profiles(user_id, id, profile_json) VALUES ('${owner}',1,'${JSON.stringify(overCap)}');`);
+  const hashBefore = await sha256File(db);
+  const expected = (await sqlite(db, ".dump")).stdout;
+
+  const error = await migrateFails(db);
+  assert.match(error.stderr ?? error.stdout ?? "", /financial profile verification failed/);
+  assert.equal(await sha256File(db), hashBefore);
+  assert.equal((await sqlite(db, ".dump")).stdout, expected);
+  assert.equal((await backups(directory)).length, 1);
+});
+
+test("a malformed financial_profiles table fails closed with the backup retained", async (t) => {
+  for (const [name, ddl] of [
+    ["extra-column", `CREATE TABLE financial_profiles (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id INTEGER NOT NULL CHECK (id = 1),
+      profile_json TEXT NOT NULL,
+      nickname TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (user_id, id))`],
+    ["missing-check", `CREATE TABLE financial_profiles (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      id INTEGER NOT NULL,
+      profile_json TEXT NOT NULL,
+      PRIMARY KEY (user_id, id))`],
+  ]) {
+    const directory = await mkdtemp(join(tmpdir(), `waypoint-migration-financial-profile-malformed-${name}-`));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const { db, owner } = await fullBase(directory);
+    await dropFinancialProfiles(db);
+    await dropFinancialProfileMarker(db);
+    await sqlite(db, ddl);
+    await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"cardPayoffDay":30,"savingsTarget":500}');`);
+    const hashBefore = await sha256File(db);
+    const expected = (await sqlite(db, ".dump")).stdout;
+
+    const error = await migrateFails(db);
+    assert.match(error.stderr ?? error.stdout ?? "", /financial_profiles/, name);
+    assert.equal(await sha256File(db), hashBefore, name);
+    assert.equal((await sqlite(db, ".dump")).stdout, expected, name);
+    assert.equal((await backups(directory)).length, 1, name);
+  }
+});
+
+test("a stored city missing country but carrying a fifth key fails closed with the backup retained", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-city-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  // Marker present, table exact, but the city object swaps country for an
+  // unknown fifth key. An absent subkey reads json_type NULL, which a plain
+  // != comparison would let escape three-valued logic.
+  const badCity = { geonameId: 2643743, name: "London", region: "England", countryCode: "GB", nickname: "LDN" };
+  await sqlite(db, `INSERT INTO financial_profiles(user_id, id, profile_json) VALUES
+    ('${owner}',1,'${JSON.stringify({ city: badCity, monthlySavingsGoal: 100, statedAnnualIncome: null, onboardedAt: "2026-01-01T00:00:00Z" })}');
+    INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"cardPayoffDay":30}');`);
+  const hashBefore = await sha256File(db);
+  const expected = (await sqlite(db, ".dump")).stdout;
+
+  const error = await migrateFails(db);
+  assert.match(error.stderr ?? error.stdout ?? "", /financial profile verification failed/);
+  assert.equal(await sha256File(db), hashBefore);
+  assert.equal((await sqlite(db, ".dump")).stdout, expected);
+  assert.equal((await backups(directory)).length, 1);
+});
+
+test("inconsistent financial profile marker shapes fail closed with the original unchanged", async (t) => {
+  for (const [name, pattern, setup] of [
+    [
+      "marker-table-absent",
+      /financial-profile-v1 marker present/,
+      async (db) => {
+        await dropFinancialProfiles(db);
+      },
+    ],
+    [
+      "marker-table-malformed",
+      /financial_profiles schema/,
+      async (db) => {
+        await dropFinancialProfiles(db);
+        await sqlite(db, `CREATE TABLE financial_profiles (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          id INTEGER NOT NULL CHECK (id = 1),
+          profile_json TEXT NOT NULL,
+          nickname TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (user_id, id))`);
+      },
+    ],
+    [
+      "marker-stored-savings-target",
+      /financial-profile-v1 marker present/,
+      async (db, owner) => {
+        await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"cardPayoffDay":30,"savingsTarget":500}');`);
+      },
+    ],
+    [
+      "marker-stored-reserve",
+      /financial-profile-v1 marker present/,
+      async (db, owner) => {
+        await sqlite(db, `INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"cardPayoffDay":30,"reserve":100}');`);
+      },
+    ],
+    [
+      "no-marker-malformed-document",
+      /invalid financial profile document/,
+      async (db, owner) => {
+        await dropFinancialProfileMarker(db);
+        await sqlite(db, `INSERT INTO financial_profiles(user_id, id, profile_json) VALUES
+          ('${owner}',1,'{"city":null,"monthlySavingsGoal":10}');
+          INSERT INTO safe_spending_settings(user_id, id, settings_json) VALUES ('${owner}',1,'{"cardPayoffDay":30,"savingsTarget":250}');`);
+      },
+    ],
+  ]) {
+    const directory = await mkdtemp(join(tmpdir(), `waypoint-migration-financial-profile-inconsistent-${name}-`));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const { db, owner } = await fullBase(directory);
+    await setup(db, owner);
+    const hashBefore = await sha256File(db);
+    const expected = (await sqlite(db, ".dump")).stdout;
+
+    const error = await migrateFails(db);
+    assert.match(error.stderr ?? error.stdout ?? "", pattern, name);
+    assert.equal(await sha256File(db), hashBefore, name);
+    assert.equal((await sqlite(db, ".dump")).stdout, expected, name);
+    assert.equal((await backups(directory)).length, 1, name);
+  }
+});
+
+test("a database with no users gains an empty financial profile table and no rows", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-financial-profile-empty-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const db = join(directory, "application.db");
+  await run(join(tools, "setupdb"), ["--db", db]);
+  await dropFinancialProfiles(db);
+  await dropFinancialProfileMarker(db);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM users;"), "0");
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM financial_profiles;"), "0");
+  assert.equal(await financialProfileMarkerCount(db), "1");
+  const hashAfter = await sha256File(db);
+  assert.match((await migrate(db)).stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
 });
 
 test("unknown frequencies and undated weekly schedules fail closed with the original unchanged", async (t) => {

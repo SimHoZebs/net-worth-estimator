@@ -10,7 +10,6 @@ const (
 // match those Go names for stored documents and the wire.
 type SafeSpendingSettings struct {
 	CardPayoffDay     int      `json:"cardPayoffDay" minimum:"1" maximum:"31" default:"30" required:"false"`
-	SavingsTarget     float64  `json:"savingsTarget" minimum:"0" default:"0" required:"false"`
 	CardAccountIDs    []string `json:"cardAccountIds" nullable:"true"`
 	CashAccountIDs    []string `json:"cashAccountIds" nullable:"true"`
 	IncomeScheduleIDs []string `json:"incomeScheduleIds" nullable:"true"`

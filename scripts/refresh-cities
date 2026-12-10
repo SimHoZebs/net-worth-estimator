@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Refresh the committed city dataset from GeoNames.
+#
+# Downloads cities15000 plus admin1CodesASCII.txt and countryInfo.txt from
+# https://download.geonames.org/export/dump/ into a scratch directory under
+# ~/.local/share/opencode/scratch/ (never /tmp), then writes ONE compact
+# gzipped TSV to backend/internal/cities/cities15000.txt.gz.
+#
+# GeoNames data is licensed under CC BY 4.0 (Creative Commons Attribution
+# 4.0 International). Keep the attribution in
+# backend/internal/cities/README.md current on every refresh.
+#
+# Alternate names are filtered to keep the embedded file small: Latin-script
+# alternates (every rune <= U+024F) of at most 40 runes, deduplicated,
+# excluding duplicates of the city name or ASCII name. When more than 12
+# survive, kept names are chosen in three groups: up to 4 closest to the
+# city name (single-word first, then longest shared prefix with the
+# accent-folded name or ASCII name, then length difference, then source
+# order), up to 8 native spellings containing a non-ASCII letter (single-
+# word first, then length difference, then source order), and any remaining
+# slots filled in source order. Kept names are stored in source order. The
+# script prints the source modification dates found in the dump and the
+# resulting gzip size; update README.md with both.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+SCRATCH="$HOME/.local/share/opencode/scratch/cities-refresh"
+mkdir -p "$SCRATCH"
+cd "$SCRATCH"
+
+curl -fsSL -o cities15000.zip https://download.geonames.org/export/dump/cities15000.zip
+curl -fsSL -o admin1CodesASCII.txt https://download.geonames.org/export/dump/admin1CodesASCII.txt
+curl -fsSL -o countryInfo.txt https://download.geonames.org/export/dump/countryInfo.txt
+
+python3 - "$SCRATCH" "$OLDPWD/backend/internal/cities/cities15000.txt.gz" <<'PY'
+import csv
+import gzip
+import io
+import sys
+import unicodedata
+import zipfile
+
+scratch, out_path = sys.argv[1], sys.argv[2]
+
+admin = {}
+with open(scratch + "/admin1CodesASCII.txt", encoding="utf-8") as fh:
+    for row in csv.reader(fh, delimiter="\t"):
+        if len(row) >= 2 and row[0]:
+            admin[row[0]] = row[1]
+
+country = {}
+with open(scratch + "/countryInfo.txt", encoding="utf-8") as fh:
+    for row in csv.reader(fh, delimiter="\t"):
+        if len(row) >= 5 and row[0] and row[0] != "ISO":
+            country[row[0]] = row[4]
+
+MAX_ALT_RUNES = 40
+MAX_ALTERNATES = 12
+
+
+def keep_alternate(name):
+    return (
+        any(ch.isalpha() for ch in name)
+        and all(ord(ch) <= 0x24F for ch in name)
+    )
+
+
+with zipfile.ZipFile(scratch + "/cities15000.zip") as zf:
+    lines = zf.read("cities15000.txt").decode("utf-8").splitlines()
+
+rows = []
+latest_mod = ""
+alt_total = 0
+for line in lines:
+    f = line.split("\t")
+    # GeoNames cities15000 columns:
+    # geonameid, name, asciiname, alternatenames, lat, lng, feature class,
+    # feature code, country code, cc2, admin1 code, admin2, admin3, admin4,
+    # population, elevation, dem, timezone, modification date.
+    candidates = []
+    seen = set()
+    for index, alt in enumerate(f[3].split(",") if f[3] else []):
+        alt = alt.strip()
+        if not alt or alt in seen:
+            continue
+        seen.add(alt)
+        if len(alt) > MAX_ALT_RUNES or not keep_alternate(alt):
+            continue
+        if alt.lower() in (f[1].lower(), f[2].lower()):
+            continue
+        candidates.append((index, alt))
+    if len(candidates) > MAX_ALTERNATES:
+
+        def fold(value):
+            decomposed = unicodedata.normalize("NFKD", value.lower())
+            return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+        def shared_prefix(alt):
+            folded = fold(alt)
+            best = 0
+            for target in (fold(f[1]), fold(f[2])):
+                n = 0
+                for a, b in zip(folded, target):
+                    if a != b:
+                        break
+                    n += 1
+                best = max(best, n)
+            return best
+
+        name_len = len(f[1])
+        closest_quota = 4
+        native_quota = MAX_ALTERNATES - closest_quota
+        closest = sorted(
+            candidates,
+            key=lambda item: (
+                1 if " " in item[1] else 0,
+                -shared_prefix(item[1]),
+                abs(len(item[1]) - name_len),
+                item[0],
+            ),
+        )[:closest_quota]
+        chosen = {index for index, _ in closest}
+        native = sorted(
+            (
+                item
+                for item in candidates
+                if item[0] not in chosen
+                and any(ord(ch) > 127 for ch in item[1])
+            ),
+            key=lambda item: (
+                1 if " " in item[1] else 0,
+                abs(len(item[1]) - name_len),
+                item[0],
+            ),
+        )[:native_quota]
+        chosen.update(index for index, _ in native)
+        fill = [item for item in candidates if item[0] not in chosen]
+        fill = fill[: MAX_ALTERNATES - len(chosen)]
+        candidates = sorted(closest + native + fill)
+    alts = [alt for _, alt in candidates]
+    alt_total += len(alts)
+    region = admin.get(f[8] + "." + f[10], "") if f[10] else ""
+    rows.append(
+        "\t".join(
+            [
+                f[0],
+                f[1],
+                f[2] if f[2] != f[1] else "",
+                "\x1f".join(alts),
+                region,
+                f[8],
+                country.get(f[8], ""),
+                f[14] or "0",
+            ]
+        )
+    )
+    if f[18] > latest_mod:
+        latest_mod = f[18]
+
+rows.sort(key=lambda r: int(r.split("\t", 1)[0]))
+raw = ("\n".join(rows) + "\n").encode("utf-8")
+buf = io.BytesIO()
+with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=9, mtime=0) as gz:
+    gz.write(raw)
+with open(out_path, "wb") as fh:
+    fh.write(buf.getvalue())
+print(f"cities: {len(rows)}")
+print(f"alternate names kept: {alt_total}")
+print(f"latest GeoNames modification date in dump: {latest_mod}")
+print(f"raw TSV bytes: {len(raw)}")
+print(f"gzipped bytes: {len(buf.getvalue())}")
+PY

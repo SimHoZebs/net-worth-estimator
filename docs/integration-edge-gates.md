@@ -30,10 +30,10 @@ the manual tier below.
 Versioned synthetic datasets under `backend/testdata/integration/v1`, one
 concern per file. Synthetic by construction: no production rows, no real
 credentials, no real counterparties. A pack is an ordered sequence of seeds:
-a model seed, an optional safe-spending settings seed, and optional
-harness-specific seeds for sync state, sharing, invites, bank
-feeds, and ledger expectations. The loader applies the model and settings
-seeds and exposes the rest by kind. Every pack documents its concern and what
+a model seed, an optional safe-spending settings seed, an optional financial
+profile seed, and optional harness-specific seeds for sync state, sharing,
+invites, bank feeds, and ledger expectations. The loader applies the model,
+settings, and profile seeds and exposes the rest by kind. Every pack documents its concern and what
 breaks if mishandled; the loader refuses packs whose version envelope is not
 v2, so a format change mints a new version alongside — loaders never migrate
 old packs in place.
@@ -59,7 +59,7 @@ old packs in place.
 | ledger | Fixed ledger with hand-computed sums for completeness journeys: every surface must show the seed's known rows | Dropped, duplicated, or miscounted seed rows; merged lookalikes; resurrected phantoms; leaked revocations |
 | negative-net-worth | Sustained negative net worth with volatile debt-driven swings below zero | Charts or domains assuming a $0 floor; backwards compact signs; dropped negative layers or unformattable sub-zero tooltips |
 | safe-spending | Card spending thresholds, pace projection, and a savings-goal crossing | Missing income selection, card charges, or savings goal hides the dividers and pace |
-| safe-spending-shortfall | A recurring bill the cash balance cannot fulfill | Missing raised savings goal or income selection hides the unfulfilled row |
+| safe-spending-shortfall | A recurring bill the cash balance cannot fulfill | Missing raised savings contribution, savings goal, or income selection hides the unfulfilled row |
 
 ### Seed coverage for new features
 
@@ -68,14 +68,14 @@ Every feature lands with fixture-seed coverage for its data shape. When no exist
 Loading per harness:
 
 - Store and API tests: `integrationfixtures.SeedUser` (throwaway database,
-  applies the model and settings seeds like the browser reseed) or
+  applies the model, settings, and profile seeds like the browser reseed) or
   `integrationfixtures.Model` plus the harness's own setup. The edge-case
   suite seeds `INTEGRATION_PACK` automatically when set. Harness-specific
   seeds are read through the pack accessors (`BankFeeds`, `LedgerExpected`,
   `SyncState`, `SharingScript`, `InviteScript`).
 - Browser harness ([integration suite](../TESTING.md#integration-suite) specs):
   `INTEGRATION_PACK=<pack>` in the environment. The
-  fixtureapi harness applies the pack's model and settings seeds on its own isolated ports and throwaway database; the
+  fixtureapi harness applies the pack's model, settings, and profile seeds on its own isolated ports and throwaway database; the
   Playwright config forwards the variable explicitly. Empty keeps the default
   fixture. New specs run against this harness only for observed regressions.
 - Manual demo: `scripts/dev demo --pack safe-spending` starts the same

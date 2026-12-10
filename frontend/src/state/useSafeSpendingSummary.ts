@@ -19,7 +19,6 @@ function sortedOrNull(ids: readonly string[] | null): string[] | null {
 function stableSettingsFields(settings: SafeSpendingSettings) {
 	return [
 		settings.cardPayoffDay,
-		settings.savingsTarget,
 		sortedOrNull(settings.cardAccountIds),
 		sortedOrNull(settings.cashAccountIds),
 		sortedOrNull(settings.incomeScheduleIds),

@@ -39,7 +39,7 @@ func TestProductionPendingBeforeCheckpointPublishesAvailableSnapshot(t *testing.
 	original := []types.Transaction{pendingCredit, pendingDebit, pendingDebitSecond}
 	m.Transactions = append([]types.Transaction{}, original...)
 
-	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, stamp("2026-11-28T16:00:00Z"))
+	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, nil, stamp("2026-11-28T16:00:00Z"))
 
 	// Current cash publishes regardless of payday evidence; no gap or
 	// exactness reason applies to it.
@@ -87,15 +87,15 @@ func TestSettleOnceCheckpointCoverageUsesStableOccurredTime(t *testing.T) {
 	settings := &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}
 
 	// Crossing checkpoint: occurred before, posted after. Snapshot is preserved.
-	posted := BuildAtCut(newModel(false), settings, cut)
+	posted := BuildAtCut(newModel(false), settings, nil, cut)
 	assertMoney(t, posted.Cash.Available, 4765.88)
 	// Same movement recorded pending at the same occurred instant counts no
 	// differently and still not twice.
-	pending := BuildAtCut(newModel(true), settings, cut)
+	pending := BuildAtCut(newModel(true), settings, nil, cut)
 	assertMoney(t, pending.Cash.Available, 4765.88)
 	// At the historical cut before the posted time, the posted record is not
 	// yet visible; the pending record at that instant would be.
-	beforePosted := BuildAtCut(newModel(false), settings, postedAt-1)
+	beforePosted := BuildAtCut(newModel(false), settings, nil, postedAt-1)
 	assertMoney(t, beforePosted.Cash.Available, 4765.88)
 }
 
@@ -112,7 +112,7 @@ func TestPendingAndPostedAfterCheckpointReplayOnce(t *testing.T) {
 	credit := types.Transaction{ID: "c", Name: "c", Source: "banksync", Destinations: []string{"checking"}, Amount: fixed(100), TransactionTime: occurred, PostedTime: occurred, Enabled: true}
 	m.Transactions = []types.Transaction{debit, credit}
 
-	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, occurred+3600)
+	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, nil, occurred+3600)
 	assertMoney(t, s.Cash.Available, 4765.88-50+100)
 	if !m.Transactions[0].Pending {
 		t.Fatalf("stored pending status mutated: %+v", m.Transactions[0])
@@ -137,7 +137,7 @@ func TestPendingSupersededByPostedWinnerCountsOnce(t *testing.T) {
 	posted := types.Transaction{ID: "q", Name: "q", Source: "banksync", Destinations: []string{"checking"}, Amount: fixed(100), TransactionTime: occurred, PostedTime: occurred + 60, Enabled: true, Claim: &claim}
 	m.Transactions = []types.Transaction{pending, posted}
 
-	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, occurred+3600)
+	s := BuildAtCut(m, &types.SafeSpendingSettings{CashAccountIDs: []string{"checking"}}, nil, occurred+3600)
 	// The posted winner replays +100 once; the pending duplicate is dropped.
 	assertMoney(t, s.Cash.Available, 4765.88+100)
 	if len(m.Transactions) != 2 || !m.Transactions[0].Pending {
@@ -161,7 +161,7 @@ func TestUnknownPendingAmountOrRoutingLeavesCashUnknown(t *testing.T) {
 		Checkpoints:  []types.Checkpoint{{AccountID: "checking", Balance: 345.33, AvailableBalance: ptr(4765.88), ObservedAt: checkpointAt}},
 		Transactions: []types.Transaction{unknownAmount},
 	}
-	s := BuildAtCut(m, settings, occurred+3600)
+	s := BuildAtCut(m, settings, nil, occurred+3600)
 	if s.Cash.Available != nil || !slices.Contains(s.Reasons, ReasonPostedAmountUnavailable) {
 		t.Fatalf("unknown pending amount invented a delta: %+v", s)
 	}
@@ -171,7 +171,7 @@ func TestUnknownPendingAmountOrRoutingLeavesCashUnknown(t *testing.T) {
 		Destinations: []string{"checking", "elsewhere"}, Amount: fixed(100), TransactionTime: occurred, Pending: true,
 	}
 	m.Transactions = []types.Transaction{unknownRouting}
-	s = BuildAtCut(m, settings, occurred+3600)
+	s = BuildAtCut(m, settings, nil, occurred+3600)
 	if s.Cash.Available != nil || !slices.Contains(s.Reasons, ReasonPostedRoutingUnknown) {
 		t.Fatalf("unknown pending routing invented a delta: %+v", s)
 	}
@@ -213,7 +213,7 @@ func TestPendingClaimAfterPostedOnlyCheckpointDebitsOnce(t *testing.T) {
 	})
 	settings := &types.SafeSpendingSettings{CashAccountIDs: []string{account}, BillScheduleIDs: []string{"x"}, IncomeScheduleIDs: []string{"salary"}}
 
-	s := BuildAtCut(m, settings, cut)
+	s := BuildAtCut(m, settings, nil, cut)
 
 	// Posted-only snapshot 1000, pending -100 replayed once, no reserved
 	// remainder: exactly one 100 debit.

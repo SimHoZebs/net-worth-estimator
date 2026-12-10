@@ -146,7 +146,10 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 			// Tomorrow's income is the first ledger paycheck, so the bills
 			// window starts at today's cut and today's bill stays visible
 			// in it as overdue for its period.
-			if err := st.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: midnight.AddDate(0, 0, 1).Day(), SavingsTarget: float64(25 + i), IncomeScheduleIDs: []string{"income"}, CashAccountIDs: []string{account}, BillScheduleIDs: []string{"same-bill"}}); err != nil {
+			if err := st.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: midnight.AddDate(0, 0, 1).Day(), IncomeScheduleIDs: []string{"income"}, CashAccountIDs: []string{account}, BillScheduleIDs: []string{"same-bill"}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := st.SetFinancialProfile(types.FinancialProfile{MonthlySavingsGoal: float64(25 + i)}); err != nil {
 				t.Fatal(err)
 			}
 		})

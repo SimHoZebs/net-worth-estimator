@@ -37,7 +37,7 @@ func paydayFixture(t *testing.T) (*types.FinancialModel, *types.SafeSpendingSett
 
 func TestPaydayAllowanceIsSmallerOfTwoCashChecks(t *testing.T) {
 	model, settings := paydayFixture(t)
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if summary.CashAsOf != "2026-11-15" {
 		t.Fatalf("dated ledger %+v", summary)
 	}
@@ -68,7 +68,7 @@ func TestPaydayObligationsDueOnPaydayAreSeparate(t *testing.T) {
 	model, settings := paydayFixture(t)
 	model.Schedules = append(model.Schedules, bill("payoff-bill", "2026-11-30", 100))
 	settings.BillScheduleIDs = []string{"rent", "payoff-bill"}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// The rent falls between the cash cut and the first paycheck, so it
 	// stays inside the bills window next to the obligation due on the
 	// payday itself.
@@ -92,7 +92,7 @@ func TestPlannedCardPaymentReducesPayoffOnce(t *testing.T) {
 	minimum.Destinations = []string{"card-a"}
 	model.Schedules = append(model.Schedules, minimum)
 	settings.BillScheduleIDs = []string{"rent", "card-minimum"}
-	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	_ = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
 		if statement.AccountID == "card-a" && statement.Kind == "closed" {
 			assertMoney(t, statement.Balance, 500)
@@ -106,7 +106,7 @@ func TestScheduledSplitCardPaymentCannotSettleBothCards(t *testing.T) {
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Schedules = append(model.Schedules, split)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, split.ID)
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// A split routing has no per-card share, so the statements stay unknown
 	// and the first period cannot price its left. The history read still
 	// prices billed closes and open activity; the split is not a card charge,
@@ -131,7 +131,7 @@ func TestClosingDayThirtyOneClampsInShorterMonth(t *testing.T) {
 			model.Accounts[i].StatementClosingDay = intDay(31)
 		}
 	}
-	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	_ = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	dates := []string{}
 	for _, statement := range deriveStatements(model, settings, stamp(paydayCut)) {
 		if statement.AccountID == "card-a" {
@@ -142,7 +142,7 @@ func TestClosingDayThirtyOneClampsInShorterMonth(t *testing.T) {
 		t.Fatalf("clamped closing dates %v", dates)
 	}
 	settings.CardPayoffDay = 1
-	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	_ = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-30"), 0)
 }
 
@@ -151,7 +151,7 @@ func TestCardPaymentReducesCashAndPayoffOnce(t *testing.T) {
 	settlement := payment("card-payment", 200, "2026-11-14T21:00:00Z")
 	settlement.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{settlement}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, summary.Cash.Available, 700)
 	// The card repayment nets the statements instead of entering the bills;
 	// the rent between the cut and the first paycheck stays in the window.
@@ -170,7 +170,7 @@ func TestScheduledCardChargeBelongsToStatementEstimateNotCashBills(t *testing.T)
 	charge := bill("card-charge", "2026-11-10", 75)
 	charge.SourceAccountID = ptr("card-a")
 	model.Schedules = append(model.Schedules, charge)
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// The rent falls between the cash cut and the first paycheck, so it
 	// stays in the bills window; the card charge prices the estimate
 	// without entering the cash bills.
@@ -187,7 +187,7 @@ func TestScheduledCardChargeBelongsToStatementEstimateNotCashBills(t *testing.T)
 func TestUncertainStatementBalanceLeavesRoomsUnknownButShowsObligations(t *testing.T) {
 	model, settings := paydayFixture(t)
 	model.Checkpoints = model.Checkpoints[:2] // drop card-b's closing observation
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if !slices.Contains(summary.Reasons, ReasonStatementBalanceUnavailable) {
 		t.Fatalf("missing reason %+v", summary.Reasons)
 	}
@@ -226,7 +226,7 @@ func TestClosedStatementAppliesChargesBetweenCheckpointAndClose(t *testing.T) {
 	charge.Destinations = nil
 	model.Transactions = []types.Transaction{charge}
 	cut := stamp(paydayCut)
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 650)
 }
 
@@ -234,7 +234,7 @@ func TestCloseDayObservationAfterCutIsNotEvidence(t *testing.T) {
 	model, settings := paydayFixture(t)
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "card-a", Balance: -9999, ObservedAt: stamp("2026-11-19T20:00:00Z")})
 	cut := stamp("2026-11-19T12:00:00Z")
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	for _, statement := range deriveStatements(model, settings, cut) {
 		if statement.Balance != nil && *statement.Balance == 9999 {
 			t.Fatalf("observation after cut used as statement balance %+v", statement)
@@ -261,7 +261,7 @@ func TestStatementEstimateIncludesRecordedActivityAndDedupesClaims(t *testing.T)
 	refund.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{purchase, claimed, refund}
 	model.Schedules = append(model.Schedules, scheduled)
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// The $25 no-source credit is a payment, so it settles the older $500
 	// October close instead of reducing the open estimate. The estimate is
 	// the $75 purchase plus the $50 claimed charge; the scheduled $50
@@ -290,7 +290,7 @@ func TestNoSourceCreditAppliesOldest(t *testing.T) {
 	refund.SourceAccountID = nil
 	refund.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{refund, charge}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// The $25 no-source credit settles the older $500 October close oldest
 	// first, so the open estimate keeps the full $75 purchase and the close
 	// carries the $475 remainder.
@@ -351,7 +351,7 @@ func TestExcessPlannedPaymentCarriesToNewerStatement(t *testing.T) {
 	paymentRule.EndDate = ptr("2026-11-30")
 	model.Transactions = []types.Transaction{purchase}
 	model.Schedules = append(model.Schedules, paymentRule)
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// The derived history read excludes the scheduled autopay: the closed
 	// row is the billed balance and the open estimate prices recorded
 	// activity only.
@@ -374,7 +374,7 @@ func TestPaymentFromUnselectedCashAccountSettlesDebt(t *testing.T) {
 	settlement.SourceAccountID = ptr("savings")
 	settlement.Destinations = []string{"card-a"}
 	model.Transactions = []types.Transaction{settlement}
-	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	_ = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
 }
 
@@ -383,7 +383,7 @@ func TestSplitRoutingLeavesStatementPayoffUnavailable(t *testing.T) {
 	split := payment("split", 200, "2026-11-14T21:00:00Z")
 	split.Destinations = []string{"card-a", "card-b"}
 	model.Transactions = []types.Transaction{split}
-	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	_ = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19") != nil {
 		t.Fatalf("ambiguous routing produced a precise payoff %+v", deriveStatements(model, settings, stamp(paydayCut)))
 	}
@@ -396,7 +396,7 @@ func TestEveryStatementCloseBeforeConfiguredPayoffIsCounted(t *testing.T) {
 			model.Schedules[i].StartDate = "2027-02-28"
 		}
 	}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if summary.NextPaycheck == nil || *summary.NextPaycheck != "2027-02-28" ||
 		len(deriveStatements(model, settings, stamp(paydayCut))) != 4 {
 		t.Fatalf("expected two closes per card before the configured payoff despite later income: %+v", summary)
@@ -418,7 +418,7 @@ func TestSelectedDebtAccountNeedsNoPaymentTerms(t *testing.T) {
 	model.PaymentTerms = nil
 	settings.CardAccountIDs = []string{"card-a"}
 	cut := stamp(paydayCut)
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	// The history read prices every enabled credit card even with an
 	// explicit subset selection; only the payoff reserve follows the picker.
 	if len(deriveStatements(model, settings, stamp(paydayCut))) != 4 {
@@ -435,7 +435,7 @@ func TestNullCardSelectionUsesDeclaredCreditCards(t *testing.T) {
 	)
 	model.Checkpoints = append(model.Checkpoints, types.Checkpoint{AccountID: "prime_card", Balance: -50, ObservedAt: mustDayClose(t, "2026-10-19")})
 	cut := stamp(paydayCut)
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	// A null selection tracks every declared credit card and nothing else:
 	// no _card suffix heuristic and no generic debt fallback.
 	want := map[string]bool{"card-a": true, "card-b": true, "prime_card": true}
@@ -460,7 +460,7 @@ func TestCardSelectionDistinguishesNullFromEmpty(t *testing.T) {
 	// of the selection; only the payoff reserve follows the picker.
 	for _, stored := range [][]string{nil, {}, {"missing"}} {
 		settings.CardAccountIDs = stored
-		_ = BuildAtCut(model, settings, cut)
+		_ = BuildAtCut(model, settings, nil, cut)
 		if len(deriveStatements(model, settings, cut)) != 4 {
 			t.Fatalf("history read followed the card selection %+v", deriveStatements(model, settings, cut))
 		}
@@ -494,7 +494,7 @@ func TestExplicitSelectionRequiresDeclaredCreditCard(t *testing.T) {
 		ObservedAt: mustDayClose(t, "2026-10-19"),
 	})
 	settings.CardAccountIDs = []string{"synced_card", "cash_account"}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// The reserve follows the declared-card picker: the neutral cash label
 	// is never tracked as a card.
 	cards := cardstatements.Cards(model, settings)
@@ -528,7 +528,7 @@ func TestCardToCardTransferFollowsBalanceApplication(t *testing.T) {
 		Enabled: true, Source: "user",
 	})
 	settings.CardAccountIDs = []string{"cash-card-x", "cash-card-y"}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// cashDelta takes 100 from the source balance and adds 100 to the
 	// destination. With debt = max(0, -balance) the source owes 200 and the
 	// destination is paid off, so both statements follow the applied balances.
@@ -581,7 +581,7 @@ func TestIntercardTransferAppliesDatedLegsWithoutCashOutflow(t *testing.T) {
 		TransactionTime: transferAt, PostedTime: transferAt,
 		Enabled: true, Source: "user",
 	}}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// cashDelta moves 50 from card A's balance to card B's. Card A owes 550
 	// (500 closed plus a 50 charge on the 11-19 estimate) and card B owes 100
 	// (150 closed less the 50 payment). Checking is untouched and the total
@@ -620,7 +620,7 @@ func TestIntercardTransferAcrossDifferentCloseDates(t *testing.T) {
 		TransactionTime: transferAt, PostedTime: transferAt,
 		Enabled: true, Source: "user",
 	}}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// Card A's billed close plus its new-cycle charge is 550. Card B's
 	// 11-05 statement remains billed at 100; the later payment reduces only
 	// the outstanding payoff reserve.
@@ -652,7 +652,7 @@ func TestScheduledIntercardTransferMatchesClaimedTransfer(t *testing.T) {
 		StartDate:  "2026-11-10", Enabled: true,
 	})
 	cut := stamp(paydayCut)
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 500)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "estimated", "2026-11-19"), 50)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-b", "closed", "2026-10-19"), 150)
@@ -662,7 +662,7 @@ func TestScheduledIntercardTransferMatchesClaimedTransfer(t *testing.T) {
 	claimed.Destinations = []string{"card-b"}
 	claimed.Claim = &types.TransactionClaim{ScheduleID: "balance-transfer", OccurrenceDate: "2026-11-10"}
 	model.Transactions = []types.Transaction{claimed}
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 500)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b", "closed", "2026-10-19"), 150)
@@ -680,7 +680,7 @@ func TestSplitIntercardTransferLeavesPayoffUnavailable(t *testing.T) {
 		TransactionTime: transferAt, PostedTime: transferAt,
 		Enabled: true, Source: "user",
 	}}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if !slices.Contains(summary.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("unallocatable split not flagged %+v", summary.Reasons)
 	}
@@ -701,13 +701,13 @@ func TestPaydayRequiresInflowIntoSelectedCash(t *testing.T) {
 			model.Schedules[i].Destinations = nil
 		}
 	}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if !slices.Contains(summary.Reasons, ReasonPaydayUnavailable) {
 		t.Fatalf("outflow treated as payday %+v", summary)
 	}
 	model.Schedules[1].SourceAccountID = nil
 	model.Schedules[1].Destinations = []string{"card-a"}
-	summary = BuildAtCut(model, settings, stamp(paydayCut))
+	summary = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if !slices.Contains(summary.Reasons, ReasonPaydayUnavailable) {
 		t.Fatalf("inflow to a card treated as payday %+v", summary)
 	}
@@ -720,7 +720,7 @@ func TestSameDayPayCountsUnlessPostedClaimSettlesIt(t *testing.T) {
 			model.Schedules[i].StartDate = "2026-11-15"
 		}
 	}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	first := paycheckByDate(t, summary, "2026-11-15")
 	assertMoney(t, first.Amount, 400)
 	assertMoney(t, first.BillsTotal, 250)
@@ -730,7 +730,7 @@ func TestSameDayPayCountsUnlessPostedClaimSettlesIt(t *testing.T) {
 	paycheck.Destinations = []string{"checking"}
 	paycheck.Claim = &types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-15"}
 	model.Transactions = []types.Transaction{paycheck}
-	claimed := BuildAtCut(model, settings, stamp(paydayCut))
+	claimed := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	settled := paycheckByDate(t, claimed, "2026-11-15")
 	assertMoney(t, settled.Amount, 400)
 	assertMoney(t, settled.Left, 150)
@@ -752,7 +752,7 @@ func TestPendingIncomeClaimCountsOnceLikePosted(t *testing.T) {
 	model.Transactions = []types.Transaction{paycheck}
 	// Pending claimed payday counts like posted for calculation using the
 	// shared reconciled receipt once; stored pending status is unchanged.
-	BuildAtCut(model, settings, stamp(paydayCut))
+	BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(model.Transactions) != 1 || !model.Transactions[0].Pending {
 		t.Fatalf("stored pending status mutated: %+v", model.Transactions)
 	}
@@ -767,7 +767,7 @@ func TestUnrelatedUnresolvedMovementDoesNotHideStatementPayoff(t *testing.T) {
 	unresolved.Destinations = nil
 	unresolved.Amount = types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "balance * .1"}, Inputs: map[string]types.AmountInputBinding{"balance": {Source: "provider", Provider: "account-balance", Arguments: map[string]any{"id": "loan-other"}}}}
 	model.Transactions = []types.Transaction{unresolved}
-	_ = BuildAtCut(model, settings, stamp(paydayCut))
+	_ = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
 }
 
@@ -776,7 +776,7 @@ func TestNoIncomeKeepsCashButNoLedger(t *testing.T) {
 	// An explicit empty list opts out of all income; null would resolve
 	// to automatic income.
 	settings.IncomeScheduleIDs = []string{}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.Paychecks) != 0 {
 		t.Fatalf("missing payday invented paychecks %+v", summary.Paychecks)
 	}
@@ -820,7 +820,7 @@ func TestBillSettlementRequiresExactClaimByEvidenceCut(t *testing.T) {
 			actual.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: tc.claimDate}
 			model.Transactions = []types.Transaction{actual}
 
-			summary := BuildAtCut(model, settings, stamp(paydayCut))
+			summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 			dates := []string{}
 			statuses := []string{}
 			for _, row := range summary.Bills {
@@ -863,7 +863,7 @@ func TestRealPendingClaimCountsOnceLikePosted(t *testing.T) {
 			hold.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 			model.Transactions = []types.Transaction{hold}
 
-			summary := BuildAtCut(model, settings, stamp(paydayCut))
+			summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 			if len(summary.Bills) != 1 || summary.Bills[0].Status != "pending" {
 				t.Fatalf("pending claim lost its evidence %+v", summary.Bills)
 			}
@@ -892,7 +892,7 @@ func TestPendingBillCashCoverageWithoutGapInference(t *testing.T) {
 		hold.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 		model.Transactions = []types.Transaction{hold}
 
-		s := BuildAtCut(model, settings, stamp(paydayCut))
+		s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 		// No posted-versus-available gap is inspected; a covered pending
 		// movement neither replays nor needs proof from the balance gap.
 		if s.Cash.Available == nil {
@@ -909,7 +909,7 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 	model.Schedules[0].StartDate = "2026-11-15"
 	model.Schedules[1].StartDate = "2026-10-30"
 	model.Checkpoints[0] = types.Checkpoint{AccountID: "checking", Balance: 900, AvailableBalance: ptr(900.0), ObservedAt: stamp("2026-11-15T08:00:00Z")}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.Bills) != 1 || summary.Bills[0].Status != "unpaid" {
 		t.Fatalf("same-day observation changed the bill %+v", summary.Bills)
 	}
@@ -922,7 +922,7 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 	actual := payment("rent-actual", 250, "2026-11-15T09:00:00Z")
 	actual.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-15"}
 	model.Transactions = []types.Transaction{actual}
-	summary = BuildAtCut(model, settings, stamp(paydayCut))
+	summary = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.Bills) != 1 || summary.Bills[0].Status != "paid" || len(summary.Reasons) != 0 {
 		t.Fatalf("claim did not settle the same-day bill %+v", summary)
 	}
@@ -934,13 +934,13 @@ func TestSameDayObservationKeepsBillExpectedAndPriced(t *testing.T) {
 func TestClaimedBillAmountIsNotDeductedTwice(t *testing.T) {
 	model, settings := paydayFixture(t)
 	model.Schedules[1].StartDate = "2026-10-30"
-	base := BuildAtCut(model, settings, stamp(paydayCut))
+	base := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, base.Cash.Available, 900)
 
 	actual := payment("rent-actual", 250, "2026-11-14T19:00:00Z")
 	actual.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 	model.Transactions = []types.Transaction{actual}
-	settled := BuildAtCut(model, settings, stamp(paydayCut))
+	settled := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, settled.Cash.Available, 900)
 	if len(settled.Bills) != 1 || settled.Bills[0].Status != "paid" || settled.Bills[0].Amount == nil || *settled.Bills[0].Amount != 250 {
 		t.Fatalf("settled bill ledger %+v", settled.Bills)
@@ -968,7 +968,7 @@ func TestPastDueBillInCurrentIncomeCycleIsCountedOnce(t *testing.T) {
 	)
 	settings.BillScheduleIDs = []string{"rent", "boundary", "past-due"}
 
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 
 	dates := []string{}
 	for _, row := range summary.Bills {
@@ -1009,7 +1009,7 @@ func TestAnnualPaydayKeepsPastDueCurrentCycleBill(t *testing.T) {
 	model.Schedules = append(model.Schedules, old, pastDue)
 	settings.BillScheduleIDs = []string{"rent", "old-arrears", "past-due"}
 
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 
 	dates := []string{}
 	for _, row := range summary.Bills {
@@ -1023,7 +1023,7 @@ func TestAnnualPaydayKeepsPastDueCurrentCycleBill(t *testing.T) {
 func TestNullIncomeSelectsEveryEligibleSchedule(t *testing.T) {
 	model, settings := paydayFixture(t)
 	settings.IncomeScheduleIDs = nil
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.Paychecks) == 0 {
 		t.Fatalf("null income produced no paychecks %+v", summary.Reasons)
 	}
@@ -1046,7 +1046,7 @@ func TestNullIncomeExcludesSourcedDisabledAndUnselectedDestinations(t *testing.T
 		// A schedule paying an account that is not selected cash is not income.
 		types.Schedule{ID: "elsewhere", Destinations: []string{"other"}, Amount: fixed(10), Enabled: true, StartDate: "2026-11-30", Recurrence: types.Recurrence{Unit: types.RecurrenceMonth, Interval: 1, MonthlyMode: types.RecurrenceMonthlyByDate}},
 	)
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.EffectiveIncomeScheduleIDs) != 1 || summary.EffectiveIncomeScheduleIDs[0] != "salary" {
 		t.Fatalf("effective income = %v, want only salary", summary.EffectiveIncomeScheduleIDs)
 	}
@@ -1055,7 +1055,7 @@ func TestNullIncomeExcludesSourcedDisabledAndUnselectedDestinations(t *testing.T
 func TestExplicitEmptyIncomeSelectsNone(t *testing.T) {
 	model, settings := paydayFixture(t)
 	settings.IncomeScheduleIDs = []string{}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.Paychecks) != 0 {
 		t.Fatalf("explicit empty invented paychecks %+v", summary.Paychecks)
 	}
@@ -1071,12 +1071,12 @@ func TestExplicitIncomeListIsAuthoritative(t *testing.T) {
 	model, settings := paydayFixture(t)
 	// Unknown ids select nothing instead of falling back to automatic.
 	settings.IncomeScheduleIDs = []string{"nope"}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.EffectiveIncomeScheduleIDs) != 0 || len(summary.Paychecks) != 0 {
 		t.Fatalf("unknown id selected %+v", summary.EffectiveIncomeScheduleIDs)
 	}
 	settings.IncomeScheduleIDs = []string{"salary"}
-	summary = BuildAtCut(model, settings, stamp(paydayCut))
+	summary = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.EffectiveIncomeScheduleIDs) != 1 || summary.EffectiveIncomeScheduleIDs[0] != "salary" {
 		t.Fatalf("explicit list not honored %v", summary.EffectiveIncomeScheduleIDs)
 	}
@@ -1084,7 +1084,7 @@ func TestExplicitIncomeListIsAuthoritative(t *testing.T) {
 
 func TestUnsavedSettingsResolveNullIncome(t *testing.T) {
 	model, _ := paydayFixture(t)
-	summary := BuildAtCut(model, nil, stamp(paydayCut))
+	summary := BuildAtCut(model, nil, nil, stamp(paydayCut))
 	if len(summary.EffectiveIncomeScheduleIDs) != 1 || summary.EffectiveIncomeScheduleIDs[0] != "salary" {
 		t.Fatalf("unsaved settings income = %v, want automatic salary", summary.EffectiveIncomeScheduleIDs)
 	}

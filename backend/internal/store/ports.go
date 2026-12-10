@@ -6,7 +6,8 @@ import (
 
 // ModelStore owns the canonical reviewed model: accounts, transactions,
 // schedules, checkpoints, evaluations, payment terms, statement annotations,
-// amount presets, pinned evaluations, and safe spending settings. It never
+// amount presets, pinned evaluations, safe spending settings, and the
+// financial profile. It never
 // touches sync credentials, Gmail state, bank directives, or projection
 // artifacts.
 type ModelStore interface {
@@ -96,6 +97,12 @@ type ModelStore interface {
 	ListPinnedEvaluations() ([]string, error)
 	GetSafeSpendingSettings() (*types.SafeSpendingSettings, error)
 	SetSafeSpendingSettings(types.SafeSpendingSettings) error
+	// GetFinancialProfile returns the stored financial profile, or nil when
+	// the user has none. SetFinancialProfile fully replaces it. The profile
+	// describes the person, so model import, replacement, and clear leave
+	// it untouched.
+	GetFinancialProfile() (*types.FinancialProfile, error)
+	SetFinancialProfile(types.FinancialProfile) error
 	SetPinnedEvaluations(ids []string) ([]string, error)
 }
 

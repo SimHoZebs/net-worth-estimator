@@ -328,6 +328,12 @@ func main() {
 		if err := database.Clear(); err != nil {
 			return fmt.Errorf("clear store: %w", err)
 		}
+		// The financial profile survives a model clear by design, so the
+		// harness drops the fixture user's row itself: reset restores the
+		// empty baseline, and a pack profile seed re-creates it in Apply.
+		if _, err := application.SQL().Exec(`DELETE FROM financial_profiles WHERE user_id IN (SELECT id FROM users WHERE issuer = ? AND subject = ?)`, fixtureIssuer, fixtureSubject); err != nil {
+			return fmt.Errorf("clear fixture profile: %w", err)
+		}
 		// Group tables are global, not per-user, so the plan clear above
 		// leaves them behind. This harness has a single user: removing
 		// their memberships deletes groups left with no members with

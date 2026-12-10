@@ -73,7 +73,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{
-		CardPayoffDay: 27, SavingsTarget: 225,
+		CardPayoffDay:  27,
 		CardAccountIDs: []string{"delete-me", "unrelated"}, CashAccountIDs: []string{"delete-me"},
 		BillScheduleIDs: []string{ruleID, keepRuleID}, IncomeScheduleIDs: []string{ruleID},
 	}); err != nil {
@@ -119,7 +119,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 	}
 	if len(settings.CardAccountIDs) != 1 || settings.CardAccountIDs[0] != "unrelated" ||
 		len(settings.CashAccountIDs) != 0 || len(settings.BillScheduleIDs) != 1 || settings.BillScheduleIDs[0] != keepRuleID ||
-		len(settings.IncomeScheduleIDs) != 0 || settings.CardPayoffDay != 27 || settings.SavingsTarget != 225 {
+		len(settings.IncomeScheduleIDs) != 0 || settings.CardPayoffDay != 27 {
 		t.Fatalf("settings after cascade = %+v", settings)
 	}
 	var allocations, events int
@@ -144,7 +144,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 func TestDeleteAccountPreservesNilSafeSpendingSelection(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "manual")
-	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, CardAccountIDs: nil, BillScheduleIDs: nil, SavingsTarget: 42}); err != nil {
+	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: 28, CardAccountIDs: nil, BillScheduleIDs: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteAccount("manual"); err != nil {
@@ -154,7 +154,7 @@ func TestDeleteAccountPreservesNilSafeSpendingSelection(t *testing.T) {
 	if err != nil || settings == nil {
 		t.Fatalf("settings = %+v, %v", settings, err)
 	}
-	if settings.CardAccountIDs != nil || settings.BillScheduleIDs != nil || settings.SavingsTarget != 42 {
+	if settings.CardAccountIDs != nil || settings.BillScheduleIDs != nil || settings.CardPayoffDay != 28 {
 		t.Fatalf("nil selection or unrelated setting changed: %+v", settings)
 	}
 }

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AccountPage } from "../auth/AccountPage.tsx";
 import {
 	Tabs,
@@ -19,9 +20,36 @@ const configTabs: Array<{ id: ConfigTab; label: string }> = [
 ];
 
 export function SourcesPage() {
-	// Tabs own UI state; each panel subscribes to its own queries.
+	// Tabs own UI state; each panel subscribes to its own queries. A
+	// `#about-you` hash (linked from Safe Spending's Configure panel) opens
+	// the Account tab at that section.
+	const [tab, setTab] = useState<ConfigTab>(() =>
+		typeof window !== "undefined" && window.location.hash === "#about-you"
+			? "account"
+			: "sync",
+	);
+	useEffect(() => {
+		function onHashChange() {
+			if (window.location.hash === "#about-you") setTab("account");
+		}
+		window.addEventListener("hashchange", onHashChange);
+		return () => window.removeEventListener("hashchange", onHashChange);
+	}, []);
+	useEffect(() => {
+		if (tab !== "account" || window.location.hash !== "#about-you") return;
+		const frame = requestAnimationFrame(() =>
+			document.getElementById("about-you")?.scrollIntoView({ block: "start" }),
+		);
+		return () => cancelAnimationFrame(frame);
+	}, [tab]);
 	return (
-		<Tabs defaultValue="sync">
+		<Tabs
+			value={tab}
+			onValueChange={(value) => {
+				if (configTabs.some((configTab) => configTab.id === value))
+					setTab(value as ConfigTab);
+			}}
+		>
 			<TabsList
 				variant="line"
 				scrollable

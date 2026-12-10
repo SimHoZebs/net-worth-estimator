@@ -134,7 +134,7 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 		if _, err := s.SetPinnedEvaluations([]string{eval.InstanceID}); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, SavingsTarget: 12}); err != nil {
+		if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetLastSyncTime("before"); err != nil {
@@ -197,7 +197,7 @@ func TestSharedDatabaseSameIDsStayIsolated(t *testing.T) {
 		func() error { return a.MoveAmountPreset(preset.ID, "") },
 		func() error { _, err := a.SetPinnedEvaluations([]string{"second-evaluation"}); return err },
 		func() error {
-			return a.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, SavingsTarget: 99})
+			return a.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: 28})
 		},
 		func() error {
 			_, err := a.SaveAccountLink(AccountLink{BridgeAccountID: "same-bridge", ModelAccountID: "checking", BridgeName: "A only"})

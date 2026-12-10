@@ -52,7 +52,7 @@ func TestClosedStatementUsesLatestObservationInstantAndPostedActivity(t *testing
 
 			cut := stamp("2026-11-15T12:00:00Z")
 			derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
-			_ = BuildAtCut(model, settings, cut)
+			_ = BuildAtCut(model, settings, nil, cut)
 			assertMoney(t, derived.Balance, 215)
 			assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 215)
 		})
@@ -115,7 +115,7 @@ func TestClosedStatementParityAcrossEvidenceShapes(t *testing.T) {
 
 			cut := stamp("2026-11-15T12:00:00Z")
 			derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
-			_ = BuildAtCut(model, settings, cut)
+			_ = BuildAtCut(model, settings, nil, cut)
 			safe := statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19")
 			if tc.unknown {
 				if derived.Kind != "unknown" || derived.Balance != nil || safe != nil {
@@ -151,7 +151,7 @@ func TestClosedStatementReplayUsesCanonicalExactTimeChronology(t *testing.T) {
 
 	cut := stamp("2026-11-15T12:00:00Z")
 	derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, derived.Balance, 130)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 130)
 }
@@ -203,7 +203,7 @@ func TestClosedStatementCutoffExcludesLaterCheckpointAndActivity(t *testing.T) {
 
 	cut := stamp("2026-10-20T12:00:00Z")
 	derived := derivedStatementAt(t, deriveStatements(model, settings, cut), "card-a", "2026-10-19")
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, derived.Balance, 150)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "closed", "2026-10-19"), 150)
 }

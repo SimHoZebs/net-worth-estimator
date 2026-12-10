@@ -15,7 +15,7 @@ func TestUnknownClosingDayCardLeavesLeftNullWithReason(t *testing.T) {
 			model.Accounts[i].StatementClosingDay = nil
 		}
 	}
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	foundReason := false
 	for _, r := range summary.Reasons {
 		if strings.HasPrefix(r, ReasonCardClosingDayUnknown) && strings.Contains(r, "Card A") {
@@ -47,7 +47,7 @@ func TestUnknownClosingDayCardLeavesLeftNullWithReason(t *testing.T) {
 	model.PlannedPurchases = append(model.PlannedPurchases, types.PlannedPurchase{
 		ID: "p1", Cost: 10, Enabled: true, FundingAccountID: strptr("card-a"), EarliestDate: "2026-11-01", Priority: 0,
 	})
-	summary = BuildAtCut(model, settings, stamp(paydayCut))
+	summary = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	for _, pp := range summary.PlannedPurchases {
 		if pp.PurchaseID == "p1" {
 			if pp.Status == purchaseStatusPlaced || pp.Status == purchaseStatusSaving {
@@ -68,7 +68,7 @@ func TestUnknownClosingDayCardSetAsideNotSaving(t *testing.T) {
 	model.PlannedPurchases = append(model.PlannedPurchases, types.PlannedPurchase{
 		ID: "p-save", Cost: 20, Enabled: true, FundingAccountID: strptr("card-a"), EarliestDate: "2026-11-01", Priority: 0, SetAsidePerPaycheck: &setAside,
 	})
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	for _, pp := range summary.PlannedPurchases {
 		if pp.PurchaseID != "p-save" {
 			continue

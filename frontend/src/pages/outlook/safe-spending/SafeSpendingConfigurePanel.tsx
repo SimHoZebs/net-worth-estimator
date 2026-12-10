@@ -25,10 +25,13 @@ export function SafeSpendingConfigurePanel({
 	formId,
 	draft,
 	disabled,
+	monthlySavingsGoal,
 }: {
 	formId: string;
 	draft: ReturnType<typeof useSafeSpendingDraft>;
 	disabled: boolean;
+	/** Monthly goal from the financial profile; undefined while it loads. */
+	monthlySavingsGoal?: number;
 }) {
 	const fieldId = useId();
 	const {
@@ -113,6 +116,17 @@ export function SafeSpendingConfigurePanel({
 						);
 					},
 				)}
+				<p className="m-0 text-sm leading-relaxed text-muted-foreground">
+					{monthlySavingsGoal === undefined
+						? "Monthly savings goal, split across each month's paychecks. "
+						: `Monthly savings goal ${exactMoney(monthlySavingsGoal)}, split across each month's paychecks. `}
+					<a
+						href="/sources#about-you"
+						className="font-medium text-primary underline underline-offset-4"
+					>
+						Update in About you
+					</a>
+				</p>
 			</FieldSet>
 			<FieldSet>
 				<FieldLegend variant="label">{labels.cashAccounts}</FieldLegend>

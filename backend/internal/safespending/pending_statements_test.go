@@ -31,7 +31,7 @@ func TestKnownPendingCardChargeForecastsIntoOpenStatement(t *testing.T) {
 	model.Transactions = append(model.Transactions,
 		pricedPendingCharge("unposted-card-purchase", 35, "2026-11-14T12:00:00Z"))
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b", "closed", "2026-10-19"), 150)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 35)
@@ -58,7 +58,7 @@ func buildBeyondHorizon(t *testing.T, hold *types.Transaction) (types.SafeSpendi
 		model.Transactions = append(model.Transactions, *hold)
 	}
 	cut := mustDayClose(t, "2026-11-30")
-	return BuildAtCut(model, settings, cut), deriveStatements(model, settings, cut)
+	return BuildAtCut(model, settings, nil, cut), deriveStatements(model, settings, cut)
 }
 
 func TestLatePricedPendingChargeLandsInLaterStatement(t *testing.T) {
@@ -108,7 +108,7 @@ func TestExactLinkedScheduleReplacesPendingEstimate(t *testing.T) {
 	model.Transactions = append(model.Transactions, hold)
 	model.Schedules = append(model.Schedules, scheduled)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
 	if slices.Contains(s.Reasons, ReasonStatementEstimateUnavailable) {
 		t.Fatalf("exact claimed occurrence left the payoff unknown: %v", s.Reasons)
@@ -120,12 +120,12 @@ func TestPendingCardChargePostsAsOneExpense(t *testing.T) {
 	hold := pricedPendingCharge("card-purchase", 35, "2026-11-14T12:00:00Z")
 	model.Transactions = append(model.Transactions, hold)
 	cut := stamp(paydayCut)
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "estimated", "2026-11-19"), 35)
 
 	model.Transactions[0].Pending = false
 	model.Transactions[0].PostedTime = stamp("2026-11-14T13:00:00Z")
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "estimated", "2026-11-19"), 35)
 }
 
@@ -142,7 +142,7 @@ func TestPendingClaimAndPostedReplacementCountOnce(t *testing.T) {
 	model.Schedules = append(model.Schedules, scheduled)
 
 	cut := stamp(paydayCut)
-	_ = BuildAtCut(model, settings, cut)
+	_ = BuildAtCut(model, settings, nil, cut)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, cut), "card-a", "estimated", "2026-11-19"), 50)
 }
 
@@ -151,7 +151,7 @@ func TestUnknownPendingAmountOnlyBlanksAffectedEstimate(t *testing.T) {
 	model.Transactions = append(model.Transactions,
 		unpriced(pricedPendingCharge("unposted-card-purchase", 35, "2026-11-14T12:00:00Z")))
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b", "closed", "2026-10-19"), 150)
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-b", "estimated", "2026-11-19"), 0)
@@ -169,7 +169,7 @@ func TestPendingCardRepaymentIsNotConfirmedCash(t *testing.T) {
 	repayment.PostedTime = 0
 	model.Transactions = append(model.Transactions, repayment)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "closed", "2026-10-19"), 500)
 	if statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19") != nil {
 		t.Fatalf("unconfirmed repayment reduced the payoff or invented cash: %+v", s)

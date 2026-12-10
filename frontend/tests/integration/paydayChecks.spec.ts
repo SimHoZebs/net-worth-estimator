@@ -125,18 +125,14 @@ async function overrideSummary(
 	});
 }
 
-async function setSavingsTarget(savingsTarget: number) {
+async function setMonthlySavingsGoal(monthlySavingsGoal: number) {
 	const api = await request.newContext();
 	try {
-		const response = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
-			data: {
-				cardPayoffDay: 30,
-				savingsTarget,
-				cardAccountIds: null,
-				cashAccountIds: null,
-				incomeScheduleIds: [],
-				billScheduleIds: null,
-			},
+		const current = await api.get(`${FIXTURE_API}/v1/financial-profile`);
+		expect(current.ok(), await current.text()).toBe(true);
+		const { profile } = await current.json();
+		const response = await api.put(`${FIXTURE_API}/v1/financial-profile`, {
+			data: { ...profile, monthlySavingsGoal },
 		});
 		expect(response.ok(), await response.text()).toBe(true);
 	} finally {
@@ -161,7 +157,9 @@ test("safe spending separates spare cash and paycheck left", async ({
 }) => {
 	await page.setViewportSize({ width: 360, height: 800 });
 	await overrideSummary(page);
-	await setSavingsTarget(500);
+	// Monthly goal $500 with one paycheck dated in each month (Nov 30 and
+	// Dec 30 below) gives a $500 share per paycheck.
+	await setMonthlySavingsGoal(500);
 	await page.goto("/outlook");
 	const card = page.getByRole("region", { name: "Safe spending" });
 	await expect(card.getByRole("region", { name: "Spare cash" })).toBeVisible();
@@ -328,6 +326,7 @@ test("paycheck budget uses header Save, native validation, and one complete requ
 	page,
 }) => {
 	await overrideSummary(page);
+	await setMonthlySavingsGoal(500);
 	await page.goto("/outlook");
 	const putCount = countSettingsPuts(page);
 	const card = page.getByRole("region", { name: "Safe spending" });
@@ -335,8 +334,18 @@ test("paycheck budget uses header Save, native validation, and one complete requ
 	await card.getByRole("button", { name: "Configure" }).click();
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
 	const payday = drawer.getByLabel("Card payoff day of month");
-	const target = drawer.getByLabel("Savings goal per paycheck ($)");
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
+	await expect(
+		drawer.getByText(
+			/Monthly savings goal \$500\.00, split across each month's paychecks\./,
+		),
+	).toBeVisible();
+	await expect(drawer.getByLabel("Savings goal per paycheck ($)")).toHaveCount(
+		0,
+	);
+	await expect(
+		drawer.getByRole("link", { name: "Update in About you" }),
+	).toHaveAttribute("href", "/sources#about-you");
 	expect(await drawer.getByLabel("Cycle start day").count()).toBe(0);
 	await expect(save).toBeDisabled();
 	await expect(drawer.getByText("Monthly budget", { exact: true })).toHaveCount(
@@ -362,8 +371,6 @@ test("paycheck budget uses header Save, native validation, and one complete requ
 	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(0);
 
 	await payday.fill("29");
-	await target.fill("500");
-	await expect(target).toHaveAttribute("aria-describedby", /unsaved/);
 	const saved = page.waitForResponse(
 		(response) =>
 			new URL(response.url()).pathname === "/v1/safe-spending-settings" &&
@@ -374,7 +381,6 @@ test("paycheck budget uses header Save, native validation, and one complete requ
 	expect(response.ok()).toBe(true);
 	expect(response.request().postDataJSON()).toMatchObject({
 		cardPayoffDay: 29,
-		savingsTarget: 500,
 	});
 	expect(response.request().postDataJSON()).not.toHaveProperty("cycleStartDay");
 	expect(putCount()).toBe(1);
@@ -396,31 +402,31 @@ test("mixed configuration changes persist across tabs and save once", async ({
 	const putCount = countSettingsPuts(page);
 	await page.goto("/outlook?detail=safe-spending&tab=configure");
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	const target = drawer.getByLabel("Savings goal per paycheck ($)");
 	const checking = drawer.getByRole("button", { name: /Everyday checking/ });
 	const portfolio = drawer.getByRole("button", {
 		name: /Investment portfolio/,
 	});
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
-	await expect(target).toHaveValue("0");
+	await expect(drawer.getByLabel("Savings goal per paycheck ($)")).toHaveCount(
+		0,
+	);
 	// The automatic cash set must be resolved before toggling, or the first
 	// click collapses against an empty set and drops the checking account.
 	await expect(checking).toHaveAttribute("aria-pressed", "true");
 	await expect(portfolio).toHaveAttribute("aria-pressed", "false");
 	await expect(save).toBeDisabled();
 
-	await target.fill("450");
 	await portfolio.click();
 	await expect(portfolio).toHaveAttribute("aria-pressed", "true");
-	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(2);
+	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(1);
 	await expect(save).toBeEnabled();
 	expect(putCount()).toBe(0);
 
 	await portfolio.click();
 	await expect(portfolio).toHaveAttribute("aria-pressed", "false");
 	await expect(portfolio.getByText("Unsaved", { exact: true })).toHaveCount(0);
-	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(1);
-	await expect(save).toBeEnabled();
+	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(0);
+	await expect(save).toBeDisabled();
 	await portfolio.click();
 
 	await drawer.getByRole("tab", { name: /Details/ }).click();
@@ -428,9 +434,8 @@ test("mixed configuration changes persist across tabs and save once", async ({
 		drawer.getByRole("button", { name: "Save", exact: true }),
 	).toHaveCount(0);
 	await drawer.getByRole("tab", { name: /Configure/ }).click();
-	await expect(target).toHaveValue("450");
 	await expect(portfolio).toHaveAttribute("aria-pressed", "true");
-	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(2);
+	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(1);
 	expect(putCount()).toBe(0);
 
 	await page.keyboard.press("Escape");
@@ -440,7 +445,7 @@ test("mixed configuration changes persist across tabs and save once", async ({
 	await expect(confirm).toBeVisible();
 	await confirm.getByRole("button", { name: "Continue editing" }).click();
 	await expect(drawer).toBeVisible();
-	await expect(target).toHaveValue("450");
+	await expect(portfolio).toHaveAttribute("aria-pressed", "true");
 
 	const saved = page.waitForResponse(
 		(response) =>
@@ -451,7 +456,6 @@ test("mixed configuration changes persist across tabs and save once", async ({
 	const response = await saved;
 	expect(response.ok()).toBe(true);
 	const body = response.request().postDataJSON();
-	expect(body).toMatchObject({ savingsTarget: 450 });
 	expect(body.cashAccountIds).toHaveLength(2);
 	expect(putCount()).toBe(1);
 	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(0);
@@ -467,7 +471,6 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		const response = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 			data: {
 				cardPayoffDay: 15,
-				savingsTarget: 250,
 				cardAccountIds: null,
 				cashAccountIds: ["checking"],
 				incomeScheduleIds: [],
@@ -498,23 +501,20 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		await page.goto("/outlook?detail=safe-spending&tab=configure");
 		const drawer = page.getByRole("dialog", { name: "Safe spending" });
 		const payday = drawer.getByLabel("Card payoff day of month");
-		const target = drawer.getByLabel("Savings goal per paycheck ($)");
 		const checking = drawer.getByRole("button", { name: /Everyday checking/ });
 		const save = drawer.getByRole("button", { name: "Save", exact: true });
 		await expect(payday).toBeDisabled();
-		await expect(target).toBeDisabled();
 		await expect(checking).toBeDisabled();
 		await expect(save).toBeDisabled();
 		expect(putCount()).toBe(0);
 
 		releaseSettings();
 		await expect(payday).toHaveValue("15");
-		await expect(target).toHaveValue("250");
 		await expect(checking).toHaveAttribute("aria-pressed", "true");
-		await expect(target).toBeEnabled();
+		await expect(payday).toBeEnabled();
 		await expect(save).toBeDisabled();
 
-		await target.fill("300");
+		await payday.fill("20");
 		await expect(save).toBeEnabled();
 		const saved = page.waitForResponse(
 			(response) =>
@@ -525,8 +525,7 @@ test("URL-restored Configure waits for saved settings before enabling edits", as
 		const response = await saved;
 		expect(response.ok()).toBe(true);
 		expect(response.request().postDataJSON()).toMatchObject({
-			cardPayoffDay: 15,
-			savingsTarget: 300,
+			cardPayoffDay: 20,
 			cashAccountIds: ["checking"],
 		});
 		expect(putCount()).toBe(1);
@@ -541,9 +540,9 @@ test("failed save and recovery keep the modal draft mounted for retry", async ({
 	await overrideSummary(page);
 	await page.goto("/outlook?detail=safe-spending&tab=configure");
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	const target = drawer.getByLabel("Savings goal per paycheck ($)");
+	const payday = drawer.getByLabel("Card payoff day of month");
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
-	await expect(target).toHaveValue("0");
+	await expect(payday).toHaveValue("30");
 
 	let failPut = true;
 	let failGet = true;
@@ -573,7 +572,7 @@ test("failed save and recovery keep the modal draft mounted for retry", async ({
 		await route.continue();
 	});
 
-	await target.fill("321");
+	await payday.fill("29");
 	await expect(save).toBeEnabled();
 	const failed = page.waitForResponse(
 		(response) =>
@@ -584,7 +583,7 @@ test("failed save and recovery keep the modal draft mounted for retry", async ({
 	expect((await failed).status()).toBe(500);
 
 	await expect(drawer).toBeVisible();
-	await expect(target).toHaveValue("321");
+	await expect(payday).toHaveValue("29");
 	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(1);
 	await expect(
 		drawer.getByText(
@@ -605,7 +604,7 @@ test("failed save and recovery keep the modal draft mounted for retry", async ({
 	const response = await retried;
 	expect(response.ok()).toBe(true);
 	expect(response.request().postDataJSON()).toMatchObject({
-		savingsTarget: 321,
+		cardPayoffDay: 29,
 	});
 	await expect(drawer.getByText("Unsaved", { exact: true })).toHaveCount(0);
 	await expect(save).toBeDisabled();
@@ -616,10 +615,10 @@ test("pending save status stays visible after switching tabs", async ({
 }) => {
 	await page.goto("/outlook?detail=safe-spending&tab=configure");
 	const drawer = page.getByRole("dialog", { name: "Safe spending" });
-	const target = drawer.getByLabel("Savings goal per paycheck ($)");
+	const payday = drawer.getByLabel("Card payoff day of month");
 	const save = drawer.getByRole("button", { name: "Save", exact: true });
 	const close = drawer.getByRole("button", { name: "Close", exact: true });
-	await target.fill("222");
+	await payday.fill("28");
 
 	let releasePut!: () => void;
 	const putReady = new Promise<void>((resolve) => {

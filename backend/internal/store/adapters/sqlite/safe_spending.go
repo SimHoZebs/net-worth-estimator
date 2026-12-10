@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"math"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -58,17 +57,9 @@ func (s *sqliteStore) GetSafeSpendingSettings() (*types.SafeSpendingSettings, er
 
 func decodeSafeSpendingSettings(raw string) (*types.SafeSpendingSettings, error) {
 	settings := &types.SafeSpendingSettings{}
-	doc := struct {
-		*types.SafeSpendingSettings
-		SavingsTarget *float64 `json:"savingsTarget"`
-	}{SafeSpendingSettings: settings}
-	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+	if err := json.Unmarshal([]byte(raw), settings); err != nil {
 		return nil, err
 	}
-	if doc.SavingsTarget == nil {
-		return nil, errors.New("savings target must be present")
-	}
-	settings.SavingsTarget = *doc.SavingsTarget
 	if err := validateSafeSpendingSettings(*settings); err != nil {
 		return nil, err
 	}
@@ -88,9 +79,6 @@ func (s *sqliteStore) SetSafeSpendingSettings(settings types.SafeSpendingSetting
 func validateSafeSpendingSettings(settings types.SafeSpendingSettings) error {
 	if settings.CardPayoffDay < 1 || settings.CardPayoffDay > 31 {
 		return errors.New("card payoff day must be between 1 and 31")
-	}
-	if settings.SavingsTarget < 0 || math.IsNaN(settings.SavingsTarget) || math.IsInf(settings.SavingsTarget, 0) {
-		return errors.New("savings target must be finite and nonnegative")
 	}
 	return nil
 }

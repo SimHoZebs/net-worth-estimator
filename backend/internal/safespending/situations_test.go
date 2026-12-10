@@ -602,7 +602,7 @@ func TestSituationNovember17Example(t *testing.T) {
 		billOnce("housing", "2026-12-01", 3963.57, main).
 		billOnce("later-period", "2027-01-30", 999, main).
 		transaction(types.Transaction{ID: "card-b-spending", Name: "card-b-spending", SourceAccountID: ptr("card-b"), Amount: fixed(2615.01), PostedTime: stamp("2026-11-17T12:00:00Z"), TransactionTime: stamp("2026-11-17T12:00:00Z"), Enabled: true, Source: "banksync"}).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 }).
+		monthlyGoal(500).
 		build()
 
 	assertMoney(t, s.Cash.Available, 392)

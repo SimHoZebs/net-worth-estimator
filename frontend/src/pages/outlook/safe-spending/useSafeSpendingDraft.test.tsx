@@ -46,35 +46,31 @@ describe("safe spending draft lifecycle", () => {
 			saved: {
 				...defaults,
 				cardPayoffDay: 15,
-				savingsTarget: 250,
 			},
 		});
 
 		await waitFor(() => {
 			expect(result.current.numericInputs).toEqual({
 				cardPayoffDay: "15",
-				savingsTarget: "250",
 			});
 		});
 		expect(result.current.dirty).toBe(false);
 
-		act(() => result.current.setNumericValue("savingsTarget", "300"));
+		act(() => result.current.setNumericValue("cardPayoffDay", "29"));
 		expect(result.current.numericInputs).toEqual({
-			cardPayoffDay: "15",
-			savingsTarget: "300",
+			cardPayoffDay: "29",
 		});
 		expect(result.current.dirtyNumericFields).toEqual({
-			cardPayoffDay: false,
-			savingsTarget: true,
+			cardPayoffDay: true,
 		});
 	});
 
 	it("preserves a dirty draft when saved settings change", () => {
 		const { result, rerender } = renderDraft();
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
-		rerender({ saved: { ...defaults, savingsTarget: 900 } });
+		act(() => result.current.setNumericValue("cardPayoffDay", "29"));
+		rerender({ saved: { ...defaults, cardPayoffDay: 15 } });
 
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
+		expect(result.current.numericInputs.cardPayoffDay).toBe("29");
 		expect(result.current.dirty).toBe(true);
 	});
 
@@ -87,7 +83,7 @@ describe("safe spending draft lifecycle", () => {
 				}),
 		);
 		const { result, rerender } = renderDraft(updateSettings);
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
+		act(() => result.current.setNumericValue("cardPayoffDay", "29"));
 		let first!: Promise<void>;
 		let second!: Promise<void>;
 		act(() => {
@@ -96,13 +92,13 @@ describe("safe spending draft lifecycle", () => {
 		});
 		expect(updateSettings).toHaveBeenCalledTimes(1);
 		expect(updateSettings).toHaveBeenCalledWith(
-			expect.objectContaining({ savingsTarget: 450 }),
+			expect.objectContaining({ cardPayoffDay: 29 }),
 			{ retry: false },
 		);
 		expect(result.current.saving).toBe(true);
 
-		rerender({ saved: { ...defaults, savingsTarget: 450 } });
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
+		rerender({ saved: { ...defaults, cardPayoffDay: 29 } });
+		expect(result.current.numericInputs.cardPayoffDay).toBe("29");
 		expect(result.current.dirty).toBe(true);
 
 		await act(async () => {
@@ -119,11 +115,11 @@ describe("safe spending draft lifecycle", () => {
 			throw new Error("Offline");
 		});
 		const { result } = renderDraft(updateSettings);
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
+		act(() => result.current.setNumericValue("cardPayoffDay", "29"));
 		await act(async () => result.current.save());
 
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
-		expect(result.current.dirtyNumericFields.savingsTarget).toBe(true);
+		expect(result.current.numericInputs.cardPayoffDay).toBe("29");
+		expect(result.current.dirtyNumericFields.cardPayoffDay).toBe(true);
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
 		expect(result.current.saving).toBe(false);
@@ -134,21 +130,21 @@ describe("safe spending draft lifecycle", () => {
 			throw new Error("Offline");
 		});
 		const { result, rerender } = renderDraft(updateSettings);
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
+		act(() => result.current.setNumericValue("cardPayoffDay", "29"));
 		await act(async () => result.current.save());
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
 
 		// An external retry saved the same values: nothing is unsaved, so the
 		// error hides while the typed input stays in the form.
-		rerender({ saved: { ...defaults, savingsTarget: 450 } });
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
+		rerender({ saved: { ...defaults, cardPayoffDay: 29 } });
+		expect(result.current.numericInputs.cardPayoffDay).toBe("29");
 		expect(result.current.dirty).toBe(false);
 		expect(result.current.saveFailed).toBe(false);
 
 		// A later saved snapshot re-dirties the preserved typed input.
-		rerender({ saved: { ...defaults, savingsTarget: 900 } });
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
+		rerender({ saved: { ...defaults, cardPayoffDay: 15 } });
+		expect(result.current.numericInputs.cardPayoffDay).toBe("29");
 		expect(result.current.dirty).toBe(true);
 	});
 
@@ -255,11 +251,11 @@ describe("safe spending draft lifecycle", () => {
 	it("keeps the dirty draft when the mutation resolves with a null scope-change result", async () => {
 		const updateSettings = vi.fn(async () => null);
 		const { result } = renderDraft(updateSettings);
-		act(() => result.current.setNumericValue("savingsTarget", "450"));
+		act(() => result.current.setNumericValue("cardPayoffDay", "29"));
 		await act(async () => result.current.save());
 
-		expect(result.current.numericInputs.savingsTarget).toBe("450");
-		expect(result.current.dirtyNumericFields.savingsTarget).toBe(true);
+		expect(result.current.numericInputs.cardPayoffDay).toBe("29");
+		expect(result.current.dirtyNumericFields.cardPayoffDay).toBe(true);
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
 		expect(result.current.saving).toBe(false);

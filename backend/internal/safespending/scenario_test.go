@@ -23,14 +23,15 @@ import (
 //		cardCharge("visa", "2026-11-10", 100).
 //		pendingCardCharge("visa", "2026-11-12", 50).
 //		postedPayment("main", "visa", "2026-11-14", 200).
-//		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 }).
+//		monthlyGoal(500).
 //		build()
 type scenario struct {
-	t      *testing.T
-	cut    int64
-	cutSet bool
-	model  types.FinancialModel
-	base   types.SafeSpendingSettings
+	t       *testing.T
+	cut     int64
+	cutSet  bool
+	model   types.FinancialModel
+	base    types.SafeSpendingSettings
+	profile types.FinancialProfile
 
 	cashIDs   []string
 	cardIDs   []string
@@ -354,10 +355,16 @@ func claim(scheduleID, occurrenceDate string) *types.TransactionClaim {
 }
 
 // settings mutates the scenario's SafeSpendingSettings after the builder has
-// applied its defaults, so a scenario can clear a selection or set a goal.
+// applied its defaults, so a scenario can clear a selection.
 // Mutations compose in call order and are applied at build time.
 func (s *scenario) settings(mutate func(*types.SafeSpendingSettings)) *scenario {
 	s.settingsFns = append(s.settingsFns, mutate)
+	return s
+}
+
+// monthlyGoal sets the profile's monthly savings goal in dollars.
+func (s *scenario) monthlyGoal(amount float64) *scenario {
+	s.profile.MonthlySavingsGoal = amount
 	return s
 }
 
@@ -432,7 +439,7 @@ func (s *scenario) firstCash() string {
 
 // prepared resolves defaults and returns production inputs. It does not
 // mutate anything the caller already read.
-func (s *scenario) prepared() (*types.FinancialModel, *types.SafeSpendingSettings, int64) {
+func (s *scenario) prepared() (*types.FinancialModel, *types.SafeSpendingSettings, *types.FinancialProfile, int64) {
 	s.t.Helper()
 	if !s.cutSet {
 		s.t.Fatal("scenario.at(...) or scenario.atCut(...) must set the evidence cut before build")
@@ -465,27 +472,28 @@ func (s *scenario) prepared() (*types.FinancialModel, *types.SafeSpendingSetting
 	for _, mutate := range s.settingsFns {
 		mutate(&settings)
 	}
-	return &model, &settings, s.cut
+	profile := s.profile
+	return &model, &settings, &profile, s.cut
 }
 
 // derivedStatements reuses the scenario inputs to price card statements from
 // the same evidence cut, without going through the summary wire fields.
 func (s *scenario) derivedStatements() []types.DerivedStatement {
-	model, settings, cut := s.prepared()
+	model, settings, _, cut := s.prepared()
 	return deriveStatements(model, settings, cut)
 }
 
 // build runs production BuildAtCut over the scenario.
 func (s *scenario) build() types.SafeSpendingSummary {
 	s.t.Helper()
-	model, settings, cut := s.prepared()
-	return BuildAtCut(model, settings, cut)
+	model, settings, profile, cut := s.prepared()
+	return BuildAtCut(model, settings, profile, cut)
 }
 
 // buildAt runs production at an explicit cut without changing the scenario's
 // configured cut.
 func (s *scenario) buildAt(cut int64) types.SafeSpendingSummary {
 	s.t.Helper()
-	model, settings, _ := s.prepared()
-	return BuildAtCut(model, settings, cut)
+	model, settings, profile, _ := s.prepared()
+	return BuildAtCut(model, settings, profile, cut)
 }

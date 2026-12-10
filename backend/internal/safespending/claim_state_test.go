@@ -26,7 +26,7 @@ func TestClaimStateIndexPostedBeatsPendingRegardlessOfOrder(t *testing.T) {
 				model.Transactions = []types.Transaction{pending, posted}
 			}
 
-			summary := BuildAtCut(model, settings, stamp(paydayCut))
+			summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 			if len(summary.Bills) != 1 || summary.Bills[0].Status != "paid" || summary.Bills[0].TransactionID == nil || *summary.Bills[0].TransactionID != posted.ID {
 				t.Fatalf("winning claim = %+v, want posted transaction", summary.Bills)
 			}
@@ -48,7 +48,7 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 		posted.Claim = &claim
 		model.Transactions = []types.Transaction{pending, posted}
 
-		summary := BuildAtCut(model, settings, stamp(paydayCut))
+		summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 		if len(summary.Bills) != 1 || summary.Bills[0].Status != "paid" || summary.Bills[0].TransactionID == nil || *summary.Bills[0].TransactionID != posted.ID {
 			t.Fatalf("obligation did not use posted claim winner: %+v", summary.Bills)
 		}
@@ -95,7 +95,7 @@ func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
 		model.Schedules = append(model.Schedules, scheduled)
 		model.Transactions = []types.Transaction{pending, posted}
 
-		_ = BuildAtCut(model, settings, stamp(paydayCut))
+		_ = BuildAtCut(model, settings, nil, stamp(paydayCut))
 		assertMoney(t, statementAmount(t, deriveStatements(model, settings, stamp(paydayCut)), "card-a", "estimated", "2026-11-19"), 50)
 	})
 }
@@ -113,7 +113,7 @@ func TestClaimedPendingParticipatesInSafeSpending(t *testing.T) {
 	pending.Claim = &claim
 	model.Transactions = []types.Transaction{pending}
 
-	summary := BuildAtCut(model, settings, stamp(paydayCut))
+	summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(summary.Bills) != 1 || summary.Bills[0].Status != "pending" {
 		t.Fatalf("claimed pending occurrence = %+v, want pending claim evidence", summary.Bills)
 	}

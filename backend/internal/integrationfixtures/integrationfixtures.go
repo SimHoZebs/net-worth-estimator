@@ -3,7 +3,8 @@
 // Packs live under backend/testdata/integration/v1, one concern per file, and are
 // synthetic by construction: no production rows, no real credentials, no
 // real counterparties. A pack is an ordered sequence of seeds. The loader
-// applies the model and safe-spending settings seeds; harness-specific seeds
+// applies the model, safe-spending settings, and financial profile seeds;
+// harness-specific seeds
 // (bank feeds, sharing scripts, invite scripts, sync state, and ledger
 // expectations) are exposed to the harnesses that drive those paths.
 package integrationfixtures
@@ -58,6 +59,7 @@ const PackVersion = 2
 const (
 	SeedKindModel          = "model"
 	SeedKindSettings       = "settings"
+	SeedKindProfile        = "profile"
 	SeedKindSyncState      = "syncState"
 	SeedKindSharingScript  = "sharingScript"
 	SeedKindInviteScript   = "inviteScript"
@@ -82,6 +84,10 @@ type Seed struct {
 	Model      *types.FinancialModel       `json:"model,omitempty"`
 	AnchorDate string                      `json:"anchorDate,omitempty"`
 	Settings   *types.SafeSpendingSettings `json:"settings,omitempty"`
+	// Profile is the user's financial profile seed, applied beside the
+	// settings seed. Packs that exercise the monthly savings goal or must
+	// not open onboarding seed it with an onboardedAt stamp.
+	Profile *types.FinancialProfile `json:"profile,omitempty"`
 	// SyncState pins sync cursors to stale positions.
 	SyncState *SyncState `json:"syncState,omitempty"`
 	// SharingScript is an ordered run of grants, exclusions, revocations,
@@ -211,6 +217,10 @@ func (s Seed) validate() error {
 		if s.Settings == nil {
 			return fmt.Errorf("settings seed has no settings")
 		}
+	case SeedKindProfile:
+		if s.Profile == nil {
+			return fmt.Errorf("profile seed has no profile")
+		}
 	case SeedKindSyncState:
 		if s.SyncState == nil {
 			return fmt.Errorf("syncState seed has no state")
@@ -247,7 +257,7 @@ func (p Pack) validate() error {
 	if len(p.Seeds) == 0 {
 		return fmt.Errorf("pack %q has no seeds", p.Name)
 	}
-	modelSeen, settingsSeen := false, false
+	modelSeen, settingsSeen, profileSeen := false, false, false
 	for index, seed := range p.Seeds {
 		if err := seed.validate(); err != nil {
 			return fmt.Errorf("pack %q seed %d: %w", p.Name, index, err)
@@ -266,6 +276,14 @@ func (p Pack) validate() error {
 				return fmt.Errorf("pack %q settings seed must follow the model seed", p.Name)
 			}
 			settingsSeen = true
+		case SeedKindProfile:
+			if profileSeen {
+				return fmt.Errorf("pack %q has more than one profile seed", p.Name)
+			}
+			if !modelSeen {
+				return fmt.Errorf("pack %q profile seed must follow the model seed", p.Name)
+			}
+			profileSeen = true
 		}
 	}
 	if !modelSeen {
@@ -363,6 +381,16 @@ func (p Pack) Settings() (*types.SafeSpendingSettings, bool) {
 	return nil, false
 }
 
+// Profile returns the financial profile seed, if present.
+func (p Pack) Profile() (*types.FinancialProfile, bool) {
+	for _, seed := range p.Seeds {
+		if seed.Kind == SeedKindProfile && seed.Profile != nil {
+			return seed.Profile, true
+		}
+	}
+	return nil, false
+}
+
 // SyncState returns the sync-state seed, if present.
 func (p Pack) SyncState() *SyncState {
 	for _, seed := range p.Seeds {
@@ -433,15 +461,20 @@ func Apply(scoped store.FixtureStore, pack Pack) error {
 			if err := scoped.SetSafeSpendingSettings(*seed.Settings); err != nil {
 				return fmt.Errorf("integrationfixtures: seed safe-spending settings: %w", err)
 			}
+		case SeedKindProfile:
+			if err := scoped.SetFinancialProfile(*seed.Profile); err != nil {
+				return fmt.Errorf("integrationfixtures: seed financial profile: %w", err)
+			}
 		}
 	}
 	return nil
 }
 
 // SeedUser provisions one synthetic user on a throwaway database and applies
-// the pack's state seeds through ImportModel and SetSafeSpendingSettings,
-// which replace content the same way the browser harness reseed does. Callers
-// must use throwaway databases: seeding replaces the user's model.
+// the pack's state seeds through ImportModel, SetSafeSpendingSettings, and
+// SetFinancialProfile, which replace content the same way the browser
+// harness reseed does. Callers must use throwaway databases: seeding
+// replaces the user's model.
 func SeedUser(db fixtureDatabase, issuer, subject, name string) (store.FixtureStore, Pack, error) {
 	pack, err := Load(name)
 	if err != nil {

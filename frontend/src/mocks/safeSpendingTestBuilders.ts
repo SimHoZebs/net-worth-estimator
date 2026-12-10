@@ -111,7 +111,6 @@ export function paycheck(
 
 export const defaultSafeSpendingSettings: SafeSpendingSettings = {
 	cardPayoffDay: 30,
-	savingsTarget: 0,
 	cardAccountIds: null,
 	cashAccountIds: null,
 	incomeScheduleIds: null,

@@ -20,7 +20,7 @@ func TestUnlinkedBillBeforeReceivedPeriodStaysOutside(t *testing.T) {
 	model.Schedules = append(model.Schedules, older)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, older.ID)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	dates := []string{}
 	for _, row := range s.Bills {
 		dates = append(dates, row.Date)
@@ -33,7 +33,7 @@ func TestUnlinkedBillBeforeReceivedPeriodStaysOutside(t *testing.T) {
 	// exact claim is the only settlement evidence.
 	unrelated := payment("same-amount", 90, "2026-11-10T12:00:00Z")
 	model.Transactions = []types.Transaction{unrelated}
-	s = BuildAtCut(model, settings, stamp(paydayCut))
+	s = BuildAtCut(model, settings, nil, stamp(paydayCut))
 	dates = dates[:0]
 	for _, row := range s.Bills {
 		dates = append(dates, row.Date)
@@ -60,7 +60,7 @@ func TestLinkedOlderSettlementStaysVisibleWhileUnlinkedStaysOutside(t *testing.T
 	actual.Claim = &types.TransactionClaim{ScheduleID: settled.ID, OccurrenceDate: settled.StartDate}
 	model.Transactions = []types.Transaction{actual}
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// The linked settlement stays visible as paid for its own earlier
 	// occurrence; the pre-cut unlinked occurrence stays outside. The rent
 	// between the cut and the first paycheck is in the window, so it joins
@@ -81,7 +81,7 @@ func TestOverdueBillInReceivedPeriodRemainsReserved(t *testing.T) {
 	model.Schedules = append(model.Schedules, overdue)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, overdue.ID)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	dates := []string{}
 	for _, row := range s.Bills {
 		dates = append(dates, row.Date)
@@ -100,8 +100,8 @@ func TestOverdueBillInReceivedPeriodRemainsReserved(t *testing.T) {
 // the card section even when the production-shaped snapshot carries a large
 // statement reserve and a small rent bill.
 func TestBillListingExcludesCardPayoff(t *testing.T) {
-	model, settings := novemberForecastFixture(t)
-	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
+	model, settings, profile := novemberForecastFixture(t)
+	s := BuildAtCut(model, settings, profile, mustDayClose(t, "2026-11-17"))
 	if len(s.Bills) != 1 || s.Bills[0].ScheduleID == nil || *s.Bills[0].ScheduleID != "rent" {
 		t.Fatalf("card payoff entered the bill detail %+v", s.Bills)
 	}
@@ -117,7 +117,7 @@ func TestScheduledSingleCardRepaymentExcludedFromBillDetail(t *testing.T) {
 	model.Schedules = append(model.Schedules, minimum)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, minimum.ID)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(s.Bills) != 1 || s.Bills[0].ScheduleID == nil || *s.Bills[0].ScheduleID != "rent" {
 		t.Fatalf("single-card repayment entered the bill detail %+v", s.Bills)
 	}
@@ -133,7 +133,7 @@ func TestScheduledSplitCardTransferStaysInBillDetail(t *testing.T) {
 	model.Schedules = append(model.Schedules, split)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, split.ID)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	found := false
 	for _, row := range s.Bills {
 		if row.ScheduleID != nil && *row.ScheduleID == split.ID {

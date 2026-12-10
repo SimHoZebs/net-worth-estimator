@@ -142,6 +142,13 @@ export async function ownerSignIn(ctx) {
   const { origin, browser, ownerName, ownerPass, issuer, ownerSubject } = ctx;
   const owner = await newTracedContext(browser);
   const page = await signInPage(owner, origin, { username: ownerName, password: ownerPass });
+  // A freshly created owner lands on two-step onboarding, not the app.
+  // Walk it once through the real UI (skip both steps, stamping the
+  // profile) before the rest of the journey navigates the app shell.
+  await expect(page.getByRole("heading", { name: "About you", exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Connect a bank", exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Skip for now", exact: true }).click();
   const own = await session(owner, origin);
   const ownResource = actorResource(issuer, ownerSubject);
   assert.equal(own.user.subject, ownerSubject);
@@ -355,10 +362,26 @@ export async function secondUserSignup(ctx, hooks) {
   assert.equal(other.resource.id, actorResource(issuer, other.user.subject));
   assert.ok(!("kind" in other.resource));
 
+  // A freshly signed-up user would land on onboarding; stamp the profile
+  // through the API (same scope and same-origin headers this journey's
+  // api() helper sends) and reload, so the blank-workspace assertions
+  // below run against the app shell deterministically.
+  const stamped = await api(
+    second,
+    origin,
+    other,
+    "PUT",
+    "/v1/financial-profile",
+    { city: null, monthlySavingsGoal: 0, statedAnnualIncome: null, onboardedAt: new Date().toISOString() },
+    { Origin: origin },
+  );
+  assert.equal(stamped.status(), 200, `stamp second-user onboarding: ${await stamped.text()}`);
+  await page.reload();
+
   const blank = (await (await api(second, origin, other, "GET", "/v1/financial-model")).json()).model;
   assert.deepEqual(blank.accounts, []);
   assert.deepEqual(blank.transactions, []);
-  await expect(page.getByRole("heading", { name: "Your workspace is ready" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your workspace is ready" })).toBeVisible({ timeout: 30_000 });
   for (const route of ["accounts", "transactions", "purchases", "evaluations", "sources", "outlook"]) {
     await page.goto(`${origin}/${route}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

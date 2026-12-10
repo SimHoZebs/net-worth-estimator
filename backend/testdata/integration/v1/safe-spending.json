@@ -335,7 +335,6 @@
       "kind": "settings",
       "settings": {
         "cardPayoffDay": 30,
-        "savingsTarget": 725,
         "cardAccountIds": null,
         "cashAccountIds": null,
         "incomeScheduleIds": [
@@ -343,6 +342,15 @@
           "partner-income"
         ],
         "billScheduleIds": null
+      }
+    },
+    {
+      "kind": "profile",
+      "profile": {
+        "city": null,
+        "monthlySavingsGoal": 725,
+        "statedAnnualIncome": null,
+        "onboardedAt": "2026-01-31T00:00:00Z"
       }
     }
   ]

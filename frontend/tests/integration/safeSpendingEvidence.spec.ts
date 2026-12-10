@@ -1,5 +1,5 @@
 import { expect, request, test, type APIRequestContext } from "./base.ts";
-import { FIXTURE_API } from "./fixture.ts";
+import { FIXTURE_API, stampFixtureOnboarding } from "./fixture.ts";
 
 const AS_OF = "2026-11-15";
 const OBSERVED_AT = Date.parse("2026-11-14T18:00:00Z") / 1000;
@@ -48,6 +48,7 @@ async function seedEvidence(api: APIRequestContext, billADate = "2026-11-20") {
 		data: { bankTransactions: [] },
 	});
 	expect(reset.ok(), await reset.text()).toBe(true);
+	await stampFixtureOnboarding(api);
 	const read = await api.get(`${FIXTURE_API}/v1/financial-model`);
 	expect(read.ok()).toBe(true);
 	const { model: baseline } = await read.json();
@@ -221,6 +222,7 @@ async function seedTrackedCard(api: APIRequestContext, payday: string) {
 		data: { bankTransactions: [] },
 	});
 	expect(reset.ok(), await reset.text()).toBe(true);
+	await stampFixtureOnboarding(api);
 	const read = await api.get(`${FIXTURE_API}/v1/financial-model`);
 	expect(read.ok()).toBe(true);
 	const { model: baseline } = await read.json();
@@ -319,6 +321,7 @@ async function seedConfirmedBill(
 		data: { bankTransactions: [] },
 	});
 	expect(reset.ok(), await reset.text()).toBe(true);
+	await stampFixtureOnboarding(api);
 	const read = await api.get(`${FIXTURE_API}/v1/financial-model`);
 	expect(read.ok()).toBe(true);
 	const { model: baseline } = await read.json();
@@ -421,6 +424,7 @@ async function seedFallbackNumeric(
 		data: { bankTransactions: [] },
 	});
 	expect(reset.ok(), await reset.text()).toBe(true);
+	await stampFixtureOnboarding(api);
 	const read = await api.get(`${FIXTURE_API}/v1/financial-model`);
 	expect(read.ok()).toBe(true);
 	const { model: baseline } = await read.json();
@@ -587,7 +591,6 @@ test("a failed all-cards-deselected save stays dirty after recovery", async ({
 		const baseline = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
 			data: {
 				cardPayoffDay: Number(payday.slice(-2)),
-				savingsTarget: 0,
 				cardAccountIds: null,
 				cashAccountIds: ["evidence-checking"],
 				incomeScheduleIds: ["evidence-salary"],
@@ -1369,6 +1372,8 @@ test("spending into the savings goal shows After savings goal in the warning ton
 						{
 							...firstPaycheck,
 							left: -300,
+							// Paycheck share in the mocked summary; from-income is
+							// left + share = $200.
 							savingsGoal: 500,
 							statements: [
 								{

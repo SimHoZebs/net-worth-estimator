@@ -8,12 +8,6 @@ export const SAFE_SPENDING_NUMERIC_FIELDS = [
 		max: 31,
 		step: 1,
 	},
-	{
-		key: "savingsTarget",
-		label: "Savings goal per paycheck ($)",
-		min: 0,
-		step: 0.01,
-	},
 ] as const;
 
 export type SafeSpendingNumericKey =
@@ -23,10 +17,10 @@ export type SafeSpendingNumericInputs = Record<SafeSpendingNumericKey, string>;
 export function safeSpendingNumericInputs(
 	settings: SafeSpendingSettings,
 ): SafeSpendingNumericInputs {
-	return {
-		cardPayoffDay: String(settings.cardPayoffDay),
-		savingsTarget: String(settings.savingsTarget),
-	};
+	const inputs = {} as SafeSpendingNumericInputs;
+	for (const { key } of SAFE_SPENDING_NUMERIC_FIELDS)
+		inputs[key] = String(settings[key]);
+	return inputs;
 }
 
 function draftNumber(value: string): number {
@@ -37,21 +31,20 @@ export function dirtySafeSpendingNumericFields(
 	baseline: SafeSpendingSettings,
 	inputs: SafeSpendingNumericInputs,
 ): Record<SafeSpendingNumericKey, boolean> {
-	return {
-		cardPayoffDay: draftNumber(inputs.cardPayoffDay) !== baseline.cardPayoffDay,
-		savingsTarget: draftNumber(inputs.savingsTarget) !== baseline.savingsTarget,
-	};
+	const dirty = {} as Record<SafeSpendingNumericKey, boolean>;
+	for (const { key } of SAFE_SPENDING_NUMERIC_FIELDS)
+		dirty[key] = draftNumber(inputs[key]) !== baseline[key];
+	return dirty;
 }
 
 export function applySafeSpendingNumericInputs(
 	settings: SafeSpendingSettings,
 	inputs: SafeSpendingNumericInputs,
 ): SafeSpendingSettings {
-	return {
-		...settings,
-		cardPayoffDay: Number(inputs.cardPayoffDay),
-		savingsTarget: Number(inputs.savingsTarget),
-	};
+	const next = { ...settings };
+	for (const { key } of SAFE_SPENDING_NUMERIC_FIELDS)
+		next[key] = Number(inputs[key]);
+	return next;
 }
 
 export function sameIds(

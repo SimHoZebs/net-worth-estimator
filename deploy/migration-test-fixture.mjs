@@ -102,6 +102,21 @@ async function ensureTools() {
 
 export const tools = await ensureTools();
 
+// The financial_profiles DDL the migration body provisions and the backend
+// schema must agree on verbatim: same columns, primary key, foreign key,
+// and CHECK. Fixtures create the already-current shape from this constant.
+export const FINANCIAL_PROFILES_DDL = `CREATE TABLE IF NOT EXISTS financial_profiles (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id INTEGER NOT NULL CHECK (id = 1),
+    profile_json TEXT NOT NULL,
+    PRIMARY KEY (user_id, id)
+)`;
+
+export const profileOf = async (db, userId) =>
+  JSON.parse(
+    await rows(db, `SELECT profile_json FROM financial_profiles WHERE user_id = '${userId}' AND id = 1;`),
+  );
+
 export const sqlite = (db, sql) => run("sqlite3", [db, sql]);
 export const rows = async (db, sql) => (await sqlite(db, sql)).stdout.trim();
 export const sha256File = async (path) =>

@@ -247,7 +247,7 @@ func TestPurchaseDisabledIsExcluded(t *testing.T) {
 func TestPurchaseLeftEqualsAmountMinusStatementsBillsGoalPurchasesInCents(t *testing.T) {
 	sc := newScenario(t).at(situationCut).cash("main", 100000).paycheck("salary", 4000, 30, "main").card("card-a", 19, 0)
 	sc.model.PlannedPurchases = []types.PlannedPurchase{{ID: "p", Name: "p", FundingAccountID: ptr("card-a"), Cost: 123.45, EarliestDate: "2026-11-26", Enabled: true, Priority: 0}}
-	sc.settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 50 })
+	sc.monthlyGoal(50)
 	s := sc.build()
 	for _, pk := range s.Paychecks {
 		if pk.Amount == nil || pk.BillsTotal == nil || pk.Left == nil || pk.PurchasesTotal == nil {
@@ -288,7 +288,7 @@ func TestSituationNovember25Purchases(t *testing.T) {
 		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
 		cardCharge("card-a", "2026-11-22", 180).
 		cardCharge("card-b", "2026-11-23", 240).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	sc.model.PlannedPurchases = []types.PlannedPurchase{
 		{ID: "headphones", Name: "Headphones", FundingAccountID: ptr("card-a"), Cost: 350, EarliestDate: "2026-11-26", Enabled: true, Priority: 0},
 		{ID: "laptop", Name: "Laptop", FundingAccountID: ptr(main), Cost: 2400, EarliestDate: "2026-11-26", Enabled: true, Priority: 1, SetAsidePerPaycheck: ptr(800.0)},

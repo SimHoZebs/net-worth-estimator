@@ -264,6 +264,12 @@ func schemaStatements() []string {
 			settings_json TEXT NOT NULL,
 			PRIMARY KEY (user_id, id)
 		)`,
+		`CREATE TABLE IF NOT EXISTS financial_profiles (
+			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			id INTEGER NOT NULL CHECK (id = 1),
+			profile_json TEXT NOT NULL,
+			PRIMARY KEY (user_id, id)
+		)`,
 		`CREATE TABLE IF NOT EXISTS accounts (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			id TEXT NOT NULL,
@@ -566,6 +572,7 @@ var schemaMigrationMarkers = []string{
 	"statement-closing-day-v1",
 	"statement-closing-day-nullable-v1",
 	"derived-card-statements-v1",
+	"financial-profile-v1",
 	"transaction-analysis-v1",
 	"analysis-transfer-links-v1",
 	"analysis-feedback-v1",
@@ -725,6 +732,15 @@ func validateSchemaObjects(db queryer) error {
 	}
 	if marked != 1 {
 		return fmt.Errorf("%w: missing statement-closing-day-nullable-v1 marker", ErrSetupRequired)
+	}
+	// A fresh database records financial-profile-v1 to show it needs no
+	// profile conversion; the offline migration provisions the marker on
+	// upgraded databases. Runtime requires it like every other marker.
+	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE name = 'financial-profile-v1'`).Scan(&marked); err != nil {
+		return err
+	}
+	if marked != 1 {
+		return fmt.Errorf("%w: missing financial-profile-v1 marker", ErrSetupRequired)
 	}
 	var notNull int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'statement_closing_day' AND "notnull" != 0`).Scan(&notNull); err != nil {

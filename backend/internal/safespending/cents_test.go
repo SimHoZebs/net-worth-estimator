@@ -28,7 +28,7 @@ func TestSafeSpendingSummaryCentsExact(t *testing.T) {
 
 	for _, fixture := range characterizationFixtures(t) {
 		for _, cut := range cutGrid(t, fixture.closingDay, fixture.payoffDay) {
-			summary := BuildAtCut(fixture.model, fixture.settings, cut.cut)
+			summary := BuildAtCut(fixture.model, fixture.settings, nil, cut.cut)
 			assertPtrCents("forecastCashRoom", summary.ForecastCashRoom)
 			assertPtrCents("cash.available", summary.Cash.Available)
 			assertPtrCents("cash.paycheckToday", summary.Cash.PaycheckToday)

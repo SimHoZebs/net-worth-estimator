@@ -61,13 +61,13 @@ func TestSafeSpendingSettingsHTTP(t *testing.T) {
 	const base = `{"cardAccountIds":["card"],"cashAccountIds":null,"incomeScheduleIds":[],"billScheduleIds":["rent"]`
 	defaulted := doRowRequest(t, handler, http.MethodPut, path, base+`}`)
 	if settings := readSettings(defaulted.Code, defaulted.Body.Bytes()); settings == nil ||
-		settings.CardPayoffDay != 30 || settings.SavingsTarget != 0 {
+		settings.CardPayoffDay != 30 {
 		t.Fatalf("defaulted settings = %+v", settings)
 	}
-	const valid = base + `,"cardPayoffDay":31,"savingsTarget":123.45}`
+	const valid = base + `,"cardPayoffDay":31}`
 	saved := doRowRequest(t, handler, http.MethodPut, path, valid)
 	if settings := readSettings(saved.Code, saved.Body.Bytes()); settings == nil ||
-		settings.CardPayoffDay != 31 || settings.SavingsTarget != 123.45 {
+		settings.CardPayoffDay != 31 {
 		t.Fatalf("saved settings = %+v", settings)
 	}
 	for _, invalid := range []struct {
@@ -79,9 +79,6 @@ func TestSafeSpendingSettingsHTTP(t *testing.T) {
 		{base + `,"cardPayoffDay":32}`, 422},
 		{base + `,"cardPayoffDay":1.5}`, 422},
 		{base + `,"cardPayoffDay":null}`, 422},
-		{base + `,"savingsTarget":-0.01}`, 422},
-		{base + `,"savingsTarget":null}`, 422},
-		{base + `,"savingsTarget":1e400}`, 400},
 	} {
 		if got := doRowRequest(t, handler, http.MethodPut, path, invalid.payload); got.Code != invalid.status {
 			t.Errorf("PUT %s = %d %s, want %d", invalid.payload, got.Code, got.Body.String(), invalid.status)

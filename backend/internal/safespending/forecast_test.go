@@ -11,9 +11,9 @@ import (
 // worked numbers live in TestSituationNovember17Example; this pins the same
 // fixture through the shared novemberForecastFixture shape.
 func TestNovemberLedgerSeparatesPeriods(t *testing.T) {
-	model, settings := novemberForecastFixture(t)
+	model, settings, profile := novemberForecastFixture(t)
 	cut := mustDayClose(t, "2026-11-17")
-	s := BuildAtCut(model, settings, cut)
+	s := BuildAtCut(model, settings, profile, cut)
 	if s.PeriodStart != "2026-10-30" || s.NextPaycheck == nil || *s.NextPaycheck != "2026-11-30" {
 		t.Fatalf("unexpected ledger window %s → %v", s.PeriodStart, s.NextPaycheck)
 	}
@@ -26,14 +26,15 @@ func TestNovemberLedgerSeparatesPeriods(t *testing.T) {
 	assertMoney(t, s.ForecastCashRoom, 300.92)
 }
 
-func TestSavingsTargetOnlyChangesLeft(t *testing.T) {
-	model, settings := novemberForecastFixture(t)
-	before := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
-	settings.SavingsTarget = 900
-	after := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
+func TestMonthlySavingsGoalOnlyChangesLeft(t *testing.T) {
+	model, settings, profile := novemberForecastFixture(t)
+	before := BuildAtCut(model, settings, profile, mustDayClose(t, "2026-11-17"))
+	profile.MonthlySavingsGoal = 900
+	after := BuildAtCut(model, settings, profile, mustDayClose(t, "2026-11-17"))
 
-	// The goal applies once per paycheck: each published left falls by
-	// exactly the added goal, while cash, spare and the timeline low stay put.
+	// The monthly goal applies once per month: with one paycheck a month,
+	// each published left falls by exactly the added goal, while cash,
+	// spare and the timeline low stay put.
 	for _, date := range []string{"2026-11-30", "2026-12-30"} {
 		was, is := paycheckByDate(t, before, date), paycheckByDate(t, after, date)
 		if was.Left == nil || is.Left == nil || *was.Left-*is.Left != 400 {
@@ -48,9 +49,9 @@ func TestSavingsTargetOnlyChangesLeft(t *testing.T) {
 	assertMoney(t, afterDecember.Left, 6549.65)
 }
 
-func novemberForecastFixture(t *testing.T) (*types.FinancialModel, *types.SafeSpendingSettings) {
+func novemberForecastFixture(t *testing.T) (*types.FinancialModel, *types.SafeSpendingSettings, *types.FinancialProfile) {
 	model, settings := paydayFixture(t)
-	settings.SavingsTarget = 500
+	profile := &types.FinancialProfile{MonthlySavingsGoal: 500}
 	model.Checkpoints[0].Balance = 392
 	model.Checkpoints[0].AvailableBalance = nil
 	model.Accounts[1].StatementClosingDay = intDay(17)
@@ -73,7 +74,7 @@ func novemberForecastFixture(t *testing.T) (*types.FinancialModel, *types.SafeSp
 	laterPeriod.EndDate = ptr("2027-01-30")
 	model.Schedules = append(model.Schedules, housing, laterPeriod)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, housing.ID, laterPeriod.ID)
-	return model, settings
+	return model, settings, profile
 }
 
 // A purchase dated after its statement's close lands in the next statement
@@ -81,11 +82,11 @@ func novemberForecastFixture(t *testing.T) (*types.FinancialModel, *types.SafeSp
 // the 12-17 statement (payoff 12-30), so the 12-30 left falls by exactly 100
 // while the 11-30 left is unchanged.
 func TestPostCloseCardPurchaseReducesNextPaycheckLeftOnce(t *testing.T) {
-	model, settings := novemberForecastFixture(t)
+	model, settings, profile := novemberForecastFixture(t)
 	charge := payment("card-a-new-purchase", 100, "2026-11-18T12:00:00Z")
 	charge.SourceAccountID = ptr("card-a")
 	model.Transactions = append(model.Transactions, charge)
-	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-18"))
+	s := BuildAtCut(model, settings, profile, mustDayClose(t, "2026-11-18"))
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.Left, 95.52)
 	december := paycheckByDate(t, s, "2026-12-30")
@@ -100,7 +101,7 @@ func TestConfiguredPayoffDoesNotMoveScheduledIncome(t *testing.T) {
 	settings.CardPayoffDay = 18
 	model.Checkpoints[0].Balance = 500
 	model.Checkpoints[0].AvailableBalance = nil
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if s.NextPaycheck == nil || *s.NextPaycheck != "2026-11-30" {
 		t.Fatalf("nextPaycheck %v, want 2026-11-30", s.NextPaycheck)
 	}
@@ -123,7 +124,7 @@ func TestLaterCashShortfallLimitsTodayEvenWhenNextIncomeIsPositive(t *testing.T)
 	model.Schedules = append(model.Schedules, later, nextCard)
 	settings.IncomeScheduleIDs = append(settings.IncomeScheduleIDs, later.ID)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	first := paycheckByDate(t, s, "2026-11-30")
 	// The Dec 19 statement pays off Dec 30, before the Dec 31 income arrives,
 	// so the Nov 30 paycheck funds it: 1200 minus 1500. The billed October
@@ -138,13 +139,13 @@ func TestLaterCashShortfallLimitsTodayEvenWhenNextIncomeIsPositive(t *testing.T)
 // An unpriced next-period bill leaves the dependent left and the cash guard
 // unknown instead of inventing a zero.
 func TestSituationUnpricedNextPeriodBillLeavesLeftAndGuardUnknown(t *testing.T) {
-	model, settings := novemberForecastFixture(t)
+	model, settings, profile := novemberForecastFixture(t)
 	unknown := bill("unpriced-next-period-bill", "2026-12-15", 100)
 	unknown.Amount.Resolver = "unavailable"
 	model.Schedules = append(model.Schedules, unknown)
 	settings.BillScheduleIDs = append(settings.BillScheduleIDs, unknown.ID)
 
-	s := BuildAtCut(model, settings, mustDayClose(t, "2026-11-17"))
+	s := BuildAtCut(model, settings, profile, mustDayClose(t, "2026-11-17"))
 	if s.ForecastCashRoom != nil {
 		t.Fatal("a low cash checkpoint is not a proven shortfall for payments")
 	}
@@ -173,7 +174,7 @@ func TestStatementClosingOnPayoffBelongsToFollowingPayoff(t *testing.T) {
 	model.Transactions = []types.Transaction{charge}
 
 	cut := stamp(paydayCut)
-	s := BuildAtCut(model, settings, cut)
+	s := BuildAtCut(model, settings, nil, cut)
 	stmts := deriveStatements(model, settings, cut)
 	if slices.ContainsFunc(stmts, func(row types.DerivedStatement) bool {
 		return row.Kind == "closed" && string(row.ClosingDate) == "2026-11-19"
@@ -206,7 +207,7 @@ func TestPaidAndUnpaidKeepOccurrenceAndActualDates(t *testing.T) {
 	// No income before 2026-11-30, so the ledger starts there, but the
 	// bills window starts at the cut: the in-window rent stays inside while
 	// the pre-cut arrears with no claim stays outside.
-	before := BuildAtCut(model, settings, stamp(paydayCut))
+	before := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	if len(before.Bills) != 1 || before.Bills[0].Date != "2026-11-20" {
 		t.Fatalf("overdue ledger %+v", before.Bills)
 	}
@@ -219,7 +220,7 @@ func TestPaidAndUnpaidKeepOccurrenceAndActualDates(t *testing.T) {
 	hold.Pending = true
 	hold.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 	model.Transactions = []types.Transaction{actual, hold}
-	after := BuildAtCut(model, settings, mustDayClose(t, "2026-12-05"))
+	after := BuildAtCut(model, settings, nil, mustDayClose(t, "2026-12-05"))
 	if len(after.Bills) != 2 || after.Bills[0].Date != lateBill.StartDate ||
 		after.Bills[0].ActualDate == nil || *after.Bills[0].ActualDate != "2026-12-05" ||
 		after.Bills[1].Status != "pending" || after.Bills[1].ActualDate != nil {

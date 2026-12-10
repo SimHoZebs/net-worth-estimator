@@ -101,17 +101,25 @@ A card credit follows the application rule in
 fixed while only the outstanding remainder falls, which is what the cash
 check and timeline debit here.
 
+Corollary: the monthly savings goal lives on the financial profile
+(`monthlySavingsGoal`, see [financial-profile](financial-profile.md)). For
+each calendar month, every paycheck dated in the month carries an equal
+share of that month's goal (`savingsGoal` on each paycheck), computed in
+cents across all selected income schedules; remainder cents go to the
+month's earliest paychecks so the month's shares sum to the goal exactly.
+The count covers the full calendar month from the schedule expansion, so a
+month the ledger window truncates at the anchor (the latest received paycheck) or
+the horizon end still splits by its true paycheck count. It moves money between the
+displayed amounts without changing observed cash or any other total.
+
 Left is the paycheck minus its statements' billed amounts, bills and savings
-goal, in cents, for every published paycheck. The monthly savings goal
-applies once per paycheck (`savingsGoal` on each paycheck, `savingsTarget`
-in settings) and moves money between the displayed amounts without changing
-observed cash or any other total. A closed statement counts its
+goal share, in cents, for every published paycheck. A closed statement counts its
 billed balance at close whether or not it has been paid; paying a card does
 not raise left. (`outstanding`, not `amount`, drives cash.) Planned purchases are draws on the paycheck
 ledger (see [purchase-queue](purchase-queue.md)): each published paycheck
 carries `purchases` (`{ purchaseId, amount, kind }`, `kind` `buy` or
 `set-aside`) and `purchasesTotal`, and left subtracts them:
-left = amount − statements − bills − goal − purchasesTotal. The top-level
+left = amount − statements − bills − goal share − purchasesTotal. The top-level
 `plannedPurchases` lists every queued purchase in queue order with its
 placement (`placed`, `saving`, `unplaced`, `excluded`), `buyDate`,
 `paycheckDate`, `savedByHorizon` and `reason`. A planned-purchase draw never
@@ -292,8 +300,9 @@ a payment and applying it to a statement stay separate decisions.
 ## Settings
 
 The saved settings document carries `cardPayoffDay` for the card payoff day
-defaulting to 30 and `savingsTarget` for the per-paycheck savings goal in
-dollars defaulting to 0. `cardAccountIds` names the tracked cards, where null
+defaulting to 30. The monthly savings goal is not a setting; it lives on the
+financial profile (see [financial-profile](financial-profile.md)).
+`cardAccountIds` names the tracked cards, where null
 tracks every declared credit card and an empty list tracks none. A tracked
 card with an unknown statement closing day stays tracked; it contributes no
 statements and leaves dependent `left` null with a `card-closing-day-unknown`

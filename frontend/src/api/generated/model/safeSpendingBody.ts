@@ -21,6 +21,4 @@ export interface SafeSpendingBody {
   cashAccountIds: string[] | null;
   /** @nullable */
   incomeScheduleIds: string[] | null;
-  /** @minimum 0 */
-  savingsTarget?: number;
 }

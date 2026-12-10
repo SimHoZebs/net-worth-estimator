@@ -85,6 +85,7 @@ type characterizationFixture struct {
 	name       string
 	model      *types.FinancialModel
 	settings   *types.SafeSpendingSettings
+	profile    *types.FinancialProfile
 	closingDay int
 	payoffDay  int
 }
@@ -140,15 +141,18 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 	fixtures := []characterizationFixture{}
 
 	add := func(name string, model *types.FinancialModel, settings *types.SafeSpendingSettings) {
-		fixtures = append(fixtures, makeFixture(name, model, settings))
+		fixtures = append(fixtures, makeFixture(name, model, settings, nil))
+	}
+	addWithProfile := func(name string, model *types.FinancialModel, settings *types.SafeSpendingSettings, profile *types.FinancialProfile) {
+		fixtures = append(fixtures, makeFixture(name, model, settings, profile))
 	}
 
 	// Reusable existing fixtures, exactly as production tests construct them.
 	pm, ps := paydayFixture(t)
 	add("paydayFixture", pm, ps)
 
-	nm, ns := novemberForecastFixture(t)
-	add("novemberForecastFixture", nm, ns)
+	nm, ns, np := novemberForecastFixture(t)
+	addWithProfile("novemberForecastFixture", nm, ns, np)
 
 	// baseModel variants.
 	bm := baseModel()
@@ -171,8 +175,8 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 
 	// New scenarios built with the scenario builder use non-"checking" ids.
 	addScenario := func(name string, s *scenario) {
-		model, settings, _ := s.prepared()
-		add(name, model, settings)
+		model, settings, profile, _ := s.prepared()
+		addWithProfile(name, model, settings, profile)
 	}
 
 	addScenario("scenario-simple-cash", newScenario(t).
@@ -298,7 +302,7 @@ func characterizationFixtures(t *testing.T) []characterizationFixture {
 	return fixtures
 }
 
-func makeFixture(name string, model *types.FinancialModel, settings *types.SafeSpendingSettings) characterizationFixture {
+func makeFixture(name string, model *types.FinancialModel, settings *types.SafeSpendingSettings, profile *types.FinancialProfile) characterizationFixture {
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
 	}
@@ -314,7 +318,7 @@ func makeFixture(name string, model *types.FinancialModel, settings *types.SafeS
 			break
 		}
 	}
-	return characterizationFixture{name: name, model: model, settings: settings, closingDay: closingDay, payoffDay: payoffDay}
+	return characterizationFixture{name: name, model: model, settings: settings, profile: profile, closingDay: closingDay, payoffDay: payoffDay}
 }
 
 func TestCharacterizationGolden(t *testing.T) {
@@ -350,7 +354,7 @@ func TestCharacterizationGolden(t *testing.T) {
 func buildFixtureGolden(t *testing.T, fixture characterizationFixture) fixtureGolden {
 	cuts := []cutGolden{}
 	for _, cut := range cutGrid(t, fixture.closingDay, fixture.payoffDay) {
-		summary := BuildAtCut(fixture.model, fixture.settings, cut.cut)
+		summary := BuildAtCut(fixture.model, fixture.settings, fixture.profile, cut.cut)
 		statements := deriveStatements(fixture.model, fixture.settings, cut.cut)
 		if statements == nil {
 			statements = []types.DerivedStatement{}

@@ -193,6 +193,12 @@ export function stubTestServer(
 		syncQuotaUsed: 0,
 		syncQuotaLimit: 24,
 	};
+	let financialProfile = {
+		city: null,
+		monthlySavingsGoal: 0,
+		statedAnnualIncome: null,
+		onboardedAt: null,
+	} as Record<string, unknown>;
 	let revisionValue = '"sha256-test"';
 	const settleCandidates = new Map<string, unknown[]>();
 	let modelHold: Promise<Response> | null = null;
@@ -385,6 +391,56 @@ export function stubTestServer(
 				model: structuredClone(current),
 				issues: [],
 				revision: revisionValue,
+			});
+		}
+		if (path.startsWith("/v1/cities")) {
+			const query = new URLSearchParams(path.split("?")[1] ?? "");
+			const prefix = (query.get("q") ?? "").toLowerCase();
+			const limit = Number(query.get("limit") ?? 8) || 8;
+			const fixtureCities = [
+				{
+					geonameId: 2988507,
+					name: "Paris",
+					region: "Île-de-France",
+					countryCode: "FR",
+					country: "France",
+				},
+				{
+					geonameId: 4717560,
+					name: "Paris",
+					region: "Texas",
+					countryCode: "US",
+					country: "United States",
+				},
+			];
+			return ok({
+				cities:
+					prefix.length < 2
+						? []
+						: fixtureCities
+								.filter((city) => city.name.toLowerCase().startsWith(prefix))
+								.slice(0, limit),
+			});
+		}
+		if (path === "/v1/financial-profile" && method === "GET") {
+			return ok({
+				profile: structuredClone(financialProfile),
+				likelyIncome: null,
+				likelyIncomeUnavailable: "no-evidence",
+			});
+		}
+		if (path === "/v1/financial-profile" && method === "PUT") {
+			financialProfile = {
+				city: null,
+				monthlySavingsGoal: 0,
+				statedAnnualIncome: null,
+				onboardedAt: null,
+				...(body as Record<string, unknown>),
+			};
+			return ok({
+				profile: structuredClone(financialProfile),
+				likelyIncome: null,
+				likelyIncomeUnavailable: "no-evidence",
 			});
 		}
 		if (path === "/v1/status") {

@@ -7,37 +7,38 @@ import {
 } from "./useSafeSpendingSettings.ts";
 
 describe("sanitizeSafeSpendingSettings", () => {
-	it("uses the monthly budget defaults when calendar days or the target are invalid", () => {
+	it("uses the monthly budget defaults when the calendar day is invalid", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
 				cardPayoffDay: 30.5,
-				savingsTarget: -1,
 			}),
-		).toMatchObject({ cardPayoffDay: 30, savingsTarget: 0 });
+		).toMatchObject({ cardPayoffDay: 30 });
+		expect(sanitizeSafeSpendingSettings({ cardPayoffDay: 32 })).toMatchObject({
+			cardPayoffDay: 30,
+		});
+		expect(sanitizeSafeSpendingSettings({ cardPayoffDay: 0 })).toMatchObject({
+			cardPayoffDay: 30,
+		});
 	});
 
 	it("keeps valid monthly budget settings", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
 				cardPayoffDay: 31,
-				savingsTarget: 500.25,
 			}),
 		).toMatchObject({
 			cardPayoffDay: 31,
-			savingsTarget: 500.25,
 		});
 	});
 
-	it("ignores the retired cycle start day", () => {
+	it("ignores retired fields the server no longer sends", () => {
 		expect(
 			sanitizeSafeSpendingSettings({
 				cycleStartDay: 7,
 				cardPayoffDay: 15,
-				savingsTarget: 250,
 			}),
 		).toEqual({
 			cardPayoffDay: 15,
-			savingsTarget: 250,
 			cardAccountIds: null,
 			cashAccountIds: null,
 			incomeScheduleIds: null,
@@ -65,15 +66,13 @@ describe("sanitizeSafeSpendingSettings", () => {
 });
 
 describe("safe spending settings round-trip", () => {
-	it("preserves cardPayoffDay and savingsTarget through the generated body", () => {
+	it("preserves cardPayoffDay through the generated body without a savings target", () => {
 		const settings = sanitizeSafeSpendingSettings({
 			cardPayoffDay: 15,
-			savingsTarget: 1234.56,
 		});
 		const body = toGeneratedSafeSpendingBody(settings);
 		expect(body).toMatchObject({
 			cardPayoffDay: 15,
-			savingsTarget: 1234.56,
 		});
 		expect(body).not.toHaveProperty("cycleStartDay");
 		expect(sanitizeSafeSpendingSettings(body)).toEqual(settings);
@@ -83,7 +82,6 @@ describe("safe spending settings round-trip", () => {
 		const settings = {
 			...defaultSafeSpendingSettings(),
 			cardPayoffDay: 15,
-			savingsTarget: 1234.56,
 		};
 		const body = toGeneratedSafeSpendingBody(settings);
 		const echoed = {

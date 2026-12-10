@@ -45,7 +45,7 @@ func TestClaimedAverageBillPricedAtAverage(t *testing.T) {
 		BillScheduleIDs:   []string{"rent"},
 		IncomeScheduleIDs: []string{"salary"},
 	}
-	summary := BuildAtCut(model, settings, stamp("2026-11-14T12:00:00Z"))
+	summary := BuildAtCut(model, settings, nil, stamp("2026-11-14T12:00:00Z"))
 	// Find the upcoming rent bill on 2026-11-20.
 	var billAmount *float64
 	for i := range summary.Bills {

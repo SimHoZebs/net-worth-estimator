@@ -52,8 +52,50 @@ export async function resetFixture(
 			});
 			if (!pins.ok()) throw new Error(`fixture pins failed: ${pins.status()}`);
 		}
+		// Stamp onboarding so the onboarding page does not cover unrelated
+		// specs; onboarding itself is covered by unit tests. Tests
+		// that need the unstamped state can clear it through the same API.
+		// Read-only fixtures cannot PUT at all, and onboarding stays closed
+		// there through its read-only gate, so they need no stamp.
+		if (!options.readOnly) await stampFixtureOnboarding(api);
 	} finally {
 		await api.dispose();
+	}
+}
+
+/**
+ * Stamp `onboardedAt` on the fixture financial profile after a direct
+ * `__fixture/reset` (which deletes the profile row). Specs that seed through
+ * direct resets call this so first-run onboarding stays out of their way.
+ */
+export async function stampFixtureOnboarding(api: {
+	get: (url: string) => Promise<{
+		ok(): boolean;
+		status(): number;
+		text(): Promise<string>;
+		json(): Promise<unknown>;
+	}>;
+	put: (
+		url: string,
+		options: { data: Record<string, unknown> },
+	) => Promise<{ ok(): boolean; status(): number; text(): Promise<string> }>;
+}): Promise<void> {
+	const current = await api.get(`${FIXTURE_API}/v1/financial-profile`);
+	if (!current.ok())
+		throw new Error(
+			`fixture profile read failed: ${current.status()} ${await current.text()}`,
+		);
+	const { profile } = (await current.json()) as {
+		profile: Record<string, unknown>;
+	};
+	if (profile.onboardedAt === null) {
+		const stamped = await api.put(`${FIXTURE_API}/v1/financial-profile`, {
+			data: { ...profile, onboardedAt: new Date().toISOString() },
+		});
+		if (!stamped.ok())
+			throw new Error(
+				`fixture profile stamp failed: ${stamped.status()} ${await stamped.text()}`,
+			);
 	}
 }
 

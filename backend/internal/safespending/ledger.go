@@ -1,7 +1,11 @@
 package safespending
 
 import (
+	"math"
+	"slices"
+
 	"github.com/simhozebs/net-worth-estimator/backend/internal/cardstatements"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -22,6 +26,7 @@ func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []
 		return
 	}
 	ledger := forecasts
+	shares := monthlySavingsShares(st, ledger)
 	for i, forecast := range ledger {
 		periodEnd := horizon
 		if i+1 < len(ledger) {
@@ -33,7 +38,7 @@ func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []
 			Received:       forecast.date <= s.CashAsOf,
 			Statements:     []types.SafeSpendingPaycheckStatement{},
 			Bills:          []types.SafeSpendingBill{},
-			SavingsGoal:    *money(st.settings.SavingsTarget),
+			SavingsGoal:    shares[forecast.date],
 			Purchases:      []types.PlannedPurchaseDraw{},
 			PurchasesTotal: money(0),
 		}
@@ -47,6 +52,100 @@ func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []
 	assignStatements(st, statements)
 	assignBills(st)
 	deriveLeft(st)
+}
+
+// monthlySavingsShares splits the profile's monthly savings goal across the
+// paychecks dated in each calendar month. Every paycheck dated in a month
+// gets an equal share of that month's goal, computed in cents; remainder
+// cents go to the earliest paychecks in the month so the month's shares sum
+// to the goal exactly. The count is over the full calendar month from a
+// fresh schedule expansion — the ledger window (the anchor at the latest
+// received paycheck, horizon end) and the published-paycheck filter truncate the month, so
+// counting from the published list would overstate each visible share. A
+// paycheck is a distinct date: several selected income schedules paying on
+// one date merge into one paycheck, as in the forecast grouping. A goal of
+// zero leaves every share zero.
+func monthlySavingsShares(st *cutState, forecasts []paydayForecast) map[string]float64 {
+	shares := make(map[string]float64, len(forecasts))
+	goalCents := int64(math.Round(st.monthlySavingsGoal() * 100))
+	if goalCents <= 0 || len(forecasts) == 0 {
+		return shares
+	}
+	months := paycheckDatesByMonth(st, forecasts)
+	for _, forecast := range forecasts {
+		dates := months[forecast.date[:7]]
+		n := int64(len(dates))
+		if n == 0 {
+			continue
+		}
+		rank := int64(slices.Index(dates, forecast.date))
+		if rank < 0 {
+			continue
+		}
+		cents := goalCents / n
+		if rank < goalCents%n {
+			cents++
+		}
+		shares[forecast.date] = *money(float64(cents) / 100)
+	}
+	return shares
+}
+
+// paycheckDatesByMonth lists the distinct selected-income paycheck dates in
+// each calendar month touched by forecasts, expanding the schedules over
+// the full months those forecasts span. Dates outside the ledger window
+// still count, so a truncated month keeps its true share denominator and
+// its remainder cents land on its true earliest paychecks.
+func paycheckDatesByMonth(st *cutState, forecasts []paydayForecast) map[string][]string {
+	byMonth := forecastDatesByMonth(forecasts)
+	if len(forecasts) == 0 {
+		return byMonth
+	}
+	first, last := forecasts[0].date, forecasts[len(forecasts)-1].date
+	for _, forecast := range forecasts {
+		if forecast.date < first {
+			first = forecast.date
+		}
+		if forecast.date > last {
+			last = forecast.date
+		}
+	}
+	windowStart := first[:7] + "-01"
+	windowEnd := domain.FormatIsoDate(domain.MustParseIsoDate(last[:7]+"-01").AddDate(0, 1, -1))
+	occurrences, err := domain.ResolveOccurrences(incomeRules(st), nil, windowStart, windowEnd, true)
+	if err != nil {
+		return byMonth
+	}
+	expanded := make(map[string][]string, len(byMonth))
+	for date := range occurrences.ByDate {
+		month := date[:7]
+		expanded[month] = append(expanded[month], date)
+	}
+	for month := range expanded {
+		slices.Sort(expanded[month])
+	}
+	// A month the expansion cannot see (for example a rule the expansion
+	// rejects) keeps its forecast dates rather than losing its goal.
+	for month, dates := range byMonth {
+		if len(expanded[month]) == 0 {
+			expanded[month] = dates
+		}
+	}
+	return expanded
+}
+
+func forecastDatesByMonth(forecasts []paydayForecast) map[string][]string {
+	byMonth := map[string][]string{}
+	for _, forecast := range forecasts {
+		month := forecast.date[:7]
+		if !slices.Contains(byMonth[month], forecast.date) {
+			byMonth[month] = append(byMonth[month], forecast.date)
+		}
+	}
+	for month := range byMonth {
+		slices.Sort(byMonth[month])
+	}
+	return byMonth
 }
 
 // latestPaycheckOnOrBefore maps a payoff date to the latest ledger paycheck

@@ -16,7 +16,7 @@ func TestPendingClaimWithDifferentRouteDoesNotEraseCashBill(t *testing.T) {
 	hold.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 	model.Transactions = append(model.Transactions, hold)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, s.Cash.Available, 900)
 	if len(s.Bills) != 1 || s.Bills[0].Status != "unpaid" {
 		t.Fatalf("unfunded claim replaced the cash bill: %+v", s.Bills)
@@ -32,7 +32,7 @@ func TestUnclaimedCoveredHoldDoesNotClearBill(t *testing.T) {
 	hold.Pending = true
 	model.Transactions = append(model.Transactions, hold)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	// The pending movement is already covered by the checkpoint; no gap
 	// inference links it to the scheduled bill, so the bill stays reserved.
 	assertMoney(t, s.Cash.Available, 900)
@@ -50,7 +50,7 @@ func TestPartiallyCoveredPendingBillReservesRemainingEstimate(t *testing.T) {
 	hold.Claim = &types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
 	model.Transactions = append(model.Transactions, hold)
 
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	assertMoney(t, s.Cash.Available, 900)
 	assertMoney(t, s.Bills[0].Amount, 250)
 }

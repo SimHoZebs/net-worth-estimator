@@ -22,6 +22,7 @@ import type {
 	AttachReceiptBody,
 	CardStatementsOutputBody,
 	CheckpointListOutputBody,
+	CitySearchResult,
 	ConfirmTransferPairRequest,
 	ConfirmTransferPairResponse,
 	CreatePatternToNewScheduleResponse,
@@ -32,6 +33,8 @@ import type {
 	DismissAnalysisFindingResponse,
 	EvaluationSummaryOutputBody,
 	EvaluationUpdate,
+	FinancialProfile,
+	FinancialProfileView,
 	FlowsOutputBody,
 	GetReceiptImageParams,
 	GmailAuthURLOutputBody,
@@ -86,6 +89,7 @@ import type {
 	SafeSpendingPreviewInputBody,
 	SafeSpendingSummary,
 	ScanSummary,
+	SearchCitiesParams,
 	ScheduleAmendBody,
 	ScheduleCreateBody,
 	ScheduleEndBody,
@@ -265,12 +269,19 @@ export const routes = {
 		json: true,
 	},
 	listCheckpoints: { path: "/v1/checkpoints", method: "GET", query: true },
+	searchCities: { path: "/v1/cities", method: "GET", query: true },
 	createEvaluation: { path: "/v1/evaluations", method: "POST", json: true },
 	listEvaluationSummary: { path: "/v1/evaluations/summary", method: "GET" },
 	deleteEvaluation: { path: "/v1/evaluations/{instanceId}", method: "DELETE" },
 	updateEvaluation: {
 		path: "/v1/evaluations/{instanceId}",
 		method: "PATCH",
+		json: true,
+	},
+	getFinancialProfile: { path: "/v1/financial-profile", method: "GET" },
+	setFinancialProfile: {
+		path: "/v1/financial-profile",
+		method: "PUT",
 		json: true,
 	},
 	buildFlowGraph: { path: "/v1/flows", method: "POST", json: true },
@@ -618,6 +629,7 @@ export type listCheckpointsResponseSuccess = Envelope<
 	CheckpointListOutputBody,
 	200
 >;
+export type searchCitiesResponseSuccess = Envelope<CitySearchResult, 200>;
 export type createEvaluationResponseSuccess = Envelope<
 	WriteResultEvaluationUpdate,
 	200
@@ -629,6 +641,14 @@ export type listEvaluationSummaryResponseSuccess = Envelope<
 export type deleteEvaluationResponseSuccess = Envelope<ReorderOutputBody, 200>;
 export type updateEvaluationResponseSuccess = Envelope<
 	WriteResultEvaluationUpdate,
+	200
+>;
+export type getFinancialProfileResponseSuccess = Envelope<
+	FinancialProfileView,
+	200
+>;
+export type setFinancialProfileResponseSuccess = Envelope<
+	FinancialProfileView,
 	200
 >;
 export type buildFlowGraphResponseSuccess = Envelope<FlowsOutputBody, 200>;
@@ -1020,6 +1040,8 @@ export const listCheckpoints = (
 	request<listCheckpointsResponseSuccess>("listCheckpoints", options, {
 		params,
 	});
+export const searchCities = (params?: SearchCitiesParams, options?: Options) =>
+	request<searchCitiesResponseSuccess>("searchCities", options, { params });
 export const createEvaluation = (
 	evaluationUpdate: NonReadonly<EvaluationUpdate>,
 	options?: Options,
@@ -1044,6 +1066,15 @@ export const updateEvaluation = (
 	request<updateEvaluationResponseSuccess>("updateEvaluation", options, {
 		args: [instanceId],
 		body: JSON.stringify(evaluationUpdate),
+	});
+export const getFinancialProfile = (options?: Options) =>
+	request<getFinancialProfileResponseSuccess>("getFinancialProfile", options);
+export const setFinancialProfile = (
+	financialProfile: NonReadonly<FinancialProfile>,
+	options?: Options,
+) =>
+	request<setFinancialProfileResponseSuccess>("setFinancialProfile", options, {
+		body: JSON.stringify(financialProfile),
 	});
 export const buildFlowGraph = (
 	projectionRequestBody: NonReadonly<ProjectionRequestBody>,

@@ -30,7 +30,11 @@ func (s *handler) getSafeSpendingSummary(_ context.Context, _ *struct{}) (*safeS
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
-	summary := safespending.BuildAtCut(model, settings, cut)
+	profile, err := s.store.GetFinancialProfile()
+	if err != nil {
+		return nil, huma.Error500InternalServerError(err.Error())
+	}
+	summary := safespending.BuildAtCut(model, settings, profile, cut)
 	summary.Revision = revision
 	return &safeSpendingSummaryOutput{CacheControl: "private, no-store", Body: summary}, nil
 }
@@ -56,6 +60,10 @@ func (s *handler) previewSafeSpendingSummary(_ context.Context, input *safeSpend
 		model = &types.FinancialModel{}
 	}
 	settings, err := s.store.GetSafeSpendingSettings()
+	if err != nil {
+		return nil, huma.Error500InternalServerError(err.Error())
+	}
+	profile, err := s.store.GetFinancialProfile()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
@@ -108,7 +116,7 @@ func (s *handler) previewSafeSpendingSummary(_ context.Context, input *safeSpend
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
-	summary := safespending.BuildAtCut(&clone, settings, cut)
+	summary := safespending.BuildAtCut(&clone, settings, profile, cut)
 	summary.Revision = revision
 	return &safeSpendingSummaryOutput{CacheControl: "private, no-store", Body: summary}, nil
 }

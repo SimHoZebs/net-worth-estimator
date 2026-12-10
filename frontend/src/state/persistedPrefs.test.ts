@@ -144,7 +144,7 @@ afterEach(() => {
 describe("unified persisted prefs", () => {
 	it("reports a failed save and retries the latest settings", async () => {
 		server.putErrors.push(new Error("Offline"));
-		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 123 });
+		useSafeSpendingSettings.getState().updateSettings({ cardPayoffDay: 12 });
 		await vi.waitFor(() =>
 			expect(published).toContainEqual(
 				expect.objectContaining({
@@ -161,8 +161,8 @@ describe("unified persisted prefs", () => {
 		(options?.actionProps?.onClick as (() => void) | undefined)?.();
 		await vi.waitFor(() => expect(closed).toContain("safe-spending-settings"));
 		expect(
-			(server.puts.at(-1) as { savingsTarget?: number }).savingsTarget,
-		).toBe(123);
+			(server.puts.at(-1) as { cardPayoffDay?: number }).cardPayoffDay,
+		).toBe(12);
 	});
 
 	it("omits the global retry action when the caller owns its retry path", async () => {
@@ -170,7 +170,7 @@ describe("unified persisted prefs", () => {
 		await expect(
 			useSafeSpendingSettings
 				.getState()
-				.updateSettings({ savingsTarget: 123 }, { retry: false }),
+				.updateSettings({ cardPayoffDay: 12 }, { retry: false }),
 		).rejects.toBeInstanceOf(ApiNetworkError);
 		await vi.waitFor(() =>
 			expect(published).toContainEqual(
@@ -193,26 +193,26 @@ describe("unified persisted prefs", () => {
 		await expect(
 			useSafeSpendingSettings
 				.getState()
-				.updateSettings({ savingsTarget: 500 }, { retry: false }),
+				.updateSettings({ cardPayoffDay: 14 }, { retry: false }),
 		).rejects.toBeInstanceOf(ApiNetworkError);
 
-		expect(useSafeSpendingSettings.getState().savingsTarget).toBe(0);
+		expect(useSafeSpendingSettings.getState().cardPayoffDay).toBe(30);
 		expect(
 			serverQueryClient().getQueryState(safeSpendingSettingsKey())?.status,
 		).toBe("success");
 	});
 
-	it("restores the saved goal before pairing it with a summary after a failed write", async () => {
+	it("restores the saved settings before pairing them with a summary after a failed write", async () => {
 		await useSafeSpendingSettings
 			.getState()
-			.updateSettings({ savingsTarget: 100 });
+			.updateSettings({ cardPayoffDay: 10 });
 		server.putErrors.push(new Error("Offline"));
 		const pending = useSafeSpendingSettings
 			.getState()
-			.updateSettings({ savingsTarget: 500 });
-		expect(useSafeSpendingSettings.getState().savingsTarget).toBe(500);
+			.updateSettings({ cardPayoffDay: 14 });
+		expect(useSafeSpendingSettings.getState().cardPayoffDay).toBe(14);
 		await expect(pending).rejects.toBeInstanceOf(ApiNetworkError);
-		expect(useSafeSpendingSettings.getState().savingsTarget).toBe(100);
+		expect(useSafeSpendingSettings.getState().cardPayoffDay).toBe(10);
 	});
 	it("does not mount financial preferences when the backend read fails", async () => {
 		const transport = new Error("Settings unavailable");
@@ -223,23 +223,23 @@ describe("unified persisted prefs", () => {
 		);
 		expect(failure).toBeInstanceOf(ApiNetworkError);
 		expect((failure as Error).cause).toBe(transport);
-		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 999 });
-		expect(useSafeSpendingSettings.getState().savingsTarget).toBe(
-			defaultSafeSpendingSettings().savingsTarget,
+		useSafeSpendingSettings.getState().updateSettings({ cardPayoffDay: 19 });
+		expect(useSafeSpendingSettings.getState().cardPayoffDay).toBe(
+			defaultSafeSpendingSettings().cardPayoffDay,
 		);
 		expect(server.puts).toHaveLength(0);
 	});
 
 	it("serializes rapid edits and stores them only in the backend", async () => {
-		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 123 });
-		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 456 });
+		useSafeSpendingSettings.getState().updateSettings({ cardPayoffDay: 12 });
+		useSafeSpendingSettings.getState().updateSettings({ cardPayoffDay: 13 });
 		await refreshSafeSpendingSettings();
 		expect(
 			server.puts.map(
-				(body) => (body as { savingsTarget?: number }).savingsTarget,
+				(body) => (body as { cardPayoffDay?: number }).cardPayoffDay,
 			),
-		).toEqual([123, 456]);
-		expect(useSafeSpendingSettings.getState().savingsTarget).toBe(456);
+		).toEqual([12, 13]);
+		expect(useSafeSpendingSettings.getState().cardPayoffDay).toBe(13);
 	});
 	it("reads the stored plain-string preference and keeps corrupt data safe", async () => {
 		window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
@@ -295,19 +295,19 @@ describe("unified persisted prefs", () => {
 
 	it("sanitizes safe spending settings with clamping and drops unknown fields", () => {
 		expect(
-			sanitizeSafeSpendingSettings({ savingsTarget: -5 }).savingsTarget,
-		).toBe(0);
+			sanitizeSafeSpendingSettings({ cardPayoffDay: 0 }).cardPayoffDay,
+		).toBe(30);
 		expect(
-			sanitizeSafeSpendingSettings({ savingsTarget: 50 }).savingsTarget,
-		).toBe(50);
+			sanitizeSafeSpendingSettings({ cardPayoffDay: 32 }).cardPayoffDay,
+		).toBe(30);
 		expect(
-			sanitizeSafeSpendingSettings(null).savingsTarget,
-		).toBeGreaterThanOrEqual(0);
+			sanitizeSafeSpendingSettings(null).cardPayoffDay,
+		).toBeGreaterThanOrEqual(1);
 		const state = sanitizeSafeSpendingSettings({
-			savingsTarget: 100,
+			cardPayoffDay: 10,
 			mandatoryFrame: "cycle",
 		});
-		expect(state.savingsTarget).toBe(100);
+		expect(state.cardPayoffDay).toBe(10);
 		expect(state).not.toHaveProperty("mandatoryFrame");
 	});
 });
@@ -315,7 +315,7 @@ describe("unified persisted prefs", () => {
 describe("financial preference owner isolation", () => {
 	it("keeps every financial amount, date, and selected resource ID isolated across users and sample data", async () => {
 		const settingsA = {
-			savingsTarget: 12345,
+			cardPayoffDay: 15,
 			cardAccountIds: ["private-a-card"],
 			cashAccountIds: ["private-a-cash"],
 			incomeScheduleIds: ["private-a-income", "private-a-partner"],
@@ -328,7 +328,7 @@ describe("financial preference owner isolation", () => {
 			defaultSafeSpendingSettings(),
 		);
 		const settingsB = {
-			savingsTarget: 678,
+			cardPayoffDay: 16,
 			cardAccountIds: ["private-b-card"],
 			cashAccountIds: ["private-b-cash"],
 			incomeScheduleIds: [],
@@ -341,7 +341,7 @@ describe("financial preference owner isolation", () => {
 			defaultSafeSpendingSettings(),
 		);
 		useSafeSpendingSettings.getState().updateSettings({
-			savingsTarget: 42,
+			cardPayoffDay: 21,
 			incomeScheduleIds: ["sample-income"],
 		});
 		await refreshSafeSpendingSettings();
@@ -351,39 +351,39 @@ describe("financial preference owner isolation", () => {
 		expect(useSafeSpendingSettings.getState()).toMatchObject(settingsB);
 		await verifyOwner(GUEST_USER_ID);
 		expect(useSafeSpendingSettings.getState()).toMatchObject({
-			savingsTarget: 42,
+			cardPayoffDay: 21,
 			incomeScheduleIds: ["sample-income"],
 		});
 	});
 
 	it("resets synchronously during verification and rejects stale actions without overwriting saved preferences", async () => {
 		const oldAction = useSafeSpendingSettings.getState().updateSettings;
-		oldAction({ savingsTarget: 123, incomeScheduleIds: ["private-a-income"] });
+		oldAction({ cardPayoffDay: 12, incomeScheduleIds: ["private-a-income"] });
 		await refreshSafeSpendingSettings();
 		suspendUserScope();
 		expect(useSafeSpendingSettings.getState()).toMatchObject(
 			defaultSafeSpendingSettings(),
 		);
-		oldAction({ savingsTarget: 999, cardAccountIds: ["stale-a-card"] });
-		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 555 });
+		oldAction({ cardPayoffDay: 19, cardAccountIds: ["stale-a-card"] });
+		useSafeSpendingSettings.getState().updateSettings({ cardPayoffDay: 15 });
 		expect(useSafeSpendingSettings.getState()).toMatchObject(
 			defaultSafeSpendingSettings(),
 		);
 		await verifyOwner(B);
-		oldAction({ savingsTarget: 999, incomeScheduleIds: ["stale-a-income"] });
+		oldAction({ cardPayoffDay: 19, incomeScheduleIds: ["stale-a-income"] });
 		expect(useSafeSpendingSettings.getState()).toMatchObject(
 			defaultSafeSpendingSettings(),
 		);
 		await verifyOwner(A);
 		expect(useSafeSpendingSettings.getState()).toMatchObject({
-			savingsTarget: 123,
+			cardPayoffDay: 12,
 			incomeScheduleIds: ["private-a-income"],
 		});
 	});
 
 	it("isolates the sample and API origins without changing global display preferences", async () => {
 		setThemePreference("dark");
-		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 100 });
+		useSafeSpendingSettings.getState().updateSettings({ cardPayoffDay: 10 });
 		await refreshSafeSpendingSettings();
 		acceptOwner(A, "https://different-api.example");
 		// A foreign API origin cannot reach the network: the scope boundary
@@ -391,20 +391,20 @@ describe("financial preference owner isolation", () => {
 		await expect(refreshSafeSpendingSettings()).rejects.toThrow(
 			/The API address does not match/,
 		);
-		expect(useSafeSpendingSettings.getState().savingsTarget).toBe(
-			defaultSafeSpendingSettings().savingsTarget,
+		expect(useSafeSpendingSettings.getState().cardPayoffDay).toBe(
+			defaultSafeSpendingSettings().cardPayoffDay,
 		);
 		await verifyOwner(GUEST_USER_ID);
 		useSafeSpendingSettings.getState().updateSettings({
-			savingsTarget: 200,
+			cardPayoffDay: 20,
 			incomeScheduleIds: ["sample-income"],
 		});
 		await refreshSafeSpendingSettings();
 		await verifyOwner(A);
-		expect(useSafeSpendingSettings.getState().savingsTarget).toBe(100);
+		expect(useSafeSpendingSettings.getState().cardPayoffDay).toBe(10);
 		await verifyOwner(GUEST_USER_ID);
 		expect(useSafeSpendingSettings.getState()).toMatchObject({
-			savingsTarget: 200,
+			cardPayoffDay: 20,
 			incomeScheduleIds: ["sample-income"],
 		});
 		suspendUserScope();
@@ -424,7 +424,7 @@ describe("financial preference owner isolation", () => {
 		});
 		await verifyOwner(A);
 		useSafeSpendingSettings.getState().updateSettings({
-			savingsTarget: 111,
+			cardPayoffDay: 11,
 			billScheduleIds: ["private-a-bill"],
 		});
 		await refreshSafeSpendingSettings();
@@ -432,10 +432,10 @@ describe("financial preference owner isolation", () => {
 		expect(useSafeSpendingSettings.getState()).toMatchObject(
 			defaultSafeSpendingSettings(),
 		);
-		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 222 });
+		useSafeSpendingSettings.getState().updateSettings({ cardPayoffDay: 22 });
 		await verifyOwner(A);
 		expect(useSafeSpendingSettings.getState()).toMatchObject({
-			savingsTarget: 111,
+			cardPayoffDay: 11,
 			billScheduleIds: ["private-a-bill"],
 		});
 	});

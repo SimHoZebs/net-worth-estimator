@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
@@ -54,9 +56,6 @@ func TestSafeSpendingPackSeedsSettings(t *testing.T) {
 	if settings == nil {
 		t.Fatal("safe-spending settings were not seeded")
 	}
-	if settings.SavingsTarget != 725 {
-		t.Fatalf("settings = %+v, want savings target 725", settings)
-	}
 	if len(settings.IncomeScheduleIDs) != 2 {
 		t.Fatalf("income schedule ids = %v, want salary and partner schedule", settings.IncomeScheduleIDs)
 	}
@@ -85,6 +84,66 @@ func TestSafeSpendingPackSeedsSettings(t *testing.T) {
 	}
 	if shortfall.AnchorDate() != "2026-02-10" {
 		t.Fatalf("shortfall anchor date = %q, want 2026-02-10", shortfall.AnchorDate())
+	}
+}
+
+// Both safe-spending packs pay monthly (salary on the 1st; the partner
+// schedule carries a source account, so it never enters income), so the
+// retired per-paycheck goal of 725 carries over unchanged as the monthly
+// goal: one paycheck per month takes the whole share. The seeded stamp is
+// the pack anchor day, so browser specs open past onboarding.
+func TestSafeSpendingPacksSeedFinancialProfile(t *testing.T) {
+	for _, tc := range []struct {
+		pack      string
+		onboarded string
+	}{
+		{PackSafeSpending, "2026-01-31T00:00:00Z"},
+		{PackSafeSpendingShortfall, "2026-02-10T00:00:00Z"},
+	} {
+		t.Run(tc.pack, func(t *testing.T) {
+			db, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), tc.pack+".db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = db.Close() })
+			scoped, pack, err := SeedUser(db, "https://issuer.test", tc.pack+"-seed", tc.pack)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seeded, ok := pack.Profile()
+			if !ok || seeded == nil {
+				t.Fatalf("pack %q has no profile seed", tc.pack)
+			}
+			if seeded.MonthlySavingsGoal != 725 || seeded.OnboardedAt == nil || *seeded.OnboardedAt != tc.onboarded {
+				t.Fatalf("profile seed = %+v, want goal 725 onboarded %s", seeded, tc.onboarded)
+			}
+			profile, err := scoped.GetFinancialProfile()
+			if err != nil || profile == nil || profile.MonthlySavingsGoal != 725 ||
+				profile.OnboardedAt == nil || *profile.OnboardedAt != tc.onboarded {
+				t.Fatalf("seeded profile = %+v, %v", profile, err)
+			}
+			model, err := scoped.LoadModel()
+			if err != nil || model == nil {
+				t.Fatalf("load seeded model: %v", err)
+			}
+			settings, err := scoped.GetSafeSpendingSettings()
+			if err != nil || settings == nil {
+				t.Fatalf("load seeded settings: %v", err)
+			}
+			cut, err := domain.DayCloseUnix(pack.AnchorDate())
+			if err != nil {
+				t.Fatal(err)
+			}
+			summary := safespending.BuildAtCut(model, settings, profile, cut)
+			if len(summary.Paychecks) == 0 {
+				t.Fatalf("pack %q produced no paychecks", tc.pack)
+			}
+			for _, paycheck := range summary.Paychecks {
+				if paycheck.SavingsGoal != 725 {
+					t.Fatalf("pack %q paycheck %s share = %v, want 725 (one paycheck per month)", tc.pack, paycheck.Date, paycheck.SavingsGoal)
+				}
+			}
+		})
 	}
 }
 

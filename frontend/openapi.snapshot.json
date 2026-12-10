@@ -1372,6 +1372,26 @@
 				"required": ["checkpoints", "revision"],
 				"type": "object"
 			},
+			"CitySearchResult": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": ["https://example.com/schemas/CitySearchResult.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"cities": {
+						"items": {
+							"$ref": "#/components/schemas/ProfileCity"
+						},
+						"type": ["array", "null"]
+					}
+				},
+				"required": ["cities"],
+				"type": "object"
+			},
 			"Confirm-transfer-pairRequest": {
 				"additionalProperties": false,
 				"properties": {
@@ -3143,6 +3163,86 @@
 				"required": ["model", "issues"],
 				"type": "object"
 			},
+			"FinancialProfile": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": ["https://example.com/schemas/FinancialProfile.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"city": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/ProfileCity"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"monthlySavingsGoal": {
+						"description": "Monthly savings goal in dollars, split across the paychecks dated in each calendar month",
+						"format": "double",
+						"maximum": 1000000000000000,
+						"minimum": 0,
+						"type": "number"
+					},
+					"onboardedAt": {
+						"description": "RFC3339 UTC instant onboarding finished or was skipped; null until then",
+						"type": ["string", "null"]
+					},
+					"statedAnnualIncome": {
+						"description": "Annual income the user stated, in dollars",
+						"format": "double",
+						"maximum": 1000000000000000,
+						"minimum": 0,
+						"type": ["number", "null"]
+					}
+				},
+				"required": [
+					"city",
+					"monthlySavingsGoal",
+					"statedAnnualIncome",
+					"onboardedAt"
+				],
+				"type": "object"
+			},
+			"FinancialProfileView": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/FinancialProfileView.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"likelyIncome": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/LikelyIncome"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"likelyIncomeUnavailable": {
+						"enum": ["no-evidence", "mixed-currencies"],
+						"type": "string"
+					},
+					"profile": {
+						"$ref": "#/components/schemas/FinancialProfile"
+					}
+				},
+				"required": ["profile", "likelyIncome"],
+				"type": "object"
+			},
 			"FlowClassTotals": {
 				"additionalProperties": false,
 				"properties": {
@@ -4311,6 +4411,28 @@
 				"required": ["left"],
 				"type": "object"
 			},
+			"LikelyIncome": {
+				"additionalProperties": false,
+				"properties": {
+					"annualEstimate": {
+						"description": "Annualized estimate in currency units",
+						"format": "double",
+						"type": "number"
+					},
+					"cadence": {
+						"description": "Detected cadence vocabulary from income detection",
+						"type": "string"
+					},
+					"currency": {
+						"type": "string"
+					},
+					"merchant": {
+						"type": "string"
+					}
+				},
+				"required": ["annualEstimate", "currency", "merchant", "cadence"],
+				"type": "object"
+			},
 			"LinkListOutputBody": {
 				"additionalProperties": false,
 				"properties": {
@@ -5437,6 +5559,32 @@
 				"required": ["subject", "name"],
 				"type": "object"
 			},
+			"ProfileCity": {
+				"additionalProperties": false,
+				"properties": {
+					"country": {
+						"description": "English country name",
+						"type": "string"
+					},
+					"countryCode": {
+						"description": "ISO 3166-1 alpha-2 country code",
+						"type": "string"
+					},
+					"geonameId": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"name": {
+						"type": "string"
+					},
+					"region": {
+						"description": "GeoNames admin1 display name; may be empty",
+						"type": "string"
+					}
+				},
+				"required": ["geonameId", "name", "region", "countryCode", "country"],
+				"type": "object"
+			},
 			"ProjectionAccountSummary": {
 				"additionalProperties": false,
 				"properties": {
@@ -6314,12 +6462,6 @@
 							"type": "string"
 						},
 						"type": ["array", "null"]
-					},
-					"savingsTarget": {
-						"default": 0,
-						"format": "double",
-						"minimum": 0,
-						"type": "number"
 					}
 				},
 				"required": [
@@ -6586,12 +6728,6 @@
 							"type": "string"
 						},
 						"type": ["array", "null"]
-					},
-					"savingsTarget": {
-						"default": 0,
-						"format": "double",
-						"minimum": 0,
-						"type": "number"
 					}
 				},
 				"required": [
@@ -10463,6 +10599,58 @@
 				"summary": "List balance checkpoints for an account and window"
 			}
 		},
+		"/v1/cities": {
+			"get": {
+				"operationId": "search-cities",
+				"parameters": [
+					{
+						"description": "City name prefix, case- and accent-insensitive; fewer than two runes matches nothing",
+						"explode": false,
+						"in": "query",
+						"name": "q",
+						"schema": {
+							"description": "City name prefix, case- and accent-insensitive; fewer than two runes matches nothing",
+							"type": "string"
+						}
+					},
+					{
+						"description": "Maximum results; values above 20 are clamped to 20",
+						"explode": false,
+						"in": "query",
+						"name": "limit",
+						"schema": {
+							"default": 8,
+							"description": "Maximum results; values above 20 are clamped to 20",
+							"format": "int64",
+							"type": "integer"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CitySearchResult"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Search cities by name prefix"
+			}
+		},
 		"/v1/evaluations": {
 			"post": {
 				"operationId": "create-evaluation",
@@ -10639,6 +10827,70 @@
 					}
 				},
 				"summary": "Load the canonical financial model with diagnostics"
+			}
+		},
+		"/v1/financial-profile": {
+			"get": {
+				"operationId": "get-financial-profile",
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FinancialProfileView"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Load the financial profile with likely income evidence"
+			},
+			"put": {
+				"operationId": "set-financial-profile",
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/FinancialProfile"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/FinancialProfileView"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Replace the financial profile"
 			}
 		},
 		"/v1/flows": {

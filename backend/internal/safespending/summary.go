@@ -25,6 +25,22 @@ func money(value float64) *float64 {
 	return evidence.Money(value)
 }
 
+// monthlySavingsGoal is the profile's monthly savings goal in dollars. A
+// missing or invalid profile goal reads as zero.
+func (st *cutState) monthlySavingsGoal() float64 {
+	if st.profile == nil {
+		return 0
+	}
+	goal := st.profile.MonthlySavingsGoal
+	if goal < 0 || goal != goal || goal > types.MaxFinancialProfileMoney {
+		// Unreachable for profiles admitted by profile validation; a caller
+		// handing BuildAtCut an unvalidated profile reads as no goal
+		// rather than an error.
+		return 0
+	}
+	return goal
+}
+
 // cutState carries the evidence assembled during one BuildAtCut pass. The
 // helpers below advance it through checkpoint selection, confirmed-fact application,
 // baseline derivation and the final availability gate.
@@ -32,6 +48,7 @@ type cutState struct {
 	s              *types.SafeSpendingSummary
 	model          *types.FinancialModel
 	settings       *types.SafeSpendingSettings
+	profile        *types.FinancialProfile
 	latest         map[string]types.Checkpoint
 	selected       map[string]bool
 	balances       map[string]float64

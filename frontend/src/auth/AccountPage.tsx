@@ -17,6 +17,9 @@ import {
 } from "@/components/ui/item.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import type { FinancialProfile } from "@/api/contracts.ts";
+import { useFinancialProfile } from "@/state/useFinancialProfile.ts";
+import { FinancialProfileForm } from "./FinancialProfileForm.tsx";
 import { redirectToSignIn } from "./navigation.ts";
 import { SessionContext } from "./sessionContext.ts";
 import { useUserResources } from "./userApi.ts";
@@ -27,6 +30,7 @@ export function AccountPage() {
 	const logout = account?.logout ?? (async () => {});
 	const logoutPending = account?.logoutPending ?? false;
 	const resources = useUserResources(session);
+	const financialProfile = useFinancialProfile(session);
 	const profile = resources.details.data?.profile ?? null;
 	const sessions = resources.details.data?.sessions ?? [];
 	const [nameDraft, setNameDraft] = useState<{
@@ -83,6 +87,22 @@ export function AccountPage() {
 				cause instanceof Error
 					? cause.message
 					: "The account update was rejected.",
+			);
+		}
+	}
+
+	async function onSaveFinancialProfile(profile: FinancialProfile) {
+		dismissKey("account");
+		dismissKey("account-notice");
+		try {
+			await financialProfile.saveProfile(profile);
+			notifySuccess("account-notice", "About you updated.");
+		} catch (cause) {
+			notifyError(
+				"account",
+				cause instanceof Error
+					? cause.message
+					: "Your profile could not be saved.",
 			);
 		}
 	}
@@ -195,6 +215,44 @@ export function AccountPage() {
 					</Button>
 				</div>
 			</form>
+
+			<section
+				id="about-you"
+				aria-labelledby="about-you-heading"
+				className="grid scroll-mt-6 gap-3"
+			>
+				<h3 id="about-you-heading" className="m-0 text-base">
+					About you
+				</h3>
+				{financialProfile.query.isPending ? (
+					<p role="status" className="m-0 text-sm text-muted-foreground">
+						Loading your profile…
+					</p>
+				) : financialProfile.query.isError ? (
+					<Alert variant="destructive">
+						<AlertDescription>
+							Your profile could not be loaded.{" "}
+							{financialProfile.query.error?.message ?? ""}
+						</AlertDescription>
+						<Button
+							variant="link"
+							onClick={() => {
+								void financialProfile.query.refetch();
+							}}
+						>
+							Retry
+						</Button>
+					</Alert>
+				) : financialProfile.query.data ? (
+					<FinancialProfileForm
+						view={financialProfile.query.data}
+						session={session}
+						saving={financialProfile.saving}
+						submitLabel="Save about you"
+						onSubmit={onSaveFinancialProfile}
+					/>
+				) : null}
+			</section>
 
 			<form onSubmit={onChangePassword} className="grid gap-3">
 				<h3 className="m-0 text-base">Password</h3>

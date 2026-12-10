@@ -35,7 +35,7 @@ case "$cmd" in
     case "$cmd" in *"id, name, source"*) echo '[{"id":"r1","name":"Pay","source_account_id":null,"destinations":"[\\"a1\\"]","start_date":"2026-11-30","end_date":null,"enabled":1,"recurrence_unit":"month","recurrence_interval":1,"recurrence_weekdays":"[]","recurrence_month_mode":"byDate"}]';; *) echo '[{"id":"r1","source_account_id":null,"destinations":"[\\"a1\\"]","start_date":"2026-11-30","end_date":null,"enabled":1,"recurrence_unit":"month","recurrence_interval":1,"recurrence_weekdays":"[]","recurrence_month_mode":"byDate"}]';; esac ;;
   *"FROM account_links"*)
     case "$cmd" in *"bridge_name"*) echo '[{"bridge_account_id":"b1","model_account_id":"a1","bridge_name":"Checking 1234","institution":"Bank","currency":"USD","origin":"auto","last_seen_at":"2026-11-10"}]';; *) echo '[{"model_account_id":"a1","origin":"auto"}]';; esac ;;
-  *"FROM safe_spending_settings"*) echo '[{"settings_json":"{\\"savingsTarget\\":725}"}]' ;;
+  *"FROM safe_spending_settings"*) echo '[{"settings_json":"{\\"cardPayoffDay\\":30}"}]' ;;
   *) echo '[]' ;;
 esac
 `;

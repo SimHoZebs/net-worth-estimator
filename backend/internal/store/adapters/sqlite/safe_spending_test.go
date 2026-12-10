@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"database/sql"
-	"math"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -30,7 +29,7 @@ func TestSafeSpendingSettingsPersistAndClear(t *testing.T) {
 		t.Fatalf("rejected write persisted %+v, %v", got, err)
 	}
 	settings := types.SafeSpendingSettings{
-		CardPayoffDay: 31, SavingsTarget: 345.67,
+		CardPayoffDay:  31,
 		CardAccountIDs: []string{"card"}, IncomeScheduleIDs: []string{},
 	}
 	if err := database.SetSafeSpendingSettings(settings); err != nil {
@@ -46,7 +45,6 @@ func TestSafeSpendingSettingsPersistAndClear(t *testing.T) {
 	defer database.Close()
 	for _, invalid := range []types.SafeSpendingSettings{
 		{CardPayoffDay: 0}, {CardPayoffDay: -1}, {CardPayoffDay: 32},
-		{SavingsTarget: -1}, {SavingsTarget: math.NaN()}, {SavingsTarget: math.Inf(1)},
 	} {
 		if err := database.SetSafeSpendingSettings(invalid); err == nil {
 			t.Errorf("saved invalid settings: %+v", invalid)
@@ -69,8 +67,9 @@ func TestSafeSpendingSettingsRequiresCurrentStoredDocument(t *testing.T) {
 	for _, raw := range []string{
 		`null`,
 		`{"reserve":100}`, // a retired reserve-only document has no runtime fallback
-		`{"cardPayoffDay":30}`,
-		`{"cardPayoffDay":30,"savingsTarget":null}`,
+		`{}`,
+		`{"cardPayoffDay":null}`,
+		`{"cardPayoffDay":32}`,
 	} {
 		if settings, err := decodeSafeSpendingSettings(raw); err == nil {
 			t.Errorf("decoded invalid document %s: %+v", raw, settings)
@@ -81,8 +80,8 @@ func TestSafeSpendingSettingsRequiresCurrentStoredDocument(t *testing.T) {
 func TestSafeSpendingSettingsRetiredCycleStartDayStillLoads(t *testing.T) {
 	// A stored document carrying the retired cycleStartDay still loads: the
 	// decoder ignores unknown keys, and writes carry only current keys.
-	settings, err := decodeSafeSpendingSettings(`{"cycleStartDay":20,"cardPayoffDay":30,"savingsTarget":5}`)
-	if err != nil || settings.CardPayoffDay != 30 || settings.SavingsTarget != 5 {
+	settings, err := decodeSafeSpendingSettings(`{"cycleStartDay":20,"cardPayoffDay":30}`)
+	if err != nil || settings.CardPayoffDay != 30 {
 		t.Fatalf("retired cycleStartDay did not load: %+v, %v", settings, err)
 	}
 	path := filepath.Join(t.TempDir(), "settings.db")

@@ -210,7 +210,7 @@ func TestLedgerOverdueBillNeedsLinkedEvidence(t *testing.T) {
 // dues, every priced paycheck leaves paycheck minus goal.
 func TestLedgerSavingsGoalAppliesPerPaycheck(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 }).build()
+		monthlyGoal(500).build()
 	// The received paycheck is published for browsing even with no live
 	// statement feeding it, reduced by its own goal.
 	upcoming := paycheckByDate(t, s, "2026-11-30")
@@ -226,7 +226,7 @@ func TestLedgerSavingsGoalAppliesPerPaycheck(t *testing.T) {
 // ledger paycheck published with a fully priced left.
 func TestLedgerPreLedgerPayoffsCoveredByCashCheck(t *testing.T) {
 	model, settings := paydayFixture(t)
-	s := BuildAtCut(model, settings, stamp(paydayCut))
+	s := BuildAtCut(model, settings, nil, stamp(paydayCut))
 	first := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, first.Left, 400)
 	// Pre-ledger payoffs ($500 + $150) are due before the 11-30 next
@@ -287,7 +287,7 @@ func TestLedgerNovember25PricesClosedNovemberStatements(t *testing.T) {
 		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
 		cardCharge("card-a", "2026-11-22", 180).
 		cardCharge("card-b", "2026-11-23", 240).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	s := sc.build()
 	if len(s.Reasons) != 0 {
 		t.Fatalf("reasons %+v", s.Reasons)
@@ -350,7 +350,7 @@ func TestLedgerBillsPaidAndScheduledSplit(t *testing.T) {
 		postedPayment(main, "", "2026-12-04T12:00:00Z", 50, claim("dues", "2026-12-03")).
 		cardCharge("card-a", "2026-11-22", 180).
 		cardCharge("card-b", "2026-11-23", 240).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	s := sc.build()
 	november := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, november.BillsPaid, 50)
@@ -402,7 +402,7 @@ func TestLedgerPendingBillCountsAsPaid(t *testing.T) {
 		pendingPayment(main, "", "2026-12-04T12:00:00Z", 60, claim("dues", "2026-12-10")).
 		cardCharge("card-a", "2026-11-22", 180).
 		cardCharge("card-b", "2026-11-23", 240).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	s := sc.build()
 	november := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, november.BillsPaid, 60)
@@ -428,7 +428,7 @@ func TestLedgerNovember25PaycheckCashLows(t *testing.T) {
 		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
 		cardCharge("card-a", "2026-11-22", 180).
 		cardCharge("card-b", "2026-11-23", 240).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	s := sc.build()
 	assertMoney(t, paycheckByDate(t, s, "2026-11-30").CashLow, 896.44)
 	assertMoney(t, paycheckByDate(t, s, "2026-12-30").CashLow, 7926.09)
@@ -491,7 +491,7 @@ func paydayCutClaimedBase(t *testing.T) *scenario {
 		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
 		cardCharge("card-a", "2026-11-22", 180).
 		cardCharge("card-b", "2026-11-23", 240).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	salary := payment("salary-deposit", 7449.65, "2026-11-30T12:00:00Z")
 	salary.SourceAccountID = nil
 	salary.Destinations = []string{main}
@@ -518,7 +518,7 @@ func TestLedgerLaterPaycheckCashLowNotCappedByCarriedBalance(t *testing.T) {
 		paycheck("salary", 4000, 30, main).
 		billOnce("dues", "2026-12-29", 4500, main).
 		billOnce("housing", "2027-01-05", 1000, main).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 0 })
+		monthlyGoal(0)
 	s := sc.build()
 	november := paycheckByDate(t, s, "2026-11-30")
 	december := paycheckByDate(t, s, "2026-12-30")
@@ -602,7 +602,7 @@ func TestLedgerUnknownBillNullsCashLowFromItsPeriodOn(t *testing.T) {
 		postedPayment(main, "", "2026-11-21T12:00:00Z", 91.08, claim("rent", "2026-11-21")).
 		cardCharge("card-a", "2026-11-22", 180).
 		cardCharge("card-b", "2026-11-23", 240).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	s := sc.build()
 	// An unpriced event unknowns every balance from its date on, so every
 	// paycheck whose window reaches it loses its low while earlier windows
@@ -664,7 +664,7 @@ func TestLedgerPaydayCountsTodaysPaycheckInSpare(t *testing.T) {
 		billOnce("rent", "2026-11-21", 91.08, main).
 		billOnce("housing", "2026-12-01", 3963.57, main).
 		transaction(types.Transaction{ID: "card-b-spending", Name: "card-b-spending", SourceAccountID: ptr("card-b"), Amount: fixed(2615.01), PostedTime: stamp("2026-11-17T12:00:00Z"), TransactionTime: stamp("2026-11-17T12:00:00Z"), Enabled: true, Source: "banksync"}).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	s := sc.build()
 	if len(s.Reasons) != 0 {
 		t.Fatalf("reasons %+v", s.Reasons)
@@ -693,7 +693,7 @@ func TestLedgerPostedTodayPaycheckIsNotCountedTwice(t *testing.T) {
 		billOnce("housing", "2026-12-01", 3963.57, main).
 		transaction(types.Transaction{ID: "card-b-spending", Name: "card-b-spending", SourceAccountID: ptr("card-b"), Amount: fixed(2615.01), PostedTime: stamp("2026-11-17T12:00:00Z"), TransactionTime: stamp("2026-11-17T12:00:00Z"), Enabled: true, Source: "banksync"}).
 		postedPayment("", main, "2026-11-30T09:00:00Z", 7449.65, claim("salary", "2026-11-30")).
-		settings(func(s *types.SafeSpendingSettings) { s.SavingsTarget = 500 })
+		monthlyGoal(500)
 	s := sc.build()
 	assertMoney(t, s.Cash.Available, 7841.65)
 	if s.Cash.PaycheckToday != nil {

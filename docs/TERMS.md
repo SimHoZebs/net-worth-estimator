@@ -88,6 +88,8 @@ An inference from recorded recurring external inflows, such as an annualized est
 
 Use **income evidence**. Its parts stay distinct: **deposit** (the record), **cadence** (the observed pattern), **estimate** (the annualized figure), **provenance** (where it came from).
 
+**Likely income** is the income evidence served read-only on the financial profile: the highest annualized candidate with established repetition, marked the main consistent inflow, with its annualized estimate, currency, merchant, and cadence. It is income evidence, never planned income, and it never changes planned income. When no candidate carries established repetition or ranking is withheld because candidate currencies differ or are missing, likely income is absent and the profile names why.
+
 ## G. Financial model and user scope
 
 The **financial model** is the collection of accounts, transactions, balance checks, schedules, payment terms, planned purchases, and evaluations. The **saved model** is its saved state, used for calculation and import/export.
@@ -97,6 +99,8 @@ The **user** owns those records. **Account** means a financial account.
 The financial model is the combined input for calculation and import/export. It does not make account maintenance or recorded activity part of the simulation lifecycle. Forecast outcomes and evidence Analysis each have their own lifecycle.
 
 A **guest** is a provisioned user with limited assigned permissions. Guest access uses the same user resource and data tables as other users.
+
+The **financial profile** is the per-user record beside the model: the user's current city, **monthly savings goal**, optional stated annual income, and onboarding stamp. It is distinct from the identity profile, which holds only the display name. The monthly savings goal is the goal in dollars for each calendar month, split across that month's paychecks (see Safe spending). The profile describes the person, so replacing or clearing the financial model leaves it untouched. A user with no stored profile reads as city absent, goal zero, stated income absent, and no onboarding stamp.
 
 Base forms save changes directly. Failed submissions retain their fields in the form for retry.
 
@@ -161,14 +165,15 @@ calculation authority; the quoted labels are the exact interface strings.
 - **Left for card spending** is the room a paycheck leaves for card spending after the statements it pays, in-period bills, savings goal, and planned purchases, in cents; it is signed and null when any input is unknown. Displayed as "Left for card spending". Served fields `left`, `purchasesTotal`, `statements[].amount`, `statements[].outstanding`. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
 - **Open card cycles** are currently accumulating card statements. Mechanism: [Card display](safe-spending.md#card-display).
 - **From income** is left plus the savings goal back: the room a paycheck alone leaves. It is signed and null when left is unknown. Displayed as "From income". Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
-- **After savings goal** is the served `left`, after the per-paycheck savings goal. It is signed and null when any input is unknown. Displayed as "After savings goal". Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- **After savings goal** is the served `left`, after the paycheck's savings goal share. It is signed and null when any input is unknown. Displayed as "After savings goal". Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
 - **With cash** is the lowest projected cash balance within a paycheck's period, on the same dated timeline that reports the overall guard; it is signed and null when cash is unknown or any event in the window is unpriced. Displayed as "With cash". Served field `cashLow`. Mechanism: [Future cash timeline](safe-spending.md#future-cash-timeline).
 - **Spare cash** is spendable cash now after amounts due before the next paycheck; it is signed and never added to left. Displayed as "Spare cash". Served field `cash.spare`. Mechanism: [Cash check](safe-spending.md#cash-check).
 - **From the … paycheck** names the reserve source on the Spare cash block: the latest received paycheck funds spare cash, omitted when none has been received. Displayed as "From the <date> paycheck". Served fields `received`, `paychecks`. Mechanism: [Cash check](safe-spending.md#cash-check).
 - **Due before …** is money due before the next paycheck. Displayed as "Due before <Mon D>" ("Due before next paycheck" when the date is unknown). Served fields `cash.dueBeforeNextPaycheck`, `cash.available`, `cash.paycheckToday`. Mechanism: [Cash check](safe-spending.md#cash-check).
 - **Cash** is spendable cash now. Displayed as "Cash". Served field `cash.available`. Mechanism: [Cash check](safe-spending.md#cash-check).
 - **Today's paycheck** is a ledger paycheck dated exactly today that is not already in cash. Displayed as "Today's paycheck". Served field `cash.paycheckToday`. Mechanism: [Cash check](safe-spending.md#cash-check).
-- A **savings goal per paycheck** is the monthly savings target applied once to each paycheck. Displayed as "Savings goal per paycheck". Served fields `savingsGoal`, `savingsTarget`. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- The **monthly savings goal** is the financial profile's goal for one calendar month, split equally across the paychecks dated in that month. Served field `monthlySavingsGoal` on the profile. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- A paycheck's **savings goal share** is that paycheck's slice of its month's monthly savings goal, computed in cents with remainder cents going to the month's earliest paychecks so the month's shares sum to the goal exactly. Displayed as "Savings goal". Served field `savingsGoal`. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
 - **Details** is the Safe Spending side-sheet tab holding the **Spare cash breakdown**, the **Per-paycheck breakdown**, and recorded activity; **Configure** is the other tab. Displayed as "Details". Mechanism: [Details](safe-spending.md#details).
 - **Spare cash breakdown** lists cash now, amounts due before the next paycheck, and spare cash, with one row per counted contribution. Served fields `cash.available`, `cash.paycheckToday`, `cash.dueBeforeNextPaycheck`, `cash.dueItems`, `cash.spare`; due items carry `kind`, `date`, `amount`, `billId?`, `name?`, `cardAccountId?`, `purchaseId?`. Mechanism: [Details](safe-spending.md#details).
 - **Per-paycheck breakdown** renders one `PaycheckSection` per shown paycheck, wider than the card's shown set. Served fields `shownPaychecks`, `paychecks`. Mechanism: [Details](safe-spending.md#details).

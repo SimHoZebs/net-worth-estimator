@@ -9,7 +9,9 @@ import (
 // periods run from each scheduled paycheck through the day before the next,
 // serving only from the anchor — the latest received paycheck, or the first
 // upcoming one — through the horizon, for cash, timeline, and bills alike.
-func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSettings, factualCut int64) types.SafeSpendingSummary {
+// The profile supplies the monthly savings goal, split across each calendar
+// month's paychecks; a missing profile means a goal of zero.
+func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSettings, profile *types.FinancialProfile, factualCut int64) types.SafeSpendingSummary {
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
 	}
@@ -17,6 +19,7 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		model = &types.FinancialModel{}
 	}
 	st := cashEvidence(model, settings, factualCut)
+	st.profile = profile
 	today := st.s.CashAsOf
 	horizon := domain.AddMonthsClamped(today, 12)
 

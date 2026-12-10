@@ -138,7 +138,7 @@ vi.mock("@/workspace/useWorkspaceOverlays.ts", () => ({
 
 vi.mock("@/state/useSafeSpendingSettings.ts", () => ({
 	useSafeSpendingSettings: () => ({
-		saved: { savingsTarget: 0 },
+		saved: { cardPayoffDay: 30 },
 		pending: false,
 		error: false,
 		retry: vi.fn(),

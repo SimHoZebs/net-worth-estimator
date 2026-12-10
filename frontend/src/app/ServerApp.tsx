@@ -20,6 +20,7 @@ import {
 	WorkspaceEvidence,
 	WorkspaceInvalidLink,
 } from "../workspace/WorkspaceDialogs.tsx";
+import { useFinancialProfileOnboarding } from "../auth/FinancialProfileOnboarding.tsx";
 import { GuestFrame } from "./GuestFrame.tsx";
 import { OutletErrorBoundary } from "./OutletErrorBoundary.tsx";
 import { ServerWorkspaceRecovery } from "./ServerWorkspaceRecovery.tsx";
@@ -77,21 +78,26 @@ export function ServerApp({ invalidLink = false }: { invalidLink?: boolean }) {
 	// denial or outage, recovery when the server holds no model, otherwise
 	// the matched route. No state shows a whole-app skeleton; each page
 	// and sidebar slot shows its own skeleton while its own query is
-	// pending. A pending status is not a reason to withhold navigation, and
-	// the sidebar, topbar, and heading keep their identity across loading
-	// and workspace states.
+	// pending. A pending server status is not a reason to withhold
+	// navigation, and the sidebar, topbar, and heading keep their identity
+	// across loading and workspace states. The one exception is the
+	// onboarding gate: while its profile query is undecided (or onboarding
+	// itself is open) the takeover holds a neutral frame instead of the
+	// shell, so the shell never flashes and is never detached underneath.
 	const blocked =
 		!session?.allowed && (phase === "denied" || phase === "unavailable");
 	const recovery = !blocked && status.data?.hasModel === false;
 	// `authenticated` is the sign-in status, so its false value names the
 	// guest session. Data access comes from the resource grants, not this.
 	const guest = session !== null && !session.authenticated;
+	const onboarding = useFinancialProfileOnboarding();
 	return (
 		<>
 			{guest && <GuestFrame />}
 			<WorkspaceLayout
 				navigation={<WorkspaceSidebar page={page} />}
 				header={<WorkspaceTopbar page={currentPage} />}
+				takeover={onboarding.status === "app" ? undefined : onboarding.element}
 			>
 				{!recovery && !blocked && (
 					<WorkspaceHeading page={currentPage} headingRef={headingRef} />
