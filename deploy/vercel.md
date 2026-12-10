@@ -38,8 +38,8 @@ normalizes them to the outlook landing page.
 Vercel's Git integration does not deploy production. `vercel.mjs` disables Git
 deployments for `main`, and `.github/workflows/vercel-release.yml` creates a
 production deployment through the Vercel REST API only after the `Tests`
-workflow succeeds for the pushed `main` commit. Preview branches keep their Git
-deployments.
+workflow succeeds for the pushed `main` commit and the Northflank release for
+that same commit has verified. Preview branches keep their Git deployments.
 
 The config pins Bun `1.4.x`. The frontend build runs `typecheck` once before
 `vite build`, which needs Bun 1.4.
@@ -75,11 +75,21 @@ production environment variables, so the runner does not need `BACKEND_URL`,
 the public URL, or the proxy secret. A manual dispatch requests the current
 `main` commit and requires a green `main` push Tests run for it. A
 documentation-only push skips the frontend deploy because the code gates did
-not run; manual dispatch still deploys the current `main` commit.
+not run.
+
+Before deploying, the workflow waits for the Northflank release of the same
+commit. It deploys only when that release verified, or when it was
+legitimately skipped as documentation-only. Manual dispatch follows the same
+rule; it proceeds at once when a verified Northflank run for the current
+`main` commit already exists, and otherwise waits up to 25 minutes for the
+in-flight run. A failed or timed-out wait fails the job without deploying, so
+production keeps the previous frontend. Dispatch `Request Northflank release`
+first and let it verify when no such run exists, then dispatch this workflow
+again.
 
 Leave the project's Ignored Build Step empty. A skip command also cancels API
-and CLI deployments. During a database or API-contract migration, disable the
-deploy workflow for the window and run it again after Northflank finishes; see
+and CLI deployments. During a database or API-contract migration no manual
+hold is needed because the deploy waits for Northflank automatically; see
 [the migration SOP](MIGRATIONS.md).
 
 See [the deployment index](README.md) for the shared runtime and reverse-proxy contracts.

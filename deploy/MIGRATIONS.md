@@ -150,11 +150,20 @@ and sessions required for paired recovery.
 7. Compare preserved identities and private rows with the backup.
 8. Verify exact images, readiness, login/logout, permissions, isolation, and persistence.
 
-For an API contract change, hold Vercel production deploys until Northflank
-passes the migration and API checks. Disable the `Deploy frontend to Vercel`
-workflow for the window; preview builds can continue. Re-enable it only after
-the new API contract is live. The workflow then deploys the matching tested
-frontend commit; Git production deployments stay disabled.
+For an API contract change, Vercel production deploys are held automatically
+and no manual hold is needed. The Vercel deploy job waits for the Northflank
+release of the same commit and deploys only when its `Verify exact Northflank
+release` job succeeded, or when that run was legitimately skipped as
+documentation-only. If the Northflank release does not verify within the
+25 minute wait, the Vercel job fails without deploying and production keeps
+the previous frontend, which is safe against the current API. If no
+Northflank run is in progress, dispatch `Request Northflank release`, wait
+for it to verify, then re-run the Vercel job. Manual dispatch of the Vercel
+workflow follows the same rule; it proceeds at once when a verified Northflank
+run for the current `main` commit already exists, and otherwise waits for the
+in-flight run. The workflow
+deploys the matching tested frontend commit; Git production deployments stay
+disabled and preview builds can continue throughout.
 
 Require exactly `ok` from `PRAGMA integrity_check` and no rows from
 `PRAGMA foreign_key_check`. A candidate database permits checks before

@@ -12,7 +12,8 @@ content only; after a squash or rebase, watch the new `main` run. It also runs
 the disposable e2e gate nightly (`.github/workflows/e2e.yml`). The image workflow runs after that
 `Tests` run. The Northflank workflow starts on the same `Tests` run and requests
 a deployment only after the pinned backend-northflank and Better Auth (auth) image tags exist. The
-Vercel workflow uses the `Tests` gate directly for production frontend deploys.
+Vercel workflow then waits for that verified Northflank release before it
+deploys the frontend for the same commit.
 
 ## 1. Automated test gates
 
@@ -74,11 +75,17 @@ the QA-03 test files' headers and in section 4 below.
 - The Vercel/Render settings stay per their guides
   ([Vercel](../deploy/vercel.md), [Render/container host](../deploy/render.md));
   the actual-provider checklist in [the deployment index](../deploy/README.md)
-  stays manual. Vercel deploys after the `Tests` run for the pushed `main`
-  commit succeeds. Northflank deploys after the pinned images for that commit
-   are published; the image workflow itself runs only after `Tests` succeeds.
-   A documentation-only push leaves all three downstream workflows idle
-   because their gate job was skipped. Landing and release are distinct.
+  stays manual. Northflank deploys after the pinned images for that commit
+  are published; the image workflow itself runs only after `Tests` succeeds.
+  The Vercel deploy then waits for the Northflank release of the same commit
+  to verify before it deploys the frontend, so a new frontend never calls an
+  API that is not live yet. A failed Northflank run, or one that does not
+  verify within the bounded 25 minute wait, fails the Vercel job and leaves
+  the previous frontend in production. Manual dispatch of the Vercel workflow
+  follows the same wait and proceeds at once when a verified Northflank run
+  for the current `main` commit already exists.
+  A documentation-only push leaves all three downstream workflows idle
+  because their gate job was skipped. Landing and release are distinct.
    An actual Northflank release
    requires its exact `main-<12-char-sha>` workflow run ID, `concluded: true` and
    `status: success`, a successful prepare-migration reset, a successful migrate

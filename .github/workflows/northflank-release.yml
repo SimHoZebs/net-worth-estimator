@@ -23,7 +23,12 @@ jobs:
     name: Code change guard
     uses: ./.github/workflows/code-guard.yml
 
+  # The request and verify job names carry the release SHA because the REST
+  # API head_sha of a workflow_run run is the default-branch tip when the run
+  # was created, not the SHA from the triggering Tests payload. The Vercel
+  # wait script selects its run by the SHA in these job names.
   request-release:
+    name: Request Northflank release ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
     needs: code-guard
     if: >-
       needs.code-guard.outputs.code == 'true' &&
@@ -143,7 +148,7 @@ jobs:
           JS
 
   verify-release:
-    name: Verify exact Northflank release
+    name: Verify exact Northflank release ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
     needs: request-release
     runs-on: ubuntu-latest
     timeout-minutes: 45

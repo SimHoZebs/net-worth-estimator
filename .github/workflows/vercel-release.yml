@@ -35,7 +35,9 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The Northflank wait below polls for up to 25 minutes and the Vercel
+    # deployment poll allows 40 minutes; the job timeout covers both.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +53,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/verify-release-sha.mjs
+
+      # Both release workflows start on the same Tests run, and Northflank
+      # takes minutes longer than Vercel. Wait until the Northflank release
+      # for this exact SHA has verified, or was legitimately skipped as
+      # documentation-only, before deploying a frontend that calls its API.
+      # A failed or timed-out wait fails this job and leaves the previous
+      # production frontend live. Manual dispatch follows the same rule and
+      # proceeds at once when a verified run for this SHA already exists.
+      - name: Wait for the verified Northflank release
+        env:
+          RELEASE_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/ci-wait-for-northflank-release.mjs
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
