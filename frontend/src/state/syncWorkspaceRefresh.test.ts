@@ -7,7 +7,6 @@ import { getUserScope } from "../auth/resourceScope.ts";
 import { deterministicQueryKey, serverQueryClient } from "./serverQuery.ts";
 import { getServerStatus } from "./workspaceResources.ts";
 import { refreshWorkspaceAfterSync } from "./syncWorkspaceRefresh.ts";
-import { resetSyncWorkspaceRefresh } from "./syncWorkspaceRefresh.ts";
 import { setupQueryScope, teardownQueryScope } from "../mocks/testScope.tsx";
 
 const status: ServerStatus = {
@@ -20,12 +19,10 @@ const status: ServerStatus = {
 
 beforeEach(() => {
 	setupQueryScope();
-	resetSyncWorkspaceRefresh();
 });
 
 afterEach(() => {
 	teardownQueryScope();
-	resetSyncWorkspaceRefresh();
 	vi.restoreAllMocks();
 });
 
@@ -57,10 +54,11 @@ it("applies the refresh even when the status cache already moved", async () => {
 	expect(serverQueryClient().getQueryState(key)?.isInvalidated).toBe(true);
 });
 
-it("evicts the status entry when the workspace reload fails so a later poll retries", async () => {
+it("restores the pre-reload status when the workspace reload fails so a later poll retries", async () => {
 	const server = stubTestServer();
 	server.setStatus({ ...status, lastSyncAt: "after" });
-	setServerStatusFixture({ ...status, lastSyncAt: "after" });
+	// The cache still shows the pre-reload stamp while the server has moved.
+	setServerStatusFixture({ ...status, lastSyncAt: "before" });
 	const key = deterministicQueryKey("model", 10);
 	serverQueryClient().setQueryData(key, "result");
 	server.failStatusOnce(new Error("boom"));
@@ -68,19 +66,21 @@ it("evicts the status entry when the workspace reload fails so a later poll retr
 	expect(server.statusFetches()).toHaveLength(1);
 	// Financial calculations untouched...
 	expect(serverQueryClient().getQueryState(key)?.isInvalidated).toBe(false);
-	// ...and the status entry evicted so the next poll retries the stamp
-	// instead of comparing the fresh cache against itself.
-	expect(getServerStatus(getUserScope())).toBeUndefined();
+	// ...and the status cache restored to the pre-reload snapshot, so the
+	// failed reload does not publish the new stamp and the next poll
+	// retries it instead of comparing the fresh cache against itself.
+	expect(getServerStatus(getUserScope())?.lastSyncAt).toBe("before");
 });
 
-it("evicts the status entry when a newer stamp lands mid-refresh", async () => {
+it("restores the pre-reload status when a newer stamp lands mid-refresh", async () => {
 	const server = stubTestServer();
 	server.setStatus({ ...status, lastSyncAt: "after" });
-	setServerStatusFixture({ ...status, lastSyncAt: "after" });
-	// A refresh that consumed "before" while the cache already shows "after"
-	// must not report the newer stamp as applied.
+	setServerStatusFixture({ ...status, lastSyncAt: "before" });
+	// A refresh that consumed "before" while the reload fetches "after"
+	// must not report the newer stamp as applied: the pre-reload snapshot
+	// is restored so the next poll retries the newer stamp.
 	expect(await refreshWorkspaceAfterSync(getUserScope(), "before")).toBe(true);
-	expect(getServerStatus(getUserScope())).toBeUndefined();
+	expect(getServerStatus(getUserScope())?.lastSyncAt).toBe("before");
 });
 
 it("ignores a stale scope after a user switch", async () => {

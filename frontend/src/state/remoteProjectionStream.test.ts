@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { act, waitFor } from "@testing-library/react";
+import {
+	act,
+	renderHook as renderHookRTL,
+	waitFor,
+} from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createElement, type ReactNode } from "react";
 import {
 	acceptUserScope,
 	canonicalApiBaseUrl,
@@ -609,6 +615,42 @@ describe("remote projection stream", () => {
 		);
 		expect(calls).toBe(2);
 		rendered.unmount();
+		vi.unstubAllGlobals();
+	});
+
+	it("gives two simultaneous consumers the identical mapped projection object", async () => {
+		// Production mounts both consumers under one provider over the
+		// shared server client (App.tsx); sharing it here means the
+		// deterministic cache entry, mapping included, is built once.
+		const client = serverQueryClient();
+		const wrapper = ({ children }: { children: ReactNode }) =>
+			createElement(QueryClientProvider, { client }, children);
+		const { seen } = stubProjectionFetch();
+		seedProjectionRows();
+		const owner = renderHookRTL(() => projection({ ranges: false }), {
+			wrapper,
+		});
+		const dialog = renderHookRTL(() => projection({ ranges: false }), {
+			wrapper,
+		});
+		await waitFor(() =>
+			expect(owner.result.current.base).toMatchObject({
+				currentNetWorth: 60,
+			}),
+		);
+		await waitFor(() =>
+			expect(dialog.result.current.base).toMatchObject({
+				currentNetWorth: 60,
+			}),
+		);
+		// Object.is: one mapped object serves both consumers, so the
+		// fetch — and the mapping inside its query function — ran once.
+		expect(dialog.result.current.base).toBe(owner.result.current.base);
+		expect(
+			seen.filter((call) => call.url.endsWith("/v1/projections/deterministic")),
+		).toHaveLength(1);
+		owner.unmount();
+		dialog.unmount();
 		vi.unstubAllGlobals();
 	});
 

@@ -3,7 +3,7 @@ import {
 	getPinnedEvaluations,
 	setPinnedEvaluations,
 } from "@/api/generated/endpoints.ts";
-import { getUserScope, subscribeUserScope } from "@/auth/resourceScope.ts";
+import { getUserScope } from "@/auth/resourceScope.ts";
 import { dismissKey, notifyError } from "@/state/notifications.ts";
 import { fetchScopedQuery, runScopedMutation } from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
@@ -98,12 +98,6 @@ export async function togglePin(id: string): Promise<boolean> {
 	dismissKey("evaluation-pins");
 	return true;
 }
-
-export function resetPinnedEvaluationsClient() {
-	serverQueryClient().removeQueries({ queryKey: ["pinned-evaluations"] });
-}
-
-subscribeUserScope(resetPinnedEvaluationsClient);
 
 export function usePinnedEvaluations() {
 	const scope = useUserScope();

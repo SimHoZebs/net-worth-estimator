@@ -15,7 +15,6 @@ import { getServerStatus } from "./workspaceResources.ts";
 import { refreshWorkspaceAfterSync } from "./syncWorkspaceRefresh.ts";
 import { syncLinksKey } from "./syncSettings.ts";
 import { useWorkspaceSyncMonitor } from "./useWorkspaceSyncMonitor.ts";
-import { resetSyncWorkspaceRefresh } from "./syncWorkspaceRefresh.ts";
 
 const status = {
 	readOnly: false,
@@ -68,7 +67,6 @@ function statusFetches(fetcher: ReturnType<typeof vi.fn>) {
 
 beforeEach(() => {
 	setupQueryScope();
-	resetSyncWorkspaceRefresh();
 	Object.defineProperty(document, "visibilityState", {
 		configurable: true,
 		value: "visible",
@@ -77,7 +75,6 @@ beforeEach(() => {
 });
 afterEach(() => {
 	teardownQueryScope();
-	resetSyncWorkspaceRefresh();
 	vi.restoreAllMocks();
 });
 
@@ -199,11 +196,11 @@ it("retries a sync whose workspace reload failed", async () => {
 		window.dispatchEvent(new Event("online"));
 	});
 	// Status succeeded; the required checkpoints row failed during reload.
-	// The status entry is evicted and the calculation is left alone, so the
-	// next poll retries the same stamp.
+	// The pre-poll status snapshot is restored and the calculation is left
+	// alone, so the next poll retries the same stamp.
 	await waitFor(() => expect(checkpointCalls).toBe(1));
 	await waitFor(() => expect(serverQueryClient().isFetching()).toBe(0));
-	expect(getServerStatus(getUserScope())).toBeUndefined();
+	expect(getServerStatus(getUserScope())?.lastSyncAt).toBe("before");
 	expect(serverQueryClient().getQueryState(key)?.isInvalidated).toBe(false);
 	act(() => {
 		window.dispatchEvent(new Event("online"));
@@ -276,9 +273,11 @@ it("retains a detected sync while the workspace is busy", async () => {
 	await waitFor(() => expect(finish).toBeDefined());
 	resolveStatus(ok({ ...status, lastSyncAt: "after" }));
 	// The poll fetched the new stamp while the workspace is busy, so the
-	// status entry is evicted and the change is retained for the next poll
-	// instead of being consumed without its refresh.
-	await waitFor(() => expect(getServerStatus(getUserScope())).toBeUndefined());
+	// pre-poll status snapshot is restored and the change is retained for
+	// the next poll instead of being consumed without its refresh.
+	await waitFor(() =>
+		expect(getServerStatus(getUserScope())?.lastSyncAt).toBe("before"),
+	);
 	await waitFor(() => expect(statusFetches(fetcher)).toHaveLength(1));
 	expect(
 		fetcher.mock.calls.filter(([url]) =>
@@ -328,9 +327,8 @@ it("retries a failed reload when the stamp stays null", async () => {
 		window.dispatchEvent(new Event("online"));
 	});
 	// The first poll sees the stamp move before→null, refreshes, and fails.
-	// The evicted cache alone would read null against null and skip, but the
-	// surviving applied baseline still differs, so the next poll retries
-	// instead of dropping the reload.
+	// The restored pre-poll snapshot still differs from the fetched null,
+	// so the next poll retries instead of dropping the reload.
 	await waitFor(() => expect(checkpointCalls).toBe(1));
 	await waitFor(() => expect(serverQueryClient().isFetching()).toBe(0));
 	act(() => {

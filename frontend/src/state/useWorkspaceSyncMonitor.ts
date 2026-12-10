@@ -2,11 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { getUserScope, subscribeUserScope } from "@/auth/resourceScope.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
 import { syncLinksKey } from "@/state/syncSettings.ts";
-import {
-	getAppliedSyncStamp,
-	refreshWorkspaceAfterSync,
-	seedAppliedSyncStamp,
-} from "@/state/syncWorkspaceRefresh.ts";
+import { refreshWorkspaceAfterSync } from "@/state/syncWorkspaceRefresh.ts";
 import {
 	getServerStatus,
 	statusOptions,
@@ -38,17 +34,18 @@ export function useWorkspaceSyncMonitor(enabled: boolean): void {
 			const current = getUserScope();
 			if (current.status !== "ready" || current !== active) return;
 			if (document.visibilityState === "hidden") return;
-			// The applied baseline is the status query itself: compare the
+			// The status query cache is the only stamp baseline: compare the
 			// pre-poll stamp against the fetched stamp. A manual sync's
 			// explicit refresh already applied the workspace, so the later
 			// poll with an already-refreshed status sees no change and does
-			// not reload twice. When failures evicted the status entry, fall
-			// back to the applied baseline that survives eviction, so a
-			// fetched stamp equal to the evicted one (notably the
-			// never-synced null stamp) still retries instead of skipping.
-			seedAppliedSyncStamp(current);
-			const cached = getServerStatus(current)?.lastSyncAt;
-			const previous = cached ?? getAppliedSyncStamp(current) ?? null;
+			// not reload twice. The pre-poll status object is handed to the
+			// refresh as its restore snapshot and put back here when the
+			// workspace is busy, so a failed or deferred reload retains its
+			// baseline and the next poll retries the same stamp — notably
+			// the never-synced null stamp, whose fetched value alone would
+			// compare equal to itself.
+			const previousStatus = getServerStatus(current);
+			const previous = previousStatus?.lastSyncAt ?? null;
 			// While the workspace is busy a poll retains its baseline instead
 			// of consuming the change, so a later poll retries it.
 			if (workspaceIsBusy()) return;
@@ -74,15 +71,25 @@ export function useWorkspaceSyncMonitor(enabled: boolean): void {
 				if (next === previous) return;
 				if (workspaceIsBusy()) {
 					// The fetched stamp already sits in the shared cache, so
-					// evict the status entry: the next poll must retry the
-					// change instead of comparing the fresh cache against
+					// restore the pre-poll snapshot: the next poll must retry
+					// the change instead of comparing the fresh cache against
 					// itself.
-					cache.removeQueries({
-						queryKey: userResourceKey("status", current),
-					});
+					if (previousStatus === undefined)
+						cache.removeQueries({
+							queryKey: userResourceKey("status", current),
+						});
+					else
+						cache.setQueryData(
+							userResourceKey("status", current),
+							previousStatus,
+						);
 					return;
 				}
-				const refreshed = await refreshWorkspaceAfterSync(current, next);
+				const refreshed = await refreshWorkspaceAfterSync(
+					current,
+					next,
+					previousStatus ?? null,
+				);
 				if (!refreshed) return;
 				// Account links resolve outside the workspace reload: without
 				// this, newly provisioned bank accounts stay out of the synced

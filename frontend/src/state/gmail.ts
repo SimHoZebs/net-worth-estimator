@@ -14,7 +14,7 @@ import type {
 	GmailCredentialBody,
 	ScanSummary,
 } from "@/api/generated/model/index.ts";
-import { getUserScope, subscribeUserScope } from "@/auth/resourceScope.ts";
+import { getUserScope } from "@/auth/resourceScope.ts";
 import { dismissKey, notifyError } from "@/state/notifications.ts";
 import {
 	fetchScopedQuery,
@@ -119,13 +119,6 @@ export async function setGmailLookbackDays(
 	dismissKey("gmail-credential");
 	return true;
 }
-
-export function resetGmailClient(): void {
-	serverQueryClient().removeQueries({ queryKey: ["gmail-credential"] });
-	serverQueryClient().removeQueries({ queryKey: ["gmail-receipts"] });
-}
-
-subscribeUserScope(resetGmailClient);
 
 export function useGmailCredential() {
 	const scope = useUserScope();

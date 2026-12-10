@@ -11,11 +11,7 @@ import type {
 	SyncCredentialBody,
 	AccountLink,
 } from "@/api/generated/model/index.ts";
-import {
-	getUserScope,
-	subscribeUserScope,
-	type UserScope,
-} from "@/auth/resourceScope.ts";
+import { getUserScope, type UserScope } from "@/auth/resourceScope.ts";
 import { dismissKey, notifyError } from "@/state/notifications.ts";
 import {
 	fetchScopedQuery,
@@ -28,6 +24,7 @@ import { refreshWorkspaceAfterSync } from "@/state/syncWorkspaceRefresh.ts";
 import { useUserScope } from "@/state/useUserScope.ts";
 import { performSave } from "@/state/workspaceWrites.ts";
 import {
+	getServerStatus,
 	reloadWorkspace,
 	userResourceKey,
 } from "@/state/workspaceResources.ts";
@@ -190,9 +187,18 @@ export async function triggerSyncNow(): Promise<boolean> {
 	);
 	if (!result) return false;
 	if (scope !== getUserScope()) return false;
+	// Capture the status from before this sync's status refetch: if the
+	// workspace reload then fails, the refresh restores it so the next
+	// poll retries this stamp instead of comparing the published stamp
+	// against itself.
+	const statusBeforeRefresh = getServerStatus(scope) ?? null;
 	await refreshSyncData(scope);
 	if (scope !== getUserScope()) return false;
-	await refreshWorkspaceAfterSync(scope);
+	await refreshWorkspaceAfterSync(
+		scope,
+		getServerStatus(scope)?.lastSyncAt,
+		statusBeforeRefresh,
+	);
 	if (scope !== getUserScope()) return false;
 	dismissKey("sync-trigger");
 	return true;
@@ -229,14 +235,6 @@ export async function supersedeSyncedAccount(
 		onRejected,
 	});
 }
-
-export function resetSyncSettingsClient(): void {
-	serverQueryClient().removeQueries({ queryKey: ["sync-credential"] });
-	serverQueryClient().removeQueries({ queryKey: ["sync-links"] });
-	serverQueryClient().removeQueries({ queryKey: ["integrations"] });
-}
-
-subscribeUserScope(resetSyncSettingsClient);
 
 export function useSyncCredential() {
 	const scope = useUserScope();

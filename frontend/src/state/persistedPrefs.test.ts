@@ -18,7 +18,6 @@ import {
 	resetSafeSpendingSettings,
 	sanitizeSafeSpendingSettings,
 	defaultSafeSpendingSettings,
-	hydrateFinancialPreferences,
 	refreshSafeSpendingSettings,
 	safeSpendingSettingsKey,
 } from "./useSafeSpendingSettings.ts";
@@ -51,7 +50,10 @@ async function verifyOwner(
 	apiBaseUrl = canonicalApiBaseUrl(""),
 ) {
 	const scope = acceptOwner(id, apiBaseUrl);
-	expect(await hydrateFinancialPreferences(scope)).toBe(true);
+	await refreshSafeSpendingSettings();
+	expect(
+		serverQueryClient().getQueryState(safeSpendingSettingsKey(scope))?.status,
+	).toBe("success");
 	return scope;
 }
 
@@ -215,8 +217,8 @@ describe("unified persisted prefs", () => {
 	it("does not mount financial preferences when the backend read fails", async () => {
 		const transport = new Error("Settings unavailable");
 		server.getError = transport;
-		const scope = acceptOwner(B);
-		const failure = await hydrateFinancialPreferences(scope).catch(
+		acceptOwner(B);
+		const failure = await refreshSafeSpendingSettings().catch(
 			(cause: unknown) => cause,
 		);
 		expect(failure).toBeInstanceOf(ApiNetworkError);
@@ -383,10 +385,10 @@ describe("financial preference owner isolation", () => {
 		setThemePreference("dark");
 		useSafeSpendingSettings.getState().updateSettings({ savingsTarget: 100 });
 		await refreshSafeSpendingSettings();
-		const foreign = acceptOwner(A, "https://different-api.example");
+		acceptOwner(A, "https://different-api.example");
 		// A foreign API origin cannot reach the network: the scope boundary
 		// blocks the request instead of sending workspace credentials there.
-		await expect(hydrateFinancialPreferences(foreign)).rejects.toThrow(
+		await expect(refreshSafeSpendingSettings()).rejects.toThrow(
 			/The API address does not match/,
 		);
 		expect(useSafeSpendingSettings.getState().savingsTarget).toBe(

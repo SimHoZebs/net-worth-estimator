@@ -45,6 +45,28 @@ function sameOwner(a: SessionOwner, b: SessionOwner): boolean {
 	);
 }
 
+/** Every field a consumer can render from the session. A recheck that
+ * changes none of these keeps the previous session object, so the shell
+ * does not rerender for a no-op focus/visibility check; a sign-in flip
+ * from another tab changes `authenticated` (and usually grants) and so
+ * still publishes a fresh session. */
+function sameUserVisibleSession(a: Session, b: Session): boolean {
+	return (
+		a.enabled === b.enabled &&
+		a.provider === b.provider &&
+		a.authenticated === b.authenticated &&
+		a.allowed === b.allowed &&
+		a.accountURL === b.accountURL &&
+		a.resource.id === b.resource.id &&
+		a.resource.permissions.length === b.resource.permissions.length &&
+		a.resource.permissions.every(
+			(permission, index) => permission === b.resource.permissions[index],
+		) &&
+		a.user.subject === b.user.subject &&
+		a.user.name === b.user.name
+	);
+}
+
 /** React owns the display state; refs guard work before the next render. */
 export function useResourceSession() {
 	const [session, setSession] = useState<Session | null>(null);
@@ -143,9 +165,19 @@ export function useResourceSession() {
 						return;
 					}
 					if (signal.aborted) return;
-					owner.current = next;
-					setSession(next.session);
-					setStatus({ phase: "ready", error: "" });
+					// An unchanged-owner recheck keeps the previous session
+					// and status objects when nothing user-visible changed,
+					// so focus/visibility checks do not rerender the shell.
+					// A recovered outage still flips status back to ready.
+					if (!sameUserVisibleSession(previous.session, next.session)) {
+						owner.current = next;
+						setSession(next.session);
+					}
+					setStatus((current) =>
+						current.phase === "ready" && current.error === ""
+							? current
+							: { phase: "ready", error: "" },
+					);
 					dismissKey("session");
 					return;
 				}
@@ -176,7 +208,12 @@ export function useResourceSession() {
 					cause instanceof Error
 						? cause.message
 						: "Authentication status is unavailable.";
-				setStatus({ phase: "unavailable", error: check.error });
+				const failureError = check.error;
+				setStatus((current) =>
+					current.phase === "unavailable" && current.error === failureError
+						? current
+						: { phase: "unavailable", error: failureError },
+				);
 				// First-load outages render in the layout body; only a
 				// revalidation floats, since a verified account is mounted.
 				if (previous)

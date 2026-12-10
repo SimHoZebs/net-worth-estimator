@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useQuery } from "@tanstack/react-query";
-import { StrictMode, useContext } from "react";
+import { StrictMode, useContext, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	deterministicQueryKey,
@@ -444,6 +444,93 @@ describe("authentication resource isolation", () => {
 		).toEqual([{ id: "private-a-recipe" }]);
 		expect(deterministicQueryKey("private-a-model", 10)).toEqual(key);
 		expect(serverQueryClient().getQueryData(key)).toBe("private-a-result");
+	});
+
+	it("keeps the session reference on an unchanged-owner recheck and publishes an authenticated flip from another tab", async () => {
+		let renders = 0;
+		const seen: unknown[] = [];
+		function SessionRenderProbe() {
+			const account = useContext(SessionContext);
+			const current = account?.session;
+			// Count committed renders: an unchanged session must not
+			// rerender this consumer at all.
+			useEffect(() => {
+				renders += 1;
+				seen.push(current ?? null);
+			});
+			return (
+				<p data-testid="session-render">
+					{current ? `${current.resource.id}:${current.authenticated}` : "none"}
+				</p>
+			);
+		}
+		const fetcher = vi.fn(
+			async (input: RequestInfo | URL, init?: RequestInit) =>
+				route(input, init),
+		);
+		vi.stubGlobal("fetch", fetcher);
+		render(
+			<AuthBoundary>
+				<SessionRenderProbe />
+			</AuthBoundary>,
+		);
+		await waitFor(() =>
+			expect(screen.getByTestId("session-render").textContent).toBe(
+				`${A}:true`,
+			),
+		);
+		await act(async () => {});
+		const settledRenders = renders;
+		const settledSession = seen.at(-1);
+		const sessionCalls = () =>
+			fetcher.mock.calls.filter((call) =>
+				String(call[0]).endsWith("/v1/auth/session"),
+			).length;
+		expect(sessionCalls()).toBe(1);
+		// An unchanged-owner recheck returns a fresh body with identical
+		// user-visible fields, so the shell keeps its session object and
+		// this consumer does not rerender.
+		act(() => window.dispatchEvent(new Event("focus")));
+		await waitFor(() => expect(sessionCalls()).toBe(2));
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		expect(renders).toBe(settledRenders);
+		expect(seen.at(-1)).toBe(settledSession);
+		// A sign-in flip from another tab keeps the owner and grants but
+		// changes `authenticated`, so a fresh session still publishes.
+		const flipped = {
+			...session(A, false),
+			resource: {
+				...session(A, false).resource,
+				permissions: session(A, true).resource.permissions,
+			},
+		};
+		fetcher.mockImplementation(
+			async (input: RequestInfo | URL, init?: RequestInit) =>
+				String(input).endsWith("/v1/auth/session")
+					? response(flipped, A)
+					: route(input, init),
+		);
+		act(() =>
+			window.dispatchEvent(
+				new StorageEvent("storage", {
+					key: "waypoint.session-change.v1",
+					newValue: JSON.stringify({
+						type: "session-changed",
+						source: "another-document",
+					}),
+				}),
+			),
+		);
+		await waitFor(() =>
+			expect(screen.getByTestId("session-render").textContent).toBe(
+				`${A}:false`,
+			),
+		);
+		expect(renders).toBeGreaterThan(settledRenders);
+		expect(seen.at(-1)).not.toBe(settledSession);
+		expect(seen.at(-1)).toMatchObject({ authenticated: false });
 	});
 
 	it.each([A, B])(

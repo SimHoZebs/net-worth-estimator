@@ -217,6 +217,21 @@ describe("resource-scoped projection cache", () => {
 		expect(client.getQueryCache().getAll()).toHaveLength(0);
 	});
 
+	it("clears resource queries on a suspend-only publish but keeps discovery", () => {
+		owner("users/a");
+		const client = serverQueryClient();
+		const discovery = sessionQueryKey(canonicalApiBaseUrl(""));
+		client.setQueryData(discovery, "session-body");
+		client.setQueryData(deterministicQueryKey("doc", 10), "private-result");
+		// No boundary clear runs here: the publish subscriber alone must
+		// evict resource-owned queries synchronously.
+		suspendUserScope();
+		expect(
+			client.getQueryData(deterministicQueryKey("doc", 10)),
+		).toBeUndefined();
+		expect(client.getQueryData(discovery)).toBe("session-body");
+	});
+
 	it("cancels verification-era work without losing completed same-user results", async () => {
 		owner("users/a");
 		const client = serverQueryClient();
@@ -237,7 +252,10 @@ describe("resource-scoped projection cache", () => {
 			})
 			.catch(() => null);
 		await cancelResourceQueries();
-		owner("users/a");
+		// No scope is republished here: the session boundary's same-owner
+		// recheck keeps the ready scope and never publishes, which is what
+		// preserves completed results. A publish (suspend or a new owner)
+		// is the single owner's cue to clear instead.
 		finish("late-result");
 		await pending;
 		expect(signal?.aborted).toBe(true);

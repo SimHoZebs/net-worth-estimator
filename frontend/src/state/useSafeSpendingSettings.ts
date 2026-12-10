@@ -1,15 +1,11 @@
 import { useIsMutating, useQuery } from "@tanstack/react-query";
-import { useReducer } from "react";
+import { useCallback } from "react";
 import { setSafeSpendingSettings } from "@/api/generated/endpoints.ts";
 import {
 	type SafeSpendingSettings,
 	toGeneratedSafeSpendingBody,
 } from "@/api/contracts.ts";
-import {
-	getUserScope,
-	subscribeUserScope,
-	type UserScope,
-} from "@/auth/resourceScope.ts";
+import { getUserScope, type UserScope } from "@/auth/resourceScope.ts";
 import { isRecord } from "@/domain/guards.ts";
 import { readSafeSpendingSettings } from "@/state/safeSpendingStorage.ts";
 import { toggleEffectiveId } from "@/domain/safeSpendingSelection.ts";
@@ -129,7 +125,6 @@ export interface SafeSpendingSettingsState extends SafeSpendingSettings {
 	pending: boolean;
 	error: boolean;
 	mutating: boolean;
-	revision: number;
 	updateSettings: SafeSpendingSettingsUpdate;
 	retry: () => void;
 	/** Clean, referentially stable saved snapshot (no functions), safe to clone. */
@@ -266,73 +261,42 @@ export async function refreshSafeSpendingSettings() {
 	await fetchScopedQuery(settingsOptions(scope), true);
 }
 
-/** Query owns both the saved response and its explicit optimistic updates. */
+/** Query owns both the saved response and its explicit optimistic updates.
+ * Settings read from query data (defaults only while there is no data:
+ * pending, or a failed first load), so a direct cache write outside this
+ * hook updates every mounted consumer without a manual rerender bump. */
 export function useSafeSpendingSettings(): SafeSpendingSettingsState {
 	const scope = useUserScope();
 	const query = useQuery(
 		{ ...settingsOptions(scope), enabled: scope.status === "ready" },
 		serverQueryClient(),
 	);
-	// The optimistic write reads cache directly so it shows in the same event.
-	const [, bump] = useReducer((version: number) => version + 1, 0);
-	const settings = getSafeSpendingSettings(scope);
+	const settings = query.isPending ? defaults : (query.data ?? defaults);
 	const mutating =
 		useIsMutating(
 			{ mutationKey: safeSpendingSettingsKey(scope) },
 			serverQueryClient(),
 		) > 0;
+	const retry = useCallback(() => {
+		void serverQueryClient().refetchQueries({
+			queryKey: safeSpendingSettingsKey(scope),
+			exact: true,
+		});
+	}, [scope]);
+	const updateSettings = useCallback<SafeSpendingSettingsUpdate>(
+		(next, options) => updateSettingsForScope(scope)(next, options),
+		[scope],
+	);
 	return {
 		...settings,
 		pending: query.isPending,
 		error: query.isError,
 		mutating,
-		revision: query.dataUpdatedAt,
 		saved: settings,
-		retry: () => {
-			void query.refetch();
-		},
-		updateSettings: (next, options) => {
-			const pending = updateSettingsForScope(scope)(next, options);
-			bump();
-			return pending;
-		},
+		retry,
+		updateSettings,
 	};
 }
-
-function bindFinancialPreferences(): void {
-	const scope = getUserScope();
-	const cache = serverQueryClient();
-	void cache.cancelQueries({ queryKey: ["safe-spending-settings"] });
-	cache.removeQueries({ queryKey: ["safe-spending-settings"] });
-	if (scope.status === "ready")
-		void cache.fetchQuery(settingsOptions(scope)).catch(() => {});
-}
-
-/**
- * Await this owner's stored preferences. The session boundary no longer
- * gates the workspace on them; screens that read financial settings show
- * their own pending slot until the query resolves.
- */
-export async function hydrateFinancialPreferences(
-	scope: UserScope,
-): Promise<boolean> {
-	if (scope !== getUserScope() || scope.status !== "ready") return false;
-	try {
-		await serverQueryClient().fetchQuery(settingsOptions(scope));
-	} catch (error) {
-		if (scope === getUserScope()) throw error;
-		else return false;
-	}
-	return (
-		scope === getUserScope() &&
-		scope.status === "ready" &&
-		serverQueryClient().getQueryState(safeSpendingSettingsKey(scope))
-			?.status === "success"
-	);
-}
-
-subscribeUserScope(bindFinancialPreferences);
-bindFinancialPreferences();
 
 /** Test hook: restores safe spending defaults between cases. */
 export function resetSafeSpendingSettings(): void {

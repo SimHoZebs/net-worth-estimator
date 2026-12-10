@@ -4,7 +4,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { projectDeterministic } from "../api/generated/endpoints.ts";
 import {
 	EVALUATION_KINDS,
@@ -89,25 +89,6 @@ export interface UseRemoteProjectionOptions {
 
 const MISSING_MODEL_MESSAGE =
 	"No server financial model is available for projection. Load or replace a model before calculating.";
-
-/** Reuse the previous settled result as the stale view while the key
- * changes. A settled result without a projection is not a view, so the
- * fresh mapping renders instead. */
-function staleView(
-	previous: {
-		projection: Projection | null;
-		error: string | null;
-	} | null,
-	fresh: {
-		projection: Projection | null;
-		error: string | null;
-	},
-): {
-	projection: Projection | null;
-	error: string | null;
-} {
-	return previous?.projection ? previous : fresh;
-}
 
 async function fetchDeterministicResult(
 	input: ProjectionInput,
@@ -598,23 +579,45 @@ export function useRemoteProjection({
 				reportDeterministicError(queryKey),
 			);
 	};
+	// Mapping lives in the fetch chain, as the stochastic query maps inside
+	// its own query function: the cache stores the domain projection, the
+	// raw result never leaves this module, and every consumer of a key
+	// shares the one mapped object. The source snapshot is captured for
+	// this fetch before any await, so a mid-fetch source change cannot
+	// remap this result against newer rows.
 	const deterministic = useQuery({
 		queryKey: deterministicQueryKey(baseKey, years, rangeKey, evalKey),
-		queryFn: ({ signal, queryKey }) => {
+		queryFn: async ({ signal, queryKey }): Promise<Projection> => {
 			const current = activeSource;
 			if (!current) throw new Error(MISSING_MODEL_MESSAGE);
 			const range = effectiveRange ?? resolveProjectionRange(current, years);
-			return fetchDeterministicResult(current, years, range, signal)
-				.then((result) => {
-					dismissKey("projection");
-					return result;
-				})
-				.catch((cause: unknown) => {
-					notifyDeterministicError(queryKey, cause);
-					throw cause;
-				});
+			const horizonYears = projectionRequest(current, years).settings
+				.horizonYears;
+			let result: ProjectionResult;
+			try {
+				result = await fetchDeterministicResult(current, years, range, signal);
+			} catch (cause) {
+				notifyDeterministicError(queryKey, cause);
+				throw cause;
+			}
+			let projection: Projection;
+			try {
+				projection = projectionResultToLocal(result, current, horizonYears);
+			} catch (cause) {
+				const error =
+					cause instanceof Error && cause.message
+						? cause
+						: new Error("The projection could not be mapped for display.");
+				notifyDeterministicError(queryKey, error);
+				throw error;
+			}
+			dismissKey("projection");
+			return projection;
 		},
 		enabled: enabled && activeSource !== null,
+		// keepPreviousData holds the previous key's mapped projection while
+		// the new key loads: the previous model result, rendered explicitly
+		// stale, never a remapping of previous rows under the new source.
 		placeholderData: keepPreviousData,
 		retry: false,
 	});
@@ -622,63 +625,21 @@ export function useRemoteProjection({
 	const missingModel =
 		enabled && !hasModel && !sourcePending && rowSource.error === null;
 	const missingError = useMemo(() => new Error(MISSING_MODEL_MESSAGE), []);
-	// With keepPreviousData the previous result stays visible while the key
-	// changes. It is the previous model's result, rendered explicitly stale,
-	// never a stripped placeholder.
-	const mapped = useMemo((): {
-		projection: Projection | null;
-		error: string | null;
-	} => {
-		const raw = deterministic.data ?? null;
-		if (!raw || !activeSource) return { projection: null, error: null };
-		const horizonYears = projectionRequest(activeSource, years).settings
-			.horizonYears;
-		try {
-			return {
-				projection: projectionResultToLocal(raw, activeSource, horizonYears),
-				error: null,
-			};
-		} catch (cause) {
-			return {
-				projection: null,
-				error:
-					cause instanceof Error && cause.message
-						? cause.message
-						: "The projection could not be mapped for display.",
-			};
-		}
-	}, [activeSource, deterministic.data, years]);
-	// The last settled mapping is the stale view while the key changes. A
-	// fresh mapping of previous rows under a new evaluation scope is not
-	// the previous projection, so it never renders as one.
-	const lastSettledRef = useRef(mapped);
-	useEffect(() => {
-		if (!deterministic.isPlaceholderData)
-			// oxlint-disable-next-line react/refs
-			lastSettledRef.current = mapped;
-	}, [deterministic.isPlaceholderData, mapped]);
-	const visible = useMemo(() => {
-		if (!deterministic.isPlaceholderData) return mapped;
-		// oxlint-disable-next-line react/refs
-		return staleView(lastSettledRef.current, mapped);
-	}, [deterministic.isPlaceholderData, mapped]);
 	const sourceError = rowSource.error;
 	const base: Projection | Error | null = missingModel
 		? missingError
 		: sourceError
 			? new Error(sourceError)
-			: (visible.projection ?? null);
-	const mappingErrorMessage = visible.error;
+			: (deterministic.data ?? null);
 	const baseError =
 		missingModel || sourceError
 			? missingModel
 				? MISSING_MODEL_MESSAGE
 				: sourceError
-			: deterministic.error === null && !mappingErrorMessage
-				? null
-				: (deterministic.error?.message ??
-					mappingErrorMessage ??
-					"The projection request failed. Retry the connection.");
+			: deterministic.isError
+				? deterministic.error?.message ||
+					"The projection request failed. Retry the connection."
+				: null;
 	const loading = sourcePending || deterministic.isFetching;
 	const runCount = DEFAULT_STOCHASTIC_RUN_COUNT;
 	const seed = DEFAULT_STOCHASTIC_SEED;
@@ -723,10 +684,7 @@ export function useRemoteProjection({
 		base,
 		status: !enabled
 			? ("disabled" as const)
-			: missingModel ||
-				  sourceError !== null ||
-				  deterministic.isError ||
-				  mappingErrorMessage !== null
+			: missingModel || sourceError !== null || deterministic.isError
 				? ("error" as const)
 				: sourcePending || deterministic.isPending
 					? ("pending" as const)

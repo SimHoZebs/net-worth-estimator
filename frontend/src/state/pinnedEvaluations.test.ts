@@ -9,10 +9,12 @@ import { setupToastSpy, type ToastRecord } from "../mocks/toastSpy.ts";
 import {
 	pinnedEvaluationsKey,
 	refreshPins,
-	resetPinnedEvaluationsClient,
 	togglePin,
 } from "@/state/pinnedEvaluations.ts";
-import { serverQueryClient } from "@/state/serverQuery.ts";
+import {
+	resetServerQueryCache,
+	serverQueryClient,
+} from "@/state/serverQuery.ts";
 
 const scopeId = `users/${"a".repeat(64)}`;
 
@@ -58,7 +60,7 @@ const pins = () =>
 beforeEach(() => {
 	toast.close();
 	published = setupToastSpy().published;
-	resetPinnedEvaluationsClient();
+	resetServerQueryCache();
 	vi.unstubAllGlobals();
 	acceptUserScope(
 		{

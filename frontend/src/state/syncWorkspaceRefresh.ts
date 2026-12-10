@@ -1,4 +1,5 @@
 import { getUserScope, type UserScope } from "@/auth/resourceScope.ts";
+import type { ServerStatus } from "@/api/index.ts";
 import {
 	financialQueryFilter,
 	serverQueryClient,
@@ -9,59 +10,34 @@ import {
 	userResourceKey,
 } from "@/state/workspaceResources.ts";
 
-function evictServerStatus(scope: UserScope): void {
-	serverQueryClient().removeQueries({
-		queryKey: userResourceKey("status", scope),
-	});
-}
-
-// Last sync stamp whose refresh completed, per scope. Unlike the status
-// query entry (which failures evict so the next poll re-evaluates), this
-// baseline survives eviction so a failed reload still retries when the
-// fetched stamp equals the evicted one — notably the never-synced null
-// stamp. It never drives change detection on its own; the status query does.
-const appliedSyncStamps = new Map<string, string | null>();
-
-export function getAppliedSyncStamp(
+function restoreServerStatus(
 	scope: UserScope,
-): string | null | undefined {
-	return appliedSyncStamps.get(scope.key);
-}
-
-function setAppliedSyncStamp(
-	scope: UserScope,
-	lastSyncAt: string | null,
+	snapshot: ServerStatus | undefined,
 ): void {
-	appliedSyncStamps.set(scope.key, lastSyncAt);
-}
-
-/** Remember the currently observed stamp as the applied baseline, once per
- * scope. Later polls fall back to it when failures evicted the status entry,
- * so the pre-fetch stamp is never lost. */
-export function seedAppliedSyncStamp(scope: UserScope): void {
-	if (appliedSyncStamps.has(scope.key)) return;
-	appliedSyncStamps.set(scope.key, getServerStatus(scope)?.lastSyncAt ?? null);
-}
-
-/** Test hook: keeps applied sync stamps from leaking between cases. */
-export function resetSyncWorkspaceRefresh(): void {
-	appliedSyncStamps.clear();
+	if (scope !== getUserScope()) return;
+	const cache = serverQueryClient();
+	const key = userResourceKey("status", scope);
+	if (snapshot === undefined) cache.removeQueries({ queryKey: key });
+	else cache.setQueryData(key, snapshot);
 }
 
 // Shared refresh for sync changes: reload the workspace and, only on a
-// confirmed fresh model, refresh this scope's financial calculations. The
-// applied baseline is the status query itself: callers compare the
-// pre-poll stamp against the fetched stamp, and a newer stamp landing
-// mid-refresh evicts the status entry so the next poll re-evaluates instead
-// of trusting this refresh for the newer stamp. Both the manual sync action
-// and the scheduled monitor own their trigger; this helper owns only the
-// refresh. It never starts a manual sync. The reload owner reports its
-// scoped model result explicitly, so a failed model GET evicts the status
-// entry (and leaves financial calculations untouched) and a later poll
-// retries the same stamp.
+// confirmed fresh model, refresh this scope's financial calculations.
+// The status query cache is the only store of the last-sync stamp: this
+// refresh captures the pre-reload status snapshot up front (the entry
+// cache, unless the caller that observed the change supplies the status
+// from before its own poll fetch updated the cache) and restores that
+// snapshot when a required-row reload fails or the stamp changes
+// mid-refresh, so a failed reload never publishes the new stamp as
+// applied and the next poll retries the same stamp. On a confirmed
+// reload the freshly fetched status stays, which is also what keeps the
+// following monitor poll from reloading a manual sync twice. Both the
+// manual sync action and the scheduled monitor own their trigger; this
+// helper owns only the refresh. It never starts a manual sync.
 export async function refreshWorkspaceAfterSync(
 	scope: UserScope = getUserScope(),
 	targetLastSyncAt?: string | null,
+	preReloadStatus?: ServerStatus | null,
 ): Promise<boolean> {
 	if (scope.status !== "ready" || scope !== getUserScope()) return false;
 	// The stamp this refresh applies for: captured up front so a newer stamp
@@ -72,12 +48,22 @@ export async function refreshWorkspaceAfterSync(
 			? targetLastSyncAt
 			: getServerStatus(scope)?.lastSyncAt;
 	const target = knownTarget ?? null;
+	// Pre-reload snapshot: the status this refresh must restore on failure
+	// or a mid-refresh stamp change. A caller-supplied snapshot (the
+	// monitor's pre-poll status, or the manual sync's status from before
+	// its status refetch) wins; otherwise the entry cache is the snapshot.
+	// Supporting `null` lets a caller that observed an empty cache restore
+	// that absence instead of the stamp the reload is about to publish.
+	const snapshot =
+		preReloadStatus !== undefined
+			? (preReloadStatus ?? undefined)
+			: getServerStatus(scope);
 	const cache = serverQueryClient();
 	try {
 		const modelOk = await reloadWorkspace();
 		if (scope !== getUserScope()) return false;
 		if (!modelOk) {
-			if (scope === getUserScope()) evictServerStatus(scope);
+			restoreServerStatus(scope, snapshot);
 			return false;
 		}
 		const filter = financialQueryFilter(scope.key);
@@ -85,16 +71,18 @@ export async function refreshWorkspaceAfterSync(
 		if (scope !== getUserScope()) return false;
 		await cache.refetchQueries({ ...filter, type: "active", stale: true });
 		if (scope !== getUserScope()) return false;
-		setAppliedSyncStamp(scope, target);
 		if (
 			knownTarget !== undefined &&
 			getServerStatus(scope)?.lastSyncAt !== target
 		) {
-			if (scope === getUserScope()) evictServerStatus(scope);
+			// A newer stamp landed mid-refresh: restore the snapshot so the
+			// next poll retries the newer stamp instead of trusting this
+			// refresh for it.
+			restoreServerStatus(scope, snapshot);
 		}
 		return true;
 	} catch {
-		if (scope === getUserScope()) evictServerStatus(scope);
+		restoreServerStatus(scope, snapshot);
 		return false;
 	}
 }

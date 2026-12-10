@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { listIntegrations } from "@/api/generated/endpoints.ts";
 import type { ProviderEntry } from "@/api/generated/model/index.ts";
-import { getUserScope, subscribeUserScope } from "@/auth/resourceScope.ts";
+import { getUserScope } from "@/auth/resourceScope.ts";
 import { dismissKey, notifyError } from "@/state/notifications.ts";
 import { fetchScopedQuery } from "@/state/scopedState.ts";
 import { serverQueryClient } from "@/state/serverQuery.ts";
@@ -51,12 +51,6 @@ export async function refreshIntegrations(force = false): Promise<void> {
 		/* The query reports its current-resource failure. */
 	}
 }
-
-export function resetIntegrationsClient(): void {
-	serverQueryClient().removeQueries({ queryKey: ["integrations"] });
-}
-
-subscribeUserScope(resetIntegrationsClient);
 
 export function useIntegrations() {
 	const scope = useUserScope();

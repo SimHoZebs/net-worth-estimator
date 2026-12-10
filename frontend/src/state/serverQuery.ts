@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { getUserScope } from "../auth/resourceScope.ts";
+import { getUserScope, subscribeUserScope } from "../auth/resourceScope.ts";
 
 /**
  * Shared TanStack Query cache for server resources and derived projections. A projection is a
@@ -114,6 +114,18 @@ export function financialQueryFilter(scopeKey: string) {
 export function resetServerQueryCache(): void {
 	shared?.clear();
 }
+
+// The single scope-change eviction owner, registered here in the state
+// layer so the scope module stays a pure notifier and no import cycle
+// appears. Publishing (including the suspend path, which drops scope
+// without the session boundary's clear) synchronously removes every
+// resource-owned query when a client exists, while identity discovery
+// survives. Creating the client is never a side effect of a publish
+// before any consumer has asked for one.
+subscribeUserScope(() => {
+	if (!shared) return;
+	shared.removeQueries({ predicate: isResourceOwned });
+});
 
 /** Cancel first, then remove both data and in-flight projection identities. */
 export async function clearResourceQueryCache(): Promise<void> {

@@ -28,15 +28,16 @@ function stableSettingsFields(settings: SafeSpendingSettings) {
 	];
 }
 
-/** Stable fingerprint of the subscribed transaction rows' category fields.
- * Categories live outside the model ETag, so a re-categorized row changes
- * only this part of the key and refetches the summary exactly once. Sorted
- * so row order never refetches. */
+/** Stable fingerprint of the subscribed transaction rows' category fields,
+ * collapsed to one string segment. Categories live outside the model ETag,
+ * so a re-categorized row changes only this part of the key and refetches
+ * the summary exactly once. Sorted so row order never refetches. Each entry
+ * is JSON, so a newline join cannot blur entry boundaries. */
 export function transactionCategoryFingerprint(
 	transactions:
 		| readonly Pick<TransactionRow, "id" | "category" | "categorySource">[]
 		| undefined,
-): string[] {
+): string {
 	return (transactions ?? [])
 		.map((row) =>
 			JSON.stringify([
@@ -45,7 +46,8 @@ export function transactionCategoryFingerprint(
 				row.categorySource ?? null,
 			]),
 		)
-		.sort();
+		.sort()
+		.join("\n");
 }
 
 /**
@@ -57,7 +59,7 @@ export function transactionCategoryFingerprint(
 export function safeSpendingSummaryOptions(
 	revisions: readonly (string | null | undefined)[],
 	settings: SafeSpendingSettings,
-	categories: readonly string[],
+	categories: string | readonly string[],
 	scope = getUserScope(),
 ) {
 	return queryOptions({
@@ -65,7 +67,7 @@ export function safeSpendingSummaryOptions(
 			...userResourceKey("safe-spending-summary", scope),
 			...revisions,
 			...stableSettingsFields(settings),
-			...categories,
+			typeof categories === "string" ? categories : categories.join("\n"),
 		],
 		queryFn: async ({ signal }) =>
 			(await getSafeSpendingSummary({ signal, cache: "no-store" })).data,
@@ -90,49 +92,26 @@ export function useSafeSpendingSummary() {
 	const { saved: settings, mutating: savingSettings } =
 		useSafeSpendingSettings();
 	const revisions = scoped.revisions;
+	// The query key is the sole coherence owner: it already carries the
+	// revisions, settings fields, and category fingerprint, so a change in
+	// any of them re-keys to an uncached entry (pending, no stale data)
+	// instead of needing a render gate to hide the previous answer. The
+	// fetch stays disabled while revisions disagree or a settings save is
+	// in flight; a disabled query with no entry for its key reports
+	// pending on its own.
 	const coherent = revisions.every(
 		(revision) => revision != null && revision === revisions[0],
 	);
-	const expectedRevision = revisions[0];
 	const categories = useMemo(
 		() =>
 			transactionCategoryFingerprint(scoped.rows.transactions?.transactions),
 		[scoped.rows.transactions],
 	);
-	const query = useQuery(
+	return useQuery(
 		{
 			...safeSpendingSummaryOptions(revisions, settings, categories, scope),
 			enabled: scope.status === "ready" && coherent && !savingSettings,
 		},
 		serverQueryClient(),
-	);
-	const summaryRevision = query.data?.revision;
-	const canUseData =
-		coherent &&
-		!savingSettings &&
-		!query.isError &&
-		query.data?.revision === expectedRevision;
-	const dataUpdatedAt = query.dataUpdatedAt;
-	return useMemo(
-		() => ({
-			...query,
-			data: canUseData ? query.data : undefined,
-			dataUpdatedAt,
-			summaryRevision,
-			isPending:
-				query.isPending ||
-				savingSettings ||
-				(!canUseData && (query.isFetching || !coherent)) ||
-				(!!query.data && query.data.revision !== expectedRevision),
-		}),
-		[
-			query,
-			canUseData,
-			dataUpdatedAt,
-			summaryRevision,
-			savingSettings,
-			coherent,
-			expectedRevision,
-		],
 	);
 }

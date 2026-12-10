@@ -41,9 +41,12 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-it("retains completed Query data during verification without exposing it under pending scope", async () => {
-	const revision = setServerModelFixture();
+it("evicts completed Query data on suspend without exposing it under pending scope", async () => {
+	setServerModelFixture();
 	const scope = getUserScope();
+	// The publish subscriber evicts synchronously at suspend, before any
+	// async boundary clear could run, and pending-scope readers never see
+	// the retired owner's data either way.
 	suspendUserScope();
 	await cancelResourceQueries();
 	expect(getAccountBalances()).toBeUndefined();
@@ -51,7 +54,7 @@ it("retains completed Query data during verification without exposing it under p
 		serverQueryClient().getQueryData<{
 			revision: string | null;
 		}>(balancesQueryKey(scope)),
-	).toMatchObject({ revision });
+	).toBeUndefined();
 });
 
 it("does not publish a retired user's late status result", async () => {

@@ -470,4 +470,70 @@ describe("safe spending summary query", () => {
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(summaryCalls).toHaveBeenCalledTimes(2);
 	});
+
+	it.each([
+		["disagreeing revisions", "revision-a", "revision-b", "revision-a"],
+		["a null revision", "revision-a", null, "revision-a"],
+	] as const)(
+		"stays pending without fetching while row revisions are %s",
+		async (
+			_label,
+			balancesRevision,
+			transactionsRevision,
+			schedulesRevision,
+		) => {
+			const cache = serverQueryClient();
+			cache.setQueryData(
+				safeSpendingSettingsKey(),
+				defaultSafeSpendingSettings(),
+			);
+			cache.setQueryData(balancesQueryKey(), {
+				accounts: [],
+				asOf: "2026-11-17",
+				revision: balancesRevision,
+			});
+			cache.setQueryData([...userResourceKey("transactions"), ""], {
+				transactions: [],
+				revision: transactionsRevision,
+			});
+			cache.setQueryData([...userResourceKey("rules"), ""], {
+				schedules: [],
+				revision: schedulesRevision,
+			});
+			const summaryCalls = vi.fn();
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (url: unknown) => {
+					const path = String(url);
+					if (path.endsWith("/v1/safe-spending-summary")) {
+						summaryCalls();
+						return ok(summaryFixture());
+					}
+					if (path.includes("/accounts/balances"))
+						return ok({
+							accounts: [],
+							asOf: "2026-11-17",
+							revision: balancesRevision,
+						});
+					if (path.startsWith("/v1/transactions"))
+						return ok({ transactions: [], revision: transactionsRevision });
+					if (path.startsWith("/v1/schedules"))
+						return ok({ schedules: [], revision: schedulesRevision });
+					if (path.endsWith("/v1/safe-spending-settings"))
+						return ok({ settings: defaultSafeSpendingSettings() });
+					return ok({});
+				}),
+			);
+			const rendered = renderHook(() => useSafeSpendingSummary());
+			// Incoherent revisions disable the summary query: no fetch
+			// issues and the uncached key reports pending with no data
+			// instead of a stale answer from another revision set.
+			expect(rendered.result.current.data).toBeUndefined();
+			expect(rendered.result.current.isPending).toBe(true);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(summaryCalls).not.toHaveBeenCalled();
+			expect(rendered.result.current.data).toBeUndefined();
+			expect(rendered.result.current.isPending).toBe(true);
+		},
+	);
 });

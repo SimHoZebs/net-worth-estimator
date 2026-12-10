@@ -60,7 +60,6 @@ const settingsState: SafeSpendingSettingsState = {
 	pending: false,
 	error: false,
 	mutating: false,
-	revision: 0,
 	updateSettings: vi.fn(),
 	retry: vi.fn(),
 };
