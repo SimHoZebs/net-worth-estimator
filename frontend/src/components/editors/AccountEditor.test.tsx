@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account } from "../../domain/model.ts";
+import { waitForDialogInteractive } from "../../mocks/testScope.tsx";
 import { AccountEditor } from "./AccountEditor.tsx";
 
 function account(
@@ -149,7 +150,10 @@ describe("AccountEditor shared detail state", () => {
 			// exit, and budget the async save for suite-parallel load. A
 			// click landing mid-teardown can be swallowed without sending
 			// the save request, which the updateAccount assertion below
-			// distinguishes from a rendered save failure.
+			// distinguishes from a rendered save failure. The alert portal
+			// leaving the DOM is not the last step: Base UI restores the
+			// outer dialog's inert marking in a later flush, so also wait
+			// for the dialog content to be interactive again.
 			await waitFor(
 				() => {
 					expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -162,6 +166,7 @@ describe("AccountEditor shared detail state", () => {
 					timeout: 10000,
 				},
 			);
+			await waitForDialogInteractive();
 			await user.click(saveButton());
 			await waitFor(
 				() => expect(mocks.updateAccount).toHaveBeenCalledTimes(1),

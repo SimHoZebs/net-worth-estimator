@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { waitForDialogInteractive } from "../../mocks/testScope.tsx";
 import { EditorDialog } from "./EditorDialog.tsx";
 
 function renderEditor(
@@ -82,6 +83,10 @@ describe("editor dialog footer placement", () => {
 		expect(footer.contains(confirm)).toBe(false);
 		await user.click(screen.getByRole("button", { name: "Continue editing" }));
 		expect(onClose).not.toHaveBeenCalled();
+		// The nested alert restores this dialog's inert marking in a later
+		// flush than its own unmount; clicking Cancel before that restore
+		// can be swallowed. Wait for interactive again first.
+		await waitForDialogInteractive();
 		await user.click(screen.getByRole("button", { name: "Cancel" }));
 		await user.click(
 			await screen.findByRole("button", { name: "Discard changes" }),

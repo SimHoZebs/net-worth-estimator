@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { suspendUserScope } from "../auth/resourceScope.ts";
 import {
 	resetServerQueryCache,
@@ -53,6 +54,28 @@ export function deferred<T>() {
 		reject = rej;
 	});
 	return { promise, resolve, reject };
+}
+
+/**
+ * Wait until the outer dialog stops being marked inert by a nested popup.
+ * Base UI unmounts the nested alert's portal and restores the outer
+ * dialog's inert/aria-hidden marking in separate passive-effect flushes;
+ * under load a click on the still-marked outer dialog can land before
+ * the restore runs and never reach its handler, even though the alert
+ * role and portal are already gone. Callers click only once the dialog
+ * content is unmarked interactive again.
+ */
+export async function waitForDialogInteractive(timeout = 10000): Promise<void> {
+	await waitFor(
+		() => {
+			const content = document.querySelector('[data-slot="dialog-content"]');
+			expect(content).not.toBeNull();
+			expect(content!.hasAttribute("inert")).toBe(false);
+			expect(content!.hasAttribute("data-base-ui-inert")).toBe(false);
+			expect(content!.getAttribute("aria-hidden")).not.toBe("true");
+		},
+		{ timeout },
+	);
 }
 
 // Request log for fetch spies: url, method, and the scoped resource header.
