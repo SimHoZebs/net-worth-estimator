@@ -245,6 +245,7 @@ test("Northflank co-location is an explicit image target, not the default backen
   assert.match(backend, /FROM standalone AS default\s*$/);
   assert.match(backend, /COPY --from=standalone[^\n]*\/app\/repair-claimed-posted-time/);
   assert.match(backend, /COPY --from=standalone[^\n]*\/app\/projection-cache-flat/);
+  assert.match(backend, /COPY --from=standalone[^\n]*\/app\/category-reprocess/);
   assert.match(workflow, /image: backend-northflank[\s\S]*?target: northflank/);
   const paths = reusePaths("backend-northflank");
   assert.ok(paths.includes("ml"));

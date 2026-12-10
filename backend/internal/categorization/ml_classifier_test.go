@@ -261,7 +261,7 @@ func TestCompositeClassifierFallsBackOnMLError(t *testing.T) {
 		ML:      NewMLClassifier(stubProvider{err: errors.New("provider down")}),
 		Keyword: KeywordClassifier{},
 	}
-	if composite.Version() != "composite/ml-categories-v1+keyword-v1" {
+	if composite.Version() != "composite/ml-categories-v1+keyword-v2" {
 		t.Fatalf("version=%q", composite.Version())
 	}
 	results, err := composite.Classify(context.Background(), []Input{{TransactionID: "txn-kw", Name: "SHELL OIL", Direction: "out"}})
@@ -269,7 +269,7 @@ func TestCompositeClassifierFallsBackOnMLError(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, ok := results["txn-kw"]
-	if !ok || got.Category != types.CategoryTransportation || got.Producer != "keyword-v1" {
+	if !ok || got.Category != types.CategoryTransportation || got.Producer != "keyword-v2" {
 		t.Fatalf("results=%+v", results)
 	}
 }
@@ -329,7 +329,7 @@ func TestCompositeClassifierBackfillsSkippedTransactions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := results["txn-kw"]; got.Category != types.CategoryTransportation || got.Producer != "keyword-v1" {
+	if got := results["txn-kw"]; got.Category != types.CategoryTransportation || got.Producer != "keyword-v2" {
 		t.Fatalf("keyword answer=%+v", results)
 	}
 	if got := results["txn-ml"]; got.Category != types.CategoryFoodAndDrink || got.Producer != "ml-categories-v1" {
@@ -356,7 +356,7 @@ func TestCompositeClassifierNeverReplacesKeywordAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := results["txn-both"]; got.Category != types.CategoryFoodAndDrink || got.Producer != "keyword-v1" {
+	if got := results["txn-both"]; got.Category != types.CategoryFoodAndDrink || got.Producer != "keyword-v2" {
 		t.Fatalf("keyword answer replaced=%+v", results)
 	}
 }

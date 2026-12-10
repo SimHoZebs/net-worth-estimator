@@ -33,6 +33,8 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
     -o /out/retire-provisional-postings ./scripts/one-time/retire-provisional-postings
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
     -o /out/projection-cache-flat ./scripts/one-time/projection-cache-flat
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
+    -o /out/category-reprocess ./scripts/one-time/category-reprocess
 
 FROM alpine:3.22 AS standalone
 
@@ -91,8 +93,9 @@ COPY --from=ml-deps /opt/venv /opt/venv
 # Copy only the runtime binaries the Sandbox needs. refreshmodel and
 # upgrade-transaction-rename stay operator-only outside the migration body;
 # repair-claimed-posted-time is included because migrate.sh runs it on the
-# verified candidate.
-COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/upgrade-transaction-sim-split /app/upgrade-planned-purchases /app/simplefin-v2-keys /app/prune-noop-checkpoints /app/repair-claimed-posted-time /app/upgrade-statement-closing-day /app/upgrade-statement-closing-day-nullable /app/retire-provisional-postings /app/projection-cache-flat /app/api-boot.sh /app/migrate.sh /app/analysis-schema.sql /app/
+# verified candidate, and category-reprocess because an operator runs it by
+# hand against a verified candidate copy on the volume.
+COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/upgrade-transaction-sim-split /app/upgrade-planned-purchases /app/simplefin-v2-keys /app/prune-noop-checkpoints /app/repair-claimed-posted-time /app/upgrade-statement-closing-day /app/upgrade-statement-closing-day-nullable /app/retire-provisional-postings /app/projection-cache-flat /app/category-reprocess /app/api-boot.sh /app/migrate.sh /app/analysis-schema.sql /app/
 COPY --from=standalone --chown=app:app /app/one-time/ /app/one-time/
 # Runtime imports only server, model, and evidence. Test modules stay out
 # of the image.

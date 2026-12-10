@@ -96,7 +96,7 @@ func TestWorkerFillsUncategorizedBankRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := categoryOf(t, scoped, transactionID)
-	if got.Category != types.CategoryFoodAndDrink || got.Source != types.CategorySourceInferred || got.Producer != "keyword-v1" {
+	if got.Category != types.CategoryFoodAndDrink || got.Source != types.CategorySourceInferred || got.Producer != "keyword-v2" {
 		t.Fatalf("category=%+v", got)
 	}
 	// A restart reruns the same scan. The settled assignment stays stable.

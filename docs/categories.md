@@ -81,7 +81,7 @@ uses protocol version 2 and keeps `extra.category` as provider evidence.
 ## Asynchronous classifier
 
 `backend/internal/categorization` owns the classifier seam. The current
-implementation is a deterministic keyword mock, versioned as `keyword-v1`.
+implementation is a deterministic keyword mock, versioned as `keyword-v2`.
 
 When `ML_JUDGMENT_URL` names a judgment endpoint, both mains compose a
 composite classifier: keywords answer first and the learner
@@ -96,7 +96,10 @@ transactions with the sanitized `provider_error` code. Context cancellation
 remains an error. The learner fills only eligible
 uncategorized rows, never bank or user assignments, the same as keywords. Each
 stored assignment records the producer that made it, while the evaluation records
-the classifier composition version.
+the classifier composition version. The ML seed is deliberately not regenerated
+for Phase 0, so the learner composition stays `ml-categories-v1` while the
+keyword composition moves to `keyword-v2`; seed regeneration belongs to the
+later retraining phase.
 
 The learner previously opened judgment sessions with no training feedback, so
 user overrides did not train the learner yet; warm weights came from the
@@ -134,6 +137,54 @@ The worker does not classify recurrence rules. Owner-authored transactions are
 also skipped; the user can still assign a category to those transactions through
 the API.
 
+### Keyword rules
+
+The keyword classifier and the learner descriptor signals share one descriptor
+text and one needle matcher. A needle padded with spaces matches whole tokens
+rather than substrings, following the `" INS "` precedent. That boundary form
+keeps `SPA` out of `SPAXX`, `IRS` out of `FIRST`, `TAX` and `TAXES` out of
+`TAXI`, and `METRO` out of `METROPOLIS`, while the bare words still fire for a
+day spa, an IRS payment, estimated taxes, and Valley Metro. A Metropolis
+Parking descriptor still classifies as `TRANSPORTATION` through its `PARKING`
+word, and a later parking rule can claim that intent without fighting the
+transit needle.
+
+Ordered carve-outs keep brand needles from capturing their own exceptions.
+Amazon Web Services is `GENERAL_SERVICES` before the bare `AMAZON` merchandise
+case, and Amazon deposit and payroll inflows are `INCOME`. Safeway Fuel is
+`TRANSPORTATION` before the Safeway food case. Costco descriptors are
+`FOOD_AND_DRINK` in both the keyword classifier and the signals, and `COSTCO`
+no longer appears in the merchandise descriptor signal, so the two sides
+agree. Dividend inflows are `INCOME`.
+
+The transfer and loan rules cover the large patterns that previously emitted
+no signal. A `PAYMENT TO` descriptor that also names a `CARD` is a
+`TRANSFER_OUT` when money leaves. Sallie Mae descriptors and loan autopays are
+`LOAN_PAYMENTS`, while a bare autopay with no loan wording is not captured by
+the loan rule. The SoFi pair is an internal transfer by owner decision: a
+`SOFI ACHPAYMENT` outflow is `TRANSFER_OUT` and the matching interest and late
+fee inflow is `TRANSFER_IN`. A contribution inflow matches none of these rules
+and stays uncategorized. In the descriptor signals, a Safeway Fuel descriptor
+suppresses the food signal. An Amazon Web Services descriptor, including one
+that names only the `AWS` token, suppresses the merchandise signal and emits
+the services signal instead. An Amazon deposit inflow suppresses the
+merchandise signal and emits the payroll signal, matching the keyword rule.
+The model keeps training on competing signals for every other overlap.
+
+### Reprocess
+
+Classifier and model version changes do not requeue stored outcomes by
+themselves. After a composition change the operator runs the one-time
+`category-reprocess` tool against a verified candidate copy of the database,
+as recorded in [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md). The tool
+deletes every inferred assignment and every non-deferred evaluation and resets
+the scan cursors, while keeping deferred evaluations, user assignments, bank
+assignments, and the feedback journal untouched. Its postconditions prove the
+protected rows unchanged in count and content before the candidate may be
+published. The worker then reclassifies from the head with the current
+composition. The exact operator procedure lives in the
+[category-reprocess README](../backend/scripts/one-time/category-reprocess/README.md).
+
 ## API and interface
 
 `GET /v1/transactions` adds `category` and `categorySource` to each transaction row.
@@ -160,8 +211,9 @@ separate from the transaction form.
   preserves. Bank values return on the next sync; inferred values return when
   the worker scans again.
 - Classifier or model revision changes do not requeue evaluated rows. Changed
-  evidence, an explicit user clear, or a future explicit reprocess operation does;
-  `producer` records the version that made the current assignment.
+  evidence, an explicit user clear, or the one-time `category-reprocess`
+  operator tool does; `producer` records the version that made the current
+  assignment.
 - An explicit "uncategorized, do not suggest" state is not implemented.
 
 ## Journal

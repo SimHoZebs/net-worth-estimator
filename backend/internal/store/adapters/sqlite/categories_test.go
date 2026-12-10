@@ -113,7 +113,7 @@ func TestCategoryBatchNeverReplacesBankOrUser(t *testing.T) {
 	if err != nil || len(candidates) != 1 {
 		t.Fatalf("candidates=%+v err=%v", candidates, err)
 	}
-	batch := categoryBatchFor(t, candidates, "keyword-v1", types.TransactionCategoryOutcomeAssigned)
+	batch := categoryBatchFor(t, candidates, "keyword-v2", types.TransactionCategoryOutcomeAssigned)
 	recordCategoryBatch(t, s, batch)
 	if got := loadedCategory(t, s, id); got.Category != types.CategoryTravel || got.Source != types.CategorySourceInferred {
 		t.Fatalf("inferred category=%+v", got)

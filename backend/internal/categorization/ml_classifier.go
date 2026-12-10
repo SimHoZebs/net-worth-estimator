@@ -178,7 +178,7 @@ type CompositeClassifier struct {
 }
 
 // Version identifies the classifier composition in stored assignments.
-func (c CompositeClassifier) Version() string { return "composite/ml-categories-v1+keyword-v1" }
+func (c CompositeClassifier) Version() string { return "composite/ml-categories-v1+keyword-v2" }
 
 // SetFeedbackSource wires the training source into the learner half. A nil
 // learner keeps keyword-only behavior: there is nothing to train.

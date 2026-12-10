@@ -107,20 +107,81 @@ func TestCategoryJudgmentRequestsAbsNormalizeSignedAmounts(t *testing.T) {
 	}
 }
 
+// TestCategoryJudgmentRequestsPhase0Signals covers the same substring traps
+// and Phase 0 carve-outs in the ML descriptor signals: a trap word inside a
+// longer word emits no signal for the trapped kind, and the carve-outs emit
+// only the intended kind.
+func TestCategoryJudgmentRequestsPhase0Signals(t *testing.T) {
+	cases := []struct {
+		name    string
+		input   Input
+		present string
+		absent  []string
+	}{
+		{name: "SPAXX dividend", input: Input{TransactionID: "sig-spaxx-in", Name: "DIVIDEND RECEIVED FIDELITY GOVERNMENT MONEY MARKET (SPAXX)", Direction: "in"}, present: "category:INCOME", absent: []string{"category:PERSONAL_CARE"}},
+		{name: "SPAXX reinvestment", input: Input{TransactionID: "sig-spaxx-out", Name: "REINVESTMENT FIDELITY GOVERNMENT MONEY MARKET (SPAXX)", Direction: "out"}, absent: []string{"category:PERSONAL_CARE"}},
+		{name: "FIRST WATCH", input: Input{TransactionID: "sig-first", Name: "FIRST WATCH 0166 PAT", Direction: "out"}, absent: []string{"category:GOVERNMENT_AND_NON_PROFIT"}},
+		{name: "estimated taxes", input: Input{TransactionID: "sig-taxes", Name: "ESTIMATED TAXES", Direction: "out"}, present: "category:GOVERNMENT_AND_NON_PROFIT"},
+		{name: "taxi cab", input: Input{TransactionID: "sig-taxi", Name: "YELLOW TAXI CAB", Direction: "out"}, absent: []string{"category:GOVERNMENT_AND_NON_PROFIT"}},
+		{name: "Metropolis Parking", input: Input{TransactionID: "sig-parking", Name: "METROPOLIS PARKING", Direction: "out"}, present: "category:TRANSPORTATION"},
+		{name: "Metropolis alone", input: Input{TransactionID: "sig-metropolis", Name: "METROPOLIS", Direction: "out"}, absent: []string{"category:TRANSPORTATION"}},
+		{name: "Valley Metro", input: Input{TransactionID: "sig-metro", Name: "VALLEY METRO MOBILE", Direction: "out"}, present: "category:TRANSPORTATION"},
+		{name: "Amazon web services", input: Input{TransactionID: "sig-aws", Name: "Amazon web services", Direction: "out"}, present: "category:GENERAL_SERVICES", absent: []string{"category:GENERAL_MERCHANDISE"}},
+		{name: "Amazon deposit inflow", input: Input{TransactionID: "sig-amzn-dep", Name: "Amazon Developme PAYMENTS", Direction: "in", Facts: &types.TransactionFacts{Description: "Amazon Developme PAYMENTS", Payee: "Amazon Deposit", Amount: "1.00", Currency: "USD"}}, present: "category:INCOME", absent: []string{"category:GENERAL_MERCHANDISE"}},
+		{name: "Amazon payments inflow", input: Input{TransactionID: "sig-amzn-pays", Name: "Amazon Developme PAYMENTS", Direction: "in"}, present: "category:INCOME", absent: []string{"category:GENERAL_MERCHANDISE"}},
+		{name: "bare AWS token", input: Input{TransactionID: "sig-aws-token", Name: "AMAZON AWS CHARGE", Direction: "out"}, present: "category:GENERAL_SERVICES", absent: []string{"category:GENERAL_MERCHANDISE"}},
+		{name: "Amazon shopping outflow", input: Input{TransactionID: "sig-amzn-shop", Name: "AMAZON MKTPL", Direction: "out"}, present: "category:GENERAL_MERCHANDISE"},
+		{name: "Safeway Fuel", input: Input{TransactionID: "sig-sw-fuel", Name: "SAFEWAY FUEL3613", Direction: "out"}, present: "category:TRANSPORTATION", absent: []string{"category:FOOD_AND_DRINK"}},
+		{name: "Safeway store", input: Input{TransactionID: "sig-sw-store", Name: "SAFEWAY STORE", Direction: "out"}, present: "category:FOOD_AND_DRINK", absent: []string{"category:TRANSPORTATION"}},
+		{name: "Costco by Instacart", input: Input{TransactionID: "sig-costco", Name: "COSTCO BY INSTACART", Direction: "out"}, present: "category:FOOD_AND_DRINK", absent: []string{"category:GENERAL_MERCHANDISE"}},
+		{name: "payment to card", input: Input{TransactionID: "sig-cardpay", Name: "Payment to Chase card ending in 1234", Direction: "out"}, present: "category:TRANSFER_OUT"},
+		{name: "Sallie Mae autopay", input: Input{TransactionID: "sig-sallie", Name: "SALLIE MAE BANK AUTOPAY", Direction: "out"}, present: "category:LOAN_PAYMENTS"},
+		{name: "non-loan autopay", input: Input{TransactionID: "sig-phone-ap", Name: "PHONE AUTOPAY", Direction: "out"}, absent: []string{"category:LOAN_PAYMENTS"}},
+		{name: "SoFi ACH payment", input: Input{TransactionID: "sig-sofi", Name: "Sofi Achpayment PPD", Direction: "out"}, present: "category:TRANSFER_OUT"},
+		{name: "contribution inflow", input: Input{TransactionID: "sig-contrib", Name: "contribution", Direction: "in"}, absent: []string{"category:INCOME", "category:TRANSFER_IN"}},
+	}
+	for _, tc := range cases {
+		input := tc.input
+		if input.Facts == nil {
+			input.Facts = &types.TransactionFacts{Description: input.Name, Amount: "-1.00", Currency: "USD"}
+			if input.Direction == "in" {
+				input.Facts.Amount = "1.00"
+			}
+		}
+		kinds := kindsOf(CategoryJudgmentRequests(input))
+		if tc.present != "" && !kinds[tc.present] {
+			t.Fatalf("%s emitted %+v, want %s", tc.name, kinds, tc.present)
+		}
+		for _, absent := range tc.absent {
+			if kinds[absent] {
+				t.Fatalf("%s emitted %s, must not: %+v", tc.name, absent, kinds)
+			}
+		}
+	}
+}
+
 func TestCategoryJudgmentRequestsReviewedVocabulary(t *testing.T) {
 	cases := []struct {
 		name      string
 		direction string
 		amount    string
 		want      string
+		absent    string
 	}{
-		{"QFC #5881", "out", "-33.00", "category:FOOD_AND_DRINK"},
-		{"LIME*PASS 3DTM", "out", "-9.95", "category:TRANSPORTATION"},
-		{"OPENAI *CHATGPT SUBSCR", "out", "-20.00", "category:GENERAL_SERVICES"},
-		{"Payment Thank You-Mobile", "in", "150.00", "category:TRANSFER_IN"},
-		{"BANK OF AMERICA ACCTVERIFY PPD ID: 9088871070", "in", "0.12", "category:TRANSFER_IN"},
-		{"WA DOL LIC & REG 11241", "out", "-45.00", "category:GOVERNMENT_AND_NON_PROFIT"},
-		{"TM *TICKETMASTER", "out", "-60.00", "category:ENTERTAINMENT"},
+		{"QFC #5881", "out", "-33.00", "category:FOOD_AND_DRINK", ""},
+		{"LIME*PASS 3DTM", "out", "-9.95", "category:TRANSPORTATION", ""},
+		{"OPENAI *CHATGPT SUBSCR", "out", "-20.00", "category:GENERAL_SERVICES", ""},
+		{"Payment Thank You-Mobile", "in", "150.00", "category:TRANSFER_IN", ""},
+		{"BANK OF AMERICA ACCTVERIFY PPD ID: 9088871070", "in", "0.12", "category:TRANSFER_IN", ""},
+		{"WA DOL LIC & REG 11241", "out", "-45.00", "category:GOVERNMENT_AND_NON_PROFIT", ""},
+		{"TM *TICKETMASTER", "out", "-60.00", "category:ENTERTAINMENT", ""},
+		{"PROG DIRECT INS PREM", "out", "-100.00", "category:GENERAL_SERVICES", ""},
+		{"HOMETOWN BOOK STORE", "out", "-10.00", "category:GENERAL_MERCHANDISE", ""},
+		// BOOKS and LIME2 show the whole-token tightening of the one-sided
+		// padded needles: the BOOK and LIME tokens inside longer tokens no
+		// longer emit their signals.
+		{"HOMETOWN BOOKS", "out", "-10.00", "", "category:GENERAL_MERCHANDISE"},
+		{"LIME2 RIDE", "out", "-5.00", "", "category:TRANSPORTATION"},
 	}
 	for _, tc := range cases {
 		requests := CategoryJudgmentRequests(Input{
@@ -129,8 +190,12 @@ func TestCategoryJudgmentRequestsReviewedVocabulary(t *testing.T) {
 			Direction:     tc.direction,
 			Facts:         &types.TransactionFacts{Description: tc.name, Amount: tc.amount, Currency: "USD"},
 		})
-		if kinds := kindsOf(requests); !kinds[tc.want] {
+		kinds := kindsOf(requests)
+		if tc.want != "" && !kinds[tc.want] {
 			t.Fatalf("%s emitted %+v, want %s", tc.name, kinds, tc.want)
+		}
+		if tc.absent != "" && kinds[tc.absent] {
+			t.Fatalf("%s emitted %s, must not: %+v", tc.name, tc.absent, kinds)
 		}
 	}
 }
