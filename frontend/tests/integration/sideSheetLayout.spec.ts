@@ -212,40 +212,79 @@ async function expectTransactionIconAlignment(
 	viewportWidth: number,
 	expectedButtons = 1,
 ): Promise<void> {
-	const geometry = await row.evaluate((el) => {
-		const name = el.querySelector("th") as HTMLElement;
-		const icon = name.querySelector("[data-transaction-icon]") as HTMLElement;
-		const title = name.querySelector("strong") as HTMLElement;
-		const trigger = icon.parentElement as HTMLElement;
-		const amount = el.querySelector("td:last-of-type") as HTMLElement;
-		const table = el.closest('[data-slot="table"]') as HTMLElement;
-		const rowBox = el.getBoundingClientRect();
-		const nameBox = name.getBoundingClientRect();
-		const iconBox = icon.getBoundingClientRect();
-		const titleBox = title.getBoundingClientRect();
-		const tableBox = table.getBoundingClientRect();
-		const triggerStyle = getComputedStyle(trigger);
-		const nameStyle = getComputedStyle(name);
-		const amountStyle = getComputedStyle(amount);
-		return {
-			rowLeft: rowBox.left,
-			nameLeft: nameBox.left,
-			iconLeft: iconBox.left,
-			iconRight: iconBox.right,
-			titleLeft: titleBox.left,
-			tableLeft: tableBox.left,
-			namePaddingLeft: parseFloat(nameStyle.paddingLeft),
-			triggerPaddingLeft: parseFloat(triggerStyle.paddingLeft),
-			triggerGap: parseFloat(triggerStyle.columnGap),
-			triggerTag: trigger.tagName,
-			amountPaddingLeft: parseFloat(amountStyle.paddingLeft),
-			// The row header holds the single open action wrapping the
-			// icon and title; no other button lives in the header.
-			headerButtons: name.querySelectorAll("button").length,
-			headerText: (name.textContent ?? "").trim().length > 0,
-		};
-	});
 	const mobile = viewportWidth < 640;
+	const readGeometry = () =>
+		row.evaluate((el) => {
+			const name = el.querySelector("th") as HTMLElement;
+			const icon = name.querySelector("[data-transaction-icon]") as HTMLElement;
+			const title = name.querySelector("strong") as HTMLElement;
+			const trigger = icon.parentElement as HTMLElement;
+			const amount = el.querySelector("td:last-of-type") as HTMLElement;
+			const table = el.closest('[data-slot="table"]') as HTMLElement;
+			const rowBox = el.getBoundingClientRect();
+			const nameBox = name.getBoundingClientRect();
+			const iconBox = icon.getBoundingClientRect();
+			const titleBox = title.getBoundingClientRect();
+			const tableBox = table.getBoundingClientRect();
+			const triggerStyle = getComputedStyle(trigger);
+			const nameStyle = getComputedStyle(name);
+			const amountStyle = getComputedStyle(amount);
+			return {
+				rowLeft: rowBox.left,
+				nameLeft: nameBox.left,
+				iconLeft: iconBox.left,
+				iconRight: iconBox.right,
+				titleLeft: titleBox.left,
+				tableLeft: tableBox.left,
+				namePaddingLeft: parseFloat(nameStyle.paddingLeft),
+				triggerPaddingLeft: parseFloat(triggerStyle.paddingLeft),
+				triggerGap: parseFloat(triggerStyle.columnGap),
+				triggerTag: trigger.tagName,
+				amountPaddingLeft: parseFloat(amountStyle.paddingLeft),
+				// The row header holds the single open action wrapping the
+				// icon and title; no other button lives in the header.
+				headerButtons: name.querySelectorAll("button").length,
+				headerText: (name.textContent ?? "").trim().length > 0,
+			};
+		});
+	type IconGeometry = Awaited<ReturnType<typeof readGeometry>>;
+	const matches = (geometry: IconGeometry): boolean => {
+		if (geometry.headerButtons !== expectedButtons) return false;
+		if (!geometry.headerText) return false;
+		if (geometry.triggerTag === "BUTTON") return false;
+		if (mobile) {
+			if (Math.abs(geometry.iconLeft - geometry.rowLeft) > 1) return false;
+			if (Math.abs(geometry.nameLeft - geometry.rowLeft) > 1) return false;
+			if (Math.abs(geometry.tableLeft - geometry.rowLeft) > 1) return false;
+			if (geometry.namePaddingLeft !== 0) return false;
+			if (geometry.triggerPaddingLeft !== 0) return false;
+			if (geometry.triggerGap !== 8) return false;
+			if (geometry.amountPaddingLeft !== 8) return false;
+		} else {
+			if (Math.abs(geometry.iconLeft - geometry.nameLeft - 28) > 1)
+				return false;
+			if (geometry.namePaddingLeft !== 20) return false;
+			if (geometry.triggerPaddingLeft !== 8) return false;
+			if (geometry.triggerGap !== 12) return false;
+			if (geometry.amountPaddingLeft !== 12) return false;
+		}
+		return (
+			Math.abs(
+				geometry.titleLeft - (geometry.iconRight + geometry.triggerGap),
+			) <= 1
+		);
+	};
+	// setViewportSize resolves before Chromium applies the new viewport
+	// metrics and media queries, so a single read can observe the previous
+	// breakpoint mid-relayout. Poll until the settled geometry satisfies
+	// the contract instead of asserting on that transient read.
+	await expect
+		.poll(async () => matches(await readGeometry()), {
+			message: `transaction icon alignment settled at ${viewportWidth}px`,
+			timeout: 10_000,
+		})
+		.toBe(true);
+	const geometry = await readGeometry();
 	// One open action in the row header; the icon trigger itself is not a
 	// button. Read-only rows render no action.
 	expect(geometry.headerButtons).toBe(expectedButtons);
