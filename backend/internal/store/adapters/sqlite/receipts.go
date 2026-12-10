@@ -161,7 +161,11 @@ func (s *sqliteStore) GetReceipt(id string) (out types.Receipt, err error) {
 }
 
 func (s *sqliteStore) SaveReceipt(receipt types.Receipt, expectedRevision int64) (types.Receipt, error) {
-	for _, details := range []*types.ReceiptDetails{receipt.Draft, receipt.Confirmed} {
+	slots := []*types.ReceiptDetails{receipt.Draft, receipt.Confirmed}
+	if receipt.Extraction != nil {
+		slots = append(slots, &receipt.Extraction.Details)
+	}
+	for _, details := range slots {
 		if details != nil {
 			if err := types.ValidateReceiptDetails(*details); err != nil {
 				return types.Receipt{}, err

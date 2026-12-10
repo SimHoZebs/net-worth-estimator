@@ -81,6 +81,11 @@ func TestExtractorContractAndSourceSwap(t *testing.T) {
 		t.Fatalf("extraction = %+v, %v", r, err)
 	}
 	details := r.Extraction.Details
+	for _, item := range details.Items {
+		if item.Category != types.CategoryFoodAndDrinkGroceries {
+			t.Fatalf("mock item category = %q, want %q", item.Category, types.CategoryFoodAndDrinkGroceries)
+		}
+	}
 	details.Merchant = "Corrected merchant"
 	r, err = svc.Review(r.ID, r.Revision, details, true)
 	if err != nil {
@@ -121,6 +126,8 @@ func TestExtractionFailureCasesKeepAttachment(t *testing.T) {
 		{"non-receipt", receipts.ExtractionResult{}, receipts.Failure("unrecognized-model", "No receipt details found.", false), "unrecognized-model"},
 		{"unavailable", receipts.ExtractionResult{}, errors.New("secret upstream URL and private text"), "unavailable"},
 		{"malformed", receipts.ExtractionResult{Details: types.ReceiptDetails{Currency: "EUR"}}, nil, "invalid-result"},
+		{"free-text-item-category", receipts.ExtractionResult{Details: types.ReceiptDetails{Items: []types.ReceiptItem{{Description: "Apples", Category: "Groceries"}}}}, nil, "invalid-result"},
+		{"group-item-category", receipts.ExtractionResult{Details: types.ReceiptDetails{Items: []types.ReceiptItem{{Description: "Apples", Category: types.CategoryFoodAndDrink}}}}, nil, "invalid-result"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -205,6 +212,36 @@ func TestManualModeStalenessAndDiagnostics(t *testing.T) {
 	r, err = svc.Get(r.ID)
 	if err != nil || !r.Stale {
 		t.Fatal("missing stale evidence flag")
+	}
+}
+
+func TestReviewItemCategoriesMustBeAssignableOrEmpty(t *testing.T) {
+	_, svc, r := serviceFixture(t, nil)
+	for _, category := range []string{"Groceries", types.CategoryFoodAndDrink, "food_and_drink_groceries"} {
+		details := types.ReceiptDetails{Items: []types.ReceiptItem{{Description: "Apples", Category: category}}}
+		_, err := svc.Review(r.ID, r.Revision, details, false)
+		var failure *receipts.Error
+		if !errors.As(err, &failure) || failure.Code != "invalid-input" {
+			t.Fatalf("category %q review error = %v, want invalid-input", category, err)
+		}
+	}
+	details := types.ReceiptDetails{Items: []types.ReceiptItem{
+		{Description: "Apples", Category: " " + types.CategoryFoodAndDrinkGroceries + " "},
+		{Description: "Bread"},
+	}}
+	saved, err := svc.Review(r.ID, r.Revision, details, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Draft == nil || len(saved.Draft.Items) != 2 || saved.Draft.Items[0].Category != types.CategoryFoodAndDrinkGroceries || saved.Draft.Items[1].Category != "" {
+		t.Fatalf("stored item categories = %+v", saved.Draft)
+	}
+	// A confirmed detail carries the same rule, not just a draft.
+	saved.Draft.Items[0].Category = "Groceries"
+	_, err = svc.Review(r.ID, saved.Revision, *saved.Draft, true)
+	var confirmFailure *receipts.Error
+	if !errors.As(err, &confirmFailure) || confirmFailure.Code != "invalid-input" {
+		t.Fatalf("confirmation error = %v, want invalid-input", err)
 	}
 }
 

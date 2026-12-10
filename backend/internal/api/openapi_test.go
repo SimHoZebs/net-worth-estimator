@@ -254,9 +254,10 @@ func TestServedSpecKeysAreGeneratorSafe(t *testing.T) {
 }
 
 // TestCategoryContractEnumMatchesCategoryKeys pins the category enums in the
-// served contract to the server key sets: the categorize request accepts
-// only assignable keys, while read rows expose every key (a group value is
-// an inferred hint).
+// served contract to the server key sets: the categorize request and receipt
+// item categories accept only assignable keys (receipt items also allow
+// empty), while read rows expose every key (a group value is an inferred
+// hint).
 func TestCategoryContractEnumMatchesCategoryKeys(t *testing.T) {
 	response := httptest.NewRecorder()
 	openAPIHandler(t).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
@@ -279,6 +280,7 @@ func TestCategoryContractEnumMatchesCategoryKeys(t *testing.T) {
 		"TransactionCategoryBody":       types.CategoryAssignableKeys,
 		"TransactionCategoryOutputBody": types.AllCategoryKeys,
 		"TransactionRow":                types.AllCategoryKeys,
+		"ReceiptItem":                   append([]string{""}, types.CategoryAssignableKeys...),
 	}
 	for schema, want := range cases {
 		entry, ok := spec.Components.Schemas[schema]

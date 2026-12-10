@@ -47,7 +47,8 @@ The mock recognizes this synthetic sample:
 
 `backend/internal/receipts/adapters/mock/testdata/market.png`
 
-It produces a USD 12.34 receipt with fractional item quantities. Other images
+It produces a USD 12.34 receipt with fractional item quantities; both sample
+items carry the assignable category key `FOOD_AND_DRINK_GROCERIES`. Other images
 remain valid attachments but receive unavailable-extraction recovery and manual
 entry. The mock never presents sample values as analysis of an unrelated image.
 Stored metadata and API responses retain simulated-source provenance after
@@ -158,6 +159,22 @@ Amounts use integer USD cents. Unknown values remain null. Fractional quantities
 are valid. Total discrepancies and low source confidence produce diagnostics.
 They never rewrite a transaction. Saved transaction changes mark earlier review
 as stale.
+
+Each item's category is an assignable category key (see
+[categories](categories.md#supported-set)) or empty for no category. The HTTP
+contract enforces this at the boundary: the review request validates the item
+category against the verbatim enum (assignable keys or empty) before the
+handler runs, so a broad group, free text, a differently cased key, or a key
+with surrounding whitespace is rejected with 422 and never reaches the
+service. The frontend trims the draft category before sending, and the picker
+only offers valid keys. Below the HTTP boundary, the service trims extraction
+results once and then requires verbatim assignable membership in extraction
+results, drafts, and confirmed details alike, with the existing receipt
+validation errors (an invalid extraction result fails the attempt; an invalid
+draft or confirmation is rejected before saving). In the review dialog the
+item category uses the same grouped, spending-first picker as the transaction
+detail, with a **No category** choice; picking one only updates the receipt
+draft until the owner saves or confirms the receipt.
 
 ## Lifecycle and privacy
 

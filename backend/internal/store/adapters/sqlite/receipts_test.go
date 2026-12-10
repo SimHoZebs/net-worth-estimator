@@ -102,6 +102,28 @@ func TestReceiptsStayPlanScopedAndPreserveModel(t *testing.T) {
 	}
 }
 
+func TestSaveReceiptValidatesExtractionItemCategory(t *testing.T) {
+	d := openSharedTestDatabase(t)
+	s := privateTestPlan(t, d, "receipt-extraction-category")
+	p := seedReceiptTransaction(t, s)
+	r, err := s.CreateReceipt(context.Background(), p.ID, "receipt.png", types.ReceiptImage{Bytes: []byte("pixels"), MediaType: "image/png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Extraction = &types.ReceiptExtraction{Details: types.ReceiptDetails{Items: []types.ReceiptItem{{Description: "Apples", Category: "Groceries"}}}}
+	if _, err := s.SaveReceipt(r, r.Revision); err == nil {
+		t.Fatal("free-text extraction item category saved")
+	}
+	r.Extraction.Details.Items[0].Category = types.CategoryFoodAndDrinkGroceries
+	saved, err := s.SaveReceipt(r, r.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Extraction == nil || saved.Extraction.Details.Items[0].Category != types.CategoryFoodAndDrinkGroceries {
+		t.Fatalf("saved extraction = %+v", saved.Extraction)
+	}
+}
+
 func TestReceiptLifecycleTransactionEditsAndRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "receipts.db")
 	s, err := Open(path)

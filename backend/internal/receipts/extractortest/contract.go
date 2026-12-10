@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/receipts"
@@ -19,6 +20,14 @@ func Run(t *testing.T, adapter receipts.ReceiptExtractor, input receipts.Extract
 		result, err := adapter.Extract(context.Background(), input)
 		if err != nil {
 			t.Fatal(err)
+		}
+		// Adapters must emit item categories verbatim, before validation
+		// trims them: an assignable key or empty, with no surrounding
+		// whitespace for the service to hide.
+		for _, item := range result.Details.Items {
+			if item.Category != strings.TrimSpace(item.Category) || (item.Category != "" && !types.AssignableCategory(item.Category)) {
+				t.Fatalf("adapter returned non-verbatim item category %q", item.Category)
+			}
 		}
 		if err := types.ValidateReceiptDetails(result.Details); err != nil {
 			t.Fatal(err)

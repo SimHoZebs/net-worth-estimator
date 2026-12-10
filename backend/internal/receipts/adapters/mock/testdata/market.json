@@ -8,7 +8,7 @@
   "discountCents": 0,
   "totalCents": 1234,
   "items": [
-    {"description": "Apples", "quantity": 1.5, "unitPriceCents": 250, "totalCents": 375, "category": ""},
-    {"description": "Bread", "quantity": 2, "unitPriceCents": 400, "totalCents": 800, "category": ""}
+    {"description": "Apples", "quantity": 1.5, "unitPriceCents": 250, "totalCents": 375, "category": "FOOD_AND_DRINK_GROCERIES"},
+    {"description": "Bread", "quantity": 2, "unitPriceCents": 400, "totalCents": 800, "category": "FOOD_AND_DRINK_GROCERIES"}
   ]
 }

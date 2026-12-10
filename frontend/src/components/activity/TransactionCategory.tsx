@@ -1,43 +1,14 @@
 import { useId, useState } from "react";
-import {
-	ArrowDownLeft,
-	ArrowUpRight,
-	BriefcaseBusiness,
-	Bus,
-	Car,
-	CarTaxiFront,
-	Clapperboard,
-	Coffee,
-	CreditCard,
-	Fuel,
-	HeartPulse,
-	House,
-	Landmark,
-	LoaderCircle,
-	Plane,
-	ReceiptText,
-	Settings,
-	ShoppingBag,
-	ShoppingBasket,
-	Sparkles,
-	Tag,
-	Utensils,
-	UtensilsCrossed,
-	Wrench,
-	type LucideIcon,
-} from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { categorizeTransaction } from "@/api/generated/endpoints.ts";
 import {
 	categoryGroup,
 	isAssignableCategory,
 	transactionCategoryLabel,
 	transactionCategoryLabels,
-	transactionCategoryPickerOptions,
 	transactionCategorySourceLabel,
 	transactionCategorySourceOf,
 	type AssignableCategory,
-	type TransactionCategoryGroup,
-	type TransactionCategoryLeafOption,
 } from "../../domain/categories.ts";
 import { refreshTransactions } from "../../state/workspaceResources.ts";
 import { useSavedTransactions } from "../../state/savedState.ts";
@@ -49,67 +20,7 @@ import {
 	transactionDetailFieldStyles,
 	transactionDetailLabelStyles,
 } from "./activityStyles.ts";
-import {
-	Select,
-	SelectContent,
-	SelectGroup,
-	SelectGroupLabel,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select.tsx";
-
-export const categoryIcons: Record<TransactionCategoryGroup, LucideIcon> = {
-	INCOME: BriefcaseBusiness,
-	TRANSFER_IN: ArrowDownLeft,
-	TRANSFER_OUT: ArrowUpRight,
-	LOAN_PAYMENTS: CreditCard,
-	BANK_FEES: ReceiptText,
-	ENTERTAINMENT: Clapperboard,
-	FOOD_AND_DRINK: Utensils,
-	GENERAL_MERCHANDISE: ShoppingBag,
-	HOME_IMPROVEMENT: Wrench,
-	MEDICAL: HeartPulse,
-	PERSONAL_CARE: Sparkles,
-	GENERAL_SERVICES: Settings,
-	GOVERNMENT_AND_NON_PROFIT: Landmark,
-	TRANSPORTATION: Car,
-	TRAVEL: Plane,
-	RENT_AND_UTILITIES: House,
-};
-
-export const leafCategoryIcons: Partial<
-	Record<AssignableCategory, LucideIcon>
-> = {
-	FOOD_AND_DRINK_GROCERIES: ShoppingBasket,
-	FOOD_AND_DRINK_DINING_OUT: UtensilsCrossed,
-	FOOD_AND_DRINK_COFFEE: Coffee,
-	TRANSPORTATION_PUBLIC_TRANSIT: Bus,
-	TRANSPORTATION_GAS: Fuel,
-	TRANSPORTATION_TAXIS_AND_RIDE_SHARES: CarTaxiFront,
-};
-
-export function categoryIcon(key: string): LucideIcon {
-	if (isAssignableCategory(key)) {
-		const leafIcon = leafCategoryIcons[key];
-		if (leafIcon) return leafIcon;
-	}
-	return categoryIcons[categoryGroup(key) as TransactionCategoryGroup] ?? Tag;
-}
-
-function renderLeaf(option: TransactionCategoryLeafOption) {
-	const Icon = categoryIcon(option.value);
-	return (
-		<SelectItem key={option.value} value={option.value}>
-			<Icon
-				size={16}
-				aria-hidden="true"
-				className="flex-none text-muted-foreground"
-			/>
-			<span className="min-w-0 flex-1 truncate">{option.label}</span>
-		</SelectItem>
-	);
-}
+import { CategoryPicker } from "../categories/CategoryPicker.tsx";
 
 function isInferredGroupHint(key: string): boolean {
 	return (
@@ -196,64 +107,47 @@ export function TransactionCategory({
 				Category
 			</FieldLabel>
 			<div className="flex min-w-0 flex-col items-start gap-2">
-				<Select
+				<CategoryPicker
+					id={triggerId}
 					value={selected}
 					disabled={disabled}
+					ariaLabelledby={[labelId, valueId, sourceLabel ? sourceId : ""]
+						.filter(Boolean)
+						.join(" ")}
+					ariaBusy={saving || loading}
+					className={`${transactionDetailControlStyles} w-full min-w-0`}
+					selectedLabel={selectedLabel}
+					valueId={valueId}
+					valueMuted={showInferredGroupHint}
+					trailing={
+						<>
+							{sourceLabel && (
+								<span
+									id={sourceId}
+									className={
+										showInferredGroupHint
+											? "shrink-0 text-xs text-muted-foreground"
+											: "sr-only"
+									}
+								>
+									{sourceLabel}
+								</span>
+							)}
+							{saving && (
+								<LoaderCircle
+									size={16}
+									aria-hidden="true"
+									className="flex-none motion-safe:animate-spin text-muted-foreground"
+								/>
+							)}
+						</>
+					}
 					onValueChange={(next) => {
 						if (next === null || !isAssignableCategory(next)) return;
 						setDraft(next);
 						void save(next);
 					}}
-				>
-					<SelectTrigger
-						id={triggerId}
-						aria-labelledby={[labelId, valueId, sourceLabel ? sourceId : ""]
-							.filter(Boolean)
-							.join(" ")}
-						aria-busy={saving || loading}
-						className={`${transactionDetailControlStyles} w-full min-w-0`}
-					>
-						<span
-							id={valueId}
-							className={`min-w-0 flex-1 ${
-								showInferredGroupHint ? "text-muted-foreground" : ""
-							}`}
-						>
-							<SelectValue>{selectedLabel}</SelectValue>
-						</span>
-						{sourceLabel && (
-							<span
-								id={sourceId}
-								className={
-									showInferredGroupHint
-										? "shrink-0 text-xs text-muted-foreground"
-										: "sr-only"
-								}
-							>
-								{sourceLabel}
-							</span>
-						)}
-						{saving && (
-							<LoaderCircle
-								size={16}
-								aria-hidden="true"
-								className="flex-none motion-safe:animate-spin text-muted-foreground"
-							/>
-						)}
-					</SelectTrigger>
-					<SelectContent>
-						{transactionCategoryPickerOptions.map((option) =>
-							option.kind === "group" ? (
-								<SelectGroup key={option.key}>
-									<SelectGroupLabel>{option.label}</SelectGroupLabel>
-									{option.options.map(renderLeaf)}
-								</SelectGroup>
-							) : (
-								renderLeaf(option)
-							),
-						)}
-					</SelectContent>
-				</Select>
+				/>
 				{canReset && (
 					<Button
 						type="button"

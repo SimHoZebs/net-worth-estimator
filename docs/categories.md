@@ -37,7 +37,8 @@ learner's internal hierarchy, in this display and tie-break order:
 **Assignable keys** are the specific leaves prefixed by their group, plus the
 four leafless groups `INCOME`, `LOAN_PAYMENTS`, `HOME_IMPROVEMENT`, and
 `TRAVEL` (39 keys in total). User and bank assignments must hold an assignable
-key. The leaves are:
+key, and so must a receipt item's category, which may also be empty for no
+category. The leaves are:
 
 - `FOOD_AND_DRINK`: `GROCERIES`, `DINING_OUT`, `COFFEE`, `DELIVERY`
 - `TRANSPORTATION`: `PUBLIC_TRANSIT`, `GAS`, `PARKING_AND_TOLLS`,
@@ -325,6 +326,18 @@ An inferred row holding a broad-group provisional hint shows
 as a final category. Opening the picker lets the owner choose a leaf, with the
 hinted group's section available; choosing a leaf saves that assignable key.
 A user or bank row never shows this state.
+
+Receipt items reuse the same grouped picker and the same assignable set. An
+item's category is an assignable key or empty for no category, offered as a
+**No category** choice in the picker; it is a form field in the receipt draft,
+so it saves only with the draft or confirmation, never immediately. Over HTTP
+the item category must already be a verbatim enum key or empty — a broad
+group, free text, or padded value fails request validation with 422 before the
+handler runs — and the frontend trims the draft value before sending. Below
+that boundary the receipt service trims extraction results once and requires
+verbatim membership in the assignable set, rejecting a broad group or any
+other value in extraction results, drafts, and confirmed details. See
+[receipt evidence](receipts.md).
 
 ## Boundaries
 

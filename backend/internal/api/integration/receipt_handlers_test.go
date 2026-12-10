@@ -170,6 +170,45 @@ func TestReceiptHTTPContractSurvivesAdapterSwap(t *testing.T) {
 	}
 }
 
+// The item category enum is validated at the HTTP boundary before the
+// handler: only a verbatim assignable key or empty reaches the service, so a
+// broad group, free text, or a padded key is a 422 here even though the
+// service trims extraction results below the boundary.
+func TestReceiptItemCategoryHTTPEnum(t *testing.T) {
+	db := receiptAPIStore(t)
+	h := New(db, Config{})
+	r := decodeReceipt(t, receiptUpload(t, h, receiptmock.SampleImage))
+	patch := func(category string) *httptest.ResponseRecorder {
+		details := map[string]any{
+			"merchant": "Sample Market", "date": "2026-10-20", "currency": "USD",
+			"totalCents": 1234, "subtotalCents": nil, "taxCents": nil, "tipCents": nil, "discountCents": nil,
+			"items": []map[string]any{{
+				"description": "Apples", "quantity": nil, "unitPriceCents": nil, "totalCents": 375, "category": category,
+			}},
+		}
+		body := map[string]any{"revision": r.Revision, "details": details, "confirm": false}
+		w := receiptRequest(h, "PATCH", "/v1/receipts/"+r.ID, body)
+		if w.Code == 200 {
+			r = decodeReceipt(t, w)
+		}
+		return w
+	}
+	for _, category := range []string{"", types.CategoryFoodAndDrinkGroceries} {
+		w := patch(category)
+		if w.Code != 200 {
+			t.Fatalf("category %q=%d %s, want 200", category, w.Code, w.Body.String())
+		}
+		if got := r.Draft.Items[0].Category; got != category {
+			t.Fatalf("stored category=%q, want %q", got, category)
+		}
+	}
+	for _, category := range []string{types.CategoryFoodAndDrink, "Groceries", " " + types.CategoryFoodAndDrinkGroceries + " ", "  "} {
+		if w := patch(category); w.Code != 422 {
+			t.Fatalf("category %q=%d %s, want 422 at the HTTP boundary", category, w.Code, w.Body.String())
+		}
+	}
+}
+
 func TestReceiptReadOnlyAndInputBoundaries(t *testing.T) {
 	db := receiptAPIStore(t)
 	h := New(db, Config{})

@@ -255,6 +255,7 @@ export * from './receipt.ts';
 export * from './receiptDetails.ts';
 export * from './receiptExtraction.ts';
 export * from './receiptItem.ts';
+export * from './receiptItemCategory.ts';
 export * from './receiptOutputBody.ts';
 export * from './receiptProblem.ts';
 export * from './receiptProvenance.ts';

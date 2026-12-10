@@ -1,5 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { emptyReceiptItem, type ReceiptItemDraft } from "@/domain/receipt.ts";
+import { isAssignableCategory } from "@/domain/categories.ts";
+import { CategoryPicker } from "@/components/categories/CategoryPicker.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
 	Field,
@@ -24,7 +26,9 @@ function ItemField({
 }) {
 	return (
 		<Field className={cn("min-w-0", wide && "sm:col-span-2")}>
-			<FieldLabel htmlFor={id}>{label}</FieldLabel>
+			<FieldLabel id={`${id}-label`} htmlFor={id}>
+				{label}
+			</FieldLabel>
 			{children(id)}
 		</Field>
 	);
@@ -128,14 +132,22 @@ export function ReceiptItems({
 					</ItemField>
 					<ItemField id={`item-${index}-category`} label="Category">
 						{(id) => (
-							<Input
+							<CategoryPicker
 								id={id}
 								name={`item-${index}-category`}
 								value={item.category}
-								maxLength={80}
-								onChange={(event) =>
-									update(index, { category: event.target.value })
-								}
+								disabled={disabled}
+								allowNoCategory
+								ariaLabelledby={`${id}-label ${id}-value`}
+								valueId={`${id}-value`}
+								className="w-full min-w-0"
+								onValueChange={(next) => {
+									if (next === "") {
+										update(index, { category: "" });
+									} else if (next !== null && isAssignableCategory(next)) {
+										update(index, { category: next });
+									}
+								}}
 							/>
 						)}
 					</ItemField>

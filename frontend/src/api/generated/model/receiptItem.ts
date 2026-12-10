@@ -4,10 +4,14 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { ReceiptItemCategory } from './receiptItemCategory.ts';
 
 export interface ReceiptItem {
-  /** @maxLength 80 */
-  category: string;
+  /**
+     * Assignable category key, or empty for no category
+     * @maxLength 80
+     */
+  category: ReceiptItemCategory;
   /** @maxLength 300 */
   description: string;
   /** @nullable */

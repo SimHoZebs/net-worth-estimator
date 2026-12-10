@@ -3,6 +3,7 @@ import type {
 	ReceiptDetails,
 	ReceiptItem,
 } from "@/api/generated/model/index.ts";
+import { isAssignableCategory } from "./categories.ts";
 
 export function receiptReviewLabel(
 	receipt: Pick<Receipt, "draft" | "confirmed">,
@@ -83,9 +84,14 @@ export function receiptDetails(draft: ReceiptDraft): ReceiptDetails {
 		const quantity = item.quantity.trim() ? Number(item.quantity) : null;
 		if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0))
 			throw new Error("Item quantities must be positive numbers.");
+		const category = item.category.trim();
+		if (category !== "" && !isAssignableCategory(category))
+			throw new Error(
+				"Choose a category for each receipt item, or leave it with no category.",
+			);
 		return {
 			description: item.description.trim(),
-			category: item.category.trim(),
+			category: category as ReceiptItem["category"],
 			quantity,
 			unitPriceCents: parseReceiptMoney(item.unitPrice),
 			totalCents: parseReceiptMoney(item.total),

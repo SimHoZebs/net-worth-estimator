@@ -14,11 +14,8 @@ import {
 	type AssignableCategory,
 } from "../../domain/categories.ts";
 import { financialModelFixture } from "../../mocks/financialModel.ts";
-import {
-	categoryIcon,
-	categoryIcons,
-	TransactionCategory,
-} from "./TransactionCategory.tsx";
+import { TransactionCategory } from "./TransactionCategory.tsx";
+import { categoryIcon, categoryIcons } from "../categories/CategoryPicker.tsx";
 
 const mocks = vi.hoisted(() => ({
 	rows: null as Transaction[] | null,

@@ -64,3 +64,23 @@ it("preserves unknown values and fractional item quantities", () => {
 	draft.items[0]!.quantity = "zero";
 	expect(() => receiptDetails(draft)).toThrow(/quantities/);
 });
+
+it("keeps assignable item categories verbatim and rejects free text", () => {
+	const draft = receiptDraft();
+	draft.items = [
+		{
+			...emptyReceiptItem(),
+			description: "Apples",
+			category: " FOOD_AND_DRINK_GROCERIES ",
+		},
+		{ ...emptyReceiptItem(), description: "Bread" },
+	];
+	const details = receiptDetails(draft);
+	expect(details.items?.[0]?.category).toBe("FOOD_AND_DRINK_GROCERIES");
+	expect(details.items?.[1]?.category).toBe("");
+
+	for (const category of ["Groceries", "FOOD_AND_DRINK"]) {
+		draft.items[0]!.category = category;
+		expect(() => receiptDetails(draft)).toThrow(/category/);
+	}
+});
