@@ -6,10 +6,11 @@
  */
 import type { TransactionAmountResolution } from './transactionAmountResolution.ts';
 import type { TransactionClaim } from './transactionClaim.ts';
+import type { TransactionRowCategory } from './transactionRowCategory.ts';
 
 export interface TransactionRow {
   amount: TransactionAmountResolution;
-  category?: string;
+  category?: TransactionRowCategory;
   categorySource?: string;
   claim?: TransactionClaim;
   /** @nullable */

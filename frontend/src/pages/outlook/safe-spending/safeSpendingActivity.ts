@@ -5,7 +5,10 @@ import {
 	accountTransactions,
 	type AccountTransaction,
 } from "@/domain/accountActivity.ts";
-import { transactionCategoryLabels } from "@/domain/categories.ts";
+import {
+	categoryGroup,
+	transactionCategoryLabels,
+} from "@/domain/categories.ts";
 import { isoDate, moneyCents, roundMoney } from "@/domain/format.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import {
@@ -37,12 +40,11 @@ export interface SafeSpendingActivity {
 const roundCents = roundMoney;
 
 function isSpendCategory(category: string | null | undefined): boolean {
+	if (category == null || !Object.hasOwn(transactionCategoryLabels, category))
+		return false;
+	const group = categoryGroup(category);
 	return (
-		category != null &&
-		Object.hasOwn(transactionCategoryLabels, category) &&
-		category !== "INCOME" &&
-		category !== "TRANSFER_IN" &&
-		category !== "TRANSFER_OUT"
+		group !== "INCOME" && group !== "TRANSFER_IN" && group !== "TRANSFER_OUT"
 	);
 }
 

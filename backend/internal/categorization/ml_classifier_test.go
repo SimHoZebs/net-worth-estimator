@@ -261,7 +261,7 @@ func TestCompositeClassifierFallsBackOnMLError(t *testing.T) {
 		ML:      NewMLClassifier(stubProvider{err: errors.New("provider down")}),
 		Keyword: KeywordClassifier{},
 	}
-	if composite.Version() != "composite/ml-categories-v1+keyword-v2" {
+	if composite.Version() != "composite/ml-categories-v1+keyword-v5" {
 		t.Fatalf("version=%q", composite.Version())
 	}
 	results, err := composite.Classify(context.Background(), []Input{{TransactionID: "txn-kw", Name: "SHELL OIL", Direction: "out"}})
@@ -269,7 +269,7 @@ func TestCompositeClassifierFallsBackOnMLError(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, ok := results["txn-kw"]
-	if !ok || got.Category != types.CategoryTransportation || got.Producer != "keyword-v2" {
+	if !ok || got.Category != types.CategoryTransportationGas || got.Producer != "keyword-v5" {
 		t.Fatalf("results=%+v", results)
 	}
 }
@@ -293,14 +293,14 @@ func TestCompositeClassifierDefinesEveryOutcomeOnMLError(t *testing.T) {
 	}
 	inputs := []Input{
 		{TransactionID: "txn-kw", Name: "SHELL OIL", Direction: "out"},
-		{TransactionID: "txn-ml", Name: "QFC #5881", Direction: "out"},
+		{TransactionID: "txn-ml", Name: "CHICKEN PLACE", Direction: "out"},
 		{TransactionID: "txn-empty", Name: "LOCAL SHOP", Direction: "out"},
 	}
 	results, err := composite.Classify(context.Background(), inputs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := results["txn-kw"]; got.Outcome != OutcomeAssigned || got.Category != types.CategoryTransportation {
+	if got := results["txn-kw"]; got.Outcome != OutcomeAssigned || got.Category != types.CategoryTransportationGas {
 		t.Fatalf("keyword answer=%+v", got)
 	}
 	if got := results["txn-ml"]; got.Outcome != OutcomeDeferred || got.ProblemCode != types.TransactionCategoryProblemProvider {
@@ -314,7 +314,7 @@ func TestCompositeClassifierDefinesEveryOutcomeOnMLError(t *testing.T) {
 func TestCompositeClassifierBackfillsSkippedTransactions(t *testing.T) {
 	inputs := []Input{
 		{TransactionID: "txn-kw", Name: "SHELL OIL", Direction: "out"},
-		{TransactionID: "txn-ml", Name: "QFC #5881", Direction: "out"},
+		{TransactionID: "txn-ml", Name: "CHICKEN PLACE", Direction: "out"},
 	}
 	requests := CategoryJudgmentRequests(inputs[1])
 	var judgments []types.AnalysisJudgment
@@ -329,7 +329,7 @@ func TestCompositeClassifierBackfillsSkippedTransactions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := results["txn-kw"]; got.Category != types.CategoryTransportation || got.Producer != "keyword-v2" {
+	if got := results["txn-kw"]; got.Category != types.CategoryTransportationGas || got.Producer != "keyword-v5" {
 		t.Fatalf("keyword answer=%+v", results)
 	}
 	if got := results["txn-ml"]; got.Category != types.CategoryFoodAndDrink || got.Producer != "ml-categories-v1" {
@@ -341,7 +341,7 @@ func TestCompositeClassifierNeverReplacesKeywordAnswers(t *testing.T) {
 	// NETFLIX WHOLE FOODS is claimed by both sides with different answers:
 	// keywords match WHOLE FOODS before the entertainment branch, while the
 	// learner with all-supported judgments picks ENTERTAINMENT first in
-	// CategoryKeys order. Only keyword-first keeps FOOD_AND_DRINK here; the
+	// CategoryKeys order. Only keyword-first keeps the groceries leaf here; the
 	// old ML-first order returns ENTERTAINMENT and fails this test.
 	input := Input{TransactionID: "txn-both", Name: "NETFLIX WHOLE FOODS", Direction: "out"}
 	var judgments []types.AnalysisJudgment
@@ -356,7 +356,7 @@ func TestCompositeClassifierNeverReplacesKeywordAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := results["txn-both"]; got.Category != types.CategoryFoodAndDrink || got.Producer != "keyword-v2" {
+	if got := results["txn-both"]; got.Category != types.CategoryFoodAndDrinkGroceries || got.Producer != "keyword-v5" {
 		t.Fatalf("keyword answer replaced=%+v", results)
 	}
 }

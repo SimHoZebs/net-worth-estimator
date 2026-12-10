@@ -384,11 +384,11 @@ func TestCategoryBatchSkipsStaleEvidenceAndPreservesPrecedence(t *testing.T) {
 		t.Fatalf("candidates=%+v err=%v", candidates, err)
 	}
 	if _, err := s.db.Exec(`INSERT INTO transaction_categories(transaction_id, category, source, producer, updated_at, user_id)
-		VALUES (?, ?, 'user', '', 1, ?)`, userOwned, types.CategoryMedical); err != nil {
+		VALUES (?, ?, 'user', '', 1, ?)`, userOwned, types.CategoryMedicalCare); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec(`INSERT INTO transaction_categories(transaction_id, category, source, producer, updated_at, user_id)
-		VALUES (?, ?, 'bank', 'simplefin', 1, ?)`, bankOwned, types.CategoryFoodAndDrink); err != nil {
+		VALUES (?, ?, 'bank', 'simplefin', 1, ?)`, bankOwned, types.CategoryFoodAndDrinkGroceries); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec(`UPDATE transactions SET name = ? WHERE id = ? AND user_id = ?`, "CHANGED BEFORE PUBLISH", stale); err != nil {
@@ -404,10 +404,10 @@ func TestCategoryBatchSkipsStaleEvidenceAndPreservesPrecedence(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, stale).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("stale evaluation count=%d err=%v", count, err)
 	}
-	if got := loadedCategory(t, s, userOwned); got.Category != types.CategoryMedical || got.Source != types.CategorySourceUser {
+	if got := loadedCategory(t, s, userOwned); got.Category != types.CategoryMedicalCare || got.Source != types.CategorySourceUser {
 		t.Fatalf("user precedence changed: %+v", got)
 	}
-	if got := loadedCategory(t, s, bankOwned); got.Category != types.CategoryFoodAndDrink || got.Source != types.CategorySourceBank {
+	if got := loadedCategory(t, s, bankOwned); got.Category != types.CategoryFoodAndDrinkGroceries || got.Source != types.CategorySourceBank {
 		t.Fatalf("bank precedence changed: %+v", got)
 	}
 	if got := loadedCategory(t, s, assigned); got.Category != types.CategoryTravel || got.Source != types.CategorySourceInferred {
@@ -456,7 +456,7 @@ func TestExplicitUserAssignAndClearDeleteEvaluation(t *testing.T) {
 		t.Fatalf("candidates=%+v err=%v", candidates, err)
 	}
 	recordCategoryBatch(t, s, categoryBatchFor(t, candidates, "classifier-v1"))
-	category := types.CategoryMedical
+	category := types.CategoryMedicalCare
 	if _, err := s.SetUserTransactionCategory(id, &category); err != nil {
 		t.Fatal(err)
 	}
@@ -486,7 +486,7 @@ func TestUserCategoryJournalFailureRollsBackEvaluationDeletion(t *testing.T) {
 		BEGIN SELECT RAISE(ABORT, 'test failure'); END`); err != nil {
 		t.Fatal(err)
 	}
-	category := types.CategoryMedical
+	category := types.CategoryMedicalCare
 	if _, err := s.SetUserTransactionCategory(id, &category); err == nil {
 		t.Fatal("expected journal failure")
 	}

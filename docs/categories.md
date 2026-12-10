@@ -10,33 +10,73 @@ The server owns a fixed set of Plaid personal finance primary categories. The
 keys live in `backend/internal/types/category.go`; there is no category
 taxonomy table.
 
-- `INCOME`
-- `TRANSFER_IN`
-- `TRANSFER_OUT`
-- `LOAN_PAYMENTS`
-- `BANK_FEES`
-- `ENTERTAINMENT`
-- `FOOD_AND_DRINK`
-- `GENERAL_MERCHANDISE`
-- `HOME_IMPROVEMENT`
-- `MEDICAL`
-- `PERSONAL_CARE`
-- `GENERAL_SERVICES`
-- `GOVERNMENT_AND_NON_PROFIT`
-- `TRANSPORTATION`
-- `TRAVEL`
-- `RENT_AND_UTILITIES`
+The 16 Plaid primary keys are **groups**. A broad group such as
+`FOOD_AND_DRINK` is not a category: groups are display sections and the
+learner's internal hierarchy, in this display and tie-break order:
+
+- `INCOME`, `TRANSFER_IN`, `TRANSFER_OUT`, `LOAN_PAYMENTS`, `BANK_FEES`,
+  `ENTERTAINMENT`, `FOOD_AND_DRINK`, `GENERAL_MERCHANDISE`,
+  `HOME_IMPROVEMENT`, `MEDICAL`, `PERSONAL_CARE`, `GENERAL_SERVICES`,
+  `GOVERNMENT_AND_NON_PROFIT`, `TRANSPORTATION`, `TRAVEL`,
+  `RENT_AND_UTILITIES`
+
+**Assignable keys** are the specific leaves prefixed by their group, plus the
+four leafless groups `INCOME`, `LOAN_PAYMENTS`, `HOME_IMPROVEMENT`, and
+`TRAVEL` (39 keys in total). User and bank assignments must hold an assignable
+key. The leaves are:
+
+- `FOOD_AND_DRINK`: `GROCERIES`, `DINING_OUT`, `COFFEE`, `DELIVERY`
+- `TRANSPORTATION`: `PUBLIC_TRANSIT`, `GAS`, `PARKING_AND_TOLLS`,
+  `TAXIS_AND_RIDE_SHARES`, `BIKES_AND_SCOOTERS`, `CAR_UPKEEP`
+- `RENT_AND_UTILITIES`: `HOUSING_BILLS`, `PHONE`
+- `GENERAL_MERCHANDISE`: `CLOTHING_AND_ACCESSORIES`, `ELECTRONICS`, `GIFTS`,
+  `GENERAL_SHOPPING`
+- `GENERAL_SERVICES`: `INSURANCE`, `SOFTWARE_AND_SUBSCRIPTIONS`, `PETS`,
+  `OTHER_SERVICES`
+- `ENTERTAINMENT`: `STREAMING`, `MOVIES_AND_EVENTS`, `GAMES_AND_HOBBIES`
+- `MEDICAL`: `PHARMACY`, `CARE`
+- `PERSONAL_CARE`: `GYMS_AND_FITNESS`, `HAIR_AND_BEAUTY`
+- `BANK_FEES`: `INTEREST_CHARGED`, `CHARGES` (outflow only; interest inflows
+  are never fees)
+- `GOVERNMENT_AND_NON_PROFIT`: `TAXES_AND_GOVERNMENT_FEES`, `DONATIONS`
+- `TRANSFER_OUT`: `ACCOUNT_TRANSFER`, `PAYMENTS_TO_PEOPLE`
+- `TRANSFER_IN`: `ACCOUNT_TRANSFER`, `FROM_PEOPLE`
+
+An inferred assignment may additionally hold the key of a group that has
+leaves as a provisional hint when the learner knows the group but no leaf
+applies. Such a hint is never a final category. The leafless groups
+(`INCOME`, `LOAN_PAYMENTS`, `HOME_IMPROVEMENT`, `TRAVEL`) are assignable, so
+an inferred value holding one of them is a final category, not a hint. The categorize request enum is exactly the
+assignable set (39 keys); reads use all keys (16 groups plus 35 leaves, 51
+in total): transaction rows and the categorize response expose the full
+key set, so a group value there is an inferred hint. `BANK_FEES` and
+`BANK_FEES_*` are money-out only on every path (see Precedence). Mixed
+merchants resolve to their predominant use, not the group:
+Costco and QFC are `FOOD_AND_DRINK_GROCERIES`, Amazon, Target, and Walmart
+are `GENERAL_MERCHANDISE_GENERAL_SHOPPING`, and Walgreens and CVS are
+`MEDICAL_PHARMACY`.
 
 Bank detail is preserved in `transaction_source_facts` when the provider sends
 it as a string of at most 500 characters. Object-valued or oversized `extra`
-values are dropped. Only the primary key is stored and returned.
+values are dropped. Only the mapped primary key is stored and returned.
 
 ## Precedence
 
-1. A user assignment always wins.
-2. A supported bank value replaces an inferred value.
-3. An inferred value fills only when no assignment exists.
+1. A user assignment always wins. It must hold an assignable key.
+2. A supported bank value replaces an inferred value. A bank value resolves
+   only to assignable keys.
+3. An inferred value fills only when no assignment exists. It may hold a
+   leaf, an assignable leafless group, or a group hint.
 4. Otherwise the transaction stays uncategorized.
+
+`BANK_FEES` and `BANK_FEES_*` are money-out only, enforced by one shared
+direction check (`CategoryDirectionAllowed`, direction from
+`source_account_id`): a user assignment on an inflow is rejected and the
+categorize API answers 422; a bank hint naming a fee key on an inflow is
+unsupported, clears any previous bank assignment, and falls through to the
+classifier without failing the sync; the classifier batch rejects a fee
+assignment on an inflow; and the learner never judges `BANK_FEES` for an
+inflow because its question is outflow-only.
 
 Clearing a user assignment restores the last supported bank value. Without a
 supported bank value, the assignment is removed and the classifier may run
@@ -71,8 +111,13 @@ transaction.
 
 SimpleFIN v2 has no standard category field. `extra.category` is
 provider-specific. The adapter keeps it as source evidence and maps only
-supported values or common aliases onto the fixed set. An unknown value falls
-through to the classifier.
+assignable values onto the fixed set: an exact assignable key first, then a
+detailed value whose leaf prefix (or leafless-group prefix) is assignable,
+then common aliases mapped to leaves. A bank value that resolves only to a
+group with leaves (a bare group, or a detailed value under one) is not
+assignable, so it falls through to the classifier rather than being stored.
+Aliases that named only a group with no unambiguous leaf were dropped.
+An unknown value likewise falls through to the classifier.
 
 SimpleFIN v2 adds structured errors and connections, not categories. The
 planned merchant category code is not available from the Bridge. The sync
@@ -81,7 +126,9 @@ uses protocol version 2 and keeps `extra.category` as provider evidence.
 ## Asynchronous classifier
 
 `backend/internal/categorization` owns the classifier seam. The current
-implementation is a deterministic keyword mock, versioned as `keyword-v2`.
+implementation is a deterministic keyword classifier, versioned as
+`keyword-v5`. It assigns a leaf where a leaf rule applies; where only a
+group rule applies it assigns the group as an inferred hint.
 
 When `ML_JUDGMENT_URL` names a judgment endpoint, both mains compose a
 composite classifier: keywords answer first and the learner
@@ -96,10 +143,11 @@ transactions with the sanitized `provider_error` code. Context cancellation
 remains an error. The learner fills only eligible
 uncategorized rows, never bank or user assignments, the same as keywords. Each
 stored assignment records the producer that made it, while the evaluation records
-the classifier composition version. The ML seed is deliberately not regenerated
-for Phase 0, so the learner composition stays `ml-categories-v1` while the
-keyword composition moves to `keyword-v2`; seed regeneration belongs to the
-later retraining phase.
+the classifier composition version. The learner keeps judging group kinds in
+this phase, so its answers land as inferred group hints (or an assignable
+leafless key); teaching it leaves is a later phase. The ML seed is
+deliberately not regenerated here, so the learner composition stays
+`ml-categories-v1` while the keyword composition moves to `keyword-v5`.
 
 The learner previously opened judgment sessions with no training feedback, so
 user overrides did not train the learner yet; warm weights came from the
@@ -145,26 +193,55 @@ rather than substrings, following the `" INS "` precedent. That boundary form
 keeps `SPA` out of `SPAXX`, `IRS` out of `FIRST`, `TAX` and `TAXES` out of
 `TAXI`, and `METRO` out of `METROPOLIS`, while the bare words still fire for a
 day spa, an IRS payment, estimated taxes, and Valley Metro. A Metropolis
-Parking descriptor still classifies as `TRANSPORTATION` through its `PARKING`
-word, and a later parking rule can claim that intent without fighting the
-transit needle.
+Parking descriptor classifies as `TRANSPORTATION_PARKING_AND_TOLLS` through its
+`PARKING` word, which is checked before the transit rule.
+
+Leaf rules are ordered and whitelist-based. Delivery (`UBER EATS`,
+`DOORDASH`, `GRUBHUB`) precedes rideshare and dining, so a delivery
+descriptor naming the restaurant still leaves as delivery. Fuel brands and
+`SAFEWAY FUEL` precede groceries, so a fuel descriptor is
+`TRANSPORTATION_GAS`. Groceries include Whole Foods, Trader Joe's, Safeway,
+H Mart, Publix, QFC, and Costco. Coffee (Starbucks, `COFFEE`, and TST*
+vendors named for a cafe or coffee shop) precedes dining out, whose TST*
+default follows only after the coffee check and whose `SQ *` vendors are
+whitelisted one by one. Parking precedes public transit. ORCA card
+descriptors (`ORC*…`, for example `ORC*REGIONAL 4`) are
+`TRANSPORTATION_PUBLIC_TRANSIT`, in both the keyword rule and the
+transport descriptor signal. Amazon
+marketplace, Amazon.com, Target, and Walmart are
+`GENERAL_MERCHANDISE_GENERAL_SHOPPING`, after the Amazon Web Services
+software carve-out and the Amazon deposit income carve-out. Walgreens and
+CVS are `MEDICAL_PHARMACY`. Where no leaf rule applies but a group rule
+does (a bare `AMAZON` outflow or a mixed food-and-fuel stop), the
+classifier leaves the group as an inferred hint.
 
 Ordered carve-outs keep brand needles from capturing their own exceptions.
-Amazon Web Services is `GENERAL_SERVICES` before the bare `AMAZON` merchandise
-case, and Amazon deposit and payroll inflows are `INCOME`. Safeway Fuel is
-`TRANSPORTATION` before the Safeway food case. Costco descriptors are
-`FOOD_AND_DRINK` in both the keyword classifier and the signals, and `COSTCO`
-no longer appears in the merchandise descriptor signal, so the two sides
-agree. Dividend inflows are `INCOME`.
+Amazon Web Services is `GENERAL_SERVICES_SOFTWARE_AND_SUBSCRIPTIONS` before
+the bare `AMAZON` merchandise case, and Amazon deposit and payroll inflows
+are `INCOME`. Safeway Fuel is `TRANSPORTATION_GAS` before the Safeway
+grocery case. Costco descriptors are `FOOD_AND_DRINK_GROCERIES` in the
+keyword classifier and `COSTCO` no longer appears in the merchandise
+descriptor signal, so the keyword and learner sides agree at the group.
+Dividend inflows are `INCOME`.
+
+The fee-descriptor signal includes `ANNUAL MEMBERSHIP FEE` and `LATE FEE`,
+so the learner judges `BANK_FEES` for those outflows as well as for
+overdraft and service-fee wording.
 
 The transfer and loan rules cover the large patterns that previously emitted
-no signal. A `PAYMENT TO` descriptor that also names a `CARD` is a
-`TRANSFER_OUT` when money leaves. Sallie Mae descriptors and loan autopays are
-`LOAN_PAYMENTS`, while a bare autopay with no loan wording is not captured by
-the loan rule. The SoFi pair is an internal transfer by owner decision: a
-`SOFI ACHPAYMENT` outflow is `TRANSFER_OUT` and the matching interest and late
-fee inflow is `TRANSFER_IN`. A contribution inflow matches none of these rules
-and stays uncategorized. In the descriptor signals, a Safeway Fuel descriptor
+no signal. Zelle and Venmo payments to a person are
+`TRANSFER_OUT_PAYMENTS_TO_PEOPLE` and receipts from a person are
+`TRANSFER_IN_FROM_PEOPLE`. A `PAYMENT TO` descriptor that also names a
+`CARD` is `TRANSFER_OUT_ACCOUNT_TRANSFER` when money leaves, and a
+`THANK YOU` payment credit inflow is `TRANSFER_IN_ACCOUNT_TRANSFER`.
+Sallie Mae descriptors and loan autopays are `LOAN_PAYMENTS`, while a bare
+autopay with no loan wording is not captured by the loan rule. The SoFi
+pair is an internal transfer by owner decision: a `SOFI ACHPAYMENT`
+outflow is `TRANSFER_OUT_ACCOUNT_TRANSFER` and the matching interest and
+late fee inflow is `TRANSFER_IN_ACCOUNT_TRANSFER`. `ACCTVERIFY` and
+reinvestment descriptors likewise take the account-transfer leaf for their
+direction. A contribution inflow matches none of these rules and stays
+uncategorized. In the descriptor signals, a Safeway Fuel descriptor
 suppresses the food signal. An Amazon Web Services descriptor, including one
 that names only the `AWS` token, suppresses the merchandise signal and emits
 the services signal instead. An Amazon deposit inflow suppresses the
@@ -178,28 +255,62 @@ themselves. After a composition change the operator runs the one-time
 `category-reprocess` tool against a verified candidate copy of the database,
 as recorded in [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md). The tool
 deletes every inferred assignment and every non-deferred evaluation and resets
-the scan cursors, while keeping deferred evaluations, user assignments, bank
-assignments, and the feedback journal untouched. Its postconditions prove the
-protected rows unchanged in count and content before the candidate may be
-published. The worker then reclassifies from the head with the current
-composition. The exact operator procedure lives in the
+the scan cursors, while keeping deferred evaluations, bank assignments, and
+the feedback journal untouched. User assignments holding an assignable key
+are likewise untouched. Stored keys are checked verbatim, so a key with
+surrounding whitespace is not assignable and is converted like any other
+non-assignable stored key (a broad group, a padded key, or an unknown
+key). Automatic conversion uses the current keyword classifier on the
+row's current bank evidence and stays within the stored group. A row with
+no such leaf refuses the run without writing and prints the row IDs: the
+operator starts with `--dry-run`, collects the unresolved IDs, and
+supplies `--map ID=KEY` for each. An explicit map is an owner decision,
+validated as assignable, and may target any assignable key, including a
+leaf of another group. The candidate must be checkpointed (absent or
+empty `-wal`): a non-empty WAL is refused before any connection opens, so
+the refusal leaves the main file, `-wal`, and `-shm` byte-identical;
+planning then runs read-only and the tool re-plans inside its write
+transaction before writing. Its postconditions prove every protected row
+unchanged in count and content except the converted user rows, which
+change exactly from the stored key to the planned key, before the
+candidate may be published. The worker then reclassifies from the head
+with the current composition. The exact operator procedure lives in the
 [category-reprocess README](../backend/scripts/one-time/category-reprocess/README.md).
 
 ## API and interface
 
 `GET /v1/transactions` adds `category` and `categorySource` to each transaction row.
-Missing values mean uncategorized.
+Missing values mean uncategorized. Reads use all keys: the read enums
+(transaction rows and the categorize response) carry the full key set (16
+groups plus 35 leaves), and a group value there is an inferred hint, never
+a final category.
 
 `POST /v1/transactions/{id}/categorize` accepts `{"category": "<key>"}` or
-`{"category": null}` to clear a user override. It validates the key, requires
-an authenticated session on a writable server, and works on pending bank rows.
-It does not replace the transaction row and does not touch the financial model.
+`{"category": null}` to clear a user override. The categorize request
+enum is exactly the assignable set; a group key or any unknown key is
+rejected with the validation error. A `BANK_FEES_*` key on an inflow is
+likewise rejected with 422. It
+requires an authenticated session on a writable server, and works on pending
+bank rows. It does not replace the transaction row and does not touch the
+financial model.
 
 The transaction detail shows the category as one row beside the other
-transaction fields. The picker lists each category with a Lucide icon. The
-source stays in the row's accessible label, and a reset action appears when
-the user set the category. The control saves immediately, so it stays
-separate from the transaction form.
+transaction fields. The picker is a grouped list of assignable keys only:
+sections follow the frontend group display order, spending groups first
+(Food, Getting around, Home, Shopping, and so on, with Money in and Money out
+last), and leaves inside a section keep generated contract order. Leafless
+assignable keys (`INCOME`, `LOAN_PAYMENTS`, `HOME_IMPROVEMENT`, and `TRAVEL`)
+appear as their own items. No broad group is selectable.
+Every item has a Lucide icon; leaves use their group's icon unless a
+leaf-specific icon clarifies the choice. The source stays in the row's
+accessible label, and a reset action appears when the user set the category.
+The control saves immediately, so it stays separate from the transaction form.
+
+An inferred row holding a broad-group provisional hint shows
+`<Group label> · needs a category` in muted style with the source label, not
+as a final category. Opening the picker lets the owner choose a leaf, with the
+hinted group's section available; choosing a leaf saves that assignable key.
+A user or bank row never shows this state.
 
 ## Boundaries
 
@@ -255,12 +366,16 @@ Two gates apply at `Page` time:
 
 Each matured, latest row expands to one training item per request the
 rebuilt serving request set emits: a confirm for the assigned kind, rejects
-for every other kind. A clear expands to rejects only, since the owner
-endorsed nothing. When the assigned kind emits no request (direction-gated
-or signal-free), the row contributes rejects only; a clear that removed
-nothing contributes nothing. The expansion rebuilds requests with
-`CategoryJudgmentRequests` on the stored snapshot: deterministic, and the
-same builder as serving.
+for every other kind. The learner keeps group kinds, so a leaf assignment
+maps to its group before the confirm and rejects are built, and a clear of
+a leaf rejects that leaf's group among the emitted kinds. Journal rows
+already holding a group key keep expanding as that group. A clear expands
+to rejects only, since the owner endorsed nothing. When the assigned kind
+emits no request (direction-gated or signal-free), the row contributes
+rejects only; a clear that removed nothing contributes nothing. The
+expansion rebuilds requests with `CategoryJudgmentRequests` on the stored
+snapshot: deterministic, and the same builder as serving. The request
+builder iterates only the 16 groups, never leaves.
 
 Item event IDs share the row's sequence prefix as `f"{seq:020d}:{slot:02d}"`
 (slot 00 is the confirm when the assigned kind emits a request; otherwise

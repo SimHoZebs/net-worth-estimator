@@ -66,7 +66,7 @@ func TestSettledCorrectionPreservesOwnerCategoryAndEnabled(t *testing.T) {
 	id := seedSettledBank(t, s, account)
 	keys := bankKeys(ProviderSimpleFIN, "bridge-"+account, "txn1")
 
-	userCategory := types.CategoryMedical
+	userCategory := types.CategoryMedicalCare
 	if _, err := s.SetUserTransactionCategory(id, &userCategory); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestSettledCorrectionPreservesOwnerCategoryAndEnabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cats[id].Category != types.CategoryMedical || cats[id].Source != types.CategorySourceUser {
+	if cats[id].Category != types.CategoryMedicalCare || cats[id].Source != types.CategorySourceUser {
 		t.Fatalf("owner category lost: %+v", cats[id])
 	}
 	rows, err := s.LoadModel()

@@ -349,6 +349,80 @@ describe("funding and cycle outcome rendering", () => {
 		).toEqual(["housing", "income", "other"]);
 	});
 
+	it("maps leaves, provisional hints, and broad groups through their category group", () => {
+		const cases = [
+			["FOOD_AND_DRINK", "groceries"],
+			["FOOD_AND_DRINK_GROCERIES", "groceries"],
+			["FOOD_AND_DRINK_DINING_OUT", "groceries"],
+			["FOOD_AND_DRINK_COFFEE", "groceries"],
+			["RENT_AND_UTILITIES", "housing"],
+			["RENT_AND_UTILITIES_HOUSING_BILLS", "housing"],
+			["RENT_AND_UTILITIES_PHONE", "housing"],
+			["HOME_IMPROVEMENT", "repair"],
+			["GOVERNMENT_AND_NON_PROFIT", "tax"],
+			["GOVERNMENT_AND_NON_PROFIT_TAXES_AND_GOVERNMENT_FEES", "tax"],
+			["GOVERNMENT_AND_NON_PROFIT_DONATIONS", "tax"],
+			["TRANSFER_IN", "transfer"],
+			["TRANSFER_IN_ACCOUNT_TRANSFER", "transfer"],
+			["TRANSFER_IN_FROM_PEOPLE", "transfer"],
+			["TRANSFER_OUT", "transfer"],
+			["TRANSFER_OUT_ACCOUNT_TRANSFER", "transfer"],
+			["TRANSFER_OUT_PAYMENTS_TO_PEOPLE", "transfer"],
+			["INCOME", "income"],
+			["FUTURE_CATEGORY", "other"],
+		] as const;
+		const event: TransactionResult = {
+			date: "2026-02-07",
+			transactionId: "bigbill",
+			name: "Big bill",
+			requested: 1500,
+			realized: 1200,
+			fromId: "checking",
+			toId: null,
+			available: 1200,
+			constraint: "Protected account balance",
+			accountDeltas: [{ accountId: "checking", delta: -1200 }],
+			fulfillment: { unfulfilledAmount: 300 },
+			fundingGap: {
+				fundingAccountId: "checking",
+				fundingAccountName: "Everyday checking",
+				openingBalance: 1000,
+				requiredAmount: 1500,
+				availableAmount: 1200,
+				unfulfilledAmount: 300,
+				windowStartDate: "2026-02-01",
+				entries: cases.map(([id], index) => ({
+					id: `${id}-${index}`,
+					transactionId: id,
+					date: "2026-02-01",
+					name: id,
+					amount: -100,
+					flow: "expense",
+				})),
+			},
+		};
+		const display = EVALUATION_OUTCOME_RENDERERS.transactionFulfillment(
+			funding,
+			transactionEnvelope(),
+			context({
+				transactions: [event],
+				model: {
+					accounts: [],
+					transactions: cases.map(([id]) => ({
+						id,
+						name: id,
+						category: id,
+					})),
+					schedules: [],
+				},
+			}),
+		);
+
+		expect(
+			display.fundingGaps[0]?.transactions.map((entry) => entry.kind),
+		).toEqual(cases.map(([, kind]) => kind));
+	});
+
 	it("skips evidence whose shortfall rounds to zero", () => {
 		const event: TransactionResult = {
 			date: "2026-02-07",

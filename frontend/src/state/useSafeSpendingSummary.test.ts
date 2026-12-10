@@ -195,7 +195,7 @@ describe("safe spending summary query", () => {
 				{ id: "b" },
 				{
 					id: "a",
-					category: "FOOD",
+					category: "FOOD_AND_DRINK_GROCERIES",
 					categorySource: "user",
 				},
 			]),
@@ -206,7 +206,7 @@ describe("safe spending summary query", () => {
 			transactionCategoryFingerprint([
 				{
 					id: "a",
-					category: "FOOD",
+					category: "FOOD_AND_DRINK_GROCERIES",
 					categorySource: "user",
 				},
 				{ id: "b" },
@@ -374,7 +374,7 @@ describe("safe spending summary query", () => {
 			sourceAccountId: null,
 			startDate: "2026-11-15",
 			syncOwned: false,
-			category: category ?? undefined,
+			category: (category ?? undefined) as TransactionRow["category"],
 			categorySource: "user",
 		});
 		cache.setQueryData(balancesQueryKey(), {
@@ -383,7 +383,7 @@ describe("safe spending summary query", () => {
 			revision: "synthetic",
 		});
 		cache.setQueryData([...userResourceKey("transactions"), ""], {
-			transactions: [row("FOOD")],
+			transactions: [row("FOOD_AND_DRINK")],
 			revision: "synthetic",
 		});
 		cache.setQueryData([...userResourceKey("rules"), ""], {

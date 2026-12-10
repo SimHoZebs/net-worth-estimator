@@ -1,3 +1,4 @@
+import { categoryGroup } from "../domain/categories.ts";
 import { money, percent } from "../domain/format.ts";
 import { fundingLabels } from "../domain/fundingTerminology.ts";
 import type {
@@ -113,7 +114,8 @@ function kindFor(
 	category: string | null | undefined,
 	flow: string,
 ): FundingTransactionKind {
-	switch (category) {
+	const group = category == null ? null : categoryGroup(category);
+	switch (group) {
 		case "INCOME":
 			return "income";
 		case "TRANSFER_IN":

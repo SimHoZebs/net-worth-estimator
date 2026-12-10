@@ -19,6 +19,11 @@ var ErrNotFound = errors.New("not found")
 var ErrAnalysisFeedbackConflict = errors.New("the finding changed; review it again")
 var ErrAnalysisFeedbackInvalid = errors.New("invalid analysis feedback")
 
+// ErrCategoryDirectionInvalid reports a category key that is not allowed on
+// the transaction's direction (e.g. BANK_FEES_* on an inflow). Handlers
+// map it to 422 like other category validation failures.
+var ErrCategoryDirectionInvalid = errors.New("category not allowed for transaction direction")
+
 // ErrPatternToNewScheduleInvalid reports a pattern that cannot become a
 // forecast rule: a non-recurring finding or incoherent evidence. Handlers
 // map it to 422 and may show its message.

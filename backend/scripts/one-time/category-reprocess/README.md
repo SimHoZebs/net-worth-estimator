@@ -6,14 +6,44 @@ every non-deferred row from `category_evaluations`, and resets
 `category_scan_progress`, so the running worker reclassifies bank
 transactions with the current classifier composition.
 
-Owner (`user`) and `bank` assignments and the `category_feedback` journal are
-never touched. Deferred evaluations are kept, so their retry schedule
-survives. Before the tool exits zero it proves, inside the same transaction
-as the deletes, that the user and bank assignments and the journal are
-byte-identical in count and content hash, that no inferred assignment,
-non-deferred evaluation, or scan cursor remains, that the deferred count is
-unchanged, and that integrity and foreign-key checks pass. Any mismatch
-rolls the whole change back.
+`bank` assignments and the `category_feedback` journal are never touched.
+Owner (`user`) assignments already holding an assignable key are likewise
+untouched. Stored keys are checked verbatim: a key with surrounding
+whitespace is not assignable, so it converts like any other
+non-assignable key. The exception: a user assignment still holding a
+non-assignable key (a pre-leaf broad category such as `FOOD_AND_DRINK`, a
+padded key, or an unknown key) is converted in the same transaction,
+chosen by running the current keyword classifier on the row's current bank
+evidence (name, direction, and source facts). Automatic conversion stays
+within the stored group: if a row gets no leaf, or gets a leaf outside its
+stored group, the tool refuses without writing anything and prints the
+transaction IDs. Start with `--dry-run`, collect the unresolved IDs, and
+supply each one explicitly:
+
+```sh
+/app/category-reprocess --db /private/path/waypoint-candidate.db --map TRANSACTION_ID=FOOD_AND_DRINK_DINING_OUT
+```
+
+`--map ID=KEY` is repeatable. Each key must be assignable, each ID must
+name a user assignment needing conversion, and duplicates are refused. An
+explicit map is an owner decision and may target any assignable key,
+including a leaf of another group (for example a `TRANSPORTATION` row
+mapped to `LOAN_PAYMENTS`) or a leafless group; it also overrides a
+classifier leaf that falls outside the stored group.
+
+Deferred evaluations are kept, so their retry schedule survives. Before
+the tool exits zero it proves, inside the same transaction as the deletes
+and conversions, that the protected rows are unchanged in count and
+content except the converted user rows (each proven to have changed
+exactly from its stored key to the planned key, all other fields
+unchanged), that no user row remains non-assignable when its stored key
+is checked verbatim, that no inferred
+assignment, non-deferred evaluation, or scan cursor remains, that the
+deferred count is unchanged, and that integrity and foreign-key checks
+pass. Any mismatch rolls the whole change back. A dry run reports the
+planned conversions (one `convert user category ID OLD -> NEW` line per
+row) without writing, and refuses with the same ID list when a row cannot
+be converted without a mapping.
 
 This is an offline tool. Neither the server nor `setupdb` calls it, and
 `deploy/migrate.sh` does not run it: an operator runs it by hand against a
@@ -43,7 +73,15 @@ paths below are private per-window paths on the database host.
    Both checks must read `ok` and zero rows.
 
 2. Stage the candidate copy from the verified backup and inspect it with
-   `--dry-run` first. Add `--dry-run` to count rows without writing.
+   `--dry-run` first. Add `--dry-run` to count rows and list the planned
+   user-category conversions without writing. Staging with the `sqlite3
+   .backup` API yields a checkpointed candidate (absent or empty `-wal`);
+   the tool refuses a non-empty WAL before opening anything, in dry and
+   real runs alike. If the dry run refuses and names transaction IDs,
+   collect those unresolved IDs and supply each one as `--map
+   ID=ASSIGNABLE_KEY`, then dry-run again until it reports cleanly. An
+   explicit map may target any assignable key, including another group:
+   it is an owner decision, not a classifier guess.
 
    ```sh
    sqlite3 -readonly /private/path/waypoint-before.db ".backup '/private/path/waypoint-candidate.db'"
@@ -79,8 +117,10 @@ paths below are private per-window paths on the database host.
 
 4. Verify the candidate before publishing: integrity is `ok`, no foreign-key
    violations, zero inferred assignments, zero non-deferred evaluations, and
-   zero scan cursors remain, while user assignments, bank assignments, and
-   journal rows still match the verified backup.
+   zero scan cursors remain, while bank assignments and journal rows still
+   match the verified backup and user assignments match except the rows the
+   dry run (or a `--map` run) reported as converted to their planned keys.
+   No user assignment remains non-assignable by its raw stored key.
 
    ```sh
    sqlite3 -readonly /private/path/waypoint-candidate.db \
@@ -113,12 +153,17 @@ paths below are private per-window paths on the database host.
    answers exactly `ok` before treating the window as complete.
 
 A hot rollback journal or a non-regular database path is refused, and any
-`-wal` or `-shm` sidecar must be a regular file. A database missing any of
+`-wal` or `-shm` sidecar must be a regular file. The candidate must be
+checkpointed: a non-empty `-wal` is refused before any connection opens,
+in dry and real runs alike, so the refusal leaves the main file, `-wal`,
+and `-shm` byte-identical. Stage the candidate with `sqlite3 .backup`
+from the verified backup so it is checkpointed. A database missing any of
 the four category tables, or carrying any other column set in one of them,
-fails closed before any write. A dry run opens the candidate read-only,
-immutable when no WAL content is present, so it writes nothing and creates
-no sidecars on a checkpointed candidate copy. The tool is idempotent: a
-second run deletes nothing and keeps deferred rows.
+fails closed before any write. Planning runs on a read-only, immutable
+connection, so a planning refusal writes nothing and creates no sidecars
+on a checkpointed candidate; the real run opens read-write only after
+planning succeeds and re-plans inside its write transaction. The tool is
+idempotent: a second run deletes nothing and keeps deferred rows.
 
 ## Retire
 

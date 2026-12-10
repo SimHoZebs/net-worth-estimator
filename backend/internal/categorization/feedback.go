@@ -172,12 +172,15 @@ func (s *journalFeedbackSource) Page(after string, limit int) (judgment.Feedback
 }
 
 // expandJournalRow converts one matured, latest journal row into training
-// items. An assign confirms the assigned kind and rejects every other kind
-// the rebuilt request set emits; a clear rejects every emitted kind. When
-// the assigned kind emits no request (direction-gated, or signal-free),
-// the row contributes rejects only: the row is still evidence against the
-// emitted kinds, just not for the missing one. A clear with no removed key
-// removed nothing and expands to nothing.
+// items. The learner keeps group kinds, so a leaf assignment or a cleared
+// leaf maps to its group before confirms and rejects are built; a journal
+// row already holding a group key expands as that group. An assign confirms
+// the assigned group kind and rejects every other kind the rebuilt request
+// set emits; a clear rejects every emitted kind (including the cleared
+// leaf's group). When the assigned kind emits no request (direction-gated,
+// or signal-free), the row contributes rejects only: the row is still
+// evidence against the emitted kinds, just not for the missing one. A clear
+// with no removed key removed nothing and expands to nothing.
 func expandJournalRow(row types.CategoryFeedback) []judgment.Feedback {
 	confirming := row.Action == types.CategoryFeedbackAssign && row.Category != nil
 	if row.Action == types.CategoryFeedbackClear && row.Category == nil {
@@ -186,7 +189,7 @@ func expandJournalRow(row types.CategoryFeedback) []judgment.Feedback {
 	}
 	assigned := ""
 	if confirming {
-		assigned = "category:" + strings.TrimSpace(*row.Category)
+		assigned = "category:" + types.CategoryGroup(strings.TrimSpace(*row.Category))
 	}
 	input := Input{TransactionID: row.TransactionID, Name: row.Name, Direction: row.Direction, Facts: row.Facts}
 	requests := CategoryJudgmentRequests(input)

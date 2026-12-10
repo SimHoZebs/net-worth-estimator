@@ -19,7 +19,7 @@ func CategoryQuestion(key string) (support, candidate, exclude []string, inflowO
 	case types.CategoryLoanPayments:
 		return []string{"loan-descriptor"}, nil, nil, false, false
 	case types.CategoryBankFees:
-		return []string{"fee-descriptor"}, nil, nil, false, false
+		return []string{"fee-descriptor"}, nil, nil, false, true
 	case types.CategoryEntertainment:
 		return []string{"entertainment-descriptor"}, nil, nil, false, false
 	case types.CategoryFoodAndDrink:

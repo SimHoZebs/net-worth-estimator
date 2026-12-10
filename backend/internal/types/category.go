@@ -8,8 +8,13 @@ import (
 )
 
 // Transaction categories mirror the Plaid personal finance primary taxonomy.
-// The set lives in code: there is no category taxonomy table. Bank values are
-// hints, and only these keys are stored or returned.
+// The 16 primary keys are groups: display sections and the learner's internal
+// hierarchy. Specific leaves prefixed by their group are the assignable
+// categories, together with the leafless groups INCOME, LOAN_PAYMENTS,
+// HOME_IMPROVEMENT, and TRAVEL. The set lives in code: there is no category
+// taxonomy table. Bank values are hints, and only assignable keys are stored for user
+// and bank assignments; an inferred assignment may additionally hold a group
+// key as a provisional hint.
 const (
 	CategoryIncome                 = "INCOME"
 	CategoryTransferIn             = "TRANSFER_IN"
@@ -29,6 +34,45 @@ const (
 	CategoryRentAndUtilities       = "RENT_AND_UTILITIES"
 )
 
+// Leaf category keys, prefixed by their group.
+const (
+	CategoryFoodAndDrinkGroceries                        = "FOOD_AND_DRINK_GROCERIES"
+	CategoryFoodAndDrinkDiningOut                        = "FOOD_AND_DRINK_DINING_OUT"
+	CategoryFoodAndDrinkCoffee                           = "FOOD_AND_DRINK_COFFEE"
+	CategoryFoodAndDrinkDelivery                         = "FOOD_AND_DRINK_DELIVERY"
+	CategoryTransportationPublicTransit                  = "TRANSPORTATION_PUBLIC_TRANSIT"
+	CategoryTransportationGas                            = "TRANSPORTATION_GAS"
+	CategoryTransportationParkingAndTolls                = "TRANSPORTATION_PARKING_AND_TOLLS"
+	CategoryTransportationTaxisAndRideShares             = "TRANSPORTATION_TAXIS_AND_RIDE_SHARES"
+	CategoryTransportationBikesAndScooters               = "TRANSPORTATION_BIKES_AND_SCOOTERS"
+	CategoryTransportationCarUpkeep                      = "TRANSPORTATION_CAR_UPKEEP"
+	CategoryRentAndUtilitiesHousingBills                 = "RENT_AND_UTILITIES_HOUSING_BILLS"
+	CategoryRentAndUtilitiesPhone                        = "RENT_AND_UTILITIES_PHONE"
+	CategoryGeneralMerchandiseClothingAndAccessories     = "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES"
+	CategoryGeneralMerchandiseElectronics                = "GENERAL_MERCHANDISE_ELECTRONICS"
+	CategoryGeneralMerchandiseGifts                      = "GENERAL_MERCHANDISE_GIFTS"
+	CategoryGeneralMerchandiseGeneralShopping            = "GENERAL_MERCHANDISE_GENERAL_SHOPPING"
+	CategoryGeneralServicesInsurance                     = "GENERAL_SERVICES_INSURANCE"
+	CategoryGeneralServicesSoftwareAndSubscriptions      = "GENERAL_SERVICES_SOFTWARE_AND_SUBSCRIPTIONS"
+	CategoryGeneralServicesPets                          = "GENERAL_SERVICES_PETS"
+	CategoryGeneralServicesOtherServices                 = "GENERAL_SERVICES_OTHER_SERVICES"
+	CategoryEntertainmentStreaming                       = "ENTERTAINMENT_STREAMING"
+	CategoryEntertainmentMoviesAndEvents                 = "ENTERTAINMENT_MOVIES_AND_EVENTS"
+	CategoryEntertainmentGamesAndHobbies                 = "ENTERTAINMENT_GAMES_AND_HOBBIES"
+	CategoryMedicalPharmacy                              = "MEDICAL_PHARMACY"
+	CategoryMedicalCare                                  = "MEDICAL_CARE"
+	CategoryPersonalCareGymsAndFitness                   = "PERSONAL_CARE_GYMS_AND_FITNESS"
+	CategoryPersonalCareHairAndBeauty                    = "PERSONAL_CARE_HAIR_AND_BEAUTY"
+	CategoryBankFeesInterestCharged                      = "BANK_FEES_INTEREST_CHARGED"
+	CategoryBankFeesCharges                              = "BANK_FEES_CHARGES"
+	CategoryGovernmentAndNonProfitTaxesAndGovernmentFees = "GOVERNMENT_AND_NON_PROFIT_TAXES_AND_GOVERNMENT_FEES"
+	CategoryGovernmentAndNonProfitDonations              = "GOVERNMENT_AND_NON_PROFIT_DONATIONS"
+	CategoryTransferOutAccountTransfer                   = "TRANSFER_OUT_ACCOUNT_TRANSFER"
+	CategoryTransferOutPaymentsToPeople                  = "TRANSFER_OUT_PAYMENTS_TO_PEOPLE"
+	CategoryTransferInAccountTransfer                    = "TRANSFER_IN_ACCOUNT_TRANSFER"
+	CategoryTransferInFromPeople                         = "TRANSFER_IN_FROM_PEOPLE"
+)
+
 // CategorySource names where the current assignment came from. User always
 // wins; a bank value replaces an inferred one but never a user assignment.
 const (
@@ -37,7 +81,7 @@ const (
 	CategorySourceUser     = "user"
 )
 
-// CategoryKeys is the complete supported set in display order.
+// CategoryKeys is the 16 groups in display and tie-break order.
 var CategoryKeys = []string{
 	CategoryIncome,
 	CategoryTransferIn,
@@ -57,65 +101,207 @@ var CategoryKeys = []string{
 	CategoryRentAndUtilities,
 }
 
+// CategoryLeaves maps each leaf key to its group.
+var CategoryLeaves = map[string]string{
+	CategoryFoodAndDrinkGroceries:                        CategoryFoodAndDrink,
+	CategoryFoodAndDrinkDiningOut:                        CategoryFoodAndDrink,
+	CategoryFoodAndDrinkCoffee:                           CategoryFoodAndDrink,
+	CategoryFoodAndDrinkDelivery:                         CategoryFoodAndDrink,
+	CategoryTransportationPublicTransit:                  CategoryTransportation,
+	CategoryTransportationGas:                            CategoryTransportation,
+	CategoryTransportationParkingAndTolls:                CategoryTransportation,
+	CategoryTransportationTaxisAndRideShares:             CategoryTransportation,
+	CategoryTransportationBikesAndScooters:               CategoryTransportation,
+	CategoryTransportationCarUpkeep:                      CategoryTransportation,
+	CategoryRentAndUtilitiesHousingBills:                 CategoryRentAndUtilities,
+	CategoryRentAndUtilitiesPhone:                        CategoryRentAndUtilities,
+	CategoryGeneralMerchandiseClothingAndAccessories:     CategoryGeneralMerchandise,
+	CategoryGeneralMerchandiseElectronics:                CategoryGeneralMerchandise,
+	CategoryGeneralMerchandiseGifts:                      CategoryGeneralMerchandise,
+	CategoryGeneralMerchandiseGeneralShopping:            CategoryGeneralMerchandise,
+	CategoryGeneralServicesInsurance:                     CategoryGeneralServices,
+	CategoryGeneralServicesSoftwareAndSubscriptions:      CategoryGeneralServices,
+	CategoryGeneralServicesPets:                          CategoryGeneralServices,
+	CategoryGeneralServicesOtherServices:                 CategoryGeneralServices,
+	CategoryEntertainmentStreaming:                       CategoryEntertainment,
+	CategoryEntertainmentMoviesAndEvents:                 CategoryEntertainment,
+	CategoryEntertainmentGamesAndHobbies:                 CategoryEntertainment,
+	CategoryMedicalPharmacy:                              CategoryMedical,
+	CategoryMedicalCare:                                  CategoryMedical,
+	CategoryPersonalCareGymsAndFitness:                   CategoryPersonalCare,
+	CategoryPersonalCareHairAndBeauty:                    CategoryPersonalCare,
+	CategoryBankFeesInterestCharged:                      CategoryBankFees,
+	CategoryBankFeesCharges:                              CategoryBankFees,
+	CategoryGovernmentAndNonProfitTaxesAndGovernmentFees: CategoryGovernmentAndNonProfit,
+	CategoryGovernmentAndNonProfitDonations:              CategoryGovernmentAndNonProfit,
+	CategoryTransferOutAccountTransfer:                   CategoryTransferOut,
+	CategoryTransferOutPaymentsToPeople:                  CategoryTransferOut,
+	CategoryTransferInAccountTransfer:                    CategoryTransferIn,
+	CategoryTransferInFromPeople:                         CategoryTransferIn,
+}
+
+// CategoryAssignableKeys is every key a user or bank assignment may hold: the
+// leaves plus the leafless groups INCOME, LOAN_PAYMENTS, HOME_IMPROVEMENT, and
+// TRAVEL, in group display order.
+var CategoryAssignableKeys = []string{
+	CategoryIncome,
+	CategoryTransferInAccountTransfer,
+	CategoryTransferInFromPeople,
+	CategoryTransferOutAccountTransfer,
+	CategoryTransferOutPaymentsToPeople,
+	CategoryLoanPayments,
+	CategoryBankFeesInterestCharged,
+	CategoryBankFeesCharges,
+	CategoryEntertainmentStreaming,
+	CategoryEntertainmentMoviesAndEvents,
+	CategoryEntertainmentGamesAndHobbies,
+	CategoryFoodAndDrinkGroceries,
+	CategoryFoodAndDrinkDiningOut,
+	CategoryFoodAndDrinkCoffee,
+	CategoryFoodAndDrinkDelivery,
+	CategoryGeneralMerchandiseClothingAndAccessories,
+	CategoryGeneralMerchandiseElectronics,
+	CategoryGeneralMerchandiseGifts,
+	CategoryGeneralMerchandiseGeneralShopping,
+	CategoryHomeImprovement,
+	CategoryMedicalPharmacy,
+	CategoryMedicalCare,
+	CategoryPersonalCareGymsAndFitness,
+	CategoryPersonalCareHairAndBeauty,
+	CategoryGeneralServicesInsurance,
+	CategoryGeneralServicesSoftwareAndSubscriptions,
+	CategoryGeneralServicesPets,
+	CategoryGeneralServicesOtherServices,
+	CategoryGovernmentAndNonProfitTaxesAndGovernmentFees,
+	CategoryGovernmentAndNonProfitDonations,
+	CategoryTransportationPublicTransit,
+	CategoryTransportationGas,
+	CategoryTransportationParkingAndTolls,
+	CategoryTransportationTaxisAndRideShares,
+	CategoryTransportationBikesAndScooters,
+	CategoryTransportationCarUpkeep,
+	CategoryTravel,
+	CategoryRentAndUtilitiesHousingBills,
+	CategoryRentAndUtilitiesPhone,
+}
+
+// AllCategoryKeys is every supported key: the 16 groups, then the leaves.
+var AllCategoryKeys = func() []string {
+	keys := append([]string(nil), CategoryKeys...)
+	for _, key := range CategoryAssignableKeys {
+		if _, leaf := CategoryLeaves[key]; leaf {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}()
+
 var categoryKeySet = func() map[string]bool {
-	keys := make(map[string]bool, len(CategoryKeys))
-	for _, key := range CategoryKeys {
+	keys := make(map[string]bool, len(AllCategoryKeys))
+	for _, key := range AllCategoryKeys {
 		keys[key] = true
 	}
 	return keys
 }()
 
-// bankCategoryAliases maps common provider spellings onto the supported set.
+var assignableCategorySet = func() map[string]bool {
+	keys := make(map[string]bool, len(CategoryAssignableKeys))
+	for _, key := range CategoryAssignableKeys {
+		keys[key] = true
+	}
+	return keys
+}()
+
+// bankCategoryAliases maps common provider spellings onto assignable keys.
 // These are hints, not a second taxonomy: an unknown value falls through to
-// the classifier instead of being stored verbatim.
+// the classifier instead of being stored verbatim. Aliases that named only a
+// group with no unambiguous leaf (FOOD, TRANSPORT, UTILITIES, BILLS,
+// SUBSCRIPTION) are dropped rather than resolved to a cross-group guess.
 var bankCategoryAliases = map[string]string{
-	"FOOD":          CategoryFoodAndDrink,
-	"GROCERY":       CategoryFoodAndDrink,
-	"GROCERIES":     CategoryFoodAndDrink,
-	"DINING":        CategoryFoodAndDrink,
-	"RESTAURANT":    CategoryFoodAndDrink,
-	"SHOPPING":      CategoryGeneralMerchandise,
-	"TRANSPORT":     CategoryTransportation,
-	"HEALTH":        CategoryMedical,
-	"HEALTHCARE":    CategoryMedical,
-	"UTILITIES":     CategoryRentAndUtilities,
-	"FEE":           CategoryBankFees,
-	"FEES":          CategoryBankFees,
-	"LOAN":          CategoryLoanPayments,
-	"RENT":          CategoryRentAndUtilities,
-	"BILLS":         CategoryRentAndUtilities,
-	"SALARY":        CategoryIncome,
-	"PAYROLL":       CategoryIncome,
-	"DIVIDEND":      CategoryIncome,
-	"DIVIDENDS":     CategoryIncome,
-	"INTEREST":      CategoryIncome,
-	"SUBSCRIPTION":  CategoryEntertainment,
-	"SUBSCRIPTIONS": CategoryEntertainment,
+	"GROCERY":    CategoryFoodAndDrinkGroceries,
+	"GROCERIES":  CategoryFoodAndDrinkGroceries,
+	"DINING":     CategoryFoodAndDrinkDiningOut,
+	"RESTAURANT": CategoryFoodAndDrinkDiningOut,
+	"SHOPPING":   CategoryGeneralMerchandiseGeneralShopping,
+	"HEALTHCARE": CategoryMedicalCare,
+	"FEE":        CategoryBankFeesCharges,
+	"FEES":       CategoryBankFeesCharges,
+	"LOAN":       CategoryLoanPayments,
+	"RENT":       CategoryRentAndUtilitiesHousingBills,
+	"SALARY":     CategoryIncome,
+	"PAYROLL":    CategoryIncome,
+	"DIVIDEND":   CategoryIncome,
+	"DIVIDENDS":  CategoryIncome,
+	"INTEREST":   CategoryIncome,
 }
 
-// ValidCategory reports whether value names one supported category key.
+// ValidCategory reports whether value names any supported category key: a
+// group or a leaf. Inferred assignments may hold either.
 func ValidCategory(value string) bool {
 	return categoryKeySet[strings.TrimSpace(value)]
 }
 
-// BankCategory maps one provider category onto the supported set. It trims and
-// canonicalizes case, accepts a supported key or a detailed value whose first
-// segment is supported, then applies common aliases. Unknown values return
-// false so the asynchronous classifier can decide.
+// AssignableCategory reports whether value may be stored for a user or bank
+// assignment: a leaf, or a leafless group (INCOME, LOAN_PAYMENTS,
+// HOME_IMPROVEMENT, TRAVEL). A group with leaves is not assignable.
+func AssignableCategory(value string) bool {
+	return assignableCategorySet[strings.TrimSpace(value)]
+}
+
+// CategoryGroup returns the group for a leaf, or the key itself for a group
+// or any other value.
+func CategoryGroup(key string) string {
+	key = strings.TrimSpace(key)
+	if group, leaf := CategoryLeaves[key]; leaf {
+		return group
+	}
+	return key
+}
+
+// CategoryDirectionAllowed reports whether a category may appear on a
+// transaction in the given direction ("in" or "out"). BANK_FEES and
+// BANK_FEES_* are money-out only; every other category is unrestricted.
+func CategoryDirectionAllowed(category, direction string) bool {
+	if direction != "in" {
+		return true
+	}
+	category = strings.TrimSpace(category)
+	if category == CategoryBankFees || strings.HasPrefix(category, CategoryBankFees+"_") {
+		return false
+	}
+	return true
+}
+
+// BankCategory maps one provider category onto the assignable set. It trims
+// and canonicalizes case, accepts an exact assignable key, then a detailed
+// value whose leaf (or leafless group) prefix is assignable, then common
+// aliases. A value that resolves only to a group with leaves is not
+// assignable and falls through to the classifier, as do unknown values.
 func BankCategory(value string) (string, bool) {
 	normalized := normalizeCategoryToken(value)
 	if normalized == "" {
 		return "", false
 	}
-	if categoryKeySet[normalized] {
+	if assignableCategorySet[normalized] {
 		return normalized, true
 	}
-	// Detailed values keep a supported primary as their first segment. The
-	// primary itself may contain underscores, so match full keys rather than
-	// splitting on the first underscore.
-	for _, key := range CategoryKeys {
+	// Detailed values keep a supported key as a prefix segment. The key
+	// itself may contain underscores, so match full keys rather than
+	// splitting on the first underscore. A leaf prefix resolves to the leaf;
+	// a group prefix resolves only when the group itself is assignable.
+	for _, key := range CategoryAssignableKeys {
 		if strings.HasPrefix(normalized, key+"_") {
 			return key, true
+		}
+	}
+	if categoryKeySet[normalized] {
+		// A bare group with leaves, or a detailed value under one: not
+		// assignable, so the classifier decides instead.
+		return "", false
+	}
+	for _, key := range CategoryKeys {
+		if strings.HasPrefix(normalized, key+"_") {
+			return "", false
 		}
 	}
 	if alias, ok := bankCategoryAliases[normalized]; ok {

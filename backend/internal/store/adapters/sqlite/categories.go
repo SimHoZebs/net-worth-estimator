@@ -100,7 +100,7 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 	}
 	if category != nil {
 		value := strings.TrimSpace(*category)
-		if !types.ValidCategory(value) {
+		if !types.AssignableCategory(value) {
 			return result, fmt.Errorf("unsupported category %q", value)
 		}
 		category = &value
@@ -119,6 +119,9 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 			return fmt.Errorf("read transaction facts %s: %w", transactionID, err)
 		}
 		if category != nil {
+			if !types.CategoryDirectionAllowed(*category, direction) {
+				return store.ErrCategoryDirectionInvalid
+			}
 			if err := deleteCategoryEvaluation(tx, transactionID); err != nil {
 				return err
 			}
@@ -153,7 +156,7 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 		if err == nil {
 			var facts types.TransactionFacts
 			if json.Unmarshal([]byte(raw), &facts) == nil {
-				if bankCategory, known := types.BankCategory(facts.Metadata["category"]); known {
+				if bankCategory, known := types.BankCategory(facts.Metadata["category"]); known && types.CategoryDirectionAllowed(bankCategory, direction) {
 					provider := transactionProvider(tx, transactionID)
 					if err := writeTransactionCategory(tx, transactionID, bankCategory, types.CategorySourceBank, provider); err != nil {
 						return err
@@ -224,6 +227,20 @@ func setBankTransactionCategory(tx *userTx, transactionID, provider string, fact
 		return nil
 	}
 	category, known := types.BankCategory(raw)
+	// BANK_FEES and BANK_FEES_* are money-out only. A direction-invalid bank
+	// hint is an unsupported hint, exactly like an unknown value: it clears
+	// any previous bank assignment and falls through to the classifier
+	// instead of failing the sync. Direction comes from source_account_id
+	// (NULL inflow, set outflow), and only outflow-only keys need the lookup.
+	if known && !types.CategoryDirectionAllowed(category, "in") {
+		var direction string
+		if err := tx.QueryRow(`SELECT CASE WHEN source_account_id IS NULL THEN 'in' ELSE 'out' END FROM transactions WHERE id = ? AND user_id = ?`, transactionID).Scan(&direction); err != nil {
+			return fmt.Errorf("read transaction direction %s: %w", transactionID, err)
+		}
+		if !types.CategoryDirectionAllowed(category, direction) {
+			known = false
+		}
+	}
 	if !known {
 		_, err := tx.Exec(`DELETE FROM transaction_categories WHERE transaction_id = ? AND source = ? AND user_id = ?`,
 			transactionID, types.CategorySourceBank)

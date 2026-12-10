@@ -37,6 +37,25 @@ func TestCategoryJudgmentRequestsAreDeterministic(t *testing.T) {
 	}
 }
 
+func TestCategoryJudgmentRequestsEmitGroupKindsOnly(t *testing.T) {
+	// The learner keeps judging the 16 group kinds; leaves never appear as
+	// request kinds, even for descriptors the keyword classifier leaves.
+	groups := map[string]bool{}
+	for _, key := range types.CategoryKeys {
+		groups["category:"+key] = true
+	}
+	for _, input := range []Input{
+		{TransactionID: "g1", Name: "SHELL OIL NETFLIX WHOLE FOODS AMAZON PAYROLL", Direction: "out"},
+		{TransactionID: "g2", Name: "ZELLE TRANSFER WALGREENS BILT RENT", Direction: "in"},
+	} {
+		for _, request := range CategoryJudgmentRequests(input) {
+			if !groups[request.Kind] {
+				t.Fatalf("request kind %q is not a group kind", request.Kind)
+			}
+		}
+	}
+}
+
 func TestCategoryJudgmentRequestsGateOnDirection(t *testing.T) {
 	inflow := CategoryJudgmentRequests(Input{TransactionID: "in", Name: "ONLINE TRANSFER", Direction: "in"})
 	kinds := kindsOf(inflow)
@@ -87,6 +106,23 @@ func TestCategoryJudgmentRequestsCarryEvidence(t *testing.T) {
 	requests = CategoryJudgmentRequests(Input{TransactionID: "txn-long", Name: "SHELL " + long, Direction: "out"})
 	if merchant := requests[0].Pattern.Merchant; len([]rune(merchant)) != 256 {
 		t.Fatalf("merchant length=%d", len([]rune(merchant)))
+	}
+}
+
+// TestCategoryJudgmentRequestsBankFeesAreOutflowOnly covers the fee
+// descriptors the learner now hears: both emit category:BANK_FEES on an
+// outflow, and neither may emit it on an inflow, because BANK_FEES is
+// money-out only in CategoryQuestion.
+func TestCategoryJudgmentRequestsBankFeesAreOutflowOnly(t *testing.T) {
+	for _, name := range []string{"ANNUAL MEMBERSHIP FEE", "LATE FEE"} {
+		outflow := CategoryJudgmentRequests(Input{TransactionID: "fee-out", Name: name, Direction: "out", Facts: &types.TransactionFacts{Description: name, Amount: "-10.00", Currency: "USD"}})
+		if !kindsOf(outflow)["category:BANK_FEES"] {
+			t.Fatalf("outflow %q emitted %+v, want category:BANK_FEES", name, kindsOf(outflow))
+		}
+		inflow := CategoryJudgmentRequests(Input{TransactionID: "fee-in", Name: name, Direction: "in", Facts: &types.TransactionFacts{Description: name, Amount: "10.00", Currency: "USD"}})
+		if kindsOf(inflow)["category:BANK_FEES"] {
+			t.Fatalf("inflow %q emitted category:BANK_FEES, must not", name)
+		}
 	}
 }
 
@@ -170,6 +206,7 @@ func TestCategoryJudgmentRequestsReviewedVocabulary(t *testing.T) {
 	}{
 		{"QFC #5881", "out", "-33.00", "category:FOOD_AND_DRINK", ""},
 		{"LIME*PASS 3DTM", "out", "-9.95", "category:TRANSPORTATION", ""},
+		{"ORC*REGIONAL 4", "out", "-10.00", "category:TRANSPORTATION", ""},
 		{"OPENAI *CHATGPT SUBSCR", "out", "-20.00", "category:GENERAL_SERVICES", ""},
 		{"Payment Thank You-Mobile", "in", "150.00", "category:TRANSFER_IN", ""},
 		{"BANK OF AMERICA ACCTVERIFY PPD ID: 9088871070", "in", "0.12", "category:TRANSFER_IN", ""},

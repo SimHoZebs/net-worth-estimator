@@ -41,8 +41,8 @@ func journalRows(t *testing.T, s *sqliteStore) []types.CategoryFeedback {
 func TestCategoryJournalAssignAndClear(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
-	id := mustJournalBankTransaction(t, s, "WHOLE FOODS", "food", "FOOD_AND_DRINK")
-	medical := types.CategoryMedical
+	id := mustJournalBankTransaction(t, s, "WHOLE FOODS", "food", "FOOD_AND_DRINK_GROCERIES")
+	medical := types.CategoryMedicalCare
 	if _, err := s.SetUserTransactionCategory(id, &medical); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestCategoryJournalAssignAndClear(t *testing.T) {
 		t.Fatalf("journal=%+v", rows)
 	}
 	row := rows[0]
-	if row.Action != types.CategoryFeedbackAssign || row.Category == nil || *row.Category != types.CategoryMedical {
+	if row.Action != types.CategoryFeedbackAssign || row.Category == nil || *row.Category != types.CategoryMedicalCare {
 		t.Fatalf("assign row=%+v", row)
 	}
 	if row.TransactionID != id || row.Name == "" || row.Direction == "" || row.Facts == nil || row.CreatedAt <= 0 {
@@ -68,7 +68,7 @@ func TestCategoryJournalAssignAndClear(t *testing.T) {
 		t.Fatalf("journal=%+v", rows)
 	}
 	clear := rows[1]
-	if clear.Action != types.CategoryFeedbackClear || clear.Category == nil || *clear.Category != types.CategoryMedical {
+	if clear.Action != types.CategoryFeedbackClear || clear.Category == nil || *clear.Category != types.CategoryMedicalCare {
 		t.Fatalf("clear row must carry the removed key=%+v", clear)
 	}
 }
@@ -92,7 +92,7 @@ func TestCategoryJournalClearWithoutAssignmentCarriesNil(t *testing.T) {
 func TestCategoryJournalClearOfBankValueCarriesBankKey(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
-	id := mustJournalBankTransaction(t, s, "WHOLE FOODS", "food", "FOOD_AND_DRINK")
+	id := mustJournalBankTransaction(t, s, "WHOLE FOODS", "food", "FOOD_AND_DRINK_GROCERIES")
 	if _, err := s.SetUserTransactionCategory(id, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestCategoryJournalClearOfBankValueCarriesBankKey(t *testing.T) {
 	if len(rows) != 1 || rows[0].Action != types.CategoryFeedbackClear {
 		t.Fatalf("journal=%+v", rows)
 	}
-	if rows[0].Category == nil || *rows[0].Category != types.CategoryFoodAndDrink {
+	if rows[0].Category == nil || *rows[0].Category != types.CategoryFoodAndDrinkGroceries {
 		t.Fatalf("clear of a bank suggestion must carry the bank key=%+v", rows[0])
 	}
 }
@@ -109,7 +109,7 @@ func TestCategoryJournalOrderingAndPagination(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
 	id := mustJournalBankTransaction(t, s, "WHOLE FOODS", "food", "")
-	for _, key := range []string{types.CategoryMedical, types.CategoryTravel, types.CategoryFoodAndDrink} {
+	for _, key := range []string{types.CategoryMedicalCare, types.CategoryTravel, types.CategoryFoodAndDrinkGroceries} {
 		category := key
 		if _, err := s.SetUserTransactionCategory(id, &category); err != nil {
 			t.Fatal(err)
@@ -128,7 +128,7 @@ func TestCategoryJournalOrderingAndPagination(t *testing.T) {
 		}
 	}
 	tail, err := s.ListCategoryFeedback(head[1].ID, 10)
-	if err != nil || len(tail) != 1 || tail[0].Category == nil || *tail[0].Category != types.CategoryFoodAndDrink {
+	if err != nil || len(tail) != 1 || tail[0].Category == nil || *tail[0].Category != types.CategoryFoodAndDrinkGroceries {
 		t.Fatalf("tail=%+v err=%v", tail, err)
 	}
 	if _, err := s.ListCategoryFeedback("not-a-cursor", 10); err == nil {
@@ -147,7 +147,7 @@ func TestCategoryJournalAtomicWithSidecar(t *testing.T) {
 	if _, err := s.db.Exec(`CREATE TRIGGER fail_category_feedback BEFORE INSERT ON category_feedback BEGIN SELECT RAISE(ABORT, 'test failure'); END`); err != nil {
 		t.Fatal(err)
 	}
-	medical := types.CategoryMedical
+	medical := types.CategoryMedicalCare
 	if _, err := s.SetUserTransactionCategory(id, &medical); err == nil {
 		t.Fatal("journal failure was accepted")
 	}
@@ -163,7 +163,7 @@ func TestCategoryJournalCascadesWithTransaction(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "checking")
 	id := mustJournalBankTransaction(t, s, "WHOLE FOODS", "food", "")
-	medical := types.CategoryMedical
+	medical := types.CategoryMedicalCare
 	if _, err := s.SetUserTransactionCategory(id, &medical); err != nil {
 		t.Fatal(err)
 	}

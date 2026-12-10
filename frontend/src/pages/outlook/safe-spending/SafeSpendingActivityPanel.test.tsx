@@ -253,7 +253,7 @@ describe("safe spending transactions panel", () => {
 				toId: card.id,
 				destinations: [card.id],
 				amount: 5,
-				category: "FOOD_AND_DRINK",
+				category: "FOOD_AND_DRINK_DINING_OUT",
 			}),
 			transaction("payment", {
 				name: "Recorded card payment",

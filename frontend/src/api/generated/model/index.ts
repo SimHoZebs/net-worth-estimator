@@ -353,6 +353,7 @@ export * from './transactionOrigin.ts';
 export * from './transactionRecordBody.ts';
 export * from './transactionRecordBodyAmount.ts';
 export * from './transactionRow.ts';
+export * from './transactionRowCategory.ts';
 export * from './transferLink.ts';
 export * from './updatedMemberOutputBody.ts';
 export * from './updateGroupInputBody.ts';

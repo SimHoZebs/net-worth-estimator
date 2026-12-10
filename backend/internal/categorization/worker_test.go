@@ -96,7 +96,7 @@ func TestWorkerFillsUncategorizedBankRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := categoryOf(t, scoped, transactionID)
-	if got.Category != types.CategoryFoodAndDrink || got.Source != types.CategorySourceInferred || got.Producer != "keyword-v2" {
+	if got.Category != types.CategoryFoodAndDrinkGroceries || got.Source != types.CategorySourceInferred || got.Producer != "keyword-v5" {
 		t.Fatalf("category=%+v", got)
 	}
 	// A restart reruns the same scan. The settled assignment stays stable.
@@ -107,21 +107,21 @@ func TestWorkerFillsUncategorizedBankRows(t *testing.T) {
 		t.Fatalf("repeat changed category: %+v", again)
 	}
 	// The owner wins over a later classifier pass.
-	userCategory := types.CategoryMedical
+	userCategory := types.CategoryMedicalCare
 	if _, err := scoped.SetUserTransactionCategory(transactionID, &userCategory); err != nil {
 		t.Fatal(err)
 	}
 	if err := worker.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if again := categoryOf(t, scoped, transactionID); again.Category != types.CategoryMedical || again.Source != types.CategorySourceUser {
+	if again := categoryOf(t, scoped, transactionID); again.Category != types.CategoryMedicalCare || again.Source != types.CategorySourceUser {
 		t.Fatalf("classifier replaced user: %+v", again)
 	}
 }
 
 func TestWorkerLeavesSupportedBankValuesAndSkipsClassifiedRows(t *testing.T) {
 	scoped, database := newCategoryStore(t)
-	transactionID := seedCharge(t, scoped, "WHOLE FOODS MARKET", "food", "GENERAL_MERCHANDISE")
+	transactionID := seedCharge(t, scoped, "WHOLE FOODS MARKET", "food", "GENERAL_MERCHANDISE_GENERAL_SHOPPING")
 	worker, err := categorization.NewWorker(database, categorization.KeywordClassifier{})
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestWorkerLeavesSupportedBankValuesAndSkipsClassifiedRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := categoryOf(t, scoped, transactionID)
-	if got.Category != types.CategoryGeneralMerchandise || got.Source != types.CategorySourceBank {
+	if got.Category != types.CategoryGeneralMerchandiseGeneralShopping || got.Source != types.CategorySourceBank {
 		t.Fatalf("category=%+v", got)
 	}
 }
@@ -352,7 +352,7 @@ func TestWorkerReevaluatesChangedEvidence(t *testing.T) {
 	if err := worker.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := categoryOf(t, scoped, id); got.Category != types.CategoryFoodAndDrink {
+	if got := categoryOf(t, scoped, id); got.Category != types.CategoryFoodAndDrinkGroceries {
 		t.Fatalf("initial category=%+v", got)
 	}
 	if _, err := database.SQL().Exec(`UPDATE transactions SET name = 'LOCAL SHOP' WHERE id = ? AND user_id = 'category-user'`, id); err != nil {
@@ -361,7 +361,7 @@ func TestWorkerReevaluatesChangedEvidence(t *testing.T) {
 	if err := worker.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if classifier.calls != 2 || categoryOf(t, scoped, id).Category != types.CategoryFoodAndDrink {
+	if classifier.calls != 2 || categoryOf(t, scoped, id).Category != types.CategoryFoodAndDrinkGroceries {
 		t.Fatalf("name change calls=%d category=%+v", classifier.calls, categoryOf(t, scoped, id))
 	}
 	if _, err := database.SQL().Exec(`UPDATE transaction_source_facts SET facts_json = ? WHERE transaction_id = ? AND user_id = 'category-user'`,
@@ -381,7 +381,7 @@ func TestWorkerReevaluatesChangedEvidence(t *testing.T) {
 	if err := worker.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if classifier.calls != 4 || categoryOf(t, scoped, id).Category != types.CategoryFoodAndDrink {
+	if classifier.calls != 4 || categoryOf(t, scoped, id).Category != types.CategoryFoodAndDrinkGroceries {
 		t.Fatalf("facts hit calls=%d category=%+v", classifier.calls, categoryOf(t, scoped, id))
 	}
 	if _, err := database.SQL().Exec(`UPDATE transactions SET name = 'PAYROLL', source_account_id = NULL WHERE id = ? AND user_id = 'category-user'`, id); err != nil {

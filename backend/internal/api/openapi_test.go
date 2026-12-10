@@ -20,6 +20,7 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/inbox"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 // openAPIHandler builds the router under the full production
@@ -249,5 +250,58 @@ func TestServedSpecKeysAreGeneratorSafe(t *testing.T) {
 	}
 	if err := validSpecKeys(names, recorder.Body.Bytes()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestCategoryContractEnumMatchesCategoryKeys pins the category enums in the
+// served contract to the server key sets: the categorize request accepts
+// only assignable keys, while read rows expose every key (a group value is
+// an inferred hint).
+func TestCategoryContractEnumMatchesCategoryKeys(t *testing.T) {
+	response := httptest.NewRecorder()
+	openAPIHandler(t).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("OpenAPI status = %d", response.Code)
+	}
+	var spec struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]struct {
+					Enum []any `json:"enum"`
+				} `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &spec); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string][]string{
+		"TransactionCategoryBody":       types.CategoryAssignableKeys,
+		"TransactionCategoryOutputBody": types.AllCategoryKeys,
+		"TransactionRow":                types.AllCategoryKeys,
+	}
+	for schema, want := range cases {
+		entry, ok := spec.Components.Schemas[schema]
+		if !ok {
+			t.Fatalf("schema %s missing", schema)
+		}
+		prop, ok := entry.Properties["category"]
+		if !ok {
+			t.Fatalf("schema %s has no category property", schema)
+		}
+		gotSet := map[string]bool{}
+		for _, value := range prop.Enum {
+			if text, isString := value.(string); isString {
+				gotSet[text] = true
+			}
+		}
+		if len(gotSet) != len(want) {
+			t.Fatalf("%s category enum has %d string values, want %d: %v", schema, len(gotSet), len(want), gotSet)
+		}
+		for _, key := range want {
+			if !gotSet[key] {
+				t.Fatalf("%s category enum missing %q", schema, key)
+			}
+		}
 	}
 }

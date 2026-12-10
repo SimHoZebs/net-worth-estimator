@@ -9,10 +9,10 @@ func TestNewClassifierFromEnv(t *testing.T) {
 		keyword bool
 		version string
 	}{
-		{"blank endpoint is keyword-only", map[string]string{}, true, "keyword-v2"},
-		{"whitespace endpoint is keyword-only", map[string]string{"ML_JUDGMENT_URL": "  "}, true, "keyword-v2"},
-		{"kill switch forces keyword-only", map[string]string{"ML_JUDGMENT_URL": "http://127.0.0.1:8766", "ML_CATEGORIES": "0"}, true, "keyword-v2"},
-		{"configured endpoint is composite", map[string]string{"ML_JUDGMENT_URL": "http://127.0.0.1:8766"}, false, "composite/ml-categories-v1+keyword-v2"},
+		{"blank endpoint is keyword-only", map[string]string{}, true, "keyword-v5"},
+		{"whitespace endpoint is keyword-only", map[string]string{"ML_JUDGMENT_URL": "  "}, true, "keyword-v5"},
+		{"kill switch forces keyword-only", map[string]string{"ML_JUDGMENT_URL": "http://127.0.0.1:8766", "ML_CATEGORIES": "0"}, true, "keyword-v5"},
+		{"configured endpoint is composite", map[string]string{"ML_JUDGMENT_URL": "http://127.0.0.1:8766"}, false, "composite/ml-categories-v1+keyword-v5"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			classifier := NewClassifierFromEnv(func(key string) string { return test.env[key] })

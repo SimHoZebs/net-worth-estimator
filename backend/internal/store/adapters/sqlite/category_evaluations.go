@@ -144,7 +144,7 @@ func (s *sqliteStore) RecordTransactionCategoryBatch(batch types.TransactionCate
 	return withRowTx(s.db, func(tx *userTx) error {
 		now := time.Now().Unix()
 		for _, evaluation := range batch.Evaluations {
-			currentHash, eligible, err := currentCategoryEvidenceHash(tx, evaluation.TransactionID)
+			currentHash, direction, eligible, err := currentCategoryEvidenceHash(tx, evaluation.TransactionID)
 			if err != nil {
 				return err
 			}
@@ -156,6 +156,10 @@ func (s *sqliteStore) RecordTransactionCategoryBatch(batch types.TransactionCate
 				category := strings.TrimSpace(evaluation.Category)
 				if !types.ValidCategory(category) {
 					return fmt.Errorf("category classification returned an invalid assignment")
+				}
+				// BANK_FEES and BANK_FEES_* are money-out only.
+				if !types.CategoryDirectionAllowed(category, direction) {
+					return store.ErrCategoryDirectionInvalid
 				}
 				if err := writeInferredTransactionCategory(tx, evaluation.TransactionID, category, evaluation.Producer, now); err != nil {
 					return fmt.Errorf("store inferred category %s: %w", evaluation.TransactionID, err)
@@ -183,7 +187,7 @@ func (s *sqliteStore) RecordTransactionCategoryBatch(batch types.TransactionCate
 	})
 }
 
-func currentCategoryEvidenceHash(tx *userTx, transactionID string) (string, bool, error) {
+func currentCategoryEvidenceHash(tx *userTx, transactionID string) (string, string, bool, error) {
 	var name, direction string
 	var factsRaw sql.NullString
 	err := tx.QueryRow(`SELECT p.name,
@@ -194,16 +198,16 @@ func currentCategoryEvidenceHash(tx *userTx, transactionID string) (string, bool
 		WHERE p.id = ? AND p.source != ? AND p.void = 0 AND p.user_id = ?`,
 		transactionID, store.SourceUser).Scan(&name, &direction, &factsRaw)
 	if err == sql.ErrNoRows {
-		return "", false, nil
+		return "", "", false, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("read category evidence: %w", err)
+		return "", "", false, fmt.Errorf("read category evidence: %w", err)
 	}
 	factsJSON := ""
 	if factsRaw.Valid {
 		factsJSON = factsRaw.String
 	}
-	return types.CategoryEvidenceHash(name, direction, factsJSON), true, nil
+	return types.CategoryEvidenceHash(name, direction, factsJSON), direction, true, nil
 }
 
 func upsertCategoryEvaluation(tx *userTx, classifierVersion string, evaluation types.TransactionCategoryEvaluation, now int64) error {

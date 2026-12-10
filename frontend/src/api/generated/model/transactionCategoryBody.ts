@@ -10,7 +10,7 @@ export interface TransactionCategoryBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   /**
-     * Supported category key; null clears the override
+     * Assignable category key; null clears the override
      * @nullable
      */
   category: TransactionCategoryBodyCategory;

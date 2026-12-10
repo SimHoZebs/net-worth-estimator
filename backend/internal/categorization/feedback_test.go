@@ -315,6 +315,75 @@ func TestJournalPageTrainingGatePausesDelivery(t *testing.T) {
 	}
 }
 
+func TestJournalPageLeafAssignConfirmsItsGroup(t *testing.T) {
+	// A leaf assignment confirms the learner's group kind for that leaf.
+	rows := []types.CategoryFeedback{
+		journalRow(11, "txn-leaf", types.CategoryFeedbackAssign, categoryKey(types.CategoryTransportationGas), "SHELL OIL", "out", matured(journalNow)),
+	}
+	source := fixedJournalSource(&fakeJournalStore{rows: rows}, journalNow)
+	page, err := source.Page("", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Feedback) != 1 {
+		t.Fatalf("feedback=%+v", page.Feedback)
+	}
+	item := page.Feedback[0]
+	if item.Action != "confirm" || item.Request.Kind != "category:TRANSPORTATION" || item.EventID != "00000000000000000011:00" {
+		t.Fatalf("leaf assign did not confirm its group: %+v", item)
+	}
+}
+
+func TestJournalPageLeafClearRejectsItsGroup(t *testing.T) {
+	// Clearing a leaf rejects every emitted kind, including the leaf's group.
+	removed := types.CategoryFoodAndDrinkGroceries
+	rows := []types.CategoryFeedback{
+		journalRow(12, "txn-clear", types.CategoryFeedbackClear, &removed, "WHOLE FOODS NETFLIX", "out", matured(journalNow)),
+	}
+	source := fixedJournalSource(&fakeJournalStore{rows: rows}, journalNow)
+	page, err := source.Page("", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Feedback) == 0 {
+		t.Fatal("leaf clear emitted nothing")
+	}
+	foundGroup := false
+	for _, item := range page.Feedback {
+		if item.Action != "reject" {
+			t.Fatalf("clear confirmed something: %+v", item)
+		}
+		if item.Request.Kind == "category:FOOD_AND_DRINK" {
+			foundGroup = true
+		}
+	}
+	if !foundGroup {
+		t.Fatalf("leaf clear did not reject its group: %+v", page.Feedback)
+	}
+}
+
+// TestExpandJournalRowBankFeesLeafConfirmsGroupContiguously: a
+// BANK_FEES_CHARGES assignment on a fee descriptor confirms the learner's
+// BANK_FEES kind, and the confirm and reject slots stay contiguous (00, 01)
+// for the row's sequence.
+func TestExpandJournalRowBankFeesLeafConfirmsGroupContiguously(t *testing.T) {
+	for _, descriptor := range []string{"ANNUAL MEMBERSHIP FEE", "LATE FEE"} {
+		name := descriptor + " SHELL OIL"
+		row := journalRow(21, "txn-fee", types.CategoryFeedbackAssign, categoryKey(types.CategoryBankFeesCharges), name, "out", matured(journalNow))
+		items := expandJournalRow(row)
+		if len(items) != 2 {
+			t.Fatalf("%s: items=%+v, want confirm BANK_FEES plus one reject", descriptor, items)
+		}
+		confirm, reject := items[0], items[1]
+		if confirm.Action != "confirm" || confirm.Request.Kind != "category:BANK_FEES" || confirm.EventID != "00000000000000000021:00" {
+			t.Fatalf("%s: confirm=%+v", descriptor, confirm)
+		}
+		if reject.Action != "reject" || reject.Request.Kind != "category:TRANSPORTATION" || reject.EventID != "00000000000000000021:01" {
+			t.Fatalf("%s: reject=%+v (slots must stay contiguous)", descriptor, reject)
+		}
+	}
+}
+
 func TestJournalPageRejectsMalformedCursor(t *testing.T) {
 	source := fixedJournalSource(&fakeJournalStore{}, journalNow)
 	for _, after := range []string{"bogus", "1", "00000000000000000001", "00000000000000000001:1", "00000000000000000001:00:00"} {

@@ -268,6 +268,41 @@ describe("safe spending recorded activity", () => {
 		expect(result.summary.total).toBe(30);
 	});
 
+	it("classifies incoming spending refunds by category group for leaves, hints, and groups", () => {
+		const incoming = (id: string, category: string) =>
+			transaction(id, {
+				fromId: null,
+				toId: checking.id,
+				amount: 10,
+				category,
+			});
+		const result = activity([
+			incoming("food-group", "FOOD_AND_DRINK"),
+			incoming("groceries-leaf", "FOOD_AND_DRINK_GROCERIES"),
+			incoming("dining-leaf", "FOOD_AND_DRINK_DINING_OUT"),
+			incoming("transportation-group", "TRANSPORTATION"),
+			incoming("transit-leaf", "TRANSPORTATION_PUBLIC_TRANSIT"),
+			incoming("income-group", "INCOME"),
+			incoming("transfer-group", "TRANSFER_IN"),
+			incoming("transfer-leaf", "TRANSFER_IN_ACCOUNT_TRANSFER"),
+			incoming("from-people-leaf", "TRANSFER_IN_FROM_PEOPLE"),
+		]);
+
+		expect(ids(result.spending)).toEqual(
+			expect.arrayContaining([
+				"food-group",
+				"groceries-leaf",
+				"dining-leaf",
+				"transportation-group",
+				"transit-leaf",
+			]),
+		);
+		expect(ids(result.spending)).not.toContain("income-group");
+		expect(ids(result.spending)).not.toContain("transfer-group");
+		expect(ids(result.spending)).not.toContain("transfer-leaf");
+		expect(ids(result.spending)).not.toContain("from-people-leaf");
+	});
+
 	it("classifies transfers only through explicit routes or confirmed links", () => {
 		const result = activity(
 			[

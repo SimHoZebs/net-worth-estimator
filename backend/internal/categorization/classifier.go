@@ -45,13 +45,14 @@ type Classifier interface {
 	Classify(ctx context.Context, inputs []Input) (map[string]Classified, error)
 }
 
-// KeywordClassifier is the deterministic mock implementation. It recognizes a
-// small set of common merchant and description words. It is not a production
-// classifier: unmatched rows stay uncategorized for a future provider.
+// KeywordClassifier is the deterministic implementation. It recognizes common
+// merchant and description words in a fixed order and assigns a leaf where a
+// rule applies, or the group as an inferred hint where no leaf rule applies
+// but a group rule does. Unmatched rows stay uncategorized for the learner.
 type KeywordClassifier struct{}
 
 // Version identifies the classifier composition in stored assignments.
-func (KeywordClassifier) Version() string { return "keyword-v2" }
+func (KeywordClassifier) Version() string { return "keyword-v5" }
 
 // Classify returns one explicit outcome per transaction. Keyword misses are
 // terminal evaluated outcomes so unchanged evidence is not classified again.
@@ -80,60 +81,269 @@ func classifyKeyword(input Input) (string, bool) {
 	text := descriptorText(input)
 	inflow := input.Direction == "in"
 
-	switch {
-	case inflow && containsAny(text, "PAYROLL", "DIRECT DEP", "DIRECT DEPOSIT", "SALARY", "PAYCHECK", "DIVIDEND"):
+	// Income inflows first: payroll, dividends, and Amazon deposit/payments
+	// inflows are income, never merchandise spend. The Amazon carve-outs must
+	// precede every bare AMAZON case below.
+	if inflow && containsAny(text, "PAYROLL", "DIRECT DEP", "DIRECT DEPOSIT", "SALARY", "PAYCHECK", "DIVIDEND") {
 		return types.CategoryIncome, true
-	// Amazon deposit and payroll inflows are income, not merchandise spend.
-	// The bare AMAZON merchandise case below must not capture them.
-	case amazonDepositInflow(text, inflow):
+	}
+	if amazonDepositInflow(text, inflow) {
 		return types.CategoryIncome, true
-	case containsAny(text, "KLARNA", "AFTERPAY", "AFFIRM", "LOAN PAYMENT", "AUTO LOAN", "STUDENT LOAN", "SALLIE MAE", "LOAN AUTOPAY"):
+	}
+	if containsAny(text, "KLARNA", "AFTERPAY", "AFFIRM", "LOAN PAYMENT", "AUTO LOAN", "STUDENT LOAN", "SALLIE MAE", "LOAN AUTOPAY") {
 		return types.CategoryLoanPayments, true
-	// Card payments move money between own accounts. The interest/late-fee
-	// inflow is the matching SoFi sweep leg, so both legs are transfers.
-	case !inflow && strings.Contains(text, "PAYMENT TO") && containsNeedle(text, " CARD "):
-		return types.CategoryTransferOut, true
-	case !inflow && strings.Contains(text, "SOFI ACHPAYMENT"):
-		return types.CategoryTransferOut, true
-	case inflow && strings.Contains(text, "INTEREST:") && strings.Contains(text, "LATE FEE:"):
-		return types.CategoryTransferIn, true
-	case containsAny(text, "OVERDRAFT", "BANK FEE", "SERVICE FEE", "INTEREST CHARGE", "ATM FEE", "ANNUAL FEE"):
-		return types.CategoryBankFees, true
-	case containsAny(text, "TRANSFER", "XFER", "ZELLE", "WIRE TRANSFER"):
+	}
+	// Payments to and from people are spending/move leaves of their own, so
+	// they precede the generic transfer and card-payment cases.
+	if !inflow && containsAny(text, "ZELLE PAYMENT TO", "ZELLE TRANSFER TO", "VENMO PAYMENT TO", "VENMO TRANSFER TO", "ZELLE", "VENMO") {
+		return types.CategoryTransferOutPaymentsToPeople, true
+	}
+	if inflow && containsAny(text, "ZELLE PAYMENT FROM", "ZELLE TRANSFER FROM", "VENMO PAYMENT FROM", "VENMO TRANSFER FROM", "ZELLE", "VENMO") {
+		return types.CategoryTransferInFromPeople, true
+	}
+	// Own-account movement: card payments, thank-you payment credits, the
+	// SoFi pair, account verification micro-deposits, reinvestments, and
+	// generic transfers. The interest/late-fee inflow is the matching SoFi
+	// sweep leg, so both legs are account transfers.
+	if !inflow && strings.Contains(text, "PAYMENT TO") && containsNeedle(text, " CARD ") {
+		return types.CategoryTransferOutAccountTransfer, true
+	}
+	if inflow && strings.Contains(text, "THANK YOU") {
+		return types.CategoryTransferInAccountTransfer, true
+	}
+	if strings.Contains(text, "SOFI ACHPAYMENT") {
 		if inflow {
-			return types.CategoryTransferIn, true
+			return types.CategoryTransferInAccountTransfer, true
 		}
-		return types.CategoryTransferOut, true
-	case containsAny(text, "AIRLINE", "AIRLINES", "HOTEL", "AIRBNB", "EXPEDIA", "MARRIOTT", "HILTON", "DELTA AIR", "UNITED AIR"):
+		return types.CategoryTransferOutAccountTransfer, true
+	}
+	if inflow && strings.Contains(text, "INTEREST:") && strings.Contains(text, "LATE FEE:") {
+		return types.CategoryTransferInAccountTransfer, true
+	}
+	if strings.Contains(text, "ACCTVERIFY") {
+		if inflow {
+			return types.CategoryTransferInAccountTransfer, true
+		}
+		return types.CategoryTransferOutAccountTransfer, true
+	}
+	if strings.Contains(text, "REINVESTMENT") {
+		if inflow {
+			return types.CategoryTransferInAccountTransfer, true
+		}
+		return types.CategoryTransferOutAccountTransfer, true
+	}
+	if containsAny(text, "TRANSFER", "XFER") {
+		if inflow {
+			return types.CategoryTransferInAccountTransfer, true
+		}
+		return types.CategoryTransferOutAccountTransfer, true
+	}
+	// Bank fees are money out only; interest inflows are never fees. The
+	// INTEREST: statement pattern is the SoFi pair handled above.
+	if !inflow && !strings.Contains(text, "INTEREST:") {
+		if containsAny(text, "OVERDRAFT") {
+			return types.CategoryBankFeesCharges, true
+		}
+		if containsAny(text, "INTEREST CHARGE") {
+			return types.CategoryBankFeesInterestCharged, true
+		}
+		if containsAny(text, "LATE FEE") {
+			return types.CategoryBankFeesCharges, true
+		}
+		if containsAny(text, "BANK FEE", "SERVICE FEE", "ATM FEE", "ANNUAL FEE", "ANNUAL MEMBERSHIP FEE") {
+			return types.CategoryBankFeesCharges, true
+		}
+	}
+	// Delivery first: Uber Eats must not fall to rideshare, and a delivery
+	// descriptor naming the restaurant must not fall to dining out.
+	if containsAny(text, "UBER EATS", "DOORDASH", "GRUBHUB") {
+		return types.CategoryFoodAndDrinkDelivery, true
+	}
+	// Fuel before groceries: Safeway Fuel shares its brand with the grocer.
+	if containsAny(text, "SAFEWAY FUEL", "SHELL", "CHEVRON", "EXXON", "MURPHY", "PETROLEUM", "GAS STATION") {
+		return types.CategoryTransportationGas, true
+	}
+	// Mixed stores resolve to their predominant use: QFC and Costco are
+	// groceries.
+	if containsAny(text, "WHOLE FOODS", "WHOLEFDS", "TRADER JOE", "SAFEWAY", "H MART", "PUBLIX", "QFC", "COSTCO", "KROGER", "ALDI", "SUPERMARKET", "GROCERY", "GROCERIES") {
+		return types.CategoryFoodAndDrinkGroceries, true
+	}
+	// Coffee before dining: Toast POS (TST*) vendors naming a cafe or coffee
+	// shop are coffee, and named coffee vendors beat the TST* dining default.
+	if containsAny(text, "STARBUCKS", "COFFEE", "TOASTED", "HOT CAKES", "CAFFE", "TOUS LES JOURS") {
+		return types.CategoryFoodAndDrinkCoffee, true
+	}
+	if strings.Contains(text, "TST*") && containsAny(text, "CAFE", "COFFEE") {
+		return types.CategoryFoodAndDrinkCoffee, true
+	}
+	// ExplorUs rides Toast POS but books tours, so it leaves before the
+	// TST* dining default below.
+	if containsAny(text, "EXPLORUS") {
 		return types.CategoryTravel, true
-	case containsAny(text, "RENT", "APARTMENT", "ELECTRIC", "WATER BILL", "INTERNET", "COMCAST", "VERIZON", "AT&T", "UTILITY", "UTILITIES"):
-		return types.CategoryRentAndUtilities, true
-	// A fuel descriptor is transportation even though the grocer shares the
-	// brand, so it precedes the food case.
-	case strings.Contains(text, "SAFEWAY FUEL"):
-		return types.CategoryTransportation, true
-	case containsAny(text, "GROCERY", "GROCERIES", "SUPERMARKET", "WHOLE FOODS", "TRADER JOE", "SAFEWAY", "KROGER", "ALDI", "RESTAURANT", "CAFE", "COFFEE", "STARBUCKS", "MCDONALD", "DOORDASH", "GRUBHUB", "UBER EATS", "COSTCO"):
-		return types.CategoryFoodAndDrink, true
-	case containsAny(text, "UBER", "LYFT", "SHELL", "CHEVRON", "EXXON", "GAS STATION", "PARKING", "TOLL", "TRANSIT", " METRO "):
-		return types.CategoryTransportation, true
-	case containsAny(text, "NETFLIX", "SPOTIFY", "HULU", "DISNEY+", "CINEMA", "THEATER", "THEATRE", "STEAM GAMES", "PLAYSTATION", "XBOX"):
-		return types.CategoryEntertainment, true
-	case containsAny(text, "PHARMACY", "CVS", "WALGREENS", "CLINIC", "HOSPITAL", "DENTAL", "MEDICAL", "DOCTOR"):
-		return types.CategoryMedical, true
-	case containsAny(text, "GYM", "SALON", "BARBER", " SPA ", "FITNESS"):
-		return types.CategoryPersonalCare, true
-	case containsAny(text, "HOME DEPOT", "LOWES", "IKEA", "HARDWARE", "FURNITURE"):
+	}
+	// Dining out: named chains and restaurants, whitelisted SQ * food
+	// vendors only (never a blanket SQ * or TST* rule beyond the default
+	// below), plus generic restaurant wording.
+	if containsAny(text, "FIRST WATCH", "MCDONALD", "KFC", "SHAKE SHACK", "CHIPOTLE", "SUBWAY", "DOMINO", "HOT CHICKEN", "OLIVE GARDEN", "OUTBACK", "CHEESECAKE", "YARD HOUSE", "PAGLIACCI", "DIN TAI FUNG", "IMPECKABLE", "TACOS CHUKIS", "CAFE SEOUL", "TRULE", "REINVENT", "AUNTIE ANNE", "GLACIER PUB", "SHAKY KNEES", "ARAMARK", "TASTY INDIAN", "CHESTNUT", "SUGAR BAKERY", "CROISSANT", "LVIV", "TANOOR", "K-TOWN", "KOREAN BBQ", "CHIHO", "SEN NOODLE", "RACHA THAI", "THAI CUISINE", "LEBANESE GRILL", "NOODLE BAR", "P.F.CHANG", "STACK BURGER", "BURGER KING", "PIZZA", "STEAKHOUSE", "RESTAURANT", "BISTRO", " PHO ") {
+		return types.CategoryFoodAndDrinkDiningOut, true
+	}
+	if strings.Contains(text, "TST*") {
+		return types.CategoryFoodAndDrinkDiningOut, true
+	}
+	if containsAny(text, "LIQUOR", "TOTAL WINE", "WINE SHOP", "BEER & WINE", "BEER AND WINE") {
+		return types.CategoryFoodAndDrinkGroceries, true
+	}
+	// Parking before public transit, so Metropolis Parking cannot leaf as
+	// transit through its METRO substring.
+	if strings.Contains(text, "PARKING") {
+		return types.CategoryTransportationParkingAndTolls, true
+	}
+	if containsNeedle(text, " LIME") || containsAny(text, "VANMOOF") {
+		return types.CategoryTransportationBikesAndScooters, true
+	}
+	if containsAny(text, "LYFT", "UBER") || containsNeedle(text, " TAXI ") {
+		return types.CategoryTransportationTaxisAndRideShares, true
+	}
+	if containsAny(text, "TOLL", "GOODTOGO", "GOOD TO GO") {
+		return types.CategoryTransportationParkingAndTolls, true
+	}
+	// ORC* is the ORCA transit card vendor prefix (e.g. ORC*REGIONAL 4).
+	if containsAny(text, "TRANSIT", "MARTA", "ORC*") || containsNeedle(text, " METRO ") {
+		return types.CategoryTransportationPublicTransit, true
+	}
+	if containsAny(text, "CAR WASH", "AUTO REPAIR", "OIL CHANGE") {
+		return types.CategoryTransportationCarUpkeep, true
+	}
+	// Travel precede rent: an apartment-hotel descriptor is
+	// lodging, not rent.
+	if containsAny(text, "AIRLINE", "SOUTHWEST", "DELTA AIR", "UNITED AIR") {
+		return types.CategoryTravel, true
+	}
+	if containsAny(text, "HOTEL", "AIRBNB", "MARRIOTT", "HILTON") {
+		return types.CategoryTravel, true
+	}
+	if containsAny(text, "FAREHARBOR", "RECREATION.GOV") {
+		return types.CategoryTravel, true
+	}
+	if containsAny(text, "EXPEDIA") {
+		return types.CategoryTravel, true
+	}
+	// Rent and utilities: Bilt is rent even when the descriptor runs the
+	// words together (BILTRENT), and specific utilities leaf as housing
+	// bills before the generic utility wording below.
+	if containsAny(text, "BILT", "APARTMENT") || containsNeedle(text, " RENT ") {
+		return types.CategoryRentAndUtilitiesHousingBills, true
+	}
+	if containsAny(text, "ELECTRIC") {
+		return types.CategoryRentAndUtilitiesHousingBills, true
+	}
+	if containsAny(text, "INTERNET", "COMCAST", "XFINITY", "CABLE") {
+		return types.CategoryRentAndUtilitiesHousingBills, true
+	}
+	if containsAny(text, "VERIZON", "AT&T", "T-MOBILE", "TELEPHONE") {
+		return types.CategoryRentAndUtilitiesPhone, true
+	}
+	if containsAny(text, "WATER BILL") || containsNeedle(text, " WATER ") {
+		return types.CategoryRentAndUtilitiesHousingBills, true
+	}
+	if containsAny(text, "UTILITIES", "UTILITY", "SEATTLEUTILTIES") {
+		return types.CategoryRentAndUtilitiesHousingBills, true
+	}
+	if containsAny(text, "NETFLIX", "SPOTIFY", "HULU", "DISNEY+", "DISNEY PLUS", "PRIME VIDEO", "ROKU") {
+		return types.CategoryEntertainmentStreaming, true
+	}
+	if containsAny(text, "TICKETMASTER", "SHOWBOX", "HOLLYWOOD BOWL", "CLIMATE PLEDGE", "CHASE FIELD", "ARENA") {
+		return types.CategoryEntertainmentMoviesAndEvents, true
+	}
+	if containsAny(text, "AMC", "REGAL", "CINEMA", "THEATER", "THEATRE", "REG MERIDIAN") {
+		return types.CategoryEntertainmentMoviesAndEvents, true
+	}
+	if containsAny(text, "STEAMGAMES", "PLAYSTATION", "XBOX") || containsNeedle(text, " STEAM ") {
+		return types.CategoryEntertainmentGamesAndHobbies, true
+	}
+	if containsAny(text, "HOBBY") {
+		return types.CategoryEntertainmentGamesAndHobbies, true
+	}
+	if containsAny(text, "PHARMACY", "WALGREENS", "CVS") {
+		return types.CategoryMedicalPharmacy, true
+	}
+	if containsAny(text, "DENTAL", "VISION", "UNIONDENT", "OPTOMETR") {
+		return types.CategoryMedicalCare, true
+	}
+	if containsAny(text, "CLINIC", "HOSPITAL", "DOCTOR", "MEDICAL") {
+		return types.CategoryMedicalCare, true
+	}
+	if containsAny(text, "GYM", "FITNESS") {
+		return types.CategoryPersonalCareGymsAndFitness, true
+	}
+	if containsAny(text, "SALON", "BARBER", "ULTA", "SALLY BEAUTY") || containsNeedle(text, " SPA ") {
+		return types.CategoryPersonalCareHairAndBeauty, true
+	}
+	if containsAny(text, "HOME DEPOT", "LOWES", "IKEA", "HARDWARE", "FURNITURE") {
 		return types.CategoryHomeImprovement, true
-	case containsAny(text, " IRS ", " TAXES ", " TAX PAYMENT ", " TAX PAYMENTS ", "DMV", "CHARITY", "DONATION", "NONPROFIT"):
-		return types.CategoryGovernmentAndNonProfit, true
-	// Amazon Web Services is a service, so it precedes the bare AMAZON
-	// merchandise case.
-	case containsAny(text, "AMAZON WEB SERVICES", " AWS "):
-		return types.CategoryGeneralServices, true
-	case containsAny(text, "AMAZON", "WALMART", "TARGET", "EBAY", "ETSY", "BEST BUY", "CLOTHING", "BOOKSTORE"):
+	}
+	// Tax preparation is a professional service, never a tax payment.
+	if containsAny(text, "TAX PREP") {
+		return types.CategoryGeneralServicesOtherServices, true
+	}
+	if containsAny(text, " IRS ", " TAXES ", " TAX PAYMENT ", " TAX PAYMENTS ") {
+		return types.CategoryGovernmentAndNonProfitTaxesAndGovernmentFees, true
+	}
+	if containsAny(text, "CHARITY", "DONATION", "NONPROFIT", "NON-PROFIT") {
+		return types.CategoryGovernmentAndNonProfitDonations, true
+	}
+	if containsAny(text, "DMV") || containsNeedle(text, " DOL ") {
+		return types.CategoryGovernmentAndNonProfitTaxesAndGovernmentFees, true
+	}
+	if containsAny(text, "INSURANCE", "PROG DIRECT") || containsNeedle(text, " INS ") {
+		return types.CategoryGeneralServicesInsurance, true
+	}
+	// Amazon Web Services is software before the bare AMAZON cases below.
+	if containsAny(text, "AMAZON WEB SERVICES", "OPENAI", "OPENCODE", "ANTHROPIC", "SOFTWARE", "SUBSCR") || containsNeedle(text, " AWS ") || containsNeedle(text, " VPN ") {
+		return types.CategoryGeneralServicesSoftwareAndSubscriptions, true
+	}
+	if containsAny(text, "ROVER", "URBAN ANIMAL") {
+		return types.CategoryGeneralServicesPets, true
+	}
+	if containsAny(text, "USPS", "FEDEX") || containsNeedle(text, " UPS ") {
+		return types.CategoryGeneralServicesOtherServices, true
+	}
+	if containsAny(text, "BROOKTREE", "BELLOWS", "FILM LAB", "ACCOUNTING", "LAWYER") {
+		return types.CategoryGeneralServicesOtherServices, true
+	}
+	if containsAny(text, "BEST BUY", "GLAZER") {
+		return types.CategoryGeneralMerchandiseElectronics, true
+	}
+	if containsAny(text, "CLOTHING", "UNIQLO", "TJMAXX", "TJ MAXX", "AMERICAN EAGLE") {
+		return types.CategoryGeneralMerchandiseClothingAndAccessories, true
+	}
+	if containsAny(text, "BOOKSTORE", "ELLIOTT BAY", "BOOK COMPANY") {
+		return types.CategoryGeneralMerchandiseGeneralShopping, true
+	}
+	if containsAny(text, "PETCO", "PETSMART", "PET SUPPLIES") {
+		return types.CategoryGeneralServicesPets, true
+	}
+	if containsAny(text, "GIFT SHOP", "FLORIST") {
+		return types.CategoryGeneralMerchandiseGifts, true
+	}
+	if containsAny(text, "HOUSEHOLD SUPPLIES") {
+		return types.CategoryGeneralMerchandiseGeneralShopping, true
+	}
+	// Mixed retail resolves to general shopping, after the AWS and deposit
+	// carve-outs above.
+	if containsAny(text, "AMAZON MKTPL", "AMAZON.COM", "TARGET", "WALMART", "WM SUPERCENTER", "EBAY", "ETSY", "POP MART") {
+		return types.CategoryGeneralMerchandiseGeneralShopping, true
+	}
+	// Group hints: a group rule applies but no leaf rule does, so the
+	// inferred assignment stays a provisional group hint.
+	if containsAny(text, "AMAZON", "ACADEMY", "GOODWILL") {
 		return types.CategoryGeneralMerchandise, true
-	case containsAny(text, "INSURANCE", "ACCOUNTING", "TAX PREP", "LAWYER", "SUBSCRIPTION", "SOFTWARE"):
-		return types.CategoryGeneralServices, true
+	}
+	if strings.Contains(text, "TRAVEL") {
+		return types.CategoryTravel, true
+	}
+	if containsAny(text, "FOOD", "CAFE", "PLAID PANTRY") {
+		return types.CategoryFoodAndDrink, true
 	}
 	return "", false
 }
