@@ -19,8 +19,8 @@ test("Vercel upload keeps workspace manifests without identity implementation", 
     const init = spawnSync("git", ["init", "--quiet", directory], { encoding: "utf8" });
     assert.equal(init.status, 0, init.stderr);
     writeFileSync(join(directory, ".gitignore"), readFileSync(new URL("../.vercelignore", import.meta.url)));
-    const included = ["package.json", "bun.lock", ".bun-version", "frontend/package.json", "extension/package.json", "auth/better-auth/package.json", "deploy/vercel.mjs", "vercel.mjs"];
-    const excluded = ["auth/better-auth/src/server.ts", "auth/better-auth/test-support.ts", "auth/better-auth/public/client.js", "auth/test-e2e.mjs", "backend/main.go", ".env.local"];
+    const included = ["package.json", "bun.lock", ".bun-version", "frontend/package.json", "extension/package.json", "auth/better-auth/package.json", "deploy/vercel.mjs", "vercel.mjs", "scripts/lib/dev-tmp.mjs", "scripts/lib/dev-tmp.d.mts"];
+    const excluded = ["auth/better-auth/src/server.ts", "auth/better-auth/test-support.ts", "auth/better-auth/public/client.js", "auth/test-e2e.mjs", "backend/main.go", "scripts/test", "scripts/dev-tmp.test.mjs", ".env.local"];
     const result = spawnSync("git", ["-C", directory, "check-ignore", "--no-index", "--stdin"], {
       input: [...included, ...excluded].join("\n") + "\n",
       encoding: "utf8",

@@ -10,7 +10,10 @@ node_modules
 !/auth/better-auth/package.json
 /dev
 /docs
-/scripts
+/scripts/*
+# frontend/playwright.config.ts imports the shared dev temp helper, and the
+# remote build typechecks it.
+!/scripts/lib/
 /tasks
 /tmp
 /uploads
