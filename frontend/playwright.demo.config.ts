@@ -5,7 +5,7 @@ import baseConfig from "./playwright.config.ts";
 // inspect the seeded account until they stop the command.
 export default {
 	...baseConfig,
-	testDir: "./tests/demo",
+	testDir: "./demo",
 	timeout: 0,
 	use: {
 		...baseConfig.use,

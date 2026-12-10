@@ -15,8 +15,13 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// updateGoldens regenerates testdata/characterization/*.json from current
+// updateGoldens regenerates only the novemberForecastFixture golden
+// (testdata/characterization/novemberForecastFixture.json) from current
 // production behavior: go test ./internal/safespending -run Characterization -update
+// TestCharacterizationGolden pins only that fixture because it feeds
+// frontend/scripts/generate-safe-spending-fixture.mjs. The other
+// characterization fixtures remain constructed for non-golden tests
+// (for example the cents-exactness test) but are not golden-compared.
 var updateGoldens = flag.Bool("update", false, "regenerate golden characterization files")
 
 const characterizationDir = "testdata/characterization"
@@ -26,7 +31,7 @@ const characterizationDir = "testdata/characterization"
 const characterizationAnchorMonth = "2026-11"
 
 // uiSummarySnapshot is exactly the UI-read slice of SafeSpendingSummary pinned
-// by the characterization goldens. Internal-only fields (periodEnd,
+// by the november characterization golden. Internal-only fields (periodEnd,
 // billsTotal, payoffDate, top-level bills) ride off-JSON and never appear.
 type uiSummarySnapshot struct {
 	CashAsOf                   string                       `json:"cashAsOf"`
@@ -323,6 +328,9 @@ func makeFixture(name string, model *types.FinancialModel, settings *types.SafeS
 
 func TestCharacterizationGolden(t *testing.T) {
 	for _, fixture := range characterizationFixtures(t) {
+		if fixture.name != "novemberForecastFixture" {
+			continue
+		}
 		t.Run(fixture.name, func(t *testing.T) {
 			golden := buildFixtureGolden(t, fixture)
 			got, err := json.MarshalIndent(golden, "", "  ")

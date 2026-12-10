@@ -124,6 +124,10 @@ jobs:
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=deployment-test' || '' }}
       - name: Verify the standalone deployment image
         run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test deploy/container.test.mjs
+      - name: Verify the target-image Analysis migration in the standalone deployment image
+        run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test --test-name-pattern 'target image' deploy/analysis-migration.test.mjs
+      - name: Verify the real-Nginx provider and receipt routing contracts
+        run: NGINX_TEST_IMAGE=nginx:1.31.10-alpine REQUIRE_NGINX_TEST_IMAGE=1 node --test scripts/nginx-provider.test.mjs scripts/nginx-receipts.test.mjs
 
   gate:
     name: Frontend and static gates

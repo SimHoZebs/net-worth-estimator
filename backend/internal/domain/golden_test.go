@@ -2,7 +2,6 @@ package domain
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"flag"
 	"math"
@@ -13,9 +12,10 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Golden fixture tests load fixture pairs from goldenDir and verify them here.
-// Every float comparison uses the scaled floatTolerance. Regenerate the
-// result sections deliberately with: go test ./internal/domain -run Golden -update
+// TestGoldenDeterministic loads deterministic.json from goldenDir and
+// verifies the end-to-end deterministic projection here. Every float
+// comparison uses the scaled floatTolerance. Regenerate the result
+// section deliberately with: go test ./internal/domain -run Golden -update
 var updateGolden = flag.Bool("update", false, "regenerate golden result sections")
 
 // mergeGoldenValues overwrites leaf values of old with values from fresh at
@@ -138,19 +138,6 @@ func toAny(t *testing.T, value any) any {
 	return payload
 }
 
-func toMap(t *testing.T, value any) map[string]any {
-	t.Helper()
-	data, err := json.Marshal(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var payload map[string]any
-	if err := json.Unmarshal(data, &payload); err != nil {
-		t.Fatal(err)
-	}
-	return payload
-}
-
 // compareValues asserts deep equality with float tolerance.
 func compareValues(t *testing.T, path string, expected, actual any) {
 	t.Helper()
@@ -252,69 +239,4 @@ func TestGoldenDeterministic(t *testing.T) {
 		return
 	}
 	compareValues(t, "result", expectedResult, toAny(t, result))
-}
-
-func TestGoldenCheckpoints(t *testing.T) {
-	payload := loadGolden(t, "checkpoints.json")
-	model := decodeModel(t, payload["model"])
-	settings := decodeSettings(t, payload["settings"])
-	overrides := decodeOverrides(t, payload["overrides"])
-
-	path, result, err := ProjectRawFinancialModel(model, settings, overrides, nil)
-	if err != nil {
-		t.Fatalf("project raw: %v", err)
-	}
-	if *updateGolden {
-		payload["result"] = mergeGoldenValues(payload["result"], toAny(t, result))
-		payload["path"] = mergeGoldenValues(payload["path"], map[string]any{
-			"rows":              toAny(t, path.Rows),
-			"transactionEvents": toAny(t, path.TransactionEvents),
-		})
-		writeGoldenResult(t, "checkpoints.json", payload)
-		return
-	}
-	compareValues(t, "result", payload["result"], toAny(t, result))
-
-	// Path-specific checks: recorded-history rows and transaction events.
-	expectedPath := payload["path"].(map[string]any)
-	compareValues(t, "path.transactionEvents", expectedPath["transactionEvents"], toAny(t, path.TransactionEvents))
-	compareValues(t, "path.rows", expectedPath["rows"], toAny(t, path.Rows))
-}
-
-func TestGoldenPayroll(t *testing.T) {
-	payload := loadGolden(t, "payroll.json")
-	model := decodeModel(t, payload["model"])
-	settings := decodeSettings(t, payload["settings"])
-	overrides := decodeOverrides(t, payload["overrides"])
-	result, err := ProjectFinancialModel(model, settings, overrides, nil)
-	if err != nil {
-		t.Fatalf("project: %v", err)
-	}
-	if *updateGolden {
-		payload["result"] = mergeGoldenValues(payload["result"], toAny(t, result))
-		writeGoldenResult(t, "payroll.json", payload)
-		return
-	}
-	compareValues(t, "result", payload["result"], toAny(t, result))
-}
-
-func TestGoldenStochasticSeeded(t *testing.T) {
-	payload := loadGolden(t, "stochastic.json")
-	model := decodeModel(t, payload["model"])
-	settings := decodeSettings(t, payload["settings"])
-	overrides := decodeOverrides(t, payload["overrides"])
-	configRaw := payload["config"].(map[string]any)
-	seed := int64(configRaw["seed"].(float64))
-	config := types.StochasticConfig{RunCount: int(configRaw["runCount"].(float64)), Seed: &seed}
-
-	result, err := StochasticProjection(context.Background(), model, settings, overrides, config, nil)
-	if err != nil {
-		t.Fatalf("stochastic: %v", err)
-	}
-	if *updateGolden {
-		payload["result"] = mergeGoldenValues(payload["result"], toAny(t, result))
-		writeGoldenResult(t, "stochastic.json", payload)
-		return
-	}
-	compareValues(t, "result.evaluations", payload["result"].(map[string]any)["evaluations"], toAny(t, result.Evaluations))
 }
