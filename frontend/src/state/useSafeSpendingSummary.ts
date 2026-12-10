@@ -27,7 +27,7 @@ export function stableSettingsFields(settings: SafeSpendingSettings) {
 }
 
 /** Stable fingerprint of the subscribed transaction rows' category fields,
- * collapsed to one string segment. Categories live outside the model ETag,
+ * collapsed to one string segment. Categories live outside the model revision,
  * so a re-categorized row changes only this part of the key and refetches
  * the summary exactly once. Sorted so row order never refetches. Each entry
  * is JSON, so a newline join cannot blur entry boundaries. */

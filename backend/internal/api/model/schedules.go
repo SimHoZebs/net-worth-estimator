@@ -227,18 +227,14 @@ type scheduleOutput struct {
 func scheduleID(schedule types.Schedule) string { return schedule.ID }
 
 func (s *handler) storedSchedule(id string) (types.Schedule, error) {
-	stored, err := s.store.LoadModel()
+	schedule, _, err := s.store.GetSchedule(id)
 	if err != nil {
+		if store.IsNotFound(err) {
+			return types.Schedule{}, huma.Error404NotFound("schedule " + id + " does not exist")
+		}
 		return types.Schedule{}, huma.Error500InternalServerError(err.Error())
 	}
-	if stored != nil {
-		for _, schedule := range stored.Schedules {
-			if schedule.ID == id {
-				return schedule, nil
-			}
-		}
-	}
-	return types.Schedule{}, huma.Error404NotFound("schedule " + id + " does not exist")
+	return schedule, nil
 }
 
 func (s *handler) saveSchedule(schedule types.Schedule) (*scheduleOutput, error) {
@@ -342,9 +338,12 @@ func (s *handler) listScheduleOccurrences(_ context.Context, input *struct {
 	ID      string `path:"id"`
 	Through string `query:"through" doc:"Last date YYYY-MM-DD inclusive; defaults to 3 calendar months after today UTC"`
 }) (*scheduleOccurrencesOutput, error) {
-	schedule, err := s.storedSchedule(input.ID)
+	schedule, revision, err := s.store.GetSchedule(input.ID)
 	if err != nil {
-		return nil, err
+		if store.IsNotFound(err) {
+			return nil, huma.Error404NotFound("schedule " + input.ID + " does not exist")
+		}
+		return nil, huma.Error500InternalServerError(err.Error())
 	}
 	through := input.Through
 	if through == "" {
@@ -355,14 +354,6 @@ func (s *handler) listScheduleOccurrences(_ context.Context, input *struct {
 		through = defaultThrough
 	} else if !domain.IsValidIsoDate(through) {
 		return nil, huma.Error422UnprocessableEntity("through must be a YYYY-MM-DD calendar date")
-	}
-	model, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	revision, err := store.ModelETag(model)
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
 	}
 	occurrences, err := domain.RuleScheduleDates(&schedule, through)
 	if err != nil {

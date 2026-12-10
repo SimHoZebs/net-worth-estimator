@@ -113,11 +113,11 @@ connection with a two-second deadline. See [the deployment contract](deploy/READ
 {
   "model": "FinancialModel or null",
   "issues": [],
-  "revision": "\"sha256-...\""
+  "revision": "\"r42\""
 }
 ```
 
-Each issue contains `severity`, `code`, `message`, and `path`. The stored model is loaded in one read transaction. The response always includes a non-null issue array; `model` is null when the store has no canonical model. `revision` in the body identifies canonical content for reads and caching. `receiptLinks` maps each transaction ID to its receipt IDs; transaction rows also carry the same IDs as `receiptIds` for the list already fetched. `receiptLinks` is omitted when empty (`omitempty`) and present only when non-empty.
+Each issue contains `severity`, `code`, `message`, and `path`. The stored model is loaded in one read transaction. The response always includes a non-null issue array; `model` is null when the store has no canonical model. `revision` in the body is the stored model revision counter (`"r42"` style, or `""` when no model is present), maintained by triggers on the model tables for reads and caching. Writes outside the canonical model never move it. `receiptLinks` maps each transaction ID to its receipt IDs; transaction rows also carry the same IDs as `receiptIds` for the list already fetched. `receiptLinks` is omitted when empty (`omitempty`) and present only when non-empty.
 
 Row writes apply one change per request. Each `POST`, `PATCH`, or `DELETE` under `/v1/accounts`, `/v1/transactions`, `/v1/schedules`, `/v1/evaluations`, `/v1/payment-terms`, `/v1/amount-presets`, `/v1/pinned-evaluations`, `/v1/planned-purchases`, `/v1/safe-spending-settings`, and `/v1/sync/simplefin/accounts` validates the resulting model and returns `{value, issues, saved, revision}` (or `{deletedId, ...}` / `{revision}` for deletes and moves). Account deletion is the one cascading row write: it removes the manual account and its dependent financial history in one transaction. Linked or bank-owned accounts return 409 and remain unchanged. Last write wins; there are no preconditions. Receipt evidence (`/v1/receipts...`, `/v1/transactions/{id}/receipts`) and Analysis feedback writes (`/v1/analysis-findings...`) mutate their own stores with the same one-change-per-request shape; per-route details live in [receipts](docs/receipts.md), [Analysis](docs/analyses.md), and the [purchase queue](docs/purchase-queue.md).
 

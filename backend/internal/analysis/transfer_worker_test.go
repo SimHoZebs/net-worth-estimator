@@ -8,7 +8,6 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/analysis"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -83,8 +82,11 @@ func TestWorkerPairsCreditCardPaymentLegs(t *testing.T) {
 			t.Fatalf("rerun rewrote finding identity: %+v", item)
 		}
 	}
-	model, _ := scoped.LoadModel()
-	if revision, _ := store.ModelETag(model); revision == "" {
+	model, err := scoped.LoadModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revision, _ := scoped.ModelRevision(); revision == `""` {
 		t.Fatal("missing model")
 	}
 	if len(model.Schedules) != 0 {

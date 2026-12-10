@@ -5,7 +5,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -53,7 +52,7 @@ func (s *handler) listPlannedPurchases(_ context.Context, _ *struct{}) (*struct 
 		Revision         string                  `json:"revision"`
 	}
 }, error) {
-	model, err := s.store.LoadModel()
+	purchases, revision, err := s.store.ListPlannedPurchases()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
@@ -63,12 +62,12 @@ func (s *handler) listPlannedPurchases(_ context.Context, _ *struct{}) (*struct 
 			Revision         string                  `json:"revision"`
 		}
 	}{}
-	out.Body.PlannedPurchases = []types.PlannedPurchase{}
-	if model != nil {
-		out.Body.PlannedPurchases = model.PlannedPurchases
+	out.Body.PlannedPurchases = purchases
+	if out.Body.PlannedPurchases == nil {
+		out.Body.PlannedPurchases = []types.PlannedPurchase{}
 	}
-	out.Body.Revision, err = store.ModelETag(model)
-	return out, err
+	out.Body.Revision = revision
+	return out, nil
 }
 
 func (s *handler) createPlannedPurchase(_ context.Context, input *struct{ Body plannedPurchaseBody }) (*plannedPurchaseOutput, error) {

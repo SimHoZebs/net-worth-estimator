@@ -20,12 +20,21 @@ func (s *handler) actorFrom(ctx context.Context) string {
 }
 
 // derivedStatements reconstructs the current statement history from the model
-// and bank evidence. An empty accountID returns every card's statements.
-func (s *handler) derivedStatements(accountID string) ([]types.DerivedStatement, error) {
-	model, err := s.store.LoadModel()
+// and bank evidence, returning the revision paired with that same model
+// load. An empty accountID returns every card's statements.
+func (s *handler) derivedStatements(accountID string) ([]types.DerivedStatement, string, error) {
+	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	statements, err := s.deriveStatementsFrom(model, accountID)
+	if err != nil {
+		return nil, "", err
+	}
+	return statements, revision, nil
+}
+
+func (s *handler) deriveStatementsFrom(model *types.FinancialModel, accountID string) ([]types.DerivedStatement, error) {
 	settings, err := s.store.GetSafeSpendingSettings()
 	if err != nil {
 		return nil, err
@@ -56,12 +65,11 @@ func (s *handler) statementContext(id string) (*types.FinancialModel, types.Deri
 	if err != nil {
 		return nil, types.DerivedStatement{}, modelstate.WriteError(err)
 	}
-	settings, err := s.store.GetSafeSpendingSettings()
+	derived, err := s.deriveStatementsFrom(model, "")
 	if err != nil {
 		return nil, types.DerivedStatement{}, modelstate.WriteError(err)
 	}
-	cut := time.Now().Unix()
-	for _, statement := range cardstatements.DeriveStatements(model, settings, safespending.StatementEvidence(model, settings, cut)) {
+	for _, statement := range derived {
 		if statement.AccountID == accountID && statement.ClosingDate == closingDate {
 			return model, statement, nil
 		}
@@ -73,7 +81,7 @@ func (s *handler) statementContext(id string) (*types.FinancialModel, types.Deri
 // still backing confirmed allocations. Account edits or removals that would
 // strand those allocations are rejected instead of silently invalidating them.
 func (s *handler) cardHasLiveAllocations(accountID string) (bool, error) {
-	statements, err := s.derivedStatements(accountID)
+	statements, _, err := s.derivedStatements(accountID)
 	if err != nil {
 		return false, err
 	}
@@ -111,8 +119,24 @@ type cardStatementsOutput struct {
 
 // statementReads builds one view per derived statement and the payment-to-
 // statement index used to reject a second allocation of the same payment.
-func (s *handler) statementReads(accountID string) ([]types.StatementAllocationRead, map[string]string, error) {
-	statements, err := s.derivedStatements(accountID)
+// The returned revision is paired with the model the statements were
+// derived from.
+func (s *handler) statementReads(accountID string) ([]types.StatementAllocationRead, map[string]string, string, error) {
+	model, revision, err := s.store.LoadModelWithRevision()
+	if err != nil {
+		return nil, nil, "", err
+	}
+	reads, taken, err := s.statementReadsFrom(model, accountID)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	return reads, taken, revision, nil
+}
+
+// statementReadsFrom builds the same views from an already-loaded model, so
+// callers that hold the model (and its paired revision) load it only once.
+func (s *handler) statementReadsFrom(model *types.FinancialModel, accountID string) ([]types.StatementAllocationRead, map[string]string, error) {
+	statements, err := s.deriveStatementsFrom(model, accountID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -159,11 +183,7 @@ func (s *handler) statementReads(accountID string) ([]types.StatementAllocationR
 func (s *handler) listCardStatements(_ context.Context, input *struct {
 	AccountID string `query:"accountId"`
 }) (*cardStatementsOutput, error) {
-	reads, _, err := s.statementReads(input.AccountID)
-	if err != nil {
-		return nil, modelstate.WriteError(err)
-	}
-	revision, err := modelstate.CurrentRevision(s.store)
+	reads, _, revision, err := s.statementReads(input.AccountID)
 	if err != nil {
 		return nil, modelstate.WriteError(err)
 	}
@@ -189,11 +209,11 @@ type statementPaymentSuggestionsOutput struct {
 func (s *handler) listTransactionStatementPaymentSuggestions(_ context.Context, input *struct {
 	ID string `path:"id"`
 }) (*statementPaymentSuggestionsOutput, error) {
-	model, err := s.store.LoadModel()
+	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
 		return nil, modelstate.WriteError(err)
 	}
-	reads, taken, err := s.statementReads("")
+	reads, taken, err := s.statementReadsFrom(model, "")
 	if err != nil {
 		return nil, modelstate.WriteError(err)
 	}
@@ -213,10 +233,6 @@ func (s *handler) listTransactionStatementPaymentSuggestions(_ context.Context, 
 			current = &copy
 			break
 		}
-	}
-	revision, err := modelstate.CurrentRevision(s.store)
-	if err != nil {
-		return nil, modelstate.WriteError(err)
 	}
 	output := &statementPaymentSuggestionsOutput{CacheControl: "private, no-store"}
 	output.Body.TransactionID, output.Body.Matches = input.ID, matches
@@ -249,7 +265,7 @@ func (s *handler) saveStatementAllocation(ctx context.Context, input *statementA
 	if err != nil {
 		return nil, modelstate.WriteError(err)
 	}
-	derived, err := s.derivedStatements("")
+	derived, _, err := s.derivedStatements("")
 	if err != nil {
 		return nil, modelstate.WriteError(err)
 	}

@@ -291,7 +291,12 @@ test("one-time audit-table removal preserves all current data and the backup", a
 
   await migrate(db);
 
-  assert.equal((await sqlite(db, ".dump")).stdout, expected);
+  // The stored revision counter is derived state: conversion writes bump it
+  // through its triggers, so its row is normalized out of the preservation
+  // comparison and checked separately below.
+  const withoutRevisionCounters = (dump) => dump.replace(/^INSERT INTO model_revisions VALUES.*;\n/gm, "");
+  assert.equal(withoutRevisionCounters((await sqlite(db, ".dump")).stdout), withoutRevisionCounters(expected));
+  assert.match(await rows(db, "SELECT revision FROM model_revisions;"), /^[0-9]+$/);
   const saved = await backups(directory);
   assert.equal(saved.length, 1);
   assert.equal(await rows(join(directory, saved[0], "before.db"), "SELECT count(*) FROM transaction_id_migrations;"), "1");
@@ -3066,4 +3071,152 @@ test("stored whatIf evaluation rows and their outputs are deleted by instance (p
   const repeat = await migrate(db);
   assert.match(repeat.stdout, /verified, nothing to do/);
   assert.equal(await sha256File(db), hashAfter);
+});
+
+// Remove the stored model revision objects, modelling a source from before
+// the counter existed. Trigger names come from the live schema so the list
+// cannot drift from the Go definitions.
+async function stripModelRevision(db) {
+  const names = (await rows(db, "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'model_revision_%' ORDER BY name;"))
+    .split("\n").filter(Boolean);
+  const drops = names.map((name) => `DROP TRIGGER IF EXISTS "${name}";`).join("\n");
+  await sqlite(db, `${drops}\nDROP TABLE IF EXISTS model_revisions;`);
+}
+
+// Fold the WAL into the main file the way a stopped API leaves it, so the
+// migration's read-only backup deterministically reads the stripped and
+// seeded source instead of depending on sidecar visibility timing.
+const quiesceWal = (db) => sqlite(db, "PRAGMA wal_checkpoint(TRUNCATE);");
+
+const modelRevisionTriggers = (db) => rows(db, `SELECT name, tbl_name FROM sqlite_master
+  WHERE type='trigger' AND name LIKE 'model_revision_%' ORDER BY name;
+  SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'model_revision_%'
+    AND sql NOT LIKE '%model_revisions%';`);
+
+test("pre-revision database gains the model revision table, triggers, and seeded rows; rerun is a no-op", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-model-revision-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await stripModelRevision(db);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='model_revisions';"), "0");
+  // A second present user and a third user whose model is absent but whose
+  // metadata row exists: only present users are seeded.
+  const present = await secondUser(db);
+  await sqlite(db, `INSERT INTO model_metadata(user_id, id, source_path, document_present) VALUES ('${present}', 1, '', 1);`);
+  const absent = "user:c";
+  await sqlite(db, `INSERT INTO users(id, issuer, subject) VALUES ('${absent}', 'https://fixture.invalid', 'absent');
+    INSERT INTO model_metadata(user_id, id, source_path, document_present) VALUES ('${absent}', 1, '', 0);
+    INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','cash',0,'Cash','cash',1);`);
+  const accountsBefore = await rows(db, "SELECT user_id,id,name FROM accounts ORDER BY user_id,id;");
+  await quiesceWal(db);
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;"), "0");
+  assert.equal(await rows(db, "SELECT group_concat(name, ',') FROM (SELECT name FROM pragma_table_info('model_revisions') ORDER BY cid);"), "user_id,revision");
+  const triggers = (await modelRevisionTriggers(db)).split("\n");
+  assert.equal(triggers[triggers.length - 1], "0", "every revision trigger body maintains model_revisions");
+  assert.equal(triggers.length - 1, 36, "one bump trigger per model table per write kind");
+  assert.equal(await rows(db, "SELECT user_id,revision FROM model_revisions ORDER BY user_id;"),
+    `${present}|1\n${owner}|1`);
+  assert.equal(await rows(db, "SELECT user_id,id,name FROM accounts ORDER BY user_id,id;"), accountsBefore);
+  assert.equal((await backups(directory)).length, 1);
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+
+  // The provisioned triggers are live: a fresh model write bumps only the
+  // seeded owner's counter.
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','savings',1,'Savings','cash',1);`);
+  assert.equal(await rows(db, "SELECT user_id,revision FROM model_revisions ORDER BY user_id;"),
+    `${present}|1\n${owner}|2`);
+});
+
+test("a partial model revision trigger set is refreshed and existing counters survive", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-model-revision-partial-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db } = await fullBase(directory);
+  const counterBefore = await rows(db, "SELECT user_id,revision FROM model_revisions ORDER BY user_id;");
+  assert.match(counterBefore, /^[^|\n]+\|1$/);
+  await sqlite(db, "DROP TRIGGER model_revision_accounts_insert; DROP TRIGGER model_revision_transactions_delete;");
+  assert.equal((await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'model_revision_%';")), "34");
+  await quiesceWal(db);
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'model_revision_%';"), "36");
+  assert.equal(await rows(db, "SELECT user_id,revision FROM model_revisions ORDER BY user_id;"), counterBefore);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("a current-shaped database missing a seeded revision row takes the full path and reseeds", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-model-revision-unseeded-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','cash',0,'Cash','cash',1);
+    DELETE FROM model_revisions WHERE user_id = '${owner}';`);
+  await quiesceWal(db);
+  assert.equal(await rows(db, `SELECT COUNT(*) FROM model_revisions WHERE user_id = '${owner}';`), "0");
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  assert.equal((await backups(directory)).length, 1);
+  assert.match(await rows(db, `SELECT revision FROM model_revisions WHERE user_id = '${owner}';`), /^[1-9][0-9]*$/);
+
+  const hashAfter = await sha256File(db);
+  const repeat = await migrate(db);
+  assert.match(repeat.stdout, /verified, nothing to do/);
+  assert.equal(await sha256File(db), hashAfter);
+});
+
+test("a stale model revision trigger body is recreated byte-identical to the canonical definition", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-model-revision-stale-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db, owner } = await fullBase(directory);
+  // Same name and table, still mentions model_revisions, but bumps by 2
+  // and lacks the users guard: substring checks would pass it, exact
+  // comparison must not.
+  await sqlite(db, `DROP TRIGGER model_revision_accounts_insert;
+    CREATE TRIGGER model_revision_accounts_insert AFTER INSERT ON accounts BEGIN
+      INSERT INTO model_revisions(user_id, revision) VALUES (NEW.user_id, 1)
+      ON CONFLICT(user_id) DO UPDATE SET revision = revision + 2;
+    END;
+    INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','cash',0,'Cash','cash',1);`);
+  await quiesceWal(db);
+  const counterBefore = Number(await rows(db, `SELECT revision FROM model_revisions WHERE user_id = '${owner}';`));
+
+  const result = await migrate(db);
+  assert.doesNotMatch(result.stdout, /verified, nothing to do/);
+  const canonical = "CREATE TRIGGER model_revision_accounts_insert AFTER INSERT ON accounts BEGIN\n" +
+    "\t\t\tINSERT INTO model_revisions(user_id, revision) SELECT NEW.user_id, 1 WHERE EXISTS (SELECT 1 FROM users WHERE id = NEW.user_id)\n" +
+    "\t\t\tON CONFLICT(user_id) DO UPDATE SET revision = revision + 1;\n\t\tEND";
+  assert.equal(await rows(db, "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='model_revision_accounts_insert';"), canonical);
+  assert.equal((await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'model_revision_%' AND sql NOT LIKE '%revision + 1%';")), "0");
+
+  // The recreated trigger bumps by exactly one per account insert.
+  const counterAfterMigrate = Number(await rows(db, `SELECT revision FROM model_revisions WHERE user_id = '${owner}';`));
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','savings',1,'Savings','cash',1);`);
+  assert.equal(Number(await rows(db, `SELECT revision FROM model_revisions WHERE user_id = '${owner}';`)), counterAfterMigrate + 1);
+  assert.ok(counterAfterMigrate >= counterBefore);
+});
+
+test("an incompatible model revision table fails closed before any backup", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-model-revision-bad-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { db } = await fullBase(directory);
+  await stripModelRevision(db);
+  await sqlite(db, "CREATE TABLE model_revisions (user_id TEXT PRIMARY KEY, wrong INTEGER NOT NULL);");
+  await quiesceWal(db);
+  const error = await migrateFails(db);
+  assert.match(String(error), /model revision/);
+  assert.equal((await backups(directory)).length, 0);
+  assert.equal(await rows(db, "SELECT group_concat(name, ',') FROM (SELECT name FROM pragma_table_info('model_revisions') ORDER BY cid);"), "user_id,wrong");
 });

@@ -33,8 +33,8 @@ func TestReceiptsStayPlanScopedAndPreserveModel(t *testing.T) {
 	for _, s := range []store.Store{a, b} {
 		seedReceiptTransaction(t, s)
 	}
-	before, _ := a.LoadModel()
-	revision, _ := ModelETag(before)
+	_, _ = a.LoadModel()
+	revision, _ := a.ModelRevision()
 	image := types.ReceiptImage{Bytes: []byte("normalized pixels"), MediaType: "image/png"}
 	r, err := a.CreateReceipt(context.Background(), receiptTransactionID, "receipt.png", image)
 	if err != nil {
@@ -95,8 +95,8 @@ func TestReceiptsStayPlanScopedAndPreserveModel(t *testing.T) {
 	if pixels, err := b.GetReceiptImage(context.Background(), r.ID); err != nil || !bytes.Equal(pixels.Bytes, image.Bytes) {
 		t.Fatalf("cleanup changed another plan's pixels: %+v %v", pixels, err)
 	}
-	after, _ := a.LoadModel()
-	got, _ := ModelETag(after)
+	_, _ = a.LoadModel()
+	got, _ := a.ModelRevision()
 	if got != revision {
 		t.Fatalf("receipt changed model revision: %s != %s", got, revision)
 	}

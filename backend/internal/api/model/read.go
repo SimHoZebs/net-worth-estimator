@@ -5,7 +5,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -20,24 +19,20 @@ type getModelOutput struct {
 	Body financialModelResponse
 }
 
-func (s *handler) loadStoredModel() (*types.FinancialModel, []types.ModelValidationIssue, error) {
-	model, err := s.store.LoadModel()
+func (s *handler) loadStoredModel() (*types.FinancialModel, []types.ModelValidationIssue, string, error) {
+	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	if model == nil {
-		return nil, []types.ModelValidationIssue{}, nil
+		return nil, []types.ModelValidationIssue{}, revision, nil
 	}
 	issues := domain.ValidateFinancialModel(model)
-	return model, issues, nil
+	return model, issues, revision, nil
 }
 
 func (s *handler) getModel(_ context.Context, _ *struct{}) (*getModelOutput, error) {
-	model, issues, err := s.loadStoredModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	revision, err := store.ModelETag(model)
+	model, issues, revision, err := s.loadStoredModel()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}

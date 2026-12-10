@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
+
 	_ "modernc.org/sqlite"
 )
 
@@ -135,6 +137,25 @@ func convert(tx *sql.Tx) (int, error) {
 	}
 	if _, err := tx.Exec(purchaseSchema); err != nil {
 		return 0, err
+	}
+	// A database that already carries the stored model revision recreates
+	// its triggers on the new table, exactly as setupdb defines them, so
+	// the converted database keeps validating. A legacy database without
+	// the revision table stays in its frozen shape; the offline deploy
+	// migration provisions the revision schema later.
+	var revisions int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'model_revisions'`).Scan(&revisions); err != nil {
+		return 0, err
+	}
+	if revisions > 0 {
+		for _, statement := range sqlite.SetupStatements() {
+			if !strings.HasPrefix(statement, "CREATE TRIGGER IF NOT EXISTS model_revision_planned_purchases_") {
+				continue
+			}
+			if _, err := tx.Exec(statement); err != nil {
+				return 0, fmt.Errorf("recreate planned purchase revision trigger: %w", err)
+			}
+		}
 	}
 	rows, err := tx.Query(`SELECT p.user_id, p.id, s.position, p.name, p.source_account_id, p.destination_account_ids, p.amount_resolution_json, p.transaction_time, p.posted_time, q.priority, s.enabled,
 		p.source, p.pending, p.void, c.fulfills_rule_id,

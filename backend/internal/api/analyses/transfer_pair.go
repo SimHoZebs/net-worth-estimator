@@ -49,11 +49,7 @@ func (s *handler) confirmTransferPair(ctx context.Context, input *struct {
 	if err != nil {
 		return nil, transferPairError(err)
 	}
-	stored, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError("The transfer pair could not be saved.")
-	}
-	revision, err := store.ModelETag(stored)
+	revision, err := modelstate.CurrentRevision(s.store)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("The transfer pair could not be saved.")
 	}
@@ -115,11 +111,7 @@ func (s *handler) removeTransferLink(ctx context.Context, input *struct {
 		}
 		return nil, huma.Error500InternalServerError("The transfer link could not be removed.")
 	}
-	stored, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError("The transfer link could not be removed.")
-	}
-	revision, err := store.ModelETag(stored)
+	revision, err := modelstate.CurrentRevision(s.store)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("The transfer link could not be removed.")
 	}

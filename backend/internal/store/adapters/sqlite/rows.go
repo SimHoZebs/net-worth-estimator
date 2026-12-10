@@ -270,7 +270,7 @@ func upsertCheckpointTx(tx *userTx, checkpoint types.Checkpoint) error {
 	_ = result
 	// An owner observation replaces the bank observation at this instant.
 	// Available balance is bank evidence and must not survive as stale data.
-	if err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, nil); err != nil {
+	if _, err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, nil); err != nil {
 		return fmt.Errorf("clear available balance %s %d: %w", checkpoint.AccountID, checkpoint.ObservedAt, err)
 	}
 	return nil

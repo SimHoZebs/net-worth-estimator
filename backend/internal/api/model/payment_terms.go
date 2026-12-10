@@ -5,7 +5,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/internal/modelstate"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -43,17 +42,12 @@ type paymentTermsListOutput struct {
 }
 
 func (s *handler) listPaymentTerms(_ context.Context, _ *struct{}) (*paymentTermsListOutput, error) {
-	model, _, err := s.loadStoredModel()
+	terms, revision, err := s.store.ListPaymentTerms()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
-	terms := []types.PaymentTerms{}
-	if model != nil {
-		terms = append(terms, model.PaymentTerms...)
-	}
-	revision, err := store.ModelETag(model)
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
+	if terms == nil {
+		terms = []types.PaymentTerms{}
 	}
 	return &paymentTermsListOutput{Body: paymentTermsList{PaymentTerms: terms, Revision: revision}}, nil
 }

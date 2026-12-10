@@ -15,9 +15,9 @@ import (
 
 // Purpose-built reads for row-first clients. Each endpoint answers one
 // question a screen actually asks instead of dumping a table. Every
-// response carries the model revision (one global content identity), so
-// callers that combine queries can compare revisions and refetch on skew
-// instead of rendering a torn view.
+// response carries the stored model revision, so callers that combine
+// queries can compare revisions and refetch on skew instead of rendering
+// a torn view.
 
 // isSyncOwned mirrors the frontend rule: row authorship is "user"
 // (owner-authored) or
@@ -118,15 +118,11 @@ type accountBalancesOutput struct {
 func (s *handler) listAccountBalances(_ context.Context, input *struct {
 	AsOf string `query:"asOf" doc:"Cut YYYY-MM-DD (end of day, inclusive) or RFC 3339 instant; defaults to today's UTC date"`
 }) (*accountBalancesOutput, error) {
-	model, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	// Revision is the canonical financial model's content identity only.
-	// Account links, recognizedBusinessKey, and catalog asset hashes are
-	// computed fresh from each response and stay outside that financial
-	// revision, so a link-only update changes the logo without a model write.
-	revision, err := store.ModelETag(model)
+	// The revision and the model come from one read transaction. Account
+	// links, recognizedBusinessKey, and catalog asset hashes are computed
+	// fresh from each response and stay outside that revision, so a
+	// link-only update changes the logo without a model write.
+	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
@@ -319,35 +315,14 @@ type transactionListOutput struct {
 func (s *handler) listTransactions(_ context.Context, input *struct {
 	AccountID string `query:"accountId" doc:"Only transactions touching this account"`
 }) (*transactionListOutput, error) {
-	model, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	revision, err := store.ModelETag(model)
+	all, revision, err := s.store.ListTransactions(input.AccountID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
 	transactions := []transactionRow{}
-	if model != nil {
-		touches := func(source *string, destinations []string) bool {
-			if input.AccountID == "" {
-				return true
-			}
-			if source != nil && *source == input.AccountID {
-				return true
-			}
-			for _, destination := range destinations {
-				if destination == input.AccountID {
-					return true
-				}
-			}
-			return false
-		}
-		transactionIDs := make([]string, 0, len(model.Transactions))
-		for _, transaction := range model.Transactions {
-			if !touches(transaction.SourceAccountID, transaction.Destinations) {
-				continue
-			}
+	if len(all) > 0 {
+		transactionIDs := make([]string, 0, len(all))
+		for _, transaction := range all {
 			transactionIDs = append(transactionIDs, transaction.ID)
 			syncOwned := isSyncOwned(transaction.Source)
 			startDate := transactionDay(transaction.TransactionTime)
@@ -442,36 +417,12 @@ type scheduleListOutput struct {
 func (s *handler) listSchedules(_ context.Context, input *struct {
 	AccountID string `query:"accountId" doc:"Only schedules touching this account"`
 }) (*scheduleListOutput, error) {
-	model, err := s.store.LoadModel()
+	schedules, revision, err := s.store.ListSchedules(input.AccountID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
-	revision, err := store.ModelETag(model)
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	schedules := []types.Schedule{}
-	if model != nil {
-		touches := func(source *string, destinations []string) bool {
-			if input.AccountID == "" {
-				return true
-			}
-			if source != nil && *source == input.AccountID {
-				return true
-			}
-			for _, destination := range destinations {
-				if destination == input.AccountID {
-					return true
-				}
-			}
-			return false
-		}
-		for _, schedule := range model.Schedules {
-			if !touches(schedule.SourceAccountID, schedule.Destinations) {
-				continue
-			}
-			schedules = append(schedules, schedule)
-		}
+	if schedules == nil {
+		schedules = []types.Schedule{}
 	}
 	output := &scheduleListOutput{}
 	output.Body.Schedules = schedules
@@ -494,11 +445,7 @@ type transactionCatalogOutput struct {
 // Amount editors, funding-source pickers, and evaluation forms need id and
 // name only; the full descriptors stay with the transactions query.
 func (s *handler) listTransactionCatalog(_ context.Context, _ *struct{}) (*transactionCatalogOutput, error) {
-	model, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	revision, err := store.ModelETag(model)
+	catalog, revision, err := s.store.ListTransactionCatalog()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
@@ -508,21 +455,12 @@ func (s *handler) listTransactionCatalog(_ context.Context, _ *struct{}) (*trans
 		Kind string `json:"kind"`
 		Name string `json:"name"`
 	}{}
-	if model != nil {
-		for _, schedule := range model.Schedules {
-			output.Body.Items = append(output.Body.Items, struct {
-				ID   string `json:"id"`
-				Kind string `json:"kind"`
-				Name string `json:"name"`
-			}{ID: schedule.ID, Kind: "schedule", Name: schedule.Name})
-		}
-		for _, transaction := range model.Transactions {
-			output.Body.Items = append(output.Body.Items, struct {
-				ID   string `json:"id"`
-				Kind string `json:"kind"`
-				Name string `json:"name"`
-			}{ID: transaction.ID, Kind: "transaction", Name: transaction.Name})
-		}
+	for _, item := range catalog {
+		output.Body.Items = append(output.Body.Items, struct {
+			ID   string `json:"id"`
+			Kind string `json:"kind"`
+			Name string `json:"name"`
+		}{ID: item.ID, Kind: item.Kind, Name: item.Name})
 	}
 	output.Body.Revision = revision
 	return output, nil
@@ -540,17 +478,9 @@ type evaluationSummaryOutput struct {
 // identity and configs here. The tables hold a handful of rows, so the full
 // configs travel with the summary instead of a second fetch per row.
 func (s *handler) listEvaluationSummary(_ context.Context, _ *struct{}) (*evaluationSummaryOutput, error) {
-	model, err := s.store.LoadModel()
+	evaluations, revision, err := s.store.ListEvaluations()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	revision, err := store.ModelETag(model)
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	evaluations := types.EmptyEvaluationTables()
-	if model != nil {
-		evaluations = model.Evaluations
 	}
 	output := &evaluationSummaryOutput{}
 	output.Body.Evaluations = evaluations
@@ -573,29 +503,12 @@ func (s *handler) listCheckpoints(_ context.Context, input *struct {
 	Since     string `query:"since" doc:"First date YYYY-MM-DD inclusive (derived from instant)"`
 	Until     string `query:"until" doc:"Last date YYYY-MM-DD inclusive (derived from instant)"`
 }) (*checkpointListOutput, error) {
-	model, err := s.store.LoadModel()
+	checkpoints, revision, err := s.store.ListCheckpoints(input.AccountID, input.Since, input.Until)
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
-	revision, err := store.ModelETag(model)
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	checkpoints := []types.Checkpoint{}
-	if model != nil {
-		for _, checkpoint := range model.Checkpoints {
-			if input.AccountID != "" && checkpoint.AccountID != input.AccountID {
-				continue
-			}
-			day := types.IsoDate(time.Unix(checkpoint.ObservedAt, 0).UTC().Format("2006-01-02"))
-			if input.Since != "" && day < types.IsoDate(input.Since) {
-				continue
-			}
-			if input.Until != "" && day > types.IsoDate(input.Until) {
-				continue
-			}
-			checkpoints = append(checkpoints, checkpoint)
-		}
+	if checkpoints == nil {
+		checkpoints = []types.Checkpoint{}
 	}
 	output := &checkpointListOutput{}
 	output.Body.Checkpoints = checkpoints

@@ -232,6 +232,40 @@ func TestRefreshPreservesOtherUsersAndIdentity(t *testing.T) {
 	}
 }
 
+func TestRefreshRevisionStrictlyIncreases(t *testing.T) {
+	dir := t.TempDir()
+	source, target := filepath.Join(dir, "source.db"), filepath.Join(dir, "target.db")
+	seed(t, source)
+	seed(t, target)
+	revision := func() int {
+		value := query(t, target, "SELECT revision FROM model_revisions WHERE user_id='owner'")
+		var n int
+		if _, err := fmt.Sscan(value, &n); err != nil {
+			t.Fatalf("parse revision %q: %v", value, err)
+		}
+		return n
+	}
+	before := revision()
+	if before <= 0 {
+		t.Fatalf("seeded target revision = %d, want a positive counter", before)
+	}
+	if err := refresh(target, source, "other", "owner", false); err != nil {
+		t.Fatal(err)
+	}
+	afterFirst := revision()
+	if afterFirst <= before {
+		t.Fatalf("refresh did not strictly increase the revision: %d -> %d", before, afterFirst)
+	}
+	// A second refresh of the same count-stable source must not reissue
+	// any previously published revision value.
+	if err := refresh(target, source, "other", "owner", false); err != nil {
+		t.Fatal(err)
+	}
+	if afterSecond := revision(); afterSecond <= afterFirst {
+		t.Fatalf("second refresh did not strictly increase the revision: %d -> %d", afterFirst, afterSecond)
+	}
+}
+
 func TestFinancialOnlyPublicationStripsPrivateHistory(t *testing.T) {
 	dir := t.TempDir()
 	source, target := filepath.Join(dir, "source.db"), filepath.Join(dir, "target.db")

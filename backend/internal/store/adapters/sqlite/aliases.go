@@ -58,7 +58,6 @@ var (
 	IsAccountMissing = store.IsAccountMissing
 
 	ValidateAmountPresetName      = store.ValidateAmountPresetName
-	ModelETag                     = store.ModelETag
 	TransactionReceiptFingerprint = store.TransactionReceiptFingerprint
 	NotFound                      = store.NotFound
 	IDConflict                    = store.IDConflict

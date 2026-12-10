@@ -8,7 +8,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/domain"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/spending"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -34,11 +33,7 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 		return nil, huma.Error422UnprocessableEntity("anchor must be a YYYY-MM-DD date.")
 	}
 	cut := time.Now().Unix()
-	model, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	revision, err := store.ModelETag(model)
+	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}

@@ -11,7 +11,6 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/analysis"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -49,7 +48,7 @@ func TestAnalysisReadsArePassiveAndReviewDoesNotChangeModel(t *testing.T) {
 		t.Fatal("GET ran analysis")
 	}
 	doc, _ := scoped.LoadModel()
-	before, _ := store.ModelETag(doc)
+	before, _ := scoped.ModelRevision()
 	settings := types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-10-20", HorizonYears: 1}
 	deterministic, _ := json.Marshal(projectionRequestBody{Settings: settings, Range: fullSpanRange()})
 	seed := int64(42)
@@ -90,7 +89,7 @@ func TestAnalysisReadsArePassiveAndReviewDoesNotChangeModel(t *testing.T) {
 		t.Fatalf("missing=%d", response.Code)
 	}
 	doc, _ = scoped.LoadModel()
-	after, _ := store.ModelETag(doc)
+	after, _ := scoped.ModelRevision()
 	if before != after || len(doc.Schedules) != 0 {
 		t.Fatal("analysis mutated model")
 	}

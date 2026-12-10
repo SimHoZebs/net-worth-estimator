@@ -23,11 +23,10 @@ func testAnalysisConformance(t *testing.T, newStore func(*testing.T) store.Fixtu
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, err := s.LoadModel()
-	if err != nil {
+	if _, err := s.LoadModel(); err != nil {
 		t.Fatal(err)
 	}
-	revision, err := store.ModelETag(model)
+	revision, err := s.ModelRevision()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,11 +48,10 @@ func testAnalysisConformance(t *testing.T, newStore func(*testing.T) store.Fixtu
 	if _, _, claimed, err := s.ClaimAnalysis("test", "v1"); err != nil || claimed {
 		t.Fatalf("duplicate run claimed=%v err=%v", claimed, err)
 	}
-	after, err := s.LoadModel()
-	if err != nil {
+	if _, err := s.LoadModel(); err != nil {
 		t.Fatal(err)
 	}
-	afterRevision, err := store.ModelETag(after)
+	afterRevision, err := s.ModelRevision()
 	if err != nil || afterRevision != revision {
 		t.Fatal("analysis changed the financial model")
 	}

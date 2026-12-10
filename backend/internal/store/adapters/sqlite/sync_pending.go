@@ -413,6 +413,34 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 	if err != nil {
 		return err
 	}
+	// An unchanged re-delivery of a bank row writes nothing: the stored row
+	// already carries every effective value, so neither the core row nor
+	// the sim satellite is rewritten and the model revision does not move.
+	// The skip is limited to bank-owned rows (source != user): an
+	// owner-owned row that happens to match still falls through to the
+	// update below, preserving its missing-or-owner-owned error contract.
+	// A row the snapshot cannot read also falls through.
+	if stored, snapErr := loadBankRowSnapshot(tx, id); snapErr == nil && stored.source != SourceUser {
+		var sourceAccountID sql.NullString
+		if transaction.SourceAccountID != nil {
+			sourceAccountID = sql.NullString{String: *transaction.SourceAccountID, Valid: true}
+		}
+		want := bankRowSnapshot{
+			source:          stored.source,
+			name:            name,
+			sourceAccountID: sourceAccountID,
+			destinations:    string(destinations),
+			amount:          string(amount),
+			postedTime:      posted,
+			transactionTime: transaction.TransactionTime,
+			pending:         pending,
+			void:            transaction.Void,
+			enabled:         enabled,
+		}
+		if want == stored {
+			return refreshVisibilityForTransactionTx(tx, id)
+		}
+	}
 	result, err := tx.Exec(`UPDATE transactions SET name = ?, source_account_id = ?, destination_account_ids = ?, amount_resolution_json = ?, posted_time = ?, transaction_time = ?, pending = ?, void = ? WHERE id = ? AND source != ? AND user_id = ?`,
 		name, nullable(transaction.SourceAccountID), string(destinations), string(amount), posted, transaction.TransactionTime, boolToInt(pending), boolToInt(transaction.Void), id, SourceUser)
 	if err != nil {
@@ -461,10 +489,12 @@ func mirrorAccount(transaction types.Transaction) (string, bool) {
 }
 
 // bankRowSnapshot is the comparable stored state of one bank row across a
-// writeBankValues refresh: every core column the refresh writes plus the
-// sim-side enabled flag. Before/after equality decides whether an upsert
-// changed anything, and the after lifecycle decides which counter moves.
+// writeBankValues refresh: every core column the refresh writes, the source
+// ownership column the refresh's update guards on, and the sim-side enabled
+// flag. Before/after equality decides whether an upsert changed anything,
+// and the after lifecycle decides which counter moves.
 type bankRowSnapshot struct {
+	source          string
 	name            string
 	sourceAccountID sql.NullString
 	destinations    string
@@ -479,11 +509,11 @@ type bankRowSnapshot struct {
 func loadBankRowSnapshot(tx *userTx, id string) (bankRowSnapshot, error) {
 	var snapshot bankRowSnapshot
 	var pending, voided, enabled int64
-	err := tx.QueryRow(`SELECT t.name, t.source_account_id, t.destination_account_ids, t.amount_resolution_json, t.posted_time, t.transaction_time, t.pending, t.void, COALESCE(s.enabled, 0)
+	err := tx.QueryRow(`SELECT t.name, t.source_account_id, t.destination_account_ids, t.amount_resolution_json, t.posted_time, t.transaction_time, t.pending, t.void, t.source, COALESCE(s.enabled, 0)
 		FROM transactions t LEFT JOIN transaction_sim s ON s.transaction_id = t.id AND s.user_id = t.user_id
 		WHERE t.id = ? AND t.user_id = ?`, id).Scan(
 		&snapshot.name, &snapshot.sourceAccountID, &snapshot.destinations, &snapshot.amount,
-		&snapshot.postedTime, &snapshot.transactionTime, &pending, &voided, &enabled)
+		&snapshot.postedTime, &snapshot.transactionTime, &pending, &voided, &snapshot.source, &enabled)
 	if err != nil {
 		return snapshot, fmt.Errorf("read bank row %s: %w", id, err)
 	}

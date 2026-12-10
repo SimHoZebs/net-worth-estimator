@@ -12,6 +12,8 @@ import (
 
 type modelReader interface {
 	LoadModel() (*types.FinancialModel, error)
+	LoadModelWithRevision() (*types.FinancialModel, string, error)
+	ModelRevision() (string, error)
 }
 
 // Model writes replace the retired whole-model PUT. Each handler loads
@@ -154,18 +156,15 @@ func runRowWriteWithValidatorAndPersistError[T any](st modelReader, mutate func(
 		return zero, nil, false, "", persistError(err)
 	}
 	// Re-read warnings against the saved model so the response
-	// reflects stored state, not the request echo.
-	model, err = st.LoadModel()
+	// reflects stored state, not the request echo. The revision comes
+	// from the same read transaction as that model.
+	model, revision, err := st.LoadModelWithRevision()
 	if err != nil {
 		return zero, nil, false, "", huma.Error500InternalServerError(err.Error())
 	}
 	issues = validateStored(model)
 	if issues == nil {
 		issues = []types.ModelValidationIssue{}
-	}
-	revision, err := store.ModelETag(model)
-	if err != nil {
-		return zero, nil, false, "", huma.Error500InternalServerError(err.Error())
 	}
 	return row, issues, true, revision, nil
 }

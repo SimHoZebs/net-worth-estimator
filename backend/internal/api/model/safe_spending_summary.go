@@ -7,7 +7,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -18,11 +17,7 @@ type safeSpendingSummaryOutput struct {
 
 func (s *handler) getSafeSpendingSummary(_ context.Context, _ *struct{}) (*safeSpendingSummaryOutput, error) {
 	cut := time.Now().Unix()
-	model, err := s.store.LoadModel()
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
-	}
-	revision, err := store.ModelETag(model)
+	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
@@ -52,7 +47,7 @@ type safeSpendingPreviewInput struct {
 // read-only and never writes.
 func (s *handler) previewSafeSpendingSummary(_ context.Context, input *safeSpendingPreviewInput) (*safeSpendingSummaryOutput, error) {
 	cut := time.Now().Unix()
-	model, err := s.store.LoadModel()
+	model, revision, err := s.store.LoadModelWithRevision()
 	if err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
@@ -111,10 +106,6 @@ func (s *handler) previewSafeSpendingSummary(_ context.Context, input *safeSpend
 		// appended at the end of the queue.
 		p.Priority = maxPriority + 1
 		clone.PlannedPurchases = append(clone.PlannedPurchases, p)
-	}
-	revision, err := store.ModelETag(model)
-	if err != nil {
-		return nil, huma.Error500InternalServerError(err.Error())
 	}
 	summary := safespending.BuildAtCut(&clone, settings, profile, cut)
 	summary.Revision = revision

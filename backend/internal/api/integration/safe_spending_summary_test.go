@@ -173,11 +173,7 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 		if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
 			t.Fatal(err)
 		}
-		loaded, err := st.LoadModel()
-		if err != nil {
-			t.Fatal(err)
-		}
-		revision, err := store.ModelETag(loaded)
+		revision, err := st.ModelRevision()
 		if err != nil {
 			t.Fatal(err)
 		}

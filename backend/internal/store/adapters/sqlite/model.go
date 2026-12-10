@@ -616,126 +616,29 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		return nil, err
 	}
 
-	checkpointQuery := `SELECT c.model_account_id, c.balance, c.source, c.observed_at, a.available_balance
-		FROM checkpoints c LEFT JOIN checkpoint_available_balances a
-		ON a.user_id = c.user_id AND a.model_account_id = c.model_account_id AND a.observed_at = c.observed_at
-		WHERE c.user_id = ? ORDER BY c.position`
-	checkpointRows, err := q.Query(checkpointQuery)
+	model.Checkpoints, err = loadCheckpoints(q, "", "", "")
 	if err != nil {
 		return nil, err
 	}
-	defer checkpointRows.Close()
-	for checkpointRows.Next() {
-		checkpoint, err := scanCheckpointRow(checkpointRows)
-		if err != nil {
-			return nil, err
-		}
-		model.Checkpoints = append(model.Checkpoints, checkpoint)
-	}
-	if err := checkpointRows.Err(); err != nil {
-		checkpointRows.Close()
-		return nil, fmt.Errorf("iterate checkpoints: %w", err)
-	}
-	if err := checkpointRows.Close(); err != nil {
-		return nil, fmt.Errorf("close checkpoints: %w", err)
-	}
-
-	transactionRows, err := q.Query(`SELECT ` + transactionSelect + ` ` + transactionJoins + ` WHERE p.user_id = ? ORDER BY s.position`)
+	model.Transactions, err = loadTransactions(q, "")
 	if err != nil {
 		return nil, err
-	}
-	defer transactionRows.Close()
-	for transactionRows.Next() {
-		transaction, err := scanTransactionRow(transactionRows)
-		if err != nil {
-			return nil, err
-		}
-		model.Transactions = append(model.Transactions, transaction)
-	}
-	if err := transactionRows.Err(); err != nil {
-		transactionRows.Close()
-		return nil, fmt.Errorf("iterate transactions: %w", err)
-	}
-	if err := transactionRows.Close(); err != nil {
-		return nil, fmt.Errorf("close transactions: %w", err)
 	}
 	model.PlannedPurchases, err = loadPlannedPurchases(q)
 	if err != nil {
 		return nil, err
 	}
-
-	ruleRows, err := q.Query(`SELECT id, name, source_account_id, destinations, amount_resolution_json, recurrence_unit, recurrence_interval, recurrence_weekdays, recurrence_month_mode, start_date, end_date, annual_cap, priority, enabled FROM recurrence_rules WHERE user_id = ? ORDER BY position`)
+	model.Schedules, err = loadSchedules(q, "")
 	if err != nil {
 		return nil, err
 	}
-	defer ruleRows.Close()
-	for ruleRows.Next() {
-		rule, err := scanRuleRow(ruleRows)
-		if err != nil {
-			return nil, err
-		}
-		model.Schedules = append(model.Schedules, rule)
-	}
-	if err := ruleRows.Err(); err != nil {
-		ruleRows.Close()
-		return nil, fmt.Errorf("iterate recurrence rules: %w", err)
-	}
-	if err := ruleRows.Close(); err != nil {
-		return nil, fmt.Errorf("close recurrence rules: %w", err)
-	}
-
-	evaluationRows, err := q.Query(`SELECT type, instance_id, name, enabled, config_json FROM evaluations WHERE user_id = ? ORDER BY type, position`)
+	model.Evaluations, err = loadEvaluations(q)
 	if err != nil {
 		return nil, err
 	}
-	defer evaluationRows.Close()
-	for evaluationRows.Next() {
-		var evaluationType, instanceID, name, configJSON string
-		var enabled int64
-		if err := evaluationRows.Scan(&evaluationType, &instanceID, &name, &enabled, &configJSON); err != nil {
-			return nil, err
-		}
-		if _, known := model.Evaluations.Rows[evaluationType]; known {
-			config := map[string]any{}
-			if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
-				return nil, fmt.Errorf("parse %s config %s: %w", evaluationType, instanceID, err)
-			}
-			model.Evaluations.Rows[evaluationType] = append(model.Evaluations.Rows[evaluationType], types.EvaluationInstance[types.JsonValue]{
-				InstanceID: instanceID, Name: name, Enabled: enabled != 0, Config: config,
-			})
-		}
-	}
-	if err := evaluationRows.Err(); err != nil {
-		evaluationRows.Close()
-		return nil, fmt.Errorf("iterate evaluations: %w", err)
-	}
-	if err := evaluationRows.Close(); err != nil {
-		return nil, fmt.Errorf("close evaluations: %w", err)
-	}
-
-	termRows, err := q.Query(`SELECT model_account_id, minimum_fixed, minimum_percent, due_day FROM payment_terms WHERE user_id = ? ORDER BY position`)
+	model.PaymentTerms, err = loadPaymentTerms(q)
 	if err != nil {
 		return nil, err
-	}
-	defer termRows.Close()
-	for termRows.Next() {
-		var term types.PaymentTerms
-		var minimumPercent sql.NullFloat64
-		if err := termRows.Scan(&term.AccountID, &term.MinimumFixed, &minimumPercent, &term.DueDay); err != nil {
-			return nil, err
-		}
-		if minimumPercent.Valid {
-			value := minimumPercent.Float64
-			term.MinimumPercent = &value
-		}
-		model.PaymentTerms = append(model.PaymentTerms, term)
-	}
-	if err := termRows.Err(); err != nil {
-		termRows.Close()
-		return nil, fmt.Errorf("iterate payment terms: %w", err)
-	}
-	if err := termRows.Close(); err != nil {
-		return nil, fmt.Errorf("close payment terms: %w", err)
 	}
 
 	if model.Accounts == nil {
@@ -754,6 +657,162 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		model.PaymentTerms = []types.PaymentTerms{}
 	}
 	return model, nil
+}
+
+// loadCheckpoints reads checkpoints in stored order, optionally narrowed to
+// one account and an inclusive UTC day window. The scope placeholder stays
+// last for the scoped query wrappers, so filter arguments precede it.
+func loadCheckpoints(q queryer, accountID, since, until string) ([]types.Checkpoint, error) {
+	query := `SELECT c.model_account_id, c.balance, c.source, c.observed_at, a.available_balance
+		FROM checkpoints c LEFT JOIN checkpoint_available_balances a
+		ON a.user_id = c.user_id AND a.model_account_id = c.model_account_id AND a.observed_at = c.observed_at
+		WHERE `
+	var args []any
+	if accountID != "" {
+		query += `c.model_account_id = ? AND `
+		args = append(args, accountID)
+	}
+	if since != "" {
+		query += `strftime('%Y-%m-%d', c.observed_at, 'unixepoch') >= ? AND `
+		args = append(args, since)
+	}
+	if until != "" {
+		query += `strftime('%Y-%m-%d', c.observed_at, 'unixepoch') <= ? AND `
+		args = append(args, until)
+	}
+	query += `c.user_id = ? ORDER BY c.position`
+	rows, err := q.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	checkpoints := []types.Checkpoint{}
+	for rows.Next() {
+		checkpoint, err := scanCheckpointRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		checkpoints = append(checkpoints, checkpoint)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate checkpoints: %w", err)
+	}
+	return checkpoints, rows.Close()
+}
+
+// loadTransactions reads transactions in stored order, optionally narrowed to
+// the ones touching one account as source or destination.
+func loadTransactions(q queryer, accountID string) ([]types.Transaction, error) {
+	query := `SELECT ` + transactionSelect + ` ` + transactionJoins + ` WHERE `
+	var args []any
+	if accountID != "" {
+		query += `(p.source_account_id = ? OR EXISTS (SELECT 1 FROM json_each(p.destination_account_ids) WHERE value = ?)) AND `
+		args = append(args, accountID, accountID)
+	}
+	query += `p.user_id = ? ORDER BY s.position`
+	rows, err := q.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	transactions := []types.Transaction{}
+	for rows.Next() {
+		transaction, err := scanTransactionRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		transactions = append(transactions, transaction)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate transactions: %w", err)
+	}
+	return transactions, rows.Close()
+}
+
+// scheduleColumns lists the recurrence_rules columns that build a schedule.
+const scheduleColumns = `id, name, source_account_id, destinations, amount_resolution_json, recurrence_unit, recurrence_interval, recurrence_weekdays, recurrence_month_mode, start_date, end_date, annual_cap, priority, enabled`
+
+// loadSchedules reads schedules in stored order, optionally narrowed to the
+// ones touching one account as source or destination.
+func loadSchedules(q queryer, accountID string) ([]types.Schedule, error) {
+	query := `SELECT ` + scheduleColumns + ` FROM recurrence_rules WHERE `
+	var args []any
+	if accountID != "" {
+		query += `(source_account_id = ? OR EXISTS (SELECT 1 FROM json_each(destinations) WHERE value = ?)) AND `
+		args = append(args, accountID, accountID)
+	}
+	query += `user_id = ? ORDER BY position`
+	rows, err := q.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	schedules := []types.Schedule{}
+	for rows.Next() {
+		rule, err := scanRuleRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		schedules = append(schedules, rule)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate recurrence rules: %w", err)
+	}
+	return schedules, rows.Close()
+}
+
+func loadEvaluations(q queryer) (types.EvaluationTables, error) {
+	tables := types.EmptyEvaluationTables()
+	rows, err := q.Query(`SELECT type, instance_id, name, enabled, config_json FROM evaluations WHERE user_id = ? ORDER BY type, position`)
+	if err != nil {
+		return tables, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var evaluationType, instanceID, name, configJSON string
+		var enabled int64
+		if err := rows.Scan(&evaluationType, &instanceID, &name, &enabled, &configJSON); err != nil {
+			return tables, err
+		}
+		if _, known := tables.Rows[evaluationType]; known {
+			config := map[string]any{}
+			if err := json.Unmarshal([]byte(configJSON), &config); err != nil {
+				return tables, fmt.Errorf("parse %s config %s: %w", evaluationType, instanceID, err)
+			}
+			tables.Rows[evaluationType] = append(tables.Rows[evaluationType], types.EvaluationInstance[types.JsonValue]{
+				InstanceID: instanceID, Name: name, Enabled: enabled != 0, Config: config,
+			})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return tables, fmt.Errorf("iterate evaluations: %w", err)
+	}
+	return tables, rows.Close()
+}
+
+func loadPaymentTerms(q queryer) ([]types.PaymentTerms, error) {
+	rows, err := q.Query(`SELECT model_account_id, minimum_fixed, minimum_percent, due_day FROM payment_terms WHERE user_id = ? ORDER BY position`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	terms := []types.PaymentTerms{}
+	for rows.Next() {
+		var term types.PaymentTerms
+		var minimumPercent sql.NullFloat64
+		if err := rows.Scan(&term.AccountID, &term.MinimumFixed, &minimumPercent, &term.DueDay); err != nil {
+			return nil, err
+		}
+		if minimumPercent.Valid {
+			value := minimumPercent.Float64
+			term.MinimumPercent = &value
+		}
+		terms = append(terms, term)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate payment terms: %w", err)
+	}
+	return terms, rows.Close()
 }
 
 // ModelExists reports whether any canonical rows are present.

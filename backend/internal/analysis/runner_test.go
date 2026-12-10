@@ -88,8 +88,7 @@ func TestWorkerIsIndependentFromSyncAndRecoversSavedInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, _ := scoped.LoadModel()
-	revision, _ := store.ModelETag(before)
+	revision, _ := scoped.ModelRevision()
 	if err := runner.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +100,7 @@ func TestWorkerIsIndependentFromSyncAndRecoversSavedInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, _ := scoped.LoadModel()
-	afterRevision, _ := store.ModelETag(after)
+	afterRevision, _ := scoped.ModelRevision()
 	if afterRevision != revision || len(after.Schedules) != 0 {
 		t.Fatal("analysis changed financial state")
 	}

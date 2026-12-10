@@ -4,12 +4,11 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 type handlerStore interface {
 	store.SyncStore
-	LoadModel() (*types.FinancialModel, error)
+	ModelRevision() (string, error)
 	SupersedeAccount(manualAccountID, syncedAccountID, bridgeAccountID string) (store.AccountSupersedeResult, error)
 }
 

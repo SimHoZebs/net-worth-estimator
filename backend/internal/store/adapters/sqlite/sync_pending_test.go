@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -462,6 +463,33 @@ func TestBankUpsertInsertsAndUpdatesByKey(t *testing.T) {
 	}
 	if got := countRows(t, database, "transactions", ""); got != 1 {
 		t.Fatalf("duplicate delivery created a second row: %d", got)
+	}
+}
+
+func TestBankConvertRejectsExactMatchOwnerRow(t *testing.T) {
+	database := openSQLiteStore(t)
+	seedAccount(t, database, "prime_card")
+	account := "prime_card"
+	amount := types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "10"}, Inputs: map[string]types.AmountInputBinding{}}
+	owner, err := database.CreateTransaction(types.Transaction{
+		ID: uuid.NewString(), Name: "Owner row", SourceAccountID: &account,
+		Amount: amount, PostedTime: 1785628800, TransactionTime: 1785628800, Enabled: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The convert carries exactly the owner row's stored values. The
+	// unchanged-row skip must not bypass the source guard: the write still
+	// reports the row missing-or-owner-owned, exactly as the update did.
+	convert := bankSeedTransaction("Owner row", "prime_card", "10", false)
+	convert.Amount = amount
+	_, err = database.ApplySync(nil, []BankDirective{{Convert: &BankConvert{ID: owner.ID, Transaction: convert}}})
+	if err == nil || !strings.Contains(err.Error(), "missing or owner-owned") {
+		t.Fatalf("convert on exact-match owner row = %v, want missing-or-owner-owned", err)
+	}
+	loaded, err := database.LoadModel()
+	if err != nil || len(loaded.Transactions) != 1 || loaded.Transactions[0].Source != SourceUser {
+		t.Fatalf("owner row changed: %+v, %v", loaded, err)
 	}
 }
 

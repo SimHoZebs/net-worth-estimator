@@ -27,7 +27,7 @@ var financialTables = []string{
 	"accounts", "checkpoints", "checkpoint_available_balances", "transactions", "transaction_sim", "transaction_claims", "transaction_sync_keys", "suppressed_sync_keys", "transaction_categories", "category_scan_progress", "category_evaluations", "category_feedback",
 	"statement_allocations", "statement_allocation_events",
 	"planned_purchases", "recurrence_rules", "evaluations",
-	"model_metadata", "payment_terms", "entity_ids",
+	"model_metadata", "model_revisions", "payment_terms", "entity_ids",
 	"account_links", "pinned_evaluations", "sync_state", "sync_credentials", "gmail_credentials", "amount_presets", "safe_spending_settings", "financial_profiles",
 	"receipts", "email_receipts",
 	"analysis_inputs", "transaction_source_facts", "analysis_runs", "analysis_findings", "analysis_feedback", "analysis_promotions",
@@ -160,13 +160,27 @@ func refresh(target, source, sourceUser, targetUser string, financialOnly bool) 
 	}
 	// Child tables precede parents during deletion. Deferred checks also permit
 	// future references between canonical tables within the same transaction.
+	// The model_revisions row is preserved, not deleted: the delete and copy
+	// writes below bump it through their triggers, so the post-refresh
+	// revision is strictly greater than any value issued before the refresh
+	// and a live client's cached revision can never be reissued.
 	for i := len(tables) - 1; i >= 0; i-- {
+		if tables[i].name == "model_revisions" {
+			continue
+		}
 		if _, err := tx.Exec("DELETE FROM "+quote(tables[i].name)+" WHERE user_id=?", targetRow); err != nil {
 			return err
 		}
 	}
 	for _, table := range tables {
 		if table.name == "receipts" {
+			continue
+		}
+		if table.name == "model_revisions" {
+			// Derived counter state: the target row was preserved above
+			// and the copy inserts below only increment it through their
+			// triggers, so copying the source row would collide with the
+			// preserved one and could reissue a stale revision value.
 			continue
 		}
 		if financialOnly && (table.name == "account_links" || table.name == "transaction_sync_keys" || table.name == "suppressed_sync_keys" || table.name == "transaction_source_facts" || table.name == "category_scan_progress" || table.name == "category_evaluations" || table.name == "category_feedback" || table.name == "email_receipts" || strings.HasPrefix(table.name, "analysis_") || table.name == "provider_connections" || table.name == "projection_states" || table.name == "projection_results" || table.name == "projection_events" || table.name == "monte_carlo_statistics" || table.name == "evaluation_outputs") {

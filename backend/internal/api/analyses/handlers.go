@@ -40,6 +40,8 @@ const analysisChangeLimit = 100
 type handlerStore interface {
 	store.AnalysisStore
 	LoadModel() (*types.FinancialModel, error)
+	LoadModelWithRevision() (*types.FinancialModel, string, error)
+	ModelRevision() (string, error)
 	ListStatementAllocations(statementID string) ([]types.StatementAllocation, error)
 	GetSafeSpendingSettings() (*types.SafeSpendingSettings, error)
 }

@@ -9,7 +9,6 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/analysis"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -226,8 +225,7 @@ func TestRecurringCoexistsWithBNPLAndLeavesModelAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, _ := scoped.LoadModel()
-	beforeRevision, _ := store.ModelETag(before)
+	beforeRevision, _ := scoped.ModelRevision()
 	if err := runner.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +260,7 @@ func TestRecurringCoexistsWithBNPLAndLeavesModelAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, _ := scoped.LoadModel()
-	afterRevision, _ := store.ModelETag(after)
+	afterRevision, _ := scoped.ModelRevision()
 	if beforeRevision != afterRevision || len(after.Schedules) != 0 {
 		t.Fatal("analysis changed financial state")
 	}

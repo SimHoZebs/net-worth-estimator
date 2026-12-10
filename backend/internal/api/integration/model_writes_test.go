@@ -33,9 +33,9 @@ func assertSavedModelIdentity(t *testing.T, database store.Store, revision strin
 	if err != nil {
 		t.Fatalf("load stored plan: %v", err)
 	}
-	want, err := store.ModelETag(model)
+	want, err := database.ModelRevision()
 	if err != nil {
-		t.Fatalf("hash stored plan: %v", err)
+		t.Fatalf("read stored revision: %v", err)
 	}
 	if revision != want {
 		t.Fatalf("response identity = %q, stored identity = %q", revision, want)

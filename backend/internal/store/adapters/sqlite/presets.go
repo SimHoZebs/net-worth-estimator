@@ -9,7 +9,7 @@ import (
 )
 
 // Amount presets are saved amount recipes. They live outside the canonical
-// financial model, so they never affect the model ETag,
+// financial model, so they never affect the stored model revision,
 // validation, or the row-sync diff — exactly like pinned evaluations.
 // Table definition and seed rows live in schema.go (SetupDatabase);
 // this file owns only preset row methods.

@@ -569,17 +569,12 @@ func ReceiptProvenanceForEmail() types.ReceiptProvenance {
 	return types.ReceiptProvenance{Producer: "gmail-receipt-email", Version: "v1"}
 }
 
-// ModelETag returns a content identity for the canonical model.
-func ModelETag(model *types.FinancialModel) (string, error) {
-	if model == nil {
-		return `""`, nil
-	}
-	payload, err := json.Marshal(model)
-	if err != nil {
-		return "", fmt.Errorf("encode model ETag: %w", err)
-	}
-	digest := sha256.Sum256(payload)
-	return fmt.Sprintf(`"sha256-%x"`, digest), nil
+// TransactionCatalogItem is one picker reference: a schedule or a recorded
+// transaction by ID and name. Kind is "schedule" or "transaction".
+type TransactionCatalogItem struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	Name string `json:"name"`
 }
 
 // TransactionReceiptFingerprint derives recovery state without I/O.

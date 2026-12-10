@@ -394,6 +394,7 @@ func schemaStatements() []string {
 			document_present INTEGER NOT NULL CHECK (document_present IN (0, 1)),
 			PRIMARY KEY(user_id, id)
 		)`,
+		modelRevisionsDDL,
 		`CREATE TABLE IF NOT EXISTS payment_terms (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			model_account_id TEXT NOT NULL,
@@ -590,6 +591,7 @@ func allSetupStatements() []string {
 	statements = append(statements, analysisSchemaStatements()...)
 	statements = append(statements, analysisFeedbackSchemaStatements...)
 	statements = append(statements, receiptBlobSchemaObjects...)
+	statements = append(statements, modelRevisionTriggerStatements()...)
 	for _, marker := range schemaMigrationMarkers {
 		statements = append(statements, "INSERT OR IGNORE INTO schema_migrations(name) VALUES ('"+marker+"')")
 	}
@@ -800,7 +802,10 @@ func validateSchemaObjects(db queryer) error {
 			return fmt.Errorf("%w: missing schema trigger %s", ErrSetupRequired, name)
 		}
 	}
-	return validateIncrementalTriggerBodies(db)
+	if err := validateIncrementalTriggerBodies(db); err != nil {
+		return err
+	}
+	return validateModelRevisionTriggerBodies(db)
 }
 
 // expectedSchemaTables lists every current table SetupDatabase manages.

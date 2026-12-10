@@ -86,11 +86,7 @@ func closingDaySource(value *string) string {
 func TestClosingDayPublishFillsUnknownCardDay(t *testing.T) {
 	s := openSQLiteStore(t)
 	anchor := seedClosingDayEvidence(t, s, types.Account{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true})
-	before, err := s.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	beforeRevision, err := store.ModelETag(before)
+	beforeRevision, err := s.ModelRevision()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +98,7 @@ func TestClosingDayPublishFillsUnknownCardDay(t *testing.T) {
 	if closingDaySource(account.StatementClosingDaySource) != types.ClosingDaySourceDetected {
 		t.Fatalf("source=%+v", account.StatementClosingDaySource)
 	}
-	after, err := s.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	afterRevision, err := store.ModelETag(after)
+	afterRevision, err := s.ModelRevision()
 	if err != nil {
 		t.Fatal(err)
 	}

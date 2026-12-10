@@ -134,7 +134,7 @@ func TestTransactionBusinessLogoEvidencePrecedenceAndSafety(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantRevision, err := store.ModelETag(before)
+	wantRevision, err := database.ModelRevision()
 	if err != nil {
 		t.Fatal(err)
 	}

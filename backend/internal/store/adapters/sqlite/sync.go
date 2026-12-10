@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/accountkind"
@@ -79,7 +80,7 @@ func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []synced
 		); err != nil {
 			return 0, fmt.Errorf("insert checkpoint: %w", err)
 		}
-		if err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, nil); err != nil {
+		if _, err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, nil); err != nil {
 			return 0, fmt.Errorf("clear available balance: %w", err)
 		}
 		position++
@@ -101,7 +102,7 @@ func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []synced
 		); err != nil {
 			return 0, fmt.Errorf("re-merge synced checkpoint: %w", err)
 		}
-		if err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance); err != nil {
+		if _, err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance); err != nil {
 			return 0, fmt.Errorf("re-merge available balance: %w", err)
 		}
 		position++
@@ -368,10 +369,12 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 		// Owner rows win key collisions; a sync row from another provider
 		// never overwrites this provider's repeat write. Only the same
 		// provider refreshes its own checkpoint. Update-first
-		// avoids the old insert-then-select-then-update round trips.
+		// avoids the old insert-then-select-then-update round trips. A
+		// re-delivery of the balance already stored writes nothing, so the
+		// model revision does not move on an unchanged feed.
 		result, err := tx.Exec(
-			`UPDATE checkpoints SET balance = ? WHERE model_account_id = ? AND observed_at = ? AND source = ? AND provider = ? AND user_id = ?`,
-			checkpoint.Balance, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.Source, checkpoint.Provider,
+			`UPDATE checkpoints SET balance = ? WHERE model_account_id = ? AND observed_at = ? AND source = ? AND provider = ? AND balance IS NOT ? AND user_id = ?`,
+			checkpoint.Balance, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.Source, checkpoint.Provider, checkpoint.Balance,
 		)
 		if err != nil {
 			return summary, fmt.Errorf("sync update checkpoint: %w", err)
@@ -379,11 +382,30 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 		if updated, err := result.RowsAffected(); err != nil {
 			return summary, fmt.Errorf("sync checkpoint rows: %w", err)
 		} else if updated > 0 {
-			if err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance); err != nil {
+			if _, err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance); err != nil {
 				return summary, fmt.Errorf("sync available balance: %w", err)
 			}
 			summary.CheckpointsUpdated++
 			continue
+		}
+		// Same balance from the same provider: only the available figure
+		// can still differ. An owner row or another provider's row at this
+		// key keeps its precedence and stays untouched.
+		var existing int
+		probeErr := tx.QueryRow(`SELECT 1 FROM checkpoints WHERE model_account_id = ? AND observed_at = ? AND source = ? AND provider = ? AND user_id = ?`,
+			checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.Source, checkpoint.Provider).Scan(&existing)
+		if probeErr == nil {
+			// The provider's own row refreshed in place; counting matches
+			// the established summary contract even when the guarded
+			// writes above changed no stored value.
+			if _, err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance); err != nil {
+				return summary, fmt.Errorf("sync available balance: %w", err)
+			}
+			summary.CheckpointsUpdated++
+			continue
+		}
+		if !errors.Is(probeErr, sql.ErrNoRows) {
+			return summary, fmt.Errorf("sync checkpoint lookup: %w", probeErr)
 		}
 		id, err := nextCheckpointIDTx(tx)
 		if err != nil {
@@ -401,7 +423,7 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 			return summary, fmt.Errorf("sync checkpoint rows: %w", err)
 		}
 		if inserted > 0 {
-			if err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance); err != nil {
+			if _, err := upsertAvailableBalanceTx(tx, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.AvailableBalance); err != nil {
 				return summary, fmt.Errorf("sync available balance: %w", err)
 			}
 			summary.CheckpointsInserted++

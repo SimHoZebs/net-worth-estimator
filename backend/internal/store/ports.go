@@ -12,6 +12,25 @@ import (
 // artifacts.
 type ModelStore interface {
 	LoadModel() (*types.FinancialModel, error)
+	// LoadModelWithRevision reads the canonical model and its stored
+	// revision from one read transaction, so the two always agree.
+	LoadModelWithRevision() (*types.FinancialModel, string, error)
+	// ModelRevision returns the stored revision counter for the current
+	// model as an opaque quoted string, or `""` when no model is present.
+	// Triggers on the model tables maintain the counter; writes outside
+	// the model never move it.
+	ModelRevision() (string, error)
+	// Narrow per-table reads. Each returns its rows and the revision from
+	// one read transaction. An absent model reads as empty rows with
+	// revision `""`, exactly like LoadModel returning nil.
+	ListTransactions(accountID string) ([]types.Transaction, string, error)
+	ListSchedules(accountID string) ([]types.Schedule, string, error)
+	GetSchedule(id string) (types.Schedule, string, error)
+	ListCheckpoints(accountID, since, until string) ([]types.Checkpoint, string, error)
+	ListPlannedPurchases() ([]types.PlannedPurchase, string, error)
+	ListPaymentTerms() ([]types.PaymentTerms, string, error)
+	ListEvaluations() (types.EvaluationTables, string, error)
+	ListTransactionCatalog() ([]TransactionCatalogItem, string, error)
 	ModelExists() (bool, error)
 	InitializeModel() error
 	// ImportReviewedModel executes the reviewed-document diff against

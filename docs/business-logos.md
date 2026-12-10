@@ -59,7 +59,7 @@ separate raw bank description are not transaction evidence. A transaction
 with both an account source and at least one account destination stays on the
 generic two-sided transfer arrow. Schedules do not carry this key. Recognition
 performs no network request or model write, and the transaction response's
-`Revision` remains the canonical financial model's content identity.
+`Revision` remains the stored canonical model revision.
 
 ## Supported catalog
 

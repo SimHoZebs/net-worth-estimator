@@ -15,6 +15,12 @@ type claimStoreStub struct {
 }
 
 func (s *claimStoreStub) LoadModel() (*types.FinancialModel, error) { return s.model, nil }
+
+func (s *claimStoreStub) LoadModelWithRevision() (*types.FinancialModel, string, error) {
+	return s.model, `"r1"`, nil
+}
+
+func (s *claimStoreStub) ModelRevision() (string, error) { return `"r1"`, nil }
 func (s *claimStoreStub) CreateTransaction(transaction types.Transaction) (types.Transaction, error) {
 	s.created = transaction
 	return transaction, nil

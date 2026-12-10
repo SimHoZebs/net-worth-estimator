@@ -130,11 +130,7 @@ func TestTransferPairHTTPContract(t *testing.T) {
 	if link.LegA != wantA || link.LegB != wantB || link.FindingID != outFinding.ID || link.Actor != "verified-subject" || link.CreatedAt <= 0 {
 		t.Fatalf("link=%+v", link)
 	}
-	model, err := scoped.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantRevision, err := store.ModelETag(model)
+	wantRevision, err := scoped.ModelRevision()
 	if err != nil || revision != wantRevision {
 		t.Fatalf("revision=%q want %q err=%v", revision, wantRevision, err)
 	}

@@ -8,7 +8,7 @@ import (
 // Pinned evaluations are a per-user display preference: the subset of
 // evaluation instances the user wants surfaced on Outlook. They live
 // outside the canonical financial model, so they never affect
-// the model ETag, validation, or the row-sync diff. Ordering is
+// the stored model revision, validation, or the row-sync diff. Ordering is
 // explicit (position) and owned by the writer: SetPinnedEvaluations
 // replaces the whole list.
 //

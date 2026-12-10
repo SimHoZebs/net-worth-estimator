@@ -66,6 +66,12 @@
 #      onboarded yet). A malformed financial_profiles table, and any
 #      inconsistent marker shape, fail closed on the candidate before any
 #      write to it.
+#  22. The stored model revision counter (the model_revisions table plus
+#      bump triggers on every canonical model table) is provisioned when
+#      absent, seeded at 1 for every user whose model is present, and its
+#      trigger bodies are refreshed to the current definitions; existing
+#      counters are preserved. This runs before the no-op prune opens the
+#      candidate with current-schema validation.
 #      setupdb then validates the complete candidate without upgrades.
 # The verified candidate is then published over the original database with
 # SQLite's backup API. The original file is never mutated before publication:
@@ -334,6 +340,75 @@ check_email_schema() {
   test "$(strict_table_state "$1" email_receipts email_receipts \
     'user_id,id,gmail_message_id,thread_id,from_address,subject,message_date,verdict,merchant,receipt_date,amount_text,amount_cents,currency,reference,confidence,diagnostics_json,producer,producer_version,status,correction_json,scanned_at' \
     'user_id id' 1 'user_id gmail_message_id')" = current
+}
+
+# The stored model revision is one counter row per user plus a bump trigger
+# for every write on every canonical model table. The table is provisioned
+# additively on the candidate; an existing table must match the exact shape
+# or the source fails closed in the preflight below. Trigger shapes are
+# refreshed on the candidate, so a partial trigger set (for example after a
+# supported table rebuild dropped its triggers) converges instead of
+# failing: only the table shape is a preflight gate.
+MODEL_REVISION_TABLES="accounts account_displays checkpoints checkpoint_available_balances transactions transaction_sim transaction_claims planned_purchases recurrence_rules evaluations payment_terms model_metadata"
+
+model_revision_table_state() {
+  strict_table_state "$1" model_revisions "model revision" 'user_id,revision' 'user_id' 1 -
+}
+
+# The canonical bump-trigger definition, byte-identical to the runtime DDL
+# in backend/internal/store/adapters/sqlite/model_revision.go (SQLite
+# stores the CREATE text as written, minus IF NOT EXISTS). $1 table,
+# $2 event (insert|update|delete).
+model_revision_trigger_ddl() {
+  case "$2" in
+    insert) mr_sql_event="AFTER INSERT"; mr_ref="NEW" ;;
+    update) mr_sql_event="AFTER UPDATE"; mr_ref="NEW" ;;
+    delete) mr_sql_event="AFTER DELETE"; mr_ref="OLD" ;;
+  esac
+  mr_guard=""
+  if [ "$1" = model_metadata ] && [ "$2" = insert ]; then
+    mr_guard=" WHEN NEW.document_present != 0"
+  fi
+  if [ "$1" = model_metadata ] && [ "$2" = update ]; then
+    mr_guard=" WHEN OLD.document_present IS NOT NEW.document_present OR OLD.source_path IS NOT NEW.source_path"
+  fi
+  printf 'CREATE TRIGGER model_revision_%s_%s %s ON %s%s BEGIN\n\t\t\tINSERT INTO model_revisions(user_id, revision) SELECT %s.user_id, 1 WHERE EXISTS (SELECT 1 FROM users WHERE id = %s.user_id)\n\t\t\tON CONFLICT(user_id) DO UPDATE SET revision = revision + 1;\n\t\tEND' \
+    "$1" "$2" "$mr_sql_event" "$1" "$mr_guard" "$mr_ref" "$mr_ref"
+}
+
+# Present-model users without a seeded counter row.
+model_revision_missing_rows() {
+  sqlite3 -readonly "$1" "SELECT COUNT(*) FROM model_metadata m WHERE m.id = 1 AND m.document_present = 1 AND NOT EXISTS (SELECT 1 FROM model_revisions r WHERE r.user_id = m.user_id);"
+}
+
+model_revision_triggers_current() {
+  for mr_table in $MODEL_REVISION_TABLES; do
+    for mr_event in insert update delete; do
+      mr_name="model_revision_${mr_table}_${mr_event}"
+      test "$(schema_object_count "$1" trigger "$mr_name" "$mr_table")" = 1 || return 1
+      mr_sql=$(sqlite3 -readonly "$1" "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = '$mr_name';") || return 1
+      test "$mr_sql" = "$(model_revision_trigger_ddl "$mr_table" "$mr_event")" || return 1
+    done
+  done
+}
+
+# absent  = no table and no revision triggers; the candidate provisions both
+# current = exact table shape and every trigger byte-identical to the DDL
+# other   = anything else; the candidate provisions or refreshes triggers
+model_revision_state() {
+  mr_state=$(model_revision_table_state "$1") || return 1
+  if [ "$mr_state" = absent ]; then
+    mr_count=$(sqlite3 -readonly "$1" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'model_revision_%';") || return 1
+    if [ "$mr_count" = 0 ]; then echo absent; else echo other; fi
+    return 0
+  fi
+  if model_revision_triggers_current "$1"; then echo current; else echo other; fi
+}
+
+check_model_revision_schema() {
+  test "$(model_revision_table_state "$1")" = current || return 1
+  model_revision_triggers_current "$1" || return 1
+  test "$(model_revision_missing_rows "$1")" = 0 || return 1
 }
 
 # Freeze the supported shared base here, not in a backend migration chain.
@@ -1220,6 +1295,7 @@ gmail_state=$(strict_table_state "$db" gmail_credentials gmail_credentials \
 email_state=$(strict_table_state "$db" email_receipts email_receipts \
   'user_id,id,gmail_message_id,thread_id,from_address,subject,message_date,verdict,merchant,receipt_date,amount_text,amount_cents,currency,reference,confidence,diagnostics_json,producer,producer_version,status,correction_json,scanned_at' \
   'user_id id' 1 'user_id gmail_message_id') || fail "Cannot inspect email receipt schema; refusing to guess."
+model_revision=$(model_revision_state "$db") || fail "Cannot inspect model revision schema; refusing to guess."
 
 # A complete target repeats read-only checks only: no backup, no writes,
 # and post-upgrade owner disables of settled bank rows stay exactly as-is.
@@ -1239,7 +1315,9 @@ email_state=$(strict_table_state "$db" email_receipts email_receipts \
 # release). Anything else (absent marker, absent or malformed table, a key
 # still present, malformed documents) takes the full path, where the profile
 # step converts or fails closed on the candidate.
-if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='whatIf';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$closing_day_source" = current ] && [ "$safe_spending_payday_missing" = 0 ] && [ "$safe_spending_savings" = 0 ] && [ "$financial_marker" = 1 ] && [ "$financial_state" = current ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ] && financial_profiles_ok "$db"; then
+# The model revision clauses likewise require the exact counter table,
+# byte-identical triggers, and a seeded row for every present-model user.
+if [ "$mode" = verify ] && [ "$analysis" = 8 ] && [ "$purchases" = planned_purchases ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM pragma_table_info('planned_purchases') WHERE name='set_aside_per_paycheck';" 2>/dev/null || echo 0)" = 1 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='plannedPurchases';" 2>/dev/null || echo 1)" = 0 ] && [ "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM evaluations WHERE type='whatIf';" 2>/dev/null || echo 1)" = 0 ] && [ "$transaction_audit" = 0 ] && [ "$transactions_split" = 1 ] && [ "$displays" = 1 ] && [ "$undisplayed" = 0 ] && [ "$suppressed" = 1 ] && [ "$available" = 1 ] && [ "$provisional_postings" = absent ] && [ "$card_statements" = current ] && [ "$legacy_cards" = 0 ] && [ "$legacy_bank" = 0 ] && [ "$analysis_input_json" = 0 ] && [ "$mc_summary" = 0 ] && [ "$mc_hist" = 1 ] && [ "$category_missing" = 0 ] && [ "$category_objects" = current ] && [ "$gmail_state" = current ] && [ "$email_state" = current ] && [ "$model_revision" = current ] && [ "$(model_revision_missing_rows "$db" 2>/dev/null || echo 1)" = 0 ] && [ "$sharing" = current ] && [ "$projection" = 1 ] && [ "$institution_count" = 1 ] && [ "$basis_count" = 1 ] && [ "$recurrence" = current ] && [ "$statement_closing" = current ] && [ "$nullable" = current ] && [ "$closing_day_source" = current ] && [ "$safe_spending_payday_missing" = 0 ] && [ "$safe_spending_savings" = 0 ] && [ "$financial_marker" = 1 ] && [ "$financial_state" = current ] && [ "$safe_spending_reserve" = 0 ] && [ "$safe_spending_legacy_keys" = 0 ] && financial_profiles_ok "$db"; then
   dry_dir=$(mktemp -d "${db}.noop-dry.XXXXXX") || fail "Cannot create a private dry-run directory."
   dry_copy="$dry_dir/dry.db"
   if ! sqlite3 -readonly "$db" ".backup '$(esc "$dry_copy")'" 2>/dev/null; then
@@ -2341,8 +2419,11 @@ fi
 # below instead of this byte-identical pass. financial_profiles is excluded
 # for the same reason: the profile step below inserts rows for users who
 # have none and is verified by its dedicated check against the snapshot it
-# takes before converting.
-tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','checkpoints','transactions','transaction_sim','transaction_claims','transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','account_links','transaction_sync_keys','suppressed_sync_keys','account_displays','recurrence_rules','accounts','payment_terms','safe_spending_settings','transaction_provisional_postings','financial_profiles','analysis_fact_dirty'$statement_exclude$projection_exclude) ORDER BY name;") \
+# takes before converting. model_revisions is likewise excluded: conversion
+# writes on a source that already carries the counter legitimately bump it,
+# and the dedicated model revision verification below proves its shape,
+# triggers, and seeded rows instead.
+tables=$(sqlite3 -readonly "$before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','checkpoints','transactions','transaction_sim','transaction_claims','transaction_source_facts','analysis_inputs','analysis_runs','analysis_findings','analysis_feedback','analysis_promotions','account_links','transaction_sync_keys','suppressed_sync_keys','account_displays','recurrence_rules','accounts','payment_terms','safe_spending_settings','transaction_provisional_postings','financial_profiles','analysis_fact_dirty','model_revisions'$statement_exclude$projection_exclude) ORDER BY name;") \
   || fail "Cannot list backup tables; refusing to publish."
 for table in $tables; do
   case "$table" in *[!a-z0-9_]*) fail "Unsupported application table name." ;; esac
@@ -2877,8 +2958,8 @@ if [ "$analysis" = 5 ] || [ "$analysis" = 6 ] || [ "$analysis" = 8 ]; then
     done
   fi
   triggers_same=$(sqlite3 "$candidate" "ATTACH DATABASE '$(esc "$before")' AS before;
-    SELECT EXISTS (SELECT sql FROM main.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_transaction_sim_lifecycle','analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update') EXCEPT SELECT sql FROM before.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_transaction_sim_lifecycle','analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update'))
-        OR EXISTS (SELECT sql FROM before.sqlite_master WHERE type = 'trigger' AND name NOT IN ('analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update') EXCEPT SELECT sql FROM main.sqlite_master WHERE type = 'trigger');") \
+    SELECT EXISTS (SELECT sql FROM main.sqlite_master WHERE type = 'trigger' AND SUBSTR(name, 1, 15) != 'model_revision_' AND name NOT IN ('analysis_transaction_sim_lifecycle','analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update') EXCEPT SELECT sql FROM before.sqlite_master WHERE type = 'trigger' AND SUBSTR(name, 1, 15) != 'model_revision_' AND name NOT IN ('analysis_transaction_sim_lifecycle','analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update'))
+        OR EXISTS (SELECT sql FROM before.sqlite_master WHERE type = 'trigger' AND SUBSTR(name, 1, 15) != 'model_revision_' AND name NOT IN ('analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle','category_evaluations_facts_insert','category_evaluations_facts_update','category_evaluations_facts_delete','category_evaluations_transaction_update') EXCEPT SELECT sql FROM main.sqlite_master WHERE type = 'trigger' AND SUBSTR(name, 1, 15) != 'model_revision_');") \
     || fail "Cannot verify candidate triggers; refusing to publish."
   test "$triggers_same" = 0 || fail "Candidate changed Analysis triggers. Original unchanged; backup retained at $backup. Keep the API stopped."
   test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('analysis_facts_insert','analysis_facts_update','analysis_facts_delete','analysis_transaction_lifecycle') AND sql LIKE '%analysis_fact_dirty%';")" = 4 \
@@ -2930,7 +3011,7 @@ if [ "$purchases" = purchase_policies ]; then
     printf 'migrate: purchase conversion failed: %s\n' "$(cat "$backup/purchases.log")" >&2
     fail "Candidate purchase conversion failed. Original unchanged; backup retained at $backup."
   fi
-  purchase_tables=$(sqlite3 -readonly "$purchase_before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('purchase_policies','transactions','transaction_sim','transaction_claims','entity_ids') ORDER BY name;") \
+  purchase_tables=$(sqlite3 -readonly "$purchase_before" "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('purchase_policies','transactions','transaction_sim','transaction_claims','entity_ids','model_revisions') ORDER BY name;") \
     || fail "Cannot list backup tables; refusing to publish."
   for table in $purchase_tables; do
     case "$table" in *[!a-z0-9_]*) fail "Unsupported application table name." ;; esac
@@ -3245,6 +3326,52 @@ sqlite3 "$candidate" "DROP TABLE _retired_whatif_instances;" \
 test "$(sqlite3 -readonly "$candidate" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_retired_whatif_instances';")" = 0 \
   || fail "Candidate still carries the captured whatIf instance table. Original unchanged; backup retained at $backup. Keep the API stopped."
 
+# Provision the stored model revision counter on the candidate. The table
+# starts empty on pre-revision sources and is seeded at 1 for every user
+# whose model is present; existing counters are preserved. A bump trigger
+# that is missing or stale is dropped and recreated with the current body
+# (mirroring the runtime DDL in
+# backend/internal/store/adapters/sqlite/model_revision.go), so a partial
+# or stale trigger set converges while current definitions stay
+# byte-identical. The model_metadata triggers fire only on presence or
+# source-path changes, because every row write marks the model present.
+# This runs after every table-rebuilding step above and before the prune
+# tool opens the candidate with current-schema validation.
+model_revision_table=$(model_revision_table_state "$candidate") \
+  || fail "Cannot inspect candidate model revision table. Original unchanged; backup retained at $backup. Keep the API stopped."
+case "$model_revision_table" in
+  absent|current) ;;
+  *) fail "Incompatible candidate model revision table. Original unchanged; backup retained at $backup. Keep the API stopped." ;;
+esac
+sqlite3 "$candidate" <<'SQL' > "$backup/model-revision.log" 2>&1 \
+  || fail "Candidate model revision provisioning failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+.bail on
+CREATE TABLE IF NOT EXISTS model_revisions (
+	user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	revision INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO model_revisions(user_id, revision)
+  SELECT user_id, 1 FROM model_metadata WHERE id = 1 AND document_present = 1;
+SQL
+for mr_table in $MODEL_REVISION_TABLES; do
+  for mr_event in insert update delete; do
+    # A trigger whose stored body is already byte-identical to the
+    # canonical definition keeps it; only a missing or stale one is
+    # dropped and recreated with the canonical text.
+    mr_canonical=$(model_revision_trigger_ddl "$mr_table" "$mr_event")
+    mr_sql=$(sqlite3 -readonly "$candidate" "SELECT COALESCE(sql, '') FROM sqlite_master WHERE type = 'trigger' AND name = 'model_revision_${mr_table}_${mr_event}';") \
+      || fail "Cannot inspect candidate model revision triggers. Original unchanged; backup retained at $backup. Keep the API stopped."
+    if [ "$mr_sql" = "$mr_canonical" ]; then
+      continue
+    fi
+    sqlite3 "$candidate" "DROP TRIGGER IF EXISTS model_revision_${mr_table}_${mr_event}; ${mr_canonical};" >> "$backup/model-revision.log" 2>&1 \
+      || fail "Candidate model revision trigger provisioning failed. Original unchanged; backup retained at $backup. Keep the API stopped."
+  done
+done
+check_model_revision_schema "$candidate" \
+  || fail "Candidate model revision schema is incomplete. Original unchanged; backup retained at $backup. Keep the API stopped."
+info "Provisioned the stored model revision counter on the candidate."
+
 # Prune historical forward no-op bank checkpoints on the candidate. The
 # runtime sync path already skips these rows; this removes rows that predate
 # that guard. Owner rows, first observations, and changed available balances
@@ -3340,6 +3467,7 @@ check_category_tables "$db" || fail "Published database failed category verifica
 check_category_objects "$db" || fail "Published database failed category index or trigger verification. Recover from the verified backup at $backup. Keep the API stopped."
 check_gmail_schema "$db" || fail "Published database failed Gmail credential verification. Recover from the verified backup at $backup. Keep the API stopped."
 check_email_schema "$db" || fail "Published database failed email receipt verification. Recover from the verified backup at $backup. Keep the API stopped."
+check_model_revision_schema "$db" || fail "Published database failed model revision verification. Recover from the verified backup at $backup. Keep the API stopped."
 check_projection "$db" || fail "Published database failed unified projection verification. Recover from the verified backup at $backup. Keep the API stopped."
 check_retired_columns_absent "$db" || fail "Published database still carries retired bank sources or columns. Recover from the verified backup at $backup. Keep the API stopped."
 suppressed_state "$db" || fail "Published database failed suppression-key verification. Recover from the verified backup at $backup. Keep the API stopped."

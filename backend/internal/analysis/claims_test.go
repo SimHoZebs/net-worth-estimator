@@ -8,7 +8,6 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/analysis"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/simplefin"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -87,13 +86,12 @@ func TestWorkerKeepsIndependentClaimsForOneTransaction(t *testing.T) {
 	if !seen["bnpl/bnpl"] || !seen["stub-claims/stub-claim"] {
 		t.Fatalf("producers=%v", seen)
 	}
-	before, _ := scoped.LoadModel()
+	beforeRevision, _ := scoped.ModelRevision()
 	if err := runner.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := scoped.LoadModel()
-	beforeRevision, _ := store.ModelETag(before)
-	afterRevision, _ := store.ModelETag(after)
+	afterRevision, _ := scoped.ModelRevision()
 	if beforeRevision != afterRevision || len(after.Schedules) != 0 {
 		t.Fatal("analysis changed financial state")
 	}
