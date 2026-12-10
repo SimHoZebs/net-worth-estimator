@@ -25,7 +25,7 @@ func TestSetupAndRuntimeRejectInlineReceiptBlobsWithoutChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	var payload string
-	if err := s.db.QueryRow(`SELECT payload FROM receipts WHERE id=? AND user_id=:user_id`, r.ID).Scan(&payload); err != nil {
+	if err := s.db.QueryRow(`SELECT payload FROM receipts WHERE id=? AND user_id=?`, r.ID).Scan(&payload); err != nil {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{

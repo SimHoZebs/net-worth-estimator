@@ -18,14 +18,14 @@ const accountDisplaysDDL = `CREATE TABLE IF NOT EXISTS account_displays (
 
 func saveAccountDisplay(tx *userTx, account types.Account) error {
 	if account.Display == nil {
-		_, err := tx.Exec(`DELETE FROM account_displays WHERE account_id = ? AND user_id = :user_id`, account.ID)
+		_, err := tx.Exec(`DELETE FROM account_displays WHERE account_id = ? AND user_id = ?`, account.ID)
 		return err
 	}
 	data, err := json.Marshal(account.Display)
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`INSERT INTO account_displays (account_id, display_json, user_id) VALUES (?, ?, :user_id) ON CONFLICT(user_id, account_id) DO UPDATE SET display_json = excluded.display_json`, account.ID, string(data))
+	_, err = tx.Exec(`INSERT INTO account_displays (account_id, display_json, user_id) VALUES (?, ?, ?) ON CONFLICT(user_id, account_id) DO UPDATE SET display_json = excluded.display_json`, account.ID, string(data))
 	return err
 }
 
@@ -35,13 +35,13 @@ func savePassthroughDisplayTx(tx *userTx, accountID, accountName string) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`INSERT INTO account_displays (account_id, display_json, user_id) VALUES (?, ?, :user_id) ON CONFLICT(user_id, account_id) DO UPDATE SET display_json = excluded.display_json`, accountID, string(data))
+	_, err = tx.Exec(`INSERT INTO account_displays (account_id, display_json, user_id) VALUES (?, ?, ?) ON CONFLICT(user_id, account_id) DO UPDATE SET display_json = excluded.display_json`, accountID, string(data))
 	return err
 }
 
 func existingDisplayIsGrouped(tx *userTx, accountID string) (bool, error) {
 	var data string
-	if err := tx.QueryRow(`SELECT display_json FROM account_displays WHERE account_id = ? AND user_id = :user_id`, accountID).Scan(&data); err != nil {
+	if err := tx.QueryRow(`SELECT display_json FROM account_displays WHERE account_id = ? AND user_id = ?`, accountID).Scan(&data); err != nil {
 		if err == sql.ErrNoRows {
 			return false, nil
 		}
@@ -55,7 +55,7 @@ func existingDisplayIsGrouped(tx *userTx, accountID string) (bool, error) {
 }
 
 func loadAccountDisplays(q queryer, accounts []types.Account) error {
-	rows, err := q.Query(`SELECT account_id, display_json FROM account_displays WHERE user_id = :user_id`)
+	rows, err := q.Query(`SELECT account_id, display_json FROM account_displays WHERE user_id = ?`)
 	if err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func (s *sqliteStore) SaveLoan(bundle types.LoanBundle, create bool) (types.Acco
 				continue
 			}
 			var position, priority int
-			if err := tx.QueryRow(`SELECT position, priority FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, r.ID).Scan(&position, &priority); err != nil {
+			if err := tx.QueryRow(`SELECT position, priority FROM recurrence_rules WHERE id = ? AND user_id = ?`, r.ID).Scan(&position, &priority); err != nil {
 				if err != sql.ErrNoRows {
 					return err
 				}
@@ -148,7 +148,7 @@ func (s *sqliteStore) SaveLoan(bundle types.LoanBundle, create bool) (types.Acco
 				continue
 			}
 			r.Priority = priority
-			if _, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, r.ID); err != nil {
+			if _, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = ?`, r.ID); err != nil {
 				return err
 			}
 			if err := insertRule(tx, position, r); err != nil {

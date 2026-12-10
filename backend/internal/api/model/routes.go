@@ -11,50 +11,7 @@ import (
 )
 
 type modelStore interface {
-	LoadModel() (*types.FinancialModel, error)
-	ImportReviewedModel(current, next *types.FinancialModel) error
-	CreateAccount(types.Account) (types.Account, error)
-	UpdateAccount(types.Account) (types.Account, error)
-	DeleteAccount(string) error
-	MoveAccount(id, beforeID string) error
-	CreateAccountWithBalance(types.Account, *float64, int64) (types.Account, error)
-	UpdateAccountWithBalance(types.Account, *float64, int64) (types.Account, error)
-	// ClosingDaySuggestion reports the detected closing day for one model
-	// account from its current active, non-dismissed, strong closing-day
-	// finding, or false when no single day qualifies.
-	ClosingDaySuggestion(accountID string) (int, bool, error)
-	SaveLoan(types.LoanBundle, bool) (types.Account, error)
-	CreateTransaction(types.Transaction) (types.Transaction, error)
-	UpdateTransaction(types.Transaction) (types.Transaction, error)
-	DeleteTransaction(string) error
-	MoveTransaction(id, beforeID string) error
-	CreateScheduleClaimingTransaction(types.Schedule, string, string) (types.Schedule, error)
-	DeleteScheduleCreatingTransaction(string, types.Transaction) (types.Transaction, error)
-	CreateSchedule(types.Schedule) (types.Schedule, error)
-	UpdateSchedule(types.Schedule) (types.Schedule, error)
-	DeleteSchedule(string) error
-	MoveSchedule(id, beforeID string) error
-	SaveCheckpoint(types.Checkpoint) (types.Checkpoint, error)
-	DeleteCheckpointAt(accountID string, observedAt int64) error
-	CreateEvaluation(store.EvaluationUpdate) (store.EvaluationUpdate, error)
-	UpdateEvaluation(store.EvaluationUpdate) (store.EvaluationUpdate, error)
-	DeleteEvaluation(string) error
-	MoveEvaluation(evalType, instanceID, beforeID string) error
-	SavePaymentTerms(types.PaymentTerms) (types.PaymentTerms, error)
-	DeletePaymentTerms(string) error
-	ListStatementAllocations(string) ([]types.StatementAllocation, error)
-	SaveStatementAllocation(types.StatementAllocation) (types.StatementAllocation, error)
-	ReactivateStatementAllocation(id, statementID string, amount float64, evidence, actor string) (types.StatementAllocation, error)
-	SetStatementAllocationState(id, state, actor string) (types.StatementAllocation, error)
-	ListAmountPresets() ([]types.AmountPreset, error)
-	CreateAmountPreset(types.AmountPreset) (types.AmountPreset, error)
-	UpdateAmountPreset(types.AmountPreset) (types.AmountPreset, error)
-	DeleteAmountPreset(string) error
-	MoveAmountPreset(id, beforeID string) error
-	ListPinnedEvaluations() ([]string, error)
-	SetPinnedEvaluations([]string) ([]string, error)
-	GetSafeSpendingSettings() (*types.SafeSpendingSettings, error)
-	SetSafeSpendingSettings(types.SafeSpendingSettings) error
+	store.ModelStore
 	ListAccountLinks() ([]store.AccountLink, error)
 	LoadBankTransactions() ([]store.BankRow, error)
 	LoadTransactionCategories([]string) (map[string]types.TransactionCategory, error)
@@ -62,10 +19,6 @@ type modelStore interface {
 	SetUserTransactionCategory(string, *string) (types.TransactionCategory, error)
 	ListPatternToNewSchedules() ([]types.PatternToNewSchedule, error)
 	ListTransferLinks() ([]types.TransferLink, error)
-	CreatePlannedPurchase(types.PlannedPurchase) (types.PlannedPurchase, error)
-	UpdatePlannedPurchase(types.PlannedPurchase) (types.PlannedPurchase, error)
-	DeletePlannedPurchase(string) error
-	MovePlannedPurchase(id, beforeID string) error
 }
 
 type handler struct {

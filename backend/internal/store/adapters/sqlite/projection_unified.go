@@ -54,7 +54,7 @@ func dirtyInt(dirty bool) int {
 
 // GetProjectionState returns the single state row, creating it on first use.
 func (s *sqliteStore) GetProjectionState() (types.ProjectionState, error) {
-	state, err := scanProjectionState(s.db.QueryRow(`SELECT id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json FROM projection_states WHERE id = ? AND user_id = :user_id`, defaultProjectionStateID))
+	state, err := scanProjectionState(s.db.QueryRow(`SELECT id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json FROM projection_states WHERE id = ? AND user_id = ?`, defaultProjectionStateID))
 	if errors.Is(err, sql.ErrNoRows) {
 		fresh := types.UnifiedProjectionDefaults()
 		fresh.ID = defaultProjectionStateID
@@ -85,7 +85,7 @@ func (s *sqliteStore) SaveProjectionState(state types.ProjectionState) (types.Pr
 		seed = *state.StochasticSeed
 	}
 	if _, err := s.db.Exec(`INSERT INTO projection_states (id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json, user_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET scope_id = excluded.scope_id, revision = excluded.revision, published_revision = excluded.published_revision, dirty = excluded.dirty, projection_start = excluded.projection_start, horizon_end = excluded.horizon_end, calendar_timezone = excluded.calendar_timezone, engine_version = excluded.engine_version, trial_count = excluded.trial_count, stochastic_seed = excluded.stochastic_seed, det_evaluations_json = excluded.det_evaluations_json, stoch_evaluations_json = excluded.stoch_evaluations_json`,
 		state.ID, state.ScopeID, state.Revision, state.PublishedRevision, dirtyInt(state.Dirty), state.ProjectionStart, state.HorizonEnd, state.CalendarTimezone, state.EngineVersion, state.TrialCount, seed, state.DetEvaluationsJSON, state.StochEvaluationsJSON); err != nil {
 		return types.ProjectionState{}, fmt.Errorf("save projection state: %w", err)
@@ -113,7 +113,7 @@ func (s *sqliteStore) InitializeProjectionState(projectionStart, horizonEnd, sco
 			return types.ProjectionState{}, fmt.Errorf("initialize projection engine: %w", err)
 		}
 		defer tx.Rollback()
-		result, err := tx.Exec(`UPDATE projection_states SET engine_version = ?, revision = revision + 1, published_revision = 0, dirty = 1, det_evaluations_json = '', stoch_evaluations_json = '' WHERE id = ? AND engine_version <> ? AND user_id = :user_id`,
+		result, err := tx.Exec(`UPDATE projection_states SET engine_version = ?, revision = revision + 1, published_revision = 0, dirty = 1, det_evaluations_json = '', stoch_evaluations_json = '' WHERE id = ? AND engine_version <> ? AND user_id = ?`,
 			engineVersion, state.ID, engineVersion)
 		if err != nil {
 			return types.ProjectionState{}, fmt.Errorf("initialize projection engine: %w", err)
@@ -124,7 +124,7 @@ func (s *sqliteStore) InitializeProjectionState(projectionStart, horizonEnd, sco
 		}
 		if updated > 0 {
 			for _, table := range []string{"projection_results", "projection_events", "evaluation_outputs"} {
-				if _, err := tx.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND user_id = :user_id`, state.ID); err != nil {
+				if _, err := tx.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND user_id = ?`, state.ID); err != nil {
 					return types.ProjectionState{}, fmt.Errorf("purge projection artifacts on engine change: %w", err)
 				}
 			}
@@ -134,7 +134,7 @@ func (s *sqliteStore) InitializeProjectionState(projectionStart, horizonEnd, sco
 		}
 	}
 	if projectionStart != "" && state.ProjectionStart == "" {
-		if _, err := s.db.Exec(`UPDATE projection_states SET projection_start = ?, horizon_end = ?, scope_id = ?, revision = revision + 1, dirty = 1 WHERE id = ? AND user_id = :user_id AND projection_start = ''`,
+		if _, err := s.db.Exec(`UPDATE projection_states SET projection_start = ?, horizon_end = ?, scope_id = ?, revision = revision + 1, dirty = 1 WHERE id = ? AND user_id = ? AND projection_start = ''`,
 			projectionStart, horizonEnd, scopeID, state.ID); err != nil {
 			return types.ProjectionState{}, fmt.Errorf("initialize projection window: %w", err)
 		}
@@ -165,7 +165,7 @@ func (s *sqliteStore) SaveDeterministicProjection(write store.DeterministicProje
 	}
 	defer tx.Rollback()
 
-	result, err := tx.Exec(`UPDATE projection_states SET published_revision = revision, dirty = 0, det_evaluations_json = ? WHERE id = ? AND revision = ? AND user_id = :user_id`,
+	result, err := tx.Exec(`UPDATE projection_states SET published_revision = revision, dirty = 0, det_evaluations_json = ? WHERE id = ? AND revision = ? AND user_id = ?`,
 		write.EvaluationsJSON, write.StateID, write.Revision)
 	if err != nil {
 		return false, fmt.Errorf("guard deterministic projection: %w", err)
@@ -182,7 +182,7 @@ func (s *sqliteStore) SaveDeterministicProjection(write store.DeterministicProje
 	// revisions' payloads and events are deleted in this transaction:
 	// exactly one deterministic revision survives each publish.
 	for _, table := range []string{"projection_results", "projection_events"} {
-		if _, err := tx.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND revision <> ? AND user_id = :user_id`, write.StateID, write.Revision); err != nil {
+		if _, err := tx.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND revision <> ? AND user_id = ?`, write.StateID, write.Revision); err != nil {
 			return false, fmt.Errorf("delete prior deterministic %s revisions: %w", table, err)
 		}
 	}
@@ -192,7 +192,7 @@ func (s *sqliteStore) SaveDeterministicProjection(write store.DeterministicProje
 		return false, fmt.Errorf("encode deterministic projection rows: %w", err)
 	}
 	if _, err := tx.Exec(`INSERT INTO projection_results (projection_state_id, revision, payload, user_id)
-		VALUES (?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?)
 		ON CONFLICT(user_id, projection_state_id, revision) DO UPDATE SET payload = excluded.payload`,
 		write.StateID, write.Revision, string(encoded)); err != nil {
 		return false, fmt.Errorf("save deterministic projection payload: %w", err)
@@ -210,12 +210,12 @@ func (s *sqliteStore) SaveDeterministicProjection(write store.DeterministicProje
 }
 
 func saveProjectionEvents(db projectionExecer, stateID string, revision int64, events []store.ProjectionEvent) error {
-	if _, err := db.Exec(`DELETE FROM projection_events WHERE projection_state_id = ? AND revision = ? AND user_id = :user_id`, stateID, revision); err != nil {
+	if _, err := db.Exec(`DELETE FROM projection_events WHERE projection_state_id = ? AND revision = ? AND user_id = ?`, stateID, revision); err != nil {
 		return fmt.Errorf("replace projection events: %w", err)
 	}
 	for _, event := range events {
 		if _, err := db.Exec(`INSERT INTO projection_events (projection_state_id, revision, date, sequence, event_json, user_id)
-			VALUES (?, ?, ?, ?, ?, :user_id)`, stateID, revision, event.Date, event.Sequence, event.EventJSON); err != nil {
+			VALUES (?, ?, ?, ?, ?, ?)`, stateID, revision, event.Date, event.Sequence, event.EventJSON); err != nil {
 			return fmt.Errorf("save projection event: %w", err)
 		}
 	}
@@ -235,7 +235,7 @@ func (s *sqliteStore) ReadDeterministicProjection(stateID string, revision int64
 	defer tx.Rollback()
 
 	var published int64
-	err = tx.QueryRow(`SELECT published_revision FROM projection_states WHERE id = ? AND published_revision = ? AND dirty = 0 AND user_id = :user_id`, stateID, revision).Scan(&published)
+	err = tx.QueryRow(`SELECT published_revision FROM projection_states WHERE id = ? AND published_revision = ? AND dirty = 0 AND user_id = ?`, stateID, revision).Scan(&published)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, false, nil
 	}
@@ -243,7 +243,7 @@ func (s *sqliteStore) ReadDeterministicProjection(stateID string, revision int64
 		return nil, nil, false, fmt.Errorf("read deterministic projection state: %w", err)
 	}
 	var payloadJSON string
-	err = tx.QueryRow(`SELECT payload FROM projection_results WHERE projection_state_id = ? AND revision = ? AND user_id = :user_id`, stateID, revision).Scan(&payloadJSON)
+	err = tx.QueryRow(`SELECT payload FROM projection_results WHERE projection_state_id = ? AND revision = ? AND user_id = ?`, stateID, revision).Scan(&payloadJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, false, nil
 	}
@@ -254,7 +254,7 @@ func (s *sqliteStore) ReadDeterministicProjection(stateID string, revision int64
 	if err := json.Unmarshal([]byte(payloadJSON), payload); err != nil {
 		return nil, nil, false, fmt.Errorf("decode deterministic projection payload: %w", err)
 	}
-	rows, err := tx.Query(`SELECT date, sequence, event_json FROM projection_events WHERE projection_state_id = ? AND revision = ? AND user_id = :user_id ORDER BY date, sequence`, stateID, revision)
+	rows, err := tx.Query(`SELECT date, sequence, event_json FROM projection_events WHERE projection_state_id = ? AND revision = ? AND user_id = ? ORDER BY date, sequence`, stateID, revision)
 	if err != nil {
 		return nil, nil, false, fmt.Errorf("read projection events: %w", err)
 	}
@@ -287,7 +287,7 @@ var projectionOutputTables = []string{"evaluation_outputs"}
 // table.
 func purgeProjectionArtifactsTx(tx *userTx) error {
 	for _, table := range append([]string{"projection_events", "projection_results"}, projectionOutputTables...) {
-		if _, err := tx.Exec(`DELETE FROM ` + table + ` WHERE user_id = :user_id`); err != nil {
+		if _, err := tx.Exec(`DELETE FROM ` + table + ` WHERE user_id = ?`); err != nil {
 			return fmt.Errorf("delete projection artifacts %s: %w", table, err)
 		}
 	}
@@ -298,13 +298,13 @@ func purgeProjectionArtifactsTx(tx *userTx) error {
 // evaluation fingerprints in the same transaction as the model cascade. A
 // missing state is created at revision one so the invalidation is durable.
 func invalidateProjectionStateTx(tx *userTx) error {
-	err := tx.QueryRow(`SELECT 1 FROM projection_states WHERE id = ? AND user_id = :user_id`, defaultProjectionStateID).Scan(new(int))
+	err := tx.QueryRow(`SELECT 1 FROM projection_states WHERE id = ? AND user_id = ?`, defaultProjectionStateID).Scan(new(int))
 	if errors.Is(err, sql.ErrNoRows) {
 		fresh := types.UnifiedProjectionDefaults()
 		fresh.ID = defaultProjectionStateID
 		fresh.Revision = 1
 		_, err = tx.Exec(`INSERT INTO projection_states (id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json, user_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)`,
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			fresh.ID, fresh.ScopeID, fresh.Revision, fresh.PublishedRevision, dirtyInt(fresh.Dirty), fresh.ProjectionStart, fresh.HorizonEnd, fresh.CalendarTimezone, fresh.EngineVersion, fresh.TrialCount, nullable(fresh.StochasticSeed), fresh.DetEvaluationsJSON, fresh.StochEvaluationsJSON)
 		if err != nil {
 			return fmt.Errorf("create invalid projection state: %w", err)
@@ -315,7 +315,7 @@ func invalidateProjectionStateTx(tx *userTx) error {
 		return fmt.Errorf("read projection state for invalidation: %w", err)
 	}
 	if _, err := tx.Exec(`UPDATE projection_states SET revision = revision + 1, published_revision = 0, dirty = 1,
-		det_evaluations_json = '', stoch_evaluations_json = '' WHERE id = ? AND user_id = :user_id`, defaultProjectionStateID); err != nil {
+		det_evaluations_json = '', stoch_evaluations_json = '' WHERE id = ? AND user_id = ?`, defaultProjectionStateID); err != nil {
 		return fmt.Errorf("invalidate projection state: %w", err)
 	}
 	return nil

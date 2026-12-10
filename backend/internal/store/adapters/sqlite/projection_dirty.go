@@ -32,12 +32,12 @@ func markProjectionDirty(exec sqlExec) error {
 	fresh := types.UnifiedProjectionDefaults()
 	fresh.ID = defaultProjectionStateID
 	if _, err := exec.Exec(`INSERT INTO projection_states (id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json, user_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, id) DO NOTHING`,
 		fresh.ID, fresh.ScopeID, fresh.Revision, fresh.PublishedRevision, dirtyInt(fresh.Dirty), fresh.ProjectionStart, fresh.HorizonEnd, fresh.CalendarTimezone, fresh.EngineVersion, fresh.TrialCount, nullable(fresh.StochasticSeed), fresh.DetEvaluationsJSON, fresh.StochEvaluationsJSON); err != nil {
 		return fmt.Errorf("ensure projection state: %w", err)
 	}
-	result, err := exec.Exec(`UPDATE projection_states SET revision = revision + 1, dirty = 1 WHERE id = ? AND user_id = :user_id`, defaultProjectionStateID)
+	result, err := exec.Exec(`UPDATE projection_states SET revision = revision + 1, dirty = 1 WHERE id = ? AND user_id = ?`, defaultProjectionStateID)
 	if err != nil {
 		return fmt.Errorf("mark projection dirty: %w", err)
 	}

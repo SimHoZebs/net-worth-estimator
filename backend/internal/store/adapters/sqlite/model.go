@@ -16,37 +16,37 @@ type queryer interface {
 }
 
 func deleteModelRows(tx *userTx) error {
-	if _, err := tx.Exec(`DELETE FROM planned_purchases WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM planned_purchases WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM accounts WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM accounts WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM checkpoint_available_balances WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM checkpoint_available_balances WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM checkpoints WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM checkpoints WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM statement_allocation_events WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM statement_allocation_events WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM statement_allocations WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM statement_allocations WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM transactions WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM transactions WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM recurrence_rules WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM recurrence_rules WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM evaluations WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM evaluations WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM payment_terms WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM payment_terms WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE user_id = ?`); err != nil {
 		return err
 	}
 	// Model replacement invalidates explicit consent for the replaced rows:
@@ -58,22 +58,22 @@ func deleteModelRows(tx *userTx) error {
 }
 
 func clearModel(tx *userTx) error {
-	if _, err := tx.Exec(`DELETE FROM analysis_findings WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_findings WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM analysis_runs WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_runs WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM analysis_promotions WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_promotions WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM analysis_transfer_link_members WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_transfer_link_members WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM analysis_transfer_links WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_transfer_links WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM safe_spending_settings WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM safe_spending_settings WHERE user_id = ?`); err != nil {
 		return err
 	}
 	if err := deleteModelRows(tx); err != nil {
@@ -82,40 +82,40 @@ func clearModel(tx *userTx) error {
 	// Clearing the model drops every fact (cascading through the dirty
 	// tombstones just written), so wipe the incremental state too: an empty
 	// model rebuilds every stream from scratch.
-	if _, err := tx.Exec(`DELETE FROM analysis_payment_streams WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_payment_streams WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM analysis_fact_dirty WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_fact_dirty WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM entity_ids WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM entity_ids WHERE user_id = ?`); err != nil {
 		return fmt.Errorf("clear entity ids: %w", err)
 	}
-	if _, err := tx.Exec(`DELETE FROM account_links WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM account_links WHERE user_id = ?`); err != nil {
 		return fmt.Errorf("clear account links: %w", err)
 	}
-	if _, err := tx.Exec(`UPDATE sync_state SET last_sync_at = '' WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`UPDATE sync_state SET last_sync_at = '' WHERE user_id = ?`); err != nil {
 		return fmt.Errorf("clear sync state: %w", err)
 	}
-	if _, err := tx.Exec(`DELETE FROM sync_credentials WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sync_credentials WHERE user_id = ?`); err != nil {
 		return fmt.Errorf("clear sync credentials: %w", err)
 	}
-	if _, err := tx.Exec(`DELETE FROM gmail_credentials WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM gmail_credentials WHERE user_id = ?`); err != nil {
 		return fmt.Errorf("clear gmail credentials: %w", err)
 	}
-	if _, err := tx.Exec(`DELETE FROM email_receipts WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM email_receipts WHERE user_id = ?`); err != nil {
 		return fmt.Errorf("clear email receipts: %w", err)
 	}
 	if err := purgeProjectionArtifactsTx(tx); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM projection_states WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM projection_states WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM provider_connections WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM provider_connections WHERE user_id = ?`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE model_metadata SET source_path = '', document_present = 0 WHERE id = 1 AND user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`UPDATE model_metadata SET source_path = '', document_present = 0 WHERE id = 1 AND user_id = ?`); err != nil {
 		return fmt.Errorf("clear model metadata: %w", err)
 	}
 	return nil
@@ -195,7 +195,7 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 	}
 	// Model replacement re-keys owner rows, so cached stream membership
 	// cannot survive: force a full rebuild on the next worker pass.
-	if _, err := tx.Exec(`DELETE FROM analysis_payment_streams WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_payment_streams WHERE user_id = ?`); err != nil {
 		return err
 	}
 
@@ -205,7 +205,7 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 		maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
 		color := nullable(account.Color)
 		if _, err := tx.Exec(
-			`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?, :user_id)`,
+			`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?, ?)`,
 			account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), boolToInt(account.Enabled),
 		); err != nil {
 			return fmt.Errorf("insert account %s: %w", account.ID, err)
@@ -269,7 +269,7 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 		return err
 	}
 	if _, err := tx.Exec(
-		`UPDATE model_metadata SET source_path = ?, document_present = 1 WHERE id = 1 AND user_id = :user_id`,
+		`UPDATE model_metadata SET source_path = ?, document_present = 1 WHERE id = 1 AND user_id = ?`,
 		model.SourcePath,
 	); err != nil {
 		return fmt.Errorf("save model metadata: %w", err)
@@ -290,7 +290,7 @@ const transactionJoins = `FROM transactions p LEFT JOIN transaction_sim s ON s.u
 
 func insertTransaction(tx *userTx, position int, transaction *types.Transaction, source string) error {
 	if transaction.ExecutionOrder == 0 {
-		if err := tx.QueryRow(`SELECT COALESCE(MAX(execution_order), 0) + 1 FROM transaction_sim WHERE user_id = :user_id`).Scan(&transaction.ExecutionOrder); err != nil {
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(execution_order), 0) + 1 FROM transaction_sim WHERE user_id = ?`).Scan(&transaction.ExecutionOrder); err != nil {
 			return fmt.Errorf("allocate transaction execution order: %w", err)
 		}
 	}
@@ -308,21 +308,21 @@ func insertTransaction(tx *userTx, position int, transaction *types.Transaction,
 	}
 	if _, err := tx.Exec(
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, user_id)
-		 VALUES (?,?,?,?,?,?,?,?,?,?, :user_id)`,
+		 VALUES (?,?,?,?,?,?,?,?,?,?, ?)`,
 		transaction.ID, transaction.Name, nullable(transaction.SourceAccountID), string(destinationsJSON), string(amountJSON),
 		transaction.PostedTime, transaction.TransactionTime, source, boolToInt(source != SourceUser && transaction.Pending), boolToInt(transaction.Void),
 	); err != nil {
 		return fmt.Errorf("insert transaction %s: %w", transaction.ID, err)
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id) VALUES (?, ?, ?, ?, :user_id)`,
+		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id) VALUES (?, ?, ?, ?, ?)`,
 		transaction.ID, position, boolToInt(transaction.Enabled), transaction.ExecutionOrder,
 	); err != nil {
 		return fmt.Errorf("insert transaction sim %s: %w", transaction.ID, err)
 	}
 	if transaction.Claim != nil {
 		if _, err := tx.Exec(
-			`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, :user_id)`,
+			`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, ?)`,
 			transaction.ID, transaction.Claim.ScheduleID, transaction.Claim.OccurrenceDate,
 		); err != nil {
 			return fmt.Errorf("insert transaction claim %s: %w", transaction.ID, err)
@@ -365,7 +365,7 @@ func insertRule(tx *userTx, position int, rule *types.Schedule) error {
 	annualCap := nullable(rule.AnnualCap)
 	if _, err := tx.Exec(
 		`INSERT INTO recurrence_rules (id, position, name, source_account_id, destinations, amount_resolution_json, recurrence_unit, recurrence_interval, recurrence_weekdays, recurrence_month_mode, start_date, end_date, annual_cap, priority, enabled, user_id)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, :user_id)`,
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, ?)`,
 		rule.ID, position, rule.Name, sourceAccountID, string(destinationsJSON), string(amountJSON),
 		string(rule.Recurrence.Unit), rule.Recurrence.Interval, string(weekdaysJSON), monthMode,
 		rule.StartDate, endDate, annualCap, rule.Priority, boolToInt(rule.Enabled),
@@ -379,7 +379,7 @@ func savePaymentTerms(tx *userTx, terms []types.PaymentTerms) error {
 	for position, term := range terms {
 		minimumPercent := nullable(term.MinimumPercent)
 		if _, err := tx.Exec(
-			`INSERT INTO payment_terms (model_account_id, position, minimum_fixed, minimum_percent, due_day, user_id) VALUES (?,?,?,?,?, :user_id)`,
+			`INSERT INTO payment_terms (model_account_id, position, minimum_fixed, minimum_percent, due_day, user_id) VALUES (?,?,?,?,?, ?)`,
 			term.AccountID, position, term.MinimumFixed, minimumPercent, term.DueDay,
 		); err != nil {
 			return fmt.Errorf("insert payment terms %s: %w", term.AccountID, err)
@@ -515,7 +515,7 @@ func saveEvaluationTable(tx *userTx, evaluationType string, rows []evaluationRow
 			return fmt.Errorf("marshal config %s: %w", row.instanceID, err)
 		}
 		if _, err := tx.Exec(
-			`INSERT INTO evaluations (type, instance_id, position, name, enabled, config_json, user_id) VALUES (?,?,?,?,?,?, :user_id)`,
+			`INSERT INTO evaluations (type, instance_id, position, name, enabled, config_json, user_id) VALUES (?,?,?,?,?,?, ?)`,
 			evaluationType, row.instanceID, row.position, row.name, boolToInt(row.enabled), string(configJSON),
 		); err != nil {
 			return fmt.Errorf("insert evaluation %s: %w", row.instanceID, err)
@@ -544,7 +544,7 @@ func (s *sqliteStore) LoadModel() (*types.FinancialModel, error) {
 func loadModel(q queryer) (*types.FinancialModel, error) {
 	var sourcePath string
 	var modelPresent int
-	if err := q.QueryRow(`SELECT source_path, document_present FROM model_metadata WHERE id = 1 AND user_id = :user_id`).Scan(&sourcePath, &modelPresent); err != nil {
+	if err := q.QueryRow(`SELECT source_path, document_present FROM model_metadata WHERE id = 1 AND user_id = ?`).Scan(&sourcePath, &modelPresent); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
@@ -557,7 +557,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		SourcePath:  sourcePath,
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	accountRows, err := q.Query(`SELECT id, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled FROM accounts WHERE user_id = :user_id ORDER BY position`)
+	accountRows, err := q.Query(`SELECT id, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled FROM accounts WHERE user_id = ? ORDER BY position`)
 	if err != nil {
 		return nil, err
 	}
@@ -619,7 +619,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 	checkpointQuery := `SELECT c.model_account_id, c.balance, c.source, c.observed_at, a.available_balance
 		FROM checkpoints c LEFT JOIN checkpoint_available_balances a
 		ON a.user_id = c.user_id AND a.model_account_id = c.model_account_id AND a.observed_at = c.observed_at
-		WHERE c.user_id = :user_id ORDER BY c.position`
+		WHERE c.user_id = ? ORDER BY c.position`
 	checkpointRows, err := q.Query(checkpointQuery)
 	if err != nil {
 		return nil, err
@@ -640,7 +640,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		return nil, fmt.Errorf("close checkpoints: %w", err)
 	}
 
-	transactionRows, err := q.Query(`SELECT ` + transactionSelect + ` ` + transactionJoins + ` WHERE p.user_id = :user_id ORDER BY s.position`)
+	transactionRows, err := q.Query(`SELECT ` + transactionSelect + ` ` + transactionJoins + ` WHERE p.user_id = ? ORDER BY s.position`)
 	if err != nil {
 		return nil, err
 	}
@@ -664,7 +664,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		return nil, err
 	}
 
-	ruleRows, err := q.Query(`SELECT id, name, source_account_id, destinations, amount_resolution_json, recurrence_unit, recurrence_interval, recurrence_weekdays, recurrence_month_mode, start_date, end_date, annual_cap, priority, enabled FROM recurrence_rules WHERE user_id = :user_id ORDER BY position`)
+	ruleRows, err := q.Query(`SELECT id, name, source_account_id, destinations, amount_resolution_json, recurrence_unit, recurrence_interval, recurrence_weekdays, recurrence_month_mode, start_date, end_date, annual_cap, priority, enabled FROM recurrence_rules WHERE user_id = ? ORDER BY position`)
 	if err != nil {
 		return nil, err
 	}
@@ -684,7 +684,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		return nil, fmt.Errorf("close recurrence rules: %w", err)
 	}
 
-	evaluationRows, err := q.Query(`SELECT type, instance_id, name, enabled, config_json FROM evaluations WHERE user_id = :user_id ORDER BY type, position`)
+	evaluationRows, err := q.Query(`SELECT type, instance_id, name, enabled, config_json FROM evaluations WHERE user_id = ? ORDER BY type, position`)
 	if err != nil {
 		return nil, err
 	}
@@ -713,7 +713,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		return nil, fmt.Errorf("close evaluations: %w", err)
 	}
 
-	termRows, err := q.Query(`SELECT model_account_id, minimum_fixed, minimum_percent, due_day FROM payment_terms WHERE user_id = :user_id ORDER BY position`)
+	termRows, err := q.Query(`SELECT model_account_id, minimum_fixed, minimum_percent, due_day FROM payment_terms WHERE user_id = ? ORDER BY position`)
 	if err != nil {
 		return nil, err
 	}
@@ -759,7 +759,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 // ModelExists reports whether any canonical rows are present.
 func (s *sqliteStore) ModelExists() (bool, error) {
 	var present int
-	row := s.db.QueryRow(`SELECT document_present FROM model_metadata WHERE id = 1 AND user_id = :user_id`)
+	row := s.db.QueryRow(`SELECT document_present FROM model_metadata WHERE id = 1 AND user_id = ?`)
 	if err := row.Scan(&present); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil

@@ -65,7 +65,7 @@ func TestPatternToNewSchedulePreviewGuards(t *testing.T) {
 		t.Fatalf("unconfirmed=%+v", unconfirmed)
 	}
 	anchor := confirmFinding(t, s, findings[0])
-	if _, err := s.db.Exec(`UPDATE transactions SET void=1 WHERE id=? AND user_id=:user_id`, anchorTx); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET void=1 WHERE id=? AND user_id=?`, anchorTx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.PreviewPatternToNewSchedule(anchor.ID); !errors.Is(err, store.ErrPatternToNewScheduleConflict) {

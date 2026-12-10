@@ -70,7 +70,7 @@ func insertCategoryFeedback(tx *userTx, transactionID, action string, category *
 	if factsRaw.Valid {
 		factsValue = factsRaw
 	}
-	_, err := tx.Exec(`INSERT INTO category_feedback (transaction_id, action, category, name, direction, facts_json, created_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, :user_id)`,
+	_, err := tx.Exec(`INSERT INTO category_feedback (transaction_id, action, category, name, direction, facts_json, created_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		transactionID, action, categoryValue, name, direction, factsValue, createdAt)
 	if err != nil {
 		return fmt.Errorf("journal category feedback %s: %w", transactionID, err)
@@ -94,7 +94,7 @@ func (s *sqliteStore) ListCategoryFeedback(after string, limit int) ([]types.Cat
 		limit = 1000
 	}
 	rows, err := s.db.Query(`SELECT seq, transaction_id, action, category, name, direction, facts_json, created_at
-		FROM category_feedback WHERE seq > ? AND user_id = :user_id ORDER BY seq LIMIT `+strconv.Itoa(limit), base)
+		FROM category_feedback WHERE seq > ? AND user_id = ? ORDER BY seq LIMIT `+strconv.Itoa(limit), base)
 	if err != nil {
 		return nil, fmt.Errorf("list category feedback: %w", err)
 	}

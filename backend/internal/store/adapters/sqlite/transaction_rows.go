@@ -23,7 +23,7 @@ func transactionLifecycleOf(tx *userTx, id string) (transactionLifecycle, error)
 	var out transactionLifecycle
 	var source sql.NullString
 	var pending, voided int64
-	if err := tx.QueryRow(`SELECT source, pending, void FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&source, &pending, &voided); err != nil {
+	if err := tx.QueryRow(`SELECT source, pending, void FROM transactions WHERE id = ? AND user_id = ?`, id).Scan(&source, &pending, &voided); err != nil {
 		if err == sql.ErrNoRows {
 			return out, NotFound(id)
 		}
@@ -145,14 +145,14 @@ func updateTransactionTx(tx *userTx, transaction *types.Transaction) error {
 				transaction.Void = false
 				transaction.Enabled = true
 				var storedPosted int64
-				if err := tx.QueryRow(`SELECT posted_time FROM transactions WHERE id = ? AND user_id = :user_id`, transaction.ID).Scan(&storedPosted); err != nil {
+				if err := tx.QueryRow(`SELECT posted_time FROM transactions WHERE id = ? AND user_id = ?`, transaction.ID).Scan(&storedPosted); err != nil {
 					return err
 				}
 				transaction.PostedTime = storedPosted
 			}
 		}
 	}
-	if err := tx.QueryRow(`SELECT execution_order FROM transaction_sim WHERE transaction_id = ? AND user_id = :user_id`, transaction.ID).Scan(&transaction.ExecutionOrder); err != nil {
+	if err := tx.QueryRow(`SELECT execution_order FROM transaction_sim WHERE transaction_id = ? AND user_id = ?`, transaction.ID).Scan(&transaction.ExecutionOrder); err != nil {
 		return err
 	}
 	destinations, err := json.Marshal(transaction.Destinations)
@@ -163,21 +163,21 @@ func updateTransactionTx(tx *userTx, transaction *types.Transaction) error {
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE transactions SET name = ?, source_account_id = ?, destination_account_ids = ?, amount_resolution_json = ?, posted_time = ?, transaction_time = ?, pending = ?, void = ? WHERE id = ? AND user_id = :user_id`,
+	if _, err := tx.Exec(`UPDATE transactions SET name = ?, source_account_id = ?, destination_account_ids = ?, amount_resolution_json = ?, posted_time = ?, transaction_time = ?, pending = ?, void = ? WHERE id = ? AND user_id = ?`,
 		transaction.Name, nullable(transaction.SourceAccountID), string(destinations), string(amount), transaction.PostedTime, transaction.TransactionTime, boolToInt(transaction.Pending), boolToInt(transaction.Void), transaction.ID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = ? WHERE transaction_id = ? AND user_id = :user_id`,
+	if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = ? WHERE transaction_id = ? AND user_id = ?`,
 		boolToInt(transaction.Enabled), transaction.ID); err != nil {
 		return err
 	}
 	if transaction.Claim != nil {
-		if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, :user_id)
+		if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, ?)
 			ON CONFLICT(user_id, transaction_id) DO UPDATE SET fulfills_rule_id = excluded.fulfills_rule_id, fulfills_occurrence_date = excluded.fulfills_occurrence_date`,
 			transaction.ID, transaction.Claim.ScheduleID, transaction.Claim.OccurrenceDate); err != nil {
 			return err
 		}
-	} else if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE transaction_id = ? AND user_id = :user_id`, transaction.ID); err != nil {
+	} else if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE transaction_id = ? AND user_id = ?`, transaction.ID); err != nil {
 		return err
 	}
 	// Owner edits reshape automatic visibility in the same write:
@@ -220,7 +220,7 @@ func deleteTransactionTx(tx *userTx, id string) error {
 	}
 	// Sync keys cascade with the row: transaction_sync_keys references
 	// transactions ON DELETE CASCADE.
-	if _, err := tx.Exec(`DELETE FROM transactions WHERE id = ? AND user_id = :user_id`, id); err != nil {
+	if _, err := tx.Exec(`DELETE FROM transactions WHERE id = ? AND user_id = ?`, id); err != nil {
 		return err
 	}
 	// A deleted transaction authorizes nothing afterwards: explicit

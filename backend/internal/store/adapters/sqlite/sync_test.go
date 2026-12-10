@@ -45,16 +45,16 @@ func execSyncSetup(t *testing.T, store *sqliteStore, statements []string) {
 func seedSyncRows(t *testing.T, store *sqliteStore) {
 	t.Helper()
 	execSyncSetup(t, store, []string{
-		`INSERT INTO accounts (id, position, name, enabled, user_id) VALUES ('prime_card', 1, 'Prime', 1, :user_id)`,
-		`INSERT INTO account_displays (account_id, display_json, user_id) VALUES ('prime_card', '{"name":"Prime","components":[{"accountId":"prime_card","role":"primary"}],"interestScheduleId":"","paymentScheduleId":""}', :user_id)`,
-		`INSERT INTO entity_ids (id, kind, user_id) VALUES ('prime_card', 'account', :user_id)`,
-		`INSERT INTO checkpoints (id, position, model_account_id, balance, source, provider, observed_at, user_id) VALUES (10, 10, 'checking', 111, 'banksync', 'simplefin', 1785628799, :user_id)`,
+		`INSERT INTO accounts (id, position, name, enabled, user_id) VALUES ('prime_card', 1, 'Prime', 1, ?)`,
+		`INSERT INTO account_displays (account_id, display_json, user_id) VALUES ('prime_card', '{"name":"Prime","components":[{"accountId":"prime_card","role":"primary"}],"interestScheduleId":"","paymentScheduleId":""}', ?)`,
+		`INSERT INTO entity_ids (id, kind, user_id) VALUES ('prime_card', 'account', ?)`,
+		`INSERT INTO checkpoints (id, position, model_account_id, balance, source, provider, observed_at, user_id) VALUES (10, 10, 'checking', 111, 'banksync', 'simplefin', 1785628799, ?)`,
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, user_id)
-		 VALUES ('` + rawSyncedTransactionID + `', 'Pending charge', 'prime_card', 'null', '` + syncTestAmountJSON + `', 1785628800, 1785628800, 'banksync', 1, :user_id)`,
+		 VALUES ('` + rawSyncedTransactionID + `', 'Pending charge', 'prime_card', 'null', '` + syncTestAmountJSON + `', 1785628800, 1785628800, 'banksync', 1, ?)`,
 		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id)
-		 VALUES ('` + rawSyncedTransactionID + `', 10, 0, 0, :user_id)`,
-		`INSERT INTO entity_ids (id, kind, user_id) VALUES ('` + rawSyncedTransactionID + `', 'transaction', :user_id)`,
-		`INSERT INTO transaction_sync_keys (provider, bridge_account_id, bank_transaction_id, transaction_id, user_id) VALUES ('simplefin', 'bridge-prime', 'tx1', '` + rawSyncedTransactionID + `', :user_id)`,
+		 VALUES ('` + rawSyncedTransactionID + `', 10, 0, 0, ?)`,
+		`INSERT INTO entity_ids (id, kind, user_id) VALUES ('` + rawSyncedTransactionID + `', 'transaction', ?)`,
+		`INSERT INTO transaction_sync_keys (provider, bridge_account_id, bank_transaction_id, transaction_id, user_id) VALUES ('simplefin', 'bridge-prime', 'tx1', '` + rawSyncedTransactionID + `', ?)`,
 	})
 }
 
@@ -184,12 +184,12 @@ func TestRemergePreservesProviderSources(t *testing.T) {
 	seedOwnerModel(t, store)
 	seedSyncRows(t, store)
 	execSyncSetup(t, store, []string{
-		`INSERT INTO checkpoints (id, position, model_account_id, balance, source, provider, observed_at, user_id) VALUES (11, 11, 'checking', 222, 'banksync', 'simplefin', 1785715199, :user_id)`,
+		`INSERT INTO checkpoints (id, position, model_account_id, balance, source, provider, observed_at, user_id) VALUES (11, 11, 'checking', 222, 'banksync', 'simplefin', 1785715199, ?)`,
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, user_id)
-		 VALUES ('` + otherSyncedTransactionID + `', 'Plaid pending', 'checking', 'null', '` + syncTestAmountJSON + `', 1785628800, 1785628800, 'banksync', 1, :user_id)`,
+		 VALUES ('` + otherSyncedTransactionID + `', 'Plaid pending', 'checking', 'null', '` + syncTestAmountJSON + `', 1785628800, 1785628800, 'banksync', 1, ?)`,
 		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id)
-		 VALUES ('` + otherSyncedTransactionID + `', 11, 0, 0, :user_id)`,
-		`INSERT INTO entity_ids (id, kind, user_id) VALUES ('` + otherSyncedTransactionID + `', 'transaction', :user_id)`,
+		 VALUES ('` + otherSyncedTransactionID + `', 11, 0, 0, ?)`,
+		`INSERT INTO entity_ids (id, kind, user_id) VALUES ('` + otherSyncedTransactionID + `', 'transaction', ?)`,
 	})
 	if _, err := store.ImportModel(ownerModel()); err != nil {
 		t.Fatalf("replace: %v", err)
@@ -240,7 +240,7 @@ func syncPendingTransaction(id, accountID, day string) SyncTransaction {
 func countRows(t *testing.T, store *sqliteStore, table, where string) int {
 	t.Helper()
 	var count int
-	query := `SELECT COUNT(*) FROM ` + table + ` WHERE user_id = :user_id`
+	query := `SELECT COUNT(*) FROM ` + table + ` WHERE user_id = ?`
 	if where != "" {
 		query += ` AND ` + where
 	}
@@ -296,9 +296,9 @@ func TestApplySyncSparesOwnerRows(t *testing.T) {
 	seedAccount(t, store, "prime_card")
 	execSyncSetup(t, store, []string{
 		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, user_id)
-		 VALUES ('` + ownerTransactionID + `', 'Manual', 'prime_card', 'null', '` + syncTestAmountJSON + `', 1785628800, 1785628800, 'user', 1, :user_id)`,
+		 VALUES ('` + ownerTransactionID + `', 'Manual', 'prime_card', 'null', '` + syncTestAmountJSON + `', 1785628800, 1785628800, 'user', 1, ?)`,
 		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id)
-		 VALUES ('` + ownerTransactionID + `', 0, 1, 0, :user_id)`,
+		 VALUES ('` + ownerTransactionID + `', 0, 1, 0, ?)`,
 	})
 	summary, err := store.ApplySync(nil, []BankDirective{
 		syncPendingDirective(syncPendingTransaction("a", "prime_card", "2026-08-02")),

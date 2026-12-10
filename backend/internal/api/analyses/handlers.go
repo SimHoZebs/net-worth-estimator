@@ -38,33 +38,23 @@ type analysisChange struct {
 const analysisChangeLimit = 100
 
 type handlerStore interface {
+	store.AnalysisStore
 	LoadModel() (*types.FinancialModel, error)
-	ListAnalysisRuns() ([]types.AnalysisRun, int64, error)
-	ListAnalysisChanges(kind string, throughRevision int64, limit int) (store.AnalysisChangeWindow, error)
-	ListAnalysisFindings(types.AnalysisFindingFilter) ([]types.AnalysisFinding, error)
-	DismissAnalysisFinding(id string, dismissed bool, actor string) error
-	ReviewAnalysisFinding(id string, input types.AnalysisFeedbackInput) (types.AnalysisFeedback, error)
-	PreviewPatternToNewSchedule(findingID string) (types.PatternToNewSchedulePreview, error)
-	CreatePatternSchedule(findingID, patternKey, merchantKey, actor string, schedule types.Schedule) (types.Schedule, error)
-	PreviewPatternToExistingSchedule(findingID, ruleID string) (types.PatternToExistingSchedulePreview, error)
-	SetPatternTransactionClaimsAndSchedule(findingID, actor string, claims []types.TransactionClaimUpdate, adjustment types.PatternScheduleAdjustment) ([]types.Transaction, error)
-	ConfirmTransferPair(findingID, peerTransactionID, actor string) (types.TransferLink, error)
-	RemoveTransferLinkByLeg(transactionID string) (types.TransferLink, error)
-	ListTransferLinks() ([]types.TransferLink, error)
 	ListStatementAllocations(statementID string) ([]types.StatementAllocation, error)
 	GetSafeSpendingSettings() (*types.SafeSpendingSettings, error)
 }
 
 type handler struct {
-	store handlerStore
-	actor func(context.Context) string
+	store      handlerStore
+	resourceID string
+	actor      func(context.Context) string
 }
 
 // Register adds passive Analysis reads and explicit review operations.
 // Write permission is enforced centrally in api.New from the shared
 // operation effect classification; these handlers carry no local check.
-func Register(api huma.API, st handlerStore, actor func(context.Context) string) {
-	s := &handler{store: st, actor: actor}
+func Register(api huma.API, st handlerStore, resourceID string, actor func(context.Context) string) {
+	s := &handler{store: st, resourceID: resourceID, actor: actor}
 	huma.Register(api, huma.Operation{OperationID: "list-analyses", Method: "GET", Path: "/v1/analyses", Summary: "Read background analysis status without starting work"}, s.listAnalyses)
 	huma.Register(api, huma.Operation{OperationID: "list-analysis-findings", Method: "GET", Path: "/v1/analysis-findings", Summary: "Read saved transaction findings"}, s.listAnalysisFindings)
 	huma.Register(api, huma.Operation{OperationID: "dismiss-analysis-finding", Method: "PATCH", Path: "/v1/analysis-findings/{id}", Summary: "Dismiss or restore a transaction finding"}, s.dismissAnalysisFinding)

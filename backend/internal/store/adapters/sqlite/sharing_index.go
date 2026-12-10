@@ -18,10 +18,10 @@
 // interrupted rebuild under-shares until it completes.
 //
 // Placeholder order is load-bearing (see scoped.go): in scoped (*userTx)
-// statements the auto-appended :user_id argument binds to the LAST
-// placeholder, so :user_id stands textually last in every statement here
-// and every mixed statement has a misbinding test. Raw (*sql.Tx)
-// statements use positional placeholders only.
+// statements the auto-appended scope argument binds to the LAST
+// placeholder, so the scope placeholder stands textually last in every
+// statement here and every mixed statement has a misbinding test. Raw
+// (*sql.Tx) statements use positional placeholders only.
 package sqlite
 
 import (
@@ -60,7 +60,7 @@ func sharingVisibilitySchemaStatements() []string {
 // owner_user_id, matching the other sharing tables: the operator copy
 // only carries tables with a user_id column, so audit history is never
 // copied as a source reference. In scoped statements the auto-appended
-// :user_id argument still binds the owner last per the placeholder
+// scope argument still binds the owner last per the placeholder
 // convention; only the column name differs.
 func sharingAuditSchemaStatements() []string {
 	return []string{
@@ -120,7 +120,7 @@ func auditShareEvent(db sharingStorage, ownerID, actor, kind, transactionID, aud
 // actor travels as an explicit positional argument.
 func auditSharingScoped(tx *userTx, actor, kind, transactionID, audienceType, audienceID, groupID, detail string) error {
 	if _, err := tx.Exec(`INSERT INTO sharing_audit(actor_user_id, kind, transaction_id, audience_type, audience_id, group_id, detail_json, created_at, owner_user_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, :user_id)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		actor, kind, transactionID, audienceType, audienceID, groupID, detail, time.Now().Unix()); err != nil {
 		return fmt.Errorf("audit sharing %s: %w", kind, err)
 	}
@@ -166,7 +166,7 @@ func coveringVisibility(policies []store.SharingPolicy, transaction policyTransa
 // loadOwnerEnabledPoliciesTx lists the owner's enabled policies in a scoped
 // transaction. The scope placeholder stands alone, so no mixing applies.
 func loadOwnerEnabledPoliciesTx(tx *userTx) ([]store.SharingPolicy, error) {
-	rows, err := tx.Query(`SELECT owner_user_id, group_id, enabled, account_ids_json, start_date, end_date, version, updated_at FROM sharing_policies WHERE owner_user_id = :user_id AND enabled = 1 ORDER BY group_id`)
+	rows, err := tx.Query(`SELECT owner_user_id, group_id, enabled, account_ids_json, start_date, end_date, version, updated_at FROM sharing_policies WHERE owner_user_id = ? AND enabled = 1 ORDER BY group_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func loadVisibilityTransactionTx(tx *userTx, transactionID string) (policyTransa
 	var destinationsJSON string
 	var voided int
 	transaction.id = transactionID
-	err := tx.QueryRow(`SELECT source_account_id, destination_account_ids, transaction_time, void FROM transactions WHERE id = ? AND user_id = :user_id`,
+	err := tx.QueryRow(`SELECT source_account_id, destination_account_ids, transaction_time, void FROM transactions WHERE id = ? AND user_id = ?`,
 		transactionID).Scan(&source, &destinationsJSON, &transaction.txnTime, &voided)
 	if err != nil {
 		return policyTransaction{}, err
@@ -226,7 +226,7 @@ func refreshVisibilityForTransactionTx(tx *userTx, transactionID string) error {
 	if transaction.void {
 		return nil
 	}
-	if _, err := tx.Exec(`DELETE FROM sharing_visibility WHERE transaction_id = ? AND owner_user_id = :user_id`, transactionID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_visibility WHERE transaction_id = ? AND owner_user_id = ?`, transactionID); err != nil {
 		return fmt.Errorf("fence sharing visibility %s: %w", transactionID, err)
 	}
 	policies, err := loadOwnerEnabledPoliciesTx(tx)
@@ -236,7 +236,7 @@ func refreshVisibilityForTransactionTx(tx *userTx, transactionID string) error {
 	now := time.Now().Unix()
 	for _, policy := range coveringVisibility(policies, transaction) {
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO sharing_visibility(transaction_id, group_id, policy_version, updated_at, owner_user_id)
-			VALUES (?, ?, ?, ?, :user_id)`,
+			VALUES (?, ?, ?, ?, ?)`,
 			transactionID, policy.GroupID, policy.Version, now); err != nil {
 			return fmt.Errorf("index sharing visibility %s: %w", transactionID, err)
 		}
@@ -247,7 +247,7 @@ func refreshVisibilityForTransactionTx(tx *userTx, transactionID string) error {
 // deleteVisibilityForTransactionTx drops one scoped transaction's index rows. The
 // positional placeholder precedes the scope, per convention.
 func deleteVisibilityForTransactionTx(tx *userTx, transactionID string) error {
-	if _, err := tx.Exec(`DELETE FROM sharing_visibility WHERE transaction_id = ? AND owner_user_id = :user_id`, transactionID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_visibility WHERE transaction_id = ? AND owner_user_id = ?`, transactionID); err != nil {
 		return fmt.Errorf("clear sharing visibility %s: %w", transactionID, err)
 	}
 	return nil
@@ -256,7 +256,7 @@ func deleteVisibilityForTransactionTx(tx *userTx, transactionID string) error {
 // deleteVisibilityForOwnerTx drops the scoped owner's whole index slice.
 // The scope placeholder stands alone, so no mixing applies.
 func deleteVisibilityForOwnerTx(tx *userTx) error {
-	if _, err := tx.Exec(`DELETE FROM sharing_visibility WHERE owner_user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_visibility WHERE owner_user_id = ?`); err != nil {
 		return fmt.Errorf("clear sharing visibility: %w", err)
 	}
 	return nil
@@ -297,7 +297,7 @@ func loadPolicyTransactionsRaw(tx *sql.Tx, ownerID string) ([]policyTransaction,
 // loadPolicyTransactionsScoped scans one scoped owner's eligibility columns.
 // The scope placeholder stands alone, so no mixing applies.
 func loadPolicyTransactionsScoped(tx *userTx) ([]policyTransaction, error) {
-	rows, err := tx.Query(`SELECT id, source_account_id, destination_account_ids, transaction_time, void FROM transactions WHERE user_id = :user_id ORDER BY id`)
+	rows, err := tx.Query(`SELECT id, source_account_id, destination_account_ids, transaction_time, void FROM transactions WHERE user_id = ? ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -340,7 +340,7 @@ func insertVisibilityRaw(tx *sql.Tx, ownerID, transactionID, groupID string, ver
 // The owner scope binds last per convention.
 func insertVisibilityScoped(tx *userTx, transactionID, groupID string, version, now int64) error {
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO sharing_visibility(transaction_id, group_id, policy_version, updated_at, owner_user_id)
-		VALUES (?, ?, ?, ?, :user_id)`, transactionID, groupID, version, now); err != nil {
+		VALUES (?, ?, ?, ?, ?)`, transactionID, groupID, version, now); err != nil {
 		return fmt.Errorf("index sharing visibility %s: %w", transactionID, err)
 	}
 	return nil
@@ -417,11 +417,11 @@ func rebuildVisibilityForOwnerGroupRaw(tx *sql.Tx, ownerID, groupID string) erro
 // fence-first semantics as the raw variant. The group travels positionally
 // while the owner scope binds last per convention.
 func rebuildVisibilityForOwnerGroupScoped(tx *userTx, groupID string) error {
-	if _, err := tx.Exec(`DELETE FROM sharing_visibility WHERE group_id = ? AND owner_user_id = :user_id`, groupID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_visibility WHERE group_id = ? AND owner_user_id = ?`, groupID); err != nil {
 		return fmt.Errorf("fence sharing visibility: %w", err)
 	}
 	var role string
-	err := tx.QueryRow(`SELECT role FROM group_members WHERE group_id = ? AND user_id = :user_id`, groupID).Scan(&role)
+	err := tx.QueryRow(`SELECT role FROM group_members WHERE group_id = ? AND user_id = ?`, groupID).Scan(&role)
 	if err == sql.ErrNoRows {
 		return nil
 	}
@@ -429,7 +429,7 @@ func rebuildVisibilityForOwnerGroupScoped(tx *userTx, groupID string) error {
 		return err
 	}
 	policy, err := scanSharingPolicy(tx.QueryRow(
-		`SELECT owner_user_id, group_id, enabled, account_ids_json, start_date, end_date, version, updated_at FROM sharing_policies WHERE group_id = ? AND owner_user_id = :user_id`,
+		`SELECT owner_user_id, group_id, enabled, account_ids_json, start_date, end_date, version, updated_at FROM sharing_policies WHERE group_id = ? AND owner_user_id = ?`,
 		groupID))
 	if err == sql.ErrNoRows || (err == nil && !policy.Enabled) {
 		return nil

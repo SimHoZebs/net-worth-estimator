@@ -25,7 +25,7 @@ import (
 
 // ListAmountPresets returns presets in stored order.
 func (s *sqliteStore) ListAmountPresets() ([]types.AmountPreset, error) {
-	rows, err := s.db.Query(`SELECT id, name, label, summary, when_use, amount_json, enabled FROM amount_presets WHERE user_id = :user_id ORDER BY position`)
+	rows, err := s.db.Query(`SELECT id, name, label, summary, when_use, amount_json, enabled FROM amount_presets WHERE user_id = ? ORDER BY position`)
 	if err != nil {
 		return nil, fmt.Errorf("list amount presets: %w", err)
 	}
@@ -87,7 +87,7 @@ func insertPreset(tx *userTx, position int, preset *types.AmountPreset) error {
 		return fmt.Errorf("marshal preset amount %s: %w", preset.ID, err)
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO amount_presets (id, position, name, label, summary, when_use, amount_json, enabled, user_id) VALUES (?,?,?,?,?,?,?,?, :user_id)`,
+		`INSERT INTO amount_presets (id, position, name, label, summary, when_use, amount_json, enabled, user_id) VALUES (?,?,?,?,?,?,?,?, ?)`,
 		preset.ID, position, preset.Name, preset.Label, preset.Summary, preset.WhenUse, string(amountJSON), boolToInt(preset.Enabled),
 	); err != nil {
 		if isUniqueViolation(err) {
@@ -136,7 +136,7 @@ func (s *sqliteStore) UpdateAmountPreset(preset types.AmountPreset) (types.Amoun
 	err := presetTx(s.db, func(tx *userTx) error {
 		var position int
 		var storedName string
-		if err := tx.QueryRow(`SELECT position, name FROM amount_presets WHERE id = ? AND user_id = :user_id`, preset.ID).Scan(&position, &storedName); err != nil {
+		if err := tx.QueryRow(`SELECT position, name FROM amount_presets WHERE id = ? AND user_id = ?`, preset.ID).Scan(&position, &storedName); err != nil {
 			if err == sql.ErrNoRows {
 				return NotFound(preset.ID)
 			}
@@ -145,7 +145,7 @@ func (s *sqliteStore) UpdateAmountPreset(preset types.AmountPreset) (types.Amoun
 		if preset.Name != storedName {
 			return fmt.Errorf("amount preset %s name is immutable", preset.ID)
 		}
-		if _, err := tx.Exec(`DELETE FROM amount_presets WHERE id = ? AND user_id = :user_id`, preset.ID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM amount_presets WHERE id = ? AND user_id = ?`, preset.ID); err != nil {
 			return fmt.Errorf("replace amount preset %s: %w", preset.ID, err)
 		}
 		return insertPreset(tx, position, &preset)
@@ -159,7 +159,7 @@ func (s *sqliteStore) UpdateAmountPreset(preset types.AmountPreset) (types.Amoun
 // DeleteAmountPreset removes one preset.
 func (s *sqliteStore) DeleteAmountPreset(id string) error {
 	return presetTx(s.db, func(tx *userTx) error {
-		result, err := tx.Exec(`DELETE FROM amount_presets WHERE id = ? AND user_id = :user_id`, id)
+		result, err := tx.Exec(`DELETE FROM amount_presets WHERE id = ? AND user_id = ?`, id)
 		if err != nil {
 			return fmt.Errorf("delete amount preset %s: %w", id, err)
 		}

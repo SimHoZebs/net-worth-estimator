@@ -17,7 +17,7 @@ type transactionSyncKey struct {
 }
 
 func loadTransactionSyncKeys(tx *userTx) ([]transactionSyncKey, error) {
-	rows, err := tx.Query(`SELECT provider, bridge_account_id, bank_transaction_id, transaction_id FROM transaction_sync_keys WHERE user_id = :user_id`)
+	rows, err := tx.Query(`SELECT provider, bridge_account_id, bank_transaction_id, transaction_id FROM transaction_sync_keys WHERE user_id = ?`)
 	if err != nil {
 		return nil, err
 	}
@@ -34,23 +34,24 @@ func loadTransactionSyncKeys(tx *userTx) ([]transactionSyncKey, error) {
 }
 
 func insertTransactionSyncKey(tx *userTx, key transactionSyncKey) error {
-	_, err := tx.Exec(`INSERT INTO transaction_sync_keys (provider, bridge_account_id, bank_transaction_id, transaction_id, user_id) VALUES (?, ?, ?, ?, :user_id)`,
+	_, err := tx.Exec(`INSERT INTO transaction_sync_keys (provider, bridge_account_id, bank_transaction_id, transaction_id, user_id) VALUES (?, ?, ?, ?, ?)`,
 		key.provider, key.accountID, key.bankTransactionID, key.transactionID)
 	return err
 }
 
 // suppressTransactionKeys copies a row's bank ids onto the do-not-import list.
-// Keyless owner rows suppress nothing. All placeholders stay positional:
-// mixing ? with named arguments misbinds on this driver.
+// Keyless owner rows suppress nothing. The trailing scope placeholder is
+// supplied by the scoped transaction's appended user argument; the explicit
+// user argument is the inserted row's scope.
 func suppressTransactionKeys(tx *userTx, transactionID string, now int64) error {
 	_, err := tx.Exec(`INSERT OR IGNORE INTO suppressed_sync_keys (provider, bridge_account_id, bank_transaction_id, suppressed_at, user_id)
 		SELECT provider, bridge_account_id, bank_transaction_id, ?, ? FROM transaction_sync_keys WHERE transaction_id = ? AND user_id = ?`,
-		now, tx.userID, transactionID, tx.userID)
+		now, tx.userID, transactionID)
 	return err
 }
 
 func loadSuppressedKeys(tx *userTx) (map[BankKey]struct{}, error) {
-	rows, err := tx.Query(`SELECT provider, bridge_account_id, bank_transaction_id FROM suppressed_sync_keys WHERE user_id = :user_id`)
+	rows, err := tx.Query(`SELECT provider, bridge_account_id, bank_transaction_id FROM suppressed_sync_keys WHERE user_id = ?`)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +85,7 @@ func suppressedUpsert(suppressed map[BankKey]struct{}, upsert *BankUpsert) bool 
 // LoadBankTransactions returns every bank-reported transaction with the upstream
 // identities pointing at it. Adapters reconcile snapshots against this.
 func (s *sqliteStore) LoadBankTransactions() ([]BankRow, error) {
-	rows, err := s.db.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.user_id = :user_id ORDER BY s.position`, SourceUser)
+	rows, err := s.db.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.user_id = ? ORDER BY s.position`, SourceUser)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +103,7 @@ func (s *sqliteStore) LoadBankTransactions() ([]BankRow, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	keys, err := s.db.Query(`SELECT provider, bridge_account_id, bank_transaction_id, transaction_id FROM transaction_sync_keys WHERE user_id = :user_id`)
+	keys, err := s.db.Query(`SELECT provider, bridge_account_id, bank_transaction_id, transaction_id FROM transaction_sync_keys WHERE user_id = ?`)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +136,7 @@ func resolveBankKeys(tx *userTx, keys []BankKey) (string, error) {
 			return "", fmt.Errorf("bank key requires provider, account, and transaction identities")
 		}
 		var transactionID string
-		err := tx.QueryRow(`SELECT transaction_id FROM transaction_sync_keys WHERE provider = ? AND bridge_account_id = ? AND bank_transaction_id = ? AND user_id = :user_id`,
+		err := tx.QueryRow(`SELECT transaction_id FROM transaction_sync_keys WHERE provider = ? AND bridge_account_id = ? AND bank_transaction_id = ? AND user_id = ?`,
 			key.Provider, key.AccountID, key.TransactionID).Scan(&transactionID)
 		if err == sql.ErrNoRows {
 			continue
@@ -187,7 +188,7 @@ func batchResolveBankKeys(tx *userTx, directives []BankDirective) (map[BankKey]s
 			tuples[i] = "(?,?,?)"
 			args = append(args, key.Provider, key.AccountID, key.TransactionID)
 		}
-		rows, err := tx.Query(`SELECT provider, bridge_account_id, bank_transaction_id, transaction_id FROM transaction_sync_keys WHERE (provider, bridge_account_id, bank_transaction_id) IN (`+strings.Join(tuples, ",")+`) AND user_id = :user_id`, args...)
+		rows, err := tx.Query(`SELECT provider, bridge_account_id, bank_transaction_id, transaction_id FROM transaction_sync_keys WHERE (provider, bridge_account_id, bank_transaction_id) IN (`+strings.Join(tuples, ",")+`) AND user_id = ?`, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -237,12 +238,15 @@ func recordBankKeys(tx *userTx, transactionID string, keys []BankKey) error {
 		}
 	}
 	placeholders := make([]string, len(keys))
-	args := make([]any, 0, len(keys)*4)
+	args := make([]any, 0, len(keys)*5)
 	for i, key := range keys {
-		placeholders[i] = "(?,?,?,?, :user_id)"
-		args = append(args, key.Provider, key.AccountID, key.TransactionID, transactionID)
+		placeholders[i] = "(?,?,?,?,?)"
+		// The scope argument repeats per row: this multi-row insert cannot
+		// use the scoped transaction's single trailing append, so it runs
+		// on the raw transaction with every argument explicit.
+		args = append(args, key.Provider, key.AccountID, key.TransactionID, transactionID, tx.userID)
 	}
-	_, err := tx.Exec(`INSERT INTO transaction_sync_keys (provider, bridge_account_id, bank_transaction_id, transaction_id, user_id) VALUES `+strings.Join(placeholders, ","),
+	_, err := tx.Tx.Exec(`INSERT INTO transaction_sync_keys (provider, bridge_account_id, bank_transaction_id, transaction_id, user_id) VALUES `+strings.Join(placeholders, ","),
 		args...)
 	return err
 }
@@ -271,7 +275,7 @@ func bankFactsAmountCents(raw string) (int64, bool) {
 // changed when the row itself was updated (RowsAffected > 0).
 func tryApplySettledBankCorrection(tx *userTx, id string, upsert *BankUpsert) (handled, changed bool, err error) {
 	var pending, void int64
-	if err := tx.QueryRow(`SELECT pending, void FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&pending, &void); err != nil {
+	if err := tx.QueryRow(`SELECT pending, void FROM transactions WHERE id = ? AND user_id = ?`, id).Scan(&pending, &void); err != nil {
 		if err == sql.ErrNoRows {
 			return false, false, nil
 		}
@@ -288,7 +292,7 @@ func tryApplySettledBankCorrection(tx *userTx, id string, upsert *BankUpsert) (h
 		return true, false, nil
 	}
 	var factsRaw string
-	if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&factsRaw); err != nil {
+	if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = ?`, id).Scan(&factsRaw); err != nil {
 		if err == sql.ErrNoRows {
 			return true, false, nil
 		}
@@ -324,7 +328,7 @@ func tryApplySettledBankCorrection(tx *userTx, id string, upsert *BankUpsert) (h
 	posted := upsert.Transaction.PostedTime
 	if !postedChanged {
 		var storedPosted int64
-		if err := tx.QueryRow(`SELECT posted_time FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedPosted); err != nil {
+		if err := tx.QueryRow(`SELECT posted_time FROM transactions WHERE id = ? AND user_id = ?`, id).Scan(&storedPosted); err != nil {
 			return false, false, err
 		}
 		posted = storedPosted
@@ -334,13 +338,13 @@ func tryApplySettledBankCorrection(tx *userTx, id string, upsert *BankUpsert) (h
 	amountArg := string(amountJSON)
 	if !amountChanged {
 		var storedAmount string
-		if err := tx.QueryRow(`SELECT amount_resolution_json FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedAmount); err != nil {
+		if err := tx.QueryRow(`SELECT amount_resolution_json FROM transactions WHERE id = ? AND user_id = ?`, id).Scan(&storedAmount); err != nil {
 			return false, false, err
 		}
 		amountArg = storedAmount
 	}
 	// Only bank-source rows take corrections; owner-authored rows never move.
-	result, err := tx.Exec(`UPDATE transactions SET amount_resolution_json = ?, posted_time = ? WHERE id = ? AND source = ? AND user_id = :user_id`,
+	result, err := tx.Exec(`UPDATE transactions SET amount_resolution_json = ?, posted_time = ? WHERE id = ? AND source = ? AND user_id = ?`,
 		amountArg, posted, id, SourceBankSync)
 	if err != nil {
 		return false, false, err
@@ -365,19 +369,19 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 	// never demotes on a stale pending re-report. The feed still delivers
 	// values for same-key settles and converts, which land here.
 	var claimed int
-	_ = tx.QueryRow(`SELECT 1 FROM transaction_claims WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&claimed)
+	_ = tx.QueryRow(`SELECT 1 FROM transaction_claims WHERE transaction_id = ? AND user_id = ?`, id).Scan(&claimed)
 	pending, enabled := transaction.Pending, transaction.Enabled
 	name := transaction.Name
 	if claimed != 0 {
 		enabled = true
 		var storedPending int64
 		var storedName string
-		if err := tx.QueryRow(`SELECT pending, name FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedPending, &storedName); err == nil {
+		if err := tx.QueryRow(`SELECT pending, name FROM transactions WHERE id = ? AND user_id = ?`, id).Scan(&storedPending, &storedName); err == nil {
 			pending = storedPending != 0 && transaction.Pending
 			// Preserve an owner-renamed name; only update the name when it
 			// still matches the last bank-delivered description.
 			var factsRaw string
-			if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&factsRaw); err == nil {
+			if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = ?`, id).Scan(&factsRaw); err == nil {
 				var storedFacts types.TransactionFacts
 				if err := json.Unmarshal([]byte(factsRaw), &storedFacts); err == nil {
 					expected := domain.TruncateBankName(storedFacts.Description)
@@ -397,7 +401,7 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 	posted := transaction.PostedTime
 	if transaction.Pending || posted <= 0 {
 		var storedPosted int64
-		if err := tx.QueryRow(`SELECT posted_time FROM transactions WHERE id = ? AND user_id = :user_id`, id).Scan(&storedPosted); err == nil && storedPosted > 0 {
+		if err := tx.QueryRow(`SELECT posted_time FROM transactions WHERE id = ? AND user_id = ?`, id).Scan(&storedPosted); err == nil && storedPosted > 0 {
 			posted = storedPosted
 		}
 	}
@@ -409,7 +413,7 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 	if err != nil {
 		return err
 	}
-	result, err := tx.Exec(`UPDATE transactions SET name = ?, source_account_id = ?, destination_account_ids = ?, amount_resolution_json = ?, posted_time = ?, transaction_time = ?, pending = ?, void = ? WHERE id = ? AND source != ? AND user_id = :user_id`,
+	result, err := tx.Exec(`UPDATE transactions SET name = ?, source_account_id = ?, destination_account_ids = ?, amount_resolution_json = ?, posted_time = ?, transaction_time = ?, pending = ?, void = ? WHERE id = ? AND source != ? AND user_id = ?`,
 		name, nullable(transaction.SourceAccountID), string(destinations), string(amount), posted, transaction.TransactionTime, boolToInt(pending), boolToInt(transaction.Void), id, SourceUser)
 	if err != nil {
 		return err
@@ -423,7 +427,7 @@ func writeBankValues(tx *userTx, id string, transaction types.Transaction) error
 	}
 	// Enabled lives in the sim satellite; the core update above never
 	// touches it.
-	if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = ? WHERE transaction_id = ? AND user_id = :user_id`,
+	if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = ? WHERE transaction_id = ? AND user_id = ?`,
 		boolToInt(enabled), id); err != nil {
 		return err
 	}
@@ -477,7 +481,7 @@ func loadBankRowSnapshot(tx *userTx, id string) (bankRowSnapshot, error) {
 	var pending, voided, enabled int64
 	err := tx.QueryRow(`SELECT t.name, t.source_account_id, t.destination_account_ids, t.amount_resolution_json, t.posted_time, t.transaction_time, t.pending, t.void, COALESCE(s.enabled, 0)
 		FROM transactions t LEFT JOIN transaction_sim s ON s.transaction_id = t.id AND s.user_id = t.user_id
-		WHERE t.id = ? AND t.user_id = :user_id`, id).Scan(
+		WHERE t.id = ? AND t.user_id = ?`, id).Scan(
 		&snapshot.name, &snapshot.sourceAccountID, &snapshot.destinations, &snapshot.amount,
 		&snapshot.postedTime, &snapshot.transactionTime, &pending, &voided, &enabled)
 	if err != nil {
@@ -502,7 +506,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 		return nil, false, err
 	}
 	var nextOrder int64
-	if err := tx.QueryRow(`SELECT COALESCE(MAX(execution_order), 0) FROM transaction_sim WHERE user_id = :user_id`).Scan(&nextOrder); err != nil {
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(execution_order), 0) FROM transaction_sim WHERE user_id = ?`).Scan(&nextOrder); err != nil {
 		return nil, false, fmt.Errorf("read max execution order: %w", err)
 	}
 	nextOrder++
@@ -526,7 +530,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 			// deliberately retained (lazy cleanup): every shared read
 			// re-checks void at read time, so the retained row can never
 			// serve a withdrawn transaction.
-			result, err := tx.Exec(`UPDATE transactions SET pending = 0, void = 1 WHERE id = ? AND source != ? AND pending = 1 AND user_id = :user_id`, directive.Void, SourceUser)
+			result, err := tx.Exec(`UPDATE transactions SET pending = 0, void = 1 WHERE id = ? AND source != ? AND pending = 1 AND user_id = ?`, directive.Void, SourceUser)
 			if err != nil {
 				return nil, false, err
 			}
@@ -535,7 +539,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				return nil, false, err
 			}
 			if count == 1 {
-				if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 0 WHERE transaction_id = ? AND user_id = :user_id`, directive.Void); err != nil {
+				if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 0 WHERE transaction_id = ? AND user_id = ?`, directive.Void); err != nil {
 					return nil, false, err
 				}
 				summary.PendingVoided++
@@ -550,7 +554,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 				return nil, false, err
 			}
 			var present int
-			err := tx.QueryRow(`SELECT 1 FROM transactions WHERE id = ? AND user_id = :user_id`, conversion.ID).Scan(&present)
+			err := tx.QueryRow(`SELECT 1 FROM transactions WHERE id = ? AND user_id = ?`, conversion.ID).Scan(&present)
 			if err == sql.ErrNoRows {
 				// The row was removed after the snapshot loaded: the
 				// values have nowhere to land, and the removal stands.
@@ -562,7 +566,7 @@ func applyBankDirectives(tx *userTx, directives []BankDirective, summary *SyncAp
 			if err := writeBankValues(tx, conversion.ID, conversion.Transaction); err != nil {
 				return nil, false, err
 			}
-			if _, err := tx.Exec(`DELETE FROM transaction_sync_keys WHERE transaction_id = ? AND user_id = :user_id`, conversion.ID); err != nil {
+			if _, err := tx.Exec(`DELETE FROM transaction_sync_keys WHERE transaction_id = ? AND user_id = ?`, conversion.ID); err != nil {
 				return nil, false, err
 			}
 			if err := recordBankKeys(tx, conversion.ID, conversion.AddKeys); err != nil {

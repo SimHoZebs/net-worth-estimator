@@ -51,8 +51,8 @@ func (s *handler) createPatternToNewSchedule(ctx context.Context, input *struct 
 		PatternKey string                       `json:"patternKey"`
 	}
 }, error) {
-	patternScheduleMu.Lock()
-	defer patternScheduleMu.Unlock()
+	unlock := patternScheduleLocks.lock(s.patternScheduleLockKey(input.ID))
+	defer unlock()
 	preview, err := s.store.PreviewPatternToNewSchedule(input.ID)
 	if err != nil {
 		return nil, patternToNewScheduleErrorAs(err, "The forecast schedule could not be saved.")

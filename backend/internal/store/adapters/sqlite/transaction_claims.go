@@ -79,7 +79,7 @@ func checkRuleForPatternLinkTx(tx *userTx, adjustment types.PatternScheduleAdjus
 	var enabled int
 	var startDate string
 	var endDate sql.NullString
-	if err := tx.QueryRow(`SELECT enabled, start_date, end_date FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, adjustment.RuleID).Scan(&enabled, &startDate, &endDate); err != nil {
+	if err := tx.QueryRow(`SELECT enabled, start_date, end_date FROM recurrence_rules WHERE id = ? AND user_id = ?`, adjustment.RuleID).Scan(&enabled, &startDate, &endDate); err != nil {
 		if err == sql.ErrNoRows {
 			return scheduleChangedConflict()
 		}
@@ -96,8 +96,8 @@ func checkRuleForPatternLinkTx(tx *userTx, adjustment types.PatternScheduleAdjus
 	}
 	// Conflict: any enabled transaction NOT in this pattern's occurrence IDs
 	// claiming this rule blocks linking. Disabled transactions claim nothing.
-	// Placeholder order is load-bearing: :user_id binds to the LAST
-	// placeholder, so it comes after ? rule id and any NOT IN list.
+	// Placeholder order is load-bearing: the appended scope argument binds
+	// to the LAST placeholder, so it comes after the rule id and any NOT IN list.
 	query := `SELECT COUNT(*) FROM transaction_claims c
 		JOIN transaction_sim t ON t.transaction_id = c.transaction_id AND t.user_id = c.user_id
 		WHERE c.fulfills_rule_id = ? AND t.enabled = 1`
@@ -113,7 +113,7 @@ func checkRuleForPatternLinkTx(tx *userTx, adjustment types.PatternScheduleAdjus
 		}
 		query += " AND c.transaction_id NOT IN (" + placeholders + ")"
 	}
-	query += " AND c.user_id = :user_id"
+	query += " AND c.user_id = ?"
 	var claimed int
 	if err := tx.QueryRow(query, args...).Scan(&claimed); err != nil {
 		return fmt.Errorf("check rule claims %s: %w", adjustment.RuleID, err)
@@ -137,7 +137,7 @@ func nullStringEqual(db sql.NullString, want *string) bool {
 // clobbered.
 func updateRuleStartEndTx(tx *userTx, adjustment types.PatternScheduleAdjustment) error {
 	if adjustment.StartDate != nil {
-		if _, err := tx.Exec(`UPDATE recurrence_rules SET start_date = ? WHERE id = ? AND user_id = :user_id`, *adjustment.StartDate, adjustment.RuleID); err != nil {
+		if _, err := tx.Exec(`UPDATE recurrence_rules SET start_date = ? WHERE id = ? AND user_id = ?`, *adjustment.StartDate, adjustment.RuleID); err != nil {
 			return fmt.Errorf("move rule start %s: %w", adjustment.RuleID, err)
 		}
 	}
@@ -146,7 +146,7 @@ func updateRuleStartEndTx(tx *userTx, adjustment types.PatternScheduleAdjustment
 		if adjustment.EndDate != nil {
 			value = *adjustment.EndDate
 		}
-		if _, err := tx.Exec(`UPDATE recurrence_rules SET end_date = ? WHERE id = ? AND user_id = :user_id`, value, adjustment.RuleID); err != nil {
+		if _, err := tx.Exec(`UPDATE recurrence_rules SET end_date = ? WHERE id = ? AND user_id = ?`, value, adjustment.RuleID); err != nil {
 			return fmt.Errorf("move rule end %s: %w", adjustment.RuleID, err)
 		}
 	}
@@ -214,11 +214,11 @@ func insertClaimTx(tx *userTx, item types.TransactionClaimUpdate) error {
 		// time. Enabling alone lets it participate in projections and
 		// Safe Spending; the normal same-key settlement fills the real
 		// posted time.
-		if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 1 WHERE transaction_id = ? AND user_id = :user_id`, item.TransactionID); err != nil {
+		if _, err := tx.Exec(`UPDATE transaction_sim SET enabled = 1 WHERE transaction_id = ? AND user_id = ?`, item.TransactionID); err != nil {
 			return fmt.Errorf("enable claim %s: %w", item.TransactionID, err)
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, :user_id)
+	if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, ?)
 		ON CONFLICT(user_id, transaction_id) DO UPDATE SET fulfills_rule_id = excluded.fulfills_rule_id, fulfills_occurrence_date = excluded.fulfills_occurrence_date`,
 		item.TransactionID, item.Claim.ScheduleID, item.Claim.OccurrenceDate); err != nil {
 		return fmt.Errorf("set transaction claim %s: %w", item.TransactionID, err)

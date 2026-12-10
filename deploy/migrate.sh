@@ -1477,10 +1477,14 @@ fi
 # the candidate only, after Analysis created transaction_source_facts for the
 # invalidation triggers to target. CREATE TABLE IF NOT EXISTS is used throughout
 # so rows a legacy runtime already self-healed are never rewritten; each table
-# and each index or trigger is created only when absent. The frozen DDL mirrors
-# backend/internal/store/adapters/sqlite exactly. Every object is then checked
-# against the same strict shape used by the source preflight before anything
-# else touches the candidate.
+# and each index or trigger is created only when absent. The DDL block below is
+# generated from the runtime setup statements in
+# backend/internal/store/adapters/sqlite: regenerate it with
+# `go -C backend run ./cmd/gencurrentschema` and replace the block between the
+# DDL markers. Marker inserts are runtime-only and are not generated here; this
+# body reads and writes its own schema_migrations markers in its steps below.
+# Every object is then checked against the same strict shape used by the source
+# preflight before anything else touches the candidate.
 if [ "$category_missing" != 0 ] || [ "$category_objects" != current ] || [ "$gmail_state" = absent ] || [ "$email_state" = absent ]; then
   current_sql="$backup/current-schema.sql"
   cat > "$current_sql" <<'DDL'

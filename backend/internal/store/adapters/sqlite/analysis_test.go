@@ -100,7 +100,7 @@ func TestAnalysisStaleCompletionRecoveryAndWithdrawal(t *testing.T) {
 	if err != nil || !claimed {
 		t.Fatalf("claim %v %v", claimed, err)
 	}
-	if _, err := s.db.Exec(`UPDATE analysis_runs SET lease_until=0 WHERE id=? AND user_id=:user_id`, run.ID); err != nil {
+	if _, err := s.db.Exec(`UPDATE analysis_runs SET lease_until=0 WHERE id=? AND user_id=?`, run.ID); err != nil {
 		t.Fatal(err)
 	}
 	retry, _, claimed, err := s.ClaimAnalysis("bnpl", "v2")
@@ -135,7 +135,7 @@ func TestAnalysisIsolationImportAndClear(t *testing.T) {
 		if _, err := scoped.CreateTransaction(testTransactionFixture(sharedID)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := scoped.db.Exec(`UPDATE transactions SET source = 'banksync' WHERE id = ? AND user_id = :user_id`, sharedID); err != nil {
+		if _, err := scoped.db.Exec(`UPDATE transactions SET source = 'banksync' WHERE id = ? AND user_id = ?`, sharedID); err != nil {
 			t.Fatal(err)
 		}
 		tx, err := scoped.db.Begin()
@@ -163,7 +163,7 @@ func TestAnalysisIsolationImportAndClear(t *testing.T) {
 	if err != nil || len(filtered) != 0 {
 		t.Fatalf("cross-user query=%+v %v", filtered, err)
 	}
-	if _, err := b.db.Exec(`UPDATE analysis_findings SET id = ? WHERE id = ? AND user_id = :user_id`, fa.ID, fb.ID); err != nil {
+	if _, err := b.db.Exec(`UPDATE analysis_findings SET id = ? WHERE id = ? AND user_id = ?`, fa.ID, fb.ID); err != nil {
 		t.Fatal(err)
 	}
 	fb.ID = fa.ID

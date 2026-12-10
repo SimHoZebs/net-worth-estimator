@@ -98,12 +98,6 @@ func (d *Database) setupSchema() error {
 			return fmt.Errorf("ensure shared schema: %w", err)
 		}
 	}
-	if _, err := tx.Exec(`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('receipt-blobs-v1')`); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`INSERT OR IGNORE INTO schema_migrations(name) VALUES (?)`, sharedSchemaVersion); err != nil {
-		return err
-	}
 	if err := checkExistingSchema(tx); err != nil {
 		return err
 	}

@@ -85,7 +85,7 @@ func (s *sqliteStore) SupersedeAccount(manualID, syncedID, bridgeID string) (sto
 		if err := replaceSharingPolicyAccount(tx, manualID, syncedID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM accounts WHERE id = ? AND user_id = :user_id`, manualID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM accounts WHERE id = ? AND user_id = ?`, manualID); err != nil {
 			return fmt.Errorf("delete superseded account %s: %w", manualID, err)
 		}
 		if err := releaseRowID(tx, manualID); err != nil {
@@ -165,7 +165,7 @@ func supersedeCheckPreconditions(tx *userTx, model *types.FinancialModel, manual
 		return fmt.Errorf("%w: %s is already linked to a bank account", store.ErrAccountSupersedeInvalid, manual.Name)
 	}
 	var exactLink int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM account_links WHERE bridge_account_id = ? AND model_account_id = ? AND user_id = :user_id`,
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM account_links WHERE bridge_account_id = ? AND model_account_id = ? AND user_id = ?`,
 		bridgeID, synced.ID).Scan(&exactLink); err != nil {
 		return fmt.Errorf("read exact bridge link %s: %w", bridgeID, err)
 	}
@@ -177,7 +177,7 @@ func supersedeCheckPreconditions(tx *userTx, model *types.FinancialModel, manual
 
 func supersedeLinkCount(tx *userTx, accountID string) (int, error) {
 	var count int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM account_links WHERE model_account_id = ? AND user_id = :user_id`, accountID).Scan(&count); err != nil {
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM account_links WHERE model_account_id = ? AND user_id = ?`, accountID).Scan(&count); err != nil {
 		return 0, fmt.Errorf("count account links for %s: %w", accountID, err)
 	}
 	return count, nil
@@ -209,14 +209,14 @@ func supersedeClosingDaySource(manual types.Account) any {
 
 func supersedeAccountProfile(tx *userTx, manual types.Account, syncedID string) error {
 	var position int
-	if err := tx.QueryRow(`SELECT position FROM accounts WHERE id = ? AND user_id = :user_id`, manual.ID).Scan(&position); err != nil {
+	if err := tx.QueryRow(`SELECT position FROM accounts WHERE id = ? AND user_id = ?`, manual.ID).Scan(&position); err != nil {
 		if err == sql.ErrNoRows {
 			return store.NotFound(manual.ID)
 		}
 		return fmt.Errorf("read account position %s: %w", manual.ID, err)
 	}
 	if _, err := tx.Exec(
-		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, position = ? WHERE id = ? AND user_id = :user_id`,
+		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, position = ? WHERE id = ? AND user_id = ?`,
 		manual.Name, string(manual.Kind), valueOr(manual.MinBalance, types.NoFloor), valueOr(manual.MaxBalance, types.NoCeiling), nullable(manual.Color), string(types.NormalizeDisplayBasis(manual.DisplayBasis)), supersedeClosingDay(manual), supersedeClosingDaySource(manual), position, syncedID,
 	); err != nil {
 		return fmt.Errorf("move account profile %s to %s: %w", manual.ID, syncedID, err)
@@ -290,7 +290,7 @@ func deleteTransactionsTx(tx *userTx, transactionIDs []string) error {
 		if err := suppressTransactionKeys(tx, id, now); err != nil {
 			return fmt.Errorf("suppress transaction keys %s: %w", id, err)
 		}
-		result, err := tx.Exec(`DELETE FROM transactions WHERE id = ? AND user_id = :user_id`, id)
+		result, err := tx.Exec(`DELETE FROM transactions WHERE id = ? AND user_id = ?`, id)
 		if err != nil {
 			return fmt.Errorf("delete transaction %s: %w", id, err)
 		}
@@ -312,10 +312,10 @@ func deleteCheckpointsTx(tx *userTx, accountIDs []string) error {
 		return nil
 	}
 	placeholders, args := sqlArgs(accountIDs)
-	if _, err := tx.Exec(`DELETE FROM checkpoint_available_balances WHERE model_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...); err != nil {
+	if _, err := tx.Exec(`DELETE FROM checkpoint_available_balances WHERE model_account_id IN (`+placeholders+`) AND user_id = ?`, args...); err != nil {
 		return fmt.Errorf("delete available balances for %v: %w", accountIDs, err)
 	}
-	if _, err := tx.Exec(`DELETE FROM checkpoints WHERE model_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...); err != nil {
+	if _, err := tx.Exec(`DELETE FROM checkpoints WHERE model_account_id IN (`+placeholders+`) AND user_id = ?`, args...); err != nil {
 		return fmt.Errorf("delete checkpoints for %v: %w", accountIDs, err)
 	}
 	return nil
@@ -351,7 +351,7 @@ func supersedeRules(tx *userTx, model *types.FinancialModel, manualID, syncedID 
 			}
 			destinationsJSON = encoded
 		}
-		if _, err := tx.Exec(`UPDATE recurrence_rules SET source_account_id = ?, destinations = ? WHERE id = ? AND user_id = :user_id`,
+		if _, err := tx.Exec(`UPDATE recurrence_rules SET source_account_id = ?, destinations = ? WHERE id = ? AND user_id = ?`,
 			nullable(source), string(destinationsJSON), rule.ID); err != nil {
 			return nil, fmt.Errorf("move rule route %s: %w", rule.ID, err)
 		}
@@ -360,10 +360,10 @@ func supersedeRules(tx *userTx, model *types.FinancialModel, manualID, syncedID 
 }
 
 func deleteRuleTx(tx *userTx, ruleID string) error {
-	if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE fulfills_rule_id = ? AND user_id = :user_id`, ruleID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM transaction_claims WHERE fulfills_rule_id = ? AND user_id = ?`, ruleID); err != nil {
 		return fmt.Errorf("delete claims for rule %s: %w", ruleID, err)
 	}
-	result, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, ruleID)
+	result, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = ?`, ruleID)
 	if err != nil {
 		return fmt.Errorf("delete rule %s: %w", ruleID, err)
 	}
@@ -378,7 +378,7 @@ func deleteRuleTx(tx *userTx, ruleID string) error {
 }
 
 func supersedePlannedPurchases(tx *userTx, manualID, syncedID string) error {
-	if _, err := tx.Exec(`UPDATE planned_purchases SET funding_account_id = ? WHERE funding_account_id = ? AND user_id = :user_id`, syncedID, manualID); err != nil {
+	if _, err := tx.Exec(`UPDATE planned_purchases SET funding_account_id = ? WHERE funding_account_id = ? AND user_id = ?`, syncedID, manualID); err != nil {
 		return fmt.Errorf("move planned purchases from %s: %w", manualID, err)
 	}
 	return nil
@@ -401,7 +401,7 @@ func supersedePaymentTerms(tx *userTx, model *types.FinancialModel, manualID, sy
 	if hasSynced {
 		return fmt.Errorf("%w: the synced account already has payment terms", store.ErrAccountSupersedeInvalid)
 	}
-	if _, err := tx.Exec(`UPDATE payment_terms SET model_account_id = ? WHERE model_account_id = ? AND user_id = :user_id`, syncedID, manualID); err != nil {
+	if _, err := tx.Exec(`UPDATE payment_terms SET model_account_id = ? WHERE model_account_id = ? AND user_id = ?`, syncedID, manualID); err != nil {
 		return fmt.Errorf("move payment terms from %s: %w", manualID, err)
 	}
 	return nil

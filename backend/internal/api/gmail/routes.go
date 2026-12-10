@@ -14,10 +14,7 @@ import (
 )
 
 type handlerStore interface {
-	gmailservice.CredentialStore
-	gmailservice.ScanStore
-	ListEmailReceipts(filter store.EmailReceiptFilter) ([]store.EmailReceipt, error)
-	ReviewEmailReceipt(id string, correction *store.EmailReceiptCorrection) (store.EmailReceipt, error)
+	store.GmailStore
 }
 
 type handler struct {

@@ -343,6 +343,11 @@ func TestStochasticSharedRunKeyDistinguishesSelections(t *testing.T) {
 	}
 
 	all := key(nil)
+	// The shared-run key is a SHA-256 hex digest of the whole request
+	// content: bounded regardless of model size.
+	if len(all) != 64 {
+		t.Fatalf("shared run key length = %d, want 64 (hex SHA-256)", len(all))
+	}
 	if none := key([]string{}); none == all {
 		t.Fatal("absent and empty selections share the run key; concurrent requests would join the wrong run")
 	}

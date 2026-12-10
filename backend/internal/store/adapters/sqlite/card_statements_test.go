@@ -109,7 +109,7 @@ func TestStatementAllocationClear(t *testing.T) {
 	}
 	for _, table := range []string{"statement_allocations", "statement_allocation_events", "transactions", "accounts"} {
 		var count int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM ` + table + ` WHERE user_id = :user_id`).Scan(&count); err != nil {
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM ` + table + ` WHERE user_id = ?`).Scan(&count); err != nil {
 			t.Fatalf("count %s rows: %v", table, err)
 		}
 		if count != 0 {

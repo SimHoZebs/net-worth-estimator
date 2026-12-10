@@ -914,19 +914,19 @@ func (d *Database) CopySharedTransaction(ownerID, transactionID, requesterID, re
 // deleteSharingForTransaction removes explicit consent rows for one deleted
 // owner transaction. A deleted transaction authorizes nothing afterwards.
 func deleteSharingForTransaction(tx *userTx, transactionID string) error {
-	// Positional placeholders precede the named scope parameter, matching
-	// every scoped statement in this package.
-	if _, err := tx.Exec(`DELETE FROM sharing_grants WHERE transaction_id = ? AND owner_user_id = :user_id`, transactionID); err != nil {
+	// Positional placeholders precede the trailing scope placeholder,
+	// matching every scoped statement in this package.
+	if _, err := tx.Exec(`DELETE FROM sharing_grants WHERE transaction_id = ? AND owner_user_id = ?`, transactionID); err != nil {
 		return fmt.Errorf("clear sharing grants %s: %w", transactionID, err)
 	}
 	if err := deleteVisibilityForTransactionTx(tx, transactionID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM sharing_copies WHERE source_transaction_id = ? AND source_owner_id = :user_id`, transactionID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_copies WHERE source_transaction_id = ? AND source_owner_id = ?`, transactionID); err != nil {
 		return fmt.Errorf("clear sharing copy provenance %s: %w", transactionID, err)
 	}
 	// The recipient deleting their own copy also drops its provenance row.
-	if _, err := tx.Exec(`DELETE FROM sharing_copies WHERE copy_transaction_id = ? AND recipient_user_id = :user_id`, transactionID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_copies WHERE copy_transaction_id = ? AND recipient_user_id = ?`, transactionID); err != nil {
 		return fmt.Errorf("clear sharing copy provenance %s: %w", transactionID, err)
 	}
 	return nil
@@ -938,14 +938,14 @@ func deleteSharingForTransaction(tx *userTx, transactionID string) error {
 // events touching the user go too: a stale retry must never resurrect a
 // cleared grant, and a cleared scope restarts with an empty trace.
 func clearSharingForUser(tx *userTx) error {
-	if _, err := tx.Exec(`DELETE FROM sharing_grants WHERE owner_user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_grants WHERE owner_user_id = ?`); err != nil {
 		return fmt.Errorf("clear sharing grants: %w", err)
 	}
 	// The cleared scope restarts with an empty trace: stale audit rows
 	// touching the user go before the replacement marker below, so the
 	// only surviving row is the policies-cleared marker itself (which
 	// names no transaction and never surfaces in per-transaction reads).
-	if _, err := tx.Exec(`DELETE FROM sharing_audit WHERE :user_id IN (actor_user_id, owner_user_id)`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_audit WHERE ? IN (actor_user_id, owner_user_id)`); err != nil {
 		return fmt.Errorf("clear sharing audit: %w", err)
 	}
 	if err := clearSharingPoliciesForUser(tx); err != nil {
@@ -957,7 +957,7 @@ func clearSharingForUser(tx *userTx) error {
 	if err := auditSharingScoped(tx, tx.userID, "policies-cleared", "", "", "", "", `{"reason":"model-rows-replaced"}`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM sharing_copies WHERE :user_id IN (recipient_user_id, source_owner_id)`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_copies WHERE ? IN (recipient_user_id, source_owner_id)`); err != nil {
 		return fmt.Errorf("clear sharing copies: %w", err)
 	}
 	// Inbox state is recipient-owned: clearing the model resets the
@@ -965,10 +965,10 @@ func clearSharingForUser(tx *userTx) error {
 	// transactions re-sight as new on the next list; rows where the user is
 	// the source owner stay for their recipients and cancel by lost
 	// authorization.
-	if _, err := tx.Exec(`DELETE FROM inbox_share_state WHERE recipient_user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM inbox_share_state WHERE recipient_user_id = ?`); err != nil {
 		return fmt.Errorf("clear inbox state: %w", err)
 	}
-	if _, err := tx.Exec(`DELETE FROM sharing_requests WHERE actor_user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_requests WHERE actor_user_id = ?`); err != nil {
 		return fmt.Errorf("clear sharing requests: %w", err)
 	}
 	return nil

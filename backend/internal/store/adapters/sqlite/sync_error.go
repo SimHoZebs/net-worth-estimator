@@ -19,7 +19,7 @@ func (s *sqliteStore) SetSyncError(item store.SyncError) error {
 		return fmt.Errorf("encode sync error: %w", err)
 	}
 	if _, err := s.db.Exec(`INSERT INTO provider_connections (id, provider_key, status, sync_cursor, last_synced_at, user_id)
-		VALUES (?, 'simplefin', ?, '', '', :user_id)
+		VALUES (?, 'simplefin', ?, '', '', ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET provider_key = excluded.provider_key, status = excluded.status`,
 		syncErrorConnectionID, string(encoded)); err != nil {
 		return fmt.Errorf("record sync error: %w", err)
@@ -31,7 +31,7 @@ func (s *sqliteStore) SetSyncError(item store.SyncError) error {
 // clean or none has run.
 func (s *sqliteStore) GetSyncError() (*store.SyncError, error) {
 	var raw string
-	err := s.db.QueryRow(`SELECT status FROM provider_connections WHERE id = ? AND user_id = :user_id`, syncErrorConnectionID).Scan(&raw)
+	err := s.db.QueryRow(`SELECT status FROM provider_connections WHERE id = ? AND user_id = ?`, syncErrorConnectionID).Scan(&raw)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -50,7 +50,7 @@ func (s *sqliteStore) GetSyncError() (*store.SyncError, error) {
 
 // ClearSyncError removes the display-only sync condition.
 func (s *sqliteStore) ClearSyncError() error {
-	if _, err := s.db.Exec(`DELETE FROM provider_connections WHERE id = ? AND user_id = :user_id`, syncErrorConnectionID); err != nil {
+	if _, err := s.db.Exec(`DELETE FROM provider_connections WHERE id = ? AND user_id = ?`, syncErrorConnectionID); err != nil {
 		return fmt.Errorf("clear sync error: %w", err)
 	}
 	return nil

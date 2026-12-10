@@ -25,7 +25,7 @@ func (s *sqliteStore) loadPatternPreviewData(findingID string) (patternPreviewDa
 	err := s.db.QueryRow(`SELECT f.id, f.analysis_type, f.detection_json, f.run_id, r.version, r.input_revision,
 		f.first_detected_at, f.last_checked_at, f.status, f.dismissed, f.review_json, f.feedback_revision
 		FROM analysis_findings f JOIN analysis_runs r ON r.user_id = f.user_id AND r.id = f.run_id
-		WHERE f.id = ? AND f.user_id = :user_id`, findingID).Scan(
+		WHERE f.id = ? AND f.user_id = ?`, findingID).Scan(
 		&data.anchor.ID, &data.anchor.AnalysisType, &detectionJSON, &data.anchor.RunID, &data.anchor.AnalyzerVersion,
 		&data.anchor.InputRevision, &data.anchor.FirstDetectedAt, &data.anchor.LastCheckedAt, &data.anchor.Status,
 		&data.anchor.Dismissed, &reviewJSON, &data.anchor.FeedbackRevision)

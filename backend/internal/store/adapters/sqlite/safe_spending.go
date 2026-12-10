@@ -46,7 +46,7 @@ func writeSettingsJSON(writer jsonSettingWriter, query string, value any) error 
 }
 
 func (s *sqliteStore) GetSafeSpendingSettings() (*types.SafeSpendingSettings, error) {
-	raw, found, err := readSettingsJSON(s.db, `SELECT settings_json FROM safe_spending_settings WHERE id = 1 AND user_id = :user_id`)
+	raw, found, err := readSettingsJSON(s.db, `SELECT settings_json FROM safe_spending_settings WHERE id = 1 AND user_id = ?`)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (s *sqliteStore) SetSafeSpendingSettings(settings types.SafeSpendingSetting
 	if err := validateSafeSpendingSettings(settings); err != nil {
 		return err
 	}
-	return writeSettingsJSON(s.db, `INSERT INTO safe_spending_settings (id, settings_json, user_id) VALUES (1, ?, :user_id)
+	return writeSettingsJSON(s.db, `INSERT INTO safe_spending_settings (id, settings_json, user_id) VALUES (1, ?, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET settings_json = excluded.settings_json`, settings)
 }
 

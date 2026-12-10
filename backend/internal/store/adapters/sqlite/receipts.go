@@ -12,7 +12,7 @@ import (
 )
 
 func receiptTransaction(q queryer, id string) (types.Transaction, error) {
-	rows, err := q.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.id = ? AND p.user_id = :user_id`, id)
+	rows, err := q.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.id = ? AND p.user_id = ?`, id)
 	if err != nil {
 		return types.Transaction{}, err
 	}
@@ -50,13 +50,13 @@ func (s *sqliteStore) CreateReceipt(ctx context.Context, transactionID, filename
 			return ErrReceiptIneligible
 		}
 		var existing string
-		if err := tx.QueryRow(`SELECT payload FROM receipts WHERE transaction_id = ? AND digest = ? AND user_id = :user_id`, transactionID, image.Digest).Scan(&existing); err == nil {
+		if err := tx.QueryRow(`SELECT payload FROM receipts WHERE transaction_id = ? AND digest = ? AND user_id = ?`, transactionID, image.Digest).Scan(&existing); err == nil {
 			return json.Unmarshal([]byte(existing), &out)
 		} else if err != sql.ErrNoRows {
 			return err
 		}
 		var used, count int64
-		if err := tx.QueryRow(`SELECT COALESCE(SUM(size),0), COUNT(*) FROM receipts WHERE user_id = :user_id`).Scan(&used, &count); err != nil {
+		if err := tx.QueryRow(`SELECT COALESCE(SUM(size),0), COUNT(*) FROM receipts WHERE user_id = ?`).Scan(&used, &count); err != nil {
 			return err
 		}
 		if used+int64(len(image.Bytes)) > ReceiptStorageLimit || count >= 500 {
@@ -93,7 +93,7 @@ func (s *sqliteStore) CreateReceipt(ctx context.Context, transactionID, filename
 		if err := publishBlob(tx.Tx, key); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO receipts (id, transaction_id, digest, size, blob_key, revision, payload, user_id) VALUES (?,?,?,?,?,?,?, :user_id)`, out.ID, transactionID, image.Digest, out.Size, key, out.Revision, string(payload)); err != nil {
+		if _, err := tx.Exec(`INSERT INTO receipts (id, transaction_id, digest, size, blob_key, revision, payload, user_id) VALUES (?,?,?,?,?,?,?, ?)`, out.ID, transactionID, image.Digest, out.Size, key, out.Revision, string(payload)); err != nil {
 			return err
 		}
 		// The receipts row itself is the link; no transaction back-reference
@@ -107,7 +107,7 @@ func (s *sqliteStore) ListReceipts(transactionID string) ([]types.Receipt, error
 	if _, err := receiptTransaction(s.db, transactionID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(`SELECT payload FROM receipts WHERE transaction_id = ? AND user_id = :user_id ORDER BY id`, transactionID)
+	rows, err := s.db.Query(`SELECT payload FROM receipts WHERE transaction_id = ? AND user_id = ? ORDER BY id`, transactionID)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func (s *sqliteStore) ListReceipts(transactionID string) ([]types.Receipt, error
 // row points at its parent transaction, so no transaction-side back-reference is
 // stored or read. Only transactions with at least one receipt appear in the map.
 func (s *sqliteStore) ListTransactionReceiptIDs() (map[string][]string, error) {
-	rows, err := s.db.Query(`SELECT transaction_id, id FROM receipts WHERE user_id = :user_id ORDER BY transaction_id, id`)
+	rows, err := s.db.Query(`SELECT transaction_id, id FROM receipts WHERE user_id = ? ORDER BY transaction_id, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ func (s *sqliteStore) ListTransactionReceiptIDs() (map[string][]string, error) {
 
 func (s *sqliteStore) GetReceipt(id string) (out types.Receipt, err error) {
 	var payload string
-	err = s.db.QueryRow(`SELECT payload FROM receipts WHERE id = ? AND user_id = :user_id`, id).Scan(&payload)
+	err = s.db.QueryRow(`SELECT payload FROM receipts WHERE id = ? AND user_id = ?`, id).Scan(&payload)
 	if err == sql.ErrNoRows {
 		return out, ErrReceiptNotFound
 	}
@@ -170,7 +170,7 @@ func (s *sqliteStore) SaveReceipt(receipt types.Receipt, expectedRevision int64)
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
 		var payload string
-		if err := tx.QueryRow(`SELECT payload FROM receipts WHERE id = ? AND user_id = :user_id`, receipt.ID).Scan(&payload); err == sql.ErrNoRows {
+		if err := tx.QueryRow(`SELECT payload FROM receipts WHERE id = ? AND user_id = ?`, receipt.ID).Scan(&payload); err == sql.ErrNoRows {
 			return ErrReceiptNotFound
 		} else if err != nil {
 			return err
@@ -192,7 +192,7 @@ func (s *sqliteStore) SaveReceipt(receipt types.Receipt, expectedRevision int64)
 		if err != nil {
 			return err
 		}
-		result, err := tx.Exec(`UPDATE receipts SET payload = ?, revision = ? WHERE id = ? AND revision = ? AND user_id = :user_id`, string(data), receipt.Revision, receipt.ID, expectedRevision)
+		result, err := tx.Exec(`UPDATE receipts SET payload = ?, revision = ? WHERE id = ? AND revision = ? AND user_id = ?`, string(data), receipt.Revision, receipt.ID, expectedRevision)
 		if err != nil {
 			return err
 		}
@@ -211,12 +211,12 @@ func (s *sqliteStore) DeleteReceipt(ctx context.Context, id string) error {
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
 		var exists string
-		if err := tx.QueryRow(`SELECT transaction_id FROM receipts WHERE id = ? AND user_id = :user_id`, id).Scan(&exists); err == sql.ErrNoRows {
+		if err := tx.QueryRow(`SELECT transaction_id FROM receipts WHERE id = ? AND user_id = ?`, id).Scan(&exists); err == sql.ErrNoRows {
 			return ErrReceiptNotFound
 		} else if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM receipts WHERE id = ? AND user_id = :user_id`, id); err != nil {
+		if _, err := tx.Exec(`DELETE FROM receipts WHERE id = ? AND user_id = ?`, id); err != nil {
 			return err
 		}
 		// Deleting the receipt row removes the link; nothing else to clean.
@@ -262,7 +262,7 @@ func loadReceiptsForTransactions(tx *userTx, transactionIDs []string) ([]preserv
 			placeholders[i] = "?"
 			args[i] = id
 		}
-		rows, err := tx.Query(`SELECT id, transaction_id, digest, size, blob_key, revision, payload FROM receipts WHERE transaction_id IN (`+strings.Join(placeholders, ",")+`) AND user_id = :user_id ORDER BY id`, args...)
+		rows, err := tx.Query(`SELECT id, transaction_id, digest, size, blob_key, revision, payload FROM receipts WHERE transaction_id IN (`+strings.Join(placeholders, ",")+`) AND user_id = ? ORDER BY id`, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -290,7 +290,7 @@ func restoreReceipts(tx *userTx, receipts []preservedReceipt) error {
 		if _, err := tx.Exec(`UPDATE blob_objects SET state = 'live', expires_at = 0 WHERE key = ?`, receipt.blobKey); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO receipts (id, transaction_id, digest, size, blob_key, revision, payload, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, :user_id)`,
+		if _, err := tx.Exec(`INSERT INTO receipts (id, transaction_id, digest, size, blob_key, revision, payload, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			receipt.id, receipt.transactionID, receipt.digest, receipt.size, receipt.blobKey, receipt.revision, receipt.payload); err != nil {
 			return err
 		}

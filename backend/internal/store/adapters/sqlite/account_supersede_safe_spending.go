@@ -18,7 +18,7 @@ func supersedeSafeSpending(tx *userTx, manualID, syncedID string, deletedTransac
 // rewriteSafeSpendingSettings applies one in-transaction transformation while
 // preserving every unrelated setting and each list's nil-versus-empty shape.
 func rewriteSafeSpendingSettings(tx *userTx, rewrite func(*types.SafeSpendingSettings)) error {
-	raw, found, err := readSettingsJSON(tx, `SELECT settings_json FROM safe_spending_settings WHERE id = 1 AND user_id = :user_id`)
+	raw, found, err := readSettingsJSON(tx, `SELECT settings_json FROM safe_spending_settings WHERE id = 1 AND user_id = ?`)
 	if err != nil {
 		return fmt.Errorf("read safe spending settings: %w", err)
 	}
@@ -30,7 +30,7 @@ func rewriteSafeSpendingSettings(tx *userTx, rewrite func(*types.SafeSpendingSet
 		return fmt.Errorf("parse safe spending settings: %w", err)
 	}
 	rewrite(settings)
-	if err := writeSettingsJSON(tx, `UPDATE safe_spending_settings SET settings_json = ? WHERE id = 1 AND user_id = :user_id`, settings); err != nil {
+	if err := writeSettingsJSON(tx, `UPDATE safe_spending_settings SET settings_json = ? WHERE id = 1 AND user_id = ?`, settings); err != nil {
 		return fmt.Errorf("write safe spending settings: %w", err)
 	}
 	return nil

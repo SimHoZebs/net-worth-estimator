@@ -61,8 +61,8 @@ func (s *handler) addPatternToExistingSchedule(ctx context.Context, input *struc
 	if input.Body.ScheduleID == "" {
 		return nil, huma.Error422UnprocessableEntity("scheduleId is required")
 	}
-	patternScheduleMu.Lock()
-	defer patternScheduleMu.Unlock()
+	unlock := patternScheduleLocks.lock(s.patternScheduleLockKey(input.ID))
+	defer unlock()
 	preview, err := s.store.PreviewPatternToExistingSchedule(input.ID, input.Body.ScheduleID)
 	if err != nil {
 		return nil, patternToExistingScheduleErrorAs(err, "The forecast addition could not be saved.")
@@ -90,7 +90,7 @@ func (s *handler) addPatternToExistingSchedule(ctx context.Context, input *struc
 	if err != nil {
 		return nil, huma.Error500InternalServerError("The forecast addition could not be saved.")
 	}
-	// Re-check the schedule is still enabled: schedule writes do not take patternScheduleMu, so
+	// Re-check the schedule is still enabled: schedule writes do not take the pattern lock, so
 	// a disable landing between preview and persist must not mint claims the
 	// preview calls un-claimable. A deleted schedule falls through to finance
 	// validation, which reports the missing schedule as 422.

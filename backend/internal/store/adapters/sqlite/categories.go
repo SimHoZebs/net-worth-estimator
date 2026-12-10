@@ -71,7 +71,7 @@ func (s *sqliteStore) LoadTransactionCategories(transactionIDs []string) (map[st
 			args = append(args, id)
 		}
 		rows, err := s.db.Query(`SELECT transaction_id, category, source, producer FROM transaction_categories
-			WHERE transaction_id IN (`+strings.Join(placeholders, ",")+`) AND user_id = :user_id`, args...)
+			WHERE transaction_id IN (`+strings.Join(placeholders, ",")+`) AND user_id = ?`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("load transaction categories: %w", err)
 		}
@@ -108,14 +108,14 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 	err := withRowTx(s.db, func(tx *userTx) error {
 		var present int
 		var name, direction string
-		if err := tx.QueryRow(`SELECT 1, name, CASE WHEN source_account_id IS NULL THEN 'in' ELSE 'out' END FROM transactions WHERE id = ? AND user_id = :user_id`, transactionID).Scan(&present, &name, &direction); err != nil {
+		if err := tx.QueryRow(`SELECT 1, name, CASE WHEN source_account_id IS NULL THEN 'in' ELSE 'out' END FROM transactions WHERE id = ? AND user_id = ?`, transactionID).Scan(&present, &name, &direction); err != nil {
 			if err == sql.ErrNoRows {
 				return store.NotFound(transactionID)
 			}
 			return fmt.Errorf("read transaction %s: %w", transactionID, err)
 		}
 		var factsRaw sql.NullString
-		if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, transactionID).Scan(&factsRaw); err != nil && err != sql.ErrNoRows {
+		if err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = ?`, transactionID).Scan(&factsRaw); err != nil && err != sql.ErrNoRows {
 			return fmt.Errorf("read transaction facts %s: %w", transactionID, err)
 		}
 		if category != nil {
@@ -139,7 +139,7 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 			return err
 		}
 		var removed sql.NullString
-		if err := tx.QueryRow(`SELECT category FROM transaction_categories WHERE transaction_id = ? AND user_id = :user_id`, transactionID).Scan(&removed); err != nil && err != sql.ErrNoRows {
+		if err := tx.QueryRow(`SELECT category FROM transaction_categories WHERE transaction_id = ? AND user_id = ?`, transactionID).Scan(&removed); err != nil && err != sql.ErrNoRows {
 			return fmt.Errorf("read transaction category %s: %w", transactionID, err)
 		}
 		var removedKey *string
@@ -149,7 +149,7 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 		}
 		// Clearing an override returns to the last supported bank value.
 		var raw string
-		err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, transactionID).Scan(&raw)
+		err := tx.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = ?`, transactionID).Scan(&raw)
 		if err == nil {
 			var facts types.TransactionFacts
 			if json.Unmarshal([]byte(raw), &facts) == nil {
@@ -168,7 +168,7 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 		} else if err != sql.ErrNoRows {
 			return fmt.Errorf("read transaction facts %s: %w", transactionID, err)
 		}
-		if _, err := tx.Exec(`DELETE FROM transaction_categories WHERE transaction_id = ? AND user_id = :user_id`, transactionID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM transaction_categories WHERE transaction_id = ? AND user_id = ?`, transactionID); err != nil {
 			return fmt.Errorf("clear transaction category %s: %w", transactionID, err)
 		}
 		if err := insertCategoryFeedback(tx, transactionID, types.CategoryFeedbackClear, removedKey, name, direction, factsRaw, time.Now().Unix()); err != nil {
@@ -186,7 +186,7 @@ func (s *sqliteStore) SetUserTransactionCategory(transactionID string, category 
 // Existing bank and user assignments always win.
 func writeInferredTransactionCategory(tx *userTx, transactionID, category, producer string, updatedAt int64) error {
 	_, err := tx.Exec(`INSERT INTO transaction_categories (transaction_id, category, source, producer, updated_at, user_id)
-		VALUES (?, ?, ?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, transaction_id) DO UPDATE SET
 			category = excluded.category,
 			source = excluded.source,
@@ -201,7 +201,7 @@ func writeInferredTransactionCategory(tx *userTx, transactionID, category, produ
 // precedence; this helper writes exactly what it is given.
 func writeTransactionCategory(tx *userTx, transactionID, category, source, producer string) error {
 	_, err := tx.Exec(`INSERT INTO transaction_categories (transaction_id, category, source, producer, updated_at, user_id)
-		VALUES (?, ?, ?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, transaction_id) DO UPDATE SET
 			category = excluded.category,
 			source = excluded.source,
@@ -225,12 +225,12 @@ func setBankTransactionCategory(tx *userTx, transactionID, provider string, fact
 	}
 	category, known := types.BankCategory(raw)
 	if !known {
-		_, err := tx.Exec(`DELETE FROM transaction_categories WHERE transaction_id = ? AND source = ? AND user_id = :user_id`,
+		_, err := tx.Exec(`DELETE FROM transaction_categories WHERE transaction_id = ? AND source = ? AND user_id = ?`,
 			transactionID, types.CategorySourceBank)
 		return err
 	}
 	_, err := tx.Exec(`INSERT INTO transaction_categories (transaction_id, category, source, producer, updated_at, user_id)
-		VALUES (?, ?, ?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, transaction_id) DO UPDATE SET
 			category = excluded.category,
 			source = excluded.source,
@@ -246,6 +246,6 @@ func setBankTransactionCategory(tx *userTx, transactionID, provider string, fact
 
 func transactionProvider(tx *userTx, transactionID string) string {
 	var provider string
-	_ = tx.QueryRow(`SELECT provider FROM transaction_sync_keys WHERE transaction_id = ? AND user_id = :user_id ORDER BY provider LIMIT 1`, transactionID).Scan(&provider)
+	_ = tx.QueryRow(`SELECT provider FROM transaction_sync_keys WHERE transaction_id = ? AND user_id = ? ORDER BY provider LIMIT 1`, transactionID).Scan(&provider)
 	return provider
 }

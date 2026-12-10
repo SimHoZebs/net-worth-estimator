@@ -77,7 +77,7 @@ func (s *sqliteStore) ListTransactionCategoryCandidates(limit int) ([]types.Tran
 
 func (s *sqliteStore) categoryScanCursor() (types.TransactionCategoryCursor, bool, error) {
 	var cursor types.TransactionCategoryCursor
-	err := s.db.QueryRow(`SELECT posted_time, transaction_id FROM category_scan_progress WHERE user_id = :user_id`).Scan(&cursor.PostedTime, &cursor.TransactionID)
+	err := s.db.QueryRow(`SELECT posted_time, transaction_id FROM category_scan_progress WHERE user_id = ?`).Scan(&cursor.PostedTime, &cursor.TransactionID)
 	if err == sql.ErrNoRows {
 		return cursor, false, nil
 	}
@@ -95,7 +95,7 @@ func (s *sqliteStore) queryCategoryCandidates(where string, args []any, limit in
 		LEFT JOIN transaction_source_facts f ON f.user_id = p.user_id AND f.transaction_id = p.id
 		LEFT JOIN transaction_categories c ON c.user_id = p.user_id AND c.transaction_id = p.id
 		LEFT JOIN category_evaluations e ON e.user_id = p.user_id AND e.transaction_id = p.id
-		` + where + ` AND p.user_id = :user_id
+		` + where + ` AND p.user_id = ?
 		ORDER BY p.posted_time, p.id
 		LIMIT ` + strconv.Itoa(limit)
 	rows, err := s.db.Query(query, args...)
@@ -170,7 +170,7 @@ func (s *sqliteStore) RecordTransactionCategoryBatch(batch types.TransactionCate
 			}
 		}
 		_, err := tx.Exec(`INSERT INTO category_scan_progress (posted_time, transaction_id, updated_at, user_id)
-			VALUES (?, ?, ?, :user_id)
+			VALUES (?, ?, ?, ?)
 			ON CONFLICT(user_id) DO UPDATE SET
 				posted_time = excluded.posted_time,
 				transaction_id = excluded.transaction_id,
@@ -191,7 +191,7 @@ func currentCategoryEvidenceHash(tx *userTx, transactionID string) (string, bool
 			f.facts_json
 		FROM transactions p
 		LEFT JOIN transaction_source_facts f ON f.user_id = p.user_id AND f.transaction_id = p.id
-		WHERE p.id = ? AND p.source != ? AND p.void = 0 AND p.user_id = :user_id`,
+		WHERE p.id = ? AND p.source != ? AND p.void = 0 AND p.user_id = ?`,
 		transactionID, store.SourceUser).Scan(&name, &direction, &factsRaw)
 	if err == sql.ErrNoRows {
 		return "", false, nil
@@ -208,7 +208,7 @@ func currentCategoryEvidenceHash(tx *userTx, transactionID string) (string, bool
 
 func upsertCategoryEvaluation(tx *userTx, classifierVersion string, evaluation types.TransactionCategoryEvaluation, now int64) error {
 	var attempts int64
-	err := tx.QueryRow(`SELECT attempts FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, evaluation.TransactionID).Scan(&attempts)
+	err := tx.QueryRow(`SELECT attempts FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, evaluation.TransactionID).Scan(&attempts)
 	if err != nil && err != sql.ErrNoRows {
 		return fmt.Errorf("read category evaluation attempts: %w", err)
 	}
@@ -221,7 +221,7 @@ func upsertCategoryEvaluation(tx *userTx, classifierVersion string, evaluation t
 	}
 	_, err = tx.Exec(`INSERT INTO category_evaluations
 		(transaction_id, evidence_hash, classifier_version, outcome, attempts, next_attempt_at, problem_code, evaluated_at, user_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, transaction_id) DO UPDATE SET
 			evidence_hash = excluded.evidence_hash,
 			classifier_version = excluded.classifier_version,
@@ -238,7 +238,7 @@ func upsertCategoryEvaluation(tx *userTx, classifierVersion string, evaluation t
 }
 
 func deleteCategoryEvaluation(tx *userTx, transactionID string) error {
-	_, err := tx.Exec(`DELETE FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, transactionID)
+	_, err := tx.Exec(`DELETE FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, transactionID)
 	if err != nil {
 		return fmt.Errorf("clear category evaluation %s: %w", transactionID, err)
 	}

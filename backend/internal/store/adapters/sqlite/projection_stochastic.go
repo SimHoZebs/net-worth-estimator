@@ -35,7 +35,7 @@ func (s *sqliteStore) SaveStochasticProjection(write store.StochasticProjectionW
 
 	result, err := tx.Exec(`UPDATE projection_states
 		SET trial_count = ?, stochastic_seed = ?, stoch_evaluations_json = ?, published_revision = revision, dirty = 0
-		WHERE id = ? AND revision = ? AND dirty = 0 AND user_id = :user_id`,
+		WHERE id = ? AND revision = ? AND dirty = 0 AND user_id = ?`,
 		write.TrialCount, nullable(write.Seed), write.EvaluationsJSON, write.StateID, write.Revision)
 	if err != nil {
 		return false, fmt.Errorf("guard stochastic projection: %w", err)
@@ -70,7 +70,7 @@ func (s *sqliteStore) ReadStochasticProjection(stateID, kind string, revision in
 	}
 	defer tx.Rollback()
 
-	state, err := scanProjectionState(tx.QueryRow(`SELECT id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json FROM projection_states WHERE id = ? AND revision = ? AND published_revision = revision AND dirty = 0 AND stoch_evaluations_json = ? AND user_id = :user_id`, stateID, revision, evaluationsJSON))
+	state, err := scanProjectionState(tx.QueryRow(`SELECT id, scope_id, revision, published_revision, dirty, projection_start, horizon_end, calendar_timezone, engine_version, trial_count, stochastic_seed, det_evaluations_json, stoch_evaluations_json FROM projection_states WHERE id = ? AND revision = ? AND published_revision = revision AND dirty = 0 AND stoch_evaluations_json = ? AND user_id = ?`, stateID, revision, evaluationsJSON))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}

@@ -346,7 +346,7 @@ func TestDeterministicProjectionRollsBackOnFailure(t *testing.T) {
 }
 
 // TestInitializeProjectionStateEngineVersionBinding pins the scoped
-// :user_id-last binding of the engine-version update. A saved projection
+// trailing-scope binding of the engine-version update. A saved projection
 // state with an old engine version must be updated, revision bumped, and
 // dirty marked when InitializeProjectionState applies a new version, and
 // must not advance the revision when the requested version is equal.

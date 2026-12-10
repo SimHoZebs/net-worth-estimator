@@ -51,7 +51,7 @@ func TestBankCategoryStoresOnFirstUpsertWithFacts(t *testing.T) {
 		t.Fatalf("category=%+v", got)
 	}
 	var raw string
-	if err := s.db.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&raw); err != nil {
+	if err := s.db.QueryRow(`SELECT facts_json FROM transaction_source_facts WHERE transaction_id = ? AND user_id = ?`, id).Scan(&raw); err != nil {
 		t.Fatalf("first upsert did not retain facts: %v", err)
 	}
 }
@@ -165,7 +165,7 @@ func TestDeletingTransactionRemovesItsCategory(t *testing.T) {
 		t.Fatal(err)
 	}
 	var count int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM transaction_categories WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&count); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM transaction_categories WHERE transaction_id = ? AND user_id = ?`, id).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {

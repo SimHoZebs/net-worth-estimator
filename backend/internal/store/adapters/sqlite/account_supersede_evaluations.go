@@ -13,7 +13,7 @@ import (
 // account, through each kind's RewriteReferences hook. Kinds without a
 // matching reference stay byte-identical.
 func supersedeEvaluations(tx *userTx, manualID, syncedID string, deletedTransactions, deletedRules map[string]bool) error {
-	rows, err := tx.Query(`SELECT type, instance_id, config_json FROM evaluations WHERE user_id = :user_id`)
+	rows, err := tx.Query(`SELECT type, instance_id, config_json FROM evaluations WHERE user_id = ?`)
 	if err != nil {
 		return fmt.Errorf("read evaluations for account merge: %w", err)
 	}
@@ -51,7 +51,7 @@ func supersedeEvaluations(tx *userTx, manualID, syncedID string, deletedTransact
 		if updated == row.config {
 			continue
 		}
-		if _, err := tx.Exec(`UPDATE evaluations SET config_json = ? WHERE type = ? AND instance_id = ? AND user_id = :user_id`,
+		if _, err := tx.Exec(`UPDATE evaluations SET config_json = ? WHERE type = ? AND instance_id = ? AND user_id = ?`,
 			updated, row.evalType, row.instanceID); err != nil {
 			return fmt.Errorf("update evaluation %s: %w", row.instanceID, err)
 		}

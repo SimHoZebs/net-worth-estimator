@@ -114,7 +114,7 @@ func buildAPI(router *chi.Mux, st store.Store, serverConfig Config, receiptServi
 	api.UseMiddleware(writePermissionMiddleware(api, serverConfig.CanWrite))
 	modelRawRoutes(api)
 	receipthttp.Register(api, receiptService, st)
-	analyses.Register(api, st, serverConfig.Actor)
+	analyses.Register(api, st, serverConfig.ResourceID, serverConfig.Actor)
 	model.Register(api, st, receiptService, serverConfig.ReadOnly, serverConfig.Actor)
 	synchttp.Register(api, st, serverConfig.SyncRunner)
 	gmailhttp.Register(api, st, serverConfig.GmailService, serverConfig.ReadOnly)

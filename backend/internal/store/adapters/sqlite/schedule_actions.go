@@ -22,7 +22,7 @@ func (s *sqliteStore) CreateScheduleClaimingTransaction(schedule types.Schedule,
 	}
 	err := withRowTx(s.db, func(tx *userTx) error {
 		var exists int
-		if err := tx.QueryRow(`SELECT 1 FROM transactions WHERE id = ? AND user_id = :user_id`, transactionID).Scan(&exists); err != nil {
+		if err := tx.QueryRow(`SELECT 1 FROM transactions WHERE id = ? AND user_id = ?`, transactionID).Scan(&exists); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return store.NotFound(transactionID)
 			}
@@ -40,7 +40,7 @@ func (s *sqliteStore) CreateScheduleClaimingTransaction(schedule types.Schedule,
 		}
 		if _, err := tx.Exec(
 			`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id)
-			 VALUES (?,?,?, :user_id)
+			 VALUES (?,?,?, ?)
 			 ON CONFLICT(user_id, transaction_id) DO UPDATE SET
 			   fulfills_rule_id = excluded.fulfills_rule_id,
 			   fulfills_occurrence_date = excluded.fulfills_occurrence_date`,
@@ -71,12 +71,12 @@ func (s *sqliteStore) DeleteScheduleCreatingTransaction(scheduleID string, trans
 	transaction.Source = store.SourceUser
 	err := withRowTx(s.db, func(tx *userTx) error {
 		if _, err := tx.Exec(
-			`DELETE FROM transaction_claims WHERE fulfills_rule_id = ? AND user_id = :user_id`,
+			`DELETE FROM transaction_claims WHERE fulfills_rule_id = ? AND user_id = ?`,
 			scheduleID,
 		); err != nil {
 			return fmt.Errorf("release claims for schedule %s: %w", scheduleID, err)
 		}
-		result, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, scheduleID)
+		result, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = ?`, scheduleID)
 		if err != nil {
 			return fmt.Errorf("delete schedule %s: %w", scheduleID, err)
 		}

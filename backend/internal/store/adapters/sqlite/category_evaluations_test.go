@@ -43,12 +43,12 @@ func TestCategoryPublicationSkipsOwnerAuthoredTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`UPDATE transactions SET source = 'user' WHERE id = ? AND user_id = :user_id`, id); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET source = 'user' WHERE id = ? AND user_id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
 	recordCategoryBatch(t, s, categoryBatchFor(t, candidates, "v1", types.TransactionCategoryOutcomeAssigned))
 	var count int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&count); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, id).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {
@@ -65,7 +65,7 @@ func seedCategoryTransaction(t *testing.T, s *sqliteStore, name, bankID string, 
 		categoryUpsertDirective(transaction, ProviderSimpleFIN, "bridge", bankID, facts),
 	})
 	var id string
-	if err := s.db.QueryRow(`SELECT transaction_id FROM transaction_sync_keys WHERE provider = ? AND bridge_account_id = ? AND bank_transaction_id = ? AND user_id = :user_id`,
+	if err := s.db.QueryRow(`SELECT transaction_id FROM transaction_sync_keys WHERE provider = ? AND bridge_account_id = ? AND bank_transaction_id = ? AND user_id = ?`,
 		ProviderSimpleFIN, "bridge", bankID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func readCategoryEvaluation(t *testing.T, s *sqliteStore, transactionID string) 
 	t.Helper()
 	var state categoryEvaluationState
 	if err := s.db.QueryRow(`SELECT outcome, problem_code, attempts, next_attempt_at, evaluated_at
-		FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, transactionID).
+		FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, transactionID).
 		Scan(&state.outcome, &state.problemCode, &state.attempts, &state.nextAttemptAt, &state.evaluatedAt); err != nil {
 		t.Fatal(err)
 	}
@@ -192,11 +192,11 @@ func TestCategoryCandidatesUseDurableKeysetCursorAndWrap(t *testing.T) {
 		t.Fatalf("assigned evaluation=%+v", got)
 	}
 	var version string
-	if err := s.db.QueryRow(`SELECT classifier_version FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, first).Scan(&version); err != nil || version != "classifier-v1" {
+	if err := s.db.QueryRow(`SELECT classifier_version FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, first).Scan(&version); err != nil || version != "classifier-v1" {
 		t.Fatalf("classifier version=%q err=%v", version, err)
 	}
 	var cursor types.TransactionCategoryCursor
-	if err := s.db.QueryRow(`SELECT posted_time, transaction_id FROM category_scan_progress WHERE user_id = :user_id`).Scan(&cursor.PostedTime, &cursor.TransactionID); err != nil || cursor.TransactionID != second || cursor.PostedTime != 200 {
+	if err := s.db.QueryRow(`SELECT posted_time, transaction_id FROM category_scan_progress WHERE user_id = ?`).Scan(&cursor.PostedTime, &cursor.TransactionID); err != nil || cursor.TransactionID != second || cursor.PostedTime != 200 {
 		t.Fatalf("cursor=%+v err=%v", cursor, err)
 	}
 
@@ -245,7 +245,7 @@ func TestCategoryDeferredRetryBackoffAndTerminalClear(t *testing.T) {
 		t.Fatalf("future retry was eligible: %+v err=%v", candidates, err)
 	}
 
-	if _, err := s.db.Exec(`UPDATE category_evaluations SET next_attempt_at = 0 WHERE transaction_id = ? AND user_id = :user_id`, id); err != nil {
+	if _, err := s.db.Exec(`UPDATE category_evaluations SET next_attempt_at = 0 WHERE transaction_id = ? AND user_id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
 	candidates, err = s.ListTransactionCategoryCandidates(1)
@@ -259,7 +259,7 @@ func TestCategoryDeferredRetryBackoffAndTerminalClear(t *testing.T) {
 	}
 
 	for attempt := int64(3); attempt <= 9; attempt++ {
-		if _, err := s.db.Exec(`UPDATE category_evaluations SET next_attempt_at = 0 WHERE transaction_id = ? AND user_id = :user_id`, id); err != nil {
+		if _, err := s.db.Exec(`UPDATE category_evaluations SET next_attempt_at = 0 WHERE transaction_id = ? AND user_id = ?`, id); err != nil {
 			t.Fatal(err)
 		}
 		candidates, err = s.ListTransactionCategoryCandidates(1)
@@ -277,7 +277,7 @@ func TestCategoryDeferredRetryBackoffAndTerminalClear(t *testing.T) {
 		}
 	}
 
-	if _, err := s.db.Exec(`UPDATE category_evaluations SET next_attempt_at = 0 WHERE transaction_id = ? AND user_id = :user_id`, id); err != nil {
+	if _, err := s.db.Exec(`UPDATE category_evaluations SET next_attempt_at = 0 WHERE transaction_id = ? AND user_id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
 	candidates, err = s.ListTransactionCategoryCandidates(1)
@@ -306,7 +306,7 @@ func TestCategoryEvidenceChangesMakeRowsEligibleAgain(t *testing.T) {
 		t.Fatalf("unchanged evidence was eligible: %+v err=%v", candidates, err)
 	}
 
-	if _, err := s.db.Exec(`UPDATE transaction_source_facts SET facts_json = ? WHERE transaction_id = ? AND user_id = :user_id`,
+	if _, err := s.db.Exec(`UPDATE transaction_source_facts SET facts_json = ? WHERE transaction_id = ? AND user_id = ?`,
 		`{"description":"CHANGED","amount":"-42.00","currency":"USD","posted_time":100}`, id); err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestCategoryEvidenceChangesMakeRowsEligibleAgain(t *testing.T) {
 		t.Fatalf("inferred category=%+v", got)
 	}
 
-	if _, err := s.db.Exec(`UPDATE transactions SET name = ? WHERE id = ? AND user_id = :user_id`, "CHANGED NAME", id); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET name = ? WHERE id = ? AND user_id = ?`, "CHANGED NAME", id); err != nil {
 		t.Fatal(err)
 	}
 	if got := loadedCategory(t, s, id); got.Category != "" {
@@ -331,7 +331,7 @@ func TestCategoryEvidenceChangesMakeRowsEligibleAgain(t *testing.T) {
 	}
 	recordCategoryBatch(t, s, categoryBatchFor(t, candidates, "classifier-v1", types.TransactionCategoryOutcomeAssigned))
 
-	if _, err := s.db.Exec(`UPDATE transactions SET source_account_id = NULL WHERE id = ? AND user_id = :user_id`, id); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET source_account_id = NULL WHERE id = ? AND user_id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
 	candidates, err = s.ListTransactionCategoryCandidates(1)
@@ -340,7 +340,7 @@ func TestCategoryEvidenceChangesMakeRowsEligibleAgain(t *testing.T) {
 	}
 	recordCategoryBatch(t, s, categoryBatchFor(t, candidates, "classifier-v1"))
 
-	if _, err := s.db.Exec(`DELETE FROM transaction_source_facts WHERE transaction_id = ? AND user_id = :user_id`, id); err != nil {
+	if _, err := s.db.Exec(`DELETE FROM transaction_source_facts WHERE transaction_id = ? AND user_id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
 	candidates, err = s.ListTransactionCategoryCandidates(1)
@@ -362,7 +362,7 @@ func TestLegacyInferredAssignmentsAreNotMassReprocessed(t *testing.T) {
 	if err != nil || len(candidates) != 0 {
 		t.Fatalf("legacy inferred row was queued: %+v err=%v", candidates, err)
 	}
-	if _, err := s.db.Exec(`UPDATE transactions SET name = ? WHERE id = ? AND user_id = :user_id`, "CHANGED NAME", id); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET name = ? WHERE id = ? AND user_id = ?`, "CHANGED NAME", id); err != nil {
 		t.Fatal(err)
 	}
 	candidates, err = s.ListTransactionCategoryCandidates(10)
@@ -384,14 +384,14 @@ func TestCategoryBatchSkipsStaleEvidenceAndPreservesPrecedence(t *testing.T) {
 		t.Fatalf("candidates=%+v err=%v", candidates, err)
 	}
 	if _, err := s.db.Exec(`INSERT INTO transaction_categories(transaction_id, category, source, producer, updated_at, user_id)
-		VALUES (?, ?, 'user', '', 1, :user_id)`, userOwned, types.CategoryMedical); err != nil {
+		VALUES (?, ?, 'user', '', 1, ?)`, userOwned, types.CategoryMedical); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec(`INSERT INTO transaction_categories(transaction_id, category, source, producer, updated_at, user_id)
-		VALUES (?, ?, 'bank', 'simplefin', 1, :user_id)`, bankOwned, types.CategoryFoodAndDrink); err != nil {
+		VALUES (?, ?, 'bank', 'simplefin', 1, ?)`, bankOwned, types.CategoryFoodAndDrink); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`UPDATE transactions SET name = ? WHERE id = ? AND user_id = :user_id`, "CHANGED BEFORE PUBLISH", stale); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET name = ? WHERE id = ? AND user_id = ?`, "CHANGED BEFORE PUBLISH", stale); err != nil {
 		t.Fatal(err)
 	}
 	recordCategoryBatch(t, s, categoryBatchFor(t, candidates, "classifier-v1",
@@ -401,7 +401,7 @@ func TestCategoryBatchSkipsStaleEvidenceAndPreservesPrecedence(t *testing.T) {
 		t.Fatalf("stale result created a category: %+v", got)
 	}
 	var count int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, stale).Scan(&count); err != nil || count != 0 {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, stale).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("stale evaluation count=%d err=%v", count, err)
 	}
 	if got := loadedCategory(t, s, userOwned); got.Category != types.CategoryMedical || got.Source != types.CategorySourceUser {
@@ -441,7 +441,7 @@ func TestCategoryBatchRollsBackCategoryEvaluationAndCursorTogether(t *testing.T)
 	}
 	for _, table := range []string{"transaction_categories", "category_evaluations", "category_scan_progress"} {
 		var count int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM ` + table + ` WHERE user_id = :user_id`).Scan(&count); err != nil || count != 0 {
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM ` + table + ` WHERE user_id = ?`).Scan(&count); err != nil || count != 0 {
 			t.Fatalf("%s rows=%d err=%v", table, count, err)
 		}
 	}
@@ -461,7 +461,7 @@ func TestExplicitUserAssignAndClearDeleteEvaluation(t *testing.T) {
 		t.Fatal(err)
 	}
 	var count int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&count); err != nil || count != 0 {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, id).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("assign kept evaluation count=%d err=%v", count, err)
 	}
 	if _, err := s.SetUserTransactionCategory(id, nil); err != nil {
@@ -555,7 +555,7 @@ func TestCategoryEvaluationIsSanitizedAndCascades(t *testing.T) {
 		t.Fatal(err)
 	}
 	var count int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&count); err != nil || count != 0 {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, id).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("evaluation rows=%d err=%v", count, err)
 	}
 }
@@ -575,7 +575,7 @@ func TestCategoryBatchRejectsInvalidOutcomeWithoutRawValues(t *testing.T) {
 		t.Fatalf("invalid outcome error=%v", err)
 	}
 	var count int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = :user_id`, id).Scan(&count); err != nil || count != 0 {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM category_evaluations WHERE transaction_id = ? AND user_id = ?`, id).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("evaluation rows=%d err=%v", count, err)
 	}
 }

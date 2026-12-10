@@ -20,7 +20,7 @@ func (s *sqliteStore) ClosingDaySuggestion(accountID string) (int, bool, error) 
 		WHERE f.analysis_type = ? AND f.status = 'active' AND f.dismissed = 0
 		AND COALESCE(json_extract(f.review_json, '$.decision'), '') != 'rejected'
 		AND NOT (r.input_revision != COALESCE(i.revision, 0))
-		AND json_extract(f.detection_json, '$.accountId') = ? AND f.user_id = :user_id`, analysis.ClosingDayType, accountID)
+		AND json_extract(f.detection_json, '$.accountId') = ? AND f.user_id = ?`, analysis.ClosingDayType, accountID)
 	if err != nil {
 		return 0, false, err
 	}
@@ -72,7 +72,7 @@ func fillDetectedClosingDays(tx *userTx, findings []types.AnalysisDetection) (bo
 		}
 		var dismissed int
 		var review string
-		if err := tx.QueryRow(`SELECT dismissed, COALESCE(review_json, '') FROM analysis_findings WHERE analysis_type = ? AND transaction_id = ? AND kind = ? AND user_id = :user_id`, analysis.ClosingDayType, item.TransactionID, item.Kind).Scan(&dismissed, &review); err != nil {
+		if err := tx.QueryRow(`SELECT dismissed, COALESCE(review_json, '') FROM analysis_findings WHERE analysis_type = ? AND transaction_id = ? AND kind = ? AND user_id = ?`, analysis.ClosingDayType, item.TransactionID, item.Kind).Scan(&dismissed, &review); err != nil {
 			if err == sql.ErrNoRows {
 				continue
 			}
@@ -93,7 +93,7 @@ func fillDetectedClosingDays(tx *userTx, findings []types.AnalysisDetection) (bo
 			}
 		}
 		result, err := tx.Exec(`UPDATE accounts SET statement_closing_day = ?, statement_closing_day_source = 'detected'
-			WHERE id = ? AND user_id = :user_id AND kind = 'credit_card' AND statement_closing_day IS NULL AND statement_closing_day_source IS NULL`, *item.ClosingDay, item.AccountID)
+			WHERE id = ? AND user_id = ? AND kind = 'credit_card' AND statement_closing_day IS NULL AND statement_closing_day_source IS NULL`, *item.ClosingDay, item.AccountID)
 		if err != nil {
 			return false, err
 		}

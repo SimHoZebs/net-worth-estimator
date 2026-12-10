@@ -1,10 +1,21 @@
 package projections
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"sync"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
+
+// digestKey returns the SHA-256 hex digest of a canonical key preimage.
+// Registry and singleflight keys keep the exact-content equality of the
+// preimage while staying bounded (64 hex characters) regardless of model
+// size, instead of retaining the whole-model bytes as a map key.
+func digestKey(preimage []byte) string {
+	sum := sha256.Sum256(preimage)
+	return hex.EncodeToString(sum[:])
+}
 
 // sharedRunSubscriberBuffer bounds per-stream lag. Progress and partial events
 // are cumulative snapshots, so a slow stream can skip intermediate events.

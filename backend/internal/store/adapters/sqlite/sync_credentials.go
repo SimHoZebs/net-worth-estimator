@@ -11,7 +11,7 @@ import (
 // credential when no key has been connected.
 func (s *sqliteStore) GetSyncCredential() (SyncCredential, error) {
 	var accessURL, bridgeHost, updatedAt string
-	err := s.db.QueryRow(`SELECT access_url, bridge_host, updated_at FROM sync_credentials WHERE id = 1 AND user_id = :user_id`).Scan(&accessURL, &bridgeHost, &updatedAt)
+	err := s.db.QueryRow(`SELECT access_url, bridge_host, updated_at FROM sync_credentials WHERE id = 1 AND user_id = ?`).Scan(&accessURL, &bridgeHost, &updatedAt)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return SyncCredential{}, nil
@@ -30,7 +30,7 @@ func (s *sqliteStore) SetSyncCredential(accessURL, bridgeHost string) (SyncCrede
 	}
 	updatedAt := time.Now().UTC().Format(time.RFC3339)
 	if _, err := s.db.Exec(`INSERT INTO sync_credentials (id, access_url, bridge_host, updated_at, cards_json, user_id)
-		VALUES (1, ?, ?, ?, '[]', :user_id)
+		VALUES (1, ?, ?, ?, '[]', ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET access_url = excluded.access_url, bridge_host = excluded.bridge_host, updated_at = excluded.updated_at`,
 		accessURL, bridgeHost, updatedAt); err != nil {
 		return SyncCredential{}, fmt.Errorf("store sync credential: %w", err)
@@ -47,7 +47,7 @@ func (s *sqliteStore) ClearSyncCredential() error {
 
 func (s *sqliteStore) clearCredentialLocked() (SyncCredential, error) {
 	if _, err := s.db.Exec(`INSERT INTO sync_credentials (id, access_url, bridge_host, updated_at, cards_json, user_id)
-		VALUES (1, '', '', '', '[]', :user_id)
+		VALUES (1, '', '', '', '[]', ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET access_url = '', bridge_host = '', updated_at = ''`); err != nil {
 		return SyncCredential{}, fmt.Errorf("clear sync credential: %w", err)
 	}

@@ -129,13 +129,15 @@ func writeStochasticProgress(writeEvent sseEventWriter, progress types.Stochasti
 }
 
 // sharedRunKey identifies one seeded computation by its exact request
-// content. Identical bodies share one in-flight run; no hashes involved.
+// content. Identical bodies share one in-flight run. The registry key is
+// the SHA-256 digest of the canonical bytes, so retaining a run never
+// retains the whole model as a map key, while equality stays exact-content.
 func (s *handler) sharedRunKey(descriptor any) string {
 	encoded, err := json.Marshal(map[string]any{"resource": s.resourceID, "request": descriptor})
 	if err != nil {
 		panic(fmt.Sprintf("shared run key marshal: %v", err))
 	}
-	return string(encoded)
+	return digestKey(encoded)
 }
 
 // stochasticSharedRunKey keys a seeded run on the resolved model, the

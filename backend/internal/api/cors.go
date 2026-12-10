@@ -54,7 +54,8 @@ func corsMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {
 				}
 			}
 			requestHost, validRequestHost := corsRequestHost(r)
-			if !configured && (!validRequestHost || !sameCORSOrigin(origin, requestHost, corsRequestScheme(r))) {
+			requestScheme, validRequestScheme := corsRequestScheme(r)
+			if !configured && (!validRequestHost || !validRequestScheme || !sameCORSOrigin(origin, requestHost, requestScheme)) {
 				http.Error(w, "origin is not allowed", http.StatusForbidden)
 				return
 			}
@@ -124,27 +125,39 @@ func sameCORSOrigin(origin, requestHost, requestScheme string) bool {
 	return originPort == requestPort
 }
 
-func corsRequestScheme(r *http.Request) string {
+// corsRequestScheme mirrors corsRequestHost: a forwarded proto is trusted
+// only as a single http/https value. Multiple values, a comma list, or an
+// unrecognized value are invalid, and invalid means not same-origin; they
+// never fall through to http.
+func corsRequestScheme(r *http.Request) (string, bool) {
 	if r == nil {
-		return ""
+		return "", false
 	}
 	if r.URL != nil {
 		if scheme := normalizeCORSOriginScheme(r.URL.Scheme); scheme != "" {
-			return scheme
+			return scheme, true
 		}
 	}
 	if r.TLS != nil {
-		return "https"
+		return "https", true
 	}
 	if r.Header != nil {
 		forwardedProtocols := r.Header.Values("X-Forwarded-Proto")
-		if len(forwardedProtocols) == 1 {
-			if scheme := normalizeCORSOriginScheme(forwardedProtocols[0]); scheme != "" {
-				return scheme
+		if len(forwardedProtocols) > 0 {
+			if len(forwardedProtocols) != 1 {
+				return "", false
 			}
+			if strings.Contains(forwardedProtocols[0], ",") {
+				return "", false
+			}
+			scheme := normalizeCORSOriginScheme(forwardedProtocols[0])
+			if scheme == "" {
+				return "", false
+			}
+			return scheme, true
 		}
 	}
-	return "http"
+	return "http", true
 }
 
 func normalizeCORSOriginScheme(value string) string {

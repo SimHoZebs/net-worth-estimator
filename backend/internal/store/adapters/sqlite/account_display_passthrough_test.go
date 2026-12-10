@@ -90,13 +90,13 @@ func TestDeleteAccountCascadesDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	var count int
-	if err := impl.db.QueryRow(`SELECT COUNT(*) FROM account_displays WHERE account_id = 'checking' AND user_id = :user_id`).Scan(&count); err != nil || count != 1 {
+	if err := impl.db.QueryRow(`SELECT COUNT(*) FROM account_displays WHERE account_id = 'checking' AND user_id = ?`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("display rows = %d, err %v", count, err)
 	}
 	if err := s.DeleteAccount("checking"); err != nil {
 		t.Fatal(err)
 	}
-	if err := impl.db.QueryRow(`SELECT COUNT(*) FROM account_displays WHERE account_id = 'checking' AND user_id = :user_id`).Scan(&count); err != nil || count != 0 {
+	if err := impl.db.QueryRow(`SELECT COUNT(*) FROM account_displays WHERE account_id = 'checking' AND user_id = ?`).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("display survived delete: %d, %v", count, err)
 	}
 }

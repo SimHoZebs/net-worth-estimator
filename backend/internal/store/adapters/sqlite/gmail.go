@@ -34,7 +34,7 @@ const gmailCredentialsDDL = `CREATE TABLE IF NOT EXISTS gmail_credentials (
 func (s *sqliteStore) GetGmailCredential() (store.GmailCredential, error) {
 	var credential store.GmailCredential
 	var connectedAt string
-	err := s.db.QueryRow(`SELECT refresh_token, access_token, access_expiry, email_address, scopes, connected_at, pending_state, pending_at, lookback_days, last_history_id, last_scan_at FROM gmail_credentials WHERE id = 1 AND user_id = :user_id`).Scan(
+	err := s.db.QueryRow(`SELECT refresh_token, access_token, access_expiry, email_address, scopes, connected_at, pending_state, pending_at, lookback_days, last_history_id, last_scan_at FROM gmail_credentials WHERE id = 1 AND user_id = ?`).Scan(
 		&credential.RefreshToken, &credential.AccessToken, &credential.AccessExpiryUnix,
 		&credential.EmailAddress, &credential.Scopes, &connectedAt,
 		&credential.PendingState, &credential.PendingAtUnix,
@@ -68,7 +68,7 @@ func (s *sqliteStore) ConnectGmail(grant store.GmailCredential) (store.GmailCred
 		}
 	}
 	if _, err := s.db.Exec(`INSERT INTO gmail_credentials (id, refresh_token, access_token, access_expiry, email_address, scopes, connected_at, pending_state, pending_at, lookback_days, last_history_id, last_scan_at, user_id)
-		VALUES (1, ?, ?, ?, ?, ?, ?, '', 0, ?, '', '', :user_id)
+		VALUES (1, ?, ?, ?, ?, ?, ?, '', 0, ?, '', '', ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET refresh_token = excluded.refresh_token, access_token = excluded.access_token, access_expiry = excluded.access_expiry, email_address = excluded.email_address, scopes = excluded.scopes, connected_at = excluded.connected_at, pending_state = '', pending_at = 0, lookback_days = excluded.lookback_days, last_history_id = '', last_scan_at = ''`,
 		grant.RefreshToken, grant.AccessToken, grant.AccessExpiryUnix, grant.EmailAddress, grant.Scopes, connectedAt, lookback); err != nil {
 		return store.GmailCredential{}, fmt.Errorf("connect gmail: %w", err)
@@ -84,11 +84,11 @@ func (s *sqliteStore) UpdateGmailToken(accessToken string, accessExpiryUnix int6
 		return store.GmailCredential{}, fmt.Errorf("update gmail token: access token is required")
 	}
 	if strings.TrimSpace(refreshToken) == "" {
-		if _, err := s.db.Exec(`UPDATE gmail_credentials SET access_token = ?, access_expiry = ? WHERE id = 1 AND user_id = :user_id`, accessToken, accessExpiryUnix); err != nil {
+		if _, err := s.db.Exec(`UPDATE gmail_credentials SET access_token = ?, access_expiry = ? WHERE id = 1 AND user_id = ?`, accessToken, accessExpiryUnix); err != nil {
 			return store.GmailCredential{}, fmt.Errorf("update gmail token: %w", err)
 		}
 	} else {
-		if _, err := s.db.Exec(`UPDATE gmail_credentials SET access_token = ?, access_expiry = ?, refresh_token = ? WHERE id = 1 AND user_id = :user_id`, accessToken, accessExpiryUnix, refreshToken); err != nil {
+		if _, err := s.db.Exec(`UPDATE gmail_credentials SET access_token = ?, access_expiry = ?, refresh_token = ? WHERE id = 1 AND user_id = ?`, accessToken, accessExpiryUnix, refreshToken); err != nil {
 			return store.GmailCredential{}, fmt.Errorf("update gmail token: %w", err)
 		}
 	}
@@ -98,7 +98,7 @@ func (s *sqliteStore) UpdateGmailToken(accessToken string, accessExpiryUnix int6
 // SetGmailLookback stores the configurable initial scan lookback in days.
 func (s *sqliteStore) SetGmailLookback(days int) (store.GmailCredential, error) {
 	if _, err := s.db.Exec(`INSERT INTO gmail_credentials (id, lookback_days, user_id)
-		VALUES (1, ?, :user_id)
+		VALUES (1, ?, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET lookback_days = excluded.lookback_days`, days); err != nil {
 		return store.GmailCredential{}, fmt.Errorf("store gmail lookback: %w", err)
 	}
@@ -109,7 +109,7 @@ func (s *sqliteStore) SetGmailLookback(days int) (store.GmailCredential, error) 
 // scan. History ID and completion time persist in one statement.
 func (s *sqliteStore) SetGmailScanCursor(historyID, scannedAt string) (store.GmailCredential, error) {
 	if _, err := s.db.Exec(`INSERT INTO gmail_credentials (id, last_history_id, last_scan_at, user_id)
-		VALUES (1, ?, ?, :user_id)
+		VALUES (1, ?, ?, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET last_history_id = excluded.last_history_id, last_scan_at = excluded.last_scan_at`, historyID, scannedAt); err != nil {
 		return store.GmailCredential{}, fmt.Errorf("store gmail scan cursor: %w", err)
 	}
@@ -119,7 +119,7 @@ func (s *sqliteStore) SetGmailScanCursor(historyID, scannedAt string) (store.Gma
 // SetGmailPendingState records the in-flight OAuth CSRF state.
 func (s *sqliteStore) SetGmailPendingState(state string, pendingAtUnix int64) error {
 	if _, err := s.db.Exec(`INSERT INTO gmail_credentials (id, pending_state, pending_at, user_id)
-		VALUES (1, ?, ?, :user_id)
+		VALUES (1, ?, ?, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET pending_state = excluded.pending_state, pending_at = excluded.pending_at`, state, pendingAtUnix); err != nil {
 		return fmt.Errorf("store gmail pending state: %w", err)
 	}
@@ -130,7 +130,7 @@ func (s *sqliteStore) SetGmailPendingState(state string, pendingAtUnix int64) er
 // scan cursor are forgotten. The lookback preference is kept so a
 // reconnect resumes with the user's window.
 func (s *sqliteStore) ClearGmailCredential() error {
-	if _, err := s.db.Exec(`UPDATE gmail_credentials SET refresh_token = '', access_token = '', access_expiry = 0, email_address = '', scopes = '', connected_at = '', pending_state = '', pending_at = 0, last_history_id = '', last_scan_at = '' WHERE id = 1 AND user_id = :user_id`); err != nil {
+	if _, err := s.db.Exec(`UPDATE gmail_credentials SET refresh_token = '', access_token = '', access_expiry = 0, email_address = '', scopes = '', connected_at = '', pending_state = '', pending_at = 0, last_history_id = '', last_scan_at = '' WHERE id = 1 AND user_id = ?`); err != nil {
 		return fmt.Errorf("clear gmail credential: %w", err)
 	}
 	return nil

@@ -17,7 +17,7 @@ func (s *sqliteStore) ListAnalysisFeedback(filter types.AnalysisFeedbackFilter) 
 		query += ` AND finding_id = ?`
 		args = append(args, filter.FindingID)
 	}
-	query += ` AND user_id = :user_id ORDER BY id LIMIT ` + strconv.Itoa(limit)
+	query += ` AND user_id = ? ORDER BY id LIMIT ` + strconv.Itoa(limit)
 	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, err

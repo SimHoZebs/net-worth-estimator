@@ -33,7 +33,7 @@ func (s *sqliteStore) ListStatementAllocations(statementID string) ([]types.Stat
 		query += ` AND statement_id = ?`
 		args = append(args, statementID)
 	}
-	query += ` AND user_id = :user_id`
+	query += ` AND user_id = ?`
 	query += ` ORDER BY created_at, position`
 	rows, err := s.db.Query(query, args...)
 	if err != nil {
@@ -53,7 +53,7 @@ func (s *sqliteStore) ListStatementAllocations(statementID string) ([]types.Stat
 
 func (s *sqliteStore) StatementAllocationForTransaction(transactionID string) (*types.StatementAllocation, error) {
 	allocation, err := scanStatementAllocation(s.db.QueryRow(
-		`SELECT `+statementAllocationColumns+` FROM statement_allocations WHERE transaction_id = ? AND user_id = :user_id`, transactionID))
+		`SELECT `+statementAllocationColumns+` FROM statement_allocations WHERE transaction_id = ? AND user_id = ?`, transactionID))
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
@@ -91,7 +91,7 @@ func (s *sqliteStore) SaveStatementAllocation(allocation types.StatementAllocati
 		now := time.Now().Unix()
 		allocation.CreatedAt, allocation.UpdatedAt = now, now
 		_, err = tx.Exec(`INSERT INTO statement_allocations(id, position, statement_id, transaction_id, amount, state, evidence, actor, created_at, updated_at, user_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)`,
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			allocation.ID, position, allocation.StatementID, allocation.TransactionID,
 			allocation.Amount, allocation.State, allocation.Evidence, allocation.Actor, now, now)
 		if err != nil {
@@ -116,7 +116,7 @@ func (s *sqliteStore) ReactivateStatementAllocation(id, statementID string, amou
 	err := withRowTx(s.db, func(tx *userTx) error {
 		now := time.Now().Unix()
 		var state, transactionID string
-		if err := tx.QueryRow(`SELECT state, transaction_id FROM statement_allocations WHERE id = ? AND user_id = :user_id`, id).Scan(&state, &transactionID); err != nil {
+		if err := tx.QueryRow(`SELECT state, transaction_id FROM statement_allocations WHERE id = ? AND user_id = ?`, id).Scan(&state, &transactionID); err != nil {
 			if err == sql.ErrNoRows {
 				return NotFound(id)
 			}
@@ -125,7 +125,7 @@ func (s *sqliteStore) ReactivateStatementAllocation(id, statementID string, amou
 		if state != "dismissed" {
 			return IDConflict(transactionID)
 		}
-		result, err := tx.Exec(`UPDATE statement_allocations SET statement_id = ?, amount = ?, state = 'confirmed', evidence = ?, actor = ?, updated_at = ? WHERE id = ? AND user_id = :user_id`,
+		result, err := tx.Exec(`UPDATE statement_allocations SET statement_id = ?, amount = ?, state = 'confirmed', evidence = ?, actor = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
 			statementID, amount, evidence, actor, now, id)
 		if err != nil {
 			return err
@@ -141,7 +141,7 @@ func (s *sqliteStore) ReactivateStatementAllocation(id, statementID string, amou
 			return err
 		}
 		allocation, err = scanStatementAllocation(tx.QueryRow(
-			`SELECT `+statementAllocationColumns+` FROM statement_allocations WHERE id = ? AND user_id = :user_id`, id))
+			`SELECT `+statementAllocationColumns+` FROM statement_allocations WHERE id = ? AND user_id = ?`, id))
 		return err
 	})
 	if err != nil {
@@ -158,7 +158,7 @@ func (s *sqliteStore) SetStatementAllocationState(id, state, actor string) (type
 		// dismiss or undo is a no-op instead of a second audit event. SQLite
 		// serializes these writes, so the last committed state wins cleanly.
 		var current string
-		if err := tx.QueryRow(`SELECT state FROM statement_allocations WHERE id = ? AND user_id = :user_id`, id).Scan(&current); err != nil {
+		if err := tx.QueryRow(`SELECT state FROM statement_allocations WHERE id = ? AND user_id = ?`, id).Scan(&current); err != nil {
 			if err == sql.ErrNoRows {
 				return NotFound(id)
 			}
@@ -167,10 +167,10 @@ func (s *sqliteStore) SetStatementAllocationState(id, state, actor string) (type
 		if current == state {
 			var scanErr error
 			allocation, scanErr = scanStatementAllocation(tx.QueryRow(
-				`SELECT `+statementAllocationColumns+` FROM statement_allocations WHERE id = ? AND user_id = :user_id`, id))
+				`SELECT `+statementAllocationColumns+` FROM statement_allocations WHERE id = ? AND user_id = ?`, id))
 			return scanErr
 		}
-		result, err := tx.Exec(`UPDATE statement_allocations SET state = ?, actor = ?, updated_at = ? WHERE id = ? AND user_id = :user_id`,
+		result, err := tx.Exec(`UPDATE statement_allocations SET state = ?, actor = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
 			state, actor, now, id)
 		if err != nil {
 			return err
@@ -186,7 +186,7 @@ func (s *sqliteStore) SetStatementAllocationState(id, state, actor string) (type
 			return err
 		}
 		allocation, err = scanStatementAllocation(tx.QueryRow(
-			`SELECT `+statementAllocationColumns+` FROM statement_allocations WHERE id = ? AND user_id = :user_id`, id))
+			`SELECT `+statementAllocationColumns+` FROM statement_allocations WHERE id = ? AND user_id = ?`, id))
 		return err
 	})
 	if err != nil {
@@ -197,10 +197,10 @@ func (s *sqliteStore) SetStatementAllocationState(id, state, actor string) (type
 
 func appendAllocationEvent(tx *userTx, allocationID, action, actor string, createdAt int64) error {
 	var next int64
-	if err := tx.QueryRow(`SELECT COALESCE(MAX(id), 0) + 1 FROM statement_allocation_events WHERE user_id = :user_id`).Scan(&next); err != nil {
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(id), 0) + 1 FROM statement_allocation_events WHERE user_id = ?`).Scan(&next); err != nil {
 		return err
 	}
 	_, err := tx.Exec(`INSERT INTO statement_allocation_events(id, allocation_id, action, actor, created_at, user_id)
-		VALUES (?, ?, ?, ?, ?, :user_id)`, next, allocationID, action, actor, createdAt)
+		VALUES (?, ?, ?, ?, ?, ?)`, next, allocationID, action, actor, createdAt)
 	return err
 }

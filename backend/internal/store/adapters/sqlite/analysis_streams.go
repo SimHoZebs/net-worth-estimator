@@ -63,7 +63,7 @@ func validateIncrementalTriggerBodies(db queryer) error {
 
 // ListAnalysisDirtyFacts reports durable dirty facts after sinceRevision.
 func (s *sqliteStore) ListAnalysisDirtyFacts(sinceRevision int64) ([]store.AnalysisDirtyFact, error) {
-	rows, err := s.db.Query(`SELECT transaction_id, revision, kind FROM analysis_fact_dirty WHERE revision > ? AND user_id = :user_id ORDER BY revision, transaction_id`, sinceRevision)
+	rows, err := s.db.Query(`SELECT transaction_id, revision, kind FROM analysis_fact_dirty WHERE revision > ? AND user_id = ? ORDER BY revision, transaction_id`, sinceRevision)
 	if err != nil {
 		return nil, fmt.Errorf("list dirty facts: %w", err)
 	}
@@ -88,15 +88,15 @@ func (s *sqliteStore) ListAnalysisChanges(kind string, throughRevision int64, li
 		return window, err
 	}
 	defer tx.Rollback()
-	if err := tx.QueryRow(`SELECT COALESCE(MAX(input_revision), 0) FROM analysis_runs WHERE type = ? AND state = 'succeeded' AND input_revision < ? AND user_id = :user_id`, kind, throughRevision).Scan(&window.AfterRevision); err != nil {
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(input_revision), 0) FROM analysis_runs WHERE type = ? AND state = 'succeeded' AND input_revision < ? AND user_id = ?`, kind, throughRevision).Scan(&window.AfterRevision); err != nil {
 		return window, fmt.Errorf("analysis change bound: %w", err)
 	}
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM analysis_fact_dirty WHERE revision > ? AND revision <= ? AND user_id = :user_id`, window.AfterRevision, throughRevision).Scan(&window.Total); err != nil {
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM analysis_fact_dirty WHERE revision > ? AND revision <= ? AND user_id = ?`, window.AfterRevision, throughRevision).Scan(&window.Total); err != nil {
 		return window, fmt.Errorf("count analysis changes: %w", err)
 	}
-	// The limit is an integer literal because the scoped :user_id argument
+	// The limit is an integer literal because the appended scope argument
 	// must bind to the last placeholder.
-	rows, err := tx.Query(fmt.Sprintf(`SELECT transaction_id, revision, kind FROM analysis_fact_dirty WHERE revision > ? AND revision <= ? AND user_id = :user_id ORDER BY revision DESC, transaction_id LIMIT %d`, max(limit, 0)), window.AfterRevision, throughRevision)
+	rows, err := tx.Query(fmt.Sprintf(`SELECT transaction_id, revision, kind FROM analysis_fact_dirty WHERE revision > ? AND revision <= ? AND user_id = ? ORDER BY revision DESC, transaction_id LIMIT %d`, max(limit, 0)), window.AfterRevision, throughRevision)
 	if err != nil {
 		return window, fmt.Errorf("list analysis changes: %w", err)
 	}
@@ -113,7 +113,7 @@ func (s *sqliteStore) ListAnalysisChanges(kind string, throughRevision int64, li
 
 // ListAnalysisPaymentStreams returns every cached payment stream.
 func (s *sqliteStore) ListAnalysisPaymentStreams() ([]store.AnalysisPaymentStream, error) {
-	rows, err := s.db.Query(`SELECT stream_id, stats_json, member_ids_json, consumed_revision, identity_version FROM analysis_payment_streams WHERE user_id = :user_id ORDER BY stream_id`)
+	rows, err := s.db.Query(`SELECT stream_id, stats_json, member_ids_json, consumed_revision, identity_version FROM analysis_payment_streams WHERE user_id = ? ORDER BY stream_id`)
 	if err != nil {
 		return nil, fmt.Errorf("list payment streams: %w", err)
 	}
@@ -143,7 +143,7 @@ func (s *sqliteStore) GetAnalysisPaymentStream(streamID string) (store.AnalysisP
 		return out, store.NotFound("")
 	}
 	var members string
-	err := s.db.QueryRow(`SELECT stream_id, stats_json, member_ids_json, consumed_revision, identity_version FROM analysis_payment_streams WHERE stream_id = ? AND user_id = :user_id`, streamID).Scan(&out.StreamID, &out.StatsJSON, &members, &out.ConsumedRevision, &out.IdentityVersion)
+	err := s.db.QueryRow(`SELECT stream_id, stats_json, member_ids_json, consumed_revision, identity_version FROM analysis_payment_streams WHERE stream_id = ? AND user_id = ?`, streamID).Scan(&out.StreamID, &out.StatsJSON, &members, &out.ConsumedRevision, &out.IdentityVersion)
 	if err == sql.ErrNoRows {
 		return out, store.NotFound(streamID)
 	}
@@ -176,7 +176,7 @@ func (s *sqliteStore) SaveAnalysisPaymentStream(stream store.AnalysisPaymentStre
 		return fmt.Errorf("payment stream %s carries invalid stats JSON", stream.StreamID)
 	}
 	if _, err := s.db.Exec(`INSERT INTO analysis_payment_streams(stream_id, stats_json, member_ids_json, consumed_revision, identity_version, user_id)
-		VALUES (?, ?, ?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, stream_id) DO UPDATE SET stats_json = excluded.stats_json, member_ids_json = excluded.member_ids_json,
 			consumed_revision = excluded.consumed_revision, identity_version = excluded.identity_version`,
 		stream.StreamID, stats, string(members), stream.ConsumedRevision, stream.IdentityVersion); err != nil {
@@ -190,7 +190,7 @@ func (s *sqliteStore) DeleteAnalysisPaymentStream(streamID string) error {
 	if streamID == "" {
 		return fmt.Errorf("payment stream requires an ID")
 	}
-	if _, err := s.db.Exec(`DELETE FROM analysis_payment_streams WHERE stream_id = ? AND user_id = :user_id`, streamID); err != nil {
+	if _, err := s.db.Exec(`DELETE FROM analysis_payment_streams WHERE stream_id = ? AND user_id = ?`, streamID); err != nil {
 		return fmt.Errorf("delete payment stream %s: %w", streamID, err)
 	}
 	return nil

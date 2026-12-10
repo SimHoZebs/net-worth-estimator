@@ -39,7 +39,7 @@ func utcToday() string { return time.Now().UTC().Format("2006-01-02") }
 // claimRowID reserves an ID in the user's registry. A conflict means the
 // ID exists in an ID-bearing table in this same user.
 func claimRowID(tx *userTx, id, kind string) error {
-	if _, err := tx.Exec(`INSERT INTO entity_ids (id, kind, user_id) VALUES (?,?, :user_id)`, id, kind); err != nil {
+	if _, err := tx.Exec(`INSERT INTO entity_ids (id, kind, user_id) VALUES (?,?, ?)`, id, kind); err != nil {
 		if isUniqueViolation(err) {
 			return IDConflict(id)
 		}
@@ -49,7 +49,7 @@ func claimRowID(tx *userTx, id, kind string) error {
 }
 
 func releaseRowID(tx *userTx, id string) error {
-	if _, err := tx.Exec(`DELETE FROM entity_ids WHERE id = ? AND user_id = :user_id`, id); err != nil {
+	if _, err := tx.Exec(`DELETE FROM entity_ids WHERE id = ? AND user_id = ?`, id); err != nil {
 		return fmt.Errorf("release row id %s: %w", id, err)
 	}
 	return nil
@@ -60,7 +60,7 @@ func isUniqueViolation(err error) bool {
 }
 
 func markModelPresent(tx *userTx) error {
-	if _, err := tx.Exec(`INSERT INTO model_metadata (id, source_path, document_present, user_id) VALUES (1, '', 1, :user_id)
+	if _, err := tx.Exec(`INSERT INTO model_metadata (id, source_path, document_present, user_id) VALUES (1, '', 1, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET document_present = 1`); err != nil {
 		return fmt.Errorf("mark model present: %w", err)
 	}
@@ -69,7 +69,7 @@ func markModelPresent(tx *userTx) error {
 
 func accountExists(tx *userTx, id string) (bool, error) {
 	var present int
-	if err := tx.QueryRow(`SELECT 1 FROM accounts WHERE id = ? AND user_id = :user_id`, id).Scan(&present); err != nil {
+	if err := tx.QueryRow(`SELECT 1 FROM accounts WHERE id = ? AND user_id = ?`, id).Scan(&present); err != nil {
 		if err == sql.ErrNoRows {
 			return false, nil
 		}
@@ -84,16 +84,16 @@ func orderedIDs(tx *userTx, kind RowKind, evaluationType string) ([]string, erro
 	var args []any
 	switch kind {
 	case RowAccount:
-		query = `SELECT id FROM accounts WHERE user_id = :user_id ORDER BY position`
+		query = `SELECT id FROM accounts WHERE user_id = ? ORDER BY position`
 	case RowTransaction:
-		query = `SELECT p.id FROM transactions p LEFT JOIN transaction_sim s ON s.user_id = p.user_id AND s.transaction_id = p.id WHERE p.user_id = :user_id ORDER BY s.position`
+		query = `SELECT p.id FROM transactions p LEFT JOIN transaction_sim s ON s.user_id = p.user_id AND s.transaction_id = p.id WHERE p.user_id = ? ORDER BY s.position`
 	case RowRule:
-		query = `SELECT id FROM recurrence_rules WHERE user_id = :user_id ORDER BY position`
+		query = `SELECT id FROM recurrence_rules WHERE user_id = ? ORDER BY position`
 	case RowEvaluation:
-		query = `SELECT instance_id FROM evaluations WHERE type = ? AND user_id = :user_id ORDER BY position`
+		query = `SELECT instance_id FROM evaluations WHERE type = ? AND user_id = ? ORDER BY position`
 		args = append(args, evaluationType)
 	case RowPreset:
-		query = `SELECT id FROM amount_presets WHERE user_id = :user_id ORDER BY position`
+		query = `SELECT id FROM amount_presets WHERE user_id = ? ORDER BY position`
 	default:
 		return nil, fmt.Errorf("move unsupported for %q", kind)
 	}
@@ -151,7 +151,7 @@ func rewritePositions(tx *userTx, kind RowKind, evaluationType string, ids []str
 		args = append(args, id)
 	}
 	args = append(args, extraArgs...)
-	query := `UPDATE ` + table + ` SET position = CASE ` + idColumn + ` ` + cases.String() + ` END WHERE ` + idColumn + ` IN (` + strings.Join(in, ",") + `)` + extra + ` AND user_id = :user_id`
+	query := `UPDATE ` + table + ` SET position = CASE ` + idColumn + ` ` + cases.String() + ` END WHERE ` + idColumn + ` IN (` + strings.Join(in, ",") + `)` + extra + ` AND user_id = ?`
 	if _, err := tx.Exec(query, args...); err != nil {
 		return fmt.Errorf("rewrite positions for %s: %w", kind, err)
 	}
@@ -220,7 +220,7 @@ func insertAccountTx(tx *userTx, account *types.Account) error {
 	maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
 	color := nullable(account.Color)
 	if _, err := tx.Exec(
-		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, :user_id)`,
+		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, ?)`,
 		account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.StatementClosingDaySource), boolToInt(account.Enabled),
 	); err != nil {
 		return fmt.Errorf("insert account %s: %w", account.ID, err)
@@ -230,7 +230,7 @@ func insertAccountTx(tx *userTx, account *types.Account) error {
 
 func updateAccountTx(tx *userTx, account *types.Account) error {
 	var position int
-	if err := tx.QueryRow(`SELECT position FROM accounts WHERE id = ? AND user_id = :user_id`, account.ID).Scan(&position); err != nil {
+	if err := tx.QueryRow(`SELECT position FROM accounts WHERE id = ? AND user_id = ?`, account.ID).Scan(&position); err != nil {
 		if err == sql.ErrNoRows {
 			return NotFound(account.ID)
 		}
@@ -240,7 +240,7 @@ func updateAccountTx(tx *userTx, account *types.Account) error {
 	maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
 	color := nullable(account.Color)
 	if _, err := tx.Exec(
-		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, enabled = ? WHERE id = ? AND user_id = :user_id`,
+		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, enabled = ? WHERE id = ? AND user_id = ?`,
 		account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.StatementClosingDaySource), boolToInt(account.Enabled), account.ID,
 	); err != nil {
 		return fmt.Errorf("update account %s: %w", account.ID, err)
@@ -260,7 +260,7 @@ func upsertCheckpointTx(tx *userTx, checkpoint types.Checkpoint) error {
 		return err
 	}
 	result, err := tx.Exec(
-		`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, :user_id)
+		`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, ?)
 		 ON CONFLICT(user_id, model_account_id, observed_at) DO UPDATE SET balance = excluded.balance, source = excluded.source, provider = ''`,
 		position, checkpoint.AccountID, checkpoint.Balance, SourceUser, "", checkpoint.ObservedAt, id,
 	)
@@ -474,13 +474,13 @@ func (s *sqliteStore) UpdateSchedule(rule types.Schedule) (types.Schedule, error
 // pattern-link writes that adjust a rule in the same write as claims.
 func replaceRuleTx(tx *userTx, rule *types.Schedule) error {
 	var position int
-	if err := tx.QueryRow(`SELECT position FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, rule.ID).Scan(&position); err != nil {
+	if err := tx.QueryRow(`SELECT position FROM recurrence_rules WHERE id = ? AND user_id = ?`, rule.ID).Scan(&position); err != nil {
 		if err == sql.ErrNoRows {
 			return NotFound(rule.ID)
 		}
 		return fmt.Errorf("read rule %s: %w", rule.ID, err)
 	}
-	if _, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = :user_id`, rule.ID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM recurrence_rules WHERE id = ? AND user_id = ?`, rule.ID); err != nil {
 		return fmt.Errorf("replace rule %s: %w", rule.ID, err)
 	}
 	return insertRule(tx, position, rule)
@@ -535,10 +535,10 @@ func (s *sqliteStore) DeleteCheckpointAt(accountID string, observedAt int64) err
 }
 
 func deleteCheckpoints(tx *userTx, accountID string, observedAt int64) error {
-	if _, err := tx.Exec(`DELETE FROM checkpoint_available_balances WHERE model_account_id = ? AND observed_at = ? AND user_id = :user_id`, accountID, observedAt); err != nil {
+	if _, err := tx.Exec(`DELETE FROM checkpoint_available_balances WHERE model_account_id = ? AND observed_at = ? AND user_id = ?`, accountID, observedAt); err != nil {
 		return fmt.Errorf("delete available balance %s %d: %w", accountID, observedAt, err)
 	}
-	result, err := tx.Exec(`DELETE FROM checkpoints WHERE model_account_id = ? AND observed_at = ? AND user_id = :user_id`, accountID, observedAt)
+	result, err := tx.Exec(`DELETE FROM checkpoints WHERE model_account_id = ? AND observed_at = ? AND user_id = ?`, accountID, observedAt)
 	if err != nil {
 		return fmt.Errorf("delete checkpoint %s %d: %w", accountID, observedAt, err)
 	}
@@ -591,7 +591,7 @@ func createEvaluationTx(tx *userTx, item EvaluationUpdate) error {
 		return err
 	}
 	var position int
-	if err := tx.QueryRow(`SELECT COALESCE(MAX(position), -1) + 1 FROM evaluations WHERE type = ? AND user_id = :user_id`, item.Type).Scan(&position); err != nil {
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(position), -1) + 1 FROM evaluations WHERE type = ? AND user_id = ?`, item.Type).Scan(&position); err != nil {
 		return fmt.Errorf("next evaluation position: %w", err)
 	}
 	return saveEvaluationTable(tx, item.Type, []evaluationRow{{
@@ -618,7 +618,7 @@ func (s *sqliteStore) UpdateEvaluation(item EvaluationUpdate) (EvaluationUpdate,
 	}
 	if item.Type == "" {
 		var storedType string
-		if err := s.db.QueryRow(`SELECT type FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID).Scan(&storedType); err != nil {
+		if err := s.db.QueryRow(`SELECT type FROM evaluations WHERE instance_id = ? AND user_id = ?`, item.InstanceID).Scan(&storedType); err != nil {
 			return EvaluationUpdate{}, err
 		}
 		item.Type = storedType
@@ -630,7 +630,7 @@ func (s *sqliteStore) UpdateEvaluation(item EvaluationUpdate) (EvaluationUpdate,
 func updateEvaluationTx(tx *userTx, item EvaluationUpdate) error {
 	var position int
 	var storedType string
-	if err := tx.QueryRow(`SELECT type, position FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID).Scan(&storedType, &position); err != nil {
+	if err := tx.QueryRow(`SELECT type, position FROM evaluations WHERE instance_id = ? AND user_id = ?`, item.InstanceID).Scan(&storedType, &position); err != nil {
 		if err == sql.ErrNoRows {
 			return NotFound(item.InstanceID)
 		}
@@ -647,7 +647,7 @@ func updateEvaluationTx(tx *userTx, item EvaluationUpdate) error {
 			position int
 		}
 		var pinned []pinnedRow
-		pinRows, err := tx.Query(`SELECT instance_id, position FROM pinned_evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID)
+		pinRows, err := tx.Query(`SELECT instance_id, position FROM pinned_evaluations WHERE instance_id = ? AND user_id = ?`, item.InstanceID)
 		if err != nil {
 			return fmt.Errorf("read pin %s: %w", item.InstanceID, err)
 		}
@@ -663,11 +663,11 @@ func updateEvaluationTx(tx *userTx, item EvaluationUpdate) error {
 		if err := pinRows.Err(); err != nil {
 			return fmt.Errorf("read pins %s: %w", item.InstanceID, err)
 		}
-		if _, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, item.InstanceID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = ?`, item.InstanceID); err != nil {
 			return fmt.Errorf("move evaluation %s: %w", item.InstanceID, err)
 		}
 		var moved int
-		if err := tx.QueryRow(`SELECT COALESCE(MAX(position), -1) + 1 FROM evaluations WHERE type = ? AND user_id = :user_id`, item.Type).Scan(&moved); err != nil {
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(position), -1) + 1 FROM evaluations WHERE type = ? AND user_id = ?`, item.Type).Scan(&moved); err != nil {
 			return fmt.Errorf("next evaluation position: %w", err)
 		}
 		if err := saveEvaluationTable(tx, item.Type, []evaluationRow{{
@@ -676,7 +676,7 @@ func updateEvaluationTx(tx *userTx, item EvaluationUpdate) error {
 			return err
 		}
 		for _, pin := range pinned {
-			if _, err := tx.Exec(`INSERT INTO pinned_evaluations (instance_id, position, user_id) VALUES (?,?, :user_id)`, pin.id, pin.position); err != nil {
+			if _, err := tx.Exec(`INSERT INTO pinned_evaluations (instance_id, position, user_id) VALUES (?,?, ?)`, pin.id, pin.position); err != nil {
 				return fmt.Errorf("restore pin %s: %w", pin.id, err)
 			}
 		}
@@ -687,7 +687,7 @@ func updateEvaluationTx(tx *userTx, item EvaluationUpdate) error {
 		return err
 	}
 	if _, err := tx.Exec(
-		`UPDATE evaluations SET name = ?, enabled = ?, config_json = ? WHERE instance_id = ? AND user_id = :user_id`,
+		`UPDATE evaluations SET name = ?, enabled = ?, config_json = ? WHERE instance_id = ? AND user_id = ?`,
 		item.Name, boolToInt(item.Enabled), configJSON, item.InstanceID,
 	); err != nil {
 		return fmt.Errorf("update evaluation %s: %w", item.InstanceID, err)
@@ -706,7 +706,7 @@ func (s *sqliteStore) DeleteEvaluation(instanceID string) error {
 // deleteEvaluationTx deletes one evaluation and its pin inside an open
 // transaction. Evaluations deliberately do not dirty the projection.
 func deleteEvaluationTx(tx *userTx, instanceID string) error {
-	result, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, instanceID)
+	result, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = ?`, instanceID)
 	if err != nil {
 		return fmt.Errorf("delete evaluation %s: %w", instanceID, err)
 	}
@@ -717,7 +717,7 @@ func deleteEvaluationTx(tx *userTx, instanceID string) error {
 	if affected == 0 {
 		return NotFound(instanceID)
 	}
-	if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE instance_id = ? AND user_id = :user_id`, instanceID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE instance_id = ? AND user_id = ?`, instanceID); err != nil {
 		return fmt.Errorf("unpin evaluation %s: %w", instanceID, err)
 	}
 	return releaseRowID(tx, instanceID)
@@ -742,7 +742,7 @@ func (s *sqliteStore) SavePaymentTerms(terms types.PaymentTerms) (types.PaymentT
 		}
 		minimumPercent := nullable(terms.MinimumPercent)
 		if _, err := tx.Exec(
-			`INSERT INTO payment_terms (model_account_id, position, minimum_fixed, minimum_percent, due_day, user_id) VALUES (?,?,?,?,?, :user_id)
+			`INSERT INTO payment_terms (model_account_id, position, minimum_fixed, minimum_percent, due_day, user_id) VALUES (?,?,?,?,?, ?)
 			 ON CONFLICT(user_id, model_account_id) DO UPDATE SET minimum_fixed = excluded.minimum_fixed, minimum_percent = excluded.minimum_percent,
 			 due_day = excluded.due_day`,
 			terms.AccountID, position, terms.MinimumFixed, minimumPercent, terms.DueDay,
@@ -760,7 +760,7 @@ func (s *sqliteStore) SavePaymentTerms(terms types.PaymentTerms) (types.PaymentT
 // DeletePaymentTerms removes the terms row for one account.
 func (s *sqliteStore) DeletePaymentTerms(accountID string) error {
 	return withRowTx(s.db, func(tx *userTx) error {
-		result, err := tx.Exec(`DELETE FROM payment_terms WHERE model_account_id = ? AND user_id = :user_id`, accountID)
+		result, err := tx.Exec(`DELETE FROM payment_terms WHERE model_account_id = ? AND user_id = ?`, accountID)
 		if err != nil {
 			return fmt.Errorf("delete payment terms %s: %w", accountID, err)
 		}
@@ -777,7 +777,7 @@ func (s *sqliteStore) DeletePaymentTerms(accountID string) error {
 
 // ListAccountLinks returns all bridge-to-model bindings.
 func (s *sqliteStore) ListAccountLinks() ([]AccountLink, error) {
-	rows, err := s.db.Query(`SELECT bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at FROM account_links WHERE user_id = :user_id ORDER BY bridge_account_id`)
+	rows, err := s.db.Query(`SELECT bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at FROM account_links WHERE user_id = ? ORDER BY bridge_account_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -818,7 +818,7 @@ func (s *sqliteStore) SaveAccountLink(link AccountLink) (AccountLink, error) {
 			return AccountMissing(link.ModelAccountID)
 		}
 		if _, err := tx.Exec(
-			`INSERT INTO account_links (bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at, user_id) VALUES (?,?,?,?,?,?,?, :user_id)
+			`INSERT INTO account_links (bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at, user_id) VALUES (?,?,?,?,?,?,?, ?)
 			 ON CONFLICT(user_id, bridge_account_id) DO UPDATE SET model_account_id = excluded.model_account_id, bridge_name = excluded.bridge_name,
 			 institution = excluded.institution, currency = excluded.currency, origin = excluded.origin, last_seen_at = excluded.last_seen_at`,
 			link.BridgeAccountID, link.ModelAccountID, link.BridgeName, link.Institution, link.Currency, link.Origin, link.LastSeenAt,
@@ -840,7 +840,7 @@ func (s *sqliteStore) SaveAccountLink(link AccountLink) (AccountLink, error) {
 // simply stops resolving until relinked.
 func (s *sqliteStore) DeleteAccountLink(bridgeAccountID string) error {
 	return withRowTx(s.db, func(tx *userTx) error {
-		result, err := tx.Exec(`DELETE FROM account_links WHERE bridge_account_id = ? AND user_id = :user_id`, bridgeAccountID)
+		result, err := tx.Exec(`DELETE FROM account_links WHERE bridge_account_id = ? AND user_id = ?`, bridgeAccountID)
 		if err != nil {
 			return fmt.Errorf("delete account link %s: %w", bridgeAccountID, err)
 		}
@@ -864,9 +864,9 @@ func (s *sqliteStore) DeleteAccountLink(bridgeAccountID string) error {
 // when provisioning a new account.
 func EnsureLinkedAccount(tx *userTx, bridgeAccountID, bridgeName, institution, currency string, kind types.AccountKind) (string, bool, error) {
 	var modelAccountID string
-	if err := tx.QueryRow(`SELECT model_account_id FROM account_links WHERE bridge_account_id = ? AND user_id = :user_id`, bridgeAccountID).Scan(&modelAccountID); err == nil {
+	if err := tx.QueryRow(`SELECT model_account_id FROM account_links WHERE bridge_account_id = ? AND user_id = ?`, bridgeAccountID).Scan(&modelAccountID); err == nil {
 		if _, err := tx.Exec(
-			`UPDATE account_links SET bridge_name = ?, institution = CASE WHEN ? = '' THEN institution ELSE ? END, currency = ?, last_seen_at = ? WHERE bridge_account_id = ? AND user_id = :user_id`,
+			`UPDATE account_links SET bridge_name = ?, institution = CASE WHEN ? = '' THEN institution ELSE ? END, currency = ?, last_seen_at = ? WHERE bridge_account_id = ? AND user_id = ?`,
 			bridgeName, institution, institution, currency, utcToday(), bridgeAccountID,
 		); err != nil {
 			return "", false, fmt.Errorf("touch account link %s: %w", bridgeAccountID, err)
@@ -891,7 +891,7 @@ func EnsureLinkedAccount(tx *userTx, bridgeAccountID, bridgeName, institution, c
 		name = "Synced account"
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, :user_id)`,
+		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, ?)`,
 		id, position, name, string(kind), types.NoFloor, types.NoCeiling, nil, string(types.DisplayBasisAvailable), nil, nil, 1,
 	); err != nil {
 		return "", false, fmt.Errorf("provision account for %s: %w", bridgeAccountID, err)
@@ -900,7 +900,7 @@ func EnsureLinkedAccount(tx *userTx, bridgeAccountID, bridgeName, institution, c
 		return "", false, fmt.Errorf("provision display for %s: %w", bridgeAccountID, err)
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO account_links (bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at, user_id) VALUES (?,?,?,?,?,?,?, :user_id)`,
+		`INSERT INTO account_links (bridge_account_id, model_account_id, bridge_name, institution, currency, origin, last_seen_at, user_id) VALUES (?,?,?,?,?,?,?, ?)`,
 		bridgeAccountID, id, bridgeName, institution, currency, LinkOriginAuto, utcToday(),
 	); err != nil {
 		return "", false, fmt.Errorf("link provisioned account %s: %w", bridgeAccountID, err)
@@ -911,7 +911,7 @@ func EnsureLinkedAccount(tx *userTx, bridgeAccountID, bridgeName, institution, c
 // TouchAccountLink refreshes the snapshot and last-seen date.
 func TouchAccountLink(tx *userTx, bridgeAccountID, bridgeName, institution, currency string) error {
 	if _, err := tx.Exec(
-		`UPDATE account_links SET bridge_name = ?, institution = CASE WHEN ? = '' THEN institution ELSE ? END, currency = ?, last_seen_at = ? WHERE bridge_account_id = ? AND user_id = :user_id`,
+		`UPDATE account_links SET bridge_name = ?, institution = CASE WHEN ? = '' THEN institution ELSE ? END, currency = ?, last_seen_at = ? WHERE bridge_account_id = ? AND user_id = ?`,
 		bridgeName, institution, institution, currency, utcToday(), bridgeAccountID,
 	); err != nil {
 		return fmt.Errorf("touch account link %s: %w", bridgeAccountID, err)

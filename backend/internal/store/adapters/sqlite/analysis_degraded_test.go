@@ -25,7 +25,7 @@ func TestAnalysisPublishesDegradedFindingsAndRetries(t *testing.T) {
 	if _, _, claimed, err := s.ClaimAnalysis("income", run.Version); err != nil || claimed {
 		t.Fatalf("retry lacked backoff: %v %v", claimed, err)
 	}
-	if _, err := s.db.Exec("UPDATE analysis_runs SET completed_at=? WHERE id=? AND user_id=:user_id", time.Now().Unix()-31, run.ID); err != nil {
+	if _, err := s.db.Exec("UPDATE analysis_runs SET completed_at=? WHERE id=? AND user_id=?", time.Now().Unix()-31, run.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, claimed, err := s.ClaimAnalysis("income", run.Version); err != nil || !claimed {

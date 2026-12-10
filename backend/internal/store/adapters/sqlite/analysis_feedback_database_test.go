@@ -19,7 +19,7 @@ func TestAnalysisFeedbackSameIDsStayUserScoped(t *testing.T) {
 	if _, err := b.ReviewAnalysisFinding(fa.ID, feedbackInput(t, fa, "confirm")); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("cross-user write=%v", err)
 	}
-	if _, err := b.db.Exec(`UPDATE analysis_findings SET id=? WHERE id=? AND user_id=:user_id`, fa.ID, fb.ID); err != nil {
+	if _, err := b.db.Exec(`UPDATE analysis_findings SET id=? WHERE id=? AND user_id=?`, fa.ID, fb.ID); err != nil {
 		t.Fatal(err)
 	}
 	fb.ID = fa.ID

@@ -55,7 +55,7 @@ func planSnapshot(t *testing.T, s *sqliteStore) map[string]string {
 		if table == "sessions" || table == "identity_grants" || table == "identity_logout_marks" || table == "identity_logout_tokens" {
 			continue
 		}
-		rows, err := s.db.Query(`SELECT * FROM ` + table + ` WHERE user_id = :user_id ORDER BY rowid`)
+		rows, err := s.db.Query(`SELECT * FROM ` + table + ` WHERE user_id = ? ORDER BY rowid`)
 		if err != nil {
 			t.Fatal(err)
 		}

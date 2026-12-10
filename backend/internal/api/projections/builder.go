@@ -105,7 +105,9 @@ func (s *handler) buildDeterministic(model *types.FinancialModel, settings *type
 // deterministicFlightKey identifies one deterministic build: the owning
 // user, the canonical window it addresses, and the selected evaluation
 // tables it was built with, resolved from the model's evaluations so
-// different selections still fly separately.
+// different selections still fly separately. The singleflight key is the
+// SHA-256 digest of that canonical preimage, bounded regardless of the
+// evaluation tables' size while keeping exact-content equality.
 func (s *handler) deterministicFlightKey(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) (string, error) {
 	selected := domain.SelectedModelEvaluations(model, settings)
 	evalJSON, err := canonicalEvalJSON(&selected)
@@ -113,7 +115,8 @@ func (s *handler) deterministicFlightKey(model *types.FinancialModel, settings *
 		return "", err
 	}
 	start := string(settings.FallbackProjectionStartDate)
-	return "det:" + s.resourceID + "\x00" + start + "\x00" + domain.AddYearsClamped(start, settings.HorizonYears) + "\x00" + evalJSON, nil
+	preimage := "det:" + s.resourceID + "\x00" + start + "\x00" + domain.AddYearsClamped(start, settings.HorizonYears) + "\x00" + evalJSON
+	return digestKey([]byte(preimage)), nil
 }
 
 func (s *handler) buildDeterministicLocked(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings) (*types.ProjectionResult, error) {

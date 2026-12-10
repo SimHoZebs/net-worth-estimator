@@ -8,15 +8,9 @@ import (
 )
 
 type handlerStore interface {
+	store.ProjectionStore
 	LoadModel() (*types.FinancialModel, error)
 	ListTransferLinks() ([]types.TransferLink, error)
-	GetProjectionState() (types.ProjectionState, error)
-	InitializeProjectionState(projectionStart, horizonEnd, scopeID, engineVersion string) (types.ProjectionState, error)
-	ReadDeterministicProjection(stateID string, revision int64) (*store.ProjectionPayload, []store.ProjectionEvent, bool, error)
-	SaveDeterministicProjection(write store.DeterministicProjectionWrite) (bool, error)
-	ListEvaluationOutputs(stateID, kind string) ([]types.EvaluationOutput, error)
-	SaveStochasticProjection(write store.StochasticProjectionWrite) (bool, error)
-	ReadStochasticProjection(stateID, kind string, revision int64, evaluationsJSON string) (*store.StochasticProjectionRead, bool, error)
 }
 
 type handler struct {

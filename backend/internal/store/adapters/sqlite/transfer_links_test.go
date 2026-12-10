@@ -486,7 +486,7 @@ func TestTransferPairCoexistsWithIndependentClaims(t *testing.T) {
 }
 
 // TestConfirmTransferPairRelinkDeletesOldLinkAndMembers pins the scoped
-// :user_id-last binding of the replace DELETE. Relinking a transaction that
+// ?-last binding of the replace DELETE. Relinking a transaction that
 // is leg_b of an active link to a new peer must remove the old transfer link
 // (not just links where the transaction is leg_a) and leave no orphan
 // analysis_transfer_link_members rows; member rows track exactly the new
@@ -562,7 +562,7 @@ func TestConfirmTransferPairRelinkDeletesOldLinkAndMembers(t *testing.T) {
 	}
 
 	// Member rows: exactly the two legs of the new link, no orphans.
-	memberRows, err := s.db.Query(`SELECT transaction_id, leg_a, leg_b FROM analysis_transfer_link_members WHERE user_id = :user_id ORDER BY transaction_id`)
+	memberRows, err := s.db.Query(`SELECT transaction_id, leg_a, leg_b FROM analysis_transfer_link_members WHERE user_id = ? ORDER BY transaction_id`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,7 +595,7 @@ func TestConfirmTransferPairRelinkDeletesOldLinkAndMembers(t *testing.T) {
 
 	// No orphan members: every member references an existing link.
 	var orphans int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM analysis_transfer_link_members m WHERE m.user_id = :user_id AND NOT EXISTS (SELECT 1 FROM analysis_transfer_links l WHERE l.user_id = m.user_id AND l.leg_a = m.leg_a AND l.leg_b = m.leg_b)`).Scan(&orphans); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM analysis_transfer_link_members m WHERE m.user_id = ? AND NOT EXISTS (SELECT 1 FROM analysis_transfer_links l WHERE l.user_id = m.user_id AND l.leg_a = m.leg_a AND l.leg_b = m.leg_b)`).Scan(&orphans); err != nil {
 		t.Fatal(err)
 	}
 	if orphans != 0 {

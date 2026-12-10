@@ -8,12 +8,9 @@ import (
 )
 
 type handlerStore interface {
+	store.SyncStore
 	LoadModel() (*types.FinancialModel, error)
-	ListAccountLinks() ([]store.AccountLink, error)
 	SupersedeAccount(manualAccountID, syncedAccountID, bridgeAccountID string) (store.AccountSupersedeResult, error)
-	GetSyncCredential() (store.SyncCredential, error)
-	SetSyncCredential(accessURL, bridgeHost string) (store.SyncCredential, error)
-	ClearSyncCredential() error
 }
 
 type handler struct {

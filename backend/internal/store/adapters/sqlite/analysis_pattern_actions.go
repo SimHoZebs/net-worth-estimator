@@ -17,7 +17,7 @@ import (
 func acceptRecurringPattern(tx *userTx, findingID, actor string) error {
 	var kind, status, raw string
 	var dismissed bool
-	if err := tx.QueryRow(`SELECT kind, status, dismissed, review_json FROM analysis_findings WHERE id = ? AND user_id = :user_id`, findingID).Scan(&kind, &status, &dismissed, &raw); err != nil {
+	if err := tx.QueryRow(`SELECT kind, status, dismissed, review_json FROM analysis_findings WHERE id = ? AND user_id = ?`, findingID).Scan(&kind, &status, &dismissed, &raw); err != nil {
 		return err
 	}
 	var review *types.AnalysisReview
@@ -92,13 +92,13 @@ func (s *sqliteStore) CreatePatternSchedule(findingID, patternKey, merchantKey, 
 			return err
 		}
 		for _, item := range assignments {
-			if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, :user_id)
+			if _, err := tx.Exec(`INSERT INTO transaction_claims (transaction_id, fulfills_rule_id, fulfills_occurrence_date, user_id) VALUES (?, ?, ?, ?)
 				ON CONFLICT(user_id, transaction_id) DO UPDATE SET fulfills_rule_id = excluded.fulfills_rule_id, fulfills_occurrence_date = excluded.fulfills_occurrence_date`,
 				item.TransactionID, schedule.ID, item.Date); err != nil {
 				return fmt.Errorf("claim transaction %s for schedule %s: %w", item.TransactionID, schedule.ID, err)
 			}
 		}
-		_, err = tx.Exec(`INSERT INTO analysis_promotions(pattern_key, rule_id, created_at, merchant_key, user_id) VALUES (?, ?, ?, ?, :user_id)
+		_, err = tx.Exec(`INSERT INTO analysis_promotions(pattern_key, rule_id, created_at, merchant_key, user_id) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT(user_id, pattern_key) DO UPDATE SET rule_id = excluded.rule_id, created_at = excluded.created_at, merchant_key = excluded.merchant_key`, patternKey, schedule.ID, time.Now().Unix(), merchantKey)
 		if err != nil {
 			return err

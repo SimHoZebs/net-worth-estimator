@@ -163,6 +163,11 @@ func TestCORSMiddlewareUsesValidForwardedProtocolForSameOrigin(t *testing.T) {
 		{name: "multiple values", forwardedProtocols: []string{"https", "http"}, origin: "https://app.example.com", allowed: false},
 		{name: "comma separated values", forwardedProtocols: []string{"https, http"}, origin: "https://app.example.com", allowed: false},
 		{name: "invalid value", forwardedProtocols: []string{"ftp"}, origin: "https://app.example.com", allowed: false},
+		// An http origin must not pass through the defective fallthrough to
+		// http either: invalid forwarded proto is not same-origin at all.
+		{name: "multiple values http origin", forwardedProtocols: []string{"https", "http"}, origin: "http://app.example.com", allowed: false},
+		{name: "comma separated values http origin", forwardedProtocols: []string{"https, http"}, origin: "http://app.example.com", allowed: false},
+		{name: "invalid value http origin", forwardedProtocols: []string{"ftp"}, origin: "http://app.example.com", allowed: false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			called := false

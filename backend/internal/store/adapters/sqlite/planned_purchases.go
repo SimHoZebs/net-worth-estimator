@@ -23,13 +23,13 @@ const plannedPurchaseSchema = `CREATE TABLE IF NOT EXISTS planned_purchases (
 )`
 
 func insertPlannedPurchase(tx *userTx, position int, purchase types.PlannedPurchase) error {
-	_, err := tx.Exec(`INSERT INTO planned_purchases(id, position, name, funding_account_id, cost, earliest_date, priority, enabled, set_aside_per_paycheck, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)`,
+	_, err := tx.Exec(`INSERT INTO planned_purchases(id, position, name, funding_account_id, cost, earliest_date, priority, enabled, set_aside_per_paycheck, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		purchase.ID, position, purchase.Name, nullable(purchase.FundingAccountID), purchase.Cost, purchase.EarliestDate, purchase.Priority, boolToInt(purchase.Enabled), nullable(purchase.SetAsidePerPaycheck))
 	return err
 }
 
 func loadPlannedPurchases(q queryer) ([]types.PlannedPurchase, error) {
-	rows, err := q.Query(`SELECT id, name, funding_account_id, cost, earliest_date, priority, enabled, set_aside_per_paycheck FROM planned_purchases WHERE user_id = :user_id ORDER BY priority, position`)
+	rows, err := q.Query(`SELECT id, name, funding_account_id, cost, earliest_date, priority, enabled, set_aside_per_paycheck FROM planned_purchases WHERE user_id = ? ORDER BY priority, position`)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (s *sqliteStore) UpdatePlannedPurchase(p types.PlannedPurchase) (types.Plan
 // updatePlannedPurchaseTx replaces one planned purchase inside an open
 // transaction; it never marks the projection dirty itself.
 func updatePlannedPurchaseTx(tx *userTx, p types.PlannedPurchase) error {
-	result, err := tx.Exec(`UPDATE planned_purchases SET name = ?, funding_account_id = ?, cost = ?, earliest_date = ?, priority = ?, enabled = ?, set_aside_per_paycheck = ? WHERE id = ? AND user_id = :user_id`,
+	result, err := tx.Exec(`UPDATE planned_purchases SET name = ?, funding_account_id = ?, cost = ?, earliest_date = ?, priority = ?, enabled = ?, set_aside_per_paycheck = ? WHERE id = ? AND user_id = ?`,
 		p.Name, nullable(p.FundingAccountID), p.Cost, p.EarliestDate, p.Priority, boolToInt(p.Enabled), nullable(p.SetAsidePerPaycheck), p.ID)
 	if err != nil {
 		return err
@@ -125,7 +125,7 @@ func (s *sqliteStore) DeletePlannedPurchase(id string) error {
 // deletePlannedPurchaseTx deletes one planned purchase inside an open
 // transaction; it never marks the projection dirty itself.
 func deletePlannedPurchaseTx(tx *userTx, id string) error {
-	result, err := tx.Exec(`DELETE FROM planned_purchases WHERE id = ? AND user_id = :user_id`, id)
+	result, err := tx.Exec(`DELETE FROM planned_purchases WHERE id = ? AND user_id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -184,7 +184,7 @@ func movePlannedPurchaseTx(tx *userTx, id, beforeID string) error {
 	copy(purchases[to+1:], purchases[to:])
 	purchases[to] = moving
 	for i, p := range purchases {
-		if _, err := tx.Exec(`UPDATE planned_purchases SET position = ?, priority = ? WHERE id = ? AND user_id = :user_id`, i, i, p.ID); err != nil {
+		if _, err := tx.Exec(`UPDATE planned_purchases SET position = ?, priority = ? WHERE id = ? AND user_id = ?`, i, i, p.ID); err != nil {
 			return fmt.Errorf("move planned purchase: %w", err)
 		}
 	}

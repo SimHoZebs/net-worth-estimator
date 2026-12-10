@@ -379,7 +379,7 @@ func (d *Database) PreviewSharingPolicyDraft(ownerID, groupID string, input stor
 // policy once, fences the old visibility generation, and re-derives the new one
 // in the same transaction.
 func rewriteSharingPolicyAccounts(tx *userTx, rewrite func([]string) ([]string, bool), auditKind string, metadata func(before, after []string) map[string]any) error {
-	rows, err := tx.Query(`SELECT group_id, account_ids_json, version FROM sharing_policies WHERE owner_user_id = :user_id`)
+	rows, err := tx.Query(`SELECT group_id, account_ids_json, version FROM sharing_policies WHERE owner_user_id = ?`)
 	if err != nil {
 		return err
 	}
@@ -422,7 +422,7 @@ func rewriteSharingPolicyAccounts(tx *userTx, rewrite func([]string) ([]string, 
 		if err != nil {
 			return fmt.Errorf("encode sharing policy accounts: %w", err)
 		}
-		if _, err := tx.Exec(`UPDATE sharing_policies SET account_ids_json = ?, version = ?, updated_at = ? WHERE group_id = ? AND owner_user_id = :user_id`,
+		if _, err := tx.Exec(`UPDATE sharing_policies SET account_ids_json = ?, version = ?, updated_at = ? WHERE group_id = ? AND owner_user_id = ?`,
 			string(encoded), item.version, now, item.group); err != nil {
 			return fmt.Errorf("rewrite sharing accounts: %w", err)
 		}
@@ -555,7 +555,7 @@ func deleteGroupSharingPolicies(tx *sql.Tx, groupID string) error {
 // their model is replaced or cleared: post-import account IDs are new
 // rows, and old selections must not attach to them.
 func clearSharingPoliciesForUser(tx *userTx) error {
-	if _, err := tx.Exec(`DELETE FROM sharing_policies WHERE owner_user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM sharing_policies WHERE owner_user_id = ?`); err != nil {
 		return fmt.Errorf("clear sharing policies: %w", err)
 	}
 	return nil

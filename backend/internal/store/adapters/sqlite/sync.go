@@ -15,11 +15,11 @@ import (
 // "transactions" request resolves to that satellite.
 // nextCheckpointIDTx returns the next per-user checkpoints.id; checkpoints
 // keys on (user_id, id), so ids are assigned per user inside the caller's
-// transaction. It runs as its own SELECT so the insert keeps :user_id
+// transaction. It runs as its own SELECT so the insert keeps ?
 // textually last.
 func nextCheckpointIDTx(tx *userTx) (int64, error) {
 	var next int64
-	if err := tx.QueryRow(`SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = :user_id`).Scan(&next); err != nil {
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(id), 0) + 1 FROM checkpoints WHERE user_id = ?`).Scan(&next); err != nil {
 		return 0, fmt.Errorf("next checkpoint id: %w", err)
 	}
 	return next, nil
@@ -30,7 +30,7 @@ func nextTablePosition(tx *userTx, table string) (int, error) {
 		table = "transaction_sim"
 	}
 	var maxPosition sql.NullInt64
-	if err := tx.QueryRow(`SELECT MAX(position) FROM ` + table + ` WHERE user_id = :user_id`).Scan(&maxPosition); err != nil {
+	if err := tx.QueryRow(`SELECT MAX(position) FROM ` + table + ` WHERE user_id = ?`).Scan(&maxPosition); err != nil {
 		return 0, fmt.Errorf("next %s position: %w", table, err)
 	}
 	if maxPosition.Valid {
@@ -74,7 +74,7 @@ func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []synced
 			return 0, fmt.Errorf("insert checkpoint: %w", err)
 		}
 		if _, err := tx.Exec(
-			`INSERT INTO checkpoints (position, model_account_id, balance, source, observed_at, id, user_id) VALUES (?,?,?,?,?,?, :user_id)`,
+			`INSERT INTO checkpoints (position, model_account_id, balance, source, observed_at, id, user_id) VALUES (?,?,?,?,?,?, ?)`,
 			position, checkpoint.AccountID, checkpoint.Balance, SourceUser, checkpoint.ObservedAt, id,
 		); err != nil {
 			return 0, fmt.Errorf("insert checkpoint: %w", err)
@@ -96,7 +96,7 @@ func remergeCheckpoints(tx *userTx, incoming []types.Checkpoint, synced []synced
 			return 0, fmt.Errorf("re-merge synced checkpoint: %w", err)
 		}
 		if _, err := tx.Exec(
-			`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, :user_id)`,
+			`INSERT INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, ?)`,
 			position, checkpoint.AccountID, checkpoint.Balance, checkpoint.Source, checkpoint.Provider, checkpoint.ObservedAt, id,
 		); err != nil {
 			return 0, fmt.Errorf("re-merge synced checkpoint: %w", err)
@@ -125,7 +125,7 @@ func remergeTransactions(tx *userTx, incoming []types.Transaction, synced []type
 		syncedIDs[transaction.ID] = true
 	}
 	var nextOrder int64
-	if err := tx.QueryRow(`SELECT COALESCE(MAX(execution_order), 0) FROM transaction_sim WHERE user_id = :user_id`).Scan(&nextOrder); err != nil {
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(execution_order), 0) FROM transaction_sim WHERE user_id = ?`).Scan(&nextOrder); err != nil {
 		return 0, fmt.Errorf("read max execution order: %w", err)
 	}
 	nextOrder++
@@ -163,7 +163,7 @@ func loadSyncedCheckpoints(tx *userTx) ([]syncedCheckpoint, error) {
 	query := `SELECT c.model_account_id, c.balance, c.source, c.provider, c.observed_at, a.available_balance
 		FROM checkpoints c LEFT JOIN checkpoint_available_balances a
 		ON a.user_id = c.user_id AND a.model_account_id = c.model_account_id AND a.observed_at = c.observed_at
-		WHERE c.source != ? AND c.user_id = :user_id ORDER BY c.position`
+		WHERE c.source != ? AND c.user_id = ? ORDER BY c.position`
 	rows, err := tx.Query(query, SourceUser)
 	if err != nil {
 		return nil, err
@@ -186,7 +186,7 @@ func loadSyncedCheckpoints(tx *userTx) ([]syncedCheckpoint, error) {
 }
 
 func loadSyncedTransactions(tx *userTx) ([]types.Transaction, error) {
-	rows, err := tx.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.user_id = :user_id ORDER BY s.position`, SourceUser)
+	rows, err := tx.Query(`SELECT `+transactionSelect+` `+transactionJoins+` WHERE p.source != ? AND p.user_id = ? ORDER BY s.position`, SourceUser)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func validateSyncCheckpointSource(checkpoint SyncCheckpoint) error {
 // when no sync has completed (fresh or cleared database).
 func (s *sqliteStore) GetLastSyncTime() (string, error) {
 	var value string
-	if err := s.db.QueryRow(`SELECT last_sync_at FROM sync_state WHERE id = 1 AND user_id = :user_id`).Scan(&value); err != nil {
+	if err := s.db.QueryRow(`SELECT last_sync_at FROM sync_state WHERE id = 1 AND user_id = ?`).Scan(&value); err != nil {
 		if err == sql.ErrNoRows {
 			return "", nil
 		}
@@ -240,7 +240,7 @@ func (s *sqliteStore) GetLastSyncTime() (string, error) {
 
 // SetLastSyncTime records a successful sync completion time.
 func (s *sqliteStore) SetLastSyncTime(completedAt string) error {
-	if _, err := s.db.Exec(`INSERT INTO sync_state (id, last_sync_at, user_id) VALUES (1, ?, :user_id)
+	if _, err := s.db.Exec(`INSERT INTO sync_state (id, last_sync_at, user_id) VALUES (1, ?, ?)
 		ON CONFLICT(user_id, id) DO UPDATE SET last_sync_at = excluded.last_sync_at`, completedAt); err != nil {
 		return fmt.Errorf("record last sync time: %w", err)
 	}
@@ -269,7 +269,7 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 			bridgeIDs[i] = item.BridgeID
 		}
 		placeholders, args := sqlArgs(bridgeIDs)
-		rows, err := tx.Query(`SELECT bridge_account_id, model_account_id FROM account_links WHERE bridge_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...)
+		rows, err := tx.Query(`SELECT bridge_account_id, model_account_id FROM account_links WHERE bridge_account_id IN (`+placeholders+`) AND user_id = ?`, args...)
 		if err != nil {
 			return nil, 0, nil, fmt.Errorf("read account links: %w", err)
 		}
@@ -294,7 +294,7 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 			ids = append(ids, modelID)
 		}
 		placeholders, args := sqlArgs(ids)
-		rows, err := tx.Query(`SELECT id FROM accounts WHERE id IN (`+placeholders+`) AND user_id = :user_id`, args...)
+		rows, err := tx.Query(`SELECT id FROM accounts WHERE id IN (`+placeholders+`) AND user_id = ?`, args...)
 		if err != nil {
 			return nil, 0, nil, fmt.Errorf("check accounts: %w", err)
 		}
@@ -370,7 +370,7 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 		// provider refreshes its own checkpoint. Update-first
 		// avoids the old insert-then-select-then-update round trips.
 		result, err := tx.Exec(
-			`UPDATE checkpoints SET balance = ? WHERE model_account_id = ? AND observed_at = ? AND source = ? AND provider = ? AND user_id = :user_id`,
+			`UPDATE checkpoints SET balance = ? WHERE model_account_id = ? AND observed_at = ? AND source = ? AND provider = ? AND user_id = ?`,
 			checkpoint.Balance, checkpoint.AccountID, checkpoint.ObservedAt, checkpoint.Source, checkpoint.Provider,
 		)
 		if err != nil {
@@ -390,7 +390,7 @@ func (s *sqliteStore) ApplySync(checkpoints []SyncCheckpoint, directives []BankD
 			return summary, fmt.Errorf("sync insert checkpoint: %w", err)
 		}
 		result, err = tx.Exec(
-			`INSERT OR IGNORE INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, :user_id)`,
+			`INSERT OR IGNORE INTO checkpoints (position, model_account_id, balance, source, provider, observed_at, id, user_id) VALUES (?,?,?,?,?,?,?, ?)`,
 			nextPosition, checkpoint.AccountID, checkpoint.Balance, checkpoint.Source, checkpoint.Provider, checkpoint.ObservedAt, id,
 		)
 		if err != nil {
@@ -466,7 +466,7 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, erro
 		dirty := false
 		for _, key := range keys {
 			result, err := tx.Exec(
-				`DELETE FROM checkpoints WHERE model_account_id = ? AND observed_at = ? AND source != ? AND provider = ? AND user_id = :user_id`,
+				`DELETE FROM checkpoints WHERE model_account_id = ? AND observed_at = ? AND source != ? AND provider = ? AND user_id = ?`,
 				key.AccountID, key.ObservedAt, SourceUser, key.Provider,
 			)
 			if err != nil {
@@ -480,7 +480,7 @@ func (s *sqliteStore) DeleteSyncCheckpoints(keys []SyncCheckpointKey) (int, erro
 				continue
 			}
 			if _, err := tx.Exec(
-				`DELETE FROM checkpoint_available_balances WHERE model_account_id = ? AND observed_at = ? AND user_id = :user_id`,
+				`DELETE FROM checkpoint_available_balances WHERE model_account_id = ? AND observed_at = ? AND user_id = ?`,
 				key.AccountID, key.ObservedAt,
 			); err != nil {
 				return fmt.Errorf("delete sync checkpoint available balance %s %d: %w", key.AccountID, key.ObservedAt, err)

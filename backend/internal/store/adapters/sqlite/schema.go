@@ -18,17 +18,17 @@ import (
 // seedUserTables runs only in the transaction that first creates a user.
 // A later ensure never restores factory presets that the owner deleted.
 func seedUserTables(tx *userTx) error {
-	if _, err := tx.Exec(`INSERT OR IGNORE INTO model_metadata (user_id, id, source_path, document_present) VALUES (:user_id, 1, '', 0)`); err != nil {
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO model_metadata (user_id, id, source_path, document_present) VALUES (?, 1, '', 0)`); err != nil {
 		return fmt.Errorf("ensure model metadata: %w", err)
 	}
-	if _, err := tx.Exec(`INSERT OR IGNORE INTO sync_state (user_id, id, last_sync_at) VALUES (:user_id, 1, '')`); err != nil {
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO sync_state (user_id, id, last_sync_at) VALUES (?, 1, '')`); err != nil {
 		return fmt.Errorf("ensure sync state: %w", err)
 	}
-	if _, err := tx.Exec(`INSERT OR IGNORE INTO sync_credentials (user_id, id, access_url, bridge_host, updated_at, cards_json) VALUES (:user_id, 1, '', '', '', '[]')`); err != nil {
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO sync_credentials (user_id, id, access_url, bridge_host, updated_at, cards_json) VALUES (?, 1, '', '', '', '[]')`); err != nil {
 		return fmt.Errorf("ensure sync credentials: %w", err)
 	}
 	var presetCount int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM amount_presets WHERE user_id = :user_id`).Scan(&presetCount); err != nil {
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM amount_presets WHERE user_id = ?`).Scan(&presetCount); err != nil {
 		return fmt.Errorf("count amount presets: %w", err)
 	}
 	if presetCount == 0 {
@@ -46,7 +46,7 @@ func seedUserTables(tx *userTx) error {
 				return err
 			}
 			if _, err := tx.Exec(
-				`INSERT INTO amount_presets (id, position, name, label, summary, when_use, amount_json, enabled, user_id) VALUES (?,?,?,?,?,?,?,?, :user_id)`,
+				`INSERT INTO amount_presets (id, position, name, label, summary, when_use, amount_json, enabled, user_id) VALUES (?,?,?,?,?,?,?,?, ?)`,
 				id, position, seed.Name, seed.Label, seed.Summary, seed.WhenUse, string(amountJSON), boolToInt(seed.Enabled),
 			); err != nil {
 				return fmt.Errorf("seed preset %s: %w", seed.Name, err)
@@ -456,10 +456,6 @@ func schemaStatements() []string {
 		blobObjectSchema,
 		blobsqlite.Schema,
 		receiptSchema,
-		`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('receipt-evidence-v1')`,
-		`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('statement-closing-day-v1')`,
-		`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('statement-closing-day-nullable-v1')`,
-		`INSERT OR IGNORE INTO schema_migrations(name) VALUES ('derived-card-statements-v1')`,
 		`CREATE TABLE IF NOT EXISTS provider_connections (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			id TEXT NOT NULL,
@@ -561,16 +557,45 @@ func schemaStatements() []string {
 	return append(append(append(statements, sharingSchemaStatements()...), inboxSchemaStatements()...), sharingRequestsSchemaStatements()...)
 }
 
+// schemaMigrationMarkers is the one list of fresh-database
+// schema_migrations rows. Runtime setup inserts them from
+// allSetupStatements; the offline deploy migration body reads the markers
+// (and writes its own during each upgrade step) but never generates them.
+var schemaMigrationMarkers = []string{
+	"receipt-evidence-v1",
+	"statement-closing-day-v1",
+	"statement-closing-day-nullable-v1",
+	"derived-card-statements-v1",
+	"transaction-analysis-v1",
+	"analysis-transfer-links-v1",
+	"analysis-feedback-v1",
+	"receipt-blobs-v1",
+	sharedSchemaVersion,
+}
+
 // allSetupStatements returns every DDL statement SetupDatabase executes for
 // a fresh database, in order. Schema validation derives its required lists
 // from these statements, so adding or dropping a table, index, or trigger
-// is a single-place edit here.
+// is a single-place edit here. Fresh-database migration markers are
+// appended here, after every table they could reference exists.
 func allSetupStatements() []string {
 	statements := schemaStatements()
 	statements = append(statements, analysisSchemaStatements()...)
 	statements = append(statements, analysisFeedbackSchemaStatements...)
 	statements = append(statements, receiptBlobSchemaObjects...)
+	for _, marker := range schemaMigrationMarkers {
+		statements = append(statements, "INSERT OR IGNORE INTO schema_migrations(name) VALUES ('"+marker+"')")
+	}
 	return statements
+}
+
+// SetupStatements returns every statement SetupDatabase executes for a
+// fresh database, in order. The deploy migration generator
+// (backend/cmd/gencurrentschema) reads it so the frozen current-schema
+// block in deploy/migrate.sh is generated from the runtime DDL instead of
+// maintained as a second copy.
+func SetupStatements() []string {
+	return append([]string(nil), allSetupStatements()...)
 }
 
 // schemaRequirements holds the derived validation lists: every table with

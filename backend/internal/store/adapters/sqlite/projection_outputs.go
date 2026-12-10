@@ -27,7 +27,7 @@ func saveEvaluationOutputs(db projectionExecer, stateID, kind string, outputs []
 	}
 	for _, output := range outputs {
 		if _, err := db.Exec(`INSERT INTO evaluation_outputs (`+evaluationOutputColumns+`, user_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)`,
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			stateID, kind, output.InstanceID, output.Position, output.Name, output.Status,
 			orJSONArray(output.DiagnosticsJSON), builtRevision, output.DeterministicJSON, output.ProbabilisticJSON); err != nil {
 			return fmt.Errorf("save evaluation output: %w", err)
@@ -38,7 +38,7 @@ func saveEvaluationOutputs(db projectionExecer, stateID, kind string, outputs []
 
 func clearEvaluationOutputs(db projectionExecer, stateID, kind string) error {
 	for _, table := range projectionOutputTables {
-		if _, err := db.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND kind = ? AND user_id = :user_id`, stateID, kind); err != nil {
+		if _, err := db.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND kind = ? AND user_id = ?`, stateID, kind); err != nil {
 			return fmt.Errorf("clear projection outputs %s: %w", table, err)
 		}
 	}
@@ -53,7 +53,7 @@ func (s *sqliteStore) ListEvaluationOutputs(stateID, kind string) ([]types.Evalu
 
 func listEvaluationOutputs(db projectionQueryer, stateID, kind string) ([]types.EvaluationOutput, error) {
 	out := []types.EvaluationOutput{}
-	rows, err := db.Query(`SELECT `+evaluationOutputColumns+` FROM evaluation_outputs WHERE projection_state_id = ? AND kind = ? AND user_id = :user_id ORDER BY position, instance_id`, stateID, kind)
+	rows, err := db.Query(`SELECT `+evaluationOutputColumns+` FROM evaluation_outputs WHERE projection_state_id = ? AND kind = ? AND user_id = ? ORDER BY position, instance_id`, stateID, kind)
 	if err != nil {
 		return nil, fmt.Errorf("list evaluation outputs: %w", err)
 	}

@@ -72,7 +72,7 @@ func applyAnalysisFeedback(tx *userTx, id string, input types.AnalysisFeedbackIn
 	}
 	input.Actor = "" // The immutable event carries the verified actor separately.
 	var recordedOutcomeJSON string
-	err := tx.QueryRow(`SELECT payload_json FROM analysis_feedback WHERE request_id = ? AND user_id = :user_id`, input.RequestID).Scan(&recordedOutcomeJSON)
+	err := tx.QueryRow(`SELECT payload_json FROM analysis_feedback WHERE request_id = ? AND user_id = ?`, input.RequestID).Scan(&recordedOutcomeJSON)
 	if err == nil {
 		if err := json.Unmarshal([]byte(recordedOutcomeJSON), &feedback); err != nil {
 			return feedback, err
@@ -93,7 +93,7 @@ func applyAnalysisFeedback(tx *userTx, id string, input types.AnalysisFeedbackIn
 		r.type, r.version, r.input_revision, p.pending, p.void FROM analysis_findings f
 		JOIN analysis_runs r ON r.user_id = f.user_id AND r.id = f.run_id
 		JOIN transactions p ON p.user_id = f.user_id AND p.id = f.transaction_id
-		WHERE f.id = ? AND f.user_id = :user_id`, id).Scan(&predictionJSON, &feedback.RunID, &reviewJSON, &previousRevision, &dismissed, &status,
+		WHERE f.id = ? AND f.user_id = ?`, id).Scan(&predictionJSON, &feedback.RunID, &reviewJSON, &previousRevision, &dismissed, &status,
 		&feedback.AnalysisType, &feedback.AnalyzerVersion, &feedback.InputRevision, &pending, &void)
 	if err == sql.ErrNoRows {
 		return feedback, store.ErrNotFound
@@ -189,10 +189,10 @@ func applyAnalysisFeedback(tx *userTx, id string, input types.AnalysisFeedbackIn
 	if err != nil {
 		return feedback, err
 	}
-	if _, err := tx.Exec(`INSERT INTO analysis_feedback(id, request_id, finding_id, run_id, created_at, payload_json, user_id) VALUES (?, ?, ?, ?, ?, ?, :user_id)`, feedback.ID, input.RequestID, id, feedback.RunID, now, string(data)); err != nil {
+	if _, err := tx.Exec(`INSERT INTO analysis_feedback(id, request_id, finding_id, run_id, created_at, payload_json, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)`, feedback.ID, input.RequestID, id, feedback.RunID, now, string(data)); err != nil {
 		return feedback, err
 	}
-	if _, err := tx.Exec(`UPDATE analysis_findings SET review_json = ?, feedback_revision = ?, dismissed = ? WHERE id = ? AND user_id = :user_id`, string(currentReviewJSON), feedback.Revision, boolToInt(dismissed), id); err != nil {
+	if _, err := tx.Exec(`UPDATE analysis_findings SET review_json = ?, feedback_revision = ?, dismissed = ? WHERE id = ? AND user_id = ?`, string(currentReviewJSON), feedback.Revision, boolToInt(dismissed), id); err != nil {
 		return feedback, err
 	}
 	return feedback, nil

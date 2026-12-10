@@ -1,8 +1,8 @@
 package sqlite
 
-// Regression tests for additional scoped :user_id-last placeholder violations
-// found by TestScopedUserIDPlaceholderOrdering. Each test pins observable
-// correctness of the restructured statement.
+// Regression tests for scoped statements whose restructured form keeps a
+// single trailing scope placeholder. Each test pins observable correctness
+// of the restructured statement across users.
 
 import (
 	"strconv"
@@ -32,7 +32,7 @@ func countAnalysisRuns(t *testing.T, s *sqliteStore, userID string) int {
 }
 
 // TestCompleteAnalysisPrunesOldRunsKeepingRecent pins the correlated
-// subquery replacing a second :user_id in the bounded recent-run-log DELETE.
+// subquery replacing a second scope placeholder in the bounded recent-run-log DELETE.
 func TestCompleteAnalysisPrunesOldRunsKeepingRecent(t *testing.T) {
 	d := openSharedTestDatabase(t)
 	s := privateTestPlan(t, d, "prune-runs")
@@ -97,7 +97,7 @@ func TestCompleteAnalysisPaymentStreamsPrunesOldRuns(t *testing.T) {
 }
 
 // TestImportModelSeedsEntityIDs pins import.go rebuilding the ID registry
-// with a single :user_id (inserted user_id column + WHERE filter) across
+// with a single trailing scope placeholder (inserted user_id column + WHERE filter) across
 // accounts, transactions, planned purchases, rules, and evaluations.
 func TestImportModelSeedsEntityIDs(t *testing.T) {
 	s := openSQLiteStore(t)
@@ -113,7 +113,7 @@ func TestImportModelSeedsEntityIDs(t *testing.T) {
 	if _, err := s.ImportModel(model); err != nil {
 		t.Fatalf("import: %v", err)
 	}
-	rows, err := s.db.Query(`SELECT id, kind, user_id FROM entity_ids WHERE user_id = :user_id ORDER BY kind, id`)
+	rows, err := s.db.Query(`SELECT id, kind, user_id FROM entity_ids WHERE user_id = ? ORDER BY kind, id`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestImportModelSeedsEntityIDs(t *testing.T) {
 }
 
 // TestClearSharingRemovesUserRows pins sharing.go deleting audit/copy rows
-// where the user is either side with a single :user_id (IN (...)).
+// where the user is either side with a single trailing scope placeholder (IN (...)).
 func TestClearSharingRemovesUserRows(t *testing.T) {
 	d := openSharedTestDatabase(t)
 	s := privateTestPlan(t, d, "share-clear")
@@ -197,8 +197,8 @@ func TestClearSharingRemovesUserRows(t *testing.T) {
 }
 
 // TestSaveCheckpointAssignsPerUserIDs pins the checkpoints restructure: the
-// per-user next id is computed in its own scoped SELECT, id is passed as ?,
-// user_id = :user_id last, and PK(user_id, id) + UNIQUE(user_id, account,
+// per-user next id is computed in its own scoped SELECT, id is passed as a
+// placeholder, the scope placeholder is last, and PK(user_id, id) + UNIQUE(user_id, account,
 // instant) hold across inserts, conflicts, and users.
 func TestSaveCheckpointAssignsPerUserIDs(t *testing.T) {
 	d := openSharedTestDatabase(t)

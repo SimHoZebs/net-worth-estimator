@@ -2,19 +2,17 @@ package receipts
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/receipts"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 )
 
 type handlerStore interface {
-	DeleteReceipt(context.Context, string) error
-	GetReceiptImage(context.Context, string) (types.ReceiptImage, error)
+	store.ReceiptStore
 }
 
 type handler struct {

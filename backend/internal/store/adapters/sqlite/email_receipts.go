@@ -45,8 +45,8 @@ const emailReceiptsDDL = `CREATE TABLE IF NOT EXISTS email_receipts (
 )`
 
 // emailReceiptInsertColumns lists the row columns with user_id last:
-// the driver numbers every placeholder together, so the named user_id
-// parameter stays last in every statement, matching store convention.
+// every placeholder is positional and numbered together, so the trailing
+// scope placeholder stays last in every statement, matching store convention.
 const emailReceiptInsertColumns = "id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at, user_id"
 
 func validateEmailReceiptInput(receipt store.EmailReceipt) error {
@@ -120,7 +120,7 @@ func (s *sqliteStore) SaveEmailReceipt(receipt store.EmailReceipt) (store.EmailR
 		scannedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 	_, err = s.db.Exec(`INSERT INTO email_receipts (`+emailReceiptInsertColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(user_id, gmail_message_id) DO NOTHING`,
 		id, receipt.GmailMessageID, receipt.ThreadID, receipt.FromAddress, receipt.Subject,
 		receipt.MessageDate, receipt.Verdict, receipt.Merchant, receipt.ReceiptDate,
@@ -131,7 +131,7 @@ func (s *sqliteStore) SaveEmailReceipt(receipt store.EmailReceipt) (store.EmailR
 		return store.EmailReceipt{}, fmt.Errorf("save email receipt: %w", err)
 	}
 	var storedID string
-	if err := s.db.QueryRow(`SELECT id FROM email_receipts WHERE gmail_message_id = ? AND user_id = :user_id`, receipt.GmailMessageID).Scan(&storedID); err != nil {
+	if err := s.db.QueryRow(`SELECT id FROM email_receipts WHERE gmail_message_id = ? AND user_id = ?`, receipt.GmailMessageID).Scan(&storedID); err != nil {
 		return store.EmailReceipt{}, fmt.Errorf("read email receipt: %w", err)
 	}
 	return s.GetEmailReceipt(storedID)
@@ -141,7 +141,7 @@ func (s *sqliteStore) SaveEmailReceipt(receipt store.EmailReceipt) (store.EmailR
 // stored triage row, so repeat scans skip it without refetching.
 func (s *sqliteStore) IsGmailMessageScanned(messageID string) (bool, error) {
 	var count int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM email_receipts WHERE gmail_message_id = ? AND user_id = :user_id`, messageID).Scan(&count); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM email_receipts WHERE gmail_message_id = ? AND user_id = ?`, messageID).Scan(&count); err != nil {
 		return false, fmt.Errorf("check scanned gmail message: %w", err)
 	}
 	return count > 0, nil
@@ -202,9 +202,9 @@ func (s *sqliteStore) ListEmailReceipts(filter store.EmailReceiptFilter) ([]stor
 			args = append(args, status)
 		}
 	}
-	// The named user_id parameter stays last and the limit is literal:
+	// The trailing scope placeholder stays last and the limit is literal:
 	// the driver numbers every placeholder together.
-	query += ` AND user_id = :user_id ORDER BY id LIMIT ` + strconv.Itoa(limit)
+	query += ` AND user_id = ? ORDER BY id LIMIT ` + strconv.Itoa(limit)
 	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list email receipts: %w", err)
@@ -223,7 +223,7 @@ func (s *sqliteStore) ListEmailReceipts(filter store.EmailReceiptFilter) ([]stor
 
 // GetEmailReceipt reads one stored email receipt by ID.
 func (s *sqliteStore) GetEmailReceipt(id string) (store.EmailReceipt, error) {
-	rows, err := s.db.Query(`SELECT id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at FROM email_receipts WHERE id = ? AND user_id = :user_id`, id)
+	rows, err := s.db.Query(`SELECT id, gmail_message_id, thread_id, from_address, subject, message_date, verdict, merchant, receipt_date, amount_text, amount_cents, currency, reference, confidence, diagnostics_json, producer, producer_version, status, correction_json, scanned_at FROM email_receipts WHERE id = ? AND user_id = ?`, id)
 	if err != nil {
 		return store.EmailReceipt{}, fmt.Errorf("read email receipt: %w", err)
 	}
@@ -267,7 +267,7 @@ func (s *sqliteStore) ReviewEmailReceipt(id string, correction *store.EmailRecei
 		}
 		encoded = string(raw)
 	}
-	result, err := s.db.Exec(`UPDATE email_receipts SET correction_json = ?, status = ? WHERE id = ? AND user_id = :user_id`, encoded, store.EmailReceiptStatusConfirmed, id)
+	result, err := s.db.Exec(`UPDATE email_receipts SET correction_json = ?, status = ? WHERE id = ? AND user_id = ?`, encoded, store.EmailReceiptStatusConfirmed, id)
 	if err != nil {
 		return store.EmailReceipt{}, fmt.Errorf("review email receipt: %w", err)
 	}

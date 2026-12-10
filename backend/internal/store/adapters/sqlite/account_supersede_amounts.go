@@ -20,7 +20,7 @@ func supersedeTransactionAmounts(tx *userTx, model *types.FinancialModel, delete
 		if err != nil {
 			return fmt.Errorf("marshal transaction amount %s: %w", transaction.ID, err)
 		}
-		if _, err := tx.Exec(`UPDATE transactions SET amount_resolution_json = ? WHERE id = ? AND user_id = :user_id`, string(encoded), transaction.ID); err != nil {
+		if _, err := tx.Exec(`UPDATE transactions SET amount_resolution_json = ? WHERE id = ? AND user_id = ?`, string(encoded), transaction.ID); err != nil {
 			return fmt.Errorf("move transaction amount reference %s: %w", transaction.ID, err)
 		}
 	}
@@ -42,7 +42,7 @@ func supersedeRuleAmounts(tx *userTx, model *types.FinancialModel, deleted map[s
 		if err != nil {
 			return fmt.Errorf("marshal rule amount %s: %w", rule.ID, err)
 		}
-		if _, err := tx.Exec(`UPDATE recurrence_rules SET amount_resolution_json = ? WHERE id = ? AND user_id = :user_id`, string(encoded), rule.ID); err != nil {
+		if _, err := tx.Exec(`UPDATE recurrence_rules SET amount_resolution_json = ? WHERE id = ? AND user_id = ?`, string(encoded), rule.ID); err != nil {
 			return fmt.Errorf("move rule amount reference %s: %w", rule.ID, err)
 		}
 	}

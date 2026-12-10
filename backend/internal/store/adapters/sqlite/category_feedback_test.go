@@ -18,7 +18,7 @@ func mustJournalBankTransaction(t *testing.T, s *sqliteStore, name, bankKey, cat
 	}
 	for _, row := range rows {
 		var count int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM transaction_sync_keys WHERE transaction_id = ? AND bank_transaction_id = ? AND user_id = :user_id`, row.Transaction.ID, bankKey).Scan(&count); err != nil {
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM transaction_sync_keys WHERE transaction_id = ? AND bank_transaction_id = ? AND user_id = ?`, row.Transaction.ID, bankKey).Scan(&count); err != nil {
 			t.Fatal(err)
 		}
 		if count == 1 {

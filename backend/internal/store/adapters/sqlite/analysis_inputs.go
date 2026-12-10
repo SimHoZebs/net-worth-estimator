@@ -19,7 +19,7 @@ func observeBankTransaction(tx *userTx, observation *BankObservation) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`INSERT INTO transaction_source_facts(transaction_id, facts_json, user_id) VALUES (?, ?, :user_id)
+	_, err = tx.Exec(`INSERT INTO transaction_source_facts(transaction_id, facts_json, user_id) VALUES (?, ?, ?)
 		ON CONFLICT(user_id, transaction_id) DO UPDATE SET facts_json = excluded.facts_json
 		WHERE transaction_source_facts.facts_json != excluded.facts_json`, id, string(data))
 	if err != nil {
@@ -34,7 +34,7 @@ func observeBankTransaction(tx *userTx, observation *BankObservation) error {
 
 func analysisRevision(tx *userTx) (int64, error) {
 	var revision int64
-	err := tx.QueryRow(`SELECT revision FROM analysis_inputs WHERE user_id = :user_id`).Scan(&revision)
+	err := tx.QueryRow(`SELECT revision FROM analysis_inputs WHERE user_id = ?`).Scan(&revision)
 	if err == sql.ErrNoRows {
 		return 0, nil
 	}
@@ -45,7 +45,7 @@ func analysisRevision(tx *userTx) (int64, error) {
 // loading any findings, so Prepare can skip heavy loads on idle ticks.
 func (s *sqliteStore) AnalysisInputRevision() (int64, error) {
 	var revision int64
-	err := s.db.QueryRow(`SELECT revision FROM analysis_inputs WHERE user_id = :user_id`).Scan(&revision)
+	err := s.db.QueryRow(`SELECT revision FROM analysis_inputs WHERE user_id = ?`).Scan(&revision)
 	if err == sql.ErrNoRows {
 		return 0, nil
 	}
@@ -57,7 +57,7 @@ func loadAnalysisSnapshot(tx *userTx, revision int64) (types.AnalysisSnapshot, e
 	rows, err := tx.Query(`SELECT p.id, k.bridge_account_id, k.provider, p.pending, p.void, f.facts_json
 		FROM transaction_source_facts f JOIN transactions p ON p.user_id = f.user_id AND p.id = f.transaction_id
 		JOIN transaction_sync_keys k ON k.user_id = p.user_id AND k.transaction_id = p.id
-		WHERE f.user_id = :user_id ORDER BY p.id`)
+		WHERE f.user_id = ? ORDER BY p.id`)
 	if err != nil {
 		return result, err
 	}
@@ -108,7 +108,7 @@ func loadAnalysisAccounts(tx *userTx, bridges map[string]bool, extraTypes map[st
 	}
 	rows, err := tx.Query(`SELECT l.bridge_account_id, l.model_account_id, l.bridge_name, l.institution, COALESCE(a.kind, ''), a.statement_closing_day, a.statement_closing_day_source
 		FROM account_links l LEFT JOIN accounts a ON a.user_id = l.user_id AND a.id = l.model_account_id
-		WHERE l.user_id = :user_id ORDER BY l.bridge_account_id`)
+		WHERE l.user_id = ? ORDER BY l.bridge_account_id`)
 	if err != nil {
 		return result, err
 	}
@@ -142,7 +142,7 @@ func loadAnalysisAccounts(tx *userTx, bridges map[string]bool, extraTypes map[st
 	// observed instant plus the posted balance at that instant.
 	checkpointRows, err := tx.Query(`SELECT l.bridge_account_id, c.observed_at, c.balance FROM checkpoints c
 		JOIN account_links l ON l.user_id = c.user_id AND l.model_account_id = c.model_account_id
-		WHERE c.user_id = :user_id AND c.source = '` + store.SourceBankSync + `' ORDER BY c.observed_at`)
+		WHERE c.user_id = ? AND c.source = '` + store.SourceBankSync + `' ORDER BY c.observed_at`)
 	if err != nil {
 		return result, err
 	}
@@ -169,7 +169,7 @@ func loadAnalysisAccounts(tx *userTx, bridges map[string]bool, extraTypes map[st
 	debtRows, err := tx.Query(`SELECT DISTINCT l.bridge_account_id FROM checkpoints c
 		JOIN account_links l ON l.user_id = c.user_id AND l.model_account_id = c.model_account_id
 		JOIN checkpoint_available_balances b ON b.user_id = c.user_id AND b.model_account_id = c.model_account_id AND b.observed_at = c.observed_at
-		WHERE c.user_id = :user_id AND c.source = '` + store.SourceBankSync + `' AND c.balance < 0 AND b.available_balance > 0`)
+		WHERE c.user_id = ? AND c.source = '` + store.SourceBankSync + `' AND c.balance < 0 AND b.available_balance > 0`)
 	if err != nil {
 		return result, err
 	}

@@ -68,7 +68,7 @@ func TestReceiptsStayPlanScopedAndPreserveModel(t *testing.T) {
 		oldID := pair.receipt.ID
 		pair.receipt.ID = "identical-receipt-id"
 		payload, _ := json.Marshal(pair.receipt)
-		if _, err := pair.store.db.Exec(`UPDATE receipts SET id = ?, payload = ? WHERE id = ? AND user_id = :user_id`, pair.receipt.ID, string(payload), oldID); err != nil {
+		if _, err := pair.store.db.Exec(`UPDATE receipts SET id = ?, payload = ? WHERE id = ? AND user_id = ?`, pair.receipt.ID, string(payload), oldID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -161,20 +161,20 @@ func TestReceiptEligibilityQuotaAndClear(t *testing.T) {
 	if _, err := s.CreateReceipt(context.Background(), purchase.ID, "a.png", image); !errors.Is(err, ErrReceiptNotFound) {
 		t.Fatal("standalone purchase accepted transaction evidence", err)
 	}
-	if _, err := s.db.Exec(`UPDATE transactions SET pending = 1, source = 'banksync' WHERE id = ? AND user_id = :user_id`, p.ID); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET pending = 1, source = 'banksync' WHERE id = ? AND user_id = ?`, p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CreateReceipt(context.Background(), p.ID, "b.png", image); !errors.Is(err, ErrReceiptIneligible) {
 		t.Fatal("pending sync row accepted evidence")
 	}
-	if _, err := s.db.Exec(`UPDATE transactions SET pending = 0, source = 'user' WHERE id = ? AND user_id = :user_id`, p.ID); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET pending = 0, source = 'user' WHERE id = ? AND user_id = ?`, p.ID); err != nil {
 		t.Fatal(err)
 	}
 	r, err := s.CreateReceipt(context.Background(), p.ID, "a.png", image)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`UPDATE receipts SET size = ? WHERE id = ? AND user_id = :user_id`, ReceiptStorageLimit, r.ID); err != nil {
+	if _, err := s.db.Exec(`UPDATE receipts SET size = ? WHERE id = ? AND user_id = ?`, ReceiptStorageLimit, r.ID); err != nil {
 		t.Fatal(err)
 	}
 	image.Bytes = []byte("other pixels")
@@ -215,7 +215,7 @@ func TestReceiptModelReplacementAndOwnerPendingMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The old replace-on-write path always recomputed owner pending state.
-	if _, err := s.db.Exec(`UPDATE transactions SET pending=1 WHERE id=? AND user_id=:user_id`, p.ID); err != nil {
+	if _, err := s.db.Exec(`UPDATE transactions SET pending=1 WHERE id=? AND user_id=?`, p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.UpdateTransaction(p); err != nil {
@@ -253,7 +253,7 @@ func TestTransactionReceiptLinksTrackLifecycle(t *testing.T) {
 	}
 	stored := func() []string {
 		t.Helper()
-		rows, err := s.db.Query(`SELECT id FROM receipts WHERE transaction_id = ? AND user_id = :user_id ORDER BY id`, p.ID)
+		rows, err := s.db.Query(`SELECT id FROM receipts WHERE transaction_id = ? AND user_id = ? ORDER BY id`, p.ID)
 		if err != nil {
 			t.Fatal(err)
 		}

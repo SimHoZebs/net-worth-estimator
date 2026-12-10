@@ -8,8 +8,8 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Keep IN lists bounded like transaction-category reads. The named user
-// argument stays textually last because scoped query wrappers append it.
+// Keep IN lists bounded like transaction-category reads. The scope
+// placeholder stays textually last because scoped query wrappers append it.
 const transactionFactsChunkSize = 200
 
 // LoadTransactionSourceFacts reads retained evidence JSON for the named rows
@@ -49,7 +49,7 @@ func loadTransactionSourceFacts(db queryer, transactionIDs []string) (map[string
 			args = append(args, id)
 		}
 		rows, err := db.Query(`SELECT transaction_id, facts_json FROM transaction_source_facts
-			WHERE transaction_id IN (`+strings.Join(placeholders, ",")+`) AND user_id = :user_id`, args...)
+			WHERE transaction_id IN (`+strings.Join(placeholders, ",")+`) AND user_id = ?`, args...)
 		if err != nil {
 			return nil, err
 		}

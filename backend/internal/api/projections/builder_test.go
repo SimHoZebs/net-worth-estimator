@@ -228,6 +228,11 @@ func TestDeterministicFlightKeySeparatesUserWindowAndEvaluations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The flight key is a SHA-256 hex digest: bounded regardless of the
+	// evaluation tables' size.
+	if len(base) != 64 {
+		t.Fatalf("deterministic flight key length = %d, want 64 (hex SHA-256)", len(base))
+	}
 	same, err := (&handler{resourceID: "user-a"}).deterministicFlightKey(plainModel, settings(1, nil))
 	if err != nil || same != base {
 		t.Fatalf("identical requests must share a flight: %q vs %q (%v)", base, same, err)

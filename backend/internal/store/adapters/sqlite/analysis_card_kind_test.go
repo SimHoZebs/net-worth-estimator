@@ -102,7 +102,7 @@ func TestCardKindSnapshotFindingsAndLifecycle(t *testing.T) {
 	if err != nil || !claimed {
 		t.Fatalf("withdraw claim=%v err=%v", claimed, err)
 	}
-	if _, err := s.db.Exec(`UPDATE analysis_runs SET lease_until=0 WHERE id=? AND user_id=:user_id`, withdrawRun.ID); err != nil {
+	if _, err := s.db.Exec(`UPDATE analysis_runs SET lease_until=0 WHERE id=? AND user_id=?`, withdrawRun.ID); err != nil {
 		t.Fatal(err)
 	}
 	retry, _, claimed, err := s.ClaimAnalysis("card-kind", "card-kind-v3")

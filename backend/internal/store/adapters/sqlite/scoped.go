@@ -10,16 +10,13 @@ import (
 // Scope column is user_id referencing users(id); model-account
 // references use model_account_id/bridge_account_id to avoid collision.
 //
-// Placeholder order is load-bearing: the driver binds arguments to
-// placeholders sequentially by index and ignores sql.Named wrapping, so the
-// auto-appended :user_id argument binds to the LAST placeholder. Keep
-// :user_id (or any :named placeholder) textually last in every statement;
-// a ? after it silently binds the wrong values with no error.
-//
-// CI guard: TestScopedUserIDPlaceholderOrdering (scoped_user_id_test.go)
-// parses every non-test .go file in this package with go/ast and fails on
-// any string literal or + concatenation containing :user_id that has a ?
-// or other named placeholder after the first :user_id occurrence.
+// Placeholder order is load-bearing: callers pass arguments for every ?
+// placeholder except the trailing scope placeholder, and the helpers append
+// the user ID as the LAST argument, landing on that trailing ?. Every
+// scoped statement therefore keeps its scope placeholder trailing: a ?
+// after it silently binds the wrong values with no error. The one
+// multi-row insert (recordBankKeys) repeats the user argument per row and
+// executes on the raw transaction instead of through these helpers.
 type userDB struct {
 	*sql.DB
 	userID string
@@ -31,7 +28,7 @@ type userTx struct {
 }
 
 func userArgs(userID string, args []any) []any {
-	return append(args, sql.Named("user_id", userID))
+	return append(args, userID)
 }
 
 func (d *userDB) Exec(q string, args ...any) (sql.Result, error) {

@@ -69,7 +69,7 @@ func (s *sqliteStore) PreviewPatternToNewSchedule(findingID string) (types.Patte
 // decide what active means.
 func (s *sqliteStore) findPatternToNewSchedule(patternKey string) (types.PatternToNewSchedule, error) {
 	var record types.PatternToNewSchedule
-	err := s.db.QueryRow(`SELECT pattern_key, rule_id, created_at, merchant_key FROM analysis_promotions WHERE pattern_key = ? AND user_id = :user_id`, patternKey).Scan(&record.PatternKey, &record.ScheduleID, &record.CreatedAt, &record.MerchantKey)
+	err := s.db.QueryRow(`SELECT pattern_key, rule_id, created_at, merchant_key FROM analysis_promotions WHERE pattern_key = ? AND user_id = ?`, patternKey).Scan(&record.PatternKey, &record.ScheduleID, &record.CreatedAt, &record.MerchantKey)
 	if err == sql.ErrNoRows {
 		return record, store.ErrNotFound
 	}
@@ -80,7 +80,7 @@ func (s *sqliteStore) findPatternToNewSchedule(patternKey string) (types.Pattern
 // merchant key on each row lets auto-claim recognize a schedule even after its
 // display name was edited.
 func (s *sqliteStore) ListPatternToNewSchedules() ([]types.PatternToNewSchedule, error) {
-	rows, err := s.db.Query(`SELECT pattern_key, rule_id, created_at, merchant_key FROM analysis_promotions WHERE user_id = :user_id`)
+	rows, err := s.db.Query(`SELECT pattern_key, rule_id, created_at, merchant_key FROM analysis_promotions WHERE user_id = ?`)
 	if err != nil {
 		return nil, err
 	}

@@ -337,9 +337,9 @@ func TestProvisionReportsStaleLinks(t *testing.T) {
 		t.Fatalf("save link: %v", err)
 	}
 	execSyncSetup(t, store, []string{
-		`DELETE FROM account_displays WHERE account_id = 'checking' AND user_id = :user_id`,
-		`DELETE FROM accounts WHERE id = 'checking' AND user_id = :user_id`,
-		`DELETE FROM entity_ids WHERE id = 'checking' AND user_id = :user_id`,
+		`DELETE FROM account_displays WHERE account_id = 'checking' AND user_id = ?`,
+		`DELETE FROM accounts WHERE id = 'checking' AND user_id = ?`,
+		`DELETE FROM entity_ids WHERE id = 'checking' AND user_id = ?`,
 	})
 	resolved, provisioned, stale, err := store.ProvisionSyncAccounts([]SyncProvision{
 		{BridgeID: "bridge-checking", Name: "College", Currency: "USD"},

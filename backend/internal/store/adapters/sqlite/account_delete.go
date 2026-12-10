@@ -184,7 +184,7 @@ func deletionHasDirectSyncedEvidence(tx *userTx, model *types.FinancialModel, ac
 	accountIDs := orderedAccountIDs(model, accounts)
 	placeholders, args := sqlArgs(accountIDs)
 	var links int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM account_links WHERE model_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...).Scan(&links); err != nil {
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM account_links WHERE model_account_id IN (`+placeholders+`) AND user_id = ?`, args...).Scan(&links); err != nil {
 		return false, fmt.Errorf("count linked accounts for deletion: %w", err)
 	}
 	if links > 0 {
@@ -432,7 +432,7 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 	if err := purgeProjectionArtifactsTx(tx); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM analysis_payment_streams WHERE user_id = :user_id`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM analysis_payment_streams WHERE user_id = ?`); err != nil {
 		return fmt.Errorf("delete analysis payment streams: %w", err)
 	}
 	if err := deleteStatementAllocationsTx(tx, plan.accounts, plan.transactions); err != nil {
@@ -445,20 +445,20 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 		if err := deleteRuleTx(tx, ruleID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM analysis_promotions WHERE rule_id = ? AND user_id = :user_id`, ruleID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM analysis_promotions WHERE rule_id = ? AND user_id = ?`, ruleID); err != nil {
 			return fmt.Errorf("delete analysis promotion for rule %s: %w", ruleID, err)
 		}
 	}
 	for _, accountID := range plan.accountIDs {
-		if _, err := tx.Exec(`DELETE FROM analysis_findings WHERE json_extract(detection_json, '$.accountId') = ? AND user_id = :user_id`, accountID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM analysis_findings WHERE json_extract(detection_json, '$.accountId') = ? AND user_id = ?`, accountID); err != nil {
 			return fmt.Errorf("delete account analysis findings %s: %w", accountID, err)
 		}
 	}
 	for _, evaluationID := range plan.evaluationIDs {
-		if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE instance_id = ? AND user_id = :user_id`, evaluationID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM pinned_evaluations WHERE instance_id = ? AND user_id = ?`, evaluationID); err != nil {
 			return fmt.Errorf("unpin deleted evaluation %s: %w", evaluationID, err)
 		}
-		if _, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = :user_id`, evaluationID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM evaluations WHERE instance_id = ? AND user_id = ?`, evaluationID); err != nil {
 			return fmt.Errorf("delete dependent evaluation %s: %w", evaluationID, err)
 		}
 		if err := releaseRowID(tx, evaluationID); err != nil {
@@ -466,7 +466,7 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 		}
 	}
 	for _, purchaseID := range plan.purchaseIDs {
-		if _, err := tx.Exec(`DELETE FROM planned_purchases WHERE id = ? AND user_id = :user_id`, purchaseID); err != nil {
+		if _, err := tx.Exec(`DELETE FROM planned_purchases WHERE id = ? AND user_id = ?`, purchaseID); err != nil {
 			return fmt.Errorf("delete planned purchase %s: %w", purchaseID, err)
 		}
 		if err := releaseRowID(tx, purchaseID); err != nil {
@@ -474,7 +474,7 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 		}
 	}
 	placeholders, args := sqlArgs(plan.accountIDs)
-	if _, err := tx.Exec(`DELETE FROM payment_terms WHERE model_account_id IN (`+placeholders+`) AND user_id = :user_id`, args...); err != nil {
+	if _, err := tx.Exec(`DELETE FROM payment_terms WHERE model_account_id IN (`+placeholders+`) AND user_id = ?`, args...); err != nil {
 		return fmt.Errorf("delete payment terms: %w", err)
 	}
 	if err := deleteCheckpointsTx(tx, plan.accountIDs); err != nil {
@@ -491,7 +491,7 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 	if err := stripSharingPolicyAccounts(tx, plan.accounts); err != nil {
 		return err
 	}
-	result, err := tx.Exec(`DELETE FROM accounts WHERE id IN (`+placeholders+`) AND user_id = :user_id`, args...)
+	result, err := tx.Exec(`DELETE FROM accounts WHERE id IN (`+placeholders+`) AND user_id = ?`, args...)
 	if err != nil {
 		return fmt.Errorf("delete accounts: %w", err)
 	}
@@ -511,7 +511,7 @@ func applyAccountDeletion(tx *userTx, plan accountDeletionPlan) error {
 }
 
 func deleteStatementAllocationsTx(tx *userTx, accounts, transactions map[string]bool) error {
-	rows, err := tx.Query(`SELECT id, statement_id, transaction_id FROM statement_allocations WHERE user_id = :user_id`)
+	rows, err := tx.Query(`SELECT id, statement_id, transaction_id FROM statement_allocations WHERE user_id = ?`)
 	if err != nil {
 		return fmt.Errorf("read statement allocations for deletion: %w", err)
 	}
@@ -535,10 +535,10 @@ func deleteStatementAllocationsTx(tx *userTx, accounts, transactions map[string]
 		return err
 	}
 	for _, id := range ids {
-		if _, err := tx.Exec(`DELETE FROM statement_allocation_events WHERE allocation_id = ? AND user_id = :user_id`, id); err != nil {
+		if _, err := tx.Exec(`DELETE FROM statement_allocation_events WHERE allocation_id = ? AND user_id = ?`, id); err != nil {
 			return fmt.Errorf("delete statement allocation events %s: %w", id, err)
 		}
-		if _, err := tx.Exec(`DELETE FROM statement_allocations WHERE id = ? AND user_id = :user_id`, id); err != nil {
+		if _, err := tx.Exec(`DELETE FROM statement_allocations WHERE id = ? AND user_id = ?`, id); err != nil {
 			return fmt.Errorf("delete statement allocation %s: %w", id, err)
 		}
 		if err := releaseRowID(tx, id); err != nil {

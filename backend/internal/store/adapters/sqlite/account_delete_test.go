@@ -123,10 +123,10 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 		t.Fatalf("settings after cascade = %+v", settings)
 	}
 	var allocations, events int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM statement_allocations WHERE user_id = :user_id`).Scan(&allocations); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM statement_allocations WHERE user_id = ?`).Scan(&allocations); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM statement_allocation_events WHERE allocation_id = ? AND user_id = :user_id`, allocation.ID).Scan(&events); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM statement_allocation_events WHERE allocation_id = ? AND user_id = ?`, allocation.ID).Scan(&events); err != nil {
 		t.Fatal(err)
 	}
 	if allocations != 0 || events != 0 {
@@ -266,7 +266,7 @@ func TestDeleteAccountRejectsSyncedEvidence(t *testing.T) {
 		s := openSQLiteStore(t)
 		seedAccount(t, s, "manual")
 		execSyncSetup(t, s, []string{
-			`INSERT INTO checkpoints (id, position, model_account_id, balance, source, provider, observed_at, user_id) VALUES (9001, 9001, 'manual', 10, 'banksync', 'simplefin', 1769903999, :user_id)`,
+			`INSERT INTO checkpoints (id, position, model_account_id, balance, source, provider, observed_at, user_id) VALUES (9001, 9001, 'manual', 10, 'banksync', 'simplefin', 1769903999, ?)`,
 		})
 		if err := s.DeleteAccount("manual"); !errors.Is(err, store.ErrAccountSynced) {
 			t.Fatalf("delete bank checkpoint account = %v, want ErrAccountSynced", err)
@@ -288,8 +288,8 @@ func TestDeleteAccountRejectsSyncedEvidence(t *testing.T) {
 				destinations = `'["manual"]'`
 			}
 			execSyncSetup(t, s, []string{
-				`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, user_id) VALUES ('bank-tx', 'Bank', '` + source + `', ` + destinations + `, '` + syncTestAmountJSON + `', 1769903999, 1769903999, 'banksync', 0, 0, :user_id)`,
-				`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id) VALUES ('bank-tx', 0, 1, 0, :user_id)`,
+				`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, user_id) VALUES ('bank-tx', 'Bank', '` + source + `', ` + destinations + `, '` + syncTestAmountJSON + `', 1769903999, 1769903999, 'banksync', 0, 0, ?)`,
+				`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id) VALUES ('bank-tx', 0, 1, 0, ?)`,
 			})
 			if err := s.DeleteAccount("manual"); !errors.Is(err, store.ErrAccountSynced) {
 				t.Fatalf("delete bank transaction account = %v, want ErrAccountSynced", err)
@@ -335,8 +335,8 @@ func TestDeleteAccountRejectsSyncedAmountDependency(t *testing.T) {
 	seedAccount(t, s, "source")
 	amountJSON := `{"resolver":"expression","config":{"expression":"balance"},"inputs":{"balance":{"source":"provider","provider":"account-balance","arguments":{"id":"delete-me"}}}}`
 	execSyncSetup(t, s, []string{
-		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, user_id) VALUES ('bank-dependent', 'Bank balance', 'source', 'null', '` + amountJSON + `', 1769903999, 1769903999, 'banksync', 0, 0, :user_id)`,
-		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id) VALUES ('bank-dependent', 0, 1, 0, :user_id)`,
+		`INSERT INTO transactions (id, name, source_account_id, destination_account_ids, amount_resolution_json, posted_time, transaction_time, source, pending, void, user_id) VALUES ('bank-dependent', 'Bank balance', 'source', 'null', '` + amountJSON + `', 1769903999, 1769903999, 'banksync', 0, 0, ?)`,
+		`INSERT INTO transaction_sim (transaction_id, position, enabled, execution_order, user_id) VALUES ('bank-dependent', 0, 1, 0, ?)`,
 	})
 	if err := s.DeleteAccount("delete-me"); !errors.Is(err, store.ErrAccountSynced) {
 		t.Fatalf("delete account with bank amount dependency = %v, want ErrAccountSynced", err)
