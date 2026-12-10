@@ -92,6 +92,10 @@ func seedIngestLink(t *testing.T, st store.Store, bridgeID, modelID string) {
 func TestSyncAppliesAndMarksDirty(t *testing.T) {
 	st := openIngestStore(t)
 	seedIngestLink(t, st, "bridge-checking", "checking")
+	before, err := st.GetProjectionState()
+	if err != nil {
+		t.Fatalf("state before sync: %v", err)
+	}
 	checkpointAt := time.Date(2026, time.August, 2, 23, 59, 59, 0, time.UTC).Unix()
 	transactionAt := time.Date(2026, time.August, 3, 12, 0, 0, 0, time.UTC).Unix()
 	adapter := &fakeAdapter{
@@ -125,7 +129,7 @@ func TestSyncAppliesAndMarksDirty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("state: %v", err)
 	}
-	if state.Revision != 1 || !state.Dirty {
+	if state.Revision != before.Revision+1 || !state.Dirty {
 		t.Fatalf("run with writes must mark the projection dirty: %+v", state)
 	}
 }
