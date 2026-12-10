@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { AnalysisStatus } from "@/api/generated/model/analysisStatus.ts";
 import { useAnalyses } from "./analyses.ts";
 import { useUserScope } from "./useUserScope.ts";
@@ -16,18 +16,16 @@ function useProjectionFetching(
 ): boolean {
 	const client = useQueryClient();
 	const scope = useUserScope();
-	const subscribe = useCallback(
-		(notify: () => void) => client.getQueryCache().subscribe(notify),
-		[client],
-	);
-	const snapshot = useCallback(() => {
+	const subscribe = (notify: () => void) =>
+		client.getQueryCache().subscribe(notify);
+	const snapshot = () => {
 		return (
 			client.getQueryCache().findAll({
 				queryKey: [kind, scope.key],
 				fetchStatus: "fetching",
 			}).length > 0
 		);
-	}, [client, kind, scope.key]);
+	};
 	return useSyncExternalStore(subscribe, snapshot);
 }
 

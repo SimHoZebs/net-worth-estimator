@@ -29,6 +29,7 @@ export function useStatementPaymentReview(
 	// One memo keeps the suggestion reference stable across editor keystrokes
 	// while these inputs hold. A real statement or account change still
 	// invalidates it so TransactionDetail's insights memo recomputes.
+	// oxlint-disable react/preserve-manual-memoization -- React Compiler bailout (try/finally in this hook): the compiler cannot preserve this memo, so the manual memo stays until the compiler supports the construct.
 	const { matches, current, suggestion } = useMemo(() => {
 		const matches = (query.data?.matches ?? []).filter(isKnownBalanceMatch);
 		const allocation = query.data?.current;
@@ -83,6 +84,7 @@ export function useStatementPaymentReview(
 			},
 		};
 	}, [query.data, selection, transactionId, accounts]);
+	// oxlint-enable react/preserve-manual-memoization
 
 	return {
 		suggestion,

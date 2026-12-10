@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useState } from "react";
 import { AlertCircle, ArrowUpRight, Waves } from "lucide-react";
 import type { FlowGraph } from "../../api/flows.ts";
 import { flowNodeName } from "../../api/flows.ts";
@@ -18,7 +18,6 @@ import {
 	buildSankeyInput,
 	filterFlowEdges,
 	hasFlowCycle,
-	type AggregatedEdge,
 } from "../../domain/flowDiagram.ts";
 import { money, todayIso } from "../../domain/format.ts";
 import { defaultFlowWindow, type FlowWindow } from "../../domain/flowWindow.ts";
@@ -112,22 +111,15 @@ export function FlowsPage() {
 	// to a different lane. Derived during render, never synced by effect.
 	const selectedKey = selection.owner === graph ? selection.key : null;
 
-	const visible = useMemo<AggregatedEdge[]>(
-		() =>
-			graph
-				? aggregateFlowEdges(
-						filterFlowEdges(graph, {
-							movement: filters.movement,
-							accountId: filters.accountId,
-						}),
-					)
-				: [],
-		[graph, filters.movement, filters.accountId],
-	);
-	const input = useMemo(
-		() => (graph ? buildSankeyInput(graph, visible) : null),
-		[graph, visible],
-	);
+	const visible = graph
+		? aggregateFlowEdges(
+				filterFlowEdges(graph, {
+					movement: filters.movement,
+					accountId: filters.accountId,
+				}),
+			)
+		: [];
+	const input = graph ? buildSankeyInput(graph, visible) : null;
 	// A one-way flow layout cannot draw a loop, and it weighs only
 	// positive flow: cyclic or all-zero windows fall back to the table,
 	// which still lists every lane exactly.
@@ -138,7 +130,7 @@ export function FlowsPage() {
 	const sankeyHeight = input
 		? Math.max(280, input.nodes.length * 44 + 128)
 		: 280;
-	const selected = useMemo<AggregatedEdge | null>(() => {
+	const selected = (() => {
 		if (!selectedKey || !input) return null;
 		const found = input.lanes.find((lane) => lane.laneId === selectedKey);
 		return found
@@ -148,19 +140,13 @@ export function FlowsPage() {
 					members: found.members,
 				}
 			: null;
-	}, [input, selectedKey]);
+	})();
 
-	const selectLane = useCallback(
-		(laneId: string | null) => {
-			setSelection({ owner: graph, key: laneId });
-			setExpanded(false);
-		},
-		[graph],
-	);
-	const nameOf = useCallback(
-		(id: string) => (graph ? flowNodeName(graph, id) : id),
-		[graph],
-	);
+	const selectLane = (laneId: string | null) => {
+		setSelection({ owner: graph, key: laneId });
+		setExpanded(false);
+	};
+	const nameOf = (id: string) => (graph ? flowNodeName(graph, id) : id);
 	const chartDescription = `${input?.lanes.length ?? 0} money flows. Arrow keys move between flows; Enter inspects the focused flow's transactions. The focused flow is also announced directly.`;
 	const changeFilters = (change: Partial<FlowFilterState>) => {
 		setFilters((current) => ({ ...current, ...change }));

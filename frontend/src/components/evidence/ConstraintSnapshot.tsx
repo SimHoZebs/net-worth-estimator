@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { money } from "../../domain/format.ts";
 import { dateLabel } from "../../domain/format.ts";
 import type { Account, Transaction } from "../../domain/model.ts";
@@ -48,9 +48,9 @@ export function ConstraintSnapshot({
 	// removed saved rule) renders as no selection and closes it.
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const transferState = useTransferPeers(transactions, accounts);
-	const groupedRows = useMemo(
-		() => groupConsecutiveBy(ledger.rows, (row) => row.transaction.date),
-		[ledger.rows],
+	const groupedRows = groupConsecutiveBy(
+		ledger.rows,
+		(row) => row.transaction.date,
 	);
 	const selected =
 		selectedId === null

@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronRight, Wallet } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import {
@@ -68,7 +68,7 @@ export function SafeSpendingPreview({
 	const [transactionOrder, setTransactionOrder] = useState<TransactionOrder>(
 		DEFAULT_TRANSACTION_ORDER,
 	);
-	const accountList = useMemo(() => accounts ?? [], [accounts]);
+	const accountList = accounts ?? [];
 	const noCashAccount =
 		summary.data?.reasons?.includes("cash-accounts-missing") ?? false;
 	const activity = useSafeSpendingActivity({

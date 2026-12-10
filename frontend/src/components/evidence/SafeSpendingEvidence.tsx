@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { dateLabel, money } from "../../domain/format.ts";
 import type { Projection } from "../../domain/result.ts";
 import { upcomingTransactions } from "../../domain/upcoming.ts";
@@ -32,20 +32,15 @@ export function SafeSpendingEvidence({
 	const [order, setOrder] = useState<TransactionOrder>(
 		DEFAULT_TRANSACTION_ORDER,
 	);
-	const window = useMemo(
-		() => (startDate ? upcomingTransactions({ startDate, projection }) : null),
-		[startDate, projection],
-	);
-	const ordered = useMemo(
-		() =>
-			sortTransactionsByDate({
-				items: window?.events ?? [],
-				getDate: (event) => event.date,
-				getId: (event) => event.transactionId,
-				order,
-			}),
-		[window, order],
-	);
+	const window = startDate
+		? upcomingTransactions({ startDate, projection })
+		: null;
+	const ordered = sortTransactionsByDate({
+		items: window?.events ?? [],
+		getDate: (event) => event.date,
+		getId: (event) => event.transactionId,
+		order,
+	});
 	if (!startDate || !window) {
 		return (
 			<div aria-busy="true">

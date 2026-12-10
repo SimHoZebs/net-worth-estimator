@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import type { AccountKind, JsonValue } from "@/api/contracts.ts";
 import { ACCOUNT_KINDS } from "@/domain/accountKinds.ts";
 import { AccountToggle } from "@/components/AccountToggle.tsx";
@@ -127,35 +127,24 @@ export function IndependenceConfigure({ instanceId }: { instanceId: string }) {
 	const savedAccounts = useSavedAccounts();
 	const catalog = useTransactionCatalog();
 	const readOnly = useServerStatus().data?.readOnly ?? false;
-	const row = useMemo(
-		() =>
-			summary.data?.evaluations.financialIndependence.find(
-				(item) => item.instanceId === instanceId,
-			) ?? null,
-		[summary.data, instanceId],
-	);
-	const accounts = useMemo(
-		() =>
-			(savedAccounts ?? []).map((account) => ({
-				id: account.id,
-				name: account.name,
-				kind: parseUnion(account.kind, ACCOUNT_KINDS) ?? "cash",
-				color: account.color ?? null,
-			})),
-		[savedAccounts],
-	);
-	const incomeCandidates = useMemo(() => {
-		const seen = new Set<string>();
-		return (catalog.data?.items ?? [])
-			.map((item) => ({
-				id: item.id,
-				name: item.name,
-				detail: item.kind === "schedule" ? "Recurring" : "One-time",
-			}))
-			.filter((item) =>
-				seen.has(item.id) ? false : (seen.add(item.id), true),
-			);
-	}, [catalog.data]);
+	const row =
+		summary.data?.evaluations.financialIndependence.find(
+			(item) => item.instanceId === instanceId,
+		) ?? null;
+	const accounts = (savedAccounts ?? []).map((account) => ({
+		id: account.id,
+		name: account.name,
+		kind: parseUnion(account.kind, ACCOUNT_KINDS) ?? "cash",
+		color: account.color ?? null,
+	}));
+	const seen = new Set<string>();
+	const incomeCandidates = (catalog.data?.items ?? [])
+		.map((item) => ({
+			id: item.id,
+			name: item.name,
+			detail: item.kind === "schedule" ? "Recurring" : "One-time",
+		}))
+		.filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
 
 	// Await first-load data, but keep the mounted draft during background refetches.
 	if (

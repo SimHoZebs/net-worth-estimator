@@ -1,5 +1,5 @@
 import { CircleHelp } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
 	TRAILING_NET_WORTH_DAYS,
 	trailingDailyPoints,
@@ -89,17 +89,13 @@ export function ProjectionChart({
 	const [days, setDays] = useState<number>(TRAILING_NET_WORTH_DAYS);
 	const [view, setView] = useState<"total" | "accounts">("total");
 	useEffect(preloadPlots, []);
-	const trendAccounts = useMemo(
-		() =>
-			visibleAccounts(accounts ?? [])
-				.filter((account) => account.enabled)
-				.map((account) => ({
-					id: account.id,
-					name: account.name,
-					display: account.display,
-				})),
-		[accounts],
-	);
+	const trendAccounts = visibleAccounts(accounts ?? [])
+		.filter((account) => account.enabled)
+		.map((account) => ({
+			id: account.id,
+			name: account.name,
+			display: account.display,
+		}));
 	// The Outlook owner mounts the projection once and passes its mapped
 	// result to every consumer. The chart only renders the result it receives.
 	const {
@@ -115,11 +111,9 @@ export function ProjectionChart({
 	// rows expand into one daily point per day via latest-known fill. The
 	// past already happened, so there is one observed line and no scenarios.
 	const today = todayIso();
-	const daily = useMemo(
-		() =>
-			projection ? trailingDailyPoints(projection.points, today, days) : null,
-		[projection, today, days],
-	);
+	const daily = projection
+		? trailingDailyPoints(projection.points, today, days)
+		: null;
 	if (!daily || !projection) {
 		// Only data slots skeletonize, and only while data is absent.
 		if (!pending && accounts !== null)

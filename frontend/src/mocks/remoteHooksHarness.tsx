@@ -5,13 +5,7 @@ import {
 	renderHook as renderHookRTL,
 	waitFor,
 } from "@testing-library/react";
-import {
-	createElement,
-	Fragment,
-	StrictMode,
-	useMemo,
-	type ReactNode,
-} from "react";
+import { createElement, Fragment, StrictMode, type ReactNode } from "react";
 import { expect, vi } from "vitest";
 import { setupToastSpy, type ToastRecord } from "./toastSpy.ts";
 export { setupToastSpy, type ToastRecord };
@@ -62,10 +56,9 @@ export function useRemoteWorkspace() {
 	const mutationError = useWorkspaceWriteError();
 	const saving = useWorkspaceSaving();
 	const savedAccounts = useSavedAccounts();
-	const model = useMemo(
-		() => (status.data?.hasModel ? { accounts: savedAccounts ?? [] } : null),
-		[status.data?.hasModel, savedAccounts],
-	);
+	const model = status.data?.hasModel
+		? { accounts: savedAccounts ?? [] }
+		: null;
 	const error =
 		(mutationError instanceof Error ? mutationError.message : null) ??
 		status.error?.message ??

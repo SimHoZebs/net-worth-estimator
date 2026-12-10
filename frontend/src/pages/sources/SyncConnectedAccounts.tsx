@@ -1,5 +1,5 @@
 import { Ellipsis, Landmark, Link2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { AccountIcon } from "../../components/AccountIcon.tsx";
 import {
@@ -54,19 +54,14 @@ export function SyncConnectedAccounts({
 	const byId = new Map(
 		(savedAccounts ?? []).map((account) => [account.id, account]),
 	);
-	const linkedAccountIDs = useMemo(
-		() => new Set((links.data ?? []).map((link) => link.modelAccountId)),
-		[links.data],
+	const linkedAccountIDs = new Set(
+		(links.data ?? []).map((link) => link.modelAccountId),
 	);
-	const manualAccounts = useMemo(
-		() =>
-			(savedAccounts ?? []).filter(
-				(account) =>
-					!isGroupedDisplay(account) &&
-					!account.readOnly &&
-					!linkedAccountIDs.has(account.id),
-			),
-		[linkedAccountIDs, savedAccounts],
+	const manualAccounts = (savedAccounts ?? []).filter(
+		(account) =>
+			!isGroupedDisplay(account) &&
+			!account.readOnly &&
+			!linkedAccountIDs.has(account.id),
 	);
 	return (
 		<>

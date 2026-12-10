@@ -1,5 +1,4 @@
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import {
 	addPatternToExistingSchedule,
@@ -186,31 +185,25 @@ export function useCreatePatternToNewSchedule() {
 export function usePatternToNewSchedulePreviews(findingIds: string[]) {
 	const scope = useUserScope();
 	const idsKey = findingIds.filter(Boolean).join("\u0000");
-	const ids = useMemo(
-		() => (idsKey === "" ? [] : idsKey.split("\u0000")),
-		[idsKey],
-	);
-	const queryOptions = useMemo(
-		() => ({
-			queries: ids.map((findingId) => ({
-				queryKey: [
-					...analysisFindingsKey(scope),
-					"pattern-to-new-schedule-preview",
-					findingId,
-				],
-				enabled: scope.status === "ready",
-				queryFn: async ({ signal }: { signal?: AbortSignal }) => {
-					const result = (
-						await previewPatternToNewSchedule(findingId, { signal })
-					).data;
-					if (scope !== getUserScope()) throw new UserScopeError();
-					return result.preview;
-				},
-				staleTime: 5_000,
-			})),
-		}),
-		[ids, scope],
-	);
+	const ids = idsKey === "" ? [] : idsKey.split("\u0000");
+	const queryOptions = {
+		queries: ids.map((findingId) => ({
+			queryKey: [
+				...analysisFindingsKey(scope),
+				"pattern-to-new-schedule-preview",
+				findingId,
+			],
+			enabled: scope.status === "ready",
+			queryFn: async ({ signal }: { signal?: AbortSignal }) => {
+				const result = (
+					await previewPatternToNewSchedule(findingId, { signal })
+				).data;
+				if (scope !== getUserScope()) throw new UserScopeError();
+				return result.preview;
+			},
+			staleTime: 5_000,
+		})),
+	};
 	const results = useQueries(queryOptions, serverQueryClient());
 	const byFindingId = new Map<string, PatternToNewSchedulePreview>();
 	ids.forEach((findingId, index) => {

@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { TransactionAnalysisProvider } from "../../../components/analysis/TransactionAnalysis.tsx";
 import { TransactionDetail } from "../../../components/activity/TransactionDetail.tsx";
 import { TransactionSortButton } from "../../../components/activity/TransactionSortButton.tsx";
@@ -34,10 +33,7 @@ export function SafeSpendingActivityPanel({
 	transactionOrder: TransactionOrder;
 	onTransactionOrderChange: (order: TransactionOrder) => void;
 }) {
-	const savedById = useMemo(
-		() => new Map(transactions.map((saved) => [saved.id, saved])),
-		[transactions],
-	);
+	const savedById = new Map(transactions.map((saved) => [saved.id, saved]));
 	const transferState = useTransferPeers(transactions, accounts);
 	const visible = [...activity.spending, ...activity.cashPayments];
 	const { selected, inspect, close } = useTransactionSelection(

@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { ListTransferLinksResponse } from "@/api/generated/model/listTransferLinksResponse.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
@@ -32,30 +31,21 @@ export function useSafeSpendingActivity({
 	transferLinksError?: boolean;
 	order?: TransactionOrder;
 }): SafeSpendingActivity | undefined {
-	return useMemo(() => {
-		if (
-			!summary ||
-			accounts === null ||
-			transactions === null ||
-			transferLinks === undefined ||
-			transferLinksError
-		)
-			return undefined;
-		return buildSafeSpendingActivity({
-			accounts,
-			transactions,
-			trackedIds: summary.effectiveCardAccountIds ?? [],
-			spendingIds: summary.effectiveCashAccountIds ?? [],
-			summary,
-			transferLinks: transferLinks.links ?? [],
-			order,
-		});
-	}, [
-		summary,
+	if (
+		!summary ||
+		accounts === null ||
+		transactions === null ||
+		transferLinks === undefined ||
+		transferLinksError
+	)
+		return undefined;
+	return buildSafeSpendingActivity({
 		accounts,
 		transactions,
-		transferLinks,
-		transferLinksError,
+		trackedIds: summary.effectiveCardAccountIds ?? [],
+		spendingIds: summary.effectiveCashAccountIds ?? [],
+		summary,
+		transferLinks: transferLinks.links ?? [],
 		order,
-	]);
+	});
 }

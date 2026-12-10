@@ -1,5 +1,4 @@
 import { Flag, Plus } from "lucide-react";
-import { useMemo } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import {
 	Empty,
@@ -54,21 +53,12 @@ export function EvaluationsPage() {
 	// the static add action behind the async rows, so the page renders
 	// immediately.
 	const summary = useEvaluationSummary();
-	const savedIds = useMemo(
-		() => summaryInstanceIds(summary.data),
-		[summary.data],
-	);
-	const savedEvaluations = useMemo(
-		() => summaryEvaluations(summary.data),
-		[summary.data],
-	);
-	const financialIndependenceEnabled = useMemo(
-		() =>
-			summary.data?.evaluations.financialIndependence.some(
-				(item) => item.enabled,
-			) ?? false,
-		[summary.data],
-	);
+	const savedIds = summaryInstanceIds(summary.data);
+	const savedEvaluations = summaryEvaluations(summary.data);
+	const financialIndependenceEnabled =
+		summary.data?.evaluations.financialIndependence.some(
+			(item) => item.enabled,
+		) ?? false;
 	const projectionQuery = useRemoteProjection({
 		// Reuse the regular range request for configured financial independence
 		// confidence. Inspecting dates and evidence never starts a calculation.
@@ -87,14 +77,10 @@ export function EvaluationsPage() {
 	// so the pin control stays enabled once outcomes arrive.
 	const pinsBlocked = (status?.readOnly ?? false) || pending;
 	const pinnedSet = new Set(pinnedIds ?? []);
-	const archivedIds = useMemo(
-		() =>
-			new Set(
-				(savedAccounts ?? [])
-					.filter((account) => account.archived)
-					.map((account) => account.id),
-			),
-		[savedAccounts],
+	const archivedIds = new Set(
+		(savedAccounts ?? [])
+			.filter((account) => account.archived)
+			.map((account) => account.id),
 	);
 	// While the projection is pending, saved rows render as pending cards
 	// through the same registry; once it lands, the one projection list

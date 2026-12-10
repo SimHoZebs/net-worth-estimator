@@ -9,7 +9,7 @@ import {
 	Repeat,
 } from "lucide-react";
 import { Reorder, useDragControls } from "motion/react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { money } from "../../domain/format.ts";
 import type { Account, Transaction } from "../../domain/model.ts";
 import type { Schedule } from "@/api/generated/model/schedule.ts";
@@ -133,20 +133,16 @@ export function RecurringRules({
 	onEdit: (target: EditorTarget) => void;
 }) {
 	const status = useServerStatus().data;
-	const cadenceById = useMemo(
-		() =>
-			new Map(
-				rules.map((rule) => {
-					const recurrence = recurrenceFromScheduleLike(rule);
-					return [
-						rule.id,
-						recurrence
-							? recurrenceSentence(recurrence, rule.startDate)
-							: "Recurring",
-					];
-				}),
-			),
-		[rules],
+	const cadenceById = new Map(
+		rules.map((rule) => {
+			const recurrence = recurrenceFromScheduleLike(rule);
+			return [
+				rule.id,
+				recurrence
+					? recurrenceSentence(recurrence, rule.startDate)
+					: "Recurring",
+			];
+		}),
 	);
 	const cadenceOf = (id: string) => cadenceById.get(id) ?? "Recurring";
 	const [editing, setEditing] = useState(false);
@@ -156,11 +152,11 @@ export function RecurringRules({
 	// rules in endpoint order, so the list renders the identical values
 	// every other saved grid shows.
 	const scheduleTransactions = useSavedScheduleTransactions();
-	const rows = useMemo(() => {
+	const rows = (() => {
 		if (scheduleTransactions === null) return [];
 		const ids = new Set(rules.map((rule) => rule.id));
 		return scheduleTransactions.filter((row) => ids.has(row.id));
-	}, [scheduleTransactions, rules]);
+	})();
 	// Local identity only: the rule is resolved from current rows each
 	// render, so updates stay current while a removed rule renders as no
 	// selection and closes the detail.
@@ -191,7 +187,7 @@ export function RecurringRules({
 	// re-renders and resets motion's internal order before siblings can
 	// displace. Instead a gesture snapshots a temporary order at drag start,
 	// plays out in that draft, and settles explicitly on drop.
-	const savedIds = useMemo(() => rows.map((row) => row.id), [rows]);
+	const savedIds = rows.map((row) => row.id);
 	const [draftIds, setDraftIds] = useState<string[] | null>(null);
 	const draftRef = useRef<string[] | null>(null);
 	const setDraft = (next: string[] | null) => {
@@ -205,20 +201,18 @@ export function RecurringRules({
 	// unchanged gesture never holds a stale copy.
 	const displayedIds =
 		draftIds && !sameOrder(draftIds, savedIds) ? draftIds : savedIds;
-	const orderedRules = useMemo(() => {
-		const byId = new Map(rows.map((row) => [row.id, row]));
-		const ordered = displayedIds
-			.map((id) => byId.get(id))
-			.filter((item): item is Transaction => item !== undefined);
-		const seen = new Set(ordered.map((transaction) => transaction.id));
-		for (const transaction of rows) {
-			if (!seen.has(transaction.id)) {
-				seen.add(transaction.id);
-				ordered.push(transaction);
-			}
+	const byId = new Map(rows.map((row) => [row.id, row]));
+	const ordered = displayedIds
+		.map((id) => byId.get(id))
+		.filter((item): item is Transaction => item !== undefined);
+	const seen = new Set(ordered.map((transaction) => transaction.id));
+	for (const transaction of rows) {
+		if (!seen.has(transaction.id)) {
+			seen.add(transaction.id);
+			ordered.push(transaction);
 		}
-		return ordered;
-	}, [rows, displayedIds]);
+	}
+	const orderedRules = ordered;
 	const beginGesture = () => {
 		if (draftRef.current === null) {
 			setDraft(rows.map((row) => row.id));

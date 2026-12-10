@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
 import { toGeneratedProjectionRequestBody } from "../api/contracts.ts";
 import { buildFlowGraph } from "../api/generated/endpoints.ts";
 import type { FlowsOutputBody } from "../api/generated/model/index.ts";
@@ -78,10 +77,7 @@ export function useFlowGraph(window: FlowWindow | null) {
 		scoped.rows.schedules !== undefined &&
 		scoped.rows.transactions !== undefined &&
 		scoped.rows.evaluations !== undefined;
-	const baseKey = useMemo(
-		() => (rowsReady ? scoped.modelKey : "pending"),
-		[rowsReady, scoped.modelKey],
-	);
+	const baseKey = rowsReady ? scoped.modelKey : "pending";
 	const startDate = window?.startDate;
 	const endDate = window?.endDate;
 	return useQuery<FlowGraph, Error>(

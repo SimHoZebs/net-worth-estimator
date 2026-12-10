@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { recordTransaction } from "@/api/generated/endpoints.ts";
 import { visibleAccounts } from "../../domain/model.ts";
 import { dateLabel, todayIso } from "../../domain/format.ts";
@@ -42,16 +42,11 @@ export function AddTransactionDialog({
 	// useSavedStartDate return null until their queries load).
 	const savedAccountsQuery = useSavedAccounts();
 	const savedStartDate = useSavedStartDate();
-	const savedAccounts = useMemo(
-		() => visibleAccounts(savedAccountsQuery ?? []),
-		[savedAccountsQuery],
-	);
+	const savedAccounts = visibleAccounts(savedAccountsQuery ?? []);
 	const fallbackStart = savedStartDate ?? todayIso();
 	const catalog = useTransactionCatalog();
-	const claimSchedules = useMemo(
-		() =>
-			(catalog.data?.items ?? []).filter((item) => item.kind === "schedule"),
-		[catalog.data],
+	const claimSchedules = (catalog.data?.items ?? []).filter(
+		(item) => item.kind === "schedule",
 	);
 	// The create form picks from the server occurrence list for the chosen
 	// schedule: closest to the new transaction's own day first.

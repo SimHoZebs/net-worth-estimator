@@ -1,5 +1,4 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
 import { getSafeSpendingSummary } from "@/api/generated/endpoints.ts";
 import type { SafeSpendingSettings } from "@/api/contracts.ts";
 import type { TransactionRow } from "@/api/generated/model/transactionRow.ts";
@@ -102,10 +101,8 @@ export function useSafeSpendingSummary() {
 	const coherent = revisions.every(
 		(revision) => revision != null && revision === revisions[0],
 	);
-	const categories = useMemo(
-		() =>
-			transactionCategoryFingerprint(scoped.rows.transactions?.transactions),
-		[scoped.rows.transactions],
+	const categories = transactionCategoryFingerprint(
+		scoped.rows.transactions?.transactions,
 	);
 	return useQuery(
 		{

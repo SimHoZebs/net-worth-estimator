@@ -16,7 +16,7 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
 	isExcluded,
 	scheduleTransaction,
@@ -294,7 +294,7 @@ function useTransactionEdit({
 	} = editor;
 	// Non-blocking guidance from the client-side mirrors of server rules;
 	// saving stays open and the server remains the validation authority.
-	const guidance = useMemo(() => {
+	const guidance = (() => {
 		if (savedTransaction.kind === "schedule") {
 			if (draft.recurrence === null) return null;
 			const values = detailScheduleValues({
@@ -311,7 +311,7 @@ function useTransactionEdit({
 		return values instanceof Error
 			? values.message
 			: validateTransactionValues(values);
-	}, [draft, savedTransaction]);
+	})();
 	const submit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const claimOnlySave =
@@ -653,11 +653,9 @@ export function TransactionDetail({
 		savedTransactions !== null && scheduleTransactions !== null;
 	// Claim targets and void candidates span both row kinds; rules arrive
 	// mapped once at the row-query boundary.
-	const allTransactions = useMemo(() => {
-		const rows = [...canonicalTransactions, ...(scheduleTransactions ?? [])];
-		const byId = new Map(rows.map((row) => [row.id, row]));
-		return [...byId.values()];
-	}, [canonicalTransactions, scheduleTransactions]);
+	const rows = [...canonicalTransactions, ...(scheduleTransactions ?? [])];
+	const byId = new Map(rows.map((row) => [row.id, row]));
+	const allTransactions = [...byId.values()];
 	// Claim candidates come from the server occurrence list for the selected
 	// schedule, closest to the day the transaction actually happened first.
 	// The row's own saved claim always stays listed.
@@ -686,9 +684,8 @@ export function TransactionDetail({
 	const hasPostedDate = edit.draft.postedDate !== "";
 	const fromAccount = accountFor(accounts, edit.draft.fromId || null);
 	const toAccount = accountFor(accounts, edit.draft.toId || null);
-	const accountNameById = useMemo(
-		() => new Map(accounts.map((account) => [account.id, account.name])),
-		[accounts],
+	const accountNameById = new Map(
+		accounts.map((account) => [account.id, account.name]),
 	);
 	const fromAccountLabel = (value: string | null): string => {
 		if (!value) return "External income";
@@ -822,9 +819,9 @@ export function TransactionDetail({
 	const [sharingOpen, setSharingOpen] = useState(false);
 	const findingsQuery = useAnalysisFindings(once ? [savedTransaction.id] : []);
 	const grantsQuery = useSharingGrants();
-	const insightNames = useMemo(() => {
-		return new Map(allTransactions.map((row) => [row.id, row.name]));
-	}, [allTransactions]);
+	const insightNames = new Map(
+		allTransactions.map((row) => [row.id, row.name]),
+	);
 	const statementReview = useStatementPaymentReview(
 		savedTransaction.id,
 		once && !savedTransaction.pending && !savedTransaction.void,
@@ -832,37 +829,23 @@ export function TransactionDetail({
 		accounts,
 	);
 	const statementSuggestion = statementReview.suggestion;
-	const insightSuggestions = useMemo(
-		() =>
-			once
-				? buildInsightSuggestions({
-						findings: findingsQuery.data?.findings ?? [],
-						transactionId: savedTransaction.id,
-						holdRow: savedTransaction,
-						candidates: settleCandidateRows,
-						statementMatches: statementSuggestion ? [statementSuggestion] : [],
-					})
-				: [],
-		[
-			once,
-			findingsQuery.data?.findings,
-			savedTransaction,
-			settleCandidateRows,
-			statementSuggestion,
-		],
-	);
+	const insightSuggestions = once
+		? buildInsightSuggestions({
+				findings: findingsQuery.data?.findings ?? [],
+				transactionId: savedTransaction.id,
+				holdRow: savedTransaction,
+				candidates: settleCandidateRows,
+				statementMatches: statementSuggestion ? [statementSuggestion] : [],
+			})
+		: [];
 	// A hold's merge suggestion stays actionable for the owner: only the
 	// app-level read-only gate blocks a void hold. A managed loan schedule
 	// locks insights with the rest of the detail.
 	const insightReadOnly = savedTransaction.void
 		? Boolean(readOnly)
 		: Boolean(readOnly) || managedLoanSchedule;
-	const sharedIntents = useMemo(
-		() =>
-			(grantsQuery.data ?? []).filter(
-				(grant) => grant.transactionId === savedTransaction.id,
-			),
-		[grantsQuery.data, savedTransaction.id],
+	const sharedIntents = (grantsQuery.data ?? []).filter(
+		(grant) => grant.transactionId === savedTransaction.id,
 	);
 	const sharedCount = sharedIntents.filter(
 		(intent) => intent.intent === "shared",

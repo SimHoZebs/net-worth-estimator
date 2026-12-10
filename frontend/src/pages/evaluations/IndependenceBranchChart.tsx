@@ -1,7 +1,6 @@
 import { defineChart, dot, lineY, ruleX, ruleY } from "@tanstack/charts";
 import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
-import { useMemo } from "react";
 import {
 	Table,
 	TableBody,
@@ -27,16 +26,12 @@ export function IndependenceBranchChart({
 	const trajectory = candidate.outcome?.trajectory;
 	const failure = candidate.outcome?.firstShortfallDate ?? null;
 	const rows = trajectory ?? [];
-	const points = useMemo(
-		() =>
-			(trajectory ?? []).map((row) => ({
-				time: utcDate(row.date).getTime(),
-				balance: row.balance,
-				date: row.date,
-			})),
-		[trajectory],
-	);
-	const definition = useMemo(() => {
+	const points = (trajectory ?? []).map((row) => ({
+		time: utcDate(row.date).getTime(),
+		balance: row.balance,
+		date: row.date,
+	}));
+	const definition = (() => {
 		const first = points[0];
 		const last = points.at(-1);
 		if (!first || !last) return null;
@@ -90,7 +85,7 @@ export function IndependenceBranchChart({
 				},
 			},
 		});
-	}, [points, failure]);
+	})();
 	const first = rows[0];
 	const last = rows.at(-1);
 	if (!definition || !first || !last) return null;

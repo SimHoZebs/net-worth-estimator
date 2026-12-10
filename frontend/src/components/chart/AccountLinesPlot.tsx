@@ -4,7 +4,6 @@ import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scalePoint } from "@tanstack/charts/scales/point";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { useMemo } from "react";
 import {
 	type AccountTrendPoint,
 	accountTrendRows,
@@ -56,113 +55,105 @@ export function AccountLinesPlot({
 	}>;
 	height?: number;
 }) {
-	const { rows, series } = useMemo(
-		() => accountTrendRows({ points, accounts }),
-		[points, accounts],
-	);
-	const styles = useMemo(() => {
-		const dashes = assignAccountDashes(series);
-		return series.map((entry, index) => {
-			const { tone } = seriesTexture(entry.colorIndex);
-			return { entry, color: toneToken(tone), dash: dashes[index] };
-		});
-	}, [series]);
-	const { low, high, showZero } = useMemo(() => {
+	const { rows, series } = accountTrendRows({ points, accounts });
+	const dashes = assignAccountDashes(series);
+	const styles = series.map((entry, index) => {
+		const { tone } = seriesTexture(entry.colorIndex);
+		return { entry, color: toneToken(tone), dash: dashes[index] };
+	});
+	const { low, high, showZero } = (() => {
 		const { low, high } = netWorthDomain(rows.map((row) => row.balance));
 		// Same sign-adaptive floor as the total line: the $0 rule renders
 		// exactly when the scale includes it.
 		return { low, high, showZero: high >= 0 };
-	}, [rows]);
-	const definition = useMemo(() => {
-		const names = series.map((entry) => entry.name);
-		const dashById = new Map(styles.map((style) => [style.entry.id, style]));
-		// One line mark per series: strokeDasharray is whole-mark, so
-		// per-series dashes need per-series marks. The shared color channel
-		// keeps grouping and grouped focus working.
-		const lines = series.map((entry) => {
-			const style = dashById.get(entry.id)!;
-			return lineY(
-				rows.filter((row) => row.account === entry.name),
-				{
-					x: "date",
-					y: "balance",
-					color: "account",
-					stroke: style.color,
-					strokeWidth: 2.25,
-					lineCap: "round",
-					...(style.dash ? { strokeDasharray: style.dash } : {}),
-				},
-			);
-		});
-		return defineChart(({ width }) => ({
-			// The rotated axis title costs ~25px of plot width; drop it in
-			// narrow containers and let the compact tick labels carry units.
-			marks: [
-				...lines,
-				...(showZero ? [ruleY([0])] : []),
-				crosshair({
-					x: {
-						label: {
-							format: (value) =>
-								typeof value === "string" ? monthDay(value) : String(value),
-						},
-					},
-					y: {
-						label: {
-							// Crosshair tooltip shows full cents; compactMoney is
-							// reserved for axis ticks below.
-							format: (value) =>
-								typeof value === "number" ? money(value) : "",
-						},
-					},
-				}),
-			],
-			scales: {
+	})();
+	const names = series.map((entry) => entry.name);
+	const dashById = new Map(styles.map((style) => [style.entry.id, style]));
+	// One line mark per series: strokeDasharray is whole-mark, so
+	// per-series dashes need per-series marks. The shared color channel
+	// keeps grouping and grouped focus working.
+	const lines = series.map((entry) => {
+		const style = dashById.get(entry.id)!;
+		return lineY(
+			rows.filter((row) => row.account === entry.name),
+			{
+				x: "date",
+				y: "balance",
+				color: "account",
+				stroke: style.color,
+				strokeWidth: 2.25,
+				lineCap: "round",
+				...(style.dash ? { strokeDasharray: style.dash } : {}),
+			},
+		);
+	});
+	const definition = defineChart(({ width }) => ({
+		// The rotated axis title costs ~25px of plot width; drop it in
+		// narrow containers and let the compact tick labels carry units.
+		marks: [
+			...lines,
+			...(showZero ? [ruleY([0])] : []),
+			crosshair({
 				x: {
-					scale: () => scalePoint<string>().padding(0.1),
-					axis: {
-						ticks: {
-							spacing: 90,
-							format: (value: string) => monthDay(value),
-						},
-						tickLabels: { thin: { minGap: 16 } },
+					label: {
+						format: (value) =>
+							typeof value === "string" ? monthDay(value) : String(value),
 					},
 				},
 				y: {
-					scale: scaleLinear().domain([low, high]),
-					grid: true,
-					axis: {
-						...(width < 640 ? {} : { label: "Balance (USD)" }),
-						ticks: { format: (value: number) => compactMoney(value) },
+					label: {
+						// Crosshair tooltip shows full cents; compactMoney is
+						// reserved for axis ticks below.
+						format: (value) => (typeof value === "number" ? money(value) : ""),
 					},
 				},
-			},
-			color: {
-				domain: names,
-				range: styles.map(({ color }) => color),
-			},
-			focus: "group-x",
-			maxFocusDistance: Number.POSITIVE_INFINITY,
-			tooltip: {
-				use: tooltip,
-				formatGroup: (grouped: readonly ChartPoint<AccountTrendPoint>[]) => {
-					const first = grouped[0];
-					const heading = first
-						? dateLabel(String(first.xValue).slice(0, 10), true)
-						: "";
-					const lines = grouped.map((point) => {
-						const datum = point.datum as { balance?: unknown };
-						const balance =
-							typeof datum.balance === "number"
-								? datum.balance
-								: Number(point.yValue);
-						return `${point.groupLabel}: ${money(balance)}`;
-					});
-					return [heading, ...lines].join("\n");
+			}),
+		],
+		scales: {
+			x: {
+				scale: () => scalePoint<string>().padding(0.1),
+				axis: {
+					ticks: {
+						spacing: 90,
+						format: (value: string) => monthDay(value),
+					},
+					tickLabels: { thin: { minGap: 16 } },
 				},
 			},
-		}));
-	}, [rows, series, styles, low, high, showZero]);
+			y: {
+				scale: scaleLinear().domain([low, high]),
+				grid: true,
+				axis: {
+					...(width < 640 ? {} : { label: "Balance (USD)" }),
+					ticks: { format: (value: number) => compactMoney(value) },
+				},
+			},
+		},
+		color: {
+			domain: names,
+			range: styles.map(({ color }) => color),
+		},
+		focus: "group-x",
+		maxFocusDistance: Number.POSITIVE_INFINITY,
+		tooltip: {
+			use: tooltip,
+			formatGroup: (grouped: readonly ChartPoint<AccountTrendPoint>[]) => {
+				const first = grouped[0];
+				const heading = first
+					? dateLabel(String(first.xValue).slice(0, 10), true)
+					: "";
+				const lines = grouped.map((point) => {
+					const datum = point.datum as { balance?: unknown };
+					const balance =
+						typeof datum.balance === "number"
+							? datum.balance
+							: Number(point.yValue);
+					return `${point.groupLabel}: ${money(balance)}`;
+				});
+				return [heading, ...lines].join("\n");
+			},
+		},
+	}));
 	if (!series.length || !rows.length) {
 		return (
 			<p className="m-0 text-sm text-muted-foreground">

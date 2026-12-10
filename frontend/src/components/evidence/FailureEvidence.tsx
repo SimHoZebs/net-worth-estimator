@@ -1,5 +1,4 @@
 import { TriangleAlert } from "lucide-react";
-import { useMemo } from "react";
 import { dateLabel } from "../../domain/format.ts";
 import { accountTransactions } from "../../domain/accountActivity.ts";
 import { failureLedger } from "../../domain/constraintSnapshot.ts";
@@ -21,32 +20,26 @@ export function FailureEvidence({ projection }: { projection: Projection }) {
 	const accountId = failure?.fromId ?? failure?.toId ?? null;
 	// One derivation per input change: the ledger filters this account view
 	// instead of re-walking every row and projected event a second time.
-	const accountView = useMemo(
-		() =>
-			!accounts || !transactions || !startDate || !accountId
-				? null
-				: accountTransactions({
-						accountId,
-						accounts,
-						transactions,
-						startDate,
-						projection,
-					}),
-		[accounts, transactions, startDate, projection, accountId],
-	);
-	const ledger = useMemo(
-		() =>
-			!accounts || !transactions || !accountId || !accountView || !failure
-				? null
-				: failureLedger({
-						accounts,
-						transactions,
-						accountId,
-						accountView,
-						failure,
-					}),
-		[accounts, transactions, accountId, accountView, failure],
-	);
+	const accountView =
+		!accounts || !transactions || !startDate || !accountId
+			? null
+			: accountTransactions({
+					accountId,
+					accounts,
+					transactions,
+					startDate,
+					projection,
+				});
+	const ledger =
+		!accounts || !transactions || !accountId || !accountView || !failure
+			? null
+			: failureLedger({
+					accounts,
+					transactions,
+					accountId,
+					accountView,
+					failure,
+				});
 	if (!accounts || !transactions || !startDate) {
 		return (
 			<div aria-busy="true">

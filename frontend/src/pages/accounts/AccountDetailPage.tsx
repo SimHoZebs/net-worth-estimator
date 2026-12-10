@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useAccountEdit } from "../../components/activity/useAccountEdit.ts";
@@ -174,68 +174,49 @@ function AccountDetailContent({
 		projectionQuery.base instanceof Error || projectionQuery.base === null
 			? null
 			: projectionQuery.base;
-	const occurrences = useMemo(
-		() =>
-			transactions && startDate
-				? accountTransactions({
-						accountId: account.id,
-						accounts,
-						transactions,
-						startDate,
-						projection,
-					})
-				: [],
-		[account.id, accounts, transactions, startDate, projection],
-	);
+	const occurrences =
+		transactions && startDate
+			? accountTransactions({
+					accountId: account.id,
+					accounts,
+					transactions,
+					startDate,
+					projection,
+				})
+			: [];
 	const rulesQuery = useSchedules();
 	const rules = rulesQuery.data?.schedules ?? null;
-	const accountRules = useMemo(
-		() =>
-			(rules ?? []).filter((rule) =>
-				componentIds(account).some(
-					(id) =>
-						rule.sourceAccountId === id ||
-						(rule.destinations ?? []).includes(id),
-				),
-			),
-		[rules, account],
+	const accountRules = (rules ?? []).filter((rule) =>
+		componentIds(account).some(
+			(id) =>
+				rule.sourceAccountId === id || (rule.destinations ?? []).includes(id),
+		),
 	);
 	// Recurring rows read the boundary-mapped schedules and keep the ones
 	// touching this account; reuse the accountRules ids instead of a second
 	// account matcher.
 	const scheduleTransactions = useSavedScheduleTransactions();
-	const accountRuleIds = useMemo(
-		() => new Set(accountRules.map((rule) => rule.id)),
-		[accountRules],
-	);
-	const recurring = useMemo(
-		() =>
-			(scheduleTransactions ?? []).filter((row) => accountRuleIds.has(row.id)),
-		[scheduleTransactions, accountRuleIds],
+	const accountRuleIds = new Set(accountRules.map((rule) => rule.id));
+	const recurring = (scheduleTransactions ?? []).filter((row) =>
+		accountRuleIds.has(row.id),
 	);
 	// The activity tab maps projected occurrences back to their saved
 	// definition, and both transactions and rules own occurrences.
-	const savedState = useMemo(
-		() => [...(transactions ?? []), ...recurring],
-		[transactions, recurring],
-	);
+	const savedState = [...(transactions ?? []), ...recurring];
 	// Saved rows alone decide whether projected activity can exist: a
 	// recurring rule or future-dated record for this account. No projection
 	// is involved, so the source select stays available even with zero
 	// recorded facts.
-	const canRequestProjection = useMemo(
-		() =>
-			accountRules.length > 0 ||
-			(!!startDate &&
-				!!transactions?.some(
-					(transaction) =>
-						!isHistoricalTransaction(transaction, startDate) &&
-						componentIds(account).some(
-							(id) => transaction.fromId === id || transaction.toId === id,
-						),
-				)),
-		[accountRules, transactions, account, startDate],
-	);
+	const canRequestProjection =
+		accountRules.length > 0 ||
+		(!!startDate &&
+			!!transactions?.some(
+				(transaction) =>
+					!isHistoricalTransaction(transaction, startDate) &&
+					componentIds(account).some(
+						(id) => transaction.fromId === id || transaction.toId === id,
+					),
+			));
 	// Card statements own a dedicated tab for eligible cards. Grouped loan
 	// displays and every other kind keep the original three-tab layout.
 	const showStatementsTab =

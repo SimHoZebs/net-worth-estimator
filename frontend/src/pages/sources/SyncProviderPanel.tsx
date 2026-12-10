@@ -1,5 +1,5 @@
 import { ExternalLink, Landmark, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button.tsx";
 import { CardContent, CardFooter } from "@/components/ui/card.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
@@ -74,24 +74,21 @@ export function SyncProviderPanel() {
 	const pendingFocus = useRef<"connected" | "connect" | null>(null);
 	const connectedNode = useRef<HTMLHeadingElement | null>(null);
 	const connectNode = useRef<HTMLHeadingElement | null>(null);
-	const focusConnectedHeading = useCallback(
-		(node: HTMLHeadingElement | null) => {
-			connectedNode.current = node;
-			if (node && pendingFocus.current === "connected") {
-				pendingFocus.current = null;
-				node.focus();
-			}
-		},
-		[],
-	);
-	const focusConnectHeading = useCallback((node: HTMLHeadingElement | null) => {
+	const focusConnectedHeading = (node: HTMLHeadingElement | null) => {
+		connectedNode.current = node;
+		if (node && pendingFocus.current === "connected") {
+			pendingFocus.current = null;
+			node.focus();
+		}
+	};
+	const focusConnectHeading = (node: HTMLHeadingElement | null) => {
 		connectNode.current = node;
 		if (node && pendingFocus.current === "connect") {
 			pendingFocus.current = null;
 			node.focus();
 		}
-	}, []);
-	const claimSyncFocus = useCallback((target: "connected" | "connect") => {
+	};
+	const claimSyncFocus = (target: "connected" | "connect") => {
 		pendingFocus.current = target;
 		const node =
 			target === "connected" ? connectedNode.current : connectNode.current;
@@ -99,7 +96,7 @@ export function SyncProviderPanel() {
 			pendingFocus.current = null;
 			node.focus();
 		}
-	}, []);
+	};
 	const since = formatSyncTime(credential.data?.updatedAt);
 	const lastSynced = formatSyncTime(status.data?.lastSyncAt);
 	const syncUnavailable = status.data?.syncConfigured === false;

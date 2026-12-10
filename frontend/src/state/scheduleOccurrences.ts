@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listScheduleOccurrences } from "@/api/generated/endpoints.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
@@ -52,30 +51,21 @@ export function useClaimOccurrenceOptions({
 }): string[] {
 	const occurrencesQuery = useScheduleOccurrences(scheduleId);
 	const savedTransactions = useSavedTransactions();
-	return useMemo(() => {
-		if (!scheduleId) return [];
-		const claimed = new Set<string>();
-		for (const row of savedTransactions ?? []) {
-			if (
-				row.id !== currentTransactionId &&
-				row.claimScheduleId === scheduleId &&
-				row.claimOccurrenceDate
-			)
-				claimed.add(row.claimOccurrenceDate);
-		}
-		if (selectedDate) claimed.delete(selectedDate);
-		return claimOccurrenceCandidates({
-			occurrences: occurrencesQuery.data?.occurrences ?? [],
-			postedRef: happenedDay,
-			claimed,
-			ownDate: selectedDate,
-		});
-	}, [
-		scheduleId,
-		happenedDay,
-		currentTransactionId,
-		selectedDate,
-		savedTransactions,
-		occurrencesQuery.data?.occurrences,
-	]);
+	if (!scheduleId) return [];
+	const claimed = new Set<string>();
+	for (const row of savedTransactions ?? []) {
+		if (
+			row.id !== currentTransactionId &&
+			row.claimScheduleId === scheduleId &&
+			row.claimOccurrenceDate
+		)
+			claimed.add(row.claimOccurrenceDate);
+	}
+	if (selectedDate) claimed.delete(selectedDate);
+	return claimOccurrenceCandidates({
+		occurrences: occurrencesQuery.data?.occurrences ?? [],
+		postedRef: happenedDay,
+		claimed,
+		ownDate: selectedDate,
+	});
 }

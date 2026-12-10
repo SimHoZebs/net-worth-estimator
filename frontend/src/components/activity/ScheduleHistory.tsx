@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { History } from "lucide-react";
 import { releaseOccurrence } from "@/api/generated/endpoints.ts";
 import { scheduleTransaction } from "../../domain/accountActivity.ts";
@@ -42,18 +42,11 @@ export function ScheduleHistory({
 	readOnly?: boolean;
 }) {
 	const [removingId, setRemovingId] = useState<string | null>(null);
-	const transactions = useMemo(
-		() =>
-			scheduleHistoryTransactions({
-				scheduleId,
-				transactions: allTransactions,
-			}),
-		[allTransactions, scheduleId],
-	);
-	const grouped = useMemo(
-		() => groupConsecutiveBy(transactions, (item) => item.startDate),
-		[transactions],
-	);
+	const transactions = scheduleHistoryTransactions({
+		scheduleId,
+		transactions: allTransactions,
+	});
+	const grouped = groupConsecutiveBy(transactions, (item) => item.startDate);
 	const transferState = useTransferPeers(allTransactions, accounts);
 	const remove = async (transaction: Transaction) => {
 		if (removingId !== null || readOnly) return;

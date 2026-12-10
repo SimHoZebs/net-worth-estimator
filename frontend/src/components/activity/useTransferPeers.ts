@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { TransferLink } from "../../api/generated/model/transferLink.ts";
 import {
 	transferPeerAccountId,
@@ -60,39 +59,37 @@ export function useTransferPeers(
 	accounts: Pick<Account, "id" | "name">[],
 ): TransferListState {
 	const linksQuery = useTransferLinks();
-	return useMemo(() => {
-		const links = linksQuery.data?.links ?? [];
-		const linksByTransactionId = new Map<string, TransferLink>();
-		for (const link of links) {
-			if (!linksByTransactionId.has(link.legA))
-				linksByTransactionId.set(link.legA, link);
-			if (!linksByTransactionId.has(link.legB))
-				linksByTransactionId.set(link.legB, link);
-		}
-		const transactionsById = new Map(transactions.map((row) => [row.id, row]));
-		const accountNames = new Map(
-			accounts.map((account) => [account.id, account.name]),
+	const links = linksQuery.data?.links ?? [];
+	const linksByTransactionId = new Map<string, TransferLink>();
+	for (const link of links) {
+		if (!linksByTransactionId.has(link.legA))
+			linksByTransactionId.set(link.legA, link);
+		if (!linksByTransactionId.has(link.legB))
+			linksByTransactionId.set(link.legB, link);
+	}
+	const transactionsById = new Map(transactions.map((row) => [row.id, row]));
+	const accountNames = new Map(
+		accounts.map((account) => [account.id, account.name]),
+	);
+	const peersById = new Map<string, TransferPeerSummary>();
+	const linkedIds = new Set<string>();
+	for (const row of transactions) {
+		const link = linksByTransactionId.get(row.id);
+		if (!link) continue;
+		linkedIds.add(row.id);
+		peersById.set(
+			row.id,
+			transferPeerSummary({
+				transactionId: row.id,
+				link,
+				transactionsById,
+				accountNames,
+			}),
 		);
-		const peersById = new Map<string, TransferPeerSummary>();
-		const linkedIds = new Set<string>();
-		for (const row of transactions) {
-			const link = linksByTransactionId.get(row.id);
-			if (!link) continue;
-			linkedIds.add(row.id);
-			peersById.set(
-				row.id,
-				transferPeerSummary({
-					transactionId: row.id,
-					link,
-					transactionsById,
-					accountNames,
-				}),
-			);
-		}
-		return {
-			peersById,
-			linkedIds,
-			loaded: linksQuery.data !== undefined,
-		};
-	}, [linksQuery.data, transactions, accounts]);
+	}
+	return {
+		peersById,
+		linkedIds,
+		loaded: linksQuery.data !== undefined,
+	};
 }

@@ -1,5 +1,5 @@
 import { LoaderCircle, Save, X } from "lucide-react";
-import { useId, useMemo } from "react";
+import { useId } from "react";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { useUserReadOnly } from "@/state/useUserScope.ts";
 import { useTransferLinks } from "@/state/analyses.ts";
@@ -65,33 +65,26 @@ export function SafeSpendingDetail({
 	const readOnly = useUserReadOnly();
 	const transferLinks = useTransferLinks();
 	const savedSchedules = useSavedSchedules();
-	const schedules = useMemo(() => savedSchedules ?? [], [savedSchedules]);
+	const schedules = savedSchedules ?? [];
 	// Rule rows read the boundary mapping; raw schedules stay for settings.
 	const displayRules = useSavedScheduleTransactions();
-	const savedRows = useMemo(
-		() => [...(transactions ?? []), ...(displayRules ?? [])],
-		[transactions, displayRules],
-	);
+	const savedRows = [...(transactions ?? []), ...(displayRules ?? [])];
 
 	const settings = settingsState.saved;
 	const settingsReady = !settingsState.pending && !settingsState.error;
 	// The configure draft resolves null stored dimensions from the
 	// server-owned automatic sets. Without a summary the automatic sets are
 	// unknown: toggles still work, but pressed states cannot reflect them.
-	const automatic: SafeSpendingAutomatic = useMemo(
-		() =>
-			summary
-				? {
-						cards: summary.effectiveCardAccountIds ?? [],
-						cash: summary.effectiveCashAccountIds ?? [],
-						bills: summary.effectiveBillScheduleIds ?? [],
-						income: summary.effectiveIncomeScheduleIds ?? [],
-						candidateBills: summary.candidateBillScheduleIds ?? [],
-						candidateIncome: summary.candidateIncomeScheduleIds ?? [],
-					}
-				: emptySafeSpendingAutomatic,
-		[summary],
-	);
+	const automatic: SafeSpendingAutomatic = summary
+		? {
+				cards: summary.effectiveCardAccountIds ?? [],
+				cash: summary.effectiveCashAccountIds ?? [],
+				bills: summary.effectiveBillScheduleIds ?? [],
+				income: summary.effectiveIncomeScheduleIds ?? [],
+				candidateBills: summary.candidateBillScheduleIds ?? [],
+				candidateIncome: summary.candidateIncomeScheduleIds ?? [],
+			}
+		: emptySafeSpendingAutomatic;
 	const draft = useSafeSpendingDraft({
 		settings,
 		updateSettings: settingsState.updateSettings,

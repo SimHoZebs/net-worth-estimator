@@ -6,7 +6,7 @@ import {
 	ShieldCheck,
 	TriangleAlert,
 } from "lucide-react";
-import { lazy, Suspense, useId, useMemo, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import { dateLabel, money } from "@/domain/format.ts";
 import {
 	orderedFundingGaps,
@@ -49,10 +49,7 @@ export function FundingGapsCard({
 	const name = fundingEvaluationName(evaluation.name || evaluation.instanceId);
 	// The backend evidence travels on the display item; the card lists
 	// exactly those entries and never re-derives fundability.
-	const gaps = useMemo(
-		() => (evaluation.enabled ? orderedFundingGaps(item.fundingGaps) : []),
-		[evaluation.enabled, item.fundingGaps],
-	);
+	const gaps = evaluation.enabled ? orderedFundingGaps(item.fundingGaps) : [];
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	// The inspector follows its gap: a selected id with no current gap
 	// renders as no selection and closes, instead of falling back to a

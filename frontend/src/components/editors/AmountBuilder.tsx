@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import {
 	patchTemplateAmount,
@@ -228,52 +228,35 @@ export function AmountBuilder({
 	const workspaceAccounts = savedAccounts ?? EMPTY_ACCOUNTS;
 	const template =
 		list.find((item) => item.id === draft.templateId) ?? list[0]!;
-	const accounts = useMemo(
-		() =>
-			amountAccountsForTemplate(template.id, workspaceAccounts).map(
-				(account) => ({
-					id: account.id,
-					name: account.name,
-					kind: account.kind,
-				}),
-			),
-		[template.id, workspaceAccounts],
-	);
-	const transactions = useMemo(
-		() =>
-			(catalogQuery.data?.items ?? []).map((item) => ({
-				id: item.id,
-				name: item.name,
-			})),
-		[catalogQuery.data],
-	);
-	const schedules = useMemo(
-		() =>
-			(schedulesQuery.data?.schedules ?? []).map((schedule) => ({
-				id: schedule.id,
-				name: schedule.name,
-			})),
-		[schedulesQuery.data],
-	);
+	const accounts = amountAccountsForTemplate(
+		template.id,
+		workspaceAccounts,
+	).map((account) => ({
+		id: account.id,
+		name: account.name,
+		kind: account.kind,
+	}));
+	const transactions = (catalogQuery.data?.items ?? []).map((item) => ({
+		id: item.id,
+		name: item.name,
+	}));
+	const schedules = (schedulesQuery.data?.schedules ?? []).map((schedule) => ({
+		id: schedule.id,
+		name: schedule.name,
+	}));
 	const source = initialAmount ?? template.amount ?? undefined;
-	const currentFields = useMemo(
-		() => ({
-			...templateFieldsFromAmount(template.id, source),
-			...draft.fields,
-		}),
-		[draft.fields, source, template.id],
-	);
-	const amount = useMemo(
-		() =>
-			fixedAmount ??
-			resolveTemplateAmount(
-				template,
-				draft.fields,
-				workspaceAccounts,
-				initialAmount,
-			),
-		[draft.fields, fixedAmount, initialAmount, template, workspaceAccounts],
-	);
+	const currentFields = {
+		...templateFieldsFromAmount(template.id, source),
+		...draft.fields,
+	};
+	const amount =
+		fixedAmount ??
+		resolveTemplateAmount(
+			template,
+			draft.fields,
+			workspaceAccounts,
+			initialAmount,
+		);
 	const plain = plainLanguageForAmount(amount);
 	const wire = JSON.stringify(amount, null, 2);
 	const templatePickerId = useId();

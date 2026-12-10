@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment } from "react";
 import { TransactionRow } from "../../../components/activity/TransactionRow.tsx";
 import {
 	TransactionGroupHeader,
@@ -63,10 +63,7 @@ export function TransactionSectionView({
 	onInspect: (transaction: AccountTransaction) => void;
 	order: TransactionOrder;
 }) {
-	const grouped = useMemo(
-		() => groupConsecutiveBy(transactions, (item) => item.date),
-		[transactions],
-	);
+	const grouped = groupConsecutiveBy(transactions, (item) => item.date);
 	if (!transactions.length) {
 		return (
 			<div className="border-t border-border pt-3">

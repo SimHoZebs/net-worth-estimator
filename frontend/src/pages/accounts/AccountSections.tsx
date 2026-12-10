@@ -1,5 +1,5 @@
 import { Plus, Search } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { TransactionSortButton } from "../../components/activity/TransactionSortButton.tsx";
 import { TablePagination } from "../../components/TablePagination.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -86,10 +86,7 @@ function AccountsView({
 		if (consumeAccountSearchFocus()) searchRef.current?.focus();
 	}, []);
 	// Accounts read the boundary mapping; balances stays for load status.
-	const visible = useMemo(
-		() => visibleAccounts(savedAccounts ?? []),
-		[savedAccounts],
-	);
+	const visible = visibleAccounts(savedAccounts ?? []);
 	const accounts = visible.filter((account) =>
 		account.name.toLowerCase().includes(query.toLowerCase()),
 	);
@@ -162,33 +159,22 @@ function TransactionsView({
 	// them through the same display shape the shared editor uses, mapped
 	// once at the row-query boundary.
 	const ruleRows = useSavedScheduleTransactions();
-	const rules = useMemo(
-		() => rulesQuery.data?.schedules ?? [],
-		[rulesQuery.data],
+	const rules = rulesQuery.data?.schedules ?? [];
+	const ruleCadence = new Map(
+		rules.map((rule) => {
+			const recurrence = recurrenceFromScheduleLike(rule);
+			return [
+				rule.id,
+				recurrence
+					? recurrenceSentence(recurrence, rule.startDate)
+					: "Recurring",
+			];
+		}),
 	);
-	const ruleCadence = useMemo(
-		() =>
-			new Map(
-				rules.map((rule) => {
-					const recurrence = recurrenceFromScheduleLike(rule);
-					return [
-						rule.id,
-						recurrence
-							? recurrenceSentence(recurrence, rule.startDate)
-							: "Recurring",
-					];
-				}),
-			),
-		[rules],
-	);
-	const visible = useMemo(
-		() =>
-			visibleTransactions({
-				transactions: [...(rows ?? []), ...(ruleRows ?? [])],
-				accounts: accounts ?? [],
-			}),
-		[rows, ruleRows, accounts],
-	);
+	const visible = visibleTransactions({
+		transactions: [...(rows ?? []), ...(ruleRows ?? [])],
+		accounts: accounts ?? [],
+	});
 	const recurringCount = visible.filter(
 		(transaction) => transaction.kind === "schedule",
 	).length;
@@ -210,22 +196,18 @@ function TransactionsView({
 			count: savedRowsPending ? null : recurringCount,
 		},
 	];
-	const sortedTransactions = useMemo(
-		() =>
-			sortTransactionsByDate({
-				items: visible.filter(
-					(transaction) =>
-						transaction.name.toLowerCase().includes(query.toLowerCase()) &&
-						(schedule === "all"
-							? transaction.kind === "transaction"
-							: transaction.kind === "schedule"),
-				),
-				getDate: (transaction) => transaction.startDate,
-				getId: (transaction) => transaction.id,
-				order,
-			}),
-		[visible, query, schedule, order],
-	);
+	const sortedTransactions = sortTransactionsByDate({
+		items: visible.filter(
+			(transaction) =>
+				transaction.name.toLowerCase().includes(query.toLowerCase()) &&
+				(schedule === "all"
+					? transaction.kind === "transaction"
+					: transaction.kind === "schedule"),
+		),
+		getDate: (transaction) => transaction.startDate,
+		getId: (transaction) => transaction.id,
+		order,
+	});
 	const pageCount = Math.max(
 		1,
 		Math.ceil(sortedTransactions.length / TRANSACTIONS_PAGE_SIZE),

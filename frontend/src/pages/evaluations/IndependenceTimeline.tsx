@@ -45,6 +45,7 @@ export function IndependenceTimeline({
 		() => Math.max(1.25, ...points.map((point) => (point.coverage ?? 0) * 1.1)),
 		[points],
 	);
+	// oxlint-disable react/preserve-manual-memoization -- React Compiler bailout: existing memoization could not be preserved for this definition, so the manual memo stays until the compiler can preserve it.
 	const definition = useMemo(() => {
 		const coverageAt = (date: string | null) => {
 			if (!date) return null;
@@ -203,6 +204,7 @@ export function IndependenceTimeline({
 		startTime,
 		tail,
 	]);
+	// oxlint-enable react/preserve-manual-memoization
 	const tailNote = tail
 		? ` Starts after ${dateLabel(last!.date)} need a longer projection for the full ${analysis.evaluationYears === null ? "assessment period" : `${analysis.evaluationYears}-year outlook`}.`
 		: "";

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { PlannedPurchaseBody } from "@/api/generated/model/plannedPurchaseBody.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
@@ -287,7 +287,7 @@ export function PlannedPurchaseEditor({
 
 	// ---- Live preview (debounced POST through react-query; keyed on draft) ----
 	const draftPurchaseId = item?.id ?? previewId;
-	const previewPurchase: PlannedPurchaseBody | null = useMemo(() => {
+	const previewPurchase: PlannedPurchaseBody | null = (() => {
 		if (readOnly) return null;
 		if (!name.trim()) return null;
 		if (parsedCost == null || !Number.isFinite(parsedCost) || parsedCost <= 0)
@@ -306,18 +306,7 @@ export function PlannedPurchaseEditor({
 			...(setAsidePerPaycheck != null ? { setAsidePerPaycheck } : {}),
 		};
 		return purchase;
-	}, [
-		readOnly,
-		name,
-		parsedCost,
-		fromId,
-		earliest,
-		enabled,
-		amountPerPaycheckOk,
-		setAsidePerPaycheck,
-		draftPurchaseId,
-		priority,
-	]);
+	})();
 
 	const [debouncedPurchase, setDebouncedPurchase] =
 		useState<PlannedPurchaseBody | null>(previewPurchase);
@@ -330,22 +319,12 @@ export function PlannedPurchaseEditor({
 
 	const previewEnabled = debouncedPurchase != null && !readOnly;
 	// `previewKey` is the serialized draft the visible result was computed for.
-	const previewKey = useMemo(
-		() => JSON.stringify(debouncedPurchase ?? null),
-		[debouncedPurchase],
-	);
+	const previewKey = JSON.stringify(debouncedPurchase ?? null);
 	// Current draft (not yet debounced): a change means pending until re-served.
-	const currentDraftKey = useMemo(
-		() => JSON.stringify(previewPurchase ?? null),
-		[previewPurchase],
-	);
+	const currentDraftKey = JSON.stringify(previewPurchase ?? null);
 	const savedPurchases = useSavedPurchases();
-	const nameById = useMemo(
-		() =>
-			new Map(
-				(savedPurchases ?? []).map((purchase) => [purchase.id, purchase.name]),
-			),
-		[savedPurchases],
+	const nameById = new Map(
+		(savedPurchases ?? []).map((purchase) => [purchase.id, purchase.name]),
 	);
 
 	const preview = useQuery(
@@ -374,7 +353,7 @@ export function PlannedPurchaseEditor({
 		serverQueryClient(),
 	);
 
-	const previewText = useMemo(() => {
+	const previewText = (() => {
 		if (!previewEnabled) return null;
 		// Pending whenever: still fetching, no result, OR the current draft
 		// differs from the draft the visible result was computed for, OR a
@@ -396,19 +375,7 @@ export function PlannedPurchaseEditor({
 			resultDraft?.setAsidePerPaycheck ?? null,
 			nameById,
 		);
-	}, [
-		previewEnabled,
-		preview.isPending,
-		preview.isFetching,
-		preview.isError,
-		preview.error,
-		preview.data,
-		currentDraftKey,
-		previewKey,
-		debouncedPurchase,
-		previewId,
-		nameById,
-	]);
+	})();
 
 	// ---- Save ----
 	const form = useSaveForm({

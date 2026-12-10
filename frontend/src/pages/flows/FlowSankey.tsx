@@ -17,7 +17,7 @@ import {
 	type KeyedSelectionChange,
 } from "@tanstack/charts/selection";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useScrollOverflow } from "@/state/useScrollOverflow.ts";
 import { toneToken } from "../../components/texture/texture.ts";
 import {
@@ -147,126 +147,124 @@ export function FlowSankey({
 		MIN_CHART_WIDTH,
 		labelRoom * 2 + MIN_PLOT_WIDTH,
 	);
-	const definition = useMemo(() => {
-		const selection = keyedSelection<FlowSankeyLink, string>({
-			selected: controlledSignal<
-				string | null,
-				KeyedSelectionChange<FlowSankeyLink, string>
-			>(selectedLaneId, (next) => {
-				onSelectLane(next === selectedLaneId ? null : next);
-			}),
-			key: (datum) => datum.data.laneId,
-		});
-		return defineChart(
-			{
-				marks: [
-					sankeyDiagram({
-						nodes,
-						links: lanes,
-						nodeKey: "id",
-						source: "source",
-						target: "target",
-						value: (lane) => Math.abs(lane.amount),
-						linkKey: "laneId",
-						align: "justify",
-						iterations: 32,
-						nodeWidth: ({ width }) => Math.max(10, Math.min(20, width * 0.028)),
-						// Fixed gaps pack tiny nodes until their labels collide, so
-						// the gap grows with chart height on dense graphs while a
-						// sparse graph keeps its compact rows.
-						nodePadding: ({ height }) =>
-							Math.max(12, Math.min(32, height * 0.08)),
-						inset: ({ width }) => {
-							const maxSide = Math.max(72, Math.floor((width - 120) / 2));
-							const side = Math.min(labelRoom, maxSide);
-							return { left: side, right: side, top: 20, bottom: 20 };
-						},
-						marks: ({ nodes: layoutNodes, links: layoutLinks }) =>
-							[
-								link(layoutLinks, {
-									x1: "x1",
-									y1: "y1",
-									x2: "x2",
-									y2: "y2",
-									key: "key",
-									stroke: (flow) => KIND_STROKE[flow.data.edge.kind],
-									strokeOpacity: (flow) =>
-										selectedLaneId === null
-											? UNSELECTED_FLOW_OPACITY
-											: flow.data.laneId === selectedLaneId
-												? 1
-												: 0.35,
-									strokeWidth: (flow) => Math.max(1, flow.width),
-									lineCap: "butt",
-									curve: sankeyCurve,
-								}),
-								rect(layoutNodes, {
-									x1: "x0",
-									x2: "x1",
-									y1: "y0",
-									y2: "y1",
-									key: "key",
-									fill: "var(--foreground)",
-									inset: 0,
-								}),
-								rect(layoutNodes, {
-									x1: (node) =>
-										labelX(node) -
-										(node.depth === 0 ? labelWidth(node.data.label) : 6),
-									x2: (node) =>
-										labelX(node) +
-										(node.depth === 0 ? 6 : labelWidth(node.data.label)),
-									y1: (node) => node.y - LABEL_BACKGROUND_HEIGHT / 2,
-									y2: (node) => node.y + LABEL_BACKGROUND_HEIGHT / 2,
-									key: (node) => `${node.key}-label`,
-									fill: "var(--background)",
-									fillOpacity: 0.9,
-									inset: 0,
-								}),
-								text(layoutNodes, {
-									x: labelX,
-									y: (node) => node.y,
-									text: (node) => truncateLabel(node.data.label),
-									key: "key",
-									anchor: (node) => (node.depth === 0 ? "end" : "start"),
-									fill: "var(--foreground)",
-									fontSize: 12,
-									fontWeight: 600,
-								}),
-							] as const,
-					}),
-				],
-				scales: {
-					x: null,
-					y: null,
-				},
-				guides: false,
-				margin: 0,
-				selection,
-				tooltip: {
-					use: tooltip,
-					format: (point) => {
-						const datum = point.datum as FlowSankeyRow;
-						if (datum.kind === "link") {
-							return describeLaneTooltip(
-								datum.data.edge,
-								nameOf,
-								money,
-								dateLabel,
-							);
-						}
-						return describeNodeTooltip(
-							datum.data.label,
-							datum.incomingLinks.map((item) => item.data.amount),
-							datum.outgoingLinks.map((item) => item.data.amount),
-							money,
-						);
+	const selection = keyedSelection<FlowSankeyLink, string>({
+		selected: controlledSignal<
+			string | null,
+			KeyedSelectionChange<FlowSankeyLink, string>
+		>(selectedLaneId, (next) => {
+			onSelectLane(next === selectedLaneId ? null : next);
+		}),
+		key: (datum) => datum.data.laneId,
+	});
+	const definition = defineChart(
+		{
+			marks: [
+				sankeyDiagram({
+					nodes,
+					links: lanes,
+					nodeKey: "id",
+					source: "source",
+					target: "target",
+					value: (lane) => Math.abs(lane.amount),
+					linkKey: "laneId",
+					align: "justify",
+					iterations: 32,
+					nodeWidth: ({ width }) => Math.max(10, Math.min(20, width * 0.028)),
+					// Fixed gaps pack tiny nodes until their labels collide, so
+					// the gap grows with chart height on dense graphs while a
+					// sparse graph keeps its compact rows.
+					nodePadding: ({ height }) =>
+						Math.max(12, Math.min(32, height * 0.08)),
+					inset: ({ width }) => {
+						const maxSide = Math.max(72, Math.floor((width - 120) / 2));
+						const side = Math.min(labelRoom, maxSide);
+						return { left: side, right: side, top: 20, bottom: 20 };
 					},
+					marks: ({ nodes: layoutNodes, links: layoutLinks }) =>
+						[
+							link(layoutLinks, {
+								x1: "x1",
+								y1: "y1",
+								x2: "x2",
+								y2: "y2",
+								key: "key",
+								stroke: (flow) => KIND_STROKE[flow.data.edge.kind],
+								strokeOpacity: (flow) =>
+									selectedLaneId === null
+										? UNSELECTED_FLOW_OPACITY
+										: flow.data.laneId === selectedLaneId
+											? 1
+											: 0.35,
+								strokeWidth: (flow) => Math.max(1, flow.width),
+								lineCap: "butt",
+								curve: sankeyCurve,
+							}),
+							rect(layoutNodes, {
+								x1: "x0",
+								x2: "x1",
+								y1: "y0",
+								y2: "y1",
+								key: "key",
+								fill: "var(--foreground)",
+								inset: 0,
+							}),
+							rect(layoutNodes, {
+								x1: (node) =>
+									labelX(node) -
+									(node.depth === 0 ? labelWidth(node.data.label) : 6),
+								x2: (node) =>
+									labelX(node) +
+									(node.depth === 0 ? 6 : labelWidth(node.data.label)),
+								y1: (node) => node.y - LABEL_BACKGROUND_HEIGHT / 2,
+								y2: (node) => node.y + LABEL_BACKGROUND_HEIGHT / 2,
+								key: (node) => `${node.key}-label`,
+								fill: "var(--background)",
+								fillOpacity: 0.9,
+								inset: 0,
+							}),
+							text(layoutNodes, {
+								x: labelX,
+								y: (node) => node.y,
+								text: (node) => truncateLabel(node.data.label),
+								key: "key",
+								anchor: (node) => (node.depth === 0 ? "end" : "start"),
+								fill: "var(--foreground)",
+								fontSize: 12,
+								fontWeight: 600,
+							}),
+						] as const,
+				}),
+			],
+			scales: {
+				x: null,
+				y: null,
+			},
+			guides: false,
+			margin: 0,
+			selection,
+			tooltip: {
+				use: tooltip,
+				format: (point) => {
+					const datum = point.datum as FlowSankeyRow;
+					if (datum.kind === "link") {
+						return describeLaneTooltip(
+							datum.data.edge,
+							nameOf,
+							money,
+							dateLabel,
+						);
+					}
+					return describeNodeTooltip(
+						datum.data.label,
+						datum.incomingLinks.map((item) => item.data.amount),
+						datum.outgoingLinks.map((item) => item.data.amount),
+						money,
+					);
 				},
 			},
-			{ keyboard: true },
-		);
-	}, [nodes, lanes, labelRoom, selectedLaneId, nameOf, onSelectLane]);
+		},
+		{ keyboard: true },
+	);
 	return (
 		<div className="grid gap-2">
 			{/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- A scroll region must accept focus so keyboard users can pan the diagram. */}

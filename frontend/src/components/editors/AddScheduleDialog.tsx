@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { createSchedule } from "@/api/generated/endpoints.ts";
 import { visibleAccounts } from "../../domain/model.ts";
 import { todayIso } from "../../domain/format.ts";
@@ -60,10 +60,7 @@ export function AddScheduleDialog({
 }) {
 	const savedAccountsQuery = useSavedAccounts();
 	const savedStartDate = useSavedStartDate();
-	const savedAccounts = useMemo(
-		() => visibleAccounts(savedAccountsQuery ?? []),
-		[savedAccountsQuery],
-	);
+	const savedAccounts = visibleAccounts(savedAccountsQuery ?? []);
 	const fallbackStart = savedStartDate ?? todayIso();
 	const [name, setName] = useState("");
 	const templates = useAmountTemplates();
@@ -75,17 +72,9 @@ export function AddScheduleDialog({
 	const initialTemplate =
 		templates.find((entry) => entry.id === amountTemplateId) ?? templates[0];
 	const schedules = useSchedules();
-	const amount = useMemo(
-		() =>
-			initialTemplate
-				? resolveTemplateAmount(
-						initialTemplate,
-						amountDraft.fields,
-						savedAccounts,
-					)
-				: null,
-		[amountDraft.fields, initialTemplate, savedAccounts],
-	);
+	const amount = initialTemplate
+		? resolveTemplateAmount(initialTemplate, amountDraft.fields, savedAccounts)
+		: null;
 	const amountFields = {
 		...templateFieldsFromAmount(amountTemplateId, initialTemplate?.amount),
 		...amountDraft.fields,
@@ -215,13 +204,10 @@ export function AddScheduleDialog({
 	});
 	const { error, setError, saving, submit } = form;
 
-	const changeAmountDraft = useCallback(
-		(next: AmountDraft) => {
-			setAmountDraft(next);
-			setError(null);
-		},
-		[setError],
-	);
+	const changeAmountDraft = (next: AmountDraft) => {
+		setAmountDraft(next);
+		setError(null);
+	};
 
 	return (
 		<EditorDialog

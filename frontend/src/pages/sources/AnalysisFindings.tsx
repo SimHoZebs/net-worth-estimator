@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import {
 	findingLabel,
@@ -33,42 +33,27 @@ export function AnalysisFindings() {
 	const review = useDismissAnalysisFinding();
 	const catalog = useTransactionCatalog().data;
 	const readOnly = useUserReadOnly();
-	const transactions = useMemo(
-		() =>
-			(catalog?.items ?? []).map((item) => ({
-				id: item.id,
-				name: item.name,
-			})),
-		[catalog?.items],
-	);
+	const transactions = (catalog?.items ?? []).map((item) => ({
+		id: item.id,
+		name: item.name,
+	}));
 	// One findings fetch family per poll: the BNPL table slices the complete
 	// list locally while pattern review keeps complete membership. Both views
 	// share `analysisFindingsKey` as the single invalidation root.
-	const allFindings = useMemo(() => complete.data ?? [], [complete.data]);
-	const findings = useMemo(
-		() => allFindings.filter((finding) => finding.kind === "bnpl"),
-		[allFindings],
+	const allFindings = complete.data ?? [];
+	const findings = allFindings.filter((finding) => finding.kind === "bnpl");
+	const patterns = allFindings.filter(
+		(finding) => finding.pattern || finding.kind === "recurring",
 	);
-	const patterns = useMemo(
-		() =>
-			allFindings.filter(
-				(finding) => finding.pattern || finding.kind === "recurring",
-			),
-		[allFindings],
-	);
-	const names = useMemo(
-		() =>
-			new Map(
-				transactions.map((transaction) => [transaction.id, transaction.name]),
-			),
-		[transactions],
+	const names = new Map(
+		transactions.map((transaction) => [transaction.id, transaction.name]),
 	);
 	const pageSize = 100;
 	const pageCount = Math.max(1, Math.ceil(findings.length / pageSize));
 	const safePage = Math.min(page, pageCount - 1);
-	const pagedFindings = useMemo(
-		() => findings.slice(safePage * pageSize, (safePage + 1) * pageSize),
-		[findings, safePage],
+	const pagedFindings = findings.slice(
+		safePage * pageSize,
+		(safePage + 1) * pageSize,
 	);
 	const state = analyses.data?.analyses?.find(
 		(item) => item.type === "bnpl",

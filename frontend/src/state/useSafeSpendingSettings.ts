@@ -1,5 +1,4 @@
 import { useIsMutating, useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
 import { setSafeSpendingSettings } from "@/api/generated/endpoints.ts";
 import {
 	type SafeSpendingSettings,
@@ -277,16 +276,14 @@ export function useSafeSpendingSettings(): SafeSpendingSettingsState {
 			{ mutationKey: safeSpendingSettingsKey(scope) },
 			serverQueryClient(),
 		) > 0;
-	const retry = useCallback(() => {
+	const retry = () => {
 		void serverQueryClient().refetchQueries({
 			queryKey: safeSpendingSettingsKey(scope),
 			exact: true,
 		});
-	}, [scope]);
-	const updateSettings = useCallback<SafeSpendingSettingsUpdate>(
-		(next, options) => updateSettingsForScope(scope)(next, options),
-		[scope],
-	);
+	};
+	const updateSettings: SafeSpendingSettingsUpdate = (next, options) =>
+		updateSettingsForScope(scope)(next, options);
 	return {
 		...settings,
 		pending: query.isPending,

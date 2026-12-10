@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { AccountKind } from "@/api/contracts.ts";
 import { UserScopeError } from "@/api/scopedRequest.ts";
 import {
@@ -26,10 +25,7 @@ export function useCardKindSuggestion(
 		enabled: needsSuggestion,
 	});
 	const dismiss = useDismissAnalysisFinding();
-	const finding = useMemo(
-		() => cardKindFinding(query.data ?? [], accountId, currentKind),
-		[query.data, accountId, currentKind],
-	);
+	const finding = cardKindFinding(query.data ?? [], accountId, currentKind);
 
 	const dismissFinding = async (): Promise<boolean> => {
 		if (!finding || dismiss.isPending) return false;

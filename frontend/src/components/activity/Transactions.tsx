@@ -1,5 +1,5 @@
 import { ArrowRightLeft, ListFilter, Plus } from "lucide-react";
-import { Fragment, useId, useMemo, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import {
 	type AccountTransaction,
 	type ActivityFilters,
@@ -77,26 +77,26 @@ export function Transactions({
 	);
 	const [page, setPage] = useState(0);
 	const id = useId();
-	const filtered = useMemo(
-		() => filterTransactions({ transactions: occurrences, filters, startDate }),
-		[occurrences, filters, startDate],
-	);
+	const filtered = filterTransactions({
+		transactions: occurrences,
+		filters,
+		startDate,
+	});
 	const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
 	const currentPage = Math.min(page, pageCount - 1);
 	const pageRows = filtered.slice(
 		currentPage * PAGE_SIZE,
 		(currentPage + 1) * PAGE_SIZE,
 	);
-	const savedState = useMemo(
-		() => new Map(rows.map((transaction) => [transaction.id, transaction])),
-		[rows],
+	const savedState = new Map(
+		rows.map((transaction) => [transaction.id, transaction]),
 	);
 	// Rows arrive sorted, so consecutive dates form each visible section.
 	// Grouping here (after paging) keeps headers aligned with the rows on
 	// the current page; a date split across pages repeats its header.
-	const groupedPageRows = useMemo(
-		() => groupConsecutiveBy(pageRows, (transaction) => transaction.date),
-		[pageRows],
+	const groupedPageRows = groupConsecutiveBy(
+		pageRows,
+		(transaction) => transaction.date,
 	);
 	// One cached link query for the list; each row receives its
 	// resolved peer, link membership, and load state explicitly.

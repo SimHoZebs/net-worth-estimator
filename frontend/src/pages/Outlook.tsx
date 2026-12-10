@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { Wallet } from "lucide-react";
-import { useMemo } from "react";
 import { ProjectionChart } from "../components/ProjectionChart.tsx";
 import { buttonVariants } from "@/components/ui/button.tsx";
 import { RetryAlert } from "@/components/ui/retry-alert.tsx";
@@ -69,15 +68,12 @@ function OutlookProjectionSections({
 	// only range reader. Other pinned evaluations never start the range, and
 	// the range request carries only the pinned financial-independence
 	// evaluations it is calculated for.
-	const rangeEvaluationIds = useMemo(
-		() =>
-			evaluations?.financialIndependence
-				.filter(
-					(item) => item.enabled && (pins.ids ?? []).includes(item.instanceId),
-				)
-				.map((item) => item.instanceId) ?? [],
-		[evaluations, pins.ids],
-	);
+	const rangeEvaluationIds =
+		evaluations?.financialIndependence
+			.filter(
+				(item) => item.enabled && (pins.ids ?? []).includes(item.instanceId),
+			)
+			.map((item) => item.instanceId) ?? [];
 	const projection = useOutlookProjection({
 		enabled: (accounts?.length ?? 0) > 0,
 		rangeEnabled: rangeEvaluationIds.length > 0,
