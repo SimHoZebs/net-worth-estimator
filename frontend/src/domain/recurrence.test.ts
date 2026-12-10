@@ -93,16 +93,26 @@ describe("recurrence validation", () => {
 			),
 		).toBeNull();
 	});
-	it("requires a monthly anchor mode", () => {
+	it("accepts an omitted monthly anchor mode, which defaults to byDate", () => {
 		expect(
 			validateRecurrence({ unit: "month", interval: 1 }, "2026-01-15"),
-		).toBe("Choose how the monthly schedule anchors.");
+		).toBeNull();
 		expect(
 			validateRecurrence(
 				{ unit: "month", interval: 1, monthlyMode: "byDate" },
 				"2026-01-15",
 			),
 		).toBeNull();
+		expect(
+			validateRecurrence(
+				{
+					unit: "month",
+					interval: 1,
+					monthlyMode: "byWeek" as never,
+				},
+				"2026-01-15",
+			),
+		).toBe("Choose how the monthly schedule anchors.");
 	});
 	it("rejects members on the wrong unit", () => {
 		expect(
@@ -154,6 +164,12 @@ describe("current schedule recurrence reader", () => {
 				startDate: "2026-01-06",
 			}),
 		).toEqual({ unit: "day", interval: 1 });
+		expect(
+			recurrenceFromScheduleLike({
+				recurrence: { unit: "month", interval: 1 },
+				startDate: "2026-01-06",
+			}),
+		).toEqual({ unit: "month", interval: 1, monthlyMode: "byDate" });
 	});
 	it.each([
 		undefined,
@@ -171,7 +187,6 @@ describe("current schedule recurrence reader", () => {
 		{ unit: "week", interval: 1, weekdays: [2, 2] },
 		{ unit: "week", interval: 1, weekdays: [2, 7] },
 		{ unit: "week", interval: 1, weekdays: [3] },
-		{ unit: "month", interval: 1 },
 		{ unit: "month", interval: 1, monthlyMode: "byWeek" },
 		{ unit: "day", interval: 1, weekdays: [2] },
 		{ unit: "year", interval: 1, monthlyMode: "byDate" },

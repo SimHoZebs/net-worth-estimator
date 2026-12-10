@@ -117,27 +117,24 @@ export function independenceFunding(candidate: IndependenceCandidate) {
  * Compute the FI verdict once from the backend milestones and candidates.
  * A horizon too short for the configured window shows up as an available
  * analysis with no candidate rows, so no client date math decides it.
+ * Available years are the request horizon itself, passed through from the
+ * evaluation-outcome context; deriving them from start/end dates would
+ * misstate any span that is not a whole number of years.
  */
 export function independenceVerdict(
 	analysis: Pick<
 		FinancialIndependenceAnalysis,
-		| "available"
-		| "candidates"
-		| "endDate"
-		| "evaluationYears"
-		| "firstSelfSustainingDate"
-		| "startDate"
+		"available" | "candidates" | "evaluationYears" | "firstSelfSustainingDate"
 	>,
+	horizonYears: number | null | undefined,
 ): IndependenceVerdictInfo {
-	const availableYears = analysis.endDate
-		? Number(analysis.endDate.slice(0, 4)) -
-			Number(analysis.startDate.slice(0, 4))
-		: null;
+	const availableYears =
+		horizonYears !== undefined && horizonYears !== null ? horizonYears : null;
 	const requiredYears = analysis.evaluationYears;
 	const tooShort =
 		analysis.available &&
 		!analysis.candidates.length &&
-		analysis.endDate !== null &&
+		availableYears !== null &&
 		requiredYears !== null;
 	return {
 		reachedDate: analysis.firstSelfSustainingDate,

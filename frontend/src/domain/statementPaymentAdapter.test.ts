@@ -42,13 +42,6 @@ function known(
 	};
 }
 
-const actions = {
-	apply: true,
-	applyPartial: true,
-	dismiss: true,
-	undo: false,
-};
-
 describe("statement payment adapter", () => {
 	it("labels a statement from its observed close date", () => {
 		expect(statementLabel(octStatement)).toBe("Oct 19, 2026 statement");
@@ -60,7 +53,6 @@ describe("statement payment adapter", () => {
 				read: known({ allocated, remaining }),
 				paymentAmount: 0,
 				evidence: null,
-				actions,
 			}).status;
 		expect(statusFor(0, 1000)).toBe("open");
 		expect(statusFor(724.45, 275.55)).toBe("partially-paid");
@@ -110,7 +102,6 @@ describe("statement payment adapter", () => {
 				{ code: "date", reason: "Posted after the close." },
 			],
 			alternatives: [known({ statement: novStatement, remaining: 410 })],
-			actions,
 		});
 		expect(suggestion).toMatchObject({
 			key: "2026-10-19~card-a",
@@ -141,7 +132,6 @@ describe("statement payment adapter", () => {
 			read: known(),
 			paymentAmount: 275.55,
 			evidence: null,
-			actions,
 		});
 		expect(suggestion.matcherDetail).toBeNull();
 		expect(suggestion.status).toBe("open");

@@ -12,13 +12,13 @@ import (
 type transactionCategoryBody struct {
 	// Category is one supported category key. Null clears the owner override
 	// and returns to the bank value or classifier result.
-	Category *string `json:"category" nullable:"true" doc:"Supported category key; null clears the override"`
+	Category *string `json:"category" nullable:"true" enum:"INCOME,TRANSFER_IN,TRANSFER_OUT,LOAN_PAYMENTS,BANK_FEES,ENTERTAINMENT,FOOD_AND_DRINK,GENERAL_MERCHANDISE,HOME_IMPROVEMENT,MEDICAL,PERSONAL_CARE,GENERAL_SERVICES,GOVERNMENT_AND_NON_PROFIT,TRANSPORTATION,TRAVEL,RENT_AND_UTILITIES" doc:"Supported category key; null clears the override"`
 }
 
 type transactionCategoryOutput struct {
 	Body struct {
 		TransactionID  string `json:"transactionId"`
-		Category       string `json:"category,omitempty"`
+		Category       string `json:"category,omitempty" enum:"INCOME,TRANSFER_IN,TRANSFER_OUT,LOAN_PAYMENTS,BANK_FEES,ENTERTAINMENT,FOOD_AND_DRINK,GENERAL_MERCHANDISE,HOME_IMPROVEMENT,MEDICAL,PERSONAL_CARE,GENERAL_SERVICES,GOVERNMENT_AND_NON_PROFIT,TRANSPORTATION,TRAVEL,RENT_AND_UTILITIES"`
 		CategorySource string `json:"categorySource,omitempty"`
 	} `json:"body"`
 }

@@ -320,9 +320,8 @@ The pattern review queue's **Review** tab adds one **Create N schedules** action
 for many patterns at once. Every review row whose pattern is creatable — active,
 non-dismissed, no active promoted schedule, and `pattern-to-new-schedule-preview`
 reporting `creatable` — gets a checkbox, and each row shows the schedule name,
-amount, cadence, and account its preview would create. Rows with a confident
-payment-purpose suggestion (income, rent, utility, auto-insurance) or established
-repetition start checked; the user can uncheck any row, and nothing is saved
+amount, cadence, and account its preview would create. Rows start
+unchecked; the user checks each row to create, and nothing is saved
 without that explicit review. The action calls the existing
 `POST /v1/analysis-findings/{id}/pattern-to-new-schedule` once per selected
 finding sequentially, reusing the same request builder and invalidation as the

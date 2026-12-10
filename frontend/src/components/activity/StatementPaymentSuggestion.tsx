@@ -34,8 +34,6 @@ export interface StatementPaymentSuggestionProps {
 	onChooseStatement?: (statementId: string) => Promise<boolean> | boolean;
 	/** Defer the suggestion without changing a statement. */
 	onDismiss?: () => Promise<boolean> | boolean;
-	/** Undo a previous apply or dismiss. */
-	onUndo?: () => Promise<boolean> | boolean;
 	/** Report a local failure back to the shell, matching other suggestions. */
 	onError?: (message: string) => void;
 }
@@ -54,7 +52,6 @@ export function StatementPaymentSuggestion({
 	onApply,
 	onChooseStatement,
 	onDismiss,
-	onUndo,
 	onError,
 }: StatementPaymentSuggestionProps) {
 	const max = maxApplyAmount(suggestion);
@@ -78,9 +75,7 @@ export function StatementPaymentSuggestion({
 		...suggestion.alternatives,
 	];
 	const canChoose =
-		(suggestion.actions.apply || suggestion.actions.applyPartial) &&
-		options.length > 1 &&
-		Boolean(onChooseStatement);
+		!readOnly && options.length > 1 && Boolean(onChooseStatement);
 
 	const apply = async (value: string) => {
 		if (locked) return;
@@ -230,7 +225,7 @@ export function StatementPaymentSuggestion({
 					</Field>
 				)}
 
-				{suggestion.actions.applyPartial && !paid && (
+				{!readOnly && !paid && (
 					<Field>
 						<FieldLabel htmlFor={`statement-apply-${suggestion.key}`}>
 							Amount to apply
@@ -265,7 +260,7 @@ export function StatementPaymentSuggestion({
 				{error && !fieldError && <FieldError>{error}</FieldError>}
 
 				<div className="flex flex-wrap items-center gap-2">
-					{suggestion.actions.apply && !paid && (
+					{!readOnly && !paid && (
 						<Button
 							type="button"
 							variant="default"
@@ -276,22 +271,7 @@ export function StatementPaymentSuggestion({
 							{pending ? "Applying…" : `Apply ${exactMoney(buttonAmount)}`}
 						</Button>
 					)}
-					{suggestion.actions.undo && (
-						<Button
-							type="button"
-							variant="secondary"
-							disabled={locked}
-							onClick={() =>
-								void runAction(
-									() => onUndo?.() ?? true,
-									"The payment could not be undone. Try again.",
-								)
-							}
-						>
-							Undo
-						</Button>
-					)}
-					{suggestion.actions.dismiss && !paid && onDismiss && (
+					{!readOnly && !paid && onDismiss && (
 						<Button
 							type="button"
 							variant="ghost"

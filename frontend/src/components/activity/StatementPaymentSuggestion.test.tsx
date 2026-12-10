@@ -18,12 +18,6 @@ function match(overrides: Partial<Match> = {}): Match {
 		evidence: "Both sides of this card payment are observed.",
 		matcherDetail: "Same cents and counterparty on both legs.",
 		alternatives: [],
-		actions: {
-			apply: true,
-			applyPartial: true,
-			dismiss: true,
-			undo: false,
-		},
 		...overrides,
 	};
 }
@@ -100,9 +94,8 @@ describe("statement payment suggestion", () => {
 		);
 	});
 
-	it("offers dismiss and undo only as permitted", async () => {
+	it("offers dismiss gated on read-only state alone, with no undo", async () => {
 		const onDismiss = vi.fn().mockResolvedValue(true);
-		const onUndo = vi.fn().mockResolvedValue(true);
 		const { rerender } = render(
 			<StatementPaymentSuggestion
 				suggestion={match()}
@@ -123,25 +116,34 @@ describe("statement payment suggestion", () => {
 				suggestion={match({
 					status: "paid-in-full",
 					remainingBalance: 0,
-					actions: {
-						apply: true,
-						applyPartial: true,
-						dismiss: true,
-						undo: true,
-					},
 				})}
 				position={1}
 				total={1}
 				readOnly={false}
 				error={null}
 				onApply={vi.fn()}
-				onUndo={onUndo}
 			/>,
 		);
-		fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-		await waitFor(() => expect(onUndo).toHaveBeenCalled());
 		expect(screen.queryByText("Paid in full")).toBeTruthy();
 		expect(screen.queryByRole("button", { name: /^Apply \$/ })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+	});
+
+	it("hides apply, partial amount, and dismiss when read-only", () => {
+		render(
+			<StatementPaymentSuggestion
+				suggestion={match()}
+				position={1}
+				total={1}
+				readOnly={true}
+				error={null}
+				onApply={vi.fn()}
+				onDismiss={vi.fn()}
+			/>,
+		);
+		expect(screen.queryByLabelText("Amount to apply")).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Apply \$/ })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Not now" })).toBeNull();
 	});
 
 	it("offers another statement only when alternatives exist", () => {

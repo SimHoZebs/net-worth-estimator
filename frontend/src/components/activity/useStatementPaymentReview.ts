@@ -70,12 +70,6 @@ export function useStatementPaymentReview(
 					alternatives: available
 						.filter((candidate) => candidate !== match)
 						.map(({ read }) => read),
-					actions: {
-						apply: !readOnly,
-						applyPartial: !readOnly,
-						dismiss: !readOnly,
-						undo: false,
-					},
 				})
 			: null;
 		return {
@@ -88,7 +82,7 @@ export function useStatementPaymentReview(
 				)?.name,
 			},
 		};
-	}, [query.data, selection, readOnly, transactionId, accounts]);
+	}, [query.data, selection, transactionId, accounts]);
 
 	return {
 		suggestion,

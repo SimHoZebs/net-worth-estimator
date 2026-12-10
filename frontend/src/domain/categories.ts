@@ -1,9 +1,16 @@
+import type { TransactionCategoryOutputBodyCategory } from "../api/generated/model/transactionCategoryOutputBodyCategory.ts";
+
 /**
- * Category keys mirror the server's supported Plaid primary set. The server
- * owns the keys and validation; this map owns display copy only. A new key
- * needs both a server constant and a label here.
+ * Category keys on the categorize contract come from the generated enum,
+ * and this map owns display copy for them: Record exhaustiveness makes a
+ * missing label for a new categorize-response key a compile error. Labels
+ * rendered for saved transaction rows use the plain-string row category
+ * instead, which deliberately falls back to the raw key for any key the
+ * label map does not know.
  */
-export const transactionCategoryLabels = {
+export type TransactionCategory = TransactionCategoryOutputBodyCategory;
+
+export const transactionCategoryLabels: Record<TransactionCategory, string> = {
 	INCOME: "Income",
 	TRANSFER_IN: "Transfer in",
 	TRANSFER_OUT: "Transfer out",
@@ -20,9 +27,8 @@ export const transactionCategoryLabels = {
 	TRANSPORTATION: "Transportation",
 	TRAVEL: "Travel",
 	RENT_AND_UTILITIES: "Rent & utilities",
-} as const;
+};
 
-export type TransactionCategory = keyof typeof transactionCategoryLabels;
 export type TransactionCategorySource = "bank" | "inferred" | "user";
 
 export const transactionCategoryOptions = Object.entries(

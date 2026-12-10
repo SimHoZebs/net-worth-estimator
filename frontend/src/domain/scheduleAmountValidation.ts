@@ -10,7 +10,9 @@ type AmountAccount = {
 type NumericRule = {
 	key: string;
 	label: string;
-	min: number;
+	/** Fraction fields carry no invented range; only the server's own
+	 * checks guide them (finite, and volatility at or above zero). */
+	min?: number;
 	max?: number;
 };
 
@@ -18,18 +20,13 @@ const NUMERIC_RULES: Record<string, NumericRule[]> = {
 	fixed: [{ key: "amount", label: "Amount (USD)", min: 0, max: 1e10 }],
 	growth: [
 		{ key: "base", label: "Amount (USD)", min: 0, max: 1e10 },
-		{
-			key: "annualGrowthRate",
-			label: "Annual amount increase (%)",
-			min: -0.5,
-			max: 0.5,
-		},
+		{ key: "annualGrowthRate", label: "Yearly growth (0.03 = 3%)" },
 	],
-	"schedule-percent": [{ key: "percent", label: "Percentage (%)", min: 0 }],
-	"account-percent": [{ key: "pct", label: "Percentage (%)", min: 0 }],
+	"schedule-percent": [{ key: "percent", label: "Share (0.1 = 10%)", min: 0 }],
+	"account-percent": [{ key: "pct", label: "Percent (0.04 = 4%)", min: 0 }],
 	"investment-growth": [
-		{ key: "annualRate", label: "Annual return (%)", min: -0.5, max: 1 },
-		{ key: "volatility", label: "Annual volatility (%)", min: 0, max: 1 },
+		{ key: "annualRate", label: "Yearly rate (0.07 = 7%)" },
+		{ key: "volatility", label: "Wobble (0 = exact, 0.12 = bumpy)", min: 0 },
 	],
 };
 
@@ -101,7 +98,7 @@ export function validateScheduleAmountDraft({
 		const value = Number(raw);
 		if (
 			!Number.isFinite(value) ||
-			value < rule.min ||
+			(rule.min !== undefined && value < rule.min) ||
 			(rule.max !== undefined && value > rule.max)
 		)
 			return `Review ${rule.label.toLowerCase()}.`;

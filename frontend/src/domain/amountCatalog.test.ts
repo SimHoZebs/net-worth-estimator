@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	AMOUNT_RECIPES,
-	AMOUNT_RECIPES_VERSION,
 	FALLBACK_PROVIDERS,
 	FALLBACK_RESOLVERS,
 	FALLBACK_TEMPLATES,
@@ -15,7 +14,6 @@ import {
 
 describe("amount catalog", () => {
 	it("uses the one versioned catalog for all eleven built-in recipes", () => {
-		expect(AMOUNT_RECIPES_VERSION).toBe(2);
 		expect(AMOUNT_RECIPES).toHaveLength(11);
 		expect(new Set(AMOUNT_RECIPES.map((recipe) => recipe.id)).size).toBe(11);
 		expect(

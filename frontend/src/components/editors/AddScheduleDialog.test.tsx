@@ -389,7 +389,7 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		await user.clear(screen.getByLabelText("Percent (0.04 = 4%)"));
 		await user.type(screen.getByLabelText("Percent (0.04 = 4%)"), "-0.01");
 		expect(screen.getByRole("note").textContent).toContain(
-			"Review percentage (%).",
+			"Review percent (0.04 = 4%).",
 		);
 		const body = await submitSchedule("Negative percentage", "Checking");
 		expect(body.amount).toMatchObject({
@@ -397,29 +397,40 @@ describe("schedule amount presets", { timeout: 15000 }, () => {
 		});
 	});
 
-	it.each([
-		["Yearly rate (0.07 = 7%)", "1.01", "Review annual return (%)."],
-		[
-			"Wobble (0 = exact, 0.12 = bumpy)",
+	it("warns on a negative Wobble but still submits", async () => {
+		renderScheduleEditor();
+		await selectOption("What kind of amount?", "Investment growth");
+		await selectOption("Balance to grow", "Brokerage");
+		const user = userEvent.setup();
+		await user.clear(screen.getByLabelText("Wobble (0 = exact, 0.12 = bumpy)"));
+		await user.type(
+			screen.getByLabelText("Wobble (0 = exact, 0.12 = bumpy)"),
 			"-0.01",
-			"Review annual volatility (%).",
-		],
-	])(
-		"warns on out-of-bounds %s but still submits",
-		async (label, value, message) => {
-			renderScheduleEditor();
-			await selectOption("What kind of amount?", "Investment growth");
-			await selectOption("Balance to grow", "Brokerage");
-			const user = userEvent.setup();
-			await user.clear(screen.getByLabelText(label));
-			await user.type(screen.getByLabelText(label), value);
-			expect(screen.getByRole("note").textContent).toContain(message);
-			const body = await submitSchedule("Invalid growth", "Brokerage");
-			expect(body.amount).toMatchObject({
-				config: { expression: "brokerage * rate" },
-			});
-		},
-	);
+		);
+		expect(screen.getByRole("note").textContent).toContain(
+			"Review wobble (0 = exact, 0.12 = bumpy).",
+		);
+		const body = await submitSchedule("Invalid growth", "Brokerage");
+		expect(body.amount).toMatchObject({
+			config: { expression: "brokerage * rate" },
+		});
+	});
+
+	it("submits a yearly rate beyond any guidance range without warning", async () => {
+		renderScheduleEditor();
+		await selectOption("What kind of amount?", "Investment growth");
+		await selectOption("Balance to grow", "Brokerage");
+		const user = userEvent.setup();
+		await user.clear(screen.getByLabelText("Yearly rate (0.07 = 7%)"));
+		await user.type(screen.getByLabelText("Yearly rate (0.07 = 7%)"), "1.5");
+		expect(screen.getByRole("note").textContent).not.toContain(
+			"Review yearly rate",
+		);
+		const body = await submitSchedule("Steep growth", "Brokerage");
+		expect(body.amount).toMatchObject({
+			config: { expression: "brokerage * rate" },
+		});
+	});
 
 	it("blocks schedule-percent without a valid source schedule", async () => {
 		renderScheduleEditor();

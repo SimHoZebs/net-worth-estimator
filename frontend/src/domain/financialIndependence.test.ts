@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	independenceFunding,
+	independenceVerdict,
 	type IndependenceCandidate,
 } from "./financialIndependence.ts";
 
@@ -42,5 +43,32 @@ describe("independenceFunding", () => {
 	it("rejects non-positive spending", () => {
 		expect(independenceFunding(candidate({ annualSpending: 0 }))).toBeNull();
 		expect(independenceFunding(candidate({ annualSpending: -1 }))).toBeNull();
+	});
+});
+
+describe("independenceVerdict", () => {
+	const base = {
+		available: true,
+		candidates: [] as IndependenceCandidate[],
+		evaluationYears: 10,
+		firstSelfSustainingDate: null,
+	};
+
+	it("reads available years from the request horizon, not date subtraction", () => {
+		expect(independenceVerdict(base, 7)).toEqual({
+			reachedDate: null,
+			tooShort: true,
+			availableYears: 7,
+			requiredYears: 10,
+		});
+		expect(independenceVerdict(base, 20).availableYears).toBe(20);
+	});
+
+	it("is not too short without a known horizon or with candidates", () => {
+		expect(independenceVerdict(base, null).tooShort).toBe(false);
+		expect(independenceVerdict(base, undefined).availableYears).toBeNull();
+		expect(
+			independenceVerdict({ ...base, candidates: [candidate()] }, 7).tooShort,
+		).toBe(false);
 	});
 });

@@ -6,7 +6,6 @@ import { ApiHttpError } from "@/api/http.ts";
 import {
 	emptyPatternReviewContext,
 	groupPatternReviews,
-	isPreselectedForSchedule,
 	patternMemberTransactions,
 	patternScheduleTarget,
 	reviewBusinessKey,
@@ -747,8 +746,8 @@ export function PatternReview({
 
 /**
  * Review tab with bulk schedule creation. Each creatable row gets a leading
- * checkbox; confident payment purposes and established repetition start
- * checked; the user can uncheck. One action creates selected schedules
+ * checkbox and starts unchecked; the user checks rows to create. One action
+ * creates selected schedules
  * sequentially; per-row results render inline.
  */
 export function ReviewTab({
@@ -798,11 +797,9 @@ export function ReviewTab({
 			preview.creatable &&
 			!preview.existingScheduleId;
 		const key = view.row.key;
-		const checked = creatable
-			? touched.has(key)
-				? selected.has(key)
-				: isPreselectedForSchedule(view.row)
-			: false;
+		// Rows start unchecked; the server preview above is the sole
+		// creatability gate, and the user checks rows explicitly.
+		const checked = creatable && touched.has(key) && selected.has(key);
 		return { target, preview, creatable, checked };
 	};
 

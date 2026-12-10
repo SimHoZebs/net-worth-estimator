@@ -218,6 +218,7 @@ export function validateRecurrence(
 	}
 	if (
 		recurrence.unit === "month" &&
+		recurrence.monthlyMode !== undefined &&
 		recurrence.monthlyMode !== "byDate" &&
 		recurrence.monthlyMode !== "byNthWeekday"
 	)
@@ -228,8 +229,8 @@ export function validateRecurrence(
 }
 
 /** Equality for recurrence payloads: sorted weekdays, and an absent monthly
- * mode counts as calendar-date anchoring. The parse boundary keeps the
- * field optional, so this documents the "byDate" default in one place. */
+ * mode counts as calendar-date anchoring, matching the server default the
+ * parse boundary normalizes to. */
 export function recurrenceEqual(left: Recurrence, right: Recurrence): boolean {
 	if (left.unit !== right.unit || left.interval !== right.interval)
 		return false;
@@ -246,6 +247,9 @@ export function recurrenceEqual(left: Recurrence, right: Recurrence): boolean {
 	return true;
 }
 
+// Parse-boundary weekday check: duplicates are rejected here even though
+// guidance and equality dedupe via sortedWeekdays. Editors cannot produce
+// duplicates, so only hand-built stored data can hit the rejection.
 function validWeekdays(value: unknown): value is number[] {
 	return (
 		Array.isArray(value) &&
@@ -260,7 +264,8 @@ function validWeekdays(value: unknown): value is number[] {
 	);
 }
 
-/** Read the current schedule recurrence without supplying missing values. */
+/** Read the current schedule recurrence, normalizing an omitted monthly
+ * mode to the server's byDate default; other missing values stay rejected. */
 export function recurrenceFromScheduleLike(
 	schedule:
 		| {
@@ -295,6 +300,9 @@ export function recurrenceFromScheduleLike(
 		] as const);
 		if (mode === null) return null;
 		monthlyMode = mode;
+	} else if (unit === "month") {
+		// An omitted mode is server-legal: resolution defaults it to byDate.
+		monthlyMode = "byDate";
 	}
 	const recurrence: Recurrence = {
 		unit,

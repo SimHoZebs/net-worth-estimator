@@ -123,6 +123,7 @@ export function independenceItem(
 		modelFixture(),
 		"2026-02-01",
 		"2046-02-01",
+		20,
 	);
 }
 

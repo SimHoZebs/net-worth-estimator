@@ -31,25 +31,12 @@ describe("schedule amount draft validation", () => {
 		["fixed", { amount: "-1" }],
 		["fixed", { amount: "10000000001" }],
 		["fixed", { amount: "NaN" }],
-		["growth", { base: "500", annualGrowthRate: "0.51" }],
 		["growth", { base: "-1", annualGrowthRate: "0.03" }],
 		["schedule-percent", { reference: "salary", percent: "-0.1" }],
 		["account-percent", { accountId: "checking", pct: "-0.04" }],
 		[
 			"investment-growth",
-			{ refId: "brokerage", annualRate: "1.01", volatility: "0.12" },
-		],
-		[
-			"investment-growth",
-			{ refId: "brokerage", annualRate: "-0.51", volatility: "0.12" },
-		],
-		[
-			"investment-growth",
 			{ refId: "brokerage", annualRate: "0.07", volatility: "-0.01" },
-		],
-		[
-			"investment-growth",
-			{ refId: "brokerage", annualRate: "0.07", volatility: "1.01" },
 		],
 	])("rejects invalid guided fields for %s", (templateId, fields) => {
 		expect(validate(templateId, fields)).not.toBeNull();
@@ -69,6 +56,11 @@ describe("schedule amount draft validation", () => {
 		[
 			"investment-growth",
 			{ refId: "brokerage", annualRate: "1", volatility: "1" },
+		],
+		["growth", { base: "500", annualGrowthRate: "0.9" }],
+		[
+			"investment-growth",
+			{ refId: "brokerage", annualRate: "1.5", volatility: "2" },
 		],
 		["owed-balance", { accountId: "card" }],
 	])("accepts valid guided fields for %s", (templateId, fields) => {

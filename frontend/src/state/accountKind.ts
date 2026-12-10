@@ -1,5 +1,5 @@
 import { updateAccount } from "@/api/generated/endpoints.ts";
-import { NO_CEILING_SENTINEL, NO_FLOOR_SENTINEL } from "@/api/contracts.ts";
+import { balanceRowBounds } from "@/api/adapter.ts";
 import { getAccountBalances } from "./workspaceResources.ts";
 import { performSave } from "./workspaceWrites.ts";
 import { refreshAccounts } from "./workspaceResources.ts";
@@ -24,8 +24,9 @@ export function syncedKindError(
 /**
  * Applies an account kind to a synced (read-only) account. Kind is a
  * user-configured label the backend stores but never interprets, so the
- * write carries only the kind plus the account's current bounds verbatim:
- * open bounds ride as omitted, never invented. A display-basis change rides
+ * write carries only the kind plus the account's current bounds through the
+ * shared adapter translator: absent bounds ride as omitted, never invented.
+ * A display-basis change rides
  * along when given: the basis is owner config, not bank evidence. A tracked
  * card's closing day is owner config too and rides along when supplied. Fails
  * closed when the current bounds cannot be read instead of clearing them.
@@ -45,14 +46,11 @@ export async function persistSyncedAccountKind(
 		(row) => row.id === account.id,
 	);
 	if (!row) return false;
-	const minBalance =
-		row?.minBalance == null || row.minBalance === NO_FLOOR_SENTINEL
-			? undefined
-			: row.minBalance;
-	const maxBalance =
-		row?.maxBalance == null || row.maxBalance === NO_CEILING_SENTINEL
-			? undefined
-			: row.maxBalance;
+	// Absent bounds (sentinels, missing, or a negative ceiling) ride as
+	// omitted, through the one adapter translator display also uses.
+	const bounds = balanceRowBounds(row);
+	const minBalance = bounds.minBalance ?? undefined;
+	const maxBalance = bounds.maxBalance ?? undefined;
 	const color = row?.color ?? account.color ?? undefined;
 	return performSave({
 		call: () =>

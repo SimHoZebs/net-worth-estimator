@@ -24,12 +24,6 @@ function suggestion(
 		evidence: "Both sides of this card payment are observed.",
 		matcherDetail: null,
 		alternatives: [],
-		actions: {
-			apply: true,
-			applyPartial: true,
-			dismiss: true,
-			undo: false,
-		},
 		...overrides,
 	};
 }

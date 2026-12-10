@@ -34,6 +34,9 @@ export interface EvaluationOutcomeContext {
 		schedules?: { id: string; name: string; category?: string | null }[];
 	} | null;
 	horizonEndDate: string | null;
+	/** Request horizon in whole years, when the caller computed one. The FI
+	 * verdict reads available years from here, never from date subtraction. */
+	horizonYears?: number | null;
 }
 
 function baseDisplay(
@@ -283,6 +286,7 @@ export const EVALUATION_OUTCOME_RENDERERS: {
 			context.model,
 			context.projectionStartDate,
 			context.horizonEndDate,
+			context.horizonYears,
 		);
 	},
 	netWorthThreshold: (evaluation, envelope, context) =>

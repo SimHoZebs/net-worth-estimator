@@ -6,7 +6,6 @@ import {
 	groupRecurringPatterns,
 	patternTitle,
 	recurringActionTarget,
-	recurringPatternStatus,
 } from "./recurringPatterns.ts";
 
 function recurringFinding(
@@ -66,7 +65,6 @@ describe("repeating-payment patterns", () => {
 		]);
 		expect(patterns).toHaveLength(1);
 		expect(patterns[0]!.confirmed?.id).toBe("two");
-		expect(recurringPatternStatus(patterns[0]!)).toBe("Confirmed");
 	});
 	it("targets an active member, never a withdrawn sibling", () => {
 		// Active unanswered sibling + withdrawn confirmed sibling: saved group,
@@ -106,18 +104,6 @@ describe("repeating-payment patterns", () => {
 		]);
 		expect(patternTitle(patterns[0]!, names)).toBe("Grocer");
 		expect(patternTitle(patterns[0]!, new Map())).toBe("Grocer");
-	});
-	it("keeps review states distinct from provider labels", () => {
-		const [needsReview] = groupRecurringPatterns([
-			recurringFinding("one", "a"),
-		]);
-		expect(recurringPatternStatus(needsReview!)).toBe("Needs review");
-		const rejected = {
-			...recurringFinding("one", "a"),
-			review: { decision: "rejected", provider: "grocer", answeredAt: 1 },
-		};
-		const [notRepeating] = groupRecurringPatterns([rejected]);
-		expect(recurringPatternStatus(notRepeating!)).toBe("Not repeating");
 	});
 	it("words cadences without schedule jargon", () => {
 		expect(frequencyLabel("monthly")).toBe("Monthly");

@@ -125,7 +125,6 @@ export interface AmountRecipe {
  * backend seeder. Editing copy, descriptors, or fields happens in
  * amountRecipes.v1.json; scripts/refresh-amount-recipes syncs the Go copy.
  */
-export const AMOUNT_RECIPES_VERSION = catalog.version;
 export const AMOUNT_RECIPES = catalog.recipes as unknown as AmountRecipe[];
 
 export function amountRecipe(id: string): AmountRecipe | undefined {

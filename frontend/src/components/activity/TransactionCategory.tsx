@@ -107,7 +107,10 @@ export function TransactionCategory({
 		if (saving || loading || !saved) return;
 		setSaving(true);
 		await performSave({
-			call: () => categorizeTransaction(transactionId, { category: next }),
+			call: () =>
+				categorizeTransaction(transactionId, {
+					category: next as TransactionCategoryKey | null,
+				}),
 			refresh: refreshTransactions,
 			failureMessage: "The category could not be saved.",
 		});

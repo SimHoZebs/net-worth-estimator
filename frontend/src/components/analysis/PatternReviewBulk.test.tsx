@@ -147,19 +147,19 @@ function renderReview(findings: AnalysisFinding[]) {
 }
 
 describe("PatternReview bulk schedule creation", () => {
-	it("pre-checks rows with established repetition and shows what would be created", async () => {
+	it("starts rows with established repetition unchecked and shows what would be created", async () => {
 		mocks.previews.set("f1", creatablePreview("f1", "ACME"));
 		renderReview([recurringFinding()]);
 		const checkbox = await screen.findByRole("checkbox", {
 			name: "Create schedule for ACME",
 		});
-		expect(checkbox.getAttribute("aria-checked")).toBe("true");
+		expect(checkbox.getAttribute("aria-checked")).toBe("false");
 		expect(
-			screen.getByRole("button", { name: "Create 1 schedule" }),
+			screen.getByRole("button", { name: "Create 0 schedules" }),
 		).toBeTruthy();
 	});
 
-	it("pre-checks a confident payment purpose", async () => {
+	it("starts a confident payment purpose unchecked", async () => {
 		mocks.previews.set("f1", creatablePreview("f1", "EMPLOYER"));
 		renderReview([
 			recurringFinding({
@@ -175,7 +175,7 @@ describe("PatternReview bulk schedule creation", () => {
 		const checkbox = await screen.findByRole("checkbox", {
 			name: /Create schedule for/i,
 		});
-		expect(checkbox.getAttribute("aria-checked")).toBe("true");
+		expect(checkbox.getAttribute("aria-checked")).toBe("false");
 	});
 
 	it("offers no checkbox for a non-creatable row", async () => {
@@ -190,7 +190,7 @@ describe("PatternReview bulk schedule creation", () => {
 			screen.queryByRole("button", { name: /Create 0 schedules/ }),
 		).toBeTruthy();
 	});
-	it("lets the user uncheck a pre-checked row", async () => {
+	it("lets the user check a creatable row", async () => {
 		const user = userEvent.setup();
 		mocks.previews.set("f1", creatablePreview("f1", "ACME"));
 		renderReview([recurringFinding()]);
@@ -198,9 +198,9 @@ describe("PatternReview bulk schedule creation", () => {
 			name: "Create schedule for ACME",
 		});
 		await user.click(checkbox);
-		expect(checkbox.getAttribute("aria-checked")).toBe("false");
+		expect(checkbox.getAttribute("aria-checked")).toBe("true");
 		expect(
-			screen.getByRole("button", { name: "Create 0 schedules" }),
+			screen.getByRole("button", { name: "Create 1 schedule" }),
 		).toBeTruthy();
 	});
 
@@ -233,6 +233,8 @@ describe("PatternReview bulk schedule creation", () => {
 				transactionId: "b1",
 			}),
 		]);
+		for (const checkbox of await screen.findAllByRole("checkbox"))
+			await user.click(checkbox);
 		const action = await screen.findByRole("button", {
 			name: "Create 2 schedules",
 		});
@@ -275,6 +277,8 @@ describe("PatternReview bulk schedule creation", () => {
 				transactionId: "b1",
 			}),
 		]);
+		for (const checkbox of await screen.findAllByRole("checkbox"))
+			await user.click(checkbox);
 		await user.click(
 			await screen.findByRole("button", { name: "Create 2 schedules" }),
 		);
@@ -284,7 +288,7 @@ describe("PatternReview bulk schedule creation", () => {
 		expect(screen.getByText(/Schedule created/)).toBeTruthy();
 	});
 
-	it("re-enables the button when invalidation rejects", async () => {
+	it("finishes creating when invalidation rejects", async () => {
 		const user = userEvent.setup();
 		mocks.previews.set("f1", creatablePreview("f1", "ACME"));
 		mocks.create.mockResolvedValue({
@@ -296,16 +300,20 @@ describe("PatternReview bulk schedule creation", () => {
 		});
 		mocks.invalidate.mockRejectedValue(new Error("invalidation failed"));
 		renderReview([recurringFinding()]);
+		await user.click(
+			await screen.findByRole("checkbox", {
+				name: "Create schedule for ACME",
+			}),
+		);
 		const action = await screen.findByRole("button", {
 			name: "Create 1 schedule",
 		});
 		await user.click(action).catch(() => undefined);
-		await waitFor(() =>
-			expect(screen.getByRole("button", { name: /Create/ })).toHaveProperty(
-				"disabled",
-				false,
-			),
-		);
+		// Creating finished (not stuck on "Creating…") and the created row's
+		// selection was consumed, so the button drops back to zero.
+		expect(
+			await screen.findByRole("button", { name: "Create 0 schedules" }),
+		).toBeTruthy();
 		expect(mocks.invalidate).toHaveBeenCalledTimes(1);
 	});
 	it("shows 409 as already scheduled", async () => {
@@ -315,6 +323,11 @@ describe("PatternReview bulk schedule creation", () => {
 			new ApiHttpError({ message: "conflict", status: 409 }),
 		);
 		renderReview([recurringFinding()]);
+		await user.click(
+			await screen.findByRole("checkbox", {
+				name: "Create schedule for ACME",
+			}),
+		);
 		await user.click(
 			await screen.findByRole("button", { name: "Create 1 schedule" }),
 		);

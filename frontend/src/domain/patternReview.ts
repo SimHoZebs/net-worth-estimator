@@ -349,44 +349,6 @@ export function reviewSummary(
 	};
 }
 
-/**
- * Payment purposes that, when the suggestion is confident, pre-check a row
- * for bulk schedule creation. Card payment and uncertain candidates stay
- * unchecked; the user can always toggle.
- */
-export const CONFIDENT_PAYMENT_PURPOSE_KINDS = new Set([
-	"income",
-	"rent",
-	"utility",
-	"auto-insurance",
-]);
-
-/** A confident payment-purpose suggestion on one finding. */
-export function isConfidentPaymentPurpose(finding: AnalysisFinding): boolean {
-	return (
-		CONFIDENT_PAYMENT_PURPOSE_KINDS.has(finding.kind) &&
-		(finding.strength === "strong" ||
-			finding.judgment?.decision === "supported")
-	);
-}
-
-/** Established repetition: a recurring claim survives on the row. */
-export function hasEstablishedRepetition(row: PatternReviewRow): boolean {
-	return row.repetition.length > 0;
-}
-
-/**
- * One row starts checked for bulk creation when it carries a confident
- * payment purpose or established repetition. Creatable is still checked
- * separately against the server preview.
- */
-export function isPreselectedForSchedule(row: PatternReviewRow): boolean {
-	return (
-		row.payments.some((pattern) => isConfidentPaymentPurpose(pattern.anchor)) ||
-		hasEstablishedRepetition(row)
-	);
-}
-
 function scheduleEligible(finding: AnalysisFinding): boolean {
 	return (
 		finding.status === "active" &&

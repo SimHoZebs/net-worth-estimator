@@ -241,7 +241,6 @@ export function TransactionInsightsPanel({
 	onApplyStatement,
 	onChooseStatement,
 	onDismissStatement,
-	onUndoStatement,
 }: {
 	suggestions: InsightSuggestion[];
 	names: Map<string, string>;
@@ -258,8 +257,6 @@ export function TransactionInsightsPanel({
 	onChooseStatement?: (statementId: string) => Promise<boolean> | boolean;
 	/** Defer a statement suggestion without changing any statement. */
 	onDismissStatement?: () => Promise<boolean> | boolean;
-	/** Undo a previous statement apply or dismiss. */
-	onUndoStatement?: () => Promise<boolean> | boolean;
 }) {
 	const review = useReviewAnalysisFinding();
 	const dismiss = useDismissAnalysisFinding();
@@ -350,11 +347,6 @@ export function TransactionInsightsPanel({
 		if (ok) markHandled(active);
 		return ok;
 	};
-	const undoStatement = async () => {
-		if (!onUndoStatement) return false;
-		return onUndoStatement();
-	};
-
 	// Derived from the live queue only; the dialog below stays mounted by id.
 	const shown: InsightSuggestion | null = active;
 	const closeRuleDialog = (kind: "new" | "existing") => {
@@ -434,7 +426,6 @@ export function TransactionInsightsPanel({
 					onApply={applyStatement}
 					onChooseStatement={onChooseStatement ? chooseStatement : undefined}
 					onDismiss={onDismissStatement ? dismissStatement : undefined}
-					onUndo={onUndoStatement ? undoStatement : undefined}
 					onError={setError}
 				/>
 				{scheduleDialog}

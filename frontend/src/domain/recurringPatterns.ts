@@ -1,5 +1,4 @@
 import type { AnalysisFinding } from "@/api/generated/model/analysisFinding.ts";
-import { findingStateLabel } from "./paymentFindings.ts";
 
 export interface RecurringPattern {
 	key: string;
@@ -154,9 +153,4 @@ export function directionLabel(direction: string): string {
 		default:
 			return "Movement";
 	}
-}
-
-export function recurringPatternStatus(pattern: RecurringPattern): string {
-	if (pattern.confirmed) return "Confirmed";
-	return findingStateLabel({ ...pattern.anchor, kind: "repeating" }, "status");
 }

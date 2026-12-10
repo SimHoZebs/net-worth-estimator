@@ -9,8 +9,6 @@ import type {
 	NetWorthThresholdEvaluation,
 	TransactionFulfillmentEvaluation,
 } from "../api/contracts.ts";
-import type { PlannedPurchase } from "./modelSchemas.ts";
-
 export type { PlannedPurchase } from "./modelSchemas.ts";
 export type { AccountKind } from "../api/contracts.ts";
 
@@ -214,21 +212,5 @@ export function visibleTransactions({
 		(transaction) =>
 			!(transaction.fromId && archivedIds.has(transaction.fromId)) &&
 			!destinationIdsOf(transaction).some((id) => archivedIds.has(id)),
-	);
-}
-
-export function visiblePlannedPurchases({
-	plannedPurchases,
-	accounts,
-}: {
-	plannedPurchases: PlannedPurchase[];
-	accounts: Account[];
-}): PlannedPurchase[] {
-	const archivedIds = new Set(
-		accounts.filter((account) => account.archived).map((account) => account.id),
-	);
-	if (!archivedIds.size) return plannedPurchases;
-	return plannedPurchases.filter(
-		(purchase) => !(purchase.fromId && archivedIds.has(purchase.fromId)),
 	);
 }

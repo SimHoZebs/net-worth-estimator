@@ -201,6 +201,40 @@ describe("financial independence evidence mapping", () => {
 		).toBeNull();
 	});
 
+	it("reads available years from the passed horizon for whole and partial spans", () => {
+		const envelope = independenceEnvelope({
+			rows: [],
+			runOutcomes: [],
+			milestones: { firstCoverageDate: null, firstSelfSustainingDate: null },
+		});
+		const display = (
+			startDate: string,
+			endDate: string,
+			horizonYears: number,
+		) =>
+			financialIndependenceDisplay(
+				evaluationFromInstance("financialIndependence", independenceConfig()),
+				envelope,
+				null,
+				startDate,
+				endDate,
+				horizonYears,
+			).financialIndependence;
+		// Whole-year span: identical to the old year subtraction.
+		expect(display("2026-02-01", "2036-02-01", 10)?.verdict).toMatchObject({
+			availableYears: 10,
+			requiredYears: 10,
+			tooShort: true,
+		});
+		// Non-whole-year span: year subtraction would misstate 6; the request
+		// horizon of 7 years is the available span.
+		expect(display("2026-02-01", "2032-08-01", 7)?.verdict).toMatchObject({
+			availableYears: 7,
+			requiredYears: 10,
+			tooShort: true,
+		});
+	});
+
 	it("does not substitute a first-coverage date for a self-sustaining milestone", () => {
 		const analysis = independenceItem(
 			independenceEnvelope({

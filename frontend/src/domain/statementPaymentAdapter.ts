@@ -6,7 +6,6 @@ import { derivedStatementStatus } from "./derivedStatement.ts";
 import { dateLabel } from "./format.ts";
 import {
 	knownStatementStatus,
-	type StatementPaymentActions,
 	type StatementPaymentOption,
 	type StatementPaymentSuggestion,
 } from "./statementPayment.ts";
@@ -60,7 +59,6 @@ export function toStatementPaymentSuggestion({
 	evidence,
 	paymentEvidence = [],
 	alternatives = [],
-	actions,
 	key = read.statement.id,
 }: {
 	read: KnownBalanceRead;
@@ -70,7 +68,6 @@ export function toStatementPaymentSuggestion({
 	/** Reasons from the posted-payment candidate, shown on request. */
 	paymentEvidence?: PaymentEvidence[];
 	alternatives?: KnownBalanceRead[];
-	actions: StatementPaymentActions;
 	key?: string;
 }): StatementPaymentSuggestion {
 	return {
@@ -95,6 +92,5 @@ export function toStatementPaymentSuggestion({
 			statementClose: item.statement.closingDate,
 			remainingBalance: item.remaining,
 		})),
-		actions,
 	};
 }

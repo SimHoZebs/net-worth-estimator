@@ -275,6 +275,7 @@ export function projectionResultToLocal(
 					transactions,
 					model,
 					horizonEndDate: horizonEnd,
+					horizonYears: horizonYears ?? null,
 				},
 			),
 		),

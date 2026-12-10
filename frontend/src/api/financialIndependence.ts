@@ -121,6 +121,7 @@ function mapAnalysis(
 	model: ProjectionNaming | null,
 	startDate: string,
 	endDate: string | null,
+	horizonYears?: number | null,
 ): FinancialIndependenceAnalysis | null {
 	if (!envelope) return null;
 	const deterministic = envelope.deterministic;
@@ -187,7 +188,7 @@ function mapAnalysis(
 			(id) => transactions.get(id) ?? id,
 		),
 	};
-	return { ...base, verdict: independenceVerdict(base) };
+	return { ...base, verdict: independenceVerdict(base, horizonYears) };
 }
 
 /** Map one financial independence envelope to its display row. */
@@ -199,8 +200,16 @@ export function financialIndependenceDisplay(
 	model: ProjectionNaming | null,
 	startDate: string,
 	endDate: string | null,
+	horizonYears?: number | null,
 ): EvaluationDisplay {
-	const analysis = mapAnalysis(evaluation, envelope, model, startDate, endDate);
+	const analysis = mapAnalysis(
+		evaluation,
+		envelope,
+		model,
+		startDate,
+		endDate,
+		horizonYears,
+	);
 	const config = evaluation.config;
 	const expenseTarget = config.annualExpenseTarget ?? null;
 	const sustaining = analysis?.firstSelfSustainingDate ?? null;

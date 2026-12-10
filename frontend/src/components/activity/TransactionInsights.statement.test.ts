@@ -16,12 +16,6 @@ const match: StatementPaymentSuggestion = {
 	evidence: null,
 	matcherDetail: null,
 	alternatives: [],
-	actions: {
-		apply: true,
-		applyPartial: true,
-		dismiss: true,
-		undo: false,
-	},
 };
 
 describe("statement suggestions in the insight queue", () => {

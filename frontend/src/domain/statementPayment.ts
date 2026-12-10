@@ -48,18 +48,6 @@ export interface StatementPaymentOption {
 	remainingBalance: number;
 }
 
-/** Server-authoritative capabilities for a suggestion. */
-export interface StatementPaymentActions {
-	/** Apply an amount to the suggested statement. */
-	apply: boolean;
-	/** Apply less than the payment or remaining balance. */
-	applyPartial: boolean;
-	/** Defer the suggestion without changing any statement. */
-	dismiss: boolean;
-	/** Undo a previous apply or dismiss. */
-	undo: boolean;
-}
-
 /** Everything the Suggestions UI needs to render one statement match. */
 export interface StatementPaymentSuggestion {
 	/** Stable key for the suggestion queue. */
@@ -85,7 +73,6 @@ export interface StatementPaymentSuggestion {
 	matcherDetail: string | null;
 	/** Other statements offered when the server supports choosing one. */
 	alternatives: StatementPaymentOption[];
-	actions: StatementPaymentActions;
 }
 
 export function statementStatusLabel(status: StatementPaymentStatus): string {

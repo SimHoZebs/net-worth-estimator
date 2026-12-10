@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
 	isHistoricalTransaction,
 	visibleAccounts,
-	visiblePlannedPurchases,
 	visibleTransactions,
 	type Account,
-	type PlannedPurchase,
 	type Transaction,
 } from "../domain/model.ts";
-import { balanceRowToDisplay, plannedPurchaseRowToDisplay } from "./adapter.ts";
+import {
+	balanceRowBounds,
+	balanceRowToDisplay,
+	plannedPurchaseRowToDisplay,
+} from "./adapter.ts";
 import type { AccountBalanceRow } from "./generated/model/accountBalanceRow.ts";
 import {
 	type BackendPlannedPurchase,
@@ -175,6 +177,29 @@ describe("balance rows to display accounts", () => {
 		).toMatchObject({ minBalance: 0, maxBalance: null });
 	});
 
+	it("translates row bounds once for display and kind-change writes", () => {
+		expect(balanceRowBounds({ minBalance: null, maxBalance: null })).toEqual({
+			minBalance: null,
+			maxBalance: null,
+		});
+		expect(
+			balanceRowBounds({
+				minBalance: NO_FLOOR_SENTINEL,
+				maxBalance: NO_CEILING_SENTINEL,
+			}),
+		).toEqual({ minBalance: null, maxBalance: null });
+		// A negative ceiling is absent for writes too: persistSyncedAccountKind
+		// omits a null bound, so it never re-sends the negative ceiling.
+		expect(balanceRowBounds({ minBalance: -5000, maxBalance: -10 })).toEqual({
+			minBalance: -5000,
+			maxBalance: null,
+		});
+		expect(balanceRowBounds({ minBalance: 250, maxBalance: 1000 })).toEqual({
+			minBalance: 250,
+			maxBalance: 1000,
+		});
+	});
+
 	it("carries bridge identity for synced accounts", () => {
 		expect(
 			balanceRowToDisplay(
@@ -334,30 +359,7 @@ describe("display visibility helpers over saved rows", () => {
 			void: false,
 		},
 	];
-	const plannedPurchases: PlannedPurchase[] = [
-		{
-			id: "laptop",
-			name: "Laptop",
-			amount: 500,
-			fromId: "cash",
-			startDate: "2026-03-01",
-			enabled: true,
-			readOnly: false,
-			setAsidePerPaycheck: null,
-		},
-		{
-			id: "payoff",
-			name: "Payoff",
-			amount: 10,
-			fromId: "loan",
-			startDate: "2026-03-01",
-			enabled: true,
-			readOnly: false,
-			setAsidePerPaycheck: null,
-		},
-	];
-
-	it("hides archived accounts and their transactions and purchases", () => {
+	it("hides archived accounts and their transactions", () => {
 		expect(visibleAccounts(accounts).map((account) => account.id)).toEqual([
 			"cash",
 		]);
@@ -366,11 +368,6 @@ describe("display visibility helpers over saved rows", () => {
 				(transaction) => transaction.id,
 			),
 		).toEqual(["salary"]);
-		expect(
-			visiblePlannedPurchases({ plannedPurchases, accounts }).map(
-				(purchase) => purchase.id,
-			),
-		).toEqual(["laptop"]);
 	});
 
 	it("hides a transaction whose secondary destination is archived", () => {

@@ -22,6 +22,33 @@ function displayBasisOf(basis: string | undefined): Account["displayBasis"] {
 	throw new Error(`Invalid account display basis: ${JSON.stringify(basis)}`);
 }
 
+/** Canonical absent-bound translation for one balance row: backend
+ * no-bound sentinels and a missing bound count as absent (null), and a
+ * negative ceiling counts as absent too, matching display semantics.
+ * Negative floors pass through untouched. Both display adaptation and the
+ * kind-change write consume this one translator; the write omits absent
+ * bounds instead of sending a sentinel or a negative ceiling. */
+export function balanceRowBounds(row: {
+	minBalance?: number | null;
+	maxBalance?: number | null;
+}): { minBalance: number | null; maxBalance: number | null } {
+	const floor = row.minBalance;
+	const ceiling = row.maxBalance;
+	return {
+		minBalance:
+			floor === null || floor === undefined || floor === NO_FLOOR_SENTINEL
+				? null
+				: floor,
+		maxBalance:
+			ceiling === null ||
+			ceiling === undefined ||
+			ceiling === NO_CEILING_SENTINEL ||
+			ceiling < 0
+				? null
+				: ceiling,
+	};
+}
+
 /**
  * Saved balance row as a display account. The row query owns the data: the
  * modeled balance, balance-check presence, sync ownership, and archived state
@@ -37,8 +64,7 @@ function displayBasisOf(basis: string | undefined): Account["displayBasis"] {
  * is a real observation rather than missing evidence.
  */
 export function balanceRowToDisplay(row: AccountBalanceRow): Account {
-	const floor = row.minBalance;
-	const ceiling = row.maxBalance;
+	const bounds = balanceRowBounds(row);
 	return {
 		display: row.display
 			? { ...row.display, components: row.display.components ?? [] }
@@ -49,11 +75,8 @@ export function balanceRowToDisplay(row: AccountBalanceRow): Account {
 		enabled: row.enabled,
 		archived: row.archived,
 		balance: row.componentBalance ?? row.balance,
-		minBalance: floor === null || floor === NO_FLOOR_SENTINEL ? 0 : floor,
-		maxBalance:
-			ceiling === null || ceiling === NO_CEILING_SENTINEL || ceiling < 0
-				? null
-				: ceiling,
+		minBalance: bounds.minBalance ?? 0,
+		maxBalance: bounds.maxBalance,
 		color: row.color ?? null,
 		observedOn: row.observedOn,
 		observedAt: row.observedAt ?? null,
