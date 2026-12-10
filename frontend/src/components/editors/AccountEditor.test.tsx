@@ -112,8 +112,11 @@ beforeEach(() => {
 	mocks.performSave
 		.mockReset()
 		.mockImplementation(async ({ call }: { call: () => Promise<unknown> }) => {
+			// Snapshot the armed outcome when the save starts, not when the
+			// call settles, so a later flag flip cannot change this request.
+			const ok = mocks.saveOk;
 			await call();
-			return mocks.saveOk;
+			return ok;
 		});
 });
 
@@ -141,15 +144,29 @@ describe("AccountEditor shared detail state", () => {
 
 			mocks.saveOk = false;
 			// The discard confirmation unmounts on Base UI's exit transition;
-			// click Save only once it has left the tree instead of racing the
-			// teardown, and budget the async save for suite-parallel load.
+			// click Save only once teardown has fully settled — portal gone
+			// from the DOM and Save enabled again — instead of racing the
+			// exit, and budget the async save for suite-parallel load. A
+			// click landing mid-teardown can be swallowed without sending
+			// the save request, which the updateAccount assertion below
+			// distinguishes from a rendered save failure.
 			await waitFor(
-				() => expect(screen.queryByRole("alertdialog")).toBeNull(),
+				() => {
+					expect(screen.queryByRole("alertdialog")).toBeNull();
+					expect(
+						document.querySelector('[data-slot="alert-dialog-portal"]'),
+					).toBeNull();
+					expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
+				},
 				{
 					timeout: 10000,
 				},
 			);
 			await user.click(saveButton());
+			await waitFor(
+				() => expect(mocks.updateAccount).toHaveBeenCalledTimes(1),
+				{ timeout: 10000 },
+			);
 			expect(
 				await screen.findByText(
 					"The account could not be saved.",
