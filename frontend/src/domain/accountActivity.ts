@@ -35,6 +35,11 @@ export interface AccountTransaction {
 	 * Incoming refunds retain their displayed amount and direction. */
 	spendingAmount?: number;
 	spendingAmountUnknown?: boolean;
+	/** Signed allocated spending amount for the current Spending-tab
+	 * drill category, when a confirmed receipt splits this transaction
+	 * (refunds negative, as served). Only that drill sets it; every
+	 * other surface shows the full amount. */
+	allocatedAmount?: number;
 	requested: number;
 	shortfall: number;
 	constraint: string | null;

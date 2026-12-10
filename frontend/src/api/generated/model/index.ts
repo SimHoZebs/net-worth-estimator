@@ -327,6 +327,7 @@ export * from './spendingActivityRowCategory.ts';
 export * from './spendingActivityRowCategorySource.ts';
 export * from './spendingActivityRowDirection.ts';
 export * from './spendingActivityRowFlow.ts';
+export * from './spendingAllocation.ts';
 export * from './spendingByCard.ts';
 export * from './spendingCategory.ts';
 export * from './spendingCategoryCategory.ts';

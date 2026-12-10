@@ -156,6 +156,11 @@ export function SafeSpendingSpendingPanel({
 				transactionIds: row.transactionIds,
 				byId,
 				order: transactionOrder,
+			}).map((transaction) => {
+				const allocatedAmount = row.allocations.get(transaction.transactionId);
+				return allocatedAmount === undefined
+					? transaction
+					: { ...transaction, allocatedAmount };
 			})}
 			caption={caption}
 			emptyMessage="No transactions to show."
@@ -286,6 +291,7 @@ export function SafeSpendingSpendingPanel({
 									average: null,
 									typical: null,
 									transactionIds: merchant.transactionIds ?? [],
+									allocations: new Map(),
 								};
 								return (
 									<SpendingRow

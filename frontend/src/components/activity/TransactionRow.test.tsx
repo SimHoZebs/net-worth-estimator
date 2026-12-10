@@ -386,3 +386,42 @@ describe("transaction row divider and action states", () => {
 		expect(onEdit).not.toHaveBeenCalled();
 	});
 });
+
+describe("transaction row allocated portions", () => {
+	it("shows both numbers unsigned for spending, as the category row does", () => {
+		renderRow(
+			occurrence({
+				amount: 60,
+				requested: 60,
+				spendingAmount: 60,
+				allocatedAmount: 51,
+			}),
+		);
+		expect(screen.getByText("$51.00 of $60.00")).toBeTruthy();
+		expect(screen.queryByText("−$51.00 of $60.00")).toBeNull();
+		expect(
+			screen.getByRole("button", {
+				name: /View Spotify .*\$51\.00 of \$60\.00 in this category/,
+			}),
+		).toBeTruthy();
+	});
+
+	it("shows both numbers negative for a refund", () => {
+		renderRow(
+			occurrence({
+				direction: "in",
+				flow: "expense",
+				amount: 60,
+				requested: 60,
+				spendingAmount: -60,
+				allocatedAmount: -10,
+			}),
+		);
+		expect(screen.getByText("−$10.00 of −$60.00")).toBeTruthy();
+		expect(
+			screen.getByRole("button", {
+				name: /View Spotify .*−\$10\.00 of −\$60\.00 in this category/,
+			}),
+		).toBeTruthy();
+	});
+});

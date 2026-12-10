@@ -1,3 +1,4 @@
+import type { SpendingAllocation } from "@/api/generated/model/spendingAllocation.ts";
 import type { SpendingGroup } from "@/api/generated/model/spendingGroup.ts";
 import type { SpendingReview } from "@/api/generated/model/spendingReview.ts";
 import {
@@ -17,6 +18,19 @@ export interface SpendingDisplayRow {
 	average: number | null;
 	typical: number | null;
 	transactionIds: string[];
+	/** Partial allocations by transaction ID, signed dollars as served.
+	 * A transaction absent here allocates in full to this row. */
+	allocations: ReadonlyMap<string, number>;
+}
+
+function allocationAmounts(
+	allocations: readonly SpendingAllocation[] | null | undefined,
+): Map<string, number> {
+	const amounts = new Map<string, number>();
+	for (const allocation of allocations ?? []) {
+		amounts.set(allocation.transactionId, allocation.amount);
+	}
+	return amounts;
 }
 
 export interface SpendingSection {
@@ -75,6 +89,7 @@ export function buildSpendingSections(
 				average: category.average,
 				typical: category.typical,
 				transactionIds: category.transactionIds ?? [],
+				allocations: allocationAmounts(category.allocations),
 			})),
 			needsCategory:
 				needsCount > 0
@@ -87,6 +102,7 @@ export function buildSpendingSections(
 							average: null,
 							typical: null,
 							transactionIds: group.needsCategoryTransactionIds ?? [],
+							allocations: allocationAmounts(group.needsCategoryAllocations),
 						}
 					: null,
 		};
@@ -108,5 +124,6 @@ export function uncategorizedDisplayRow(
 		average: row.average,
 		typical: row.typical,
 		transactionIds: row.transactionIds ?? [],
+		allocations: allocationAmounts(row.allocations),
 	};
 }

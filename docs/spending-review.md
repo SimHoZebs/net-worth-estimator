@@ -81,7 +81,10 @@ every total that depends on it unknown (null), never zero.
 
 Per group and per category the response reports a total, a count, an
 average, a typical value, and the transaction IDs behind the figures for
-drill-down, in newest-first activity order. Groups appear only when they
+drill-down, in newest-first activity order. Counts and totals follow
+receipt item allocations where a confirmed receipt splits a transaction;
+[Receipt item allocations](#receipt-item-allocations) states those count
+semantics. Groups appear only when they
 hold counting rows in the anchored period, in `CategoryKeys` order, and
 the group total includes its categories and its **needs a category** rows.
 Those rows hold a group key that has leaves, whatever source stored it:
@@ -107,6 +110,59 @@ here: the autopay itself is a structural transfer from a cash account to
 the card, so it appears as a cash payment in the activity instead, and
 the purchases it pays for are already-counted spending rows under their
 own categories.
+
+## Receipt item allocations
+
+A confirmed receipt can split one transaction across categories. Only a
+receipt in confirmed current state allocates: a confirmed slot is present,
+no differing draft holds newer unsaved work, and the receipt fingerprint
+still matches the transaction as it stands. That is the same rule the
+receipt list label and the receipt view staleness derive in
+[receipt evidence](receipts.md#http-and-storage-contract); the spending
+package reuses it through `receipts.CurrentConfirmed` rather than
+re-deriving it. Drafts and extraction results never allocate. When more
+than one receipt on the transaction is in confirmed current state, or the
+transaction amount is unknown, the transaction stays one allocation at
+its own category.
+
+Tax, tip, and discount (tax plus tip minus discount, nil counting zero)
+prorate across all items with a known total, in integer cents by largest
+remainder with ties going to the earlier item. An item with a category key
+and a known total allocates its total plus its prorated share. An item
+with no category allocates the same way to the transaction's own category,
+and an item with a null total carries no amount of its own. An item whose
+category the selection never counts as spending (`INCOME` or a
+`TRANSFER_IN`/`TRANSFER_OUT` leaf) falls back to the transaction's own
+category the same way, so a receipt item never moves money out of
+spending; `TRANSFER_OUT_PAYMENTS_TO_PEOPLE` is the one transfer key that
+counts as spending, so such an item allocates to itself. The remainder
+(the transaction amount minus the allocated items) also takes the
+transaction's own category, so a tip added after the receipt or a small
+settlement drift lands there rather than being guessed into an item
+category. If the allocated items would exceed the transaction amount, or
+a prorated item amount would go negative, the whole transaction stays one
+allocation. Allocations merge per category before they count.
+
+Aggregation then follows the allocations:
+
+- A transaction counts once in each category it allocates to, even when
+  several items share that category, and once in each group it allocates
+  to. The review count and total stay distinct transactions, so the
+  category counts can sum past the review count.
+- Totals sum allocated amounts, refunds keeping their negative sign from
+  the selection above, and each category's drill-down lists the
+  transaction once beside every other category it touches. Typical uses
+  the same allocation-based period totals.
+- Merchants, recurring charges, and the Details activity stay whole
+  transactions: they list the transaction once at its full amount.
+- When a transaction's allocation to a category differs from its full
+  transaction amount, that category entry carries a partial allocation
+  (`allocations`, and `needsCategoryAllocations` beside the
+  needs-a-category figures) naming the transaction and its signed
+  allocated amount. The Spending tab shows that portion in the drill row
+  with the category row's sign convention, as `$9.00 of $60.00` for
+  spending and `−$10.00 of −$60.00` for a refund. Fully allocated
+  transactions carry no entry.
 
 ## Typical
 
@@ -153,7 +209,9 @@ Configure and shows the received period, the default anchor. One review
 read serves both Details and Spending, keyed like the summary by model
 revision, settings, and the transaction category fingerprint, so saving a
 category in the shared detail sheet refetches the review once and the row
-moves to its new category.
+moves to its new category. Receipt writes invalidate the review read
+explicitly, because a confirmed receipt changes the allocations without
+changing any part of that key.
 
 Groups render as sections in the frontend spending-first display order
 (`transactionCategoryGroupDisplayOrder`), so transit, gas, and ride shares
@@ -168,7 +226,10 @@ transactions with no valid category carry the **Uncategorized** row, each
 only when they hold rows.
 
 Tapping a row expands the shared transaction rows with their shared
-indicators, in the sheet's shared display order. Each transaction opens
+indicators, in the sheet's shared display order. A transaction allocated
+only in part to the tapped category shows that portion against its full
+amount (`$9.00 of $60.00`); every other drill row shows its full amount.
+Each transaction opens
 the shared detail sheet, where the category picker refines the category.
 Top merchants (the first five in the server's total order) drill down the
 same way. Recurring charges list beside each row's schedule name and date

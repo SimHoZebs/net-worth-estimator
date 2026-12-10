@@ -101,6 +101,12 @@ function useReceiptWrite<T>(
 				await cache.invalidateQueries({
 					queryKey: userResourceKey("transactions", scope),
 				});
+				// A confirmed receipt changes the spending review's
+				// allocations without changing its revision/category key,
+				// so invalidate that read explicitly.
+				await cache.invalidateQueries({
+					queryKey: userResourceKey("spending-review", scope),
+				});
 			},
 		},
 		cache,

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 
@@ -28,6 +29,43 @@ type Service struct {
 
 const extractionTimeout = 45 * time.Second
 const extractionLease = time.Minute
+
+// CurrentConfirmed returns the confirmed details when the receipt's current
+// state is confirmed: a confirmed slot exists, no differing draft slot holds
+// newer unsaved work, and the stored fingerprint still matches the
+// transaction. It mirrors the frontend review label (draft differs from
+// confirmed means "Draft saved", never "Reviewed") together with the
+// staleness receiptView derives, so consumers never re-derive either rule.
+func CurrentConfirmed(receipt types.Receipt, transaction types.Transaction) (*types.ReceiptDetails, bool) {
+	if receipt.Confirmed == nil {
+		return nil, false
+	}
+	if receipt.Stale || receipt.TransactionFingerprint != store.TransactionReceiptFingerprint(transaction) {
+		return nil, false
+	}
+	if receipt.Draft != nil && !receiptDetailsEqual(*receipt.Draft, *receipt.Confirmed) {
+		return nil, false
+	}
+	return receipt.Confirmed, true
+}
+
+// receiptDetailsEqual compares two receipt slots on their stored values.
+// Nil and empty item lists are the same "no items", and an item category is
+// compared after the same trim validation applies before saving.
+func receiptDetailsEqual(a, b types.ReceiptDetails) bool {
+	normalize := func(details types.ReceiptDetails) types.ReceiptDetails {
+		if details.Items == nil {
+			details.Items = []types.ReceiptItem{}
+		}
+		items := append([]types.ReceiptItem(nil), details.Items...)
+		for i := range items {
+			items[i].Category = strings.TrimSpace(items[i].Category)
+		}
+		details.Items = items
+		return details
+	}
+	return reflect.DeepEqual(normalize(a), normalize(b))
+}
 
 // receiptView derives recovery state without a write or a provider request.
 func receiptView(receipt types.Receipt, transaction types.Transaction) types.Receipt {

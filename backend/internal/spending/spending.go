@@ -33,13 +33,16 @@ import (
 
 // Row is one recorded transaction with its resolved amount and current
 // category assignment. Amount is the unsigned magnitude; direction comes
-// from the transaction route.
+// from the transaction route. Receipts are the transaction's stored
+// receipts; only a receipt in confirmed current state allocates (see
+// allocations.go).
 type Row struct {
 	Transaction    types.Transaction
 	Amount         float64
 	AmountKnown    bool
 	Category       string
 	CategorySource string
+	Receipts       []types.Receipt
 }
 
 // Input carries every fact the selection reads. Summary supplies the
@@ -57,14 +60,15 @@ type Input struct {
 }
 
 type normRow struct {
-	row       Row
-	instant   int64
-	day       string
-	sortDate  string
-	cents     int64
-	centsOK   bool
-	magnitude float64
-	category  string
+	row         Row
+	instant     int64
+	day         string
+	sortDate    string
+	cents       int64
+	centsOK     bool
+	magnitude   float64
+	category    string
+	allocations []allocPart
 }
 
 type selRow struct {
@@ -97,15 +101,17 @@ func normalizeRows(rows []Row) []normRow {
 		}
 		cents, ok := money.Cents(magnitude)
 		centsOK := row.AmountKnown && ok && !math.IsInf(row.Amount, 0)
+		category := strings.TrimSpace(row.Category)
 		out = append(out, normRow{
-			row:       row,
-			instant:   instant,
-			day:       day,
-			sortDate:  sortDate,
-			cents:     cents,
-			centsOK:   centsOK,
-			magnitude: magnitude,
-			category:  strings.TrimSpace(row.Category),
+			row:         row,
+			instant:     instant,
+			day:         day,
+			sortDate:    sortDate,
+			cents:       cents,
+			centsOK:     centsOK,
+			magnitude:   magnitude,
+			category:    category,
+			allocations: computeAllocations(row, cents, centsOK, category),
 		})
 	}
 	return out

@@ -378,6 +378,66 @@ func TestImageReplacementDiscardsAnEarlierExtractionCompletion(t *testing.T) {
 	}
 }
 
+func TestCurrentConfirmedMirrorsReviewLabelAndStaleness(t *testing.T) {
+	account := "checking"
+	tx := types.Transaction{ID: transactionID, Name: "Expense", SourceAccountID: &account, Amount: types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "12.34"}, Inputs: map[string]types.AmountInputBinding{}}, PostedTime: 1, TransactionTime: 1, Enabled: true}
+	confirmed := types.ReceiptDetails{Merchant: "Market", Currency: "USD", Date: "2026-10-20"}
+	base := types.Receipt{TransactionID: transactionID, Confirmed: &confirmed, TransactionFingerprint: store.TransactionReceiptFingerprint(tx)}
+
+	if _, ok := receipts.CurrentConfirmed(base, tx); !ok {
+		t.Fatal("confirmed receipt without a differing draft should be current")
+	}
+	sameDraft := base
+	draft := confirmed
+	sameDraft.Draft = &draft
+	if _, ok := receipts.CurrentConfirmed(sameDraft, tx); !ok {
+		t.Fatal("a draft identical to confirmed should stay current")
+	}
+	newerDraft := base
+	draft = confirmed
+	draft.Merchant = "Newer draft"
+	newerDraft.Draft = &draft
+	if _, ok := receipts.CurrentConfirmed(newerDraft, tx); ok {
+		t.Fatal("a differing draft should not be current")
+	}
+	stale := base
+	stale.TransactionFingerprint = "stale"
+	if _, ok := receipts.CurrentConfirmed(stale, tx); ok {
+		t.Fatal("a stale fingerprint should not be current")
+	}
+	flagged := base
+	flagged.Stale = true
+	if _, ok := receipts.CurrentConfirmed(flagged, tx); ok {
+		t.Fatal("a receipt view marked stale should not be current")
+	}
+	unconfirmed := base
+	unconfirmed.Confirmed = nil
+	unconfirmed.Draft = &confirmed
+	if _, ok := receipts.CurrentConfirmed(unconfirmed, tx); ok {
+		t.Fatal("a draft without confirmation should not be current")
+	}
+	// Nil and empty item lists are the same "no items" when a draft slot
+	// is compared with the confirmed slot.
+	nilItems := base
+	emptyDraft := confirmed
+	emptyDraft.Items = []types.ReceiptItem{}
+	nilItems.Draft = &emptyDraft
+	if _, ok := receipts.CurrentConfirmed(nilItems, tx); !ok {
+		t.Fatal("nil confirmed items against an empty draft should stay current")
+	}
+	// Item categories compare after the trim applied before saving.
+	trimmed := base
+	paddedConfirmed := confirmed
+	paddedConfirmed.Items = []types.ReceiptItem{{Description: "Apples", Category: " " + types.CategoryFoodAndDrinkGroceries + " "}}
+	trimmed.Confirmed = &paddedConfirmed
+	trimmedDraft := confirmed
+	trimmedDraft.Items = []types.ReceiptItem{{Description: "Apples", Category: types.CategoryFoodAndDrinkGroceries}}
+	trimmed.Draft = &trimmedDraft
+	if _, ok := receipts.CurrentConfirmed(trimmed, tx); !ok {
+		t.Fatal("a padded confirmed category against its trimmed draft should stay current")
+	}
+}
+
 func TestListLinksExposesReverseLookupWithoutSecondQuery(t *testing.T) {
 	_, svc, r := serviceFixture(t, nil)
 	links, err := svc.ListLinks()

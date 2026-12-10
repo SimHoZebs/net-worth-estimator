@@ -258,7 +258,10 @@ var leaflessGroups = map[string]bool{
 }
 
 func bucketOf(row selRow) bucketKey {
-	category := row.norm.category
+	return bucketOfCategory(row.norm.category)
+}
+
+func bucketOfCategory(category string) bucketKey {
 	if category == "" || !types.ValidCategory(category) {
 		return bucketKey{Uncategorized: true}
 	}
@@ -270,6 +273,45 @@ func bucketOf(row selRow) bucketKey {
 		return bucketKey{Group: group, Needs: true}
 	}
 	return bucketKey{Group: group, Category: category}
+}
+
+// bucketAllocation is one transaction's merged allocation to a bucket:
+// gross is the unsigned magnitude, signed is its spending effect (refunds
+// negate, following the existing selection).
+type bucketAllocation struct {
+	bucket bucketKey
+	gross  int64
+	signed int64
+}
+
+// bucketAllocations merges the row's category allocations by bucket. A
+// transaction reaches each bucket at most once here, which is what makes
+// the per-category counts below count it once per category it touches.
+func (s selRow) bucketAllocations() []bucketAllocation {
+	out := []bucketAllocation{}
+	for _, part := range s.norm.allocations {
+		bucket := bucketOfCategory(part.category)
+		signed := part.cents
+		if s.refund {
+			signed = -part.cents
+		}
+		for i := range out {
+			if out[i].bucket == bucket {
+				out[i].gross += part.cents
+				out[i].signed += signed
+				goto next
+			}
+		}
+		out = append(out, bucketAllocation{bucket: bucket, gross: part.cents, signed: signed})
+	next:
+	}
+	if len(out) == 0 {
+		// Defensive: normalizeRows always seeds one allocation.
+		bucket := bucketOf(s)
+		signed := s.spendingCents
+		return []bucketAllocation{{bucket: bucket, gross: s.norm.cents, signed: signed}}
+	}
+	return out
 }
 
 type agg struct {
@@ -290,32 +332,45 @@ func aggregate(rows []selRow) periodAgg {
 		groups:  map[string]*agg{},
 		uncat:   &agg{known: true},
 	}
-	add := func(target *agg, row selRow) {
-		target.count++
+	addCents := func(target *agg, row selRow, signed int64) {
 		if !row.norm.centsOK {
 			target.known = false
 			return
 		}
-		target.cents += row.spendingCents
+		target.cents += signed
 	}
 	for _, row := range rows {
-		bucket := bucketOf(row)
-		b := out.buckets[bucket]
-		if b == nil {
-			b = &agg{known: true}
-			out.buckets[bucket] = b
+		// A transaction counts once in each category it allocates to,
+		// once in each group it allocates to (even across two categories
+		// of that group), and once in Uncategorized when it allocates
+		// there. The review total stays distinct transactions; only the
+		// bucket and group counts follow allocations.
+		seenGroups := map[string]bool{}
+		for _, allocation := range row.bucketAllocations() {
+			bucket := allocation.bucket
+			b := out.buckets[bucket]
+			if b == nil {
+				b = &agg{known: true}
+				out.buckets[bucket] = b
+			}
+			b.count++
+			addCents(b, row, allocation.signed)
+			if bucket.Uncategorized {
+				out.uncat.count++
+				addCents(out.uncat, row, allocation.signed)
+				continue
+			}
+			g := out.groups[bucket.Group]
+			if g == nil {
+				g = &agg{known: true}
+				out.groups[bucket.Group] = g
+			}
+			addCents(g, row, allocation.signed)
+			if !seenGroups[bucket.Group] {
+				seenGroups[bucket.Group] = true
+				g.count++
+			}
 		}
-		add(b, row)
-		if bucket.Uncategorized {
-			add(out.uncat, row)
-			continue
-		}
-		g := out.groups[bucket.Group]
-		if g == nil {
-			g = &agg{known: true}
-			out.groups[bucket.Group] = g
-		}
-		add(g, row)
 	}
 	return out
 }
@@ -416,11 +471,37 @@ func uncatSeries(preceding []periodAgg) []periodValue {
 func idsFor(rows []selRow, keep func(bucketKey) bool) []string {
 	ids := []string{}
 	for _, row := range rows {
-		if keep(bucketOf(row)) {
-			ids = append(ids, row.norm.row.Transaction.ID)
+		for _, allocation := range row.bucketAllocations() {
+			if keep(allocation.bucket) {
+				ids = append(ids, row.norm.row.Transaction.ID)
+				break
+			}
 		}
 	}
 	return ids
+}
+
+// allocationsFor lists the partial allocations into one bucket: a counted
+// transaction whose allocated gross amount differs from its full
+// transaction amount. Fully allocated transactions have no entry.
+func allocationsFor(rows []selRow, key bucketKey) []types.SpendingAllocation {
+	out := []types.SpendingAllocation{}
+	for _, row := range rows {
+		if !row.norm.centsOK {
+			continue
+		}
+		for _, allocation := range row.bucketAllocations() {
+			if allocation.bucket == key && allocation.gross != row.norm.cents {
+				amount := dollars(allocation.signed)
+				out = append(out, types.SpendingAllocation{
+					TransactionID: row.norm.row.Transaction.ID,
+					Amount:        amount,
+				})
+				break
+			}
+		}
+	}
+	return out
 }
 
 func buildGroups(current periodAgg, preceding []periodAgg, rows []selRow) []types.SpendingGroup {
@@ -453,6 +534,7 @@ func buildGroups(current periodAgg, preceding []periodAgg, rows []selRow) []type
 				Average:        averagePtr(*bucketAgg),
 				Typical:        typicalOf(bucketSeries(preceding, key)),
 				TransactionIDs: idsFor(rows, func(bucket bucketKey) bool { return bucket == key }),
+				Allocations:    allocationsFor(rows, key),
 			})
 		}
 		needsKey := bucketKey{Group: group, Needs: true}
@@ -474,6 +556,7 @@ func buildGroups(current periodAgg, preceding []periodAgg, rows []selRow) []type
 			NeedsCategoryTotal:          dollarsPtr(needsTotal, needsKnown),
 			NeedsCategoryCount:          needsCount,
 			NeedsCategoryTransactionIDs: idsFor(rows, func(bucket bucketKey) bool { return bucket == needsKey }),
+			NeedsCategoryAllocations:    allocationsFor(rows, needsKey),
 			Categories:                  categories,
 			TransactionIDs:              idsFor(rows, func(bucket bucketKey) bool { return bucket.Group == group && !bucket.Uncategorized }),
 		})
@@ -489,6 +572,7 @@ func buildUncategorized(current periodAgg, preceding []periodAgg, rows []selRow)
 		Average:        averagePtr(*agg),
 		Typical:        typicalOf(uncatSeries(preceding)),
 		TransactionIDs: idsFor(rows, func(bucket bucketKey) bool { return bucket.Uncategorized }),
+		Allocations:    allocationsFor(rows, bucketKey{Uncategorized: true}),
 	}
 }
 

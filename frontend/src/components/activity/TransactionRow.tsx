@@ -79,6 +79,21 @@ export function TransactionRow({
 		!transaction.void ? (
 			<Badge variant="secondary">{findingLabel(finding)}</Badge>
 		) : null;
+	// Only the spending review drill sets allocatedAmount, for a
+	// transaction a confirmed receipt splits across categories. Both
+	// numbers carry the spending sign, as the category row does:
+	// spending reads unsigned, a refund reads negative throughout.
+	const signedMoney = (value: number) =>
+		value < 0 ? `−${exactMoney(-value)}` : exactMoney(value);
+	const partialAmount =
+		typeof transaction.allocatedAmount === "number"
+			? `${signedMoney(transaction.allocatedAmount)} of ${signedMoney(
+					transaction.spendingAmount ??
+						(transaction.allocatedAmount < 0
+							? -transaction.amount
+							: transaction.amount),
+				)}`
+			: null;
 	const receiptBadge =
 		savedTransaction && receipts.length > 0 ? (
 			<Badge variant="secondary">
@@ -140,9 +155,10 @@ export function TransactionRow({
 							transaction.shortfall > 0.01 && shortfall && "text-warning-text",
 						)}
 					>
-						{transaction.amount === 0
-							? exactMoney(0)
-							: `${transaction.direction === "in" ? "+" : "−"}${exactMoney(transaction.amount)}`}
+						{partialAmount ??
+							(transaction.amount === 0
+								? exactMoney(0)
+								: `${transaction.direction === "in" ? "+" : "−"}${exactMoney(transaction.amount)}`)}
 					</strong>
 					{transaction.pending ? (
 						<Badge variant="secondary">Pending</Badge>
@@ -169,7 +185,7 @@ export function TransactionRow({
 					)}
 				</>
 			}
-			actionLabel={`${action} ${transaction.name} on ${dateLabel(transaction.date, true)}${labelCounterparty ? `; ${transaction.direction === "in" ? "money in from" : "money out to"} ${labelCounterparty}` : ""}${transaction.shortfall > 0.01 ? "; shortfall" : ""}${divider?.label ? `; ${divider.label}` : ""}${transaction.void ? "; did not post" : transaction.pending ? "; pending" : transaction.excluded ? "; excluded from account" : ""}${analysisBadge && finding ? `; ${findingLabel(finding)}` : ""}`}
+			actionLabel={`${action} ${transaction.name} on ${dateLabel(transaction.date, true)}${labelCounterparty ? `; ${transaction.direction === "in" ? "money in from" : "money out to"} ${labelCounterparty}` : ""}${transaction.shortfall > 0.01 ? "; shortfall" : ""}${divider?.label ? `; ${divider.label}` : ""}${transaction.void ? "; did not post" : transaction.pending ? "; pending" : transaction.excluded ? "; excluded from account" : ""}${analysisBadge && finding ? `; ${findingLabel(finding)}` : ""}${partialAmount ? `; ${partialAmount} in this category` : ""}`}
 			onSelect={() => {
 				if (savedTransaction) onEdit(savedTransaction);
 			}}

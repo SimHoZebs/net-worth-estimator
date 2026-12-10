@@ -22,8 +22,11 @@ type SpendingReview struct {
 	// Total and Count cover every counting row: all groups plus the
 	// Uncategorized row. Total is null when any counting row amount is
 	// unknown. Cash payments (structural own-account transfers) never count.
+	// Count is distinct counting transactions: a transaction with receipt
+	// item allocations counts once in the review total, and once in each
+	// category it allocates to (see the per-category counts).
 	Total *float64 `json:"total" doc:"Anchored-period spending total in dollars; null when any contributing amount is unknown"`
-	Count int      `json:"count" doc:"Number of transactions counted in the anchored period"`
+	Count int      `json:"count" doc:"Number of distinct transactions counted in the anchored period"`
 	// Groups are the category groups present in the anchored period, in
 	// CategoryKeys order. A group total includes its categories and its
 	// needs-a-category rows.
@@ -45,20 +48,24 @@ type SpendingReview struct {
 
 // SpendingGroup is one category group's anchored-period figures. Typical
 // is the median of the preceding periods' group totals, null below three
-// preceding periods or when any of those period totals is unknown.
+// preceding periods or when any of those period totals is unknown. Count is
+// distinct transactions allocating to the group: a transaction allocating
+// to two categories in one group counts once here and once in each of those
+// categories.
 type SpendingGroup struct {
 	Group   string   `json:"group" enum:"INCOME,TRANSFER_IN,TRANSFER_OUT,LOAN_PAYMENTS,BANK_FEES,ENTERTAINMENT,FOOD_AND_DRINK,GENERAL_MERCHANDISE,HOME_IMPROVEMENT,MEDICAL,PERSONAL_CARE,GENERAL_SERVICES,GOVERNMENT_AND_NON_PROFIT,TRANSPORTATION,TRAVEL,RENT_AND_UTILITIES"`
 	Total   *float64 `json:"total" doc:"Group total in dollars including needs-a-category rows; null when any contributing amount is unknown"`
-	Count   int      `json:"count"`
-	Average *float64 `json:"average" doc:"Mean transaction amount in dollars; null when total is null"`
+	Count   int      `json:"count" doc:"Distinct transactions allocating to this group"`
+	Average *float64 `json:"average" doc:"Mean allocated amount per transaction in dollars; null when total is null"`
 	Typical *float64 `json:"typical" doc:"Median of the preceding periods' group totals in dollars; null below three preceding periods"`
 	// NeedsCategory holds counting rows whose category is a group key
 	// with leaves: the group is known, no leaf applies yet.
-	NeedsCategoryTotal          *float64           `json:"needsCategoryTotal" doc:"Needs-a-category subtotal in dollars; null when any such amount is unknown"`
-	NeedsCategoryCount          int                `json:"needsCategoryCount"`
-	NeedsCategoryTransactionIDs []string           `json:"needsCategoryTransactionIds"`
-	Categories                  []SpendingCategory `json:"categories" doc:"Assignable categories present in this group"`
-	TransactionIDs              []string           `json:"transactionIds" doc:"Every counting transaction in this group, in activity order"`
+	NeedsCategoryTotal          *float64             `json:"needsCategoryTotal" doc:"Needs-a-category subtotal in dollars; null when any such amount is unknown"`
+	NeedsCategoryCount          int                  `json:"needsCategoryCount" doc:"Distinct transactions with a needs-a-category allocation"`
+	NeedsCategoryTransactionIDs []string             `json:"needsCategoryTransactionIds"`
+	NeedsCategoryAllocations    []SpendingAllocation `json:"needsCategoryAllocations,omitempty" doc:"Partial needs-a-category allocations: one entry per transaction whose allocated amount differs from its full transaction amount"`
+	Categories                  []SpendingCategory   `json:"categories" doc:"Assignable categories present in this group"`
+	TransactionIDs              []string             `json:"transactionIds" doc:"Every counting transaction in this group, in activity order"`
 }
 
 // SpendingCategory is one assignable category's anchored-period figures
@@ -66,20 +73,35 @@ type SpendingGroup struct {
 type SpendingCategory struct {
 	Category       string   `json:"category" enum:"INCOME,TRANSFER_IN,TRANSFER_OUT,LOAN_PAYMENTS,BANK_FEES,ENTERTAINMENT,FOOD_AND_DRINK,GENERAL_MERCHANDISE,HOME_IMPROVEMENT,MEDICAL,PERSONAL_CARE,GENERAL_SERVICES,GOVERNMENT_AND_NON_PROFIT,TRANSPORTATION,TRAVEL,RENT_AND_UTILITIES,TRANSFER_IN_ACCOUNT_TRANSFER,TRANSFER_IN_FROM_PEOPLE,TRANSFER_OUT_ACCOUNT_TRANSFER,TRANSFER_OUT_PAYMENTS_TO_PEOPLE,BANK_FEES_INTEREST_CHARGED,BANK_FEES_CHARGES,ENTERTAINMENT_STREAMING,ENTERTAINMENT_MOVIES_AND_EVENTS,ENTERTAINMENT_GAMES_AND_HOBBIES,FOOD_AND_DRINK_GROCERIES,FOOD_AND_DRINK_DINING_OUT,FOOD_AND_DRINK_COFFEE,FOOD_AND_DRINK_DELIVERY,GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES,GENERAL_MERCHANDISE_ELECTRONICS,GENERAL_MERCHANDISE_GIFTS,GENERAL_MERCHANDISE_GENERAL_SHOPPING,MEDICAL_PHARMACY,MEDICAL_CARE,PERSONAL_CARE_GYMS_AND_FITNESS,PERSONAL_CARE_HAIR_AND_BEAUTY,GENERAL_SERVICES_INSURANCE,GENERAL_SERVICES_SOFTWARE_AND_SUBSCRIPTIONS,GENERAL_SERVICES_PETS,GENERAL_SERVICES_OTHER_SERVICES,GOVERNMENT_AND_NON_PROFIT_TAXES_AND_GOVERNMENT_FEES,GOVERNMENT_AND_NON_PROFIT_DONATIONS,TRANSPORTATION_PUBLIC_TRANSIT,TRANSPORTATION_GAS,TRANSPORTATION_PARKING_AND_TOLLS,TRANSPORTATION_TAXIS_AND_RIDE_SHARES,TRANSPORTATION_BIKES_AND_SCOOTERS,TRANSPORTATION_CAR_UPKEEP,RENT_AND_UTILITIES_HOUSING_BILLS,RENT_AND_UTILITIES_PHONE"`
 	Total          *float64 `json:"total" doc:"Category total in dollars; null when any contributing amount is unknown"`
-	Count          int      `json:"count"`
-	Average        *float64 `json:"average" doc:"Mean transaction amount in dollars; null when total is null"`
+	Count          int      `json:"count" doc:"Transactions allocating to this category; a transaction counts once per category it allocates to"`
+	Average        *float64 `json:"average" doc:"Mean allocated amount per transaction in dollars; null when total is null"`
 	Typical        *float64 `json:"typical" doc:"Median of the preceding periods' category totals in dollars; null below three preceding periods"`
 	TransactionIDs []string `json:"transactionIds" doc:"Counting transactions in this category, in activity order"`
+	// Allocations carries one entry per counted transaction whose
+	// allocated amount for this category differs from its full
+	// transaction amount (a receipt item split). Transactions allocated
+	// in full have no entry; their drill row shows the transaction amount.
+	Allocations []SpendingAllocation `json:"allocations,omitempty" doc:"Partial allocations: one entry per transaction whose allocated amount differs from its full transaction amount"`
+}
+
+// SpendingAllocation is one transaction's allocated amount inside the
+// category, needs-a-category, or uncategorized bucket that carries it.
+// Amount is never unknown: partial entries exist only for counted
+// transactions whose amount is known.
+type SpendingAllocation struct {
+	TransactionID string  `json:"transactionId"`
+	Amount        float64 `json:"amount" doc:"Signed allocated spending amount in dollars"`
 }
 
 // SpendingUncategorizedRow is the anchored-period figure for counting
 // transactions with no valid category assignment.
 type SpendingUncategorizedRow struct {
-	Total          *float64 `json:"total" doc:"Uncategorized total in dollars; null when any contributing amount is unknown"`
-	Count          int      `json:"count"`
-	Average        *float64 `json:"average" doc:"Mean transaction amount in dollars; null when total is null"`
-	Typical        *float64 `json:"typical" doc:"Median of the preceding periods' uncategorized totals in dollars; null below three preceding periods"`
-	TransactionIDs []string `json:"transactionIds" doc:"Counting uncategorized transactions, in activity order"`
+	Total          *float64             `json:"total" doc:"Uncategorized total in dollars; null when any contributing amount is unknown"`
+	Count          int                  `json:"count" doc:"Distinct transactions with an uncategorized allocation"`
+	Average        *float64             `json:"average" doc:"Mean allocated amount per transaction in dollars; null when total is null"`
+	Typical        *float64             `json:"typical" doc:"Median of the preceding periods' uncategorized totals in dollars; null below three preceding periods"`
+	TransactionIDs []string             `json:"transactionIds" doc:"Counting uncategorized transactions, in activity order"`
+	Allocations    []SpendingAllocation `json:"allocations,omitempty" doc:"Partial uncategorized allocations: one entry per transaction whose allocated amount differs from its full transaction amount"`
 }
 
 // SpendingMerchant is one normalized merchant key's anchored-period total.

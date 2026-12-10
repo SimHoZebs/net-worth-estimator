@@ -437,6 +437,67 @@ describe("safe spending Spending tab", () => {
 		expect(spentHeader?.textContent).toContain("Unavailable");
 	});
 
+	it("shows the allocated portion of a receipt-split transaction in its drill row", () => {
+		const review = baseReview();
+		const groceries = review.groups?.find(
+			(group) => group.group === "FOOD_AND_DRINK",
+		)?.categories?.[0];
+		if (groceries) {
+			groceries.allocations = [{ transactionId: "grocery-1", amount: 9 }];
+		}
+		review.activity = spendingActivity({
+			spending: [spendingRow("grocery-1", { amount: 60, spendingAmount: 60 })],
+			total: 60,
+			count: 1,
+		});
+		render(<Panel review={review} savedRows={baseSaved()} />);
+		fireEvent.click(screen.getByRole("button", { name: /Groceries/ }));
+		const table = screen.getByRole("table", {
+			name: "Groceries transactions, grouped by date, newest first",
+		});
+		expect(within(table).getByText("$9.00 of $60.00")).toBeTruthy();
+		expect(
+			within(table).getByRole("button", {
+				name: /View grocery-1 .*\$9\.00 of \$60\.00 in this category/,
+			}),
+		).toBeTruthy();
+		// Transactions allocated in full keep their plain amount.
+		expect(
+			within(table).getByRole("button", { name: /^View grocery-2 / })
+				.textContent,
+		).not.toContain("of $");
+	});
+
+	it("shows partial allocations in needs-a-category and uncategorized drill rows", () => {
+		const review = baseReview();
+		const food = review.groups?.find(
+			(group) => group.group === "FOOD_AND_DRINK",
+		);
+		if (food) {
+			food.needsCategoryAllocations = [{ transactionId: "needs-1", amount: 4 }];
+		}
+		if (review.uncategorized) {
+			review.uncategorized.allocations = [
+				{ transactionId: "mystery-shop", amount: 3 },
+			];
+		}
+		render(<Panel review={review} savedRows={baseSaved()} />);
+
+		fireEvent.click(screen.getByRole("button", { name: /Needs a category/ }));
+		const needsTable = screen.getByRole("table", {
+			name: "Food · Needs a category transactions, grouped by date, newest first",
+		});
+		expect(within(needsTable).getByText("$4.00 of $10.00")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: /Uncategorized/ }));
+		const uncategorizedTable = screen.getByRole("table", {
+			name: "Uncategorized transactions, grouped by date, newest first",
+		});
+		expect(
+			within(uncategorizedTable).getByText("$3.00 of $10.00"),
+		).toBeTruthy();
+	});
+
 	it("toggles drill-down expansion with aria-expanded", () => {
 		render(<Panel review={baseReview()} savedRows={baseSaved()} />);
 		const groceries = screen.getByRole("button", { name: /Groceries/ });

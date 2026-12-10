@@ -1,6 +1,8 @@
 package integration
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"path/filepath"
@@ -9,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/authorization"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/receipts"
+	receiptmock "github.com/simhozebs/net-worth-estimator/backend/internal/receipts/adapters/mock"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -354,5 +358,106 @@ func TestSpendingReviewCalculatedAmounts(t *testing.T) {
 	}
 	if row := rows[providerID]; row.AmountKnown || !row.SpendingAmountUnknown {
 		t.Fatalf("provider row = %+v, want unknown", row)
+	}
+}
+
+// TestSpendingReviewReceiptAllocations confirms a receipt with two
+// categorized items on one transaction through the receipts service and
+// reads the split back through the review endpoint: totals and counts
+// follow the allocations, the transaction drills into both categories,
+// and each partial allocation is exposed beside its transaction ID.
+func TestSpendingReviewReceiptAllocations(t *testing.T) {
+	scoped := openAPIStore(t)
+	now := time.Now().UTC()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	for _, account := range []types.Account{
+		{ID: "checking", Name: "Checking", Kind: types.AccountKindCash, Enabled: true},
+		{ID: "card", Name: "Card", Kind: types.AccountKindCreditCard, Enabled: true},
+	} {
+		if _, err := scoped.CreateAccount(account); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := scoped.SetSafeSpendingSettings(types.SafeSpendingSettings{
+		CardPayoffDay: 15, CashAccountIDs: []string{"checking"}, CardAccountIDs: []string{"card"},
+		IncomeScheduleIDs: []string{}, BillScheduleIDs: []string{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	card := "card"
+	at := monthStart.Add(2 * time.Hour).Unix()
+	txID := uuid.NewString()
+	groceries := types.CategoryFoodAndDrinkGroceries
+	if _, err := scoped.CreateTransaction(types.Transaction{
+		ID: txID, Name: "Market Bistro", SourceAccountID: &card,
+		Amount:     types.TransactionAmountResolution{Resolver: "expression", Config: map[string]any{"expression": "60"}, Inputs: map[string]types.AmountInputBinding{}},
+		PostedTime: at, TransactionTime: at, Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scoped.SetUserTransactionCategory(txID, &groceries); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := receipts.NewService(scoped, nil, "test")
+	image, err := receipts.NormalizeImage(bytes.NewReader(receiptmock.SampleImage))
+	if err != nil {
+		t.Fatal(err)
+	}
+	attached, err := svc.Attach(context.Background(), txID, "receipt.png", image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cents := func(value int64) *int64 { return &value }
+	details := types.ReceiptDetails{
+		Merchant: "Market Bistro", Date: monthStart.Format("2006-01-02"), Currency: "USD", TotalCents: cents(6000),
+		Items: []types.ReceiptItem{
+			{Description: "Market run", Category: types.CategoryFoodAndDrinkGroceries, TotalCents: cents(900)},
+			{Description: "Bistro dinner", Category: types.CategoryFoodAndDrinkDiningOut, TotalCents: cents(5100)},
+		},
+	}
+	if _, err := svc.Review(attached.ID, attached.Revision, details, true); err != nil {
+		t.Fatal(err)
+	}
+
+	handler := New(scoped, Config{ReadOnly: true})
+	response := doRowRequest(t, handler, http.MethodGet, "/v1/spending-review", "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	var got types.SpendingReview
+	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Total == nil || *got.Total != 60 || got.Count != 1 {
+		t.Fatalf("review total/count = %v/%d, want 60/1 distinct", got.Total, got.Count)
+	}
+	if len(got.Groups) != 1 || got.Groups[0].Group != types.CategoryFoodAndDrink ||
+		got.Groups[0].Total == nil || *got.Groups[0].Total != 60 || got.Groups[0].Count != 1 {
+		t.Fatalf("groups = %+v, want one food group of 60 counting one transaction", got.Groups)
+	}
+	categories := map[string]types.SpendingCategory{}
+	for _, category := range got.Groups[0].Categories {
+		categories[category.Category] = category
+	}
+	gotGroceries, ok := categories[types.CategoryFoodAndDrinkGroceries]
+	if !ok || gotGroceries.Total == nil || *gotGroceries.Total != 9 || gotGroceries.Count != 1 ||
+		len(gotGroceries.TransactionIDs) != 1 || gotGroceries.TransactionIDs[0] != txID ||
+		len(gotGroceries.Allocations) != 1 || gotGroceries.Allocations[0].TransactionID != txID ||
+		gotGroceries.Allocations[0].Amount != 9 {
+		t.Fatalf("groceries = %+v, want partial 9 of 60", gotGroceries)
+	}
+	gotDining, ok := categories[types.CategoryFoodAndDrinkDiningOut]
+	if !ok || gotDining.Total == nil || *gotDining.Total != 51 || gotDining.Count != 1 ||
+		len(gotDining.TransactionIDs) != 1 || gotDining.TransactionIDs[0] != txID ||
+		len(gotDining.Allocations) != 1 || gotDining.Allocations[0].TransactionID != txID ||
+		gotDining.Allocations[0].Amount != 51 {
+		t.Fatalf("dining = %+v, want partial 51 of 60", gotDining)
+	}
+	// Details keeps the full transaction row; allocations describe the
+	// category split, not the activity listing.
+	if got.Activity.Total == nil || *got.Activity.Total != 60 || got.Activity.Count != 1 ||
+		len(got.Activity.Spending) != 1 || got.Activity.Spending[0].SpendingAmount != 60 {
+		t.Fatalf("activity = %+v, want the full $60 row", got.Activity)
 	}
 }

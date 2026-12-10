@@ -27,7 +27,9 @@ type spendingReviewInput struct {
 // Safe Spending evidence cut at the same instant as the summary, returned
 // from the same single evidence pass, with a static-descriptor fallback
 // for rows the replayed cut does not record (for example a hold dated
-// later today); anything else stays unknown.
+// later today); anything else stays unknown. Receipts load only for
+// linked transactions, and the spending package decides whether a
+// confirmed receipt allocates its items.
 func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInput) (*spendingReviewOutput, error) {
 	if input.Anchor != "" && !domain.IsValidIsoDate(input.Anchor) {
 		return nil, huma.Error422UnprocessableEntity("anchor must be a YYYY-MM-DD date.")
@@ -61,6 +63,16 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 		if err != nil {
 			return nil, huma.Error500InternalServerError(err.Error())
 		}
+		// Receipt item allocations read only transactions that carry a
+		// receipt link; the receipts service derives each view's
+		// staleness against its stored transaction.
+		receiptLinks := map[string][]string{}
+		if s.receipts != nil {
+			receiptLinks, err = s.receipts.ListLinks()
+			if err != nil {
+				return nil, huma.Error500InternalServerError(err.Error())
+			}
+		}
 		for _, tx := range model.Transactions {
 			amount, known := recordedAmounts[tx.ID]
 			if !known {
@@ -77,6 +89,13 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 			if item, ok := categories[tx.ID]; ok {
 				row.Category = item.Category
 				row.CategorySource = item.Source
+			}
+			if s.receipts != nil && len(receiptLinks[tx.ID]) > 0 {
+				receiptList, err := s.receipts.List(tx.ID)
+				if err != nil {
+					return nil, huma.Error500InternalServerError(err.Error())
+				}
+				row.Receipts = receiptList
 			}
 			rows = append(rows, row)
 		}

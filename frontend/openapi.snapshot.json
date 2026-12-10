@@ -8050,6 +8050,21 @@
 				],
 				"type": "object"
 			},
+			"SpendingAllocation": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"description": "Signed allocated spending amount in dollars",
+						"format": "double",
+						"type": "number"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"required": ["transactionId", "amount"],
+				"type": "object"
+			},
 			"SpendingByCard": {
 				"additionalProperties": false,
 				"properties": {
@@ -8071,8 +8086,15 @@
 			"SpendingCategory": {
 				"additionalProperties": false,
 				"properties": {
+					"allocations": {
+						"description": "Partial allocations: one entry per transaction whose allocated amount differs from its full transaction amount",
+						"items": {
+							"$ref": "#/components/schemas/SpendingAllocation"
+						},
+						"type": ["array", "null"]
+					},
 					"average": {
-						"description": "Mean transaction amount in dollars; null when total is null",
+						"description": "Mean allocated amount per transaction in dollars; null when total is null",
 						"format": "double",
 						"type": ["number", "null"]
 					},
@@ -8133,6 +8155,7 @@
 						"type": "string"
 					},
 					"count": {
+						"description": "Transactions allocating to this category; a transaction counts once per category it allocates to",
 						"format": "int64",
 						"type": "integer"
 					},
@@ -8168,7 +8191,7 @@
 				"additionalProperties": false,
 				"properties": {
 					"average": {
-						"description": "Mean transaction amount in dollars; null when total is null",
+						"description": "Mean allocated amount per transaction in dollars; null when total is null",
 						"format": "double",
 						"type": ["number", "null"]
 					},
@@ -8180,6 +8203,7 @@
 						"type": ["array", "null"]
 					},
 					"count": {
+						"description": "Distinct transactions allocating to this group",
 						"format": "int64",
 						"type": "integer"
 					},
@@ -8204,7 +8228,15 @@
 						],
 						"type": "string"
 					},
+					"needsCategoryAllocations": {
+						"description": "Partial needs-a-category allocations: one entry per transaction whose allocated amount differs from its full transaction amount",
+						"items": {
+							"$ref": "#/components/schemas/SpendingAllocation"
+						},
+						"type": ["array", "null"]
+					},
 					"needsCategoryCount": {
+						"description": "Distinct transactions with a needs-a-category allocation",
 						"format": "int64",
 						"type": "integer"
 					},
@@ -8400,7 +8432,7 @@
 						"type": "string"
 					},
 					"count": {
-						"description": "Number of transactions counted in the anchored period",
+						"description": "Number of distinct transactions counted in the anchored period",
 						"format": "int64",
 						"type": "integer"
 					},
@@ -8476,12 +8508,20 @@
 			"SpendingUncategorizedRow": {
 				"additionalProperties": false,
 				"properties": {
+					"allocations": {
+						"description": "Partial uncategorized allocations: one entry per transaction whose allocated amount differs from its full transaction amount",
+						"items": {
+							"$ref": "#/components/schemas/SpendingAllocation"
+						},
+						"type": ["array", "null"]
+					},
 					"average": {
-						"description": "Mean transaction amount in dollars; null when total is null",
+						"description": "Mean allocated amount per transaction in dollars; null when total is null",
 						"format": "double",
 						"type": ["number", "null"]
 					},
 					"count": {
+						"description": "Distinct transactions with an uncategorized allocation",
 						"format": "int64",
 						"type": "integer"
 					},

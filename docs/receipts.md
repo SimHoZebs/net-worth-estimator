@@ -176,6 +176,13 @@ item category uses the same grouped, spending-first picker as the transaction
 detail, with a **No category** choice; picking one only updates the receipt
 draft until the owner saves or confirms the receipt.
 
+A receipt in confirmed current state (confirmed values with no differing
+draft and no stale fingerprint) also splits its transaction in the
+spending review: categorized items allocate their totals plus a prorated
+share of tax, tip, and discount, and everything else takes the
+transaction's own category. The full allocation and counting rules live in
+[the spending review](spending-review.md#receipt-item-allocations).
+
 ## Lifecycle and privacy
 
 Transaction edits and reorders preserve receipts. Explicit transaction deletion, model

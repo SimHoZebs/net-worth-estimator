@@ -4,12 +4,13 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { SpendingAllocation } from './spendingAllocation.ts';
 import type { SpendingCategory } from './spendingCategory.ts';
 import type { SpendingGroupGroup } from './spendingGroupGroup.ts';
 
 export interface SpendingGroup {
   /**
-     * Mean transaction amount in dollars; null when total is null
+     * Mean allocated amount per transaction in dollars; null when total is null
      * @nullable
      */
   average: number | null;
@@ -18,8 +19,15 @@ export interface SpendingGroup {
      * @nullable
      */
   categories: SpendingCategory[] | null;
+  /** Distinct transactions allocating to this group */
   count: number;
   group: SpendingGroupGroup;
+  /**
+     * Partial needs-a-category allocations: one entry per transaction whose allocated amount differs from its full transaction amount
+     * @nullable
+     */
+  needsCategoryAllocations?: SpendingAllocation[] | null;
+  /** Distinct transactions with a needs-a-category allocation */
   needsCategoryCount: number;
   /**
      * Needs-a-category subtotal in dollars; null when any such amount is unknown

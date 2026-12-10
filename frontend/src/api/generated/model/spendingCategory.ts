@@ -4,15 +4,22 @@
  * Net Worth Estimator API
  * OpenAPI spec version: 1.0.0
  */
+import type { SpendingAllocation } from './spendingAllocation.ts';
 import type { SpendingCategoryCategory } from './spendingCategoryCategory.ts';
 
 export interface SpendingCategory {
   /**
-     * Mean transaction amount in dollars; null when total is null
+     * Partial allocations: one entry per transaction whose allocated amount differs from its full transaction amount
+     * @nullable
+     */
+  allocations?: SpendingAllocation[] | null;
+  /**
+     * Mean allocated amount per transaction in dollars; null when total is null
      * @nullable
      */
   average: number | null;
   category: SpendingCategoryCategory;
+  /** Transactions allocating to this category; a transaction counts once per category it allocates to */
   count: number;
   /**
      * Category total in dollars; null when any contributing amount is unknown

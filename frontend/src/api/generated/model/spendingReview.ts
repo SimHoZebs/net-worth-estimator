@@ -20,7 +20,7 @@ export interface SpendingReview {
   anchor: string;
   /** UTC calendar date of the cash evidence cut */
   cashAsOf: string;
-  /** Number of transactions counted in the anchored period */
+  /** Number of distinct transactions counted in the anchored period */
   count: number;
   /**
      * Category groups present in the anchored period
