@@ -19,8 +19,12 @@ else
   fi
 fi
 
-staged_lint=$(git diff --cached --name-only --diff-filter=ACM | grep '^frontend/' | grep -v '^frontend/node_modules/' | grep -E '\.(ts|tsx)$' | sed 's|^frontend/||' || true)
-staged_format=$(git diff --cached --name-only --diff-filter=ACM | grep '^frontend/' | grep -v '^frontend/node_modules/' | grep -v '^frontend/src/styles/shadcn-preset.css$' | grep -E '\.(ts|tsx|css|json|html)$' | sed 's|^frontend/||' || true)
+# Mirror the ignorePatterns in frontend/.oxlintrc.json and
+# frontend/.oxfmtrc.json: passing only ignored files to oxlint/oxfmt exits
+# nonzero ("No files found to lint"), which would force --no-verify and
+# skip the gofmt check above.
+staged_lint=$(git diff --cached --name-only --diff-filter=ACM | grep '^frontend/' | grep -v '^frontend/node_modules/' | grep -v '^frontend/src/api/generated/' | grep -v '^frontend/src/routeTree\.gen\.ts$' | grep -E '\.(ts|tsx)$' | sed 's|^frontend/||' || true)
+staged_format=$(git diff --cached --name-only --diff-filter=ACM | grep '^frontend/' | grep -v '^frontend/node_modules/' | grep -v '^frontend/src/api/generated/' | grep -v '^frontend/src/routeTree\.gen\.ts$' | grep -v '^frontend/src/styles/shadcn-preset.css$' | grep -E '\.(ts|tsx|css|json|html)$' | sed 's|^frontend/||' || true)
 if [ -z "$staged_lint" ] && [ -z "$staged_format" ]; then
   echo "pre-commit: no staged frontend files, skipping frontend checks."
 else
