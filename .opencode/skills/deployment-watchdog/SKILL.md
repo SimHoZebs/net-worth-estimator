@@ -31,6 +31,11 @@ advanced.
      the trigger. Patch live state, then re-request.
    - **Code.** A migration, a schema, an image, or CI. Branch, fix, test, land,
      and let the release run.
+   - **Learner down.** The report carries a `[learner]` problem while readiness
+     can still answer `ok`, because the runtime keeps the API serving when the
+     ML provider exits. The report names the failing learner check and carries
+     the newest runtime line and the provider's last error lines. Follow the
+     learner section below.
 3. Fix forward. Reproduce the failing step before and after the change.
 4. Re-run the release for the current `main` tip.
 5. Verify: the `prepare-migration` reset exits zero, every `wait-migration-N`
@@ -38,6 +43,38 @@ advanced.
    0, meaning migrate.sh exited 0 and wrote ok; the `migrate` dispatch only
    hands the body off), readiness answers `ok`, and the
    frontend serves the landed commit. Record the run ID and the evidence.
+
+## Learner provider down
+
+Readiness proves only the API. The Northflank runtime tolerates an ML provider
+exit and keeps serving, so categorization can run keyword-only while `/readyz`
+answers `ok`. The watchdog probes `http://127.0.0.1:8766/health` inside the API
+container. When the probe cannot run, the runtime logs decide from the newest
+boot line. Once the learner is known down from either source, the watchdog
+fetches the provider's stderr lines after the newest `Traceback` header, which
+carry the frame and exception lines that end the traceback. It stays read-only
+and skips the learner problem while the release window is open, while readiness
+answers `maintenance`, or when the newest runtime boot is the maintenance
+container, so a maintenance incident is not doubled with learner noise.
+
+When the last provider error reports incompatible learner state, follow the
+install runbook in `docs/categories.md`: open the maintenance window, back up
+all three live learner files, remove them, restart so boot installs the baked
+seed, and run the unconditional category reprocess in the runbook. Verify the
+install rather than readiness alone by requiring the installed-seed runtime
+line or a changed learner state and by rerunning the watchdog until it reports
+healthy with the learner answering.
+
+A deliberately disabled learner (`ML_DISABLE=1`) is folded into the verdict
+line instead of a `Notes:` entry, so the release-session watcher can settle:
+it treats any `Notes:` or `Checks that could not run:` section as unsettled,
+and a permanent note would never settle. The logs-fallback healthy case is
+different and stays unsettled, because exec could not prove the provider and
+only the newest boot log shows it started. When logs and exec are both
+unavailable, the header still reads `DEPLOYMENT HEALTHY` if the other checks
+confirmed and no problem was found, but the learner is listed under
+`Checks that could not run` and the watcher stays unsettled while that section
+is present.
 
 ## No rollback
 

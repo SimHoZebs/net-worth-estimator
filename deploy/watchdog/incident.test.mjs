@@ -37,9 +37,68 @@ const awaitFailedDetail = {
   ] } },
 };
 
-const fakeRun = ({ runs = [], detail = failedDetail, frontend = [] } = {}) => (command, args) => {
+const healthyLearnerProbe = `{"ok": true}learner_probe_exit=0`;
+const downLearnerProbe = "learner_probe_exit=1";
+
+const healthyLearnerLogs = [
+  "2026-12-10T18:13:31.407Z nwe-api-7df964878f-244sm -- 2026-12-10T18:13:30.290111266Z stdout F northflank runtime: installed learner seed from /app/ml/seed.sqlite3",
+].join("\n");
+
+const downLearnerLogs = [
+  "2026-12-10T18:10:04.105Z nwe-api-7974c894c5-gmq89 -- 2026-12-10T18:10:04.102795267Z stdout F northflank runtime: ML provider exited with status 1; API continues",
+  "2026-12-10T18:09:56.516Z nwe-api-7974c894c5-gmq89 -- 2026-12-10T18:09:56.299443171Z stdout F northflank runtime: live learner has recorded feedback; keeping it",
+].join("\n");
+
+const incompatibleLearnerErrors = [
+  "2026-12-10T18:10:04.105Z nwe-api-7974c894c5-gmq89 -- 2026-12-10T18:10:03.800519702Z stderr F ValueError: incompatible learner state (expected buckets=32768 format=v3); configure a fresh ML_MODEL_PATH database before startup and archive the old DB; no runtime migration or silent reset is performed",
+  "2026-12-10T18:10:04.039Z nwe-api-7974c894c5-gmq89 -- 2026-12-10T18:10:03.79979409Z stderr F Traceback (most recent call last):",
+].join("\n");
+
+// Newest first: the recovered boot's seed line sits above the older exit.
+const recoveredLearnerLogs = [
+  "2026-12-10T19:00:00.000Z nwe-api-new -- 2026-12-10T19:00:00.000Z stdout F northflank runtime: installed learner seed from /app/ml/seed.sqlite3",
+  "2026-12-10T18:10:04.105Z nwe-api-old -- 2026-12-10T18:10:04.102795267Z stdout F northflank runtime: ML provider exited with status 1; API continues",
+  "2026-12-10T18:09:56.516Z nwe-api-old -- 2026-12-10T18:09:56.299443171Z stdout F northflank runtime: live learner has recorded feedback; keeping it",
+].join("\n");
+
+const maintenanceLearnerLogs = [
+  "2026-12-10T19:05:00.000Z nwe-api-maint -- 2026-12-10T19:05:00.000Z stdout F northflank runtime: maintenance marker present; serving maintenance",
+  "2026-12-10T18:10:04.105Z nwe-api-old -- 2026-12-10T18:10:04.102795267Z stdout F northflank runtime: ML provider exited with status 1; API continues",
+  "2026-12-10T18:09:56.516Z nwe-api-old -- 2026-12-10T18:09:56.299443171Z stdout F northflank runtime: live learner has recorded feedback; keeping it",
+].join("\n");
+
+// Newest first: exception line, frame line, then the traceback header.
+const runtimeLearnerErrors = [
+  '2026-12-10T19:10:04.105Z nwe-api-pod -- 2026-12-10T19:10:04.100000000Z stderr F RuntimeError: learner store unavailable',
+  '2026-12-10T19:10:04.105Z nwe-api-pod -- 2026-12-10T19:10:04.090000000Z stderr F   File "/app/ml/model.py", line 288, in __init__',
+  "2026-12-10T19:10:04.105Z nwe-api-pod -- 2026-12-10T19:10:04.080000000Z stderr F Traceback (most recent call last):",
+].join("\n");
+
+const fakeRun = ({
+  runs = [],
+  detail = failedDetail,
+  frontend = [],
+  learnerProbe = healthyLearnerProbe,
+  learnerProbeError = null,
+  learnerLogs = healthyLearnerLogs,
+  learnerLogsError = null,
+  learnerErrors = incompatibleLearnerErrors,
+  learnerErrorsError = null,
+} = {}) => (command, args) => {
   if (command === "git") return `${TIP}\trefs/heads/main\n`;
   if (command === "northflank" && args[0] === "list") return JSON.stringify({ runs });
+  if (command === "northflank" && args[0] === "exec") {
+    if (learnerProbeError) throw learnerProbeError;
+    return learnerProbe;
+  }
+  if (command === "northflank" && args[0] === "get" && args[1] === "service") {
+    if (args.includes("--regexIncludes")) {
+      if (learnerErrorsError) throw learnerErrorsError;
+      return learnerErrors;
+    }
+    if (learnerLogsError) throw learnerLogsError;
+    return learnerLogs;
+  }
   if (command === "northflank" && args[0] === "get") return JSON.stringify(detail);
   if (command === "gh") return JSON.stringify(frontend);
   throw new Error(`unexpected command: ${command} ${args.join(" ")}`);
@@ -403,7 +462,7 @@ test("a broken watchdog wakes an agent instead of failing silently", async () =>
     now: () => AFTER_GRACE,
   });
   assert.equal(result.problems.length, 0);
-  assert.equal(result.blind.length, 2);
+  assert.equal(result.blind.length, 3);
   assert.equal(result.confirmed, 0);
   assert.equal(needsAgent(result), true);
   assert.match(report(result), /Checks that could not run/);
@@ -419,7 +478,261 @@ test("blind release checks are not an incident while readiness is confirmed ok",
     now: () => AFTER_GRACE,
   });
   assert.equal(result.problems.length, 0);
-  assert.equal(result.blind.length, 2);
+  assert.equal(result.blind.length, 3);
   assert.equal(result.confirmed, 1);
   assert.equal(needsAgent(result), false);
+});
+
+test("a learner provider answering its health probe is not an incident", async () => {
+  const result = await assess({
+    run: fakeRun({ runs: [releaseRun()] }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.blind.length, 0);
+  assert.equal(result.confirmed, 4);
+  assert.equal(needsAgent(result), false);
+  assert.match(report(result), /Healthy\./);
+});
+
+test("a learner that exited after its boot line is an incident with the provider error", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbe: downLearnerProbe,
+      learnerLogs: downLearnerLogs,
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.equal(result.problems[0].area, "learner");
+  assert.match(result.problems[0].summary, /ML learner provider is not answering/);
+  assert.match(result.problems[0].detail, /ML provider exited with status 1/);
+  assert.match(result.problems[0].detail, /ValueError: incompatible learner state \(expected buckets=32768 format=v3\)/);
+  assert.match(result.problems[0].detail, /Traceback \(most recent call last\)/);
+  assert.match(result.problems[0].detail, /docs\/categories\.md/);
+  assert.equal(needsAgent(result), true);
+  assert.match(report(result), /\[learner\]/);
+  assert.match(report(result), /DEPLOYMENT INCIDENT/);
+});
+
+test("runtime logs show a provider exit after boot when the exec probe cannot run", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbeError: new Error("exec refused"),
+      learnerLogs: downLearnerLogs,
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.equal(result.problems[0].area, "learner");
+  assert.match(result.problems[0].summary, /ML learner provider exited after boot/);
+  assert.match(result.problems[0].detail, /ML provider exited with status 1/);
+  assert.match(result.problems[0].detail, /ValueError: incompatible learner state/);
+  assert.equal(needsAgent(result), true);
+});
+
+test("runtime logs showing a started provider count when the exec probe cannot run", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbeError: new Error("exec refused"),
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.blind.length, 0);
+  assert.equal(result.confirmed, 4);
+  // Unlike a deliberate disable, this healthy-by-logs result stays in Notes:
+  // exec could not prove the provider, so the watcher must not settle on it.
+  assert.match(result.notes.join("\n"), /learner exec probe unavailable/);
+  assert.match(report(result), /^Notes:$/m);
+  assert.equal(needsAgent(result), false);
+});
+
+test("logs unavailable and exec unavailable leave the learner check under Checks that could not run", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbeError: new Error("exec unavailable"),
+      learnerLogsError: new Error("logs unavailable"),
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.blind.length, 1);
+  assert.match(result.blind[0], /learner: exec probe unavailable: exec unavailable; runtime logs unavailable: logs unavailable/);
+  assert.equal(result.confirmed, 3);
+  assert.equal(needsAgent(result), false);
+  assert.match(report(result), /Checks that could not run/);
+  assert.match(report(result), /learner:/);
+});
+
+test("logs unavailable do not hide a learner that the probe shows is down", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbe: downLearnerProbe,
+      learnerLogsError: new Error("logs unavailable"),
+      learnerErrorsError: new Error("error logs unavailable"),
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.equal(result.problems[0].area, "learner");
+  assert.match(result.problems[0].detail, /runtime logs unavailable: logs unavailable/);
+  assert.match(result.problems[0].detail, /provider error logs unavailable: error logs unavailable/);
+  assert.equal(needsAgent(result), true);
+});
+
+test("a deliberately disabled learner is folded into the verdict line, not Notes", async () => {
+  const result = await assess({
+    run: fakeRun({ runs: [releaseRun()], learnerProbe: "learner_disabled\n" }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.blind.length, 0);
+  assert.equal(result.learnerDisabled, true);
+  assert.doesNotMatch(result.notes.join("\n"), /ML_DISABLE=1/);
+  assert.equal(needsAgent(result), false);
+  // The release-session watcher settles only with no Notes or
+  // Checks-that-could-not-run section, so a deliberate disable must not
+  // leave either behind.
+  assert.doesNotMatch(report(result), /^Notes:$/m);
+  assert.doesNotMatch(report(result), /^Checks that could not run:$/m);
+  assert.match(
+    report(result),
+    new RegExp(`^DEPLOYMENT HEALTHY at ${TIP} \\(learner disabled by ML_DISABLE=1`),
+  );
+  assert.match(report(result), /Healthy\./);
+});
+
+test("the learner is not evaluated while the release window is open", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun({ status: "async_wait", concluded: false, concludedAt: null })],
+      learnerProbe: downLearnerProbe,
+      learnerLogs: downLearnerLogs,
+    }),
+    read: async () => "no healthy upstream",
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.match(result.notes.join("\n"), /learner not evaluated: the release window is open/);
+  assert.equal(needsAgent(result), false);
+});
+
+test("a newer seed line supersedes an older provider exit in the runtime logs", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbeError: new Error("exec refused"),
+      learnerLogs: recoveredLearnerLogs,
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.blind.length, 0);
+  assert.equal(result.confirmed, 4);
+  assert.match(result.notes.join("\n"), /newest runtime boot log shows the provider started/);
+  assert.equal(needsAgent(result), false);
+});
+
+test("a down health probe overrides a stale logs-up verdict", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbe: downLearnerProbe,
+      learnerLogs: healthyLearnerLogs,
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.equal(result.problems[0].area, "learner");
+  assert.match(result.problems[0].summary, /ML learner provider is not answering/);
+  assert.match(result.problems[0].detail, /health probe on 127\.0\.0\.1:8766 failed \(exit 1\)/);
+  assert.match(result.problems[0].detail, /latest boot log: northflank runtime: installed learner seed/);
+  assert.equal(needsAgent(result), true);
+});
+
+test("a busybox-missing probe exit is inconclusive and the runtime logs decide", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbe: "sh: 1: busybox: not found\nlearner_probe_exit=127\n",
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.blind.length, 0);
+  assert.equal(result.confirmed, 4);
+  assert.match(result.notes.join("\n"), /learner exec probe unavailable/);
+  assert.equal(needsAgent(result), false);
+});
+
+test("readiness answering maintenance suppresses the learner problem", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbe: downLearnerProbe,
+      learnerLogs: downLearnerLogs,
+    }),
+    read: async () => "maintenance",
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.equal(result.problems[0].area, "readiness");
+  assert.equal(result.problems.some((problem) => problem.area === "learner"), false);
+  assert.match(result.notes.join("\n"), /learner not evaluated: readiness answered maintenance/);
+  assert.equal(needsAgent(result), true);
+});
+
+test("a newest maintenance boot suppresses the learner problem", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbe: downLearnerProbe,
+      learnerLogs: maintenanceLearnerLogs,
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.problems.some((problem) => problem.area === "learner"), false);
+  assert.equal(result.blind.length, 0);
+  assert.match(
+    result.notes.join("\n"),
+    /learner not evaluated: the newest runtime boot is the maintenance container/,
+  );
+  assert.equal(needsAgent(result), false);
+});
+
+test("a non-ValueError crash reports the stderr lines after the traceback header", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun()],
+      learnerProbe: downLearnerProbe,
+      learnerLogs: downLearnerLogs,
+      learnerErrors: runtimeLearnerErrors,
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.equal(result.problems[0].area, "learner");
+  assert.match(result.problems[0].detail, /last provider error: RuntimeError: learner store unavailable/);
+  assert.match(result.problems[0].detail, /File "\/app\/ml\/model\.py", line 288, in __init__/);
+  assert.match(result.problems[0].detail, /Traceback \(most recent call last\)/);
+  assert.equal(needsAgent(result), true);
 });
