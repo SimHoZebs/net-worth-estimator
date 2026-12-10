@@ -77,12 +77,7 @@ bun --filter ./frontend openapi:refresh
 ```
 
 The browser suite holds the [integration-suite specs](#integration-suite) under
-`frontend/tests/integration/`. They cover the selection-label regression from
-the Base UI migration, workspace header and sidebar layout, account detail tabs
-and footer, tracked-card save, account deletion, navigation swipe, notification
-toasts, side sheets, Outlook loading, sync header, empty/net-worth titles, card
-title typography, editor footer layout, payday checks, Safe Spending evidence,
-and synced account names.
+`frontend/tests/integration/`; that directory is the list of specs.
 
 ```bash
 bun --filter ./frontend test:integration
@@ -90,8 +85,9 @@ bun --filter ./frontend test:integration
 
 ## Integration suite
 
-The browser tier runs the current 19 observed-regression specs. Each owns a
-reproduced UI failure; this is not a restored broad coverage suite.
+The browser tier runs the observed-regression specs in
+`frontend/tests/integration/`. Each owns a reproduced UI failure; this is not a
+restored broad coverage suite.
 
 ```bash
 bun --filter ./frontend build
@@ -120,7 +116,7 @@ TEST_PRODUCTION=1 bun --filter ./frontend test:integration
 
 ## Completion gate
 
-Agents run the narrowest local check, push the branch, and watch hosted `Tests` for the exact commit. Completion and release requirements live in [release gates](docs/release-gates.md). Documentation-only pushes skip the test jobs by conditional while still reporting the required checks as successful; mixed changes and manual dispatch run every gate. `scripts/ci-code-gate.test.mjs` and `scripts/ci-changed-paths.test.mjs` cover the docs patterns, diff ranges, and skip behavior in the completion gate. For an optional local aggregate:
+Agents run the narrowest local check, push the branch, and watch hosted `Tests` for the exact commit. Completion and release requirements live in [release gates](docs/release-gates.md); mixed changes and manual dispatch run every gate. `scripts/ci-code-gate.test.mjs` and `scripts/ci-changed-paths.test.mjs` cover the docs patterns and diff ranges in the completion gate. For an optional local aggregate:
 
 ```bash
 scripts/test --gate
@@ -132,7 +128,7 @@ That command checks install drift, generates the API client, runs backend, front
 
 ### Cross-feature journeys
 
-The release bar for the cross-feature journeys (QA-03) lives in [release gates](docs/release-gates.md). They compose receipt review, recurring promotion, group sharing, flow drilldowns, and model integrity over production code paths and temporary databases. Run each journey three times to rule out flakes:
+The release bar for the cross-feature journeys lives in [release gates](docs/release-gates.md). They compose receipt review, recurring promotion, group sharing, flow drilldowns, and model integrity over production code paths and temporary databases. Run each journey three times to rule out flakes:
 
 ```bash
 CGO_ENABLED=0 go -C backend test ./internal/api/integration/ -run 'TestQA03' -count=3

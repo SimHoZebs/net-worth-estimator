@@ -20,9 +20,8 @@ interruption. Failed runs retry after at least 30 seconds. Computation receives 
 database record or exposed as a snapshot by the public API.
 
 `backend/internal/analysis` owns definitions and the worker. Its persistence port
-is `store.AnalysisStore`. Add a definition to `analysis.Definitions()` to reuse
-the lifecycle. BNPL, recurring, transfer, and payment-pattern detection are
-built-in consumers.
+is `store.AnalysisStore`. Each definition registers through the one
+`analysis.Definitions()` function and reuses the lifecycle.
 The current worker rechecks the changed user's saved evidence. Payment streams
 recompute incrementally: only streams touched by changed bank facts re-derive
 statistics and judgments, and findings publish per stream. Unchanged input
@@ -71,7 +70,7 @@ keys can receive metadata without overwriting owner edits. The existing 90-day
 fetch window limits historical backfill. Previously discarded source text cannot
 be recovered from older display labels alone.
 
-## BNPL first release
+## BNPL detection
 
 BNPL means purchase-linked deferred or installment financing. Provider identity,
 financing evidence, and transaction role remain distinct.
@@ -88,7 +87,7 @@ financing evidence, and transaction role remain distinct.
 
 The catalog and pattern rules are deterministic local heuristics. Their strengths
 are qualitative, not calibrated probabilities. No accuracy guarantee exists.
-The first version does not reconstruct plans, allocate bundled repayments, infer
+This detection does not reconstruct plans, allocate bundled repayments, infer
 remaining balances, or require equal payments for every BNPL product.
 
 Findings only annotate transactions. They never create schedules, enable
@@ -172,7 +171,7 @@ touched.
   rejected findings. An owner clear leaves the day empty with owner
   provenance, which blocks later auto-fill.
 
-## Recurring first release
+## Recurring detection
 
 Recurring means repeated payments and deposits with an approximately regular
 cadence. Merchant identity, cadence evidence, and forecast schedules remain distinct.
@@ -200,7 +199,7 @@ Like BNPL, recurring findings never create schedules or change the
 financial model. Creating a forecast schedule from a confirmed pattern is a
 separate explicit action with its own review.
 
-## Income first release
+## Income detection
 
 Income means an external inflow that plausibly funds the model. Repetition is
 an independent assessment, not a prerequisite for explicit income evidence.

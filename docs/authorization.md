@@ -8,7 +8,7 @@ storage enforce them. The identity provider holds no financial permissions.
 
 A user is the permission boundary. Its model accounts, transactions, recurrence rules,
 balance checks, evaluations, presets, pinned results, sync links, and projection
-projection caches stay inside that boundary.
+caches stay inside that boundary.
 
 | Principal             | Resource                       | Default capabilities                            |
 | --------------------- | ------------------------------ | ----------------------------------------------- |
@@ -140,7 +140,7 @@ for the provisioned guest; see
 ## Scope limits
 
 The first resource boundary is the whole user. Transaction-level sharing
-(FND-02) grants explicitly named transactions to explicit audiences without
+grants explicitly named transactions to explicit audiences without
 widening that boundary: a shared read returns one owner-scoped transaction in
 the existing transaction shape only, never accounts, balances, models,
 secrets, or receipts. A user picker, an IAM management screen, and
@@ -167,7 +167,7 @@ Explicit sharing rules:
 - Forged owner, transaction, account, and audience IDs fail closed as
   not-found so shared data is not enumerable.
 
-## Group shared transaction feed (GRP-03)
+## Group shared transaction feed
 
 The per-group feed (`GET /v1/shared/groups/{groupId}/feed`) shows one
 member's authorized transactions in one group, each listed once with the
@@ -187,10 +187,10 @@ count per transaction, the rounded sum of fixed amounts, plus the pending and
 calculated-amount rows inside the count but outside the sum) derive from
 the same filtered set as the listing, so they always agree. Keyset pages
 walk the owner-then-transaction order with an opaque cursor. Saving a copy
-reuses the SOC-02 accept flow, yielding an independently editable
+reuses the shared-copy accept flow, yielding an independently editable
 recipient row; source edits by recipients stay deferred, and
 read-only-permission is not a separate representation.
-## Linked transactions (FND-04)
+## Linked transactions
 
 A link binds one source-owner transaction to one recipient-owned private copy
 through immutable identities stored in `sharing_copies`. The copy stays
@@ -224,11 +224,11 @@ Identities on one share link:
 triple. Copies are always owner-authored with no bank sync key, so
 accepting a share never manufactures a duplicate bank transaction.
 
-Dependents (SOC-02 recipient copies, consent audit) should
+Dependents (recipient copies, consent audit) should
 key on `linkId` for idempotency and reference, compare `sourceRevision`
 for staleness, and re-check authorization at read time rather than
 caching link state.
-## Received-share inbox (FND-03)
+## Received-share inbox
 
 The inbox is the one place for transaction shares the viewer received.
 Entries derive from the ListSharedTransactions primitive on every list; inbox
@@ -264,7 +264,7 @@ Recipient rules:
 
 Inbox mutations stay idempotent under retry.
 
-SOC-02 HTTP contract (recipient scope, existing shapes only):
+Recipient-copy HTTP contract (recipient scope, existing shapes only):
 
 - `POST /v1/shared/copies` accepts `{owner, transactionId, requestId}` and
   returns the recipient-owned copy as `{"transaction": <transaction>}`. The copy is an
@@ -294,7 +294,7 @@ audit rows the cleared user executed or owns, so a cleared scope
 restarts with an empty trace.
 ## Automatic sharing policies
 
-Per-group automatic preferences (GRP-02) let each member opt their own
+Per-group automatic preferences let each member opt their own
 transactions into group visibility without per-transaction grants. Absence of a
 preference row means off; administrators cannot set another member's
 preference. Enabling requires one or more owner-held accounts; an empty
@@ -307,11 +307,11 @@ bank sync, and late imports reshape visibility without touching the
 preference. Every committed preference change bumps its version, and
 disabling or narrowing revokes automatic access on commit with no cache.
 Manual grants, exclusions, independent copies, and the union-minus-
-exclusions composition keep their FND-02 behavior alongside the
+exclusions composition keep their transaction-sharing behavior alongside the
 `automatic-group` reason. Preference reads and the counts-only exposure
 preview stay owner-scoped; other members never read the preference rows.
 
-Policy contract for the server authorization path (GRP-05): `store.SharingPolicy`
+Policy contract for the server authorization path: `store.SharingPolicy`
 rows plus `store.PolicyCoversTransaction` stay the single eligibility rule.
 `CheckSharedTransactionAccess` alone decides every shared list and detail
 read from live rows on each call — current membership both sides,

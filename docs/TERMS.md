@@ -142,165 +142,34 @@ apply the payment.
 ## I. Safe spending
 
 The Safe Spending card answers one question per total. Use one name per
-concept in copy and documentation. The summary fields in parentheses are the
+concept in copy and documentation. The names are normative here; the
+mechanisms live in [Safe Spending](safe-spending.md). Served fields are the
 calculation authority; the quoted labels are the exact interface strings.
 
-- A **paycheck** is a scheduled occurrence of a selected income schedule,
-  using the recorded amount once it is claimed.
-- A **paycheck period** runs from its paycheck through the day before the
-  next paycheck (`date` through `periodEnd`).
-- A **paycheck ledger** is the ordered list of paycheck periods from the
-  latest received paycheck through the income horizon (`paychecks`).
-  A received paycheck is one dated on or before the cash cut.
-- **Left for card spending** = `paycheck amount − card statements it pays −
-  in-period direct bills − savings goal − planned purchases`, in cents
-  (`left`, `purchasesTotal`; each statement's billed amount at close, or
-  charges so far plus scheduled charges; payments never reduce it;
-  `statements[].amount`, `statements[].outstanding` for the remainder
-  still owed used by the cash check and timeline). It is signed and null
-  when any input is unknown. Only paychecks with a live statement feeding
-  them are published; a received paycheck that no live statement feeds is
-  omitted. Displayed as "Left for card spending", a caption over side-by-side
-  **From income** and **After savings goal** columns (plus **With cash**
-  on Planned purchases). On the Safe Spending card After savings goal
-  takes the warning tone when it is negative while From income is zero or
-  more, and the danger tone once From income is below zero; an unknown
-  value reads "Unavailable".
-- **Open card cycles** are currently accumulating card statements. On the
-  Safe Spending card, every shown paycheck is a section whose heading is
-  "<Mon D> paycheck", followed by the **Left for card spending**
-  row (From income and After savings goal), open card cycles, and bills. Closed and scheduled cycles are not rendered. Each
-  open-cycle row shows the card's account icon and name, captioned with
-  its cycle dates (`<start> – <close>`). Rows sort by `close` ascending,
-  tie-broken by effective card order; no per-cycle amount, paycheck name,
-  status marker, or indentation is added. The card shows only paychecks
-  paying at least one open card cycle, in ledger order; paychecks without
-  an open cycle are dropped entirely — including the latest received
-  paycheck kept for its bills and the next paycheck when it has no open
-  cycle — with no contiguity padding. Dropping a paycheck from the card changes no amount: its unpaid bills dated before the next paycheck still count in **Due before …**, and the Details tab still shows it when it falls inside the Details range. If no paycheck
-  pays an open card cycle, the card shows **Spare cash** and no paycheck
-  sections.
-- **From income** is the paycheck minus the card statements it pays, the
-  direct bills in its period and the planned purchases, which is left plus
-  the savings goal back. It shows whether the paycheck alone covered its
-  statements and bills. It is signed and null when left is unknown.
-  Displayed as "From income" under **Left for card spending** on the Safe
-  Spending card and on Planned purchases.
-
-- **After savings goal** is the served `left`: From income minus the
-  per-paycheck savings goal. It is signed and null when any input is
-  unknown. Displayed as "After savings goal" under **Left for card
-  spending** on the Safe Spending card and on Planned purchases.
-- **With cash** is the lowest projected cash balance within that paycheck's
-  period (`cashLow`), on the same dated timeline that reports the overall
-  guard. The first published paycheck's window starts at the cash cut using
-  the cash available now, so a dip between the cut and an upcoming first
-  paycheck counts in that paycheck's With cash; every later paycheck's window
-  starts on its paycheck date once that day's income has landed, so its low
-  is the minimum after each dated checkpoint inside the window and never
-  the pre-paycheck carried balance, and a window with no dated checkpoint
-  keeps the carried balance. Savings goals never
-  enter it, and set-asides never enter it; only the placed-purchase debits
-  count. It is signed and null when cash is unknown or any event in the
-  window is unpriced. Displayed as "With cash".
-  A negative value keeps the danger tone with a minus sign; zero and
-  positive values keep the normal tone; an unknown value reads "Unavailable".
-- **Spare cash** is cash now, plus a ledger paycheck dated exactly today that
-  is not already in cash, minus the direct bills and card payoffs dated
-  before the next paycheck (`cash.spare`). Placed purchases count in the
-  amount due (`cash.dueBeforeNextPaycheck`): a placed cash purchase dated
-  before the next paycheck, and a card purchase whose payoff falls before it;
-  set-asides are not cash movements. It is signed and never added to
-  left. Displayed as "Spare cash".
-- **From the … paycheck** names the reserve source on the Spare cash block:
-  spare cash is funded from the latest received paycheck (`received: true`,
-  the last such entry in `paychecks`). Displayed as "From the <date>
-  paycheck" with the paycheck date in `<time>`. Omitted when no paycheck
-  has been received; the paycheck's own bills are listed under **Bills
-  paid** and **Bills scheduled** on that paycheck when it is shown in
-  Details, never its card statements. Dropping a paycheck from the card changes no amount; its unpaid bills dated before the next paycheck still count in **Due before …**.
-- **Due before …** is money due before the next paycheck
-  (`cash.dueBeforeNextPaycheck`), shown on the Spare cash caption after
-  **Cash** and **Today's paycheck** (`cash.available`,
-  `cash.paycheckToday`). Displayed as "Due before <Mon D>" ("Due before
-  next paycheck" when the date is unknown). The window is strictly before
-  the paycheck date; anything dated on paycheck date is excluded.
-- **Cash** is spendable cash now (`cash.available`). Displayed as "Cash".
-- **Today's paycheck** is a ledger paycheck dated exactly today that is not
-  already in cash (`cash.paycheckToday`). Displayed as "Today's paycheck".
-- A **savings goal per paycheck** is the monthly savings target applied once
-  to each paycheck (`savingsGoal` on each paycheck, `savingsTarget` in
-  settings). Displayed as "Savings goal per paycheck".
-- **Details** is the Safe Spending side-sheet tab (renamed from
-  Transactions) holding the **Spare cash breakdown**, the **Per-paycheck
-  breakdown**, and recorded activity; **Configure** is the other tab. The
-  card's **Details** link opens it. The transaction count stays on the tab.
-- **Spare cash breakdown** lists **Cash**, **Today's paycheck** when
-  present, **Due before …** (`cash.dueBeforeNextPaycheck`, displayed as
-  "Due before <Mon D>" or "Due before next paycheck"; `Unavailable` when
-  null), one indented row per `cash.dueItems` contribution in date order,
-  then **Spare cash**. Above the list it draws a segmented bar splitting
-  cash now into **Due before …** (orange, stripes) and **Spare cash**
-  (plum, dots), captioned with **Cash** and **Today's paycheck** when
-  present, only when **Cash**, **Due before …** and **Spare cash** are
-  known and the due and spare amounts are nonnegative. Due rows read
-  `<Mon D> <name>`; a `bill` uses the
-  bill name, a `statement` reads `<card name> statement`, a `purchase` uses
-  the purchase's display name. `cash.dueItems` (never null) items carry
-  `kind` (`bill`, `statement`, `purchase`), `date`, `amount` (null when
-  unknown), `billId?`, `name?` (bill name), `cardAccountId?`, `close?`
-  (statement close), `purchaseId?`. Contributions whose known amount is
-  exactly zero in cents are omitted. When `cash.dueBeforeNextPaycheck`
-  is known, item amounts sum to it exactly in cents; when it is unknown,
-  items still list what was found, with null `amount` for the unknown ones.
-- **Per-paycheck breakdown** renders one `PaycheckSection` per shown paycheck
-  (`shownPaychecks`); statement segments name the card and cycle dates
-  ("<card name> · <start> – <close>", e.g. "Card D · Nov 28 – Dec 27"),
-  keeping `paid` on a fully paid closed statement. `PaycheckSection`
-  applies the naming generally, including Planned purchases. No navigation
-  is added. The Details set is wider than the card's shown-paycheck set:
-  `shownPaychecks` returns a contiguous range of `paychecks`. Let
-  **Default** be the first paycheck not yet received, or the last
-  published paycheck when all are received. Let **ReceivedWithBills** be
-  the latest received paycheck when any bill row on it is shown under the
-  itemized-row cutoff. The range starts at the earliest of the first
-  paycheck paying an open statement, **Default**, and **ReceivedWithBills**;
-  it ends at the later of the last paycheck paying an open statement,
-  **Default**, and **ReceivedWithBills**; later paychecks are omitted. A
-  paycheck without an open cycle still renders here when inside the range,
-  including a received paycheck kept for its bills. Dropping a paycheck from the card changes no amount; its unpaid bills dated before the next paycheck still count in **Due before …**. With no open cycle on any paycheck the range is **Default** plus **ReceivedWithBills** when present; closed and scheduled statements do not
-  extend the range.
-- **Spending on open statements** is the drawer card rows from each card's
-  open statement start. Displayed as "Spending on open statements".
-- **Cash payments this period** is the drawer cash rows from `periodStart`.
-  Displayed as "Cash payments this period".
-- A **cash account** is a selected non-debt account whose balance evidence
-  counts as spendable cash. Displayed as "Cash accounts".
-- A **bill** is a scheduled payment the card tracks, shown per paycheck as
-  **Bills paid** and **Bills scheduled**.
-- **Bills paid** are the in-period direct bills already paid or held, with
-  status paid or pending (`billsPaid` on each paycheck). **Bills scheduled**
-  are the unpaid remainder (`billsScheduled`); itemized scheduled rows have
-  status `unpaid` or `unknown`, itemized paid rows have status `paid` or
-  `pending`. When known they sum to the period's bills in cents. Each
-  paycheck carries its bill rows (`bills` on each paycheck); per shown
-  paycheck the card lists them under those two labels. Bill rows are shown
-  only for bills dated before the first day of the month after the cash
-  cut; bills dated later are hidden, but their amounts remain in that
-  paycheck's **Left for card spending**, and in the **Bills paid** /
-  **Bills scheduled** totals on the Planned purchases paycheck section.
-  On Safe Spending only itemized bill rows are shown per paycheck; no
-  separate **Bills paid** / **Bills scheduled** totals are added. A
-  missing or unparseable cash cut hides no itemized rows. Displayed as
-  "Bills paid" and "Bills scheduled".
-- **Short by** is the dated cash guard (`forecastCashRoom`): the lowest
-  projected cash before a scheduled payment. Displayed as "Short by" on a
-  negative Spare cash headline and, when spare cash is unknown, as "Short by
-  $X before a scheduled payment". When spare cash is known and the timeline
-  low is lower and negative, it is displayed as "Drops to −$X before a later
-  payment".
-- A **card payoff day** is the configured day of month whose close the card
-  payoff covers. Displayed as "card payoff day".
+- A **paycheck** is a scheduled occurrence of a selected income schedule, using the recorded amount once it is claimed. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- A **paycheck period** runs from its paycheck through the day before the next paycheck. Served fields `date` through `periodEnd`. Mechanism: [Dates](safe-spending.md#dates).
+- A **paycheck ledger** is the ordered list of paycheck periods from the latest received paycheck, or the first upcoming one when none has been received, through the income horizon; a received paycheck is dated on or before the cash cut. Served field `paychecks`. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- **Left for card spending** is the room a paycheck leaves for card spending after the statements it pays, in-period bills, savings goal, and planned purchases, in cents; it is signed and null when any input is unknown. Displayed as "Left for card spending". Served fields `left`, `purchasesTotal`, `statements[].amount`, `statements[].outstanding`. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- **Open card cycles** are currently accumulating card statements. Mechanism: [Card display](safe-spending.md#card-display).
+- **From income** is left plus the savings goal back: the room a paycheck alone leaves. It is signed and null when left is unknown. Displayed as "From income". Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- **After savings goal** is the served `left`, after the per-paycheck savings goal. It is signed and null when any input is unknown. Displayed as "After savings goal". Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- **With cash** is the lowest projected cash balance within a paycheck's period, on the same dated timeline that reports the overall guard; it is signed and null when cash is unknown or any event in the window is unpriced. Displayed as "With cash". Served field `cashLow`. Mechanism: [Future cash timeline](safe-spending.md#future-cash-timeline).
+- **Spare cash** is spendable cash now after amounts due before the next paycheck; it is signed and never added to left. Displayed as "Spare cash". Served field `cash.spare`. Mechanism: [Cash check](safe-spending.md#cash-check).
+- **From the … paycheck** names the reserve source on the Spare cash block: the latest received paycheck funds spare cash, omitted when none has been received. Displayed as "From the <date> paycheck". Served fields `received`, `paychecks`. Mechanism: [Cash check](safe-spending.md#cash-check).
+- **Due before …** is money due before the next paycheck. Displayed as "Due before <Mon D>" ("Due before next paycheck" when the date is unknown). Served fields `cash.dueBeforeNextPaycheck`, `cash.available`, `cash.paycheckToday`. Mechanism: [Cash check](safe-spending.md#cash-check).
+- **Cash** is spendable cash now. Displayed as "Cash". Served field `cash.available`. Mechanism: [Cash check](safe-spending.md#cash-check).
+- **Today's paycheck** is a ledger paycheck dated exactly today that is not already in cash. Displayed as "Today's paycheck". Served field `cash.paycheckToday`. Mechanism: [Cash check](safe-spending.md#cash-check).
+- A **savings goal per paycheck** is the monthly savings target applied once to each paycheck. Displayed as "Savings goal per paycheck". Served fields `savingsGoal`, `savingsTarget`. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- **Details** is the Safe Spending side-sheet tab holding the **Spare cash breakdown**, the **Per-paycheck breakdown**, and recorded activity; **Configure** is the other tab. Displayed as "Details". Mechanism: [Details](safe-spending.md#details).
+- **Spare cash breakdown** lists cash now, amounts due before the next paycheck, and spare cash, with one row per counted contribution. Served fields `cash.available`, `cash.paycheckToday`, `cash.dueBeforeNextPaycheck`, `cash.dueItems`, `cash.spare`; due items carry `kind`, `date`, `amount`, `billId?`, `name?`, `cardAccountId?`, `close?`, `purchaseId?`. Mechanism: [Details](safe-spending.md#details).
+- **Per-paycheck breakdown** renders one `PaycheckSection` per shown paycheck, wider than the card's shown set. Served fields `shownPaychecks`, `paychecks`. Mechanism: [Details](safe-spending.md#details).
+- **Spending on open statements** is the drawer card rows from each card's open statement start. Displayed as "Spending on open statements". Mechanism: [Recorded activity](safe-spending.md#recorded-activity).
+- **Cash payments this period** is the drawer cash rows from `periodStart`. Displayed as "Cash payments this period". Mechanism: [Recorded activity](safe-spending.md#recorded-activity).
+- A **cash account** is a selected non-debt account whose balance evidence counts as spendable cash. Displayed as "Cash accounts". Mechanism: [Settings](safe-spending.md#settings).
+- A **bill** is a scheduled payment the card tracks, shown per paycheck as **Bills paid** and **Bills scheduled**. Mechanism: [Paycheck funding](safe-spending.md#paycheck-funding).
+- **Bills paid** are the in-period direct bills already paid or held; **Bills scheduled** are the unpaid remainder. Displayed as "Bills paid" and "Bills scheduled". Served fields `billsPaid`, `billsScheduled`, `bills`. Mechanism: [Card display](safe-spending.md#card-display).
+- **Short by** is the dated cash guard: the lowest projected cash before a scheduled payment. Displayed as "Short by", "Short by $X before a scheduled payment", or "Drops to −$X before a later payment". Served field `forecastCashRoom`. Mechanism: [Future cash timeline](safe-spending.md#future-cash-timeline).
+- A **card payoff day** is the configured day of month whose close the card payoff covers. Displayed as "card payoff day". Served field `cardPayoffDay`. Mechanism: [Settings](safe-spending.md#settings).
 
 ## Verbs
 

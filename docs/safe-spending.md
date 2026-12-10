@@ -1,76 +1,68 @@
 # Safe Spending
 
-Safe Spending answers one question per total. The names below are the
+Safe Spending answers one question per total. The names used here are the
 registered vocabulary in [TERMS](TERMS.md#i-safe-spending); copy uses them
-verbatim.
-
-- The **paycheck ledger** is the ordered list of paycheck periods from the
-  latest received paycheck, or the first upcoming one when none has been
-  received, through the income horizon. Each **paycheck
-  period** runs from its paycheck through the day before the next paycheck.
-- **Left for card spending** is the paycheck minus the card statements it
-  pays, the in-period direct bills, the savings goal and planned purchases.
-  The served `left` is what remains after the savings goal. Under the
-  **Left for card spending** caption each paycheck shows signed numbers
-  side by side. **From income** is the paycheck minus its statements, bills
-  and planned purchases, which is left plus the savings goal back, in
-  integer cents: the room before the savings goal. **After savings goal**
-  is the served left. **With cash**, the lowest projected cash within that
-  paycheck's period, is a third column on Planned purchases only; the Safe
-  Spending card shows the first two. On the card, After savings goal takes
-  the warning tone when it is negative while From income is zero or more
-  (spending only eats into the savings goal), and the danger tone once From
-  income is below zero, so the goal never reads as a hard spending limit.
-  Any other negative value keeps the danger tone with a minus sign; an
-  unknown value reads "Unavailable".
-- **Spare cash** is cash now minus the direct bills and card payoffs dated
-  before the next paycheck. It is separate from left and is never added to
-  it. On the card the Spare cash block names the reserve source **From the
-  … paycheck** (the latest received paycheck; omitted when none has been
-  received) and captions it with one text line: `Cash`, `Today's
-  paycheck` when one lands today, and **Due before …** with its amount.
-  There is no bar on the card; **Details** draws it inside the **Spare cash
-  breakdown** (see below). Card statements stay out of this block.
-  The **Due before …** window is strictly before the paycheck date;
-  anything dated on paycheck date is excluded.
-- **Short by** is the dated cash guard: the lowest projected cash before a
-  scheduled payment. The card shows it only when that low is below zero and
-  either spare cash is unknown or the low falls below spare cash. With spare
-  cash known it reads "Drops to −$X before a later payment"; with spare cash
-  unknown it reads "Short by $X before a scheduled payment". A shortage
-  appears only in spare cash and this note, never in the paycheck amounts.
-- The card shows only paychecks paying at least one **open** card cycle.
-  Each shown paycheck is a section headed "<Mon D> paycheck" with its
-  **Left for card spending** row (From income and After savings goal),
-  its in-period **Bills paid** and **Bills scheduled** groups, and its
-  open card cycles. Closed and scheduled cycles are not shown. Each open
-  row shows the card's account icon and name, captioned with its cycle
-  dates ("<start> – <close>"); rows sort by `close` ascending,
-  tie-broken by effective card order. No per-cycle amounts, paycheck
-  repetition, status markers or indentation are shown. No per-paycheck
-  totals beyond the **Left for card spending** row are added on Safe
-  Spending. Shown paychecks keep ledger order; paychecks without
-  an open cycle are dropped from the card entirely — including the latest
-  received paycheck kept for its bills and the next paycheck when it has
-  no open cycle — with no contiguity padding. Dropping a paycheck from the card changes no amount: its unpaid bills dated before the next paycheck still count in **Due before …**, and the Details tab still shows it when it falls inside the Details range. If no
-  paycheck pays an open card cycle, the card shows **Spare cash** and no
-  paycheck sections. A link to Planned purchases appears when any shown
-  paycheck has purchase draws.
-  Per paycheck, bills split into **Bills paid** (`paid` or `pending`) and
-  **Bills scheduled** (`unpaid` or `unknown`); bills inside a paycheck
-  are not separately grouped by paycheck. Bill rows are shown only for
-  bills dated before the first day of the month after the cash cut; bills
-  dated later are hidden, but their amounts remain in that paycheck's
-  **Left for card spending**, and in the **Bills paid** / **Bills
-  scheduled** totals on the Planned purchases paycheck section. A missing
-  or unparseable cash cut hides no itemized rows. The Spare cash block
-  above is shown at the same time.
+verbatim. The names and their served fields live there; the mechanisms live
+here.
 
 The card reads the saved plan through one ledger per paycheck period. Each
 paycheck carries its statements, direct bills, goal and left, so the
 timeline, the cash check and every period derive their figures from the same
-evidence without replaying it twice. The period amounts include future income
-and are not all cash today: only the cash check reads observed cash.
+evidence without replaying it twice. Period amounts include future income
+and are not all cash today: only the cash check reads observed cash. Left and
+spare cash are independent and are never added together, and an unknown input
+leaves the dependent total unknown instead of inventing a zero.
+
+## Card display
+
+The card shows only paychecks paying at least one **open** card cycle. Each
+shown paycheck is a section headed "<Mon D> paycheck" with its **Left for
+card spending** row (From income and After savings goal), its in-period
+**Bills paid** and **Bills scheduled** groups, and its open card cycles.
+Closed and scheduled cycles are not shown. Each open row shows the card's
+account icon and name, captioned with its cycle dates
+("<start> – <close>"); rows sort by `close` ascending, tie-broken by
+effective card order. No per-cycle amounts, paycheck repetition, status
+markers or indentation are shown, and no per-paycheck totals beyond the
+**Left for card spending** row are added on Safe Spending. Shown paychecks
+keep ledger order; paychecks without an open cycle are dropped from the
+card entirely, including the latest received paycheck kept for its bills
+and the next paycheck when it has no open cycle, with no contiguity
+padding. Dropping a paycheck from the card changes no amount: its unpaid
+bills dated before the next paycheck still count in **Due before …**, and
+the Details tab still shows it when it falls inside the Details range. If no
+paycheck pays an open card cycle, the card shows **Spare cash** and no
+paycheck sections. A link to Planned purchases appears when any shown
+paycheck has purchase draws.
+
+Under the **Left for card spending** caption each paycheck shows signed
+numbers side by side: **From income** and **After savings goal** on the
+card, with **With cash** as a third column on Planned purchases only. On the
+card, After savings goal takes the warning tone when it is negative while
+From income is zero or more, so spending only eats into the savings goal,
+and the danger tone once From income is below zero, so the goal never reads
+as a hard spending limit. Any other negative value keeps the danger tone
+with a minus sign; an unknown value reads "Unavailable".
+
+Per paycheck, bills split into **Bills paid** (`paid` or `pending`) and
+**Bills scheduled** (`unpaid` or `unknown`). On Safe Spending only itemized
+bill rows are shown per paycheck, with no separate bills totals added. Bill
+rows are shown only for bills dated before the first day of the month after
+the cash cut; bills dated later are hidden, but their amounts remain in
+that paycheck's **Left for card spending** and in the **Bills paid** /
+**Bills scheduled** totals on the Planned purchases paycheck section. A
+missing or unparseable cash cut hides no itemized rows.
+
+The spare cash block is shown at the same time as the paycheck sections.
+It names its reserve source **From the … paycheck** and captions itself with
+one text line holding `Cash`, `Today's paycheck` when one lands today, and
+**Due before …** with its amount; there is no bar on the card, and card
+statements stay out of the block. **Short by** appears only when the dated
+timeline low is below zero and either spare cash is unknown or the low
+falls below spare cash, reading "Drops to −$X before a later payment" when
+spare cash is known and "Short by $X before a scheduled payment" when it is
+unknown; a shortage appears only in spare cash and this note, never in the
+paycheck amounts.
 
 ## Paycheck funding
 
@@ -103,23 +95,16 @@ exact posted or pending claim keeps its row. A scheduled
 repayment owned by exactly one tracked card is already represented by the
 card section, so it never counts as a direct bill.
 
-A card credit is applied to the oldest unpaid statement first, whether it is a
-payment from a cash account, a bank payment with no source account, or a
-merchant refund. Any excess carries forward to the next statement and never
-back. A statement's billed amount at close does not change when a later credit
-posts; only its outstanding remainder falls. A credit in an open period with
-no older unpaid statement reduces what that open period owes. A transfer
-between two tracked cards keeps its charge and payment legs, a split credit
-with more than one destination leaves the outstanding remainder of every
-statement on that card unknown while billed amounts stay known, and a
-pending credit keeps the conservative gate.
-
-Corollary: the monthly savings goal applies once per paycheck (`savingsGoal`
-on each paycheck, `savingsTarget` in settings). It moves money between the
-displayed amounts without changing observed cash or any other total.
+A card credit follows the application rule in
+[TERMS](TERMS.md#h-credit-card-statements): the billed amount at close stays
+fixed while only the outstanding remainder falls, which is what the cash
+check and timeline debit here.
 
 Left is the paycheck minus its statements' billed amounts, bills and savings
-goal, in cents, for every published paycheck. A closed statement counts its
+goal, in cents, for every published paycheck. The monthly savings goal
+applies once per paycheck (`savingsGoal` on each paycheck, `savingsTarget`
+in settings) and moves money between the displayed amounts without changing
+observed cash or any other total. A closed statement counts its
 billed balance at close whether or not it has been paid; paying a card does
 not raise left. (`outstanding`, not `amount`, drives cash.) Planned purchases are draws on the paycheck
 ledger (see [purchase-queue](purchase-queue.md)): each published paycheck
@@ -156,7 +141,9 @@ the next paycheck, and a card purchase whose payoff falls before it, reduce
 today counts as arriving today, the way the dated timeline credits it: income
 arriving today joins cash before today's payments. A paycheck already settled
 or held by an exact claim is already in cash and is not counted again. A
-paycheck dated before today with no recorded deposit is not added. The cash
+paycheck dated before today with no recorded deposit is not added. The due
+window is strictly before the next paycheck date; anything dated on the
+paycheck date is excluded. The cash
 check is independent of left: a paycheck can show room while cash is short,
 and the two are never added together.
 
@@ -177,16 +164,12 @@ day's income has landed, so its low is the minimum after each dated
 checkpoint inside the window and never the pre-paycheck carried balance; a
 later window with no dated checkpoint has constant cash and keeps the
 carried balance. The minimum of the known lows is the reported guard when
-every period is known.
-
-Corollaries, each pinned where it is computed:
-
-- An unpriced event leaves the dependent total unknown instead of inventing
-  a zero: a pending bill without a priced hold debits unknown, and unknown
-  receipts or unknown cash leave the spare unknown.
-- A claimed occurrence funds its paycheck once at its recorded actual, and a
-  claimed payday drops out of the future-only cash timeline because its money
-  is already in cash.
+every period is known. An unpriced event leaves the dependent total unknown
+instead of inventing a zero, so a pending bill without a priced hold debits
+unknown and unknown receipts or unknown cash leave spare unknown. A claimed
+occurrence funds its paycheck once at its recorded actual, and a claimed
+payday drops out of the future-only cash timeline because its money is
+already in cash.
 
 ## Details
 
@@ -200,8 +183,8 @@ paycheck** when present (`cash.paycheckToday`), a **Due before …** subtotal
 before next paycheck**, `Unavailable` when null), one indented row per
 counted contribution in `cash.dueItems`, then **Spare cash** (`cash.spare`).
 Above that list it draws a segmented bar splitting cash now into **Due
-before …** (orange, stripes) and **Spare cash** (plum, dots), captioned
-`Cash` and `Today's paycheck` when present. The bar draws only when
+before …** and **Spare cash**, captioned `Cash` and `Today's paycheck` when
+present. The bar draws only when
 `cash.available`, `cash.dueBeforeNextPaycheck` and `cash.spare` are known
 and the due and spare amounts are nonnegative; otherwise only the list
 shows. Due item labels read `<Mon D> <name>`. `cash.dueItems` is never null and
@@ -221,8 +204,9 @@ statements, **Bills paid**, **Bills scheduled**, savings goal, planned
 purchases, **Left for card spending**, **From income**, **After savings
 goal**, **With cash**, with `cardOrder` from `effectiveCardAccountIds` and
 itemized bills filtered like the card; nothing navigates. Statement bar
-segments name the card and its cycle dates, e.g. `Card D · Nov 28 – Dec
-27`, with `paid` appended for a fully paid closed statement; `PaycheckSection`
+segments name the card and its cycle dates as
+`<card name> · <start> – <close>`, with `paid` appended for a fully paid
+closed statement; `PaycheckSection`
 applies this naming on Safe Spending, Planned purchases, and elsewhere.
 
 The Details set is wider than the card's. `shownPaychecks` returns a
@@ -239,12 +223,15 @@ for its bills and **Default**. Dropping a paycheck from the card changes no amou
 
 ## Recorded activity
 
-The Details drawer shows recorded activity for the first ledger period,
-from that paycheck's date through its period end capped at the full
-`cashAsOf` UTC day. The server owns the window (the first entry of
-`paychecks` with its `date` and `periodEnd`, plus `cashAsOf`) and the
-effective tracked cards, cash accounts, and bills, so the drawer is a pure
-row filter (`safeSpendingActivity.ts`). Spending this period combines
+The Details drawer shows recorded activity for the server-owned received
+period. Cash rows run from `periodStart` through the full `cashAsOf` UTC
+day; card spending runs from each tracked card's open statement start,
+falling back to `periodStart`, through `cashAsOf`. The server owns the
+window (`periodStart`, `nextPaycheck`, and `cashAsOf`) and the effective
+tracked cards, cash accounts, and bills, so the drawer is a pure row filter
+(`safeSpendingActivity.ts`). The sheet caption runs from `periodStart` to
+the exclusive `nextPaycheck` date, or to `cashAsOf` when no next paycheck
+is published. Spending this period combines
 non-transfer spending from the effective cards and cash accounts, with
 refunds kept as credits, income omitted, and pending rows included. Cash
 payments this period lists outgoing recorded transfers from the effective
@@ -265,59 +252,33 @@ period's bills window starts at the cash cut while the published paychecks
 start at that upcoming paycheck. Monthly days that do not
 exist fall on the last day of the month. All dates use UTC.
 
-```mermaid
-timeline
-  title November 17 cut
-  section Received period
-    Oct 30 : paycheck received
-    Nov 17 : card A closes
-    Nov 19 : card B closes
-    Nov 21 : rent due
-  section Next paycheck
-    Nov 30 : payoff date : paycheck
-    Dec 01 : housing due
-  section Following period
-    Nov 30 : period starts
-    Dec 29 : period ends
-    Dec 30 : next paycheck
-```
-
-The received period for the November 17 cut is Oct 30 through Nov 29. The
-Nov 17 and Nov 19 closes both pay off Nov 30, so the Nov 30 paycheck funds
-them together with the Dec 1 housing bill.
-
 ## Evidence
 
 One movement counts once. The evidence rules live in [TERMS](TERMS.md)
 (transaction, schedule, claim, occurrence, statement) and
 [pending-settlement](pending-settlement.md) (pending versus posted,
-supersession, provisional dates). Corollaries, each pinned where it is
-computed:
+supersession, provisional dates). Statements are derived from each card's
+closing-day cadence plus recorded bank evidence, as owned by the
+cardstatements package, so no billed balance close date or due date is
+recorded by hand. A tracked card whose statement closing day is unknown
+produces no statements and cannot prove which paychecks it funds: every
+dependent paycheck `left` is null with a `card-closing-day-unknown` reason
+naming the card, the cash check stays conservative with spare unknown and
+nothing dropped as zero, and a card purchase on that card is unplaced with
+reason `unknown`, never placed with invented funding.
 
-- Statements are derived from each card's closing-day cadence plus recorded
-  bank evidence, as owned by the cardstatements package, so no billed balance
-  close date or due date is recorded by hand. A tracked card whose statement
-  closing day is unknown produces no statements and cannot prove which
-  paychecks it funds: every dependent paycheck `left` is null with a
-  `card-closing-day-unknown` reason naming the card, the cash check stays
-  conservative (spare is unknown, never a silent zero, and nothing is dropped
-  as zero), and a card purchase on that card is unplaced with reason
-  `unknown`, never placed with invented funding.
-- A posted settlement that happens inside the first ledger period bars its
-  exact occurrence even when that occurrence came due earlier, so a paid
-  bill never resurfaces in the served bills. An unlinked older occurrence
-  stays outside the forecast: a missing link says nothing about whether
-  the bill was paid.
-- A pending transaction may claim an occurrence without sharing its route;
-  only a hold on the same cash movement stands in for the bill in the
-  forecast, and the cash baseline independently checks whether it covers
-  that hold.
-- Without an exact happening claim the occurrence stays expected, priced
-  and deducted once; a balance observation on its date is not settlement
-  evidence either way.
-- Recorded facts cannot borrow a later balance observation, and a newer
-  unknown fact supersedes earlier amount evidence (`amounts` in
-  `obligations.go`).
+A posted settlement inside the first ledger period bars its exact
+occurrence even when that occurrence came due earlier, so a paid bill never
+resurfaces in the served bills, while an unlinked older occurrence stays
+outside the forecast because a missing link says nothing about whether the
+bill was paid. A pending transaction may claim an occurrence without
+sharing its route; only a hold on the same cash movement stands in for the
+bill in the forecast, and the cash baseline independently checks whether it
+covers that hold. Without an exact happening claim the occurrence stays
+expected, priced and deducted once, and a balance observation on its date
+is not settlement evidence either way. Recorded facts cannot borrow a later
+balance observation, and a newer unknown fact supersedes earlier amount
+evidence (`amounts` in `obligations.go`).
 
 ## Reviewing card payments
 
@@ -360,13 +321,9 @@ empty card distinction are preserved.
 
 The worked example lives in `TestSituationNovember17Example` in
 `backend/internal/safespending/situations_test.go`. Read the arithmetic
-there, not here, so the doc cannot drift from the pins. In brief: the Oct 30
-received paycheck is published for browsing even though it has no live
-statement feeding it — its only in-scope statement is the settled Oct 19
-close — while its period still drives the bills, the cash check and the
-dated timeline. The Nov 30 paycheck of $7,449.65 carries the $275.55
-card-a and $2,615.01 card-b statements plus the $3,963.57 housing bill,
-leaving $95.52 after the $500 goal. The card shows that paycheck's Left for
-card spending as From income $595.52 beside After savings goal $95.52. The $91.08 rent falls inside the received
-period. Cash of $392 covers the $91.08 due before the Nov 30 paycheck,
-leaving $300.92 spare, and the dated timeline bottoms at the same $300.92.
+there, not here, so the doc cannot drift from the pins. In brief, the
+received paycheck is published for browsing even though no live statement
+feeds it, while its period still drives the bills, the cash check and the
+dated timeline. The next paycheck funds both card statements together with
+the in-period housing bill, and rent falling in the received period counts
+in the cash due before that next paycheck.

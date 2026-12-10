@@ -123,17 +123,17 @@ Amount matching depends on the schedule's amount. A literal schedule claims a
 row whose amount is within ±15% of the literal. A claimed-average schedule
 (`claimed-average` amount provider, see the amounts section of
 TECHNICAL_OVERVIEW) claims a row within ±15% of its robust-average baseline:
-the robust average of the schedule's existing claims (all current claims;
-same function), falling back to the schedule's `fallback` amount. A row
-outside ±15% of the baseline still claims as a spike when simulating its
-insertion keeps spikes within the schedule's spike allowance over the
-last-window claims and the new amount is itself an excluded spike
-(developer configuration `ClaimedAverageConfig.SpikeAllowance` in
-`DefaultClaimedAverageConfig`, not a user setting); otherwise it does not
-claim. A claim assigned earlier in the same batch counts toward the window
-and spike allowance for later transactions in that batch. Within-±15%
-candidates beat spike candidates, and zero or multiple winners still means no
-automatic claim. Literal schedules keep today's behavior.
+the robust average over the last-window claims, computed by the same function
+the provider uses and falling back to the schedule's `fallback` amount when
+fewer than two claims are in the window. A row outside ±15% of that baseline
+still claims as a spike when simulating its insertion into the same
+last-window claims keeps spikes within the schedule's spike allowance and
+the new amount is itself an excluded spike (developer configuration
+`ClaimedAverageConfig.SpikeAllowance` in `DefaultClaimedAverageConfig`, not a
+user setting); otherwise it does not claim. A claim assigned earlier in the
+same batch counts toward the window and spike allowance for later
+transactions in that batch. Within-±15% candidates beat spike candidates,
+and zero or multiple winners still means no automatic claim.
 
 ## Appendix A: merchant profiles
 

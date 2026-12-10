@@ -16,6 +16,6 @@
 
 ### Implementation notes and boundaries
 
-Use existing private receipt attachments; do not assume bank coverage is complete.
+Use existing private receipt attachments; do not assume bank coverage is complete. The matching input is the stored receipt row: merchant, receipt date, amount cents plus source amount spelling, currency, reference, confidence, diagnostics, provenance, and the user correction overlay.
 
 **Scope:** Planning / not implemented in this export. Do not infer completed code from these checklists.

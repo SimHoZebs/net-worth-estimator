@@ -275,20 +275,12 @@ recovery primitives only. Restore a compatible backup instead of downgrading.
 
 Timestamped observations use the one-time offline body in `deploy/migrate.sh`.
 The deployment adapter runs `/app/migrate.sh` from the target image with all
-API writers stopped and the actual data mount attached. The image's SQLite
-CLI converts each legacy date to 23:59:59 UTC and drops the date column.
-The body validates the source state and creates a private SQLite-safe backup.
-It converts a disposable candidate, applies the frozen Analysis SQL, invokes
-the standalone purchase conversion tool, removes completed transaction-ID audit
-bookkeeping, normalizes legacy bank row sources, drops the unread
-`analysis_runs.input_json` snapshot, and drops retired Monte Carlo summary
-columns. It also copies retired typed evaluation outputs into the single
-`evaluation_outputs` table. The audit and pre-upgrade column shapes remain in
-the verified backup. `setupdb` only validates the finished schema. The body
-verifies preserved rows, integrity, and foreign keys before publication.
-Complete target databases only verify on retries. Fresh databases use
-`SetupDatabase` before the hook.
-The server and setup never invoke the migration. See `deploy/MIGRATIONS.md`.
+API writers stopped and the actual data mount attached. The body itself is
+the authoritative step list; [the migration ledger](deploy/MIGRATIONS.md)
+owns the contract and release evidence around it. `setupdb` only validates
+the finished schema. Complete target databases only verify on retries.
+Fresh databases use `SetupDatabase` before the hook.
+The server and setup never invoke the migration.
 
 The store's schema definition is authoritative for tables, columns, and indexes. This document owns the persistence contract around it, not a table inventory.
 
@@ -311,7 +303,7 @@ Each row write validates the resulting state at its finance or evaluation bounda
 
 ### Amount presets
 
-Amount presets are saved amount recipes managed through `GET /v1/amount-presets`, `POST`/`PATCH`/`DELETE /v1/amount-presets`, and `POST /v1/amount-presets/reorder`. Each write runs one transaction without touching the canonical model: creates generate UUIDv7 IDs when omitted; names are unique (duplicates return 409) and immutable; deletes and moves return the affected ID. Validation is shape-only (non-empty name and label, `ValidateAmountDescriptor` with no references so placeholder IDs pass); failures return issues with `saved: false`. The table seeds 10 factory presets during fresh setup and survives `Clear` and model replacement: presets are user configuration, not model data.
+Amount presets are saved amount recipes managed through `GET /v1/amount-presets`, `POST`/`PATCH`/`DELETE /v1/amount-presets`, and `POST /v1/amount-presets/reorder`. Each write runs one transaction without touching the canonical model: creates generate UUIDv7 IDs when omitted; names are unique (duplicates return 409) and immutable; deletes and moves return the affected ID. Validation is shape-only (non-empty name and label, `ValidateAmountDescriptor` with no references so placeholder IDs pass); failures return issues with `saved: false`. The table seeds the factory presets from the catalog during fresh setup and survives `Clear` and model replacement: presets are user configuration, not model data.
 
 ### Transaction identity
 
@@ -413,7 +405,7 @@ Current general resolvers:
 
 **Claimed-average schedules.** The `claimed-average` provider is opt-in per schedule: a rule whose `expression` amount has exactly one input bound to provider `claimed-average`, with the expression naming only that input (no surrounding arithmetic), so the projected amount equals the robust average. Its one required argument is `fallback`, a positive number: the starting amount used when fewer than two qualifying claims exist. The provider is not volatile. On a manual transaction it resolves to `fallback`. Claimed inputs are enabled, non-void, non-pending transactions whose `claim.scheduleId` names the schedule, carrying a literal amount (the same parsing auto-claim uses), ordered by `claim.occurrenceDate`; per-schedule sorted claim lists are precomputed once per projection preparation and passed through `AmountProviderContext`, and resolving an occurrence dated D uses only claims whose occurrence date is before D. The robust average is computed by one pure function with developer configuration in `ClaimedAverageConfig` (package-level `DefaultClaimedAverageConfig`, no user setting, no environment variable): `WindowSize` = last 6 claims, `SpikeThreshold` = a claim more than 25% from the window median is a spike, `SpikeAllowance` = at most 1 spike per window is excluded. When no more claims than the allowance deviate, exactly those outliers are excluded; when more claims than the allowance deviate, none are excluded, so a genuine price change moves the average. The result is the mean of the remaining claims; fewer than two claims in the window falls back to `fallback`. Safe Spending and the range forecast price claimed-average schedules through the same shared amount resolution path.
 
-Spike claiming follows the same config. Bank auto-claim (see docs/pending-settlement.md) treats a claimed-average schedule as claimed-average only in the tight shape above, matching against the robust-average baseline instead of a literal. A transaction matching route, merchant or name, and the date window within ±15% of the baseline claims normally; one outside ±15% still claims as a spike when simulating its insertion keeps spikes within `SpikeAllowance` over the last-window claims and the new amount is itself an excluded spike, with within-±15% candidates beating spike candidates and zero-or-multiple winners still producing no claim. Claims assigned earlier in the same batch count toward the window and allowance. Literal schedules keep the literal ±15% gate. One-time and recurring transactions resolve through the same path. Transaction references (`model-value`) may name transaction or rule IDs; a rule reference resolves to its latest realized occurrence. Payroll chains rules by priority and `model-value`: gross pay, pre-tax contributions, employer match, and a `progressive-bracket` tax rule compose take-home pay from ordinary transactions.
+Bank auto-claim for claimed-average schedules, including the spike allowance and same-batch counting, is owned by [pending settlement](docs/pending-settlement.md#occurrence-claims). One-time and recurring transactions resolve through the same path. Transaction references (`model-value`) may name transaction or rule IDs; a rule reference resolves to its latest realized occurrence. Payroll chains rules by priority and `model-value`: gross pay, pre-tax contributions, employer match, and a `progressive-bracket` tax rule compose take-home pay from ordinary transactions.
 
 Layman discovery: `GET /v1/amount-resolvers` returns `resolvers` and `providers` as wiring only (entry names, technical descriptions, field keys, field kinds, required flags, and provider volatility). All human words live in the frontend. Amount presets are owned by the Amount presets section above; applying a preset copies its amount descriptor into a transaction or rule, so simulation never reads presets.
 
@@ -600,7 +592,7 @@ Continuing transactions are never inferred from IDs, labels, categories, or nonz
 
 `EvaluateTransactionFulfillment` selects all transactions when `transactionIds` is null, or the configured subset otherwise. It reconstructs pre-event balances, classifies binding constraints, and reports requested, realized, destination-limited, and unfulfilled amounts.
 
-A residual below 0.5 is not reportable. Deterministic output includes first underfulfilled date plus event, date, and transaction summaries. Stochastic output reports full-fulfillment probability and unfulfilled-amount percentiles.
+A residual is reportable exactly when both amounts rounded to cents differ by at least one cent; the predicate in `funding.go` owns the rule. Deterministic output includes first underfulfilled date plus event, date, and transaction summaries. Stochastic output reports full-fulfillment probability and unfulfilled-amount percentiles.
 
 ## 10. Stochastic Kernel
 
@@ -659,8 +651,7 @@ lookback, last scan). Disconnect revokes the grant at Google
 best-effort and forgets tokens, account, and cursor while keeping the
 lookback preference. The initial scan window defaults to 90 days and is
 configurable from 1 to 365 days; the first scan looks back from now and
-later scans resume from the stored history cursor (scan execution itself
-is INT-03). Fresh databases get the table from the shared schema;
+later scans resume from the stored history cursor. Fresh databases get the table from the shared schema;
 pre-existing databases gain it on first Gmail use with no row conversion.
 Production needs a verified Google OAuth client and privacy review before
 any production-facing consent flow.
@@ -688,10 +679,8 @@ no reference to transactions or balances, so parser errors never mutate
 financial state. `GET /v1/integrations/gmail/receipts` lists evidence
 with verdict/status filters and `PATCH .../receipts/{id}` confirms or
 corrects one extraction, overlaying the original values without
-rewriting them. The extracted-evidence contract for INT-04 matching is
-the stored row: merchant, receipt date, amount cents plus source amount
-spelling, currency, reference, confidence, diagnostics, provenance, and
-the user correction overlay.
+rewriting them. Matching email receipt evidence to existing transactions is
+planned work tracked in [its task file](tasks/INT-04.md).
 
 `internal/simplefin` is configured once in `cmd/server`:
 
