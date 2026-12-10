@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef } from "react";
-import { Outlet, useMatches } from "@tanstack/react-router";
+import { Outlet, useLocation, useMatches } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { FieldError } from "@/components/ui/field.tsx";
@@ -21,6 +21,7 @@ import {
 	WorkspaceInvalidLink,
 } from "../workspace/WorkspaceDialogs.tsx";
 import { GuestFrame } from "./GuestFrame.tsx";
+import { OutletErrorBoundary } from "./OutletErrorBoundary.tsx";
 import { ServerWorkspaceRecovery } from "./ServerWorkspaceRecovery.tsx";
 
 export function ServerApp({ invalidLink = false }: { invalidLink?: boolean }) {
@@ -58,6 +59,10 @@ export function ServerApp({ invalidLink = false }: { invalidLink?: boolean }) {
 			requestAnimationFrame(() => headingRef.current?.focus());
 		}
 	}, [page]);
+
+	const pathname = useLocation({
+		select: (location) => location.pathname,
+	});
 
 	const sessionState = useContext(SessionContext);
 	const session = sessionState?.session ?? null;
@@ -110,7 +115,9 @@ export function ServerApp({ invalidLink = false }: { invalidLink?: boolean }) {
 					<WorkspaceInvalidLink onClose={overlays.closeUnavailable} />
 				) : (
 					<>
-						<Outlet />
+						<OutletErrorBoundary resetKey={pathname}>
+							<Outlet />
+						</OutletErrorBoundary>
 						{page && <WorkspaceEvidence overlays={overlays} />}
 						{page && <WorkspaceDialogs overlays={overlays} />}
 					</>

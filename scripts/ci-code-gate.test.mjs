@@ -221,9 +221,14 @@ test("release workflows watch Tests and skip docs-only runs but keep dispatch", 
   assert.match(guard, /TESTS_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/);
   assert.match(guard, /node scripts\/ci-code-gate\.mjs --tests-run "\$TESTS_RUN_ID"/);
   assert.match(guard, /timeout-minutes: 5/);
+  assert.match(guard, /persist-credentials: false/);
 
+  // This test is the single owner of the release-gating literals for all
+  // three release workflows. Component tests keep only their own assertions.
   for (const [index, workflow] of releaseWorkflows.entries()) {
     assert.match(workflow, /workflows: \["Tests"\]/, `workflow ${index}`);
+    assert.match(workflow, /types: \[completed\]/, `workflow ${index}`);
+    assert.match(workflow, /branches: \[main\]/, `workflow ${index}`);
     assert.doesNotMatch(workflow, /workflows: \["Publish container images"\]/, `workflow ${index}`);
     assert.match(workflow, /^  workflow_dispatch:$/m, `workflow ${index}`);
     assert.match(jobBlock(workflow, "code-guard"), /uses: \.\/\.github\/workflows\/code-guard\.yml/, `workflow ${index}`);

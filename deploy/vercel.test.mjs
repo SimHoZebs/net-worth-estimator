@@ -108,14 +108,8 @@ test("Vercel pins the Bun minor channel from .bun-version and builds the fronten
 test("Vercel production deploys wait for a green main Tests run", async () => {
   assert.deepEqual(vercelConfig(settings).git, { deploymentEnabled: { main: false } });
   const workflow = readFileSync(new URL("../.github/workflows/vercel-release.yml", import.meta.url), "utf8");
-  assert.match(workflow, /workflows: \["Tests"\]/);
-  assert.match(workflow, /types: \[completed\]/);
-  assert.match(workflow, /branches: \[main\]/);
+  // Release-gating literals are owned by scripts/ci-code-gate.test.mjs.
   assert.match(workflow, /actions: read/);
-  assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'/);
-  assert.match(workflow, /github\.event\.workflow_run\.event == 'push'/);
-  assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/);
-  assert.match(workflow, /vars\.VERCEL_PROJECT_ID != ''/);
   assert.match(workflow, /VERCEL_TOKEN: \$\{\{ secrets\.VERCEL_TOKEN \}\}/);
   assert.match(workflow, /VERCEL_ORG_ID: \$\{\{ vars\.VERCEL_ORG_ID \}\}/);
   assert.match(workflow, /VERCEL_PROJECT_ID: \$\{\{ vars\.VERCEL_PROJECT_ID \}\}/);
@@ -130,10 +124,6 @@ test("Vercel production deploys wait for a green main Tests run", async () => {
 
   assert.match(workflow, /node scripts\/verify-release-sha\.mjs/);
   assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 1);
-  for (const shared of [".github/workflows/code-guard.yml"]) {
-    const sharedBody = readFileSync(new URL(`../${shared}`, import.meta.url), "utf8");
-    assert.match(sharedBody, /persist-credentials: false/);
-  }
   const gateScript = readFileSync(new URL("../scripts/verify-release-sha.mjs", import.meta.url), "utf8");
   assert.match(gateScript, /tests\.yml/);
   const source = gateScript.replace(/^#![^\n]*\n/, "");

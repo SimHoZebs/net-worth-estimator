@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 // Gzip budget for the frontend entry and vendor chunks. Runs one production
-// build, then asserts each budgeted chunk against an explicit ceiling.
+// build to an isolated temporary output directory, then asserts each
+// budgeted chunk against an explicit ceiling. The isolated directory keeps
+// this build from racing the parallel frontend build on frontend/dist.
 //
 // Baselines measured 2026-12-02 with node zlib over frontend/dist (kibibytes
 // of gzip): react 63.36, index 40.87, charts 50.69, router 25.89,
@@ -28,30 +32,48 @@ const BUDGETS_KIB = {
 
 test("frontend entry and vendor chunks stay within their gzip budgets", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const build = spawnSync("bun", ["--filter", "./frontend", "build"], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: 300000,
-  });
-  assert.equal(build.status, 0, build.stderr || build.stdout);
-
-  const assets = new URL("../frontend/dist/assets/", import.meta.url);
-  const files = readdirSync(assets).filter((file) => file.endsWith(".js"));
-  assert.ok(files.length > 0, "frontend/dist/assets holds no JS chunks");
-  const failures = [];
-  for (const [name, budget] of Object.entries(BUDGETS_KIB)) {
-    const matches = files.filter((file) => file.startsWith(`${name}-`));
-    assert.equal(
-      matches.length,
-      1,
-      `expected exactly one ${name} chunk, found ${matches.length}: ${matches.join(", ")}`,
+  const directory = mkdtempSync(join(tmpdir(), "waypoint-bundle-budget-"));
+  try {
+    const outDir = join(directory, "dist");
+    const build = spawnSync(
+      "bun",
+      [
+        "--filter",
+        "./frontend",
+        "build",
+        "--",
+        "--outDir",
+        outDir,
+        "--emptyOutDir",
+      ],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      },
     );
-    const kibibytes =
-      gzipSync(readFileSync(new URL(matches[0], assets))).length / 1024;
-    if (kibibytes > budget)
-      failures.push(
-        `${matches[0]} gzip is ${kibibytes.toFixed(2)} KiB, over the ${budget} KiB budget`,
+    assert.equal(build.status, 0, build.stderr || build.stdout);
+
+    const assets = join(outDir, "assets");
+    const files = readdirSync(assets).filter((file) => file.endsWith(".js"));
+    assert.ok(files.length > 0, "bundle output assets holds no JS chunks");
+    const failures = [];
+    for (const [name, budget] of Object.entries(BUDGETS_KIB)) {
+      const matches = files.filter((file) => file.startsWith(`${name}-`));
+      assert.equal(
+        matches.length,
+        1,
+        `expected exactly one ${name} chunk, found ${matches.length}: ${matches.join(", ")}`,
       );
+      const kibibytes =
+        gzipSync(readFileSync(join(assets, matches[0]))).length / 1024;
+      if (kibibytes > budget)
+        failures.push(
+          `${matches[0]} gzip is ${kibibytes.toFixed(2)} KiB, over the ${budget} KiB budget`,
+        );
+    }
+    assert.deepEqual(failures, []);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
-  assert.deepEqual(failures, []);
 });

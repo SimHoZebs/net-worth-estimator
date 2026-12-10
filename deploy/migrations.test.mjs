@@ -2346,23 +2346,16 @@ test("Northflank execute commands avoid template references", async () => {
 
 test("Northflank release waits for a green main Tests run and rejects unsafe calls", async () => {
   const workflow = await readFile(new URL("../.github/workflows/northflank-release.yml", import.meta.url), "utf8");
-  assert.match(workflow, /workflows: \["Tests"\]/);
-  assert.match(workflow, /types: \[completed\]/);
-  assert.match(workflow, /branches: \[main\]/);
+  // Release-gating literals are owned by scripts/ci-code-gate.test.mjs.
   assert.match(workflow, /actions: read/);
   assert.doesNotMatch(workflow, /AUTH_CUTOVER_READY/);
   assert.match(workflow, /IDENTITY_SERVICE_ID/);
   assert.match(workflow, /IDENTITY_DATABASE_ADDON_ID/);
   assert.match(workflow, /Prepared identity service and database IDs are required/);
-  assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'/);
-  assert.match(workflow, /github\.event\.workflow_run\.event == 'push'/);
-  assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/);
   assert.match(workflow, /node scripts\/verify-release-sha\.mjs/);
-  // Only the release job checks out here; the shared guard owns its own
+  // Only the release jobs check out here; the shared guard owns its own
   // checkout in .github/workflows/code-guard.yml.
   assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 2);
-  const guard = await readFile(new URL("../.github/workflows/code-guard.yml", import.meta.url), "utf8");
-  assert.match(guard, /persist-credentials: false/);
   assert.match(workflow, /ghcr\.io\/token/);
   assert.match(workflow, /manifests\/\$\{tag\}/);
   assert.match(workflow, /IMAGE_POLL_INTERVAL_MS/);

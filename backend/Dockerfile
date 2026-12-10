@@ -36,7 +36,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
     -o /out/category-reprocess ./scripts/one-time/category-reprocess
 
-FROM alpine:3.22 AS standalone
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS standalone
 
 RUN apk add --no-cache ca-certificates busybox-extras sqlite \
     && addgroup -S -g 10001 app \
@@ -68,7 +68,7 @@ USER app:app
 # CMD lets an operator select a separate maintenance process without rebuilding.
 CMD ["/app/server"]
 
-FROM python:3.14-slim AS ml-deps
+FROM python:3.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS ml-deps
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /bin/
 
@@ -81,7 +81,7 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     rm /tmp/requirements.txt
 
 # Northflank Sandbox packaging only. The default backend image remains Go-only.
-FROM python:3.14-slim AS northflank
+FROM python:3.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS northflank
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates sqlite3 busybox-static \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s /bin/busybox /usr/local/bin/busybox-extras \

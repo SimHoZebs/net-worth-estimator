@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -104,12 +104,10 @@ function covers(path, roots) {
 const changesInput = (roots, changed, excluded = []) =>
   changed.some((path) => covers(path, roots) && !covers(path, excluded));
 
-test("publishes commit-addressed images only after a green main Tests run", () => {
-  assert.match(workflow, /workflows: \["Tests"\]/);
-  assert.match(workflow, /types: \[completed\]/);
-  assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/);
-  assert.match(workflow, /github\.event\.workflow_run\.event == 'push'/);
-  assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'/);
+// Workflow-gating literals (Tests workflow_run trigger and its conditions)
+// are owned by scripts/ci-code-gate.test.mjs; this test keeps only the
+// image-publishing specifics.
+test("publishes commit-addressed images with pinned actions and no latest tag", () => {
   assert.doesNotMatch(workflow, /pull_request|secrets\.(?!GITHUB_TOKEN)/);
   assert.match(workflow, /packages: write/);
   assert.match(workflow, /persist-credentials: false/);
@@ -225,7 +223,8 @@ test("publishes all four images and a production-only Bun identity runtime", () 
     auth,
     /bun install --frozen-lockfile --production --filter @waypoint\/auth --linker=hoisted \\\s+--omit=optional --omit=peer/,
   );
-  assert.match(auth, /FROM oven\/bun:1\.4\.5-slim/);
+  const bunVersion = readFileSync(new URL("../.bun-version", import.meta.url), "utf8").trim();
+  assert.match(auth, new RegExp(`FROM oven/bun:${bunVersion.replaceAll(".", "\\.")}-slim`));
   assert.match(auth, /COPY --from=build[^\n]*\/app\/auth\/better-auth\/src/);
   assert.match(auth, /COPY --from=build[^\n]*\/app\/auth\/better-auth\/public/);
   assert.match(auth, /COPY --from=build[^\n]*control-styles\.ts/);
@@ -240,7 +239,7 @@ test("Northflank co-location is an explicit image target, not the default backen
     new URL("../.github/workflows/northflank-release.yml", import.meta.url),
     "utf8",
   );
-  assert.match(backend, /FROM python:3\.14-slim AS northflank/);
+  assert.match(backend, /FROM python:3\.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS northflank/);
   assert.doesNotMatch(backend, /8766\/health/);
   assert.match(backend, /FROM standalone AS default\s*$/);
   assert.match(backend, /COPY --from=standalone[^\n]*\/app\/repair-claimed-posted-time/);
@@ -251,4 +250,77 @@ test("Northflank co-location is an explicit image target, not the default backen
   assert.ok(paths.includes("ml"));
   assert.ok(paths.includes("deploy/northflank/runtime.py"));
   assert.match(release, /repository\}-backend-northflank:sha-/);
+});
+
+test("floating base families keep readable tags pinned to exact digests", () => {
+  const ml = readFileSync(new URL("../ml/Dockerfile", import.meta.url), "utf8");
+  const pythonPin = "python:3.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58";
+  const alpinePin = "alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
+  const nodePin = "node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4";
+  for (const stage of ["ml-deps", "northflank"]) {
+    assert.ok(
+      dockerfiles.backend.includes(`FROM ${pythonPin} AS ${stage}`),
+      `backend/Dockerfile ${stage} stage must digest-pin ${pythonPin}`,
+    );
+  }
+  assert.ok(dockerfiles.backend.includes(`FROM ${alpinePin} AS standalone`));
+  assert.ok(ml.includes(`FROM ${pythonPin} AS ml-deps`));
+  assert.ok(ml.includes(`FROM ${pythonPin}\n`));
+  assert.ok(dockerfiles.frontend.includes(`FROM ${nodePin} AS build`));
+  assert.doesNotMatch(dockerfiles.backend, /FROM python:3\.14-slim(?!@sha256:)/);
+  assert.doesNotMatch(ml, /FROM python:3\.14-slim(?!@sha256:)/);
+  assert.doesNotMatch(dockerfiles.backend, /FROM alpine:3\.22(?!@sha256:)/);
+  assert.doesNotMatch(dockerfiles.frontend, /FROM node:24-alpine(?!@sha256:)/);
+});
+
+test("the ML venv recipe stays identical across the backend and ML Dockerfiles", () => {
+  const ml = readFileSync(new URL("../ml/Dockerfile", import.meta.url), "utf8");
+  const recipe = (dockerfile, label) => {
+    const uvPin = dockerfile.match(/COPY --from=ghcr\.io\/astral-sh\/uv:(\S+) \/uv \/uvx \/bin\//);
+    assert.ok(uvPin, `${label} must copy the pinned uv binary`);
+    const logical = dockerfile.replace(/\\\n\s*/g, " ");
+    const run = logical.match(/^RUN --mount=\S+\s+(uv venv [^\n]*)$/m);
+    assert.ok(run, `${label} must create the ML venv from frozen requirements`);
+    return { pin: uvPin[1], steps: run[1].trim().split(/\s+&&\s+/).map((step) => step.trim()) };
+  };
+  const backendRecipe = recipe(dockerfiles.backend, "backend/Dockerfile");
+  const mlRecipe = recipe(ml, "ml/Dockerfile");
+  assert.equal(mlRecipe.pin, backendRecipe.pin, "uv pin diverged between backend/Dockerfile and ml/Dockerfile");
+  assert.deepEqual(mlRecipe.steps, backendRecipe.steps, "ML venv steps diverged between backend/Dockerfile and ml/Dockerfile");
+});
+
+test("every operator env key read by the server is listed in .env.example", () => {
+  const envExample = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
+  const readKeys = new Set();
+  const walk = (dir) => {
+    const base = dir.href.endsWith("/") ? dir : new URL(`${dir.href}/`);
+    for (const entry of readdirSync(base, { withFileTypes: true })) {
+      const path = new URL(entry.isDirectory() ? `${entry.name}/` : entry.name, base);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".go") && !entry.name.endsWith("_test.go")) {
+        const source = readFileSync(path, "utf8");
+        for (const match of source.matchAll(/NET_WORTH_ESTIMATOR_[A-Z0-9_]+/g)) readKeys.add(match[0]);
+      }
+    }
+  };
+  walk(new URL("../backend/cmd/server/", import.meta.url));
+  walk(new URL("../backend/internal/", import.meta.url));
+  assert.ok(readKeys.size > 0, "backend must read operator env keys");
+  for (const key of [...readKeys].sort()) {
+    assert.ok(envExample.includes(`${key}=`), `${key} is read under backend but missing from .env.example`);
+  }
+  const compose = readFileSync(new URL("../docker-compose.yml", import.meta.url), "utf8");
+  for (const key of [
+    "NET_WORTH_ESTIMATOR_GMAIL_CLIENT_ID",
+    "NET_WORTH_ESTIMATOR_GMAIL_CLIENT_SECRET",
+    "NET_WORTH_ESTIMATOR_GMAIL_REDIRECT_URL",
+    "NET_WORTH_ESTIMATOR_SIMPLEFIN_MIN_TRIGGER_INTERVAL",
+    "NET_WORTH_ESTIMATOR_SIMPLEFIN_RATE_LIMIT_COOLDOWN",
+    "NET_WORTH_ESTIMATOR_PROXY_SECRET",
+  ]) {
+    assert.ok(compose.includes(`${key}:`), `${key} must pass through docker-compose.yml to the backend`);
+  }
+  const authCompose = readFileSync(new URL("../auth/compose.auth.yml", import.meta.url), "utf8");
+  assert.ok(envExample.includes("AUTH_BACKCHANNEL_LOGOUT_URL="), "AUTH_BACKCHANNEL_LOGOUT_URL must appear in .env.example");
+  assert.ok(authCompose.includes("AUTH_BACKCHANNEL_LOGOUT_URL:"), "AUTH_BACKCHANNEL_LOGOUT_URL must pass through auth/compose.auth.yml to the auth service");
 });

@@ -6,6 +6,10 @@ inputs:
     description: Set up Go with the backend module cache
     required: false
     default: 'true'
+  actionlint:
+    description: Install the pinned, checksummed actionlint binary used by the gate
+    required: false
+    default: 'true'
   browsers:
     description: Restore the Playwright browser cache and install Chromium
     required: false
@@ -30,6 +34,32 @@ runs:
         go-version-file: backend/go.mod
         cache: true
         cache-dependency-path: backend/go.sum
+    - if: inputs.actionlint == 'true'
+      name: Install actionlint
+      shell: bash
+      env:
+        ACTIONLINT_VERSION: 1.7.7
+      run: |
+        set -euo pipefail
+        case "$(uname -s)-$(uname -m)" in
+          Linux-x86_64) asset="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"; checksum="023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757" ;;
+          Linux-aarch64|Linux-arm64) asset="actionlint_${ACTIONLINT_VERSION}_linux_arm64.tar.gz"; checksum="401942f9c24ed71e4fe71b76c7d638f66d8633575c4016efd2977ce7c28317d0" ;;
+          Darwin-x86_64) asset="actionlint_${ACTIONLINT_VERSION}_darwin_amd64.tar.gz"; checksum="28e5de5a05fc558474f638323d736d822fff183d2d492f0aecb2b73cc44584f5" ;;
+          Darwin-arm64) asset="actionlint_${ACTIONLINT_VERSION}_darwin_arm64.tar.gz"; checksum="2693315b9093aeacb4ebd91a993fea54fc215057bf0da2659056b4bc033873db" ;;
+          *) echo "actionlint: unsupported platform $(uname -s)-$(uname -m)" >&2; exit 1 ;;
+        esac
+        dir="$(mktemp -d)"
+        trap 'rm -rf "$dir"' EXIT
+        curl -fsSL -o "$dir/$asset" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${asset}"
+        if command -v sha256sum >/dev/null 2>&1; then
+          printf '%s  %s\n' "$checksum" "$dir/$asset" | sha256sum -c -
+        else
+          printf '%s  %s\n' "$checksum" "$dir/$asset" | shasum -a 256 -c -
+        fi
+        tar -xzf "$dir/$asset" -C "$dir" actionlint
+        mkdir -p "$RUNNER_TEMP/bin"
+        install -m 0755 "$dir/actionlint" "$RUNNER_TEMP/bin/actionlint"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
     - name: Cache Bun packages
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

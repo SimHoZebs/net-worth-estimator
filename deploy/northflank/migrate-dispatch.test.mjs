@@ -17,6 +17,34 @@ const prepareCommand = commandOf("prepare-migration");
 const waitCommand = commandOf("wait-migration-1");
 const clearCommand = commandOf("clear-maintenance");
 
+test("all ten wait commands are identical and await differs only in its terminal branch", () => {
+  const waitRefs = steps
+    .map((step) => step.ref)
+    .filter((ref) => /^wait-migration-\d+$/.test(ref))
+    .sort();
+  assert.deepEqual(waitRefs, Array.from({ length: 10 }, (_, index) => `wait-migration-${index + 1}`).sort());
+  for (const ref of waitRefs) {
+    const step = steps.find((candidate) => candidate.ref === ref);
+    assert.ok(step, `missing ${ref}`);
+    assert.equal(
+      step.spec.spec.data.command,
+      waitCommand,
+      `${ref} wait command diverged from wait-migration-1`,
+    );
+  }
+  const sharedPrefix = waitCommand.slice(0, -"exit 0'".length);
+  assert.ok(sharedPrefix.endsWith("done; "), "wait steps must share the poll loop before the terminal branch");
+  assert.ok(
+    awaitCommand.startsWith(sharedPrefix),
+    "await-migration must share the wait poll loop up to its terminal branch",
+  );
+  assert.equal(waitCommand.slice(sharedPrefix.length), "exit 0'");
+  assert.match(
+    awaitCommand.slice(sharedPrefix.length),
+    /^echo "migration did not finish within the wait budget" >&2; if \[ -f "\$STATUS" \]; then cat "\$STATUS" >&2; fi; exit 1'$/,
+  );
+});
+
 const setup = (fakeBody) => {
   const directory = mkdtempSync(join(tmpdir(), "waypoint-migrate-dispatch-"));
   const script = join(directory, "migrate.sh");
