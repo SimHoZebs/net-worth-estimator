@@ -9,7 +9,10 @@ import { amountText } from "./amountText.ts";
 import { budgetDate, BudgetMetric } from "./budgetDisplay.tsx";
 import { buildCardCyclePaychecks } from "./cardCycles.ts";
 import { CardCycles } from "./CardCycles.tsx";
-import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
+import {
+	closingDayMissingText,
+	SAFE_SPENDING_LABELS as labels,
+} from "./safeSpendingLabels.ts";
 
 /**
  * First day of the month after `cashAsOf` (UTC YYYY-MM-DD): itemized bill
@@ -41,7 +44,7 @@ export function SafeSpendingBudget({
 	accounts: Account[];
 }) {
 	const { cash, forecastCashRoom } = summary;
-	const nextPaycheckLabel = budgetDate(cash.nextPaycheck);
+	const nextPaycheckLabel = budgetDate(summary.nextPaycheck);
 	const paychecks = summary.paychecks ?? [];
 	// The reserve block names the latest received paycheck and captions
 	// cash now with the served amount due before the next paycheck (unpaid
@@ -97,7 +100,7 @@ export function SafeSpendingBudget({
 					· {labels.dueBefore}{" "}
 					{nextPaycheckLabel ? (
 						<>
-							<time dateTime={cash.nextPaycheck ?? undefined}>
+							<time dateTime={summary.nextPaycheck ?? undefined}>
 								{nextPaycheckLabel}
 							</time>
 						</>
@@ -129,6 +132,7 @@ export function SafeSpendingBudget({
 				paychecks={cyclePaychecks}
 				accounts={accounts}
 				visibleBefore={billsVisibleBefore}
+				leftMissingText={closingDayMissingText(summary.reasons)}
 			/>
 			{hasPurchaseDraws && (
 				<Link

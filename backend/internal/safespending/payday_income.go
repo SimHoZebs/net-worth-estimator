@@ -48,14 +48,11 @@ func incomeRules(st *cutState) []types.Schedule {
 	return effectiveIncomes(st.model.Schedules, st.selected, st.settings.IncomeScheduleIDs)
 }
 
-// effectiveIncomes keeps every eligible income schedule when the stored
-// selection is automatic (null); an explicit list is authoritative:
-// choosing no income means no income, and unknown ids select nothing
-// instead of falling back to the full set. Eligible means enabled, no
-// source account, and at least one destination that is a selected cash
-// account.
-func effectiveIncomes(rules []types.Schedule, selected map[string]bool, stored []string) []types.Schedule {
-	all, chosen := []types.Schedule{}, []types.Schedule{}
+// eligibleIncomes is the Configure candidate set: enabled schedules with
+// no source account and at least one destination that is a selected cash
+// account. Selection never changes eligibility.
+func eligibleIncomes(rules []types.Schedule, selected map[string]bool) []types.Schedule {
+	all := []types.Schedule{}
 	for _, rule := range rules {
 		if !rule.Enabled || rule.SourceAccountID != nil {
 			continue
@@ -64,12 +61,24 @@ func effectiveIncomes(rules []types.Schedule, selected map[string]bool, stored [
 			continue
 		}
 		all = append(all, rule)
+	}
+	return all
+}
+
+// effectiveIncomes keeps every eligible income schedule when the stored
+// selection is automatic (null); an explicit list is authoritative:
+// choosing no income means no income, and unknown ids select nothing
+// instead of falling back to the full set.
+func effectiveIncomes(rules []types.Schedule, selected map[string]bool, stored []string) []types.Schedule {
+	all := eligibleIncomes(rules, selected)
+	if stored == nil {
+		return all
+	}
+	chosen := []types.Schedule{}
+	for _, rule := range all {
 		if slices.Contains(stored, rule.ID) {
 			chosen = append(chosen, rule)
 		}
-	}
-	if stored == nil {
-		return all
 	}
 	return chosen
 }
@@ -80,12 +89,15 @@ type paydayForecast struct {
 	claimed bool
 }
 
-// forecastLedgerPaydays resolves every scheduled paycheck occurrence from
-// before the latest received paycheck through the 12-month horizon. A
-// paycheck is a scheduled occurrence of a selected income schedule, using
-// the recorded actual once it is claimed; pending counts like posted. A
-// past occurrence without a claim still funds its period at its scheduled
-// amount. An unresolvable scheduled amount leaves that paycheck unknown.
+// forecastLedgerPaydays resolves the scheduled paycheck occurrences the
+// ledger serves: from the anchor — the latest paycheck on or before today,
+// or the first upcoming one when none has been received — through the
+// 12-month horizon. The wider expansion below only locates that anchor;
+// occurrences before it are dropped before returning. A paycheck is a
+// scheduled occurrence of a selected income schedule, using the recorded
+// actual once it is claimed; pending counts like posted. A past occurrence
+// without a claim still funds its period at its scheduled amount. An
+// unresolvable scheduled amount leaves that paycheck unknown.
 func forecastLedgerPaydays(st *cutState, today, horizon string) ([]paydayForecast, bool) {
 	rules := incomeRules(st)
 	// Expansion inputs are internally derived cut dates, so an error is
@@ -136,7 +148,15 @@ func forecastLedgerPaydays(st *cutState, today, horizon string) ([]paydayForecas
 		return nil, false
 	}
 	sort.Slice(forecasts, func(i, j int) bool { return forecasts[i].date < forecasts[j].date })
-	return forecasts, true
+	// Serve only from the anchor onward: the latest received paycheck, or
+	// the first upcoming one (index 0) when every occurrence is future.
+	anchor := 0
+	for i := range forecasts {
+		if forecasts[i].date <= today {
+			anchor = i
+		}
+	}
+	return forecasts[anchor:], true
 }
 
 // forecastTimelinePaydays is the future-only cash-timeline input. A claimed

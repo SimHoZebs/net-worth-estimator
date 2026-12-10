@@ -34,19 +34,16 @@ function openPaycheck(
 ): SafeSpendingPaycheck {
 	return {
 		date: "2026-11-30",
-		periodEnd: "2026-12-29",
 		amount: 1000,
 		received: false,
 		statements: statements.map(({ cardAccountId, start }) => ({
 			cardAccountId,
 			start,
 			close: "2026-11-19",
-			payoffDate: "2026-11-30",
 			amount: 10,
 			kind: "open" as const,
 			outstanding: 10,
 		})),
-		billsTotal: 0,
 		billsPaid: null,
 		billsScheduled: null,
 		bills: [],

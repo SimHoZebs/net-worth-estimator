@@ -28,7 +28,6 @@ function renderPanel(
 			accounts: [checking],
 			schedules: [salary],
 			automatic,
-			displayToday: "2026-11-25",
 		}),
 	);
 	render(
@@ -49,7 +48,11 @@ describe("SafeSpendingConfigurePanel income", () => {
 	it("null income is automatic: shows the server effective selection", () => {
 		renderPanel(
 			{ incomeScheduleIds: null, cashAccountIds: ["checking"] },
-			{ ...emptySafeSpendingAutomatic, income: ["salary"] },
+			{
+				...emptySafeSpendingAutomatic,
+				income: ["salary"],
+				candidateIncome: ["salary"],
+			},
 		);
 		expect(incomePill("Salary").getAttribute("aria-pressed")).toBe("true");
 	});
@@ -57,7 +60,11 @@ describe("SafeSpendingConfigurePanel income", () => {
 	it("explicit empty income selects none", () => {
 		renderPanel(
 			{ incomeScheduleIds: [], cashAccountIds: ["checking"] },
-			{ ...emptySafeSpendingAutomatic, income: ["salary"] },
+			{
+				...emptySafeSpendingAutomatic,
+				income: ["salary"],
+				candidateIncome: ["salary"],
+			},
 		);
 		expect(incomePill("Salary").getAttribute("aria-pressed")).toBe("false");
 	});
@@ -65,7 +72,11 @@ describe("SafeSpendingConfigurePanel income", () => {
 	it("automatic until the user picks, then collapses back to null", () => {
 		const hook = renderPanel(
 			{ incomeScheduleIds: null, cashAccountIds: ["checking"] },
-			{ ...emptySafeSpendingAutomatic, income: ["salary"] },
+			{
+				...emptySafeSpendingAutomatic,
+				income: ["salary"],
+				candidateIncome: ["salary"],
+			},
 		);
 		// Automatic: salary effective, nothing explicit.
 		expect(hook.result.current.draft.incomeScheduleIds).toBeNull();

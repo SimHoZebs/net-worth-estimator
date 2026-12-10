@@ -22,12 +22,12 @@ describe("billCandidates", () => {
 			config: { expression: "balance * 0.1" },
 			inputs: {},
 		};
-		expect(billCandidates([recipe], ["checking"])).toEqual([
+		expect(billCandidates([recipe], ["percent"])).toEqual([
 			{ id: "percent", name: "percent", amount: null },
 		]);
 	});
 
-	it("keeps enabled schedules sourced from selected cash accounts", () => {
+	it("offers exactly the server-published candidates, plus stored choices", () => {
 		expect(
 			billCandidates(
 				[
@@ -84,8 +84,27 @@ describe("billCandidates", () => {
 						},
 					}),
 				],
-				["checking"],
+				["rent"],
 			),
 		).toEqual([{ id: "rent", name: "rent", amount: 120 }]);
+	});
+
+	it("keeps an explicitly stored bill visible for removal", () => {
+		const stored = schedule({
+			id: "paused",
+			name: "paused",
+			sourceAccountId: "checking",
+			enabled: false,
+			destinations: [],
+			priority: 1,
+			amount: {
+				resolver: "expression",
+				config: { expression: "120" },
+				inputs: {},
+			},
+		});
+		expect(billCandidates([stored], [], ["paused"])).toEqual([
+			{ id: "paused", name: "paused", amount: 120 },
+		]);
 	});
 });

@@ -27,11 +27,9 @@ function summaryWithPurchase(
 		paychecks: [
 			{
 				date: "2026-12-30",
-				periodEnd: "2027-01-29",
 				amount: 7449.65,
 				received: false,
 				statements: [],
-				billsTotal: 0,
 				billsPaid: null,
 				billsScheduled: null,
 				bills: [],
@@ -82,11 +80,9 @@ describe("previewSentence", () => {
 			paychecks: [
 				{
 					date: "2026-12-30",
-					periodEnd: "2027-01-29",
 					amount: 7449.65,
 					received: false,
 					statements: [],
-					billsTotal: 0,
 					billsPaid: null,
 					billsScheduled: null,
 					bills: [],
@@ -98,11 +94,9 @@ describe("previewSentence", () => {
 				},
 				{
 					date: "2027-01-30",
-					periodEnd: "2027-02-27",
 					amount: 7449.65,
 					received: false,
 					statements: [],
-					billsTotal: 0,
 					billsPaid: null,
 					billsScheduled: null,
 					bills: [],
@@ -428,11 +422,9 @@ describe("PlannedPurchaseEditor live preview", () => {
 			paychecks: [
 				{
 					date: "2026-12-30",
-					periodEnd: "2027-01-29",
 					amount: 7449.65,
 					received: false,
 					statements: [],
-					billsTotal: 0,
 					billsPaid: null,
 					billsScheduled: null,
 					bills: [],

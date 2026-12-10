@@ -76,11 +76,8 @@ func decodeSafeSpendingSettings(raw string) (*types.SafeSpendingSettings, error)
 }
 
 func (s *sqliteStore) SetSafeSpendingSettings(settings types.SafeSpendingSettings) error {
-	// Programmatic writers can use the zero value for an unspecified day.
-	// The HTTP schema distinguishes omissions from explicitly invalid days.
-	if settings.CardPayoffDay == 0 {
-		settings.CardPayoffDay = types.DefaultSafeSpendingPaydayDay
-	}
+	// Stored-decode and HTTP rejection are the single payoff-day validity
+	// rule: an out-of-range day (including 0) is rejected, never defaulted.
 	if err := validateSafeSpendingSettings(settings); err != nil {
 		return err
 	}

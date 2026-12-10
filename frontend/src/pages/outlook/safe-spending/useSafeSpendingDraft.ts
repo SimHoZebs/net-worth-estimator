@@ -105,14 +105,12 @@ export function useSafeSpendingDraft({
 	accounts,
 	schedules,
 	automatic,
-	displayToday,
 }: {
 	settings: SafeSpendingSettings;
 	updateSettings: SafeSpendingSettingsUpdate;
 	accounts: Account[];
 	schedules: Schedule[];
 	automatic: SafeSpendingAutomatic;
-	displayToday: string;
 }) {
 	const [state, setState] = useState<DraftState>(() => ({
 		overrides: emptyOverrides,
@@ -123,8 +121,8 @@ export function useSafeSpendingDraft({
 	const savingRef = useRef(false);
 
 	const selectionInput = useMemo(
-		() => ({ accounts, schedules, automatic, displayToday }),
-		[accounts, schedules, automatic, displayToday],
+		() => ({ accounts, schedules, automatic }),
+		[accounts, schedules, automatic],
 	);
 
 	// Effective draft settings: saved baseline plus unsaved changes, with

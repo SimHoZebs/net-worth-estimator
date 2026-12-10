@@ -144,7 +144,7 @@ func TestDeleteAccountCascadesDependentHistory(t *testing.T) {
 func TestDeleteAccountPreservesNilSafeSpendingSelection(t *testing.T) {
 	s := openSQLiteStore(t)
 	seedAccount(t, s, "manual")
-	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardAccountIDs: nil, BillScheduleIDs: nil, SavingsTarget: 42}); err != nil {
+	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, CardAccountIDs: nil, BillScheduleIDs: nil, SavingsTarget: 42}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteAccount("manual"); err != nil {
@@ -179,7 +179,7 @@ func TestDeleteAccountBillScheduleIDsNilVersusEmptyShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Nil stays nil when unrelated account deleted; empty stays empty; all-removed becomes empty (not nil).
-	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{BillScheduleIDs: nil}); err != nil {
+	if err := s.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, BillScheduleIDs: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteAccount("unrelated"); err != nil {
@@ -203,7 +203,7 @@ func TestDeleteAccountBillScheduleIDsNilVersusEmptyShape(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s2.SetSafeSpendingSettings(types.SafeSpendingSettings{BillScheduleIDs: []string{}}); err != nil {
+	if err := s2.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, BillScheduleIDs: []string{}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s2.DeleteAccount("delete-me"); err != nil {
@@ -236,7 +236,7 @@ func TestDeleteAccountBillScheduleIDsNilVersusEmptyShape(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s3.SetSafeSpendingSettings(types.SafeSpendingSettings{BillScheduleIDs: []string{"bill-rule"}}); err != nil {
+	if err := s3.SetSafeSpendingSettings(types.SafeSpendingSettings{CardPayoffDay: types.DefaultSafeSpendingPaydayDay, BillScheduleIDs: []string{"bill-rule"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s3.DeleteAccount("delete-me"); err != nil {

@@ -206,11 +206,9 @@ describe("purchase planner data contract", () => {
 			paychecks: [
 				{
 					date: "2026-11-30",
-					periodEnd: "2026-12-29",
 					amount: 7449.65,
 					received: true,
 					statements: [],
-					billsTotal: 0,
 					bills: [],
 					savingsGoal: 0,
 					left: 6999.65,
@@ -219,11 +217,9 @@ describe("purchase planner data contract", () => {
 				},
 				{
 					date: "2026-12-30",
-					periodEnd: "2027-01-29",
 					amount: 7449.65,
 					received: false,
 					statements: [],
-					billsTotal: 0,
 					bills: [],
 					savingsGoal: 0,
 					left: 6649.65,

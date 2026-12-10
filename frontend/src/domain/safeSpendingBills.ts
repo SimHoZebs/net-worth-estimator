@@ -7,20 +7,17 @@ export interface BillCandidate {
 	amount: number | null;
 }
 
+/** Rows the Configure toggles offer: the server-published candidate bill
+ * schedules, plus any explicitly stored bill id so a now-ineligible choice
+ * stays visible for removal. Eligibility itself is server-owned. */
 export function billCandidates(
 	schedules: readonly Schedule[],
-	spendingIds: readonly string[],
+	candidateIds: readonly string[],
+	storedIds: readonly string[] | null = null,
 ): BillCandidate[] {
-	const selected = new Set(spendingIds);
+	const shown = new Set([...candidateIds, ...(storedIds ?? [])]);
 	return schedules
-		.filter(
-			(schedule) =>
-				schedule.enabled &&
-				schedule.sourceAccountId !== null &&
-				selected.has(schedule.sourceAccountId) &&
-				(!schedule.destinations?.length ||
-					schedule.destinations.some((id) => !selected.has(id))),
-		)
+		.filter((schedule) => shown.has(schedule.id))
 		.map((schedule) => ({
 			id: schedule.id,
 			name: schedule.name || schedule.id,

@@ -29,8 +29,9 @@ function renderDraft(
 					cash: [],
 					bills: [],
 					income: [],
+					candidateBills: [],
+					candidateIncome: [],
 				},
-				displayToday: "2026-11-25",
 			}),
 		{ initialProps: { saved: settings } as DraftProps },
 	);
@@ -168,8 +169,14 @@ describe("safe spending draft lifecycle", () => {
 					updateSettings,
 					accounts: [card],
 					schedules: [],
-					automatic: { cards: [card.id], cash: [], bills: [], income: [] },
-					displayToday: "2026-11-25",
+					automatic: {
+						cards: [card.id],
+						cash: [],
+						bills: [],
+						income: [],
+						candidateBills: [],
+						candidateIncome: [],
+					},
 				}),
 			{ initialProps: { saved: defaults } as DraftProps },
 		);
@@ -182,6 +189,67 @@ describe("safe spending draft lifecycle", () => {
 		expect(result.current.draft.cardAccountIds).toEqual([]);
 		expect(result.current.dirty).toBe(true);
 		expect(result.current.saveFailed).toBe(true);
+	});
+
+	it("collapses a card toggle back to automatic null", () => {
+		const card: Account = {
+			...financialModelFixture.accounts[5]!,
+			id: "card",
+			name: "Test card",
+			kind: "credit_card",
+		};
+		const newCard: Account = { ...card, id: "new-card", name: "New card" };
+		type Props = {
+			saved: SafeSpendingSettings;
+			accounts: Account[];
+			automatic: {
+				cards: string[];
+				cash: string[];
+				bills: string[];
+				income: string[];
+				candidateBills: string[];
+				candidateIncome: string[];
+			};
+		};
+		const empty = {
+			cash: [],
+			bills: [],
+			income: [],
+			candidateBills: [],
+			candidateIncome: [],
+		};
+		const { result, rerender } = renderHook(
+			({ saved, accounts, automatic }: Props) =>
+				useSafeSpendingDraft({
+					settings: saved,
+					updateSettings: vi.fn(async () => {}),
+					accounts,
+					schedules: [],
+					automatic,
+				}),
+			{
+				initialProps: {
+					saved: defaults,
+					accounts: [card],
+					automatic: { ...empty, cards: [card.id] },
+				} as Props,
+			},
+		);
+		// Automatic until picked: toggling the only card off is explicit none.
+		expect(result.current.draft.cardAccountIds).toBeNull();
+		act(() => result.current.selections.toggleAccount(card.id));
+		expect(result.current.draft.cardAccountIds).toEqual([]);
+		// Toggling it back on returns to the automatic set: null, not a
+		// frozen explicit list.
+		act(() => result.current.selections.toggleAccount(card.id));
+		expect(result.current.draft.cardAccountIds).toBeNull();
+		// A later-added card is tracked automatically again.
+		rerender({
+			saved: defaults,
+			accounts: [card, newCard],
+			automatic: { ...empty, cards: [card.id, newCard.id] },
+		});
+		expect(result.current.selections.trackedIds).toEqual([card.id, newCard.id]);
 	});
 
 	it("keeps the dirty draft when the mutation resolves with a null scope-change result", async () => {

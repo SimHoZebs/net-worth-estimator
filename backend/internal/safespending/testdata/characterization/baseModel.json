@@ -10,7 +10,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -25,10 +24,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     },
@@ -41,7 +41,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -56,10 +55,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     },
@@ -72,7 +72,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -87,10 +86,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     },
@@ -103,7 +103,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -118,10 +117,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     },
@@ -134,7 +134,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -149,10 +148,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     },
@@ -165,7 +165,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -180,10 +179,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     },
@@ -196,7 +196,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -211,10 +210,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     },
@@ -227,7 +227,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -242,10 +241,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     },
@@ -258,7 +258,6 @@
         "cash": {
           "available": 1244.43,
           "paycheckToday": null,
-          "nextPaycheck": null,
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": []
@@ -273,10 +272,11 @@
         "effectiveCardAccountIds": [],
         "effectiveBillScheduleIds": [],
         "effectiveIncomeScheduleIds": [],
+        "candidateBillScheduleIds": [],
+        "candidateIncomeScheduleIds": [],
         "reasons": [
           "payday-unavailable"
-        ],
-        "bills": []
+        ]
       },
       "statements": []
     }

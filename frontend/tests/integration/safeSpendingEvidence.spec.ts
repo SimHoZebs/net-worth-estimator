@@ -532,7 +532,7 @@ test("an explicitly tracked card keeps its statement payoff", async ({
 		const summary = await response.json();
 		expect(summary.reasons ?? []).toEqual([]);
 		expect(summary.cash.available).toBe(EVIDENCE_AVAILABLE_BALANCE);
-		expect(summary.bills).toEqual([]);
+		expect(summary).not.toHaveProperty("bills");
 		expect(summary.paychecks?.[0]?.left).not.toBeNull();
 		expect(summary.cash.spare).not.toBeNull();
 		expect(summary.forecastCashRoom).not.toBeNull();
@@ -738,9 +738,15 @@ test("the dated allowance and recorded transactions come from the server", async
 			"baselines",
 		])
 			expect(summary).not.toHaveProperty(removed);
-		expect(Array.isArray(summary.bills)).toBe(true);
+		expect(summary).not.toHaveProperty("bills");
+		expect(summary.cash).not.toHaveProperty("nextPaycheck");
 		expect(Array.isArray(summary.paychecks)).toBe(true);
 		expect(summary.paychecks?.[0]?.left).not.toBeNull();
+		expect(summary.paychecks?.[0]).not.toHaveProperty("periodEnd");
+		expect(summary.paychecks?.[0]).not.toHaveProperty("billsTotal");
+		expect(summary.paychecks?.[0]?.statements?.[0]).not.toHaveProperty(
+			"payoffDate",
+		);
 		expect(summary.forecastCashRoom).not.toBeNull();
 
 		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
@@ -780,6 +786,71 @@ test("the dated allowance and recorded transactions come from the server", async
 		await expect(transactionsTab).toHaveAttribute("aria-selected", "true");
 		await expect(transactionsTab).toHaveAccessibleName("Details 1");
 		await expect(drawer.getByText(expectedCaption)).toBeVisible();
+		// The Details breakdowns render the seeded summary itself: every due
+		// item dated strictly before the next paycheck, the spare-cash bar
+		// split, and the default paycheck's own left.
+		const money = (value: number) =>
+			new Intl.NumberFormat("en-US", {
+				style: "currency",
+				currency: "USD",
+			}).format(value);
+		const monthDayLabel = (value: string) =>
+			new Intl.DateTimeFormat("en-US", {
+				month: "short",
+				day: "numeric",
+				timeZone: "UTC",
+			}).format(new Date(`${value}T12:00:00Z`));
+		const breakdown = drawer.getByRole("region", {
+			name: "Spare cash breakdown",
+		});
+		await expect(breakdown).toBeVisible();
+		const dueItems = served.cash.dueItems ?? [];
+		expect(dueItems.length).toBeGreaterThan(0);
+		expect(
+			dueItems.some((item: { kind: string }) => item.kind === "bill"),
+		).toBe(true);
+		for (const item of dueItems) {
+			expect(item.date < served.nextPaycheck).toBe(true);
+		}
+		const cardNames: Record<string, string> = {
+			"evidence-card": "Synthetic card",
+		};
+		for (const item of dueItems) {
+			const label =
+				item.kind === "bill"
+					? `${monthDayLabel(item.date)} ${item.name}`
+					: item.kind === "statement"
+						? `${monthDayLabel(item.date)} ${cardNames[item.cardAccountId] ?? item.cardAccountId} statement`
+						: `${monthDayLabel(item.date)} ${item.purchaseId}`;
+			await expect(breakdown.getByText(label, { exact: true })).toBeVisible();
+		}
+		await expect(breakdown.getByTestId("spare-cash-due")).toHaveText(
+			`Due before ${monthDayLabel(served.nextPaycheck)} · ${money(served.cash.dueBeforeNextPaycheck)}`,
+		);
+		await expect(breakdown.getByTestId("spare-cash-reserve")).toHaveText(
+			`Spare cash · ${money(served.cash.spare)}`,
+		);
+		const perPaycheck = drawer.getByRole("region", {
+			name: "Per-paycheck breakdown",
+		});
+		await expect(perPaycheck).toBeVisible();
+		const defaultPaycheck =
+			served.paychecks.find(
+				(paycheck: { received: boolean }) => !paycheck.received,
+			) ?? served.paychecks.at(-1);
+		await expect(
+			perPaycheck.getByRole("heading", {
+				name: `${monthDayLabel(defaultPaycheck.date)} paycheck`,
+				exact: true,
+			}),
+		).toBeVisible();
+		await expect(
+			perPaycheck.getByTestId(`paycheck-left-${defaultPaycheck.date}`),
+		).toHaveText(
+			defaultPaycheck.left == null
+				? "Unavailable"
+				: money(defaultPaycheck.left).replace("-", "−"),
+		);
 		await expect(
 			drawer.getByRole("heading", { name: "Spending on open statements" }),
 		).toBeVisible();
@@ -1140,9 +1211,11 @@ test("a linked transaction confirms its bill and keeps a numeric allowance", asy
 		const response = await api.get(`${FIXTURE_API}/v1/safe-spending-summary`);
 		expect(response.ok(), await response.text()).toBe(true);
 		const summary = await response.json();
-		const bill = summary.bills.find(
-			(row: { name: string }) => row.name === "Synthetic confirmed bill",
-		);
+		const bill = summary.paychecks
+			.flatMap(
+				(paycheck: { bills?: { name: string }[] }) => paycheck.bills ?? [],
+			)
+			.find((row: { name: string }) => row.name === "Synthetic confirmed bill");
 		expect(bill).toMatchObject({ status: "paid" });
 		expect(bill.transactionId).not.toBeNull();
 		expect(summary.cash.available).not.toBeNull();
@@ -1207,7 +1280,6 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 			paychecks.push({
 				...template,
 				date: "2999-01-01",
-				periodEnd: "2999-01-30",
 				left: null,
 				bills: [],
 				statements: [
@@ -1215,7 +1287,6 @@ test("shows a missing future checkpoint when statement amounts are unknown", asy
 						cardAccountId: "unknown-checkpoint-card",
 						start: "2998-12-01",
 						close: "2998-12-19",
-						payoffDate: "2999-01-01",
 						amount: null,
 						kind: "open",
 						outstanding: null,
@@ -1292,7 +1363,6 @@ test("spending into the savings goal shows After savings goal in the warning ton
 									cardAccountId: "evidence-card",
 									start: "2026-01-01",
 									close: "2026-01-02",
-									payoffDate: date,
 									amount: 0,
 									kind: "open",
 									outstanding: 0,
@@ -1313,6 +1383,15 @@ test("spending into the savings goal shows After savings goal in the warning ton
 			"−$300.00",
 		);
 		await expect(card.getByTestId(`paycheck-left-${date}`)).toHaveClass(
+			/text-warning-text/,
+		);
+		// Details renders the same warning tone for the same value.
+		await card.getByRole("button", { name: "Details" }).click();
+		const drawer = page.getByRole("dialog", { name: "Safe spending" });
+		await expect(drawer.getByTestId(`paycheck-left-${date}`)).toHaveText(
+			"−$300.00",
+		);
+		await expect(drawer.getByTestId(`paycheck-left-${date}`)).toHaveClass(
 			/text-warning-text/,
 		);
 	} finally {

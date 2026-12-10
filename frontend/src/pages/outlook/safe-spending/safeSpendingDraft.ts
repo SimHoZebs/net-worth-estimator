@@ -62,35 +62,6 @@ export function sameIds(
 	return ids.size === new Set(right).size && right.every((id) => ids.has(id));
 }
 
-function sameIdSelection(
-	left: readonly string[] | null,
-	right: readonly string[] | null,
-): boolean {
-	return sameIds(left ?? [], right ?? []);
-}
-
-function sameAccountIds(
-	left: readonly string[] | null,
-	right: readonly string[] | null,
-): boolean {
-	if (left === null || right === null) return left === right;
-	return sameIds(left, right);
-}
-
-export function sameSafeSpendingSettings(
-	left: SafeSpendingSettings,
-	right: SafeSpendingSettings,
-): boolean {
-	return (
-		left.cardPayoffDay === right.cardPayoffDay &&
-		left.savingsTarget === right.savingsTarget &&
-		sameAccountIds(left.cardAccountIds, right.cardAccountIds) &&
-		sameIdSelection(left.cashAccountIds, right.cashAccountIds) &&
-		sameAccountIds(left.incomeScheduleIds, right.incomeScheduleIds) &&
-		sameIdSelection(left.billScheduleIds, right.billScheduleIds)
-	);
-}
-
 export function changedIds(
 	baseline: readonly string[],
 	draft: readonly string[],

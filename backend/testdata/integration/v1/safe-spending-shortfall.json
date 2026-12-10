@@ -264,14 +264,14 @@
     {
       "kind": "settings",
       "settings": {
-        "paydayDay": 30,
+        "cardPayoffDay": 30,
         "savingsTarget": 725,
-        "accountIds": null,
-        "spendingAccountIds": null,
+        "cardAccountIds": null,
+        "cashAccountIds": null,
         "incomeScheduleIds": [
           "salary"
         ],
-        "transactionIds": null
+        "billScheduleIds": null
       }
     }
   ]

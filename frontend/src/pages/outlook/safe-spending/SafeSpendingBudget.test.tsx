@@ -34,7 +34,7 @@ function statement(
 	start: string,
 	close: string,
 	kind: SafeSpendingPaycheckStatementKind,
-	payoffDate: string,
+	_payoffDate: string,
 	overrides: Partial<SafeSpendingPaycheckStatement> = {},
 ): SafeSpendingPaycheckStatement {
 	return {
@@ -42,7 +42,6 @@ function statement(
 		start,
 		close,
 		kind,
-		payoffDate,
 		amount: 100,
 		outstanding: kind === "closed" ? 100 : kind === "open" ? 50 : 0,
 		...overrides,
@@ -55,11 +54,11 @@ function mockupSummary(
 ): SafeSpendingSummary {
 	return summaryFixture({
 		cashAsOf: "2026-12-22",
+		nextPaycheck: "2026-12-30",
 		cash: {
 			dueItems: [],
 			available: 392,
 			paycheckToday: null,
-			nextPaycheck: "2026-12-30",
 			dueBeforeNextPaycheck: 91.08,
 			spare: 300.92,
 		},
@@ -67,7 +66,6 @@ function mockupSummary(
 		paychecks: [
 			paycheck({
 				date: "2026-12-30",
-				periodEnd: "2027-01-29",
 				received: false,
 				left: -1297.12,
 				savingsGoal: 500,
@@ -107,7 +105,6 @@ function mockupSummary(
 			}),
 			paycheck({
 				date: "2027-01-30",
-				periodEnd: "2027-02-27",
 				received: false,
 				left: 2588.68,
 				savingsGoal: 500,
@@ -209,7 +206,6 @@ describe("safe spending per-paycheck card cycles", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-12-30",
-					periodEnd: "2027-01-29",
 					received: false,
 					left: -300,
 					savingsGoal: 500,
@@ -348,19 +344,18 @@ describe("safe spending per-paycheck card cycles", () => {
 	it("a received paycheck with bills but no open cycles is not on the card", () => {
 		const html = render({
 			cashAsOf: "2026-12-22",
+			nextPaycheck: "2026-12-30",
 			effectiveCardAccountIds: ["card-a"],
 			cash: {
 				dueItems: [],
 				available: 392,
 				paycheckToday: null,
-				nextPaycheck: "2026-12-30",
 				dueBeforeNextPaycheck: 10,
 				spare: 382,
 			},
 			paychecks: [
 				paycheck({
 					date: "2026-11-30",
-					periodEnd: "2026-12-29",
 					received: true,
 					statements: [
 						statement(
@@ -407,7 +402,6 @@ describe("safe spending per-paycheck card cycles", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-12-30",
-					periodEnd: "2027-01-29",
 					received: false,
 					statements: [
 						statement(
@@ -421,7 +415,6 @@ describe("safe spending per-paycheck card cycles", () => {
 				}),
 				paycheck({
 					date: "2027-01-30",
-					periodEnd: "2027-02-27",
 					received: false,
 					statements: [],
 					bills: [bill({ id: "middle-bill", name: "middle bill" })],
@@ -486,7 +479,6 @@ describe("safe spending per-paycheck card cycles", () => {
 				dueItems: [],
 				available: 392,
 				paycheckToday: null,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: 491.08,
 				spare: -99.08,
 			},
@@ -503,7 +495,6 @@ describe("safe spending per-paycheck card cycles", () => {
 				dueItems: [],
 				available: null,
 				paycheckToday: null,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: null,
 				spare: null,
 			},
@@ -517,11 +508,11 @@ describe("safe spending per-paycheck card cycles", () => {
 
 	it("shows today's paycheck in the cash line when one lands today", () => {
 		const html = render({
+			nextPaycheck: "2026-12-30",
 			cash: {
 				dueItems: [],
 				available: 392,
 				paycheckToday: 7449.65,
-				nextPaycheck: "2026-12-30",
 				dueBeforeNextPaycheck: 6854.13,
 				spare: 987.52,
 			},
@@ -537,13 +528,34 @@ describe("safe spending per-paycheck card cycles", () => {
 				dueItems: [],
 				available: 392,
 				paycheckToday: null,
-				nextPaycheck: null,
 				dueBeforeNextPaycheck: 91.08,
 				spare: 300.92,
 			},
 			nextPaycheck: null,
 		});
 		expect(html).toContain("Due before next paycheck $91.08");
+	});
+
+	it("names the card where left is null for an unknown closing day", () => {
+		const html = render({
+			reasons: ["card-closing-day-unknown: Card A"],
+			paychecks: [
+				paycheck({
+					date: "2026-12-30",
+					left: null,
+					statements: [
+						statement(
+							"card-a",
+							"2026-11-20",
+							"2026-12-19",
+							"open",
+							"2026-12-30",
+						),
+					],
+				}),
+			],
+		});
+		expect(html).toContain("Card A statement closing day unknown");
 	});
 
 	it("shows Drops to when spare is known and the timeline low is a lower negative", () => {
@@ -580,7 +592,6 @@ describe("safe spending per-paycheck card cycles", () => {
 				spare: -100,
 				available: 100,
 				paycheckToday: null,
-				nextPaycheck: null,
 				dueBeforeNextPaycheck: 200,
 			},
 			forecastCashRoom: -100,
@@ -598,7 +609,6 @@ describe("safe spending per-paycheck card cycles", () => {
 				spare: 300,
 				available: 300,
 				paycheckToday: null,
-				nextPaycheck: null,
 				dueBeforeNextPaycheck: 0,
 			},
 			forecastCashRoom: -50,
@@ -672,7 +682,6 @@ describe("safe spending per-paycheck bills", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-11-30",
-					periodEnd: "2026-12-29",
 					statements: [
 						statement(
 							"card-a",
@@ -700,7 +709,6 @@ describe("safe spending per-paycheck bills", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-10-30",
-					periodEnd: "2026-11-29",
 					received: true,
 					bills: [
 						bill({
@@ -710,7 +718,7 @@ describe("safe spending per-paycheck bills", () => {
 						}),
 					],
 				}),
-				paycheck({ date: "2026-11-30", periodEnd: "2026-12-29" }),
+				paycheck({ date: "2026-11-30" }),
 			],
 		});
 		expect(html.match(/data-testid="paycheck-bill-received-nov-bill"/g)).toBe(
@@ -726,7 +734,6 @@ describe("safe spending per-paycheck bills", () => {
 				paychecks: [
 					paycheck({
 						date: "2026-11-30",
-						periodEnd: "2026-12-29",
 						statements: [
 							statement(
 								"card-a",
@@ -761,7 +768,6 @@ describe("safe spending per-paycheck bills", () => {
 				paychecks: [
 					paycheck({
 						date: "2026-12-30",
-						periodEnd: "2027-01-29",
 						statements: [
 							statement(
 								"card-a",
@@ -796,7 +802,6 @@ describe("safe spending per-paycheck bills", () => {
 				paychecks: [
 					paycheck({
 						date: "2026-10-30",
-						periodEnd: "2026-11-29",
 						received: true,
 						statements: [
 							statement(
@@ -820,7 +825,7 @@ describe("safe spending per-paycheck bills", () => {
 							}),
 						],
 					}),
-					paycheck({ date: "2026-11-30", periodEnd: "2026-12-29" }),
+					paycheck({ date: "2026-11-30" }),
 				],
 			});
 			expect(html).toContain('data-testid="paycheck-bill-received-nov-bill"');
@@ -833,7 +838,6 @@ describe("safe spending per-paycheck bills", () => {
 			const paychecks = [
 				paycheck({
 					date: "2026-11-30",
-					periodEnd: "2026-12-29",
 					statements: [
 						statement(
 							"card-a",
@@ -862,7 +866,6 @@ describe("safe spending per-paycheck bills", () => {
 				paychecks: [
 					paycheck({
 						date: "2026-11-30",
-						periodEnd: "2026-12-29",
 						statements: [
 							statement(
 								"card-a",
@@ -905,12 +908,10 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-09-30",
-					periodEnd: "2026-10-29",
 					received: true,
 				}),
 				paycheck({
 					date: "2026-10-30",
-					periodEnd: "2026-11-29",
 					received: true,
 				}),
 				paycheck({ date: "2026-11-30", received: false }),
@@ -934,7 +935,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 					received: false,
 					bills: [bill({ name: "rent", amount: 100 })],
 					billsScheduled: 100,
-					billsTotal: 100,
 				}),
 				paycheck({ date: "2026-12-30", received: false }),
 			],
@@ -942,7 +942,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 				dueItems: [],
 				available: 500,
 				paycheckToday: null,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: 100,
 				spare: 400,
 			},
@@ -960,7 +959,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-10-30",
-					periodEnd: "2026-11-29",
 					received: true,
 					statements: [
 						statement(
@@ -973,7 +971,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 					],
 					billsPaid: 50,
 					billsScheduled: 100,
-					billsTotal: 150,
 					bills: [
 						bill({
 							id: "paid-rent",
@@ -1023,7 +1020,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-10-30",
-					periodEnd: "2026-11-29",
 					received: true,
 					statements: [
 						statement(
@@ -1035,7 +1031,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 						),
 					],
 					billsPaid: 50,
-					billsTotal: 50,
 					bills: [
 						bill({
 							id: "paid-rent",
@@ -1065,14 +1060,12 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-10-30",
-					periodEnd: "2026-11-29",
 					received: true,
 					statements: [
 						{
 							cardAccountId: "card-a",
 							start: "2026-09-18",
 							close: "2026-10-17",
-							payoffDate: "2026-10-30",
 							amount: 999,
 							kind: "closed",
 							outstanding: 0,
@@ -1081,7 +1074,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 							cardAccountId: "card-a",
 							start: "2026-09-18",
 							close: "2026-10-17",
-							payoffDate: "2026-10-30",
 							amount: 0,
 							kind: "open",
 							outstanding: 0,
@@ -1105,7 +1097,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 				dueItems: [],
 				available: 392,
 				paycheckToday: null,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: 91.08,
 				spare: 300.92,
 			},
@@ -1123,11 +1114,11 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 
 	it("adds today's paycheck to the cash caption when one lands today", () => {
 		const html = render({
+			nextPaycheck: "2026-12-30",
 			cash: {
 				dueItems: [],
 				available: 392,
 				paycheckToday: 7449.65,
-				nextPaycheck: "2026-12-30",
 				dueBeforeNextPaycheck: 6854.13,
 				spare: 987.52,
 			},
@@ -1145,7 +1136,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 				dueItems: [],
 				available: 392,
 				paycheckToday: null,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: 491.08,
 				spare: -99.08,
 			},
@@ -1165,7 +1155,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 				dueItems: [],
 				available: 392,
 				paycheckToday: null,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: 91.08,
 				spare: null,
 			},
@@ -1183,7 +1172,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 				dueItems: [],
 				available: null,
 				paycheckToday: null,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: 91.08,
 				spare: 300.92,
 			},
@@ -1201,7 +1189,6 @@ describe("safe spending paycheck budget spare-cash reserve block", () => {
 				dueItems: [],
 				available: 392,
 				paycheckToday: null,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: null,
 				spare: 300.92,
 			},

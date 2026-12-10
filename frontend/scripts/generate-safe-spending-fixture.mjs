@@ -54,7 +54,6 @@ function statementLiteral(statement) {
 		"cardAccountId",
 		"start",
 		"close",
-		"payoffDate",
 		"amount",
 		"kind",
 		"outstanding",
@@ -73,7 +72,6 @@ function dueItemLiteral(item) {
 		"billId",
 		"name",
 		"cardAccountId",
-		"close",
 		"purchaseId",
 	];
 	const lines = fields
@@ -95,13 +93,11 @@ function paycheckLiteral(paycheck) {
 	const bills = (paycheck.bills ?? []).map(billLiteral).join(",\n");
 	return `{
 \tdate: ${literal(paycheck.date)},
-\tperiodEnd: ${literal(paycheck.periodEnd)},
 \tamount: ${literal(paycheck.amount)},
 \treceived: ${literal(paycheck.received)},
 \tstatements: [
 ${indent(statements, 2)}
 \t],
-\tbillsTotal: ${literal(paycheck.billsTotal)},
 \tbillsPaid: ${literal(paycheck.billsPaid)},
 \tbillsScheduled: ${literal(paycheck.billsScheduled)},
 \tbills: [
@@ -118,7 +114,6 @@ ${indent(bills, 2)}
 export function renderSafeSpendingSummaryMock(cut) {
 	const summary = cut.summary;
 	const cash = summary.cash ?? {};
-	const bills = (summary.bills ?? []).map(billLiteral).join(",\n\t");
 	const dueItems = (cash.dueItems ?? []).map(dueItemLiteral).join(",\n");
 	const paychecks = (summary.paychecks ?? [])
 		.map(paycheckLiteral)
@@ -138,16 +133,12 @@ export function summaryFixture(
 		cash: {
 			available: ${literal(cash.available)},
 			paycheckToday: ${literal(cash.paycheckToday)},
-			nextPaycheck: ${literal(cash.nextPaycheck)},
 			dueBeforeNextPaycheck: ${literal(cash.dueBeforeNextPaycheck)},
 			spare: ${literal(cash.spare)},
 			dueItems: ${dueItems ? `[\n${indent(dueItems, 1)}\n]` : "[]"},
 		},
 		paychecks: [
 	${paychecks},
-		],
-		bills: [
-	${bills},
 		],
 		periodStart: ${literal(summary.periodStart)},
 		nextPaycheck: ${literal(summary.nextPaycheck)},
@@ -156,6 +147,8 @@ export function summaryFixture(
 		effectiveCardAccountIds: ${JSON.stringify(summary.effectiveCardAccountIds ?? [])},
 		effectiveBillScheduleIds: ${JSON.stringify(summary.effectiveBillScheduleIds ?? [])},
 		effectiveIncomeScheduleIds: ${JSON.stringify(summary.effectiveIncomeScheduleIds ?? [])},
+		candidateBillScheduleIds: ${JSON.stringify(summary.candidateBillScheduleIds ?? [])},
+		candidateIncomeScheduleIds: ${JSON.stringify(summary.candidateIncomeScheduleIds ?? [])},
 		plannedPurchases: ${JSON.stringify(summary.plannedPurchases ?? [])},
 		...overrides,
 	};

@@ -27,8 +27,8 @@ type statementSlice struct {
 }
 
 // buildLedgerStatements prices every tracked card's closes through the
-// horizon, reaching back to cover every close whose payoff maps to a
-// published paycheck. Only closes whose payoff falls inside the horizon join
+// horizon, reaching back to cover every close whose payoff maps to a served
+// (anchored) paycheck. Only closes whose payoff falls inside the horizon join
 // the ledger. A close without evidence leaves its amount unknown instead of
 // inventing a zero.
 func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger []paydayForecast) []statementSlice {
@@ -153,10 +153,10 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 				outstanding: rows[i],
 			})
 		}
-		// Historical closes added for browsable periods: a closed statement
+		// Earlier closes added for anchored periods: a closed statement
 		// carries its billed balance at close; its outstanding is settled to
 		// zero when the billed amount is known, else unknown-is-null so an
-		// unknown history never reads as paid and never taints cash.
+		// unknown close never reads as paid and never taints cash.
 		for _, close := range history {
 			var amount *float64
 			if b := cardstatements.ClosedStatementBalance(st, scope.card.ID, close.Date); b != nil {
@@ -179,11 +179,10 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 			}}, scope.priced...)
 		}
 	}
-	// The scope reaches back to every close whose payoff maps to a published
-	// paycheck. Published paychecks need priced statements first, and newly
-	// priced statements can publish more paychecks, so extend and republish
-	// until the scope stops growing. Each round only adds closes, and closes
-	// below the ledger start never map to a paycheck, so this terminates.
+	// The scope reaches back to every close whose payoff maps to a served
+	// paycheck. Extend until the scope stops growing: each round only adds
+	// closes, and closes whose payoff predates the ledger start (the anchor)
+	// never map to a paycheck, so this terminates.
 	for {
 		slices := []statementSlice{}
 		for i := range scopes {
@@ -193,7 +192,6 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 			}
 			slices = append(slices, scopes[i].priced...)
 		}
-		published := publishedPayoffs(ledger, slices, st.s.CashAsOf)
 		extended := false
 		dates := make([]string, 0, len(ledger))
 		for _, forecast := range ledger {
@@ -202,10 +200,10 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 		for i := range scopes {
 			prev := cardstatements.LastClosingBefore(scopes[i].day, scopes[i].kept[0].Date)
 			for payoff := cardstatements.NextClosingAfter(payoffDay, prev); payoff >= ledger[0].date; payoff = cardstatements.NextClosingAfter(payoffDay, prev) {
-				// Only closes mapping to a published paycheck join the
+				// Only closes mapping to a served paycheck join the
 				// scope; older closes may still map to one, so an omitted
 				// mapping skips the close without stopping the walk.
-				if owner := latestPaycheckOnOrBefore(dates, payoff); owner != "" && published[owner] {
+				if owner := latestPaycheckOnOrBefore(dates, payoff); owner != "" {
 					scopes[i].kept = append([]cardstatements.StatementClose{{Date: prev, Closed: true}}, scopes[i].kept...)
 					scopes[i].changed = true
 					extended = true
@@ -217,18 +215,4 @@ func buildLedgerStatements(st *cutState, payoffDay int, horizon string, ledger [
 			return slices
 		}
 	}
-}
-
-// publishedPayoffs maps each ledger paycheck date to whether it is
-// published. Every paycheck in the expansion is published: every upcoming
-// paycheck, and every received paycheck in the 12-month history window —
-// even a settled one with no live statement feeding it — so browsable
-// history steps back through settled periods. Publishing history never
-// moves cash; cash checks stay anchored at the latest received period.
-func publishedPayoffs(ledger []paydayForecast, _ []statementSlice, _ string) map[string]bool {
-	published := map[string]bool{}
-	for _, forecast := range ledger {
-		published[forecast.date] = true
-	}
-	return published
 }

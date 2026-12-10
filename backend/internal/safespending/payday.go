@@ -7,8 +7,8 @@ import (
 
 // BuildAtCut forecasts from one factual cut on the paycheck ledger: paycheck
 // periods run from each scheduled paycheck through the day before the next,
-// including up to 12 months of received history for browsing, anchored to the
-// latest received paycheck for cash, timeline, and served bills.
+// serving only from the anchor — the latest received paycheck, or the first
+// upcoming one — through the horizon, for cash, timeline, and bills alike.
 func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSettings, factualCut int64) types.SafeSpendingSummary {
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
@@ -28,6 +28,8 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 	st.s.EffectiveCardAccountIDs = effectiveCardIDs(model, settings)
 	st.s.EffectiveBillScheduleIDs = effectiveBillScheduleIDs(model, st.settings, st.selected)
 	st.s.EffectiveIncomeScheduleIDs = effectiveIncomeScheduleIDs(model, st.settings, st.selected)
+	st.s.CandidateBillScheduleIDs = candidateBillScheduleIDs(model, st.settings, st.selected)
+	st.s.CandidateIncomeScheduleIDs = candidateIncomeScheduleIDs(model, st.settings, st.selected)
 	forecasts, _ := forecastLedgerPaydays(st, today, horizon)
 	if len(forecasts) > 0 {
 		// The ledger starts with the latest paycheck on or before the
@@ -59,11 +61,10 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		if nextDate != "" {
 			next := nextDate
 			st.s.NextPaycheck = &next
-			st.s.Cash.NextPaycheck = &next
 		}
-		// Unlinked occurrences from before the earliest published period
-		// stay outside the forecast: only in-period occurrences, plus
-		// linked or pending evidence, count.
+		// Unlinked occurrences from before the anchor period stay outside
+		// the forecast: only in-period occurrences, plus linked or pending
+		// evidence, count.
 		buildObligations(st, model, settings, horizon, forecasts[0].date)
 		statements := buildLedgerStatements(st, payoffDay, horizon, forecasts)
 		// Card repayments net the statements above, then leave the served
@@ -76,12 +77,11 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		purchaseEvents := applyPurchases(st, statements, base, horizon)
 		computeCashCheck(st, statements, forecasts, purchaseEvents)
 		computeTimeline(st, forecasts, statements, horizon, purchaseEvents)
-		// Later bills stay timeline inputs; only the received period's bills
-		// are served. Browsable history on the paycheck ledger does not
-		// widen the served bills window: unlinked occurrences from before
-		// the received period stay out; linked or barred rows stay served
-		// exactly as before.
-		st.s.Bills = serveBillsThrough(st.s.Bills, st.s.PeriodStart, st.periodEnd)
+		// Later bills stay timeline inputs; the internal bill list keeps
+		// only the received period's window: unlinked occurrences from
+		// before the anchor period stay out, while linked or barred rows
+		// stay exactly as before.
+		st.s.Bills = billsThroughReceivedPeriod(st.s.Bills, st.s.PeriodStart, st.periodEnd)
 	} else {
 		// No ledger paychecks: no placement, but every queued purchase is
 		// reported. Planned purchases remain model data; nothing is invented.
@@ -94,11 +94,11 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 	return *st.s
 }
 
-// serveBillsThrough returns the served bills window: occurrences from the
-// received period start, plus any linked or barred row dated before it,
-// truncated at periodEnd. Unlinked occurrences from browsable history stay
-// out of the served list.
-func serveBillsThrough(bills []types.SafeSpendingBill, periodStart, periodEnd string) []types.SafeSpendingBill {
+// billsThroughReceivedPeriod bounds the internal bill rows to the received
+// period window: occurrences from the period start, plus any linked or
+// barred row dated before it, truncated at periodEnd. Unlinked occurrences
+// from before the anchor period stay out of the list.
+func billsThroughReceivedPeriod(bills []types.SafeSpendingBill, periodStart, periodEnd string) []types.SafeSpendingBill {
 	kept := make([]types.SafeSpendingBill, 0, len(bills))
 	for _, bill := range bills {
 		if bill.Date < periodStart && bill.TransactionID == nil {

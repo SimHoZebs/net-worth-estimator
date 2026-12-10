@@ -12,7 +12,10 @@ import {
 } from "./budgetDisplay.tsx";
 import { cardName, sortStatementsByCardOrder } from "./cardOrder.ts";
 import { PaycheckBills } from "./PaycheckBills.tsx";
-import { fromIncomeCents } from "./paycheckAmounts.ts";
+import {
+	afterSavingsGoalToneClass,
+	fromIncomeCents,
+} from "./paycheckAmounts.ts";
 import {
 	buildPaycheckBudgetGraph,
 	type PurchaseSegmentInput,
@@ -49,6 +52,7 @@ export function PaycheckSection({
 	purchaseMode = "aggregate",
 	purchaseName,
 	billsVisibleBefore,
+	leftMissingText,
 	children,
 }: {
 	paycheck: SafeSpendingPaycheck;
@@ -67,6 +71,8 @@ export function PaycheckSection({
 	 * Default shows every bill; totals are unaffected.
 	 */
 	billsVisibleBefore?: string;
+	/** Copy for a null left naming why it is unknown (e.g. a card with no closing day). */
+	leftMissingText?: string;
 	children?: ReactNode;
 }) {
 	const dateLabel = budgetDate(paycheck.date) ?? paycheck.date;
@@ -139,6 +145,11 @@ export function PaycheckSection({
 						label: labels.afterSavingsGoal,
 						value: paycheck.left,
 						testId: `paycheck-left-${paycheck.date}`,
+						className: afterSavingsGoalToneClass(
+							paycheck.left,
+							paycheck.savingsGoal,
+						),
+						missingText: leftMissingText,
 					},
 					{
 						label: labels.withCash,

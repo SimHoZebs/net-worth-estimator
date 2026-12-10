@@ -10,7 +10,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": [
@@ -18,8 +17,7 @@
               "kind": "statement",
               "date": "2026-10-30",
               "amount": null,
-              "cardAccountId": "card-a",
-              "close": "2026-10-17"
+              "cardAccountId": "card-a"
             },
             {
               "kind": "bill",
@@ -33,7 +31,6 @@
         "paychecks": [
           {
             "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -41,7 +38,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-09-18",
                 "close": "2026-10-17",
-                "payoffDate": "2026-10-30",
                 "amount": null,
                 "kind": "closed",
                 "outstanding": null
@@ -50,13 +46,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-09-20",
                 "close": "2026-10-19",
-                "payoffDate": "2026-10-30",
                 "amount": 0,
                 "kind": "closed",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -80,7 +74,6 @@
           },
           {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -88,7 +81,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-10-18",
                 "close": "2026-11-17",
-                "payoffDate": "2026-11-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -97,13 +89,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-10-20",
                 "close": "2026-11-19",
-                "payoffDate": "2026-11-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 3963.57,
             "billsPaid": 0,
             "billsScheduled": 3963.57,
             "bills": [
@@ -127,7 +117,6 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -135,7 +124,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-11-18",
                 "close": "2026-12-17",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -144,13 +132,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-11-20",
                 "close": "2026-12-19",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -162,7 +148,6 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -170,7 +155,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-12-18",
                 "close": "2027-01-17",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -179,13 +163,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-12-20",
                 "close": "2027-01-19",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 999,
             "billsPaid": 0,
             "billsScheduled": 999,
             "bills": [
@@ -209,7 +191,6 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -217,7 +198,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-01-18",
                 "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -226,13 +206,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-01-20",
                 "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -244,7 +222,6 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -252,7 +229,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-02-18",
                 "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -261,13 +237,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-02-20",
                 "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -279,7 +253,6 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -287,7 +260,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-03-18",
                 "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -296,13 +268,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-03-20",
                 "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -314,7 +284,6 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -322,7 +291,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-04-18",
                 "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -331,13 +299,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-04-20",
                 "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -349,7 +315,6 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -357,7 +322,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-05-18",
                 "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -366,13 +330,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-05-20",
                 "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -384,7 +346,6 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -392,7 +353,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-06-18",
                 "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -401,13 +361,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-06-20",
                 "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -419,7 +377,6 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -427,7 +384,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-07-18",
                 "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -436,13 +392,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-07-20",
                 "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -454,7 +408,6 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -462,7 +415,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-08-18",
                 "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -471,13 +423,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-08-20",
                 "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -489,7 +439,6 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-15",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -497,7 +446,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-09-18",
                 "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -506,13 +454,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-09-20",
                 "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -541,21 +487,16 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [
           "statement-balance-unavailable"
-        ],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "checking",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
         ]
       },
       "statements": [
@@ -597,7 +538,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": null,
           "spare": null,
           "dueItems": [
@@ -605,8 +545,7 @@
               "kind": "statement",
               "date": "2026-10-30",
               "amount": null,
-              "cardAccountId": "card-a",
-              "close": "2026-10-17"
+              "cardAccountId": "card-a"
             },
             {
               "kind": "bill",
@@ -620,7 +559,6 @@
         "paychecks": [
           {
             "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -628,7 +566,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-09-18",
                 "close": "2026-10-17",
-                "payoffDate": "2026-10-30",
                 "amount": null,
                 "kind": "closed",
                 "outstanding": null
@@ -637,13 +574,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-09-20",
                 "close": "2026-10-19",
-                "payoffDate": "2026-10-30",
                 "amount": 0,
                 "kind": "closed",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -667,7 +602,6 @@
           },
           {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -675,7 +609,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-10-18",
                 "close": "2026-11-17",
-                "payoffDate": "2026-11-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -684,13 +617,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-10-20",
                 "close": "2026-11-19",
-                "payoffDate": "2026-11-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 3963.57,
             "billsPaid": 0,
             "billsScheduled": 3963.57,
             "bills": [
@@ -714,7 +645,6 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -722,7 +652,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-11-18",
                 "close": "2026-12-17",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -731,13 +660,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-11-20",
                 "close": "2026-12-19",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -749,7 +676,6 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -757,7 +683,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-12-18",
                 "close": "2027-01-17",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -766,13 +691,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-12-20",
                 "close": "2027-01-19",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 999,
             "billsPaid": 0,
             "billsScheduled": 999,
             "bills": [
@@ -796,7 +719,6 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -804,7 +726,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-01-18",
                 "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -813,13 +734,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-01-20",
                 "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -831,7 +750,6 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -839,7 +757,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-02-18",
                 "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -848,13 +765,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-02-20",
                 "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -866,7 +781,6 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -874,7 +788,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-03-18",
                 "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -883,13 +796,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-03-20",
                 "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -901,7 +812,6 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -909,7 +819,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-04-18",
                 "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -918,13 +827,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-04-20",
                 "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -936,7 +843,6 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -944,7 +850,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-05-18",
                 "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -953,13 +858,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-05-20",
                 "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -971,7 +874,6 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -979,7 +881,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-06-18",
                 "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -988,13 +889,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-06-20",
                 "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1006,7 +905,6 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1014,7 +912,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-07-18",
                 "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1023,13 +920,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-07-20",
                 "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1041,7 +936,6 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1049,7 +943,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-08-18",
                 "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1058,13 +951,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-08-20",
                 "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1076,7 +967,6 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-16",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1084,7 +974,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-09-18",
                 "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1093,13 +982,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-09-20",
                 "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1128,21 +1015,16 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [
           "statement-balance-unavailable"
-        ],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "checking",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
         ]
       },
       "statements": [
@@ -1184,7 +1066,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 300.92,
           "dueItems": [
@@ -1200,7 +1081,6 @@
         "paychecks": [
           {
             "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -1208,7 +1088,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-09-18",
                 "close": "2026-10-17",
-                "payoffDate": "2026-10-30",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 0
@@ -1217,13 +1096,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-09-20",
                 "close": "2026-10-19",
-                "payoffDate": "2026-10-30",
                 "amount": 0,
                 "kind": "closed",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1247,7 +1124,6 @@
           },
           {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1255,7 +1131,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-10-18",
                 "close": "2026-11-17",
-                "payoffDate": "2026-11-30",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 275.55
@@ -1264,13 +1139,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-10-20",
                 "close": "2026-11-19",
-                "payoffDate": "2026-11-30",
                 "amount": 2615.01,
                 "kind": "open",
                 "outstanding": 2615.01
               }
             ],
-            "billsTotal": 3963.57,
             "billsPaid": 0,
             "billsScheduled": 3963.57,
             "bills": [
@@ -1294,7 +1167,6 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1302,7 +1174,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-11-18",
                 "close": "2026-12-17",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -1311,13 +1182,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-11-20",
                 "close": "2026-12-19",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1329,7 +1198,6 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1337,7 +1205,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-12-18",
                 "close": "2027-01-17",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1346,13 +1213,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-12-20",
                 "close": "2027-01-19",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 999,
             "billsPaid": 0,
             "billsScheduled": 999,
             "bills": [
@@ -1376,7 +1241,6 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1384,7 +1248,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-01-18",
                 "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1393,13 +1256,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-01-20",
                 "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1411,7 +1272,6 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1419,7 +1279,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-02-18",
                 "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1428,13 +1287,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-02-20",
                 "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1446,7 +1303,6 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1454,7 +1310,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-03-18",
                 "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1463,13 +1318,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-03-20",
                 "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1481,7 +1334,6 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1489,7 +1341,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-04-18",
                 "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1498,13 +1349,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-04-20",
                 "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1516,7 +1365,6 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1524,7 +1372,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-05-18",
                 "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1533,13 +1380,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-05-20",
                 "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1551,7 +1396,6 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1559,7 +1403,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-06-18",
                 "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1568,13 +1411,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-06-20",
                 "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1586,7 +1427,6 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1594,7 +1434,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-07-18",
                 "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1603,13 +1442,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-07-20",
                 "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1621,7 +1458,6 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1629,7 +1465,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-08-18",
                 "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1638,13 +1473,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-08-20",
                 "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1656,7 +1489,6 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-17",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1664,7 +1496,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-09-18",
                 "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1673,13 +1504,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-09-20",
                 "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1708,20 +1537,15 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "checking",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": [
         {
@@ -1771,7 +1595,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 300.92,
           "dueItems": [
@@ -1787,7 +1610,6 @@
         "paychecks": [
           {
             "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -1795,7 +1617,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-09-18",
                 "close": "2026-10-17",
-                "payoffDate": "2026-10-30",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 0
@@ -1804,13 +1625,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-09-20",
                 "close": "2026-10-19",
-                "payoffDate": "2026-10-30",
                 "amount": 0,
                 "kind": "closed",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1834,7 +1653,6 @@
           },
           {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1842,7 +1660,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-10-18",
                 "close": "2026-11-17",
-                "payoffDate": "2026-11-30",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 275.55
@@ -1851,13 +1668,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-10-20",
                 "close": "2026-11-19",
-                "payoffDate": "2026-11-30",
                 "amount": 2615.01,
                 "kind": "open",
                 "outstanding": 2615.01
               }
             ],
-            "billsTotal": 3963.57,
             "billsPaid": 0,
             "billsScheduled": 3963.57,
             "bills": [
@@ -1881,7 +1696,6 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1889,7 +1703,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-11-18",
                 "close": "2026-12-17",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -1898,13 +1711,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-11-20",
                 "close": "2026-12-19",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1916,7 +1727,6 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1924,7 +1734,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-12-18",
                 "close": "2027-01-17",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1933,13 +1742,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-12-20",
                 "close": "2027-01-19",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 999,
             "billsPaid": 0,
             "billsScheduled": 999,
             "bills": [
@@ -1963,7 +1770,6 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -1971,7 +1777,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-01-18",
                 "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -1980,13 +1785,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-01-20",
                 "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1998,7 +1801,6 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2006,7 +1808,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-02-18",
                 "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2015,13 +1816,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-02-20",
                 "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2033,7 +1832,6 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2041,7 +1839,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-03-18",
                 "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2050,13 +1847,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-03-20",
                 "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2068,7 +1863,6 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2076,7 +1870,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-04-18",
                 "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2085,13 +1878,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-04-20",
                 "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2103,7 +1894,6 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2111,7 +1901,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-05-18",
                 "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2120,13 +1909,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-05-20",
                 "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2138,7 +1925,6 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2146,7 +1932,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-06-18",
                 "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2155,13 +1940,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-06-20",
                 "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2173,7 +1956,6 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2181,7 +1963,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-07-18",
                 "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2190,13 +1971,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-07-20",
                 "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2208,7 +1987,6 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2216,7 +1994,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-08-18",
                 "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2225,13 +2002,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-08-20",
                 "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2243,7 +2018,6 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-18",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2251,7 +2025,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-09-18",
                 "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2260,13 +2033,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-09-20",
                 "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2295,20 +2066,15 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "checking",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": [
         {
@@ -2358,7 +2124,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": 7449.65,
-          "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 6854.13,
           "spare": 987.52,
           "dueItems": [
@@ -2366,15 +2131,13 @@
               "kind": "statement",
               "date": "2026-11-30",
               "amount": 275.55,
-              "cardAccountId": "card-a",
-              "close": "2026-11-17"
+              "cardAccountId": "card-a"
             },
             {
               "kind": "statement",
               "date": "2026-11-30",
               "amount": 2615.01,
-              "cardAccountId": "card-b",
-              "close": "2026-11-19"
+              "cardAccountId": "card-b"
             },
             {
               "kind": "bill",
@@ -2387,55 +2150,7 @@
         },
         "paychecks": [
           {
-            "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-09-18",
-                "close": "2026-10-17",
-                "payoffDate": "2026-10-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-09-20",
-                "close": "2026-10-19",
-                "payoffDate": "2026-10-30",
-                "amount": 0,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "checking",
-                "name": "rent",
-                "date": "2026-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 500,
-            "left": 6583.02,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -2443,7 +2158,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-10-18",
                 "close": "2026-11-17",
-                "payoffDate": "2026-11-30",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 275.55
@@ -2452,13 +2166,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-10-20",
                 "close": "2026-11-19",
-                "payoffDate": "2026-11-30",
                 "amount": 2615.01,
                 "kind": "closed",
                 "outstanding": 2615.01
               }
             ],
-            "billsTotal": 3963.57,
             "billsPaid": 0,
             "billsScheduled": 3963.57,
             "bills": [
@@ -2482,7 +2194,6 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2490,7 +2201,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-11-18",
                 "close": "2026-12-17",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -2499,13 +2209,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-11-20",
                 "close": "2026-12-19",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2517,7 +2225,6 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2525,7 +2232,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-12-18",
                 "close": "2027-01-17",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2534,13 +2240,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-12-20",
                 "close": "2027-01-19",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 999,
             "billsPaid": 0,
             "billsScheduled": 999,
             "bills": [
@@ -2564,7 +2268,6 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2572,7 +2275,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-01-18",
                 "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2581,13 +2283,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-01-20",
                 "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2599,7 +2299,6 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2607,7 +2306,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-02-18",
                 "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2616,13 +2314,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-02-20",
                 "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2634,7 +2330,6 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2642,7 +2337,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-03-18",
                 "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2651,13 +2345,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-03-20",
                 "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2669,7 +2361,6 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2677,7 +2368,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-04-18",
                 "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2686,13 +2376,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-04-20",
                 "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2704,7 +2392,6 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2712,7 +2399,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-05-18",
                 "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2721,13 +2407,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-05-20",
                 "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2739,7 +2423,6 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2747,7 +2430,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-06-18",
                 "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2756,13 +2438,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-06-20",
                 "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2774,7 +2454,6 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2782,7 +2461,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-07-18",
                 "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2791,13 +2469,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-07-20",
                 "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2809,7 +2485,6 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2817,7 +2492,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-08-18",
                 "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2826,13 +2500,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-08-20",
                 "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2844,7 +2516,6 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2852,7 +2523,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-09-18",
                 "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2861,13 +2531,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-09-20",
                 "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2879,7 +2547,6 @@
           },
           {
             "date": "2027-11-30",
-            "periodEnd": "2027-11-30",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -2887,7 +2554,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-10-18",
                 "close": "2027-11-17",
-                "payoffDate": "2027-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -2896,13 +2562,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-10-20",
                 "close": "2027-11-19",
-                "payoffDate": "2027-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2931,20 +2595,15 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:housing:2026-12-01",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "housing",
-            "accountId": "checking",
-            "name": "housing",
-            "date": "2026-12-01",
-            "amount": 3963.57,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": [
         {
@@ -3003,7 +2662,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 6854.13,
           "spare": -6462.13,
           "dueItems": [
@@ -3011,15 +2669,13 @@
               "kind": "statement",
               "date": "2026-11-30",
               "amount": 275.55,
-              "cardAccountId": "card-a",
-              "close": "2026-11-17"
+              "cardAccountId": "card-a"
             },
             {
               "kind": "statement",
               "date": "2026-11-30",
               "amount": 2615.01,
-              "cardAccountId": "card-b",
-              "close": "2026-11-19"
+              "cardAccountId": "card-b"
             },
             {
               "kind": "bill",
@@ -3032,55 +2688,7 @@
         },
         "paychecks": [
           {
-            "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-09-18",
-                "close": "2026-10-17",
-                "payoffDate": "2026-10-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-09-20",
-                "close": "2026-10-19",
-                "payoffDate": "2026-10-30",
-                "amount": 0,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "checking",
-                "name": "rent",
-                "date": "2026-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 500,
-            "left": 6583.02,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -3088,7 +2696,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-10-18",
                 "close": "2026-11-17",
-                "payoffDate": "2026-11-30",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 275.55
@@ -3097,13 +2704,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-10-20",
                 "close": "2026-11-19",
-                "payoffDate": "2026-11-30",
                 "amount": 2615.01,
                 "kind": "closed",
                 "outstanding": 2615.01
               }
             ],
-            "billsTotal": 3963.57,
             "billsPaid": 0,
             "billsScheduled": 3963.57,
             "bills": [
@@ -3127,7 +2732,6 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3135,7 +2739,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-11-18",
                 "close": "2026-12-17",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -3144,13 +2747,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-11-20",
                 "close": "2026-12-19",
-                "payoffDate": "2026-12-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3162,7 +2763,6 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3170,7 +2770,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-12-18",
                 "close": "2027-01-17",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3179,13 +2778,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-12-20",
                 "close": "2027-01-19",
-                "payoffDate": "2027-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 999,
             "billsPaid": 0,
             "billsScheduled": 999,
             "bills": [
@@ -3209,7 +2806,6 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3217,7 +2813,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-01-18",
                 "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3226,13 +2821,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-01-20",
                 "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3244,7 +2837,6 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3252,7 +2844,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-02-18",
                 "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3261,13 +2852,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-02-20",
                 "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3279,7 +2868,6 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3287,7 +2875,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-03-18",
                 "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3296,13 +2883,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-03-20",
                 "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3314,7 +2899,6 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3322,7 +2906,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-04-18",
                 "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3331,13 +2914,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-04-20",
                 "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3349,7 +2930,6 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3357,7 +2937,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-05-18",
                 "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3366,13 +2945,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-05-20",
                 "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3384,7 +2961,6 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3392,7 +2968,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-06-18",
                 "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3401,13 +2976,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-06-20",
                 "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3419,7 +2992,6 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3427,7 +2999,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-07-18",
                 "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3436,13 +3007,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-07-20",
                 "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3454,7 +3023,6 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3462,7 +3030,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-08-18",
                 "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3471,13 +3038,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-08-20",
                 "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3489,7 +3054,6 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3497,7 +3061,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-09-18",
                 "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3506,13 +3069,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-09-20",
                 "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3524,7 +3085,6 @@
           },
           {
             "date": "2027-11-30",
-            "periodEnd": "2027-12-01",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3532,7 +3092,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-10-18",
                 "close": "2027-11-17",
-                "payoffDate": "2027-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3541,13 +3100,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-10-20",
                 "close": "2027-11-19",
-                "payoffDate": "2027-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3576,20 +3133,15 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:housing:2026-12-01",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "housing",
-            "accountId": "checking",
-            "name": "housing",
-            "date": "2026-12-01",
-            "amount": 3963.57,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": [
         {
@@ -3648,7 +3200,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2027-02-28",
           "dueBeforeNextPaycheck": 3889.56,
           "spare": -3497.56,
           "dueItems": [
@@ -3663,151 +3214,19 @@
               "kind": "statement",
               "date": "2027-01-30",
               "amount": 275.55,
-              "cardAccountId": "card-a",
-              "close": "2027-01-17"
+              "cardAccountId": "card-a"
             },
             {
               "kind": "statement",
               "date": "2027-01-30",
               "amount": 2615.01,
-              "cardAccountId": "card-b",
-              "close": "2027-01-19"
+              "cardAccountId": "card-b"
             }
           ]
         },
         "paychecks": [
           {
-            "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-09-18",
-                "close": "2026-10-17",
-                "payoffDate": "2026-10-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-09-20",
-                "close": "2026-10-19",
-                "payoffDate": "2026-10-30",
-                "amount": 0,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "checking",
-                "name": "rent",
-                "date": "2026-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 500,
-            "left": 6583.02,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-10-18",
-                "close": "2026-11-17",
-                "payoffDate": "2026-11-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-10-20",
-                "close": "2026-11-19",
-                "payoffDate": "2026-11-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 3963.57,
-            "billsPaid": 0,
-            "billsScheduled": 3963.57,
-            "bills": [
-              {
-                "id": "schedule:housing:2026-12-01",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "housing",
-                "accountId": "checking",
-                "name": "housing",
-                "date": "2026-12-01",
-                "amount": 3963.57,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 500,
-            "left": 95.52,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-11-18",
-                "close": "2026-12-17",
-                "payoffDate": "2026-12-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-11-20",
-                "close": "2026-12-19",
-                "payoffDate": "2026-12-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -3815,7 +3234,6 @@
                 "cardAccountId": "card-a",
                 "start": "2026-12-18",
                 "close": "2027-01-17",
-                "payoffDate": "2027-01-30",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 275.55
@@ -3824,13 +3242,11 @@
                 "cardAccountId": "card-b",
                 "start": "2026-12-20",
                 "close": "2027-01-19",
-                "payoffDate": "2027-01-30",
                 "amount": 2615.01,
                 "kind": "closed",
                 "outstanding": 2615.01
               }
             ],
-            "billsTotal": 999,
             "billsPaid": 0,
             "billsScheduled": 999,
             "bills": [
@@ -3854,7 +3270,6 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3862,7 +3277,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-01-18",
                 "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -3871,13 +3285,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-01-20",
                 "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3889,7 +3301,6 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3897,7 +3308,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-02-18",
                 "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3906,13 +3316,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-02-20",
                 "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3924,7 +3332,6 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3932,7 +3339,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-03-18",
                 "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3941,13 +3347,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-03-20",
                 "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3959,7 +3363,6 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -3967,7 +3370,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-04-18",
                 "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -3976,13 +3378,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-04-20",
                 "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3994,7 +3394,6 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4002,7 +3401,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-05-18",
                 "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4011,13 +3409,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-05-20",
                 "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4029,7 +3425,6 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4037,7 +3432,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-06-18",
                 "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4046,13 +3440,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-06-20",
                 "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4064,7 +3456,6 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4072,7 +3463,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-07-18",
                 "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4081,13 +3471,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-07-20",
                 "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4099,7 +3487,6 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4107,7 +3494,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-08-18",
                 "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4116,13 +3502,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-08-20",
                 "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4134,7 +3518,6 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4142,7 +3525,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-09-18",
                 "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4151,13 +3533,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-09-20",
                 "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4169,7 +3549,6 @@
           },
           {
             "date": "2027-11-30",
-            "periodEnd": "2027-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4177,7 +3556,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-10-18",
                 "close": "2027-11-17",
-                "payoffDate": "2027-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4186,13 +3564,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-10-20",
                 "close": "2027-11-19",
-                "payoffDate": "2027-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4204,7 +3580,6 @@
           },
           {
             "date": "2027-12-30",
-            "periodEnd": "2028-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4212,7 +3587,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-11-18",
                 "close": "2027-12-17",
-                "payoffDate": "2027-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4221,13 +3595,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-11-20",
                 "close": "2027-12-19",
-                "payoffDate": "2027-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4239,7 +3611,6 @@
           },
           {
             "date": "2028-01-30",
-            "periodEnd": "2028-01-31",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4247,7 +3618,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-12-18",
                 "close": "2028-01-17",
-                "payoffDate": "2028-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4256,13 +3626,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-12-20",
                 "close": "2028-01-19",
-                "payoffDate": "2028-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4291,20 +3659,15 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:later-period:2027-01-30",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "later-period",
-            "accountId": "checking",
-            "name": "later-period",
-            "date": "2027-01-30",
-            "amount": 999,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": [
         {
@@ -4399,7 +3762,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": 7449.65,
-          "nextPaycheck": "2027-03-30",
           "dueBeforeNextPaycheck": 2890.56,
           "spare": 4951.09,
           "dueItems": [
@@ -4407,198 +3769,19 @@
               "kind": "statement",
               "date": "2027-02-28",
               "amount": 275.55,
-              "cardAccountId": "card-a",
-              "close": "2027-02-17"
+              "cardAccountId": "card-a"
             },
             {
               "kind": "statement",
               "date": "2027-02-28",
               "amount": 2615.01,
-              "cardAccountId": "card-b",
-              "close": "2027-02-19"
+              "cardAccountId": "card-b"
             }
           ]
         },
         "paychecks": [
           {
-            "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-09-18",
-                "close": "2026-10-17",
-                "payoffDate": "2026-10-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-09-20",
-                "close": "2026-10-19",
-                "payoffDate": "2026-10-30",
-                "amount": 0,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "checking",
-                "name": "rent",
-                "date": "2026-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 500,
-            "left": 6583.02,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-10-18",
-                "close": "2026-11-17",
-                "payoffDate": "2026-11-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-10-20",
-                "close": "2026-11-19",
-                "payoffDate": "2026-11-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 3963.57,
-            "billsPaid": 0,
-            "billsScheduled": 3963.57,
-            "bills": [
-              {
-                "id": "schedule:housing:2026-12-01",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "housing",
-                "accountId": "checking",
-                "name": "housing",
-                "date": "2026-12-01",
-                "amount": 3963.57,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 500,
-            "left": 95.52,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-11-18",
-                "close": "2026-12-17",
-                "payoffDate": "2026-12-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-11-20",
-                "close": "2026-12-19",
-                "payoffDate": "2026-12-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2026-12-18",
-                "close": "2027-01-17",
-                "payoffDate": "2027-01-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2026-12-20",
-                "close": "2027-01-19",
-                "payoffDate": "2027-01-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 999,
-            "billsPaid": 0,
-            "billsScheduled": 999,
-            "bills": [
-              {
-                "id": "schedule:later-period:2027-01-30",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "later-period",
-                "accountId": "checking",
-                "name": "later-period",
-                "date": "2027-01-30",
-                "amount": 999,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 500,
-            "left": 3060.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -4606,7 +3789,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-01-18",
                 "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 275.55
@@ -4615,13 +3797,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-01-20",
                 "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
                 "amount": 2615.01,
                 "kind": "closed",
                 "outstanding": 2615.01
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4633,7 +3813,6 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4641,7 +3820,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-02-18",
                 "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -4650,13 +3828,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-02-20",
                 "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4668,7 +3844,6 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4676,7 +3851,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-03-18",
                 "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4685,13 +3859,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-03-20",
                 "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4703,7 +3875,6 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4711,7 +3882,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-04-18",
                 "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4720,13 +3890,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-04-20",
                 "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4738,7 +3906,6 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4746,7 +3913,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-05-18",
                 "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4755,13 +3921,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-05-20",
                 "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4773,7 +3937,6 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4781,7 +3944,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-06-18",
                 "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4790,13 +3952,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-06-20",
                 "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4808,7 +3968,6 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4816,7 +3975,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-07-18",
                 "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4825,13 +3983,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-07-20",
                 "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4843,7 +3999,6 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4851,7 +4006,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-08-18",
                 "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4860,13 +4014,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-08-20",
                 "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4878,7 +4030,6 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4886,7 +4037,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-09-18",
                 "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4895,13 +4045,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-09-20",
                 "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4913,7 +4061,6 @@
           },
           {
             "date": "2027-11-30",
-            "periodEnd": "2027-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4921,7 +4068,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-10-18",
                 "close": "2027-11-17",
-                "payoffDate": "2027-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4930,13 +4076,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-10-20",
                 "close": "2027-11-19",
-                "payoffDate": "2027-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4948,7 +4092,6 @@
           },
           {
             "date": "2027-12-30",
-            "periodEnd": "2028-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4956,7 +4099,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-11-18",
                 "close": "2027-12-17",
-                "payoffDate": "2027-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -4965,13 +4107,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-11-20",
                 "close": "2027-12-19",
-                "payoffDate": "2027-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4983,7 +4123,6 @@
           },
           {
             "date": "2028-01-30",
-            "periodEnd": "2028-02-28",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -4991,7 +4130,6 @@
                 "cardAccountId": "card-a",
                 "start": "2027-12-18",
                 "close": "2028-01-17",
-                "payoffDate": "2028-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5000,13 +4138,11 @@
                 "cardAccountId": "card-b",
                 "start": "2027-12-20",
                 "close": "2028-01-19",
-                "payoffDate": "2028-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5035,8 +4171,15 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": []
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": [
         {
@@ -5149,7 +4292,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": 7449.65,
-          "nextPaycheck": "2028-03-30",
           "dueBeforeNextPaycheck": 2890.56,
           "spare": 4951.09,
           "dueItems": [
@@ -5157,442 +4299,19 @@
               "kind": "statement",
               "date": "2028-02-29",
               "amount": 275.55,
-              "cardAccountId": "card-a",
-              "close": "2028-02-17"
+              "cardAccountId": "card-a"
             },
             {
               "kind": "statement",
               "date": "2028-02-29",
               "amount": 2615.01,
-              "cardAccountId": "card-b",
-              "close": "2028-02-19"
+              "cardAccountId": "card-b"
             }
           ]
         },
         "paychecks": [
           {
-            "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-01-18",
-                "close": "2027-02-17",
-                "payoffDate": "2027-02-28",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-01-20",
-                "close": "2027-02-19",
-                "payoffDate": "2027-02-28",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-02-18",
-                "close": "2027-03-17",
-                "payoffDate": "2027-03-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-02-20",
-                "close": "2027-03-19",
-                "payoffDate": "2027-03-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-03-18",
-                "close": "2027-04-17",
-                "payoffDate": "2027-04-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-03-20",
-                "close": "2027-04-19",
-                "payoffDate": "2027-04-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-04-18",
-                "close": "2027-05-17",
-                "payoffDate": "2027-05-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-04-20",
-                "close": "2027-05-19",
-                "payoffDate": "2027-05-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-05-18",
-                "close": "2027-06-17",
-                "payoffDate": "2027-06-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-05-20",
-                "close": "2027-06-19",
-                "payoffDate": "2027-06-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-06-18",
-                "close": "2027-07-17",
-                "payoffDate": "2027-07-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-06-20",
-                "close": "2027-07-19",
-                "payoffDate": "2027-07-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-07-18",
-                "close": "2027-08-17",
-                "payoffDate": "2027-08-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-07-20",
-                "close": "2027-08-19",
-                "payoffDate": "2027-08-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-08-18",
-                "close": "2027-09-17",
-                "payoffDate": "2027-09-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-08-20",
-                "close": "2027-09-19",
-                "payoffDate": "2027-09-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-09-18",
-                "close": "2027-10-17",
-                "payoffDate": "2027-10-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-09-20",
-                "close": "2027-10-19",
-                "payoffDate": "2027-10-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-11-30",
-            "periodEnd": "2027-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-10-18",
-                "close": "2027-11-17",
-                "payoffDate": "2027-11-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-10-20",
-                "close": "2027-11-19",
-                "payoffDate": "2027-11-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-12-30",
-            "periodEnd": "2028-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-11-18",
-                "close": "2027-12-17",
-                "payoffDate": "2027-12-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-11-20",
-                "close": "2027-12-19",
-                "payoffDate": "2027-12-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2028-01-30",
-            "periodEnd": "2028-02-28",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [
-              {
-                "cardAccountId": "card-a",
-                "start": "2027-12-18",
-                "close": "2028-01-17",
-                "payoffDate": "2028-01-30",
-                "amount": 275.55,
-                "kind": "closed",
-                "outstanding": 0
-              },
-              {
-                "cardAccountId": "card-b",
-                "start": "2027-12-20",
-                "close": "2028-01-19",
-                "payoffDate": "2028-01-30",
-                "amount": 2615.01,
-                "kind": "closed",
-                "outstanding": 0
-              }
-            ],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 500,
-            "left": 4059.09,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2028-02-29",
-            "periodEnd": "2028-03-29",
             "amount": 7449.65,
             "received": true,
             "statements": [
@@ -5600,7 +4319,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-01-18",
                 "close": "2028-02-17",
-                "payoffDate": "2028-02-29",
                 "amount": 275.55,
                 "kind": "closed",
                 "outstanding": 275.55
@@ -5609,13 +4327,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-01-20",
                 "close": "2028-02-19",
-                "payoffDate": "2028-02-29",
                 "amount": 2615.01,
                 "kind": "closed",
                 "outstanding": 2615.01
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5627,7 +4343,6 @@
           },
           {
             "date": "2028-03-30",
-            "periodEnd": "2028-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5635,7 +4350,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-02-18",
                 "close": "2028-03-17",
-                "payoffDate": "2028-03-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
@@ -5644,13 +4358,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-02-20",
                 "close": "2028-03-19",
-                "payoffDate": "2028-03-30",
                 "amount": 0,
                 "kind": "open",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5662,7 +4374,6 @@
           },
           {
             "date": "2028-04-30",
-            "periodEnd": "2028-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5670,7 +4381,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-03-18",
                 "close": "2028-04-17",
-                "payoffDate": "2028-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5679,13 +4389,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-03-20",
                 "close": "2028-04-19",
-                "payoffDate": "2028-04-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5697,7 +4405,6 @@
           },
           {
             "date": "2028-05-30",
-            "periodEnd": "2028-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5705,7 +4412,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-04-18",
                 "close": "2028-05-17",
-                "payoffDate": "2028-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5714,13 +4420,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-04-20",
                 "close": "2028-05-19",
-                "payoffDate": "2028-05-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5732,7 +4436,6 @@
           },
           {
             "date": "2028-06-30",
-            "periodEnd": "2028-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5740,7 +4443,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-05-18",
                 "close": "2028-06-17",
-                "payoffDate": "2028-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5749,13 +4451,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-05-20",
                 "close": "2028-06-19",
-                "payoffDate": "2028-06-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5767,7 +4467,6 @@
           },
           {
             "date": "2028-07-30",
-            "periodEnd": "2028-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5775,7 +4474,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-06-18",
                 "close": "2028-07-17",
-                "payoffDate": "2028-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5784,13 +4482,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-06-20",
                 "close": "2028-07-19",
-                "payoffDate": "2028-07-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5802,7 +4498,6 @@
           },
           {
             "date": "2028-08-30",
-            "periodEnd": "2028-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5810,7 +4505,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-07-18",
                 "close": "2028-08-17",
-                "payoffDate": "2028-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5819,13 +4513,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-07-20",
                 "close": "2028-08-19",
-                "payoffDate": "2028-08-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5837,7 +4529,6 @@
           },
           {
             "date": "2028-09-30",
-            "periodEnd": "2028-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5845,7 +4536,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-08-18",
                 "close": "2028-09-17",
-                "payoffDate": "2028-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5854,13 +4544,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-08-20",
                 "close": "2028-09-19",
-                "payoffDate": "2028-09-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5872,7 +4560,6 @@
           },
           {
             "date": "2028-10-30",
-            "periodEnd": "2028-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5880,7 +4567,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-09-18",
                 "close": "2028-10-17",
-                "payoffDate": "2028-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5889,13 +4575,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-09-20",
                 "close": "2028-10-19",
-                "payoffDate": "2028-10-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5907,7 +4591,6 @@
           },
           {
             "date": "2028-11-30",
-            "periodEnd": "2028-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5915,7 +4598,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-10-18",
                 "close": "2028-11-17",
-                "payoffDate": "2028-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5924,13 +4606,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-10-20",
                 "close": "2028-11-19",
-                "payoffDate": "2028-11-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5942,7 +4622,6 @@
           },
           {
             "date": "2028-12-30",
-            "periodEnd": "2029-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5950,7 +4629,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-11-18",
                 "close": "2028-12-17",
-                "payoffDate": "2028-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5959,13 +4637,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-11-20",
                 "close": "2028-12-19",
-                "payoffDate": "2028-12-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5977,7 +4653,6 @@
           },
           {
             "date": "2029-01-30",
-            "periodEnd": "2029-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -5985,7 +4660,6 @@
                 "cardAccountId": "card-a",
                 "start": "2028-12-18",
                 "close": "2029-01-17",
-                "payoffDate": "2029-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -5994,13 +4668,11 @@
                 "cardAccountId": "card-b",
                 "start": "2028-12-20",
                 "close": "2029-01-19",
-                "payoffDate": "2029-01-30",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -6012,7 +4684,6 @@
           },
           {
             "date": "2029-02-28",
-            "periodEnd": "2029-02-28",
             "amount": 7449.65,
             "received": false,
             "statements": [
@@ -6020,7 +4691,6 @@
                 "cardAccountId": "card-a",
                 "start": "2029-01-18",
                 "close": "2029-02-17",
-                "payoffDate": "2029-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
@@ -6029,13 +4699,11 @@
                 "cardAccountId": "card-b",
                 "start": "2029-01-20",
                 "close": "2029-02-19",
-                "payoffDate": "2029-02-28",
                 "amount": 0,
                 "kind": "scheduled",
                 "outstanding": 0
               }
             ],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -6064,8 +4732,15 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": []
+        "candidateBillScheduleIds": [
+          "rent",
+          "housing",
+          "later-period"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": [
         {

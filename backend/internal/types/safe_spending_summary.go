@@ -5,21 +5,29 @@ package types
 // plus the separate cash check that covers bills and card payoffs dated
 // before the next paycheck. The two are never added together.
 type SafeSpendingSummary struct {
-	Revision                 string                 `json:"revision"`
-	CashAsOf                 string                 `json:"cashAsOf" doc:"UTC calendar date of the cash evidence cut"`
-	Reasons                  []string               `json:"reasons"`
-	Cash                     SafeSpendingCash       `json:"cash"`
-	Paychecks                []SafeSpendingPaycheck `json:"paychecks"`
-	Bills                    []SafeSpendingBill     `json:"bills"`
-	PeriodStart              string                 `json:"periodStart" doc:"Inclusive UTC start date of the window for bills and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming"`
-	NextPaycheck             *string                `json:"nextPaycheck" doc:"Date of the next paycheck after the cash cut, bounding the first ledger period"`
-	ForecastCashRoom         *float64               `json:"forecastCashRoom" doc:"Lowest projected cash balance; signed"`
-	EffectiveCashAccountIDs  []string               `json:"effectiveCashAccountIds" doc:"Cash account ids the server used; the single source for activity filtering"`
-	EffectiveCardAccountIDs  []string               `json:"effectiveCardAccountIds" doc:"Tracked card ids the server used; the single source for activity filtering"`
-	EffectiveBillScheduleIDs []string               `json:"effectiveBillScheduleIds" doc:"Bill schedule ids the server used"`
+	Revision  string                 `json:"revision"`
+	CashAsOf  string                 `json:"cashAsOf" doc:"UTC calendar date of the cash evidence cut"`
+	Reasons   []string               `json:"reasons"`
+	Cash      SafeSpendingCash       `json:"cash"`
+	Paychecks []SafeSpendingPaycheck `json:"paychecks"`
+	// Bills is the internal received-period bill list behind the paycheck
+	// rows; it is computed server-side and never served.
+	Bills                    []SafeSpendingBill `json:"-"`
+	PeriodStart              string             `json:"periodStart" doc:"Inclusive UTC start date of the window for bills and the cash check: the latest received paycheck, or the cash cut when no paycheck has been received and the first published paycheck is upcoming"`
+	NextPaycheck             *string            `json:"nextPaycheck" doc:"Date of the next paycheck after the cash cut, bounding the first ledger period"`
+	ForecastCashRoom         *float64           `json:"forecastCashRoom" doc:"Lowest projected cash balance; signed"`
+	EffectiveCashAccountIDs  []string           `json:"effectiveCashAccountIds" doc:"Cash account ids the server used; the single source for activity filtering"`
+	EffectiveCardAccountIDs  []string           `json:"effectiveCardAccountIds" doc:"Tracked card ids the server used; the single source for activity filtering"`
+	EffectiveBillScheduleIDs []string           `json:"effectiveBillScheduleIds" doc:"Bill schedule ids the server used"`
 	// EffectiveIncomeScheduleIDs publishes the income schedule set the
 	// payday ledger used, in model order.
 	EffectiveIncomeScheduleIDs []string `json:"effectiveIncomeScheduleIds" doc:"Income schedule ids the server used"`
+	// CandidateBillScheduleIDs publishes every eligible bill schedule id the
+	// Configure toggles may offer, in model order, regardless of selection.
+	CandidateBillScheduleIDs []string `json:"candidateBillScheduleIds" doc:"Every eligible bill schedule id offered in Configure"`
+	// CandidateIncomeScheduleIDs publishes every eligible income schedule id
+	// the Configure toggles may offer, in model order, regardless of selection.
+	CandidateIncomeScheduleIDs []string `json:"candidateIncomeScheduleIds" doc:"Every eligible income schedule id offered in Configure"`
 	// PlannedPurchases is every queued purchase in queue order with its
 	// placement on the paycheck ledger. Disabled purchases are excluded.
 	PlannedPurchases []PlannedPurchaseSummary `json:"plannedPurchases"`
@@ -34,7 +42,6 @@ type SafeSpendingSummary struct {
 type SafeSpendingCash struct {
 	Available             *float64 `json:"available"`
 	PaycheckToday         *float64 `json:"paycheckToday"`
-	NextPaycheck          *string  `json:"nextPaycheck"`
 	DueBeforeNextPaycheck *float64 `json:"dueBeforeNextPaycheck"`
 	Spare                 *float64 `json:"spare"`
 	// DueItems itemizes every counted contribution behind
@@ -48,8 +55,8 @@ type SafeSpendingCash struct {
 
 // SafeSpendingDueItem is one counted contribution to
 // SafeSpendingCash.DueBeforeNextPaycheck. kind "bill" is a direct bill,
-// kind "statement" is a card payoff (CardAccountID and Close name the
-// statement; Date is its payoff date), kind "purchase" is a placed purchase
+// kind "statement" is a card payoff (CardAccountID names the card; Date is
+// its payoff date), kind "purchase" is a placed purchase
 // draw (PurchaseID names it). Amount is null when the contribution's amount
 // is unknown. BillID and Name are set for bills; Name holds the bill name.
 type SafeSpendingDueItem struct {
@@ -62,8 +69,6 @@ type SafeSpendingDueItem struct {
 	Name string `json:"name,omitempty" doc:"Bill name for kind=bill"`
 	// CardAccountID identifies the card for kind=statement.
 	CardAccountID string `json:"cardAccountId,omitempty" doc:"Card account id for kind=statement"`
-	// Close is the statement close date for kind=statement.
-	Close string `json:"close,omitempty" doc:"Statement close date for kind=statement"`
 	// PurchaseID identifies the planned purchase for kind=purchase.
 	PurchaseID string `json:"purchaseId,omitempty" doc:"Planned purchase id for kind=purchase"`
 }
@@ -73,12 +78,18 @@ type SafeSpendingDueItem struct {
 // statements, direct bills and savings goal: how much more the cards feeding
 // this paycheck can take. It is signed and null when any input is unknown.
 type SafeSpendingPaycheck struct {
-	Date       string                          `json:"date"`
-	PeriodEnd  string                          `json:"periodEnd" doc:"Inclusive UTC end date of the paycheck period, the day before the next paycheck"`
+	Date string `json:"date"`
+	// PeriodEnd is the inclusive UTC end date of the paycheck period, the
+	// day before the next paycheck. It is internal date arithmetic for the
+	// cash timeline and never served.
+	PeriodEnd  string                          `json:"-"`
 	Amount     *float64                        `json:"amount"`
 	Received   bool                            `json:"received" doc:"Whether the paycheck date is on or before the cash cut"`
 	Statements []SafeSpendingPaycheckStatement `json:"statements"`
-	BillsTotal *float64                        `json:"billsTotal"`
+	// BillsTotal is the internal in-period direct-bill total behind
+	// BillsPaid and BillsScheduled; left computation reads it, the wire
+	// never serves it.
+	BillsTotal *float64 `json:"-"`
 	// BillsPaid is the in-period direct bills already paid or held (status
 	// paid or pending), BillsScheduled the unpaid remainder. When known,
 	// they sum to BillsTotal in cents.
@@ -111,12 +122,14 @@ type SafeSpendingPaycheck struct {
 // carries recorded spending so far, and scheduled statements carry scheduled
 // card charges dated after the cash cut.
 type SafeSpendingPaycheckStatement struct {
-	CardAccountID string   `json:"cardAccountId"`
-	Start         string   `json:"start" doc:"Day after the previous statement close"`
-	Close         string   `json:"close"`
-	PayoffDate    string   `json:"payoffDate"`
-	Amount        *float64 `json:"amount"`
-	Kind          string   `json:"kind" enum:"closed,open,scheduled"`
+	CardAccountID string `json:"cardAccountId"`
+	Start         string `json:"start" doc:"Day after the previous statement close"`
+	Close         string `json:"close"`
+	// PayoffDate maps the statement to its funding paycheck; internal
+	// dedupe arithmetic, never served.
+	PayoffDate string   `json:"-"`
+	Amount     *float64 `json:"amount"`
+	Kind       string   `json:"kind" enum:"closed,open,scheduled"`
 	// Outstanding is the remainder still owed after payments; used for the
 	// cash check and timeline. Amount is the billed or so-far amount used
 	// for left; payments never reduce amount. Null when unknown.

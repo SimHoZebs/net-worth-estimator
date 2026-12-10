@@ -453,7 +453,7 @@ func cardWindows(st *cutState, statements []statementSlice, accountID string) []
 }
 
 // purchaseTarget resolves the paycheck charged and the timeline event date
-// for a candidate buy day. ok=false when no matching published paycheck /
+// for a candidate buy day. ok=false when no matching served paycheck /
 // statement exists.
 func purchaseTarget(funding fundingKind, st *cutState, statements []statementSlice, accountID string, d string, dates []string) (pkDate string, eventDate string, ok bool) {
 	if funding == fundingCard {

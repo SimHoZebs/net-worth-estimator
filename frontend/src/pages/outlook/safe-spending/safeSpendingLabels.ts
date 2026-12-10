@@ -36,3 +36,21 @@ export const SAFE_SPENDING_LABELS = {
 export function dueBeforeLabel(dateLabel: string | null): string {
 	return `${SAFE_SPENDING_LABELS.dueBefore} ${dateLabel ?? SAFE_SPENDING_LABELS.nextPaycheck}`;
 }
+
+const CLOSING_DAY_UNKNOWN_PREFIX = "card-closing-day-unknown: ";
+
+/** Missing-value copy for a null left caused by a tracked card with no
+ * statement closing day: the server reason names the card, and the copy
+ * shown where left renders null names it too. Undefined when no such
+ * reason is present, so other nulls keep the plain Unavailable text. */
+export function closingDayMissingText(
+	reasons: readonly string[] | null | undefined,
+): string | undefined {
+	const names = (reasons ?? [])
+		.filter((reason) => reason.startsWith(CLOSING_DAY_UNKNOWN_PREFIX))
+		.map((reason) => reason.slice(CLOSING_DAY_UNKNOWN_PREFIX.length))
+		.filter((name) => name !== "");
+	return names.length
+		? `${names.join(", ")} statement closing day unknown`
+		: undefined;
+}

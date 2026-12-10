@@ -1,40 +1,18 @@
 import type { Schedule } from "@/api/generated/model/schedule.ts";
-import type { Account } from "./model.ts";
 
-/** Recurring inflows into the configured cash accounts. Future
- * starts remain selectable; payment eligibility is decided from posted facts.
- * A null income selection stays automatic; an explicit list adds otherwise
- * ineligible sources to the candidate set. */
+/** Schedules the Configure toggles offer: the server-published candidate
+ * income schedules, plus any explicitly stored income id so a
+ * now-ineligible choice stays visible for removal. Eligibility itself is
+ * server-owned; a null income selection stays automatic. */
 export function incomeSourceCandidates({
-	accounts,
 	schedules,
-	spendingIds,
+	candidateIds,
 	incomeScheduleIds = null,
-	today,
 }: {
-	accounts: Account[];
-	schedules: Schedule[];
-	spendingIds: string[];
+	schedules: readonly Schedule[];
+	candidateIds: readonly string[];
 	incomeScheduleIds?: string[] | null;
-	today: string;
 }): Schedule[] {
-	const available = new Set(
-		accounts
-			.filter((account) => account.enabled && !account.archived)
-			.map((account) => account.id),
-	);
-	const destinations = new Set(spendingIds.filter((id) => available.has(id)));
-	const selected = new Set(incomeScheduleIds ?? []);
-	return schedules.filter(
-		(schedule) =>
-			(selected.has(schedule.id) ||
-				(schedule.enabled &&
-					(schedule.endDate === null || schedule.endDate >= today))) &&
-			schedule.sourceAccountId === null &&
-			Boolean(
-				schedule.destinations?.some((destination) =>
-					destinations.has(destination),
-				),
-			),
-	);
+	const shown = new Set([...candidateIds, ...(incomeScheduleIds ?? [])]);
+	return schedules.filter((schedule) => shown.has(schedule.id));
 }

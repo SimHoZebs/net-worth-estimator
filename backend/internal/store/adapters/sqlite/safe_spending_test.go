@@ -21,12 +21,13 @@ func TestSafeSpendingSettingsPersistAndClear(t *testing.T) {
 	if err != nil || empty != nil {
 		t.Fatalf("fresh = %v, %v", empty, err)
 	}
-	if err := database.SetSafeSpendingSettings(types.SafeSpendingSettings{}); err != nil {
-		t.Fatal(err)
+	// The writer shares the decode/HTTP validity rule: the zero payoff day
+	// is rejected instead of silently defaulting to 30.
+	if err := database.SetSafeSpendingSettings(types.SafeSpendingSettings{}); err == nil {
+		t.Fatal("saved settings with zero payoff day")
 	}
-	defaults, err := database.GetSafeSpendingSettings()
-	if err != nil || defaults == nil || defaults.CardPayoffDay != 30 || defaults.SavingsTarget != 0 {
-		t.Fatalf("defaults = %+v, %v", defaults, err)
+	if got, err := database.GetSafeSpendingSettings(); err != nil || got != nil {
+		t.Fatalf("rejected write persisted %+v, %v", got, err)
 	}
 	settings := types.SafeSpendingSettings{
 		CardPayoffDay: 31, SavingsTarget: 345.67,
@@ -44,7 +45,7 @@ func TestSafeSpendingSettingsPersistAndClear(t *testing.T) {
 	}
 	defer database.Close()
 	for _, invalid := range []types.SafeSpendingSettings{
-		{CardPayoffDay: -1}, {CardPayoffDay: 32},
+		{CardPayoffDay: 0}, {CardPayoffDay: -1}, {CardPayoffDay: 32},
 		{SavingsTarget: -1}, {SavingsTarget: math.NaN()}, {SavingsTarget: math.Inf(1)},
 	} {
 		if err := database.SetSafeSpendingSettings(invalid); err == nil {

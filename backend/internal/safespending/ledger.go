@@ -11,18 +11,16 @@ import (
 // belongs to the period containing its date. Left is the paycheck minus its
 // statements, bills and savings goal, signed, and null when any input is
 // unknown. Statements whose payoff predates the ledger stay out of the
-// paychecks but still feed the cash check. Every paycheck in the expansion
-// is published: upcoming paychecks plus up to 12 months of received history
-// for browsing; every received paycheck is marked received.
+// paychecks but still feed the cash check. The caller passes the served
+// paychecks only: from the anchor (the latest received paycheck, or the
+// first upcoming one) through the horizon; every received paycheck is
+// marked received.
 func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string) {
 	s := st.s
 	s.Paychecks = []types.SafeSpendingPaycheck{}
 	if len(forecasts) == 0 {
 		return
 	}
-	// The caller passes every scheduled paycheck in expansion order: up to
-	// 12 months of received history, the latest received paycheck on or
-	// before the cash cut, and upcoming paychecks through the horizon.
 	ledger := forecasts
 	for i, forecast := range ledger {
 		periodEnd := horizon
@@ -49,16 +47,6 @@ func buildPaycheckLedger(st *cutState, forecasts []paydayForecast, statements []
 	assignStatements(st, statements)
 	assignBills(st)
 	deriveLeft(st)
-	published := publishedPayoffs(forecasts, statements, s.CashAsOf)
-	kept := make([]types.SafeSpendingPaycheck, 0, len(s.Paychecks))
-	for _, paycheck := range s.Paychecks {
-		if published[paycheck.Date] {
-			kept = append(kept, paycheck)
-		}
-	}
-	// PeriodStart and the cash check stay anchored to the latest received
-	// paycheck; published history only widens what can be browsed.
-	s.Paychecks = kept
 }
 
 // latestPaycheckOnOrBefore maps a payoff date to the latest ledger paycheck
@@ -79,9 +67,7 @@ func latestPaycheckOnOrBefore(dates []string, payoff string) string {
 // assignStatements maps each priced statement to the latest ledger paycheck
 // on or before its payoff date. A statement whose payoff predates the ledger
 // has no funding paycheck: it stays out of the paychecks but still feeds the
-// cash check and timeline through the priced slices. Historical paychecks
-// are ledger entries too, so a payoff inside a settled period maps to that
-// period.
+// cash check and timeline through the priced slices.
 func assignStatements(st *cutState, statements []statementSlice) {
 	s := st.s
 	if len(s.Paychecks) == 0 {
@@ -101,8 +87,8 @@ func assignStatements(st *cutState, statements []statementSlice) {
 		// Two closes can map to the same payoff-day occurrence in short
 		// months (e.g. closing the 28th with payoff the 30th: Feb 28 and
 		// Mar 28 both pay off Mar 30). Count one statement per card per
-		// payoff so a published historical paycheck never double-subtracts
-		// the same payoff from left.
+		// payoff so a paycheck never double-subtracts the same payoff
+		// from left.
 		duplicate := false
 		for _, existing := range s.Paychecks[owner].Statements {
 			if existing.CardAccountID == slice.cardID && existing.PayoffDate == slice.payoff {
@@ -129,21 +115,20 @@ func assignStatements(st *cutState, statements []statementSlice) {
 // period without bills totals zero; a period with any unpriced bill stays
 // unknown, nulling the total and both splits. A bill with status paid or
 // pending counts as paid, because its money has already left cash or is
-// held; any other known bill counts as scheduled. The scope reaches back
-// across every published historical period.
+// held; any other known bill counts as scheduled.
 func assignBills(st *cutState) {
 	s := st.s
 	if len(s.Paychecks) == 0 {
 		return
 	}
-	// Bills dated before the earliest published period stay display-only.
+	// Bills dated before the anchor period stay display-only.
 	ledgerStart := s.Paychecks[0].Date
 	paid := make([]float64, len(s.Paychecks))
 	scheduled := make([]float64, len(s.Paychecks))
 	unknown := make([]bool, len(s.Paychecks))
 	for _, bill := range s.Bills {
-		// Bills dated before the earliest published period stay
-		// display-only: only in-period occurrences fund a period.
+		// Bills dated before the anchor period stay display-only:
+		// only in-period occurrences fund a period.
 		if bill.Date < ledgerStart {
 			continue
 		}

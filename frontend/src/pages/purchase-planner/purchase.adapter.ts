@@ -96,8 +96,9 @@ function setAsideProgress(
 }
 
 /**
- * Paycheck cards: from the first published paycheck through the last
- * paycheck with a purchase draw, and at least two. Followed by Unplaced and
+ * Paycheck cards: from the anchor paycheck (`periodStart`: the latest
+ * received paycheck, or the first upcoming one) through the last paycheck
+ * with a purchase draw, and at least two. Followed by Unplaced and
  * Excluded rows in queue order.
  */
 export function buildPurchasePlannerModel({
@@ -113,7 +114,14 @@ export function buildPurchasePlannerModel({
 	lastPaycheckDate: string | null;
 } {
 	const itemById = new Map(items.map((item) => [item.purchase.id, item]));
-	const paychecks = summary?.paychecks ?? [];
+	const served = summary?.paychecks ?? [];
+	// Start at the same anchor the server serves from (`periodStart`), so
+	// settled history ahead of the current period never renders here even
+	// when a summary still carries earlier paychecks.
+	const anchorIndex = summary?.periodStart
+		? served.findIndex((paycheck) => paycheck.date >= summary.periodStart)
+		: 0;
+	const paychecks = anchorIndex > 0 ? served.slice(anchorIndex) : served;
 	const progress = setAsideProgress(paychecks);
 
 	let lastDrawIndex = -1;

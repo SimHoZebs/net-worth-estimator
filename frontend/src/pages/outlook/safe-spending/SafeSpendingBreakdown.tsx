@@ -13,6 +13,7 @@ import { shownPaychecks } from "./cardCycles.ts";
 import { firstOfNextMonth } from "./SafeSpendingBudget.tsx";
 import { PaycheckSection } from "./PaycheckSection.tsx";
 import {
+	closingDayMissingText,
 	dueBeforeLabel,
 	SAFE_SPENDING_LABELS as labels,
 } from "./safeSpendingLabels.ts";
@@ -90,7 +91,7 @@ export function SafeSpendingBreakdown({
 		spare >= 0 &&
 		dueBefore >= 0
 	) {
-		const dueLabel = dueBeforeLabel(budgetDate(cash.nextPaycheck));
+		const dueLabel = dueBeforeLabel(budgetDate(summary.nextPaycheck));
 		// Bills read as stripes, reserves as dots; tones match paycheckBudgetGraph.
 		const segments: BarSegment[] = [
 			{
@@ -140,7 +141,7 @@ export function SafeSpendingBreakdown({
 						/>
 					)}
 					<BudgetMetric
-						label={dueBeforeLabel(budgetDate(cash.nextPaycheck))}
+						label={dueBeforeLabel(budgetDate(summary.nextPaycheck))}
 						value={cash.dueBeforeNextPaycheck}
 						testId="details-due-before"
 					/>
@@ -174,6 +175,7 @@ export function SafeSpendingBreakdown({
 								accounts={accounts}
 								cardOrder={cardOrder}
 								billsVisibleBefore={billsVisibleBefore}
+								leftMissingText={closingDayMissingText(summary.reasons)}
 							/>
 						))}
 					</div>

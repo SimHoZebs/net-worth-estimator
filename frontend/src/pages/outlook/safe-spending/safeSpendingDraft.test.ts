@@ -6,7 +6,6 @@ import {
 	dirtySafeSpendingNumericFields,
 	safeSpendingNumericInputs,
 	sameIds,
-	sameSafeSpendingSettings,
 } from "./safeSpendingDraft.ts";
 
 const settings = defaultSafeSpendingSettings;
@@ -51,42 +50,5 @@ describe("safe spending draft comparisons", () => {
 			"card",
 			"loan",
 		]);
-	});
-
-	it("compares complete settings semantically with order-insensitive nullable ids", () => {
-		const saved = {
-			...settings,
-			cardAccountIds: ["card", "cash"],
-			cashAccountIds: null,
-			incomeScheduleIds: ["salary", "bonus"],
-			billScheduleIds: [],
-		};
-		expect(
-			sameSafeSpendingSettings(saved, {
-				...saved,
-				cardAccountIds: ["cash", "card"],
-				cashAccountIds: [],
-				incomeScheduleIds: ["bonus", "salary"],
-				billScheduleIds: null,
-			}),
-		).toBe(true);
-		expect(
-			sameSafeSpendingSettings(saved, { ...saved, savingsTarget: 1 }),
-		).toBe(false);
-		expect(
-			sameSafeSpendingSettings(saved, {
-				...saved,
-				incomeScheduleIds: ["salary"],
-			}),
-		).toBe(false);
-		expect(
-			sameSafeSpendingSettings(settings, { ...settings, cardAccountIds: [] }),
-		).toBe(false);
-		expect(
-			sameSafeSpendingSettings(
-				{ ...settings, cardAccountIds: [] },
-				{ ...settings, cardAccountIds: [] },
-			),
-		).toBe(true);
 	});
 });

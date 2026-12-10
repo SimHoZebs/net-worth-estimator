@@ -73,7 +73,7 @@ func statementInPaycheck(t *testing.T, paycheck types.SafeSpendingPaycheck, card
 //
 // receivedPaycheck = 2026-10-30 ($4,000 scheduled, unclaimed past).
 // nextPaycheck = 2026-11-30. periodStart = 2026-10-30. The received paycheck
-// is published for browsing even with no live statement feeding it:
+// is the first served paycheck even with no live statement feeding it:
 // left(10-30) = $4,000 - $0 statements - $0 bills - $0 goal = $4,000 and
 // left(11-30) = $4,000 - $0 statements - $0 bills - $0 goal = $4,000.
 // cash: available $1,000, due $0, spare $1,000.
@@ -84,9 +84,6 @@ func TestSituationMidCycleBaseline(t *testing.T) {
 	assertMoney(t, s.Cash.Available, 1000)
 	assertMoney(t, s.Cash.DueBeforeNextPaycheck, 0)
 	assertMoney(t, s.Cash.Spare, 1000)
-	if s.Cash.NextPaycheck == nil || *s.Cash.NextPaycheck != "2026-11-30" {
-		t.Fatalf("cash nextPaycheck %v", s.Cash.NextPaycheck)
-	}
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	if upcoming.Received {
 		t.Fatalf("upcoming paycheck marked received %+v", upcoming)
@@ -112,8 +109,8 @@ func TestSituationPaycheckScheduled(t *testing.T) {
 	s := newScenario(t).at(situationCut).cash("main", 1000).paycheck("salary", 4000, 30, "main").build()
 	assertMoney(t, s.Cash.Available, 1000)
 	assertMoney(t, s.Cash.Spare, 1000)
-	// The received paycheck carries nothing live, so only the upcoming
-	// paycheck publishes: $4,000 scheduled with a $4,000 left.
+	// The received paycheck is the anchor; the upcoming paycheck
+	// carries the $4,000 scheduled amount with a $4,000 left.
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.Amount, 4000)
 	assertMoney(t, upcoming.Left, 4000)
@@ -336,8 +333,8 @@ func TestSituationBillPaid(t *testing.T) {
 	assertMoney(t, s.Bills[0].Amount, 250)
 	assertMoney(t, s.Cash.Available, 750)
 	assertMoney(t, s.Cash.Spare, 750)
-	// The received paycheck is published for browsing even with no live
-	// statement feeding it.
+	// The received paycheck is the anchor even with no live statement
+	// feeding it.
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, upcoming.BillsTotal, 0)
 	assertMoney(t, upcoming.Left, 4000)
@@ -455,8 +452,8 @@ func TestSituationNoIncomeConfigured(t *testing.T) {
 	if len(s.Bills) != 0 {
 		t.Fatalf("bills without a payment window %+v", s.Bills)
 	}
-	if s.NextPaycheck != nil || s.Cash.NextPaycheck != nil {
-		t.Fatalf("next paycheck %+v %+v", s.NextPaycheck, s.Cash.NextPaycheck)
+	if s.NextPaycheck != nil {
+		t.Fatalf("next paycheck %+v", s.NextPaycheck)
 	}
 	if s.Cash.Spare != nil || s.Cash.DueBeforeNextPaycheck != nil {
 		t.Fatalf("cash check without a next paycheck %+v", s.Cash)
@@ -569,9 +566,9 @@ func TestSituationCashFallbackSelectsFirstEnabledCash(t *testing.T) {
 // Paycheck salary $7,449.65 monthly on 30th. rent $91.08 once 2026-11-21;
 // housing $3,963.57 once 2026-12-01; laterPeriod $999 once 2027-01-30.
 //
-// The received Oct 30 paycheck is published for browsing even though its
-// only in-scope statement is the settled Oct 19 close. Its period still
-// drives the bills, the cash check and the dated timeline.
+// The received Oct 30 paycheck is the first served paycheck (the anchor)
+// even though its only in-scope statement is the settled Oct 19 close. Its
+// period still drives the bills, the cash check and the dated timeline.
 //
 // Upcoming paycheck 2026-11-30 ($7,449.65 scheduled):
 //
@@ -611,9 +608,6 @@ func TestSituationNovember17Example(t *testing.T) {
 	assertMoney(t, s.Cash.Available, 392)
 	assertMoney(t, s.Cash.DueBeforeNextPaycheck, 91.08)
 	assertMoney(t, s.Cash.Spare, 300.92)
-	if s.Cash.NextPaycheck == nil || *s.Cash.NextPaycheck != "2026-11-30" {
-		t.Fatalf("cash nextPaycheck %v", s.Cash.NextPaycheck)
-	}
 	if s.PeriodStart != "2026-10-30" {
 		t.Fatalf("periodStart %s", s.PeriodStart)
 	}
@@ -621,7 +615,11 @@ func TestSituationNovember17Example(t *testing.T) {
 		t.Fatalf("nextPaycheck %v", s.NextPaycheck)
 	}
 
-	// Published received paycheck, as derived above.
+	// The salary schedule runs from 2024, but history before the anchor is
+	// gone: the first served paycheck is the latest received one (Oct 30).
+	if len(s.Paychecks) == 0 || s.Paychecks[0].Date != "2026-10-30" || !s.Paychecks[0].Received {
+		t.Fatalf("served paychecks do not start at the anchor %+v", s.Paychecks)
+	}
 	upcoming := paycheckByDate(t, s, "2026-11-30")
 	if upcoming.Received || upcoming.PeriodEnd != "2026-12-29" {
 		t.Fatalf("upcoming paycheck %+v", upcoming)

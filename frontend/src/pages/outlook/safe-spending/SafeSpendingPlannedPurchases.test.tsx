@@ -92,7 +92,6 @@ describe("safe spending planned purchases link", () => {
 							cardAccountId: "card-a",
 							start: "2026-10-18",
 							close: "2026-11-17",
-							payoffDate: "2026-11-30",
 							amount: 0,
 							kind: "open",
 							outstanding: 0,

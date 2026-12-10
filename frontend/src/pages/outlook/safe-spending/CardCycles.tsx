@@ -38,10 +38,12 @@ function PaycheckCycles({
 	group,
 	accounts,
 	visibleBefore,
+	leftMissingText,
 }: {
 	group: CardCyclePaycheck;
 	accounts: readonly Account[];
 	visibleBefore?: string;
+	leftMissingText?: string;
 }) {
 	const { paycheck, left, cycles } = group;
 	const paycheckLabel = budgetDate(paycheck.date) ?? paycheck.date;
@@ -63,6 +65,7 @@ function PaycheckCycles({
 						value: left,
 						testId: `paycheck-left-${paycheck.date}`,
 						className: afterSavingsGoalToneClass(left, paycheck.savingsGoal),
+						missingText: leftMissingText,
 					},
 				]}
 			/>
@@ -89,11 +92,14 @@ export function CardCycles({
 	paychecks,
 	accounts,
 	visibleBefore,
+	leftMissingText,
 }: {
 	paychecks: readonly CardCyclePaycheck[];
 	accounts: readonly Account[];
 	/** Hide bill rows dated on or after this UTC YYYY-MM-DD date. */
 	visibleBefore?: string;
+	/** Copy for a null left naming why it is unknown (e.g. a card with no closing day). */
+	leftMissingText?: string;
 }) {
 	return (
 		<>
@@ -103,6 +109,7 @@ export function CardCycles({
 					group={group}
 					accounts={accounts}
 					visibleBefore={visibleBefore}
+					leftMissingText={leftMissingText}
 				/>
 			))}
 		</>

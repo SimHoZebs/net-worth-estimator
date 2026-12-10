@@ -10,7 +10,6 @@
         "cash": {
           "available": null,
           "paycheckToday": null,
-          "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": null,
           "dueItems": [
@@ -25,188 +24,10 @@
         },
         "paychecks": [
           {
-            "date": "2025-11-30",
-            "periodEnd": "2025-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2025-12-30",
-            "periodEnd": "2026-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-01-30",
-            "periodEnd": "2026-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-02-28",
-            "periodEnd": "2026-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-03-30",
-            "periodEnd": "2026-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-04-30",
-            "periodEnd": "2026-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-05-30",
-            "periodEnd": "2026-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-06-30",
-            "periodEnd": "2026-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-07-30",
-            "periodEnd": "2026-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-08-30",
-            "periodEnd": "2026-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-09-30",
-            "periodEnd": "2026-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -230,11 +51,9 @@
           },
           {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -258,11 +77,9 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -286,11 +103,9 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -314,11 +129,9 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -342,11 +155,9 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -370,11 +181,9 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -398,11 +207,9 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -426,11 +233,9 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -454,11 +259,9 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -482,11 +285,9 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -510,11 +311,9 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -538,11 +337,9 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-15",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -566,21 +363,14 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
         "reasons": [
           "cash-baseline-missing"
-        ],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
         ]
       },
       "statements": []
@@ -594,7 +384,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 300.92,
           "dueItems": [
@@ -609,188 +398,10 @@
         },
         "paychecks": [
           {
-            "date": "2025-11-30",
-            "periodEnd": "2025-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2025-12-30",
-            "periodEnd": "2026-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-01-30",
-            "periodEnd": "2026-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-02-28",
-            "periodEnd": "2026-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-03-30",
-            "periodEnd": "2026-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-04-30",
-            "periodEnd": "2026-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-05-30",
-            "periodEnd": "2026-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-06-30",
-            "periodEnd": "2026-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-07-30",
-            "periodEnd": "2026-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-08-30",
-            "periodEnd": "2026-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-09-30",
-            "periodEnd": "2026-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -814,11 +425,9 @@
           },
           {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -842,11 +451,9 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -870,11 +477,9 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -898,11 +503,9 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -926,11 +529,9 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -954,11 +555,9 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -982,11 +581,9 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1010,11 +607,9 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1038,11 +633,9 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1066,11 +659,9 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1094,11 +685,9 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1122,11 +711,9 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-18",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1150,20 +737,13 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": []
     },
@@ -1176,7 +756,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 300.92,
           "dueItems": [
@@ -1191,188 +770,10 @@
         },
         "paychecks": [
           {
-            "date": "2025-11-30",
-            "periodEnd": "2025-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2025-12-30",
-            "periodEnd": "2026-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-01-30",
-            "periodEnd": "2026-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-02-28",
-            "periodEnd": "2026-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-03-30",
-            "periodEnd": "2026-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-04-30",
-            "periodEnd": "2026-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-05-30",
-            "periodEnd": "2026-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-06-30",
-            "periodEnd": "2026-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-07-30",
-            "periodEnd": "2026-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-08-30",
-            "periodEnd": "2026-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-09-30",
-            "periodEnd": "2026-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1396,11 +797,9 @@
           },
           {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1424,11 +823,9 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1452,11 +849,9 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1480,11 +875,9 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1508,11 +901,9 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1536,11 +927,9 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1564,11 +953,9 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1592,11 +979,9 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1620,11 +1005,9 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1648,11 +1031,9 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1676,11 +1057,9 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1704,11 +1083,9 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-19",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -1732,20 +1109,13 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": []
     },
@@ -1758,7 +1128,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-11-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 300.92,
           "dueItems": [
@@ -1773,188 +1142,10 @@
         },
         "paychecks": [
           {
-            "date": "2025-11-30",
-            "periodEnd": "2025-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2025-12-30",
-            "periodEnd": "2026-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-01-30",
-            "periodEnd": "2026-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-02-28",
-            "periodEnd": "2026-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-03-30",
-            "periodEnd": "2026-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-04-30",
-            "periodEnd": "2026-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-05-30",
-            "periodEnd": "2026-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-06-30",
-            "periodEnd": "2026-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-07-30",
-            "periodEnd": "2026-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-08-30",
-            "periodEnd": "2026-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-09-30",
-            "periodEnd": "2026-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -1978,11 +1169,9 @@
           },
           {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2006,11 +1195,9 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2034,11 +1221,9 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2062,11 +1247,9 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2090,11 +1273,9 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2118,11 +1299,9 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2146,11 +1325,9 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2174,11 +1351,9 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2202,11 +1377,9 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2230,11 +1403,9 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2258,11 +1429,9 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2286,11 +1455,9 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-20",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2314,20 +1481,13 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-11-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2026-11-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": []
     },
@@ -2340,7 +1500,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": 7449.65,
-          "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 7750.57,
           "dueItems": [
@@ -2355,216 +1514,10 @@
         },
         "paychecks": [
           {
-            "date": "2025-11-30",
-            "periodEnd": "2025-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2025-12-30",
-            "periodEnd": "2026-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-01-30",
-            "periodEnd": "2026-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-02-28",
-            "periodEnd": "2026-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-03-30",
-            "periodEnd": "2026-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-04-30",
-            "periodEnd": "2026-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-05-30",
-            "periodEnd": "2026-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-06-30",
-            "periodEnd": "2026-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-07-30",
-            "periodEnd": "2026-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-08-30",
-            "periodEnd": "2026-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-09-30",
-            "periodEnd": "2026-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2026-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2588,11 +1541,9 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2616,11 +1567,9 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2644,11 +1593,9 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2672,11 +1619,9 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2700,11 +1645,9 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2728,11 +1671,9 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2756,11 +1697,9 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2784,11 +1723,9 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2812,11 +1749,9 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2840,11 +1775,9 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2868,11 +1801,9 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -2896,11 +1827,9 @@
           },
           {
             "date": "2027-11-30",
-            "periodEnd": "2027-11-30",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -2924,20 +1853,13 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-12-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2026-12-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": []
     },
@@ -2950,7 +1872,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2026-12-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 300.92,
           "dueItems": [
@@ -2965,216 +1886,10 @@
         },
         "paychecks": [
           {
-            "date": "2025-11-30",
-            "periodEnd": "2025-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2025-12-30",
-            "periodEnd": "2026-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-01-30",
-            "periodEnd": "2026-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-02-28",
-            "periodEnd": "2026-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-03-30",
-            "periodEnd": "2026-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-04-30",
-            "periodEnd": "2026-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-05-30",
-            "periodEnd": "2026-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-06-30",
-            "periodEnd": "2026-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-07-30",
-            "periodEnd": "2026-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-08-30",
-            "periodEnd": "2026-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-09-30",
-            "periodEnd": "2026-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2026-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3198,11 +1913,9 @@
           },
           {
             "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3226,11 +1939,9 @@
           },
           {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3254,11 +1965,9 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3282,11 +1991,9 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3310,11 +2017,9 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3338,11 +2043,9 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3366,11 +2069,9 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3394,11 +2095,9 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3422,11 +2121,9 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3450,11 +2147,9 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3478,11 +2173,9 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3506,11 +2199,9 @@
           },
           {
             "date": "2027-11-30",
-            "periodEnd": "2027-12-01",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -3534,20 +2225,13 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2026-12-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2026-12-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": []
     },
@@ -3560,7 +2244,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": null,
-          "nextPaycheck": "2027-02-28",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 300.92,
           "dueItems": [
@@ -3575,240 +2258,10 @@
         },
         "paychecks": [
           {
-            "date": "2026-01-30",
-            "periodEnd": "2026-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-02-28",
-            "periodEnd": "2026-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-03-30",
-            "periodEnd": "2026-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-04-30",
-            "periodEnd": "2026-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-05-30",
-            "periodEnd": "2026-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-06-30",
-            "periodEnd": "2026-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-07-30",
-            "periodEnd": "2026-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-08-30",
-            "periodEnd": "2026-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-09-30",
-            "periodEnd": "2026-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2026-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-12-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2026-12-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-01-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-01-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3832,11 +2285,9 @@
           },
           {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3860,11 +2311,9 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3888,11 +2337,9 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3916,11 +2363,9 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3944,11 +2389,9 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -3972,11 +2415,9 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4000,11 +2441,9 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4028,11 +2467,9 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4056,11 +2493,9 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4084,11 +2519,9 @@
           },
           {
             "date": "2027-11-30",
-            "periodEnd": "2027-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4112,11 +2545,9 @@
           },
           {
             "date": "2027-12-30",
-            "periodEnd": "2028-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4140,11 +2571,9 @@
           },
           {
             "date": "2028-01-30",
-            "periodEnd": "2028-01-31",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -4168,20 +2597,13 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2027-02-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2027-02-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": []
     },
@@ -4194,7 +2616,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": 7449.65,
-          "nextPaycheck": "2027-03-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 7750.57,
           "dueItems": [
@@ -4209,252 +2630,10 @@
         },
         "paychecks": [
           {
-            "date": "2026-02-28",
-            "periodEnd": "2026-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-03-30",
-            "periodEnd": "2026-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-04-30",
-            "periodEnd": "2026-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-05-30",
-            "periodEnd": "2026-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-06-30",
-            "periodEnd": "2026-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-07-30",
-            "periodEnd": "2026-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-08-30",
-            "periodEnd": "2026-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-09-30",
-            "periodEnd": "2026-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 0,
-            "billsPaid": 0,
-            "billsScheduled": 0,
-            "bills": [],
-            "savingsGoal": 0,
-            "left": 7449.65,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-10-30",
-            "periodEnd": "2026-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2026-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-11-30",
-            "periodEnd": "2026-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2026-12-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2026-12-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2026-12-30",
-            "periodEnd": "2027-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-01-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-01-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-01-30",
-            "periodEnd": "2027-02-27",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-02-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-02-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4478,11 +2657,9 @@
           },
           {
             "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4506,11 +2683,9 @@
           },
           {
             "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4534,11 +2709,9 @@
           },
           {
             "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4562,11 +2735,9 @@
           },
           {
             "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4590,11 +2761,9 @@
           },
           {
             "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4618,11 +2787,9 @@
           },
           {
             "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4646,11 +2813,9 @@
           },
           {
             "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4674,11 +2839,9 @@
           },
           {
             "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4702,11 +2865,9 @@
           },
           {
             "date": "2027-11-30",
-            "periodEnd": "2027-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4730,11 +2891,9 @@
           },
           {
             "date": "2027-12-30",
-            "periodEnd": "2028-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4758,11 +2917,9 @@
           },
           {
             "date": "2028-01-30",
-            "periodEnd": "2028-02-28",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -4798,20 +2955,13 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2027-03-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2027-03-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": []
     },
@@ -4824,7 +2974,6 @@
         "cash": {
           "available": 392,
           "paycheckToday": 7449.65,
-          "nextPaycheck": "2028-03-30",
           "dueBeforeNextPaycheck": 91.08,
           "spare": 7750.57,
           "dueItems": [
@@ -4839,348 +2988,10 @@
         },
         "paychecks": [
           {
-            "date": "2027-02-28",
-            "periodEnd": "2027-03-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-03-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-03-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-03-30",
-            "periodEnd": "2027-04-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-04-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-04-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-04-30",
-            "periodEnd": "2027-05-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-05-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-05-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-05-30",
-            "periodEnd": "2027-06-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-06-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-06-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-06-30",
-            "periodEnd": "2027-07-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-07-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-07-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-07-30",
-            "periodEnd": "2027-08-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-08-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-08-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-08-30",
-            "periodEnd": "2027-09-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-09-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-09-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-09-30",
-            "periodEnd": "2027-10-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-10-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-10-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-10-30",
-            "periodEnd": "2027-11-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-11-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-11-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-11-30",
-            "periodEnd": "2027-12-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2027-12-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2027-12-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2027-12-30",
-            "periodEnd": "2028-01-29",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2028-01-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2028-01-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
-            "date": "2028-01-30",
-            "periodEnd": "2028-02-28",
-            "amount": 7449.65,
-            "received": true,
-            "statements": [],
-            "billsTotal": 91.08,
-            "billsPaid": 0,
-            "billsScheduled": 91.08,
-            "bills": [
-              {
-                "id": "schedule:rent:2028-02-21",
-                "transactionId": null,
-                "actualDate": null,
-                "scheduleId": "rent",
-                "accountId": "main",
-                "name": "rent",
-                "date": "2028-02-21",
-                "amount": 91.08,
-                "status": "unpaid"
-              }
-            ],
-            "savingsGoal": 0,
-            "left": 7358.57,
-            "cashLow": null,
-            "purchases": [],
-            "purchasesTotal": 0
-          },
-          {
             "date": "2028-02-29",
-            "periodEnd": "2028-03-29",
             "amount": 7449.65,
             "received": true,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5204,11 +3015,9 @@
           },
           {
             "date": "2028-03-30",
-            "periodEnd": "2028-04-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5232,11 +3041,9 @@
           },
           {
             "date": "2028-04-30",
-            "periodEnd": "2028-05-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5260,11 +3067,9 @@
           },
           {
             "date": "2028-05-30",
-            "periodEnd": "2028-06-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5288,11 +3093,9 @@
           },
           {
             "date": "2028-06-30",
-            "periodEnd": "2028-07-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5316,11 +3119,9 @@
           },
           {
             "date": "2028-07-30",
-            "periodEnd": "2028-08-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5344,11 +3145,9 @@
           },
           {
             "date": "2028-08-30",
-            "periodEnd": "2028-09-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5372,11 +3171,9 @@
           },
           {
             "date": "2028-09-30",
-            "periodEnd": "2028-10-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5400,11 +3197,9 @@
           },
           {
             "date": "2028-10-30",
-            "periodEnd": "2028-11-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5428,11 +3223,9 @@
           },
           {
             "date": "2028-11-30",
-            "periodEnd": "2028-12-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5456,11 +3249,9 @@
           },
           {
             "date": "2028-12-30",
-            "periodEnd": "2029-01-29",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5484,11 +3275,9 @@
           },
           {
             "date": "2029-01-30",
-            "periodEnd": "2029-02-27",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 91.08,
             "billsPaid": 0,
             "billsScheduled": 91.08,
             "bills": [
@@ -5512,11 +3301,9 @@
           },
           {
             "date": "2029-02-28",
-            "periodEnd": "2029-02-28",
             "amount": 7449.65,
             "received": false,
             "statements": [],
-            "billsTotal": 0,
             "billsPaid": 0,
             "billsScheduled": 0,
             "bills": [],
@@ -5540,20 +3327,13 @@
         "effectiveIncomeScheduleIds": [
           "salary"
         ],
-        "reasons": [],
-        "bills": [
-          {
-            "id": "schedule:rent:2028-03-21",
-            "transactionId": null,
-            "actualDate": null,
-            "scheduleId": "rent",
-            "accountId": "main",
-            "name": "rent",
-            "date": "2028-03-21",
-            "amount": 91.08,
-            "status": "unpaid"
-          }
-        ]
+        "candidateBillScheduleIds": [
+          "rent"
+        ],
+        "candidateIncomeScheduleIds": [
+          "salary"
+        ],
+        "reasons": []
       },
       "statements": []
     }

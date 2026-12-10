@@ -57,13 +57,18 @@ beforeEach(() => {
 
 describe("SafeSpendingBreakdown spare cash breakdown", () => {
 	it("shows cash, today's paycheck when present, due-before subtotal, every due item in order, then spare cash", () => {
+		// Producer-consistent arithmetic: the due items sum to
+		// dueBeforeNextPaycheck in cents ($50.00 + $15.58 + $25.50 = $91.08),
+		// the statement payoff is strictly before the next paycheck, and
+		// spare = available + paycheckToday - dueBefore
+		// ($392.00 + $7,449.65 - $91.08 = $7,750.57).
 		const summary = summaryFixture({
+			nextPaycheck: "2026-11-30",
 			cash: {
 				available: 392,
 				paycheckToday: 7449.65,
-				nextPaycheck: "2026-11-30",
 				dueBeforeNextPaycheck: 91.08,
-				spare: 7282.63,
+				spare: 7750.57,
 				dueItems: [
 					{
 						kind: "bill",
@@ -73,13 +78,6 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 						name: "Rent",
 					},
 					{
-						kind: "bill",
-						date: "2026-11-22",
-						amount: null,
-						billId: "schedule:mystery:2026-11-22",
-						name: "Mystery bill",
-					},
-					{
 						kind: "purchase",
 						date: "2026-11-26",
 						amount: 15.58,
@@ -87,10 +85,9 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 					},
 					{
 						kind: "statement",
-						date: "2026-11-30",
+						date: "2026-11-29",
 						amount: 25.5,
 						cardAccountId: "card-a",
-						close: "2026-11-17",
 					},
 				],
 			},
@@ -108,20 +105,21 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 		expect(rows[1]).toBe("Today's paycheck");
 		expect(rows[2]).toBe("Due before Nov 30");
 		expect(rows).toContain("Nov 21 Rent");
-		expect(rows).toContain("Nov 22 Mystery bill");
 		expect(rows).toContain("Nov 26 Laptop");
-		expect(rows).toContain("Nov 30 Card A statement");
+		expect(rows).toContain("Nov 29 Card A statement");
 		expect(rows.at(-1)).toBe("Spare cash");
 		expect(
 			screen.getByText("Due before Nov 30").parentElement?.textContent,
 		).toContain("$91.08");
+		expect(screen.getByText("Spare cash").parentElement?.textContent).toContain(
+			"$7,750.57",
+		);
 
 		const dueLabels = rows.slice(3, -1);
 		expect(dueLabels).toEqual([
 			"Nov 21 Rent",
-			"Nov 22 Mystery bill",
 			"Nov 26 Laptop",
-			"Nov 30 Card A statement",
+			"Nov 29 Card A statement",
 		]);
 	});
 
@@ -131,7 +129,6 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 				cash: {
 					available: 392,
 					paycheckToday: null,
-					nextPaycheck: "2026-11-30",
 					dueBeforeNextPaycheck: 0,
 					spare: 392,
 					dueItems: [],
@@ -150,10 +147,10 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 	it("shows null due amounts as Unavailable and known amounts exactly", () => {
 		renderBreakdown(
 			summaryFixture({
+				nextPaycheck: null,
 				cash: {
 					available: 100,
 					paycheckToday: null,
-					nextPaycheck: null,
 					dueBeforeNextPaycheck: null,
 					spare: null,
 					dueItems: [
@@ -181,7 +178,6 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 				cash: {
 					available: 1,
 					paycheckToday: null,
-					nextPaycheck: null,
 					dueBeforeNextPaycheck: 1,
 					spare: 0,
 					dueItems: [
@@ -211,7 +207,6 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 				cash: {
 					available: 392,
 					paycheckToday: null,
-					nextPaycheck: "2026-11-30",
 					dueBeforeNextPaycheck: 91.08,
 					spare: 300.92,
 					dueItems: [],
@@ -253,10 +248,10 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 	it("adds today's paycheck to the cash pool when one lands today", () => {
 		renderBreakdown(
 			summaryFixture({
+				nextPaycheck: "2026-12-30",
 				cash: {
 					available: 392,
 					paycheckToday: 7449.65,
-					nextPaycheck: "2026-12-30",
 					dueBeforeNextPaycheck: 6854.13,
 					spare: 987.52,
 					dueItems: [],
@@ -304,7 +299,6 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 					cash: {
 						available: fallback.available,
 						paycheckToday: null,
-						nextPaycheck: "2026-11-30",
 						dueBeforeNextPaycheck: fallback.dueBeforeNextPaycheck,
 						spare: fallback.spare,
 						dueItems: [],
@@ -326,7 +320,6 @@ describe("SafeSpendingBreakdown per-paycheck breakdown", () => {
 				paychecks: [
 					paycheck({
 						date: "2026-10-30",
-						periodEnd: "2026-11-29",
 						received: true,
 						statements: [],
 						bills: [
@@ -343,7 +336,7 @@ describe("SafeSpendingBreakdown per-paycheck breakdown", () => {
 							},
 						],
 					}),
-					paycheck({ date: "2026-11-30", periodEnd: "2026-12-29" }),
+					paycheck({ date: "2026-11-30" }),
 				],
 			}),
 		);

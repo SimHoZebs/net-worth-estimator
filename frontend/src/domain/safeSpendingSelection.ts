@@ -12,11 +12,10 @@ export function resolveStoredIds(
 	return stored.filter((id) => known.has(id));
 }
 
-/** Toggle rule for explicit selections (cash accounts, bills, and income
- * sources). Null means the server-owned automatic set; toggling back to
- * that set collapses to null. An explicit empty list means none and never
- * collapses back to null. Not for cards (`null`=all, `[]`=none need no
- * collapse). */
+/** Toggle rule for explicit selections (cards, cash accounts, bills, and
+ * income sources). Null means the server-owned automatic set; toggling back
+ * to that set collapses to null. An explicit empty list means none and never
+ * collapses back to null. */
 export function toggleEffectiveId(
 	stored: string[] | null,
 	knownIds: readonly string[],

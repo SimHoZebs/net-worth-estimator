@@ -37,12 +37,13 @@ paycheck has purchase draws.
 
 Under the **Left for card spending** caption each paycheck shows signed
 numbers side by side: **From income** and **After savings goal** on the
-card, with **With cash** as a third column on Planned purchases only. On the
-card, After savings goal takes the warning tone when it is negative while
+card, with **With cash** as a third column on Planned purchases only.
+After savings goal takes the warning tone when it is negative while
 From income is zero or more, so spending only eats into the savings goal,
 and the danger tone once From income is below zero, so the goal never reads
 as a hard spending limit. Any other negative value keeps the danger tone
-with a minus sign; an unknown value reads "Unavailable".
+with a minus sign; an unknown value reads "Unavailable", except that a card
+whose statement closing day is unknown names that card instead.
 
 Per paycheck, bills split into **Bills paid** (`paid` or `pending`) and
 **Bills scheduled** (`unpaid` or `unknown`). On Safe Spending only itemized
@@ -121,12 +122,11 @@ out of the published paychecks, though the cash check still covers its payoff
 when it falls due before the next paycheck. For every published paycheck,
 every statement whose payoff maps to it is in scope: the scope reaches back
 to the earliest close whose payoff is on or after the ledger start, so no
-published left omits a statement that funds it. Every paycheck in the
-expansion is published — every upcoming paycheck, and every received paycheck
-in the 12-month history window, even a settled one with no live statement
-feeding it — so Previous steps back through settled periods. Publishing
-history never moves cash; spare, due, the timeline, and served bills stay
-anchored to the latest received period, and unlinked history stays out of the
+published left omits a statement that funds it. The served paychecks run
+from the latest received paycheck (or the first upcoming one when none has
+been received) through the horizon, even when the anchor carries no live
+statement feeding it. Spare, due, the timeline, and the bills stay anchored
+to that same period, and unlinked occurrences before it stay out of the
 cash forecast.
 
 ## Cash check
@@ -191,8 +191,7 @@ shows. Due item labels read `<Mon D> <name>`. `cash.dueItems` is never null and
 lists every counted contribution in date order; contributions whose known
 amount is exactly zero in cents are omitted. Each item carries `kind`
 (`bill`, `statement`, `purchase`), `date`, `amount` (null when unknown),
-`billId?`, `name?` (bill name), `cardAccountId?`, `close?` (statement
-close), `purchaseId?`. A bill row names the bill; a statement row reads
+`billId?`, `name?` (bill name), `cardAccountId?`, `purchaseId?`. A bill row names the bill; a statement row reads
 `<card name> statement`; a purchase row uses the purchase's display name.
 Invariant: when `cash.dueBeforeNextPaycheck` is known, the items'
 amounts sum to it exactly in cents; when it is unknown, every contribution
@@ -310,7 +309,9 @@ which selects no income) is authoritative. `billScheduleIds` names the bill
 schedules with the same null-means-automatic shape, where an explicit empty
 list likewise selects no bills. The served `effectiveIncomeScheduleIds`
 and `effectiveBillScheduleIds` report the schedule ids the server actually
-used. An unsaved settings document resolves to null income. Stored
+used, and the served `candidateIncomeScheduleIds` and
+`candidateBillScheduleIds` list every eligible schedule the Configure
+toggles offer. An unsaved settings document resolves to null income. Stored
 documents convert through the offline body in `deploy/migrate.sh` (see
 `deploy/MIGRATIONS.md`); no settings are created for a user without a saved
 document. Deleting a manual account removes it from the stored card and cash
@@ -322,8 +323,8 @@ empty card distinction are preserved.
 The worked example lives in `TestSituationNovember17Example` in
 `backend/internal/safespending/situations_test.go`. Read the arithmetic
 there, not here, so the doc cannot drift from the pins. In brief, the
-received paycheck is published for browsing even though no live statement
-feeds it, while its period still drives the bills, the cash check and the
-dated timeline. The next paycheck funds both card statements together with
+received paycheck is the first served paycheck even though no live
+statement feeds it, while its period still drives the bills, the cash check
+and the dated timeline. The next paycheck funds both card statements together with
 the in-period housing bill, and rent falling in the received period counts
 in the cash due before that next paycheck.

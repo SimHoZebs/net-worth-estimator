@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/tabs.tsx";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { PaycheckSection } from "@/pages/outlook/safe-spending/PaycheckSection.tsx";
+import { closingDayMissingText } from "@/pages/outlook/safe-spending/safeSpendingLabels.ts";
 import type { Account, PlannedPurchase } from "../../domain/model.ts";
 import { buildPurchasePlannerModel } from "./purchase.adapter.ts";
 import type {
@@ -36,11 +37,13 @@ function PaycheckCardView({
 	card,
 	accounts,
 	cardOrder,
+	leftMissingText,
 	onInspect,
 }: {
 	card: PaycheckCard;
 	accounts: Account[];
 	cardOrder: readonly string[];
+	leftMissingText?: string;
 	onInspect: (purchase: PlannedPurchase) => void;
 }) {
 	const { paycheck } = card;
@@ -54,6 +57,7 @@ function PaycheckCardView({
 			cardOrder={cardOrder}
 			purchaseMode="individual"
 			purchaseName={purchaseName}
+			leftMissingText={leftMissingText}
 		>
 			{card.draws.length > 0 && (
 				<ol
@@ -192,6 +196,7 @@ export function PurchasePlanner({
 								key={card.paycheck.date}
 								card={card}
 								accounts={accounts}
+								leftMissingText={closingDayMissingText(summary?.reasons)}
 								cardOrder={
 									cardOrder.length
 										? cardOrder

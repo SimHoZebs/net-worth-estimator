@@ -72,12 +72,34 @@ describe("buildPurchasePlannerModel", () => {
 	function summaryWith(
 		paychecks: SafeSpendingSummary["paychecks"],
 		plannedPurchases: PlannedPurchaseSummary[],
+		periodStart = "",
 	): SafeSpendingSummary {
 		return {
 			paychecks,
 			plannedPurchases,
+			periodStart,
 		} as SafeSpendingSummary;
 	}
+
+	const paycheckRow = (
+		date: string,
+		received: boolean,
+		draws: { purchaseId: string; amount: number; kind: "buy" | "set-aside" }[],
+	): NonNullable<SafeSpendingSummary["paychecks"]>[number] =>
+		({
+			date,
+			amount: 4000,
+			received,
+			statements: [],
+			billsPaid: 0,
+			billsScheduled: 0,
+			bills: [],
+			savingsGoal: 0,
+			left: 1000,
+			cashLow: null,
+			purchases: draws,
+			purchasesTotal: draws.reduce((sum, draw) => sum + draw.amount, 0),
+		}) as NonNullable<SafeSpendingSummary["paychecks"]>[number];
 
 	it("groups set-aside draws with progress and per-purchase totals", () => {
 		const savedPurchase = { ...saved, setAsidePerPaycheck: 800 };
@@ -97,11 +119,9 @@ describe("buildPurchasePlannerModel", () => {
 				[
 					{
 						date: "2026-12-30",
-						periodEnd: "2027-01-29",
 						amount: 7449.65,
 						received: false,
 						statements: [],
-						billsTotal: 0,
 						billsPaid: null,
 						billsScheduled: null,
 						bills: [],
@@ -115,11 +135,9 @@ describe("buildPurchasePlannerModel", () => {
 					},
 					{
 						date: "2027-01-30",
-						periodEnd: "2027-02-27",
 						amount: 7449.65,
 						received: false,
 						statements: [],
-						billsTotal: 0,
 						billsPaid: null,
 						billsScheduled: null,
 						bills: [],
@@ -142,6 +160,33 @@ describe("buildPurchasePlannerModel", () => {
 		expect(draws.map((draw) => draw.setAside)).toEqual([
 			{ amount: 800, index: 1, total: 2 },
 			{ amount: 800, index: 2, total: 2 },
+		]);
+	});
+
+	it("starts at the anchor paycheck, not at settled history", () => {
+		const items = toPurchaseViewItems({
+			purchases: [saved],
+			accounts,
+			placements: [placement({})],
+		});
+		const model = buildPurchasePlannerModel({
+			summary: summaryWith(
+				[
+					paycheckRow("2026-08-30", true, []),
+					paycheckRow("2026-09-30", true, []),
+					paycheckRow("2026-10-30", true, []),
+					paycheckRow("2026-11-30", false, [
+						{ purchaseId: "laptop", amount: 2400, kind: "buy" },
+					]),
+				],
+				[placement({})],
+				"2026-10-30",
+			),
+			items,
+		});
+		expect(model.paychecks.map((card) => card.paycheck.date)).toEqual([
+			"2026-10-30",
+			"2026-11-30",
 		]);
 	});
 

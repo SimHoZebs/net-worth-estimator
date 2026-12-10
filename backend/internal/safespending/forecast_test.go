@@ -106,9 +106,6 @@ func TestConfiguredPayoffDoesNotMoveScheduledIncome(t *testing.T) {
 	}
 	first := paycheckByDate(t, s, "2026-11-30")
 	assertMoney(t, first.Amount, 400)
-	if s.Cash.NextPaycheck == nil || *s.Cash.NextPaycheck != "2026-11-30" {
-		t.Fatalf("cash nextPaycheck %v", s.Cash.NextPaycheck)
-	}
 }
 
 // A later shortfall still limits the cash timeline even when later income is

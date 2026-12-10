@@ -56,7 +56,7 @@ func (f cashFlow) checkpoint(opening *float64, through string) (balance, low *fl
 // statement still carries an outstanding remainder. Any unknown due leaves
 // spare unknown with its reason already recorded, never an invented zero.
 //
-// Browsable history never inflates cash: bills dated before PeriodStart
+// Pre-anchor history never inflates cash: bills dated before PeriodStart
 // without a linked or barred claim are skipped, and a statement whose payoff
 // predates PeriodStart counts only while an outstanding remainder is still
 // owed before the next paycheck; settled zero-outstanding has no effect.
@@ -123,7 +123,7 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 		if bill.Date >= *next {
 			continue
 		}
-		// Unlinked history outside the received period says nothing about
+		// An unlinked bill outside the received period says nothing about
 		// payment; it stays out of the cash check.
 		if bill.Date < s.PeriodStart && bill.TransactionID == nil {
 			continue
@@ -169,7 +169,6 @@ func computeCashCheck(st *cutState, statements []statementSlice, forecasts []pay
 			Kind:          "statement",
 			Date:          slice.payoff,
 			CardAccountID: slice.cardID,
-			Close:         slice.close,
 		}
 		if owed == nil {
 			known = false
@@ -220,7 +219,7 @@ func computeTimeline(st *cutState, forecasts []paydayForecast, statements []stat
 	computePaycheckCashLows(st, flow)
 }
 
-// computePaycheckCashLows records each published paycheck's lowest projected
+// computePaycheckCashLows records each served paycheck's lowest projected
 // cash within its own period, on the same dated timeline that reports
 // forecastCashRoom. The paycheck covering the cash cut (the latest received
 // period) has its window start at the cash cut using the cash available now,
@@ -231,8 +230,8 @@ func computeTimeline(st *cutState, forecasts []paydayForecast, statements []stat
 // checkpoint inside the window, and the pre-paycheck carried balance is not
 // a candidate. A later window with no dated checkpoint has constant cash,
 // so its low is the carried entering balance.
-// Browsable history periods predate the cash cut and are not on the forward
-// timeline, so their cashLow stays null rather than inventing a past low.
+// Paychecks before PeriodStart predate the forward timeline, so their
+// cashLow stays null rather than inventing a past low.
 // Savings goals never enter: they move money
 // between displayed amounts without moving observed cash. Set-asides never
 // enter either: only the accepted placed-purchase debits in extra count.
@@ -337,9 +336,10 @@ func enteringBalance(opening *float64, dates []string, balances []float64, start
 // baseCashFlow builds the dated cash timeline without planned-purchase
 // draws: every bill once at its date, scheduled income, every priced
 // statement at its payoff. Unknown amounts mark the day unknown.
-// Browsable history is ignored: unlinked bills before PeriodStart are
-// skipped, and a historical statement contributes only an outstanding
-// remainder due before the next paycheck; settled history has no effect.
+// Pre-anchor history is ignored: unlinked bills before PeriodStart are
+// skipped, and a statement whose payoff predates PeriodStart contributes
+// only an outstanding remainder due before the next paycheck; a settled
+// remainder has no effect.
 func baseCashFlow(st *cutState, forecasts []paydayForecast, statements []statementSlice, horizon string) cashFlow {
 	s := st.s
 	flow := cashFlow{}

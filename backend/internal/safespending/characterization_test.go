@@ -26,7 +26,8 @@ const characterizationDir = "testdata/characterization"
 const characterizationAnchorMonth = "2026-11"
 
 // uiSummarySnapshot is exactly the UI-read slice of SafeSpendingSummary pinned
-// by the characterization goldens. Bills carry every JSON field.
+// by the characterization goldens. Internal-only fields (periodEnd,
+// billsTotal, payoffDate, top-level bills) ride off-JSON and never appear.
 type uiSummarySnapshot struct {
 	CashAsOf                   string                       `json:"cashAsOf"`
 	Cash                       types.SafeSpendingCash       `json:"cash"`
@@ -38,14 +39,14 @@ type uiSummarySnapshot struct {
 	EffectiveCardAccountIDs    []string                     `json:"effectiveCardAccountIds"`
 	EffectiveBillScheduleIDs   []string                     `json:"effectiveBillScheduleIds"`
 	EffectiveIncomeScheduleIDs []string                     `json:"effectiveIncomeScheduleIds"`
+	CandidateBillScheduleIDs   []string                     `json:"candidateBillScheduleIds"`
+	CandidateIncomeScheduleIDs []string                     `json:"candidateIncomeScheduleIds"`
 	Reasons                    []string                     `json:"reasons"`
-	Bills                      []types.SafeSpendingBill     `json:"bills"`
 }
 
 func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
 	reasons := append([]string{}, s.Reasons...)
 	sort.Strings(reasons)
-	bills := append([]types.SafeSpendingBill{}, s.Bills...)
 	paychecks := append([]types.SafeSpendingPaycheck{}, s.Paychecks...)
 	return uiSummarySnapshot{
 		CashAsOf:                   s.CashAsOf,
@@ -58,8 +59,9 @@ func snapshotUI(s types.SafeSpendingSummary) uiSummarySnapshot {
 		EffectiveCardAccountIDs:    s.EffectiveCardAccountIDs,
 		EffectiveBillScheduleIDs:   s.EffectiveBillScheduleIDs,
 		EffectiveIncomeScheduleIDs: s.EffectiveIncomeScheduleIDs,
+		CandidateBillScheduleIDs:   s.CandidateBillScheduleIDs,
+		CandidateIncomeScheduleIDs: s.CandidateIncomeScheduleIDs,
 		Reasons:                    reasons,
-		Bills:                      bills,
 	}
 }
 

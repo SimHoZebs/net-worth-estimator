@@ -9,7 +9,6 @@ test.afterEach(async ({ page }) => {
 
 const novemberPaycheck = {
 	date: "2026-11-30",
-	periodEnd: "2026-12-29",
 	amount: 7449.65,
 	received: false,
 	statements: [
@@ -17,20 +16,19 @@ const novemberPaycheck = {
 			cardAccountId: "card-a",
 			start: "2026-10-18",
 			close: "2026-11-17",
-			payoffDate: "2026-11-30",
 			amount: 275.55,
 			kind: "closed",
+			outstanding: 275.55,
 		},
 		{
 			cardAccountId: "card-b",
 			start: "2026-10-20",
 			close: "2026-11-19",
-			payoffDate: "2026-11-30",
 			amount: 2615.01,
 			kind: "open",
+			outstanding: 2615.01,
 		},
 	],
-	billsTotal: 3963.57,
 	billsPaid: 0,
 	billsScheduled: 3963.57,
 	bills: [
@@ -49,11 +47,12 @@ const novemberPaycheck = {
 	savingsGoal: 500,
 	left: 95.52,
 	cashLow: 300.92,
+	purchases: [],
+	purchasesTotal: 0,
 };
 
 const decemberPaycheck = {
 	date: "2026-12-30",
-	periodEnd: "2027-01-29",
 	amount: 7449.65,
 	received: false,
 	statements: [
@@ -61,26 +60,27 @@ const decemberPaycheck = {
 			cardAccountId: "card-a",
 			start: "2026-11-18",
 			close: "2026-12-17",
-			payoffDate: "2026-12-30",
 			amount: 0,
 			kind: "open",
+			outstanding: 0,
 		},
 		{
 			cardAccountId: "card-b",
 			start: "2026-11-20",
 			close: "2026-12-19",
-			payoffDate: "2026-12-30",
 			amount: 0,
 			kind: "scheduled",
+			outstanding: 0,
 		},
 	],
-	billsTotal: 0,
 	billsPaid: 0,
 	billsScheduled: 0,
 	bills: [],
 	savingsGoal: 500,
 	left: 6949.65,
 	cashLow: 896.44,
+	purchases: [],
+	purchasesTotal: 0,
 };
 
 const ledger = {
@@ -90,26 +90,24 @@ const ledger = {
 	effectiveCashAccountIds: ["checking"],
 	effectiveCardAccountIds: [],
 	effectiveBillScheduleIds: [],
+	// Producer-shaped cash: due items sum to dueBeforeNextPaycheck, and
+	// spare = available + paycheckToday - dueBefore ($392.00 - $91.08).
 	cash: {
 		available: 392,
-		nextPaycheck: "2026-11-30",
+		paycheckToday: null,
 		dueBeforeNextPaycheck: 91.08,
 		spare: 300.92,
+		dueItems: [
+			{
+				kind: "bill",
+				date: "2026-11-21",
+				amount: 91.08,
+				billId: "schedule:rent:2026-11-21",
+				name: "rent",
+			},
+		],
 	},
 	paychecks: [novemberPaycheck, decemberPaycheck],
-	bills: [
-		{
-			id: "rent",
-			date: "2026-10-28",
-			actualDate: "2026-11-02",
-			status: "paid",
-			name: "Synthetic rent",
-			amount: 175,
-			accountId: "checking",
-			scheduleId: null,
-			transactionId: null,
-		},
-	],
 };
 
 async function overrideSummary(
@@ -250,7 +248,6 @@ test("an unknown paycheck leaves left for card spending unknown without hiding p
 					...statement,
 					amount: null,
 				})),
-				billsTotal: null,
 				billsPaid: null,
 				billsScheduled: null,
 				left: null,
@@ -283,9 +280,10 @@ test("missing and negative amounts leave independently known evidence visible", 
 	await overrideSummary(page, {
 		cash: {
 			available: null,
-			nextPaycheck: "2026-11-30",
+			paycheckToday: null,
 			dueBeforeNextPaycheck: null,
 			spare: null,
+			dueItems: [],
 		},
 		reasons: ["cash-baseline-missing"],
 		paychecks: [

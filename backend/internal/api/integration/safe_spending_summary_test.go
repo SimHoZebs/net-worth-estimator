@@ -89,9 +89,13 @@ func TestSafeSpendingSummaryExcludesUnclaimedPendingIncomeFromLedger(t *testing.
 	// paycheck carries its scheduled amount minus the in-period commitments.
 	// The commitments fall due on the next paycheck itself, so spare cash
 	// stays whole: nothing is due before it.
+	billsSplit := 0.0
+	if len(got.Paychecks) > 0 && got.Paychecks[0].BillsPaid != nil && got.Paychecks[0].BillsScheduled != nil {
+		billsSplit = *got.Paychecks[0].BillsPaid + *got.Paychecks[0].BillsScheduled
+	}
 	if got.Cash.Available == nil || *got.Cash.Available != available ||
 		len(got.Paychecks) == 0 || got.Paychecks[0].Amount == nil || *got.Paychecks[0].Amount != 7458.34 ||
-		got.Paychecks[0].BillsTotal == nil || *got.Paychecks[0].BillsTotal != 5845.45 ||
+		billsSplit != 5845.45 ||
 		got.Paychecks[0].Left == nil || *got.Paychecks[0].Left != 1612.89 ||
 		got.Cash.Spare == nil || *got.Cash.Spare != available {
 		value := func(v *float64) any {
@@ -181,7 +185,12 @@ func TestSafeSpendingSummaryHTTPAndUserIsolation(t *testing.T) {
 		// The monthly bill recurs from today into the first period: today's
 		// occurrence is inside the bills window with no exact claim, and
 		// next month's falls inside the first paycheck period.
-		if got.CashAsOf != day || got.Revision != revision || len(got.Bills) != 2 || got.Bills[0].Name != subject+" bill" || got.Bills[0].Status != "unpaid" || got.Bills[0].Date != day {
+		// Today's overdue occurrence surfaces as a due item (the top-level
+		// bill list is internal now), and next month's lands in the first
+		// paycheck's bill rows.
+		if got.CashAsOf != day || got.Revision != revision || len(got.Cash.DueItems) != 1 ||
+			got.Cash.DueItems[0].Kind != "bill" || got.Cash.DueItems[0].Name != subject+" bill" || got.Cash.DueItems[0].Date != day ||
+			len(got.Paychecks) == 0 || len(got.Paychecks[0].Bills) != 1 || got.Paychecks[0].Bills[0].Name != subject+" bill" || got.Paychecks[0].Bills[0].Status != "unpaid" {
 			t.Fatalf("%s summary %+v", subject, got)
 		}
 		// The pre-payday bill is overdue, so cash reflects the account display basis.

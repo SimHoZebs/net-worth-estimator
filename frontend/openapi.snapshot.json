@@ -6348,9 +6348,6 @@
 						},
 						"type": ["array", "null"]
 					},
-					"nextPaycheck": {
-						"type": ["string", "null"]
-					},
 					"paycheckToday": {
 						"format": "double",
 						"type": ["number", "null"]
@@ -6363,7 +6360,6 @@
 				"required": [
 					"available",
 					"paycheckToday",
-					"nextPaycheck",
 					"dueBeforeNextPaycheck",
 					"spare",
 					"dueItems"
@@ -6384,10 +6380,6 @@
 					},
 					"cardAccountId": {
 						"description": "Card account id for kind=statement",
-						"type": "string"
-					},
-					"close": {
-						"description": "Statement close date for kind=statement",
 						"type": "string"
 					},
 					"date": {
@@ -6453,10 +6445,6 @@
 						"format": "double",
 						"type": ["number", "null"]
 					},
-					"billsTotal": {
-						"format": "double",
-						"type": ["number", "null"]
-					},
 					"cashLow": {
 						"description": "Lowest projected cash balance within this paycheck period",
 						"format": "double",
@@ -6468,10 +6456,6 @@
 					"left": {
 						"format": "double",
 						"type": ["number", "null"]
-					},
-					"periodEnd": {
-						"description": "Inclusive UTC end date of the paycheck period, the day before the next paycheck",
-						"type": "string"
 					},
 					"purchases": {
 						"items": {
@@ -6500,11 +6484,9 @@
 				},
 				"required": [
 					"date",
-					"periodEnd",
 					"amount",
 					"received",
 					"statements",
-					"billsTotal",
 					"billsPaid",
 					"billsScheduled",
 					"bills",
@@ -6537,9 +6519,6 @@
 						"format": "double",
 						"type": ["number", "null"]
 					},
-					"payoffDate": {
-						"type": "string"
-					},
 					"start": {
 						"description": "Day after the previous statement close",
 						"type": "string"
@@ -6549,7 +6528,6 @@
 					"cardAccountId",
 					"start",
 					"close",
-					"payoffDate",
 					"amount",
 					"kind",
 					"outstanding"
@@ -6636,9 +6614,17 @@
 						"readOnly": true,
 						"type": "string"
 					},
-					"bills": {
+					"candidateBillScheduleIds": {
+						"description": "Every eligible bill schedule id offered in Configure",
 						"items": {
-							"$ref": "#/components/schemas/SafeSpendingBill"
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"candidateIncomeScheduleIds": {
+						"description": "Every eligible income schedule id offered in Configure",
+						"items": {
+							"type": "string"
 						},
 						"type": ["array", "null"]
 					},
@@ -6718,7 +6704,6 @@
 					"reasons",
 					"cash",
 					"paychecks",
-					"bills",
 					"periodStart",
 					"nextPaycheck",
 					"forecastCashRoom",
@@ -6726,6 +6711,8 @@
 					"effectiveCardAccountIds",
 					"effectiveBillScheduleIds",
 					"effectiveIncomeScheduleIds",
+					"candidateBillScheduleIds",
+					"candidateIncomeScheduleIds",
 					"plannedPurchases"
 				],
 				"type": "object"

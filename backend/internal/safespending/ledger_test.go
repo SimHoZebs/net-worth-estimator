@@ -233,9 +233,6 @@ func TestLedgerPreLedgerPayoffsCoveredByCashCheck(t *testing.T) {
 	// paycheck, and the rent between the cut and the first paycheck joins
 	// them in the cash check with no exact claim.
 	assertMoney(t, s.Cash.Available, 900)
-	if s.Cash.NextPaycheck == nil || *s.Cash.NextPaycheck != "2026-11-30" {
-		t.Fatalf("cash nextPaycheck %v", s.Cash.NextPaycheck)
-	}
 	assertMoney(t, s.Cash.DueBeforeNextPaycheck, 900)
 	assertMoney(t, s.Cash.Spare, 0)
 }

@@ -15,7 +15,7 @@ function statement(
 	start: string,
 	close: string,
 	kind: SafeSpendingPaycheckStatementKind,
-	payoffDate: string,
+	_payoffDate: string,
 	overrides: Partial<SafeSpendingPaycheckStatement> = {},
 ): SafeSpendingPaycheckStatement {
 	return {
@@ -23,7 +23,6 @@ function statement(
 		start,
 		close,
 		kind,
-		payoffDate,
 		amount: 100,
 		outstanding: kind === "closed" ? 100 : kind === "open" ? 50 : 0,
 		...overrides,
@@ -40,7 +39,6 @@ function mockupSummary(
 		paychecks: [
 			paycheck({
 				date: "2026-12-30",
-				periodEnd: "2027-01-29",
 				received: false,
 				left: -1297.12,
 				statements: [
@@ -70,7 +68,6 @@ function mockupSummary(
 			}),
 			paycheck({
 				date: "2027-01-30",
-				periodEnd: "2027-02-27",
 				received: false,
 				left: 2588.68,
 				statements: [
@@ -180,7 +177,6 @@ describe("card cycles grouped row model", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-12-30",
-					periodEnd: "2027-01-29",
 					received: false,
 					left: 100,
 					statements: [
@@ -195,7 +191,6 @@ describe("card cycles grouped row model", () => {
 				}),
 				paycheck({
 					date: "2027-01-30",
-					periodEnd: "2027-02-27",
 					received: false,
 					left: 200,
 					statements: [
@@ -289,7 +284,6 @@ describe("card cycles grouped row model", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-12-30",
-					periodEnd: "2027-01-29",
 					received: false,
 					statements: [
 						statement(
@@ -531,7 +525,6 @@ describe("shownPaychecks range", () => {
 			paychecks: [
 				paycheck({
 					date: "2026-12-01",
-					periodEnd: "2026-12-29",
 					received: true,
 					bills: [receivedBill],
 				}),

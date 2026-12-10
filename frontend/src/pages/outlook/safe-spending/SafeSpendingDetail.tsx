@@ -86,6 +86,8 @@ export function SafeSpendingDetail({
 						cash: summary.effectiveCashAccountIds ?? [],
 						bills: summary.effectiveBillScheduleIds ?? [],
 						income: summary.effectiveIncomeScheduleIds ?? [],
+						candidateBills: summary.candidateBillScheduleIds ?? [],
+						candidateIncome: summary.candidateIncomeScheduleIds ?? [],
 					}
 				: emptySafeSpendingAutomatic,
 		[summary],
@@ -96,7 +98,6 @@ export function SafeSpendingDetail({
 		accounts,
 		schedules,
 		automatic,
-		displayToday: summary?.cashAsOf ?? "",
 	});
 	const guard = useDiscardGuard({ dirty: draft.dirty, busy: draft.saving });
 	const caption = summary

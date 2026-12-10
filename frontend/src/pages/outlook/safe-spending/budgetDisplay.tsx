@@ -89,6 +89,8 @@ export interface BudgetColumn {
 	testId?: string;
 	/** Extra classes for the value; overrides tone defaults. */
 	className?: string;
+	/** Copy shown when value is null, naming why it is unknown when known. */
+	missingText?: string;
 }
 
 /** Grid template per column count; Tailwind needs literal class names. */
@@ -135,6 +137,7 @@ export function BudgetColumns({
 								value={column.value}
 								testId={column.testId}
 								className={column.className}
+								missingText={column.missingText}
 							/>
 						</dd>
 					</div>

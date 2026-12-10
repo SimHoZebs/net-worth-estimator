@@ -95,11 +95,9 @@ export function paycheck(
 ): SafeSpendingPaycheck {
 	return {
 		date: "2026-11-30",
-		periodEnd: "2026-12-29",
 		amount: 1000,
 		received: false,
 		statements: [],
-		billsTotal: 0,
 		billsPaid: 0,
 		billsScheduled: 0,
 		bills: [],

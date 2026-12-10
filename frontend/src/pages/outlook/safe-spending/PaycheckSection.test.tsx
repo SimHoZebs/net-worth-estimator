@@ -32,11 +32,9 @@ function bill(
 function paycheck(bills: SafeSpendingBill[]): SafeSpendingPaycheck {
 	return {
 		date: "2026-11-30",
-		periodEnd: "2026-12-29",
 		amount: 7449.65,
 		received: false,
 		statements: [],
-		billsTotal: null,
 		billsPaid: null,
 		billsScheduled: null,
 		bills,
@@ -201,14 +199,13 @@ describe("ported safe-spending regressions", () => {
 		start: string,
 		close: string,
 		kind: SafeSpendingPaycheckStatement["kind"],
-		payoffDate: string,
+		_payoffDate: string,
 		overrides: Partial<SafeSpendingPaycheckStatement> = {},
 	): SafeSpendingPaycheckStatement => ({
 		cardAccountId,
 		start,
 		close,
 		kind,
-		payoffDate,
 		amount: 100,
 		outstanding: kind === "closed" ? 100 : kind === "open" ? 50 : 0,
 		...overrides,
@@ -230,11 +227,9 @@ describe("ported safe-spending regressions", () => {
 		renderPaycheck(
 			{
 				date: "2026-11-30",
-				periodEnd: "2026-12-29",
 				amount: 3963.57,
 				billsPaid: 0,
 				billsScheduled: 3963.57,
-				billsTotal: 3963.57,
 				savingsGoal: 0,
 				left: 0,
 				bills: [
@@ -263,11 +258,9 @@ describe("ported safe-spending regressions", () => {
 		renderPaycheck(
 			{
 				date: "2026-11-30",
-				periodEnd: "2026-12-29",
 				amount: 4013.57,
 				billsPaid: 50,
 				billsScheduled: 3963.57,
-				billsTotal: 4013.57,
 				savingsGoal: 0,
 				left: null,
 				bills: [
@@ -297,11 +290,9 @@ describe("ported safe-spending regressions", () => {
 	it("suffixes a fully paid closed statement with 'paid', keeping amount as billed", () => {
 		renderPaycheck({
 			date: "2026-11-30",
-			periodEnd: "2026-12-29",
 			amount: 2890.56,
 			billsPaid: 0,
 			billsScheduled: 0,
-			billsTotal: 0,
 			savingsGoal: 0,
 			left: 0,
 			bills: [],
@@ -399,8 +390,10 @@ describe("paycheck breakdown bar rendering", () => {
 		expect(html).toContain(
 			'data-testid="paycheck-from-income-2026-11-30">$390.00',
 		);
+		// Left is negative but From income ($390.00) is still nonnegative:
+		// the warning tone, exactly as on the card.
 		expect(html).toContain(
-			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-11-30">−$110.00',
+			'class="tabular-nums text-warning-text" data-testid="paycheck-left-2026-11-30">−$110.00',
 		);
 		expect(html).toContain(
 			'data-testid="paycheck-cash-low-2026-11-30">$896.44',
@@ -504,6 +497,30 @@ describe("Left for card spending rows", () => {
 			expect(between).not.toContain("</div>");
 			expect(between).not.toContain("<dt");
 		}
+	});
+
+	it("warns on After savings goal when only the goal is eaten into", () => {
+		// Left −$300 with a $500 goal: From income is $200, still nonnegative.
+		const html = renderPaycheckMarkup(
+			novemberPaycheck({ left: -300, savingsGoal: 500 }),
+		);
+		expect(html).toContain(
+			'data-testid="paycheck-from-income-2026-11-30">$200.00',
+		);
+		expect(html).toContain(
+			'class="tabular-nums text-warning-text" data-testid="paycheck-left-2026-11-30">−$300.00',
+		);
+	});
+
+	it("keeps the danger tone when From income is also negative", () => {
+		// Left −$774.32 with a $725 goal: From income −$49.32 is negative too.
+		const html = renderPaycheckMarkup(
+			novemberPaycheck({ left: -774.32, savingsGoal: 725 }),
+		);
+		expect(html).toContain(
+			'class="tabular-nums text-danger-text" data-testid="paycheck-left-2026-11-30">−$774.32',
+		);
+		expect(html).not.toContain("text-warning-text");
 	});
 
 	it("reads Unavailable for an unknown cash low", () => {

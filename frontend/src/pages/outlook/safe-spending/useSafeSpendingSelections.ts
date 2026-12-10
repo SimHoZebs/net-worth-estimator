@@ -19,6 +19,8 @@ export type SafeSpendingAutomatic = {
 	cash: readonly string[];
 	bills: readonly string[];
 	income: readonly string[];
+	candidateBills: readonly string[];
+	candidateIncome: readonly string[];
 };
 
 export const emptySafeSpendingAutomatic: SafeSpendingAutomatic = {
@@ -26,6 +28,8 @@ export const emptySafeSpendingAutomatic: SafeSpendingAutomatic = {
 	cash: [],
 	bills: [],
 	income: [],
+	candidateBills: [],
+	candidateIncome: [],
 };
 
 type SafeSpendingSelectionInput = {
@@ -33,19 +37,18 @@ type SafeSpendingSelectionInput = {
 	schedules: Schedule[];
 	settings: SafeSpendingSettings;
 	automatic: SafeSpendingAutomatic;
-	displayToday: string;
 };
 
 /** Pure resolution shared by persisted evidence and the Configure draft. Null
  * stored dimensions read the server-owned automatic sets; explicit lists are
- * authoritative. Candidates are enumerated locally so the configure UI can
- * offer every toggle. */
+ * authoritative. Candidate rows come from the server-published candidate
+ * lists (plus explicitly stored ids) so the configure UI offers exactly the
+ * toggles the server counts. */
 export function resolveSafeSpendingSelections({
 	accounts,
 	schedules,
 	settings,
 	automatic,
-	displayToday,
 }: SafeSpendingSelectionInput) {
 	const { cardAccountIds, cashAccountIds, billScheduleIds, incomeScheduleIds } =
 		settings;
@@ -63,11 +66,9 @@ export function resolveSafeSpendingSelections({
 		automatic.cash,
 	);
 	const incomeCandidates = incomeSourceCandidates({
-		accounts,
 		schedules,
-		spendingIds,
+		candidateIds: automatic.candidateIncome,
 		incomeScheduleIds,
-		today: displayToday,
 	});
 	const incomeIds = incomeCandidates.map((source) => source.id);
 	const incomeScheduleIdsResolved = resolveStoredIds(
@@ -75,7 +76,11 @@ export function resolveSafeSpendingSelections({
 		incomeIds,
 		automatic.income,
 	);
-	const billCandidates = buildBillCandidates(schedules, spendingIds);
+	const billCandidates = buildBillCandidates(
+		schedules,
+		automatic.candidateBills,
+		billScheduleIds,
+	);
 	const billIds = billCandidates.map((bill) => bill.id);
 	const trackedBillIds = resolveStoredIds(
 		billScheduleIds,
@@ -111,13 +116,11 @@ export type SafeSpendingSelectionUpdate = (
 type SafeSpendingUpdateSettings = SafeSpendingSelectionUpdate;
 
 /**
- * Toggle rules over one resolved selection set.
- *
- * Cards (`trackedIds`) keep their own null-means-all / empty-means-none
- * semantics: `null` tracks every card, `[]` tracks none. Cash accounts,
- * bills, and income sources toggle against the server-owned automatic set:
- * toggling back to it collapses to null, while an explicit empty list
- * means none.
+ * Toggle rules over one resolved selection set. All four selections share
+ * one shape: null means the server-owned automatic set, an explicit list
+ * (including empty for none) is authoritative, and toggling back to the
+ * automatic set collapses to null — cards included, so a card added later
+ * is tracked automatically again.
  */
 export function safeSpendingSelectionToggles(
 	selections: SafeSpendingSelections,
@@ -125,16 +128,18 @@ export function safeSpendingSelectionToggles(
 	updateSettings: SafeSpendingUpdateSettings,
 	automatic: SafeSpendingAutomatic,
 ) {
-	const { trackedIds, spendableAccounts, billCandidates, incomeCandidates } =
+	const { cards, spendableAccounts, billCandidates, incomeCandidates } =
 		selections;
 
-	// Cards keep null-means-all / empty-means-none: not `toggleEffectiveId`.
-	const toggleAccount = (accountId: string) => {
-		const next = trackedIds.includes(accountId)
-			? trackedIds.filter((id) => id !== accountId)
-			: [...trackedIds, accountId];
-		updateSettings({ cardAccountIds: next });
-	};
+	const toggleAccount = (accountId: string) =>
+		updateSettings({
+			cardAccountIds: toggleEffectiveId(
+				settings.cardAccountIds,
+				cards.map((card) => card.id),
+				accountId,
+				automatic.cards,
+			),
+		});
 	const toggleSpendingAccount = (accountId: string) => {
 		const knownIds = spendableAccounts.map((account) => account.id);
 		updateSettings({

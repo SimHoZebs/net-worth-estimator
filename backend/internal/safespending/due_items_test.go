@@ -72,7 +72,7 @@ func TestDueItemsBillStatementPurchaseSumToTotal(t *testing.T) {
 	}
 
 	statements := kindDueItems(s.Cash.DueItems, "statement")
-	if len(statements) != 1 || statements[0].CardAccountID != "card-a" || statements[0].Close != "2026-11-14" {
+	if len(statements) != 1 || statements[0].CardAccountID != "card-a" {
 		t.Fatalf("statement item %+v", statements)
 	}
 	if statements[0].Date != "2026-11-15" {
@@ -91,65 +91,52 @@ func TestDueItemsBillStatementPurchaseSumToTotal(t *testing.T) {
 	}
 }
 
-// A historical statement whose payoff predates the ledger still counts while
-// an outstanding remainder is owed before the next paycheck; its remainder
-// (not the billed amount) is the contribution.
-func TestDueItemsHistoricalStatementWithOutstandingRemainderIncluded(t *testing.T) {
-	next := "2026-11-30"
-	summary := types.SafeSpendingSummary{PeriodStart: "2026-10-30", NextPaycheck: &next, Bills: []types.SafeSpendingBill{}}
-	st := &cutState{s: &summary}
-	statements := []statementSlice{{
-		cardID:      "card-a",
-		close:       "2026-10-14",
-		kind:        "closed",
-		payoff:      "2026-10-15",
-		amount:      money(500),
-		outstanding: money(200),
-	}}
-	computeCashCheck(st, statements, nil, nil)
+// The Oct 14 statement's payoff (Oct 15) predates the anchor paycheck, so
+// it is not priced as its own slice. Its unpaid remainder rides in the
+// latest closed statement instead: billed $500 at the Nov 14 close, settled
+// $300 by the Nov 16 payment, outstanding $200 with payoff Nov 15 — before
+// the Nov 30 next paycheck, so the $200 remainder is the due item.
+func TestDueItemsStatementRemainderCountsViaLatestClose(t *testing.T) {
+	s := newScenario(t).at(situationCut).cash("main", 1000).
+		card("card-a", 14, 500).
+		observedAt("card-a", "2026-10-14T23:59:59Z").
+		paycheck("salary", 4000, 30, "main").
+		postedPayment("main", "card-a", "2026-11-16", 300).
+		settings(func(s *types.SafeSpendingSettings) { s.CardPayoffDay = 15 }).
+		build()
 
-	var historical *types.SafeSpendingDueItem
-	for i := range summary.Cash.DueItems {
-		if summary.Cash.DueItems[i].Kind == "statement" && summary.Cash.DueItems[i].CardAccountID == "card-a" {
-			historical = &summary.Cash.DueItems[i]
-		}
+	statements := kindDueItems(s.Cash.DueItems, "statement")
+	if len(statements) != 1 || statements[0].CardAccountID != "card-a" {
+		t.Fatalf("statement item %+v", statements)
 	}
-	if historical == nil {
-		t.Fatalf("historical statement missing %+v", summary.Cash.DueItems)
+	if statements[0].Date != "2026-11-15" {
+		t.Fatalf("statement payoff date %+v", statements[0])
 	}
-	if historical.Close != "2026-10-14" || historical.Date != "2026-10-15" {
-		t.Fatalf("historical dates %+v", historical)
+	if statements[0].Amount == nil || dueCents(t, *statements[0].Amount) != dueCents(t, 200) {
+		t.Fatalf("statement amount %+v", statements[0])
 	}
-	if historical.Amount == nil || dueCents(t, *historical.Amount) != dueCents(t, 200) {
-		t.Fatalf("historical amount %+v", historical)
-	}
-	assertDueSum(t, summary)
+	assertDueSum(t, s)
 }
 
-// A historical statement whose outstanding remainder is settled contributes
-// nothing and is excluded.
-func TestDueItemsSettledHistoricalStatementExcluded(t *testing.T) {
-	next := "2026-11-30"
-	summary := types.SafeSpendingSummary{PeriodStart: "2026-10-30", NextPaycheck: &next, Bills: []types.SafeSpendingBill{}}
-	st := &cutState{s: &summary}
-	statements := []statementSlice{{
-		cardID:      "card-a",
-		close:       "2026-10-14",
-		kind:        "closed",
-		payoff:      "2026-10-15",
-		amount:      money(500),
-		outstanding: money(0),
-	}}
-	computeCashCheck(st, statements, nil, nil)
+// The Nov 14 close is billed $500 but the Nov 16 payment settles it in
+// full: outstanding $0 contributes nothing and is not listed.
+func TestDueItemsSettledStatementExcluded(t *testing.T) {
+	s := newScenario(t).at(situationCut).cash("main", 1000).
+		card("card-a", 14, 500).
+		observedAt("card-a", "2026-10-14T23:59:59Z").
+		paycheck("salary", 4000, 30, "main").
+		postedPayment("main", "card-a", "2026-11-16", 500).
+		settings(func(s *types.SafeSpendingSettings) { s.CardPayoffDay = 15 }).
+		build()
 
-	for _, item := range summary.Cash.DueItems {
+	for _, item := range s.Cash.DueItems {
 		if item.Kind == "statement" && item.CardAccountID == "card-a" {
-			t.Fatalf("settled historical statement counted %+v", item)
+			t.Fatalf("settled statement counted %+v", item)
 		}
 	}
-	assertDueSum(t, summary)
-	if dueCents(t, *summary.Cash.DueBeforeNextPaycheck) != 0 {
-		t.Fatalf("due %+v items %+v", summary.Cash.DueBeforeNextPaycheck, summary.Cash.DueItems)
+	assertDueSum(t, s)
+	if dueCents(t, *s.Cash.DueBeforeNextPaycheck) != 0 {
+		t.Fatalf("due %+v items %+v", s.Cash.DueBeforeNextPaycheck, s.Cash.DueItems)
 	}
 }
 
@@ -237,100 +224,90 @@ func TestDueItemsEmptyArrayNeverNull(t *testing.T) {
 	}
 }
 
-// A statement inside the window whose known outstanding amount is exactly
-// zero in cents contributes nothing and is not listed; the total stays known.
+// Here a $50 charge inside the cycle is paid before the Nov 14 close, so the
+// billed balance and the outstanding remainder are both zero.
 func TestDueItemsZeroOutstandingStatementInWindowExcluded(t *testing.T) {
-	next := "2026-12-30"
-	summary := types.SafeSpendingSummary{PeriodStart: "2026-10-30", NextPaycheck: &next, Bills: []types.SafeSpendingBill{}}
-	st := &cutState{s: &summary}
-	statements := []statementSlice{{
-		cardID:      "student",
-		close:       "2026-11-30",
-		kind:        "closed",
-		payoff:      "2026-11-30",
-		amount:      money(500),
-		outstanding: money(0),
-	}}
-	computeCashCheck(st, statements, nil, nil)
+	s := newScenario(t).at(situationCut).cash("main", 1000).
+		card("card-a", 14, 0).
+		observedAt("card-a", "2026-10-14T23:59:59Z").
+		paycheck("salary", 4000, 30, "main").
+		cardCharge("card-a", "2026-11-05", 50).
+		postedPayment("main", "card-a", "2026-11-10", 50).
+		settings(func(s *types.SafeSpendingSettings) { s.CardPayoffDay = 15 }).
+		build()
 
-	for _, item := range summary.Cash.DueItems {
-		if item.Kind == "statement" && item.CardAccountID == "student" {
+	for _, item := range s.Cash.DueItems {
+		if item.Kind == "statement" && item.CardAccountID == "card-a" {
 			t.Fatalf("zero-outstanding statement counted %+v", item)
 		}
 	}
-	assertDueSum(t, summary)
-	if dueCents(t, *summary.Cash.DueBeforeNextPaycheck) != 0 {
-		t.Fatalf("due %+v items %+v", summary.Cash.DueBeforeNextPaycheck, summary.Cash.DueItems)
+	assertDueSum(t, s)
+	if dueCents(t, *s.Cash.DueBeforeNextPaycheck) != 0 {
+		t.Fatalf("due %+v items %+v", s.Cash.DueBeforeNextPaycheck, s.Cash.DueItems)
 	}
 }
 
 // A direct bill whose known amount is exactly zero in cents contributes
 // nothing and is not listed; the total stays known and sums to it in cents.
 func TestDueItemsKnownZeroBillContributionOmitted(t *testing.T) {
-	next := "2026-12-30"
-	summary := types.SafeSpendingSummary{PeriodStart: "2026-10-30", NextPaycheck: &next, Bills: []types.SafeSpendingBill{{
-		ID: "zero-bill", Name: "Zero bill", Date: "2026-11-21", Amount: money(0), Status: "unpaid",
-	}}}
-	st := &cutState{s: &summary}
-	computeCashCheck(st, nil, nil, nil)
+	s := newScenario(t).at(situationCut).cash("main", 1000).
+		paycheck("salary", 4000, 30, "main").
+		billOnce("zero-bill", "2026-11-21", 0, "main").
+		build()
 
-	for _, item := range summary.Cash.DueItems {
-		if item.Kind == "bill" && item.BillID == "zero-bill" {
+	for _, item := range s.Cash.DueItems {
+		if item.Kind == "bill" && item.BillID == "schedule:zero-bill:2026-11-21" {
 			t.Fatalf("zero-amount bill counted %+v", item)
 		}
 	}
-	assertDueSum(t, summary)
-	if dueCents(t, *summary.Cash.DueBeforeNextPaycheck) != 0 {
-		t.Fatalf("due %+v items %+v", summary.Cash.DueBeforeNextPaycheck, summary.Cash.DueItems)
+	assertDueSum(t, s)
+	if dueCents(t, *s.Cash.DueBeforeNextPaycheck) != 0 {
+		t.Fatalf("due %+v items %+v", s.Cash.DueBeforeNextPaycheck, s.Cash.DueItems)
 	}
 }
 
 // A placed purchase whose known amount is exactly zero in cents contributes
 // nothing and is not listed; the total stays known and sums to it in cents.
 func TestDueItemsKnownZeroPurchaseContributionOmitted(t *testing.T) {
-	next := "2026-12-30"
-	summary := types.SafeSpendingSummary{PeriodStart: "2026-10-30", NextPaycheck: &next, Bills: []types.SafeSpendingBill{}}
-	st := &cutState{s: &summary}
-	extra := []timelineEvent{{date: "2026-11-26", amount: 0, purchaseID: "p1"}}
-	computeCashCheck(st, nil, nil, extra)
+	sc := newScenario(t).at(situationCut).cash("main", 1000).
+		paycheck("salary", 4000, 30, "main")
+	sc.model.PlannedPurchases = []types.PlannedPurchase{{ID: "p1", Name: "Free", FundingAccountID: ptr("main"), Cost: 0, EarliestDate: "2026-11-26", Enabled: true, Priority: 0}}
+	s := sc.build()
 
-	for _, item := range summary.Cash.DueItems {
+	for _, item := range s.Cash.DueItems {
 		if item.Kind == "purchase" && item.PurchaseID == "p1" {
 			t.Fatalf("zero-amount purchase counted %+v", item)
 		}
 	}
-	assertDueSum(t, summary)
-	if dueCents(t, *summary.Cash.DueBeforeNextPaycheck) != 0 {
-		t.Fatalf("due %+v items %+v", summary.Cash.DueBeforeNextPaycheck, summary.Cash.DueItems)
+	assertDueSum(t, s)
+	if dueCents(t, *s.Cash.DueBeforeNextPaycheck) != 0 {
+		t.Fatalf("due %+v items %+v", s.Cash.DueBeforeNextPaycheck, s.Cash.DueItems)
 	}
 }
 
-// A statement whose owed amount is unknown (no outstanding remainder and no
-// billed amount) is listed with null amount; dueBeforeNextPaycheck is unknown.
+// A statement whose owed amount is unknown (no balance observation prices
+// its Oct 19 close) is listed with null amount; dueBeforeNextPaycheck is
+// unknown. The ghost card carries no checkpoint at all, so its billed
+// balance stays unknown instead of inventing a zero.
 func TestDueItemsUnknownOwedStatementListedWithNullAmount(t *testing.T) {
-	next := "2026-12-30"
-	summary := types.SafeSpendingSummary{PeriodStart: "2026-10-30", NextPaycheck: &next, Bills: []types.SafeSpendingBill{}}
-	st := &cutState{s: &summary}
-	statements := []statementSlice{{
-		cardID: "student",
-		close:  "2026-11-30",
-		kind:   "closed",
-		payoff: "2026-11-30",
-		// amount and outstanding are both unknown.
-	}}
-	computeCashCheck(st, statements, nil, nil)
+	sc := newScenario(t).at(situationCut).cash("main", 1000).
+		paycheck("salary", 4000, 30, "main")
+	sc.model.Accounts = append(sc.model.Accounts, types.Account{ID: "ghost", Name: "Ghost", Kind: types.AccountKindCreditCard, Enabled: true, StatementClosingDay: intDay(19)})
+	sc.cardIDs = append(sc.cardIDs, "ghost")
+	s := sc.build()
 
-	if summary.Cash.DueBeforeNextPaycheck != nil {
-		t.Fatalf("dueBeforeNextPaycheck known %v, want null", *summary.Cash.DueBeforeNextPaycheck)
+	if s.Cash.DueBeforeNextPaycheck != nil {
+		t.Fatalf("dueBeforeNextPaycheck known %v, want null", *s.Cash.DueBeforeNextPaycheck)
 	}
-	if len(summary.Cash.DueItems) != 1 {
-		t.Fatalf("dueItems %+v", summary.Cash.DueItems)
+	statements := kindDueItems(s.Cash.DueItems, "statement")
+	if len(statements) != 1 {
+		t.Fatalf("dueItems %+v", s.Cash.DueItems)
 	}
-	item := summary.Cash.DueItems[0]
-	if item.Kind != "statement" || item.CardAccountID != "student" || item.Close != "2026-11-30" {
+	item := statements[0]
+	if item.CardAccountID != "ghost" {
 		t.Fatalf("statement item %+v", item)
 	}
-	if item.Date != "2026-11-30" || item.Amount != nil {
+	if item.Date != "2026-10-30" || item.Amount != nil {
 		t.Fatalf("statement date/amount %+v", item)
 	}
 }

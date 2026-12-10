@@ -29,11 +29,31 @@ func effectiveBillScheduleIDs(model *types.FinancialModel, settings *types.SafeS
 	return ids
 }
 
+// candidateBillScheduleIDs publishes every eligible bill schedule id the
+// Configure toggles may offer, in model order, regardless of selection.
+func candidateBillScheduleIDs(model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool) []string {
+	ids := []string{}
+	for _, rule := range eligibleBills(model.Schedules, selected) {
+		ids = append(ids, rule.ID)
+	}
+	return ids
+}
+
 // effectiveIncomeScheduleIDs publishes the income schedule set the payday
 // ledger used, in model order.
 func effectiveIncomeScheduleIDs(model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool) []string {
 	ids := []string{}
 	for _, rule := range effectiveIncomes(model.Schedules, selected, settings.IncomeScheduleIDs) {
+		ids = append(ids, rule.ID)
+	}
+	return ids
+}
+
+// candidateIncomeScheduleIDs publishes every eligible income schedule id the
+// Configure toggles may offer, in model order, regardless of selection.
+func candidateIncomeScheduleIDs(model *types.FinancialModel, settings *types.SafeSpendingSettings, selected map[string]bool) []string {
+	ids := []string{}
+	for _, rule := range eligibleIncomes(model.Schedules, selected) {
 		ids = append(ids, rule.ID)
 	}
 	return ids
@@ -49,11 +69,11 @@ func sortedSelected(selected map[string]bool) []string {
 	return ids
 }
 
-// Configure keeps every eligible bill when the stored selection is automatic.
-// An explicit list is authoritative: choosing no bills means no bills, and
-// unknown ids select nothing instead of falling back to the full set.
-func effectiveBills(rules []types.Schedule, cash map[string]bool, stored []string) []types.Schedule {
-	all, chosen := []types.Schedule{}, []types.Schedule{}
+// eligibleBills is the Configure candidate set: enabled bills sourced from
+// a selected cash account with at least one destination outside selected
+// cash (or no destination). Selection never changes eligibility.
+func eligibleBills(rules []types.Schedule, cash map[string]bool) []types.Schedule {
+	all := []types.Schedule{}
 	for _, rule := range rules {
 		if !rule.Enabled || rule.SourceAccountID == nil || !cash[*rule.SourceAccountID] {
 			continue
@@ -62,12 +82,23 @@ func effectiveBills(rules []types.Schedule, cash map[string]bool, stored []strin
 			continue
 		}
 		all = append(all, rule)
+	}
+	return all
+}
+
+// Configure keeps every eligible bill when the stored selection is automatic.
+// An explicit list is authoritative: choosing no bills means no bills, and
+// unknown ids select nothing instead of falling back to the full set.
+func effectiveBills(rules []types.Schedule, cash map[string]bool, stored []string) []types.Schedule {
+	all := eligibleBills(rules, cash)
+	if stored == nil {
+		return all
+	}
+	chosen := []types.Schedule{}
+	for _, rule := range all {
 		if slices.Contains(stored, rule.ID) {
 			chosen = append(chosen, rule)
 		}
-	}
-	if stored == nil {
-		return all
 	}
 	return chosen
 }
