@@ -39,7 +39,33 @@ func NewMLClassifier(provider judgment.Provider) *MLClassifier {
 }
 
 // Version identifies the classifier composition in stored assignments.
-func (m *MLClassifier) Version() string { return "ml-categories-v1" }
+func (m *MLClassifier) Version() string { return "ml-categories-v2" }
+
+// categorySelectionOrder is the total preference order over supported kinds:
+// groups in CategoryKeys display order, each group's leaves (in assignable
+// order) before the group itself. A supported leaf therefore beats its own
+// group, and the established group tie-break still decides across groups.
+// Leafless groups have no leaves and appear as their single kind.
+var categorySelectionOrder = func() []string {
+	order := []string{}
+	for _, group := range types.CategoryKeys {
+		for _, key := range types.CategoryAssignableKeys {
+			if types.CategoryLeaves[key] == group {
+				order = append(order, key)
+			}
+		}
+		order = append(order, group)
+	}
+	return order
+}()
+
+func categorySelectionRank() map[string]int {
+	rank := make(map[string]int, len(categorySelectionOrder))
+	for index, key := range categorySelectionOrder {
+		rank[key] = index
+	}
+	return rank
+}
 
 type pendingCategoryRequest struct {
 	transactionID string
@@ -90,7 +116,9 @@ func (m *MLClassifier) Classify(ctx context.Context, inputs []Input) (map[string
 		return deferredProviderResults(results, requested), nil
 	}
 	supported := map[string]map[string]bool{}
-	deferred := map[string]bool{}
+	// Deferral is per kind: deferredKinds records which kinds were pending
+	// or unavailable, keyed by transaction.
+	deferredKinds := map[string]map[string]bool{}
 	for start := 0; start < len(batch); start += 100 {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -115,7 +143,10 @@ func (m *MLClassifier) Classify(ctx context.Context, inputs []Input) (map[string
 			}
 			switch item.Status {
 			case "pending", "unavailable":
-				deferred[pending.transactionID] = true
+				if deferredKinds[pending.transactionID] == nil {
+					deferredKinds[pending.transactionID] = map[string]bool{}
+				}
+				deferredKinds[pending.transactionID][pending.category] = true
 			case "ready":
 				if item.Decision == "supported" && item.Strength == "strong" {
 					if supported[pending.transactionID] == nil {
@@ -126,22 +157,50 @@ func (m *MLClassifier) Classify(ctx context.Context, inputs []Input) (map[string
 			}
 		}
 	}
-	for transactionID := range deferred {
+	rank := categorySelectionRank()
+	deferResult := func(transactionID string) {
 		results[transactionID] = Classified{
 			Outcome:     OutcomeDeferred,
 			ProblemCode: types.TransactionCategoryProblemProvider,
 		}
 	}
-	for transactionID, kinds := range supported {
-		if deferred[transactionID] {
-			continue
+	// A transaction with only deferred kinds stays deferred. A supported
+	// pick is blocked only by a deferred kind of an earlier-ranked group:
+	// a pending kind inside the pick's own group hierarchy never blocks it
+	// (a pending leaf does not block its ready group, and a pending group
+	// does not block its ready leaf), and a pending kind of a later group
+	// cannot outrank the pick under the tie-break.
+	for transactionID := range deferredKinds {
+		if _, ok := supported[transactionID]; !ok {
+			deferResult(transactionID)
 		}
-		for _, key := range types.CategoryKeys {
+	}
+	for transactionID, kinds := range supported {
+		pick := ""
+		for _, key := range categorySelectionOrder {
 			if kinds[key] {
-				results[transactionID] = Classified{Category: key, Producer: m.Version(), Outcome: OutcomeAssigned}
+				pick = key
 				break
 			}
 		}
+		if pick == "" {
+			continue
+		}
+		blocked := false
+		for kind := range deferredKinds[transactionID] {
+			if types.CategoryGroup(kind) == types.CategoryGroup(pick) {
+				continue
+			}
+			if kindRank, ok := rank[kind]; ok && kindRank < rank[pick] {
+				blocked = true
+				break
+			}
+		}
+		if blocked {
+			deferResult(transactionID)
+			continue
+		}
+		results[transactionID] = Classified{Category: pick, Producer: m.Version(), Outcome: OutcomeAssigned}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -178,7 +237,7 @@ type CompositeClassifier struct {
 }
 
 // Version identifies the classifier composition in stored assignments.
-func (c CompositeClassifier) Version() string { return "composite/ml-categories-v1+keyword-v5" }
+func (c CompositeClassifier) Version() string { return "composite/ml-categories-v2+keyword-v5" }
 
 // SetFeedbackSource wires the training source into the learner half. A nil
 // learner keeps keyword-only behavior: there is nothing to train.

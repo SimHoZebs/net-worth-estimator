@@ -20,6 +20,15 @@ import (
 // not food; Amazon Web Services, including a bare AWS token, and Amazon
 // deposit inflows are not merchandise).
 //
+// Leaf signals subdivide the group signals: a leaf kind is emitted only
+// when its leaf signal fires, and the group kind is emitted as fallback
+// whenever the group signal or any of its leaf signals fires (see
+// CategoryQuestion). Leaf needles reuse the keyword classifier's leaf-rule
+// vocabulary plus the generic words already in the group lists, so a
+// keyword miss (for example a generic chicken restaurant) can still emit
+// a dining leaf for the learner to judge. Leafless assignable groups
+// (INCOME, LOAN_PAYMENTS, HOME_IMPROVEMENT, TRAVEL) stay single kinds.
+//
 // Generic food, fuel, and service words are intentionally broad: a bank
 // descriptor containing FOOD almost always names a food merchant, and fuel
 // wording marks a fuel stop. Spaced needles (" INS ", "DOL ") match whole
@@ -54,6 +63,40 @@ var categoryDescriptorSignals = []struct {
 	{"government-descriptor", []string{" IRS ", " TAX ", " TAXES ", "DMV", "CHARITY", "DONATION", "NONPROFIT", "DOL "}, nil},
 	{"merchandise-descriptor", []string{"AMAZON", "WALMART", "TARGET", "EBAY", "ETSY", "BEST BUY", "CLOTHING", "BOOKSTORE", " BOOK", "CAMERA"}, []string{"AMAZON WEB SERVICES", "AMAZON DEPOSIT", " AWS "}},
 	{"services-descriptor", []string{"INSURANCE", "ACCOUNTING", "TAX PREP", "LAWYER", "SUBSCRIPTION", "SOFTWARE", "OPENAI", "OPENCODE", "SUBSCR", "ROVER", "USPS", " INS ", "AMAZON WEB SERVICES", " AWS "}, nil},
+	// Leaf signals, grouped by their parent group in CategoryKeys order.
+	{"groceries-descriptor", []string{"GROCERY", "GROCERIES", "SUPERMARKET", "WHOLE FOODS", "WHOLEFDS", "TRADER JOE", "SAFEWAY", "KROGER", "ALDI", "H MART", "PUBLIX", "QFC", "COSTCO", "LIQUOR", "TOTAL WINE", "WINE SHOP", "BEER & WINE", "BEER AND WINE", " MARKET"}, []string{"SAFEWAY FUEL"}},
+	{"dining-descriptor", []string{"RESTAURANT", "MCDONALD", "KFC", "SHAKE SHACK", "CHIPOTLE", "SUBWAY", "DOMINO", "HOT CHICKEN", "OLIVE GARDEN", "OUTBACK", "CHEESECAKE", "YARD HOUSE", "PAGLIACCI", "DIN TAI FUNG", "BURGER KING", "BURGER", "TACO", "PIZZA", "STEAKHOUSE", "BISTRO", "CHICKEN", "BAGEL", "BAKERY", "NOODLE", "SUSHI", "RAMEN", "DELI", "GRILL", "KITCHEN", "EATERY", "DINER", " PHO ", "TST*"}, nil},
+	{"coffee-descriptor", []string{"COFFEE", "STARBUCKS", "CAFE", "CAFFE", "ESPRESSO", "MATCHA", "TOASTED", "HOT CAKES", "TOUS LES JOURS"}, nil},
+	{"delivery-descriptor", []string{"UBER EATS", "DOORDASH", "GRUBHUB", "POSTMATES", " DELIVERY"}, nil},
+	{"housing-descriptor", []string{"RENT", "APARTMENT", "LEASE", "BILT", "ELECTRIC", "WATER", "INTERNET", "COMCAST", "XFINITY", "CABLE", "UTILITY", "UTILITIES", "BROADBAND", "STARLINK", "PG&E"}, nil},
+	{"phone-descriptor", []string{"VERIZON", "AT&T", "T-MOBILE", "TELEPHONE", "PHONE", "TMOBILE"}, nil},
+	{"general-shopping-descriptor", []string{"AMAZON MKTPL", "AMAZON.COM", "TARGET", "WALMART", "WM SUPERCENTER", "EBAY", "ETSY", "POP MART", "BOOKSTORE", " BOOK", "HOUSEHOLD SUPPLIES", "DOLLAR", "MACY", "NORDSTROM"}, []string{"AMAZON WEB SERVICES", "AMAZON DEPOSIT", " AWS "}},
+	{"clothing-descriptor", []string{"CLOTHING", "UNIQLO", "TJMAXX", "TJ MAXX", "AMERICAN EAGLE", "APPAREL", " OLD NAVY", "FOOTWEAR"}, nil},
+	{"electronics-descriptor", []string{"BEST BUY", "GLAZER", "CAMERA", "ELECTRONICS"}, nil},
+	{"gifts-descriptor", []string{"GIFT SHOP", "FLORIST"}, nil},
+	{"insurance-descriptor", []string{"INSURANCE", " INS ", "PROG DIRECT", "TRAVELERS", "PRUDENTIAL", "GEICO", "PROGRESSIVE", "ALLSTATE"}, nil},
+	{"software-descriptor", []string{"SOFTWARE", "SUBSCRIPTION", "SUBSCR", "OPENAI", "OPENCODE", "ANTHROPIC", "AMAZON WEB SERVICES", " AWS ", " VPN "}, nil},
+	{"pets-descriptor", []string{"ROVER", "URBAN ANIMAL", "PETCO", "PETSMART", "PET SUPPLIES", " PET ", "VETERINARY", " VET ", "PETPEOPLE"}, nil},
+	{"other-services-descriptor", []string{"ACCOUNTING", "TAX PREP", "LAWYER", "USPS", "FEDEX", " UPS ", "SHIPPING", "FILM LAB", "BROOKTREE", "BELLOWS"}, nil},
+	{"streaming-descriptor", []string{"NETFLIX", "SPOTIFY", "HULU", "DISNEY", "PRIME VIDEO", "ROKU", "FUBOTV", "PEACOCK", " APPLE TV"}, nil},
+	{"movies-descriptor", []string{"CINEMA", "THEATER", "THEATRE", "TICKETMASTER", "REGAL", "AMC", "SHOWBOX", "CINEMARK", "ARENA"}, nil},
+	{"games-descriptor", []string{"STEAMGAMES", " STEAM ", "PLAYSTATION", "XBOX", "NINTENDO", "VALVE", "HOBBY"}, nil},
+	{"pharmacy-descriptor", []string{"PHARMACY", "WALGREENS", "CVS", "RITE AID"}, nil},
+	{"care-descriptor", []string{"CLINIC", "HOSPITAL", "DENTAL", "MEDICAL", "DOCTOR", "VISION", "OPTOMETR", "URGENT CARE"}, nil},
+	{"gyms-descriptor", []string{"GYM", "FITNESS", "EQUINOX", "CROSSFIT"}, nil},
+	{"hair-descriptor", []string{"SALON", "BARBER", " SPA ", "ULTA", "SALLY BEAUTY"}, nil},
+	{"interest-charged-descriptor", []string{"INTEREST CHARGE", "INTEREST CHARGED"}, nil},
+	{"charges-descriptor", []string{"OVERDRAFT", "BANK FEE", "SERVICE FEE", "ATM FEE", "ANNUAL FEE", "ANNUAL MEMBERSHIP FEE", "LATE FEE", "TRANSACTION FEE", "OPERATOR FEE"}, nil},
+	{"taxes-descriptor", []string{" IRS ", " TAX ", " TAXES ", "DMV", " DOL ", "TAX PAYMENT", "TAX PAYMENTS"}, []string{"TAX PREP"}},
+	{"donations-descriptor", []string{"CHARITY", "DONATION", "NONPROFIT", "NON-PROFIT"}, nil},
+	{"account-transfer-descriptor", []string{"TRANSFER", "XFER", "WIRE", "ACCTVERIFY", "THANK YOU", "PAYMENT TO", "SOFI ACHPAYMENT", "REINVESTMENT"}, nil},
+	{"people-transfer-descriptor", []string{"ZELLE", "VENMO"}, nil},
+	{"gas-descriptor", []string{"SHELL", "CHEVRON", "EXXON", "MURPHY", "PETROLEUM", "GAS STATION", "SAFEWAY FUEL", "FUEL", "ARCO", "VALERO", "SPEEDWAY", "MOBIL", "PHILLIPS 66", " BP "}, nil},
+	{"rideshare-descriptor", []string{"LYFT", "UBER", " TAXI "}, []string{"UBER EATS"}},
+	{"transit-descriptor", []string{"TRANSIT", "MARTA", "ORC*", " METRO ", "CALTRAIN", " BART ", " DART ", " MTA ", "FERRY", " BUS "}, nil},
+	{"parking-descriptor", []string{"PARKING", "TOLL", "GOODTOGO", "GOOD TO GO", "SP PLUS"}, nil},
+	{"bikes-descriptor", []string{" LIME", "VANMOOF", "BIKE", "SCOOTER", "BICYCLE"}, nil},
+	{"car-upkeep-descriptor", []string{"CAR WASH", "AUTO REPAIR", "OIL CHANGE", "JIFFY", "ADVANCE AUTO", "AUTO PARTS", "TIRE", "AUTO BODY"}, nil},
 }
 
 // observeCategorySignals returns the sorted signal IDs observed on one
@@ -72,7 +115,7 @@ func observeCategorySignals(input Input) []string {
 	// deposit wording only appears in the payments descriptor.
 	depositInflow := amazonDepositInflow(text, input.Direction == "in")
 	for _, rule := range categoryDescriptorSignals {
-		if rule.id == "merchandise-descriptor" && depositInflow {
+		if depositInflow && (rule.id == "merchandise-descriptor" || rule.id == "general-shopping-descriptor") {
 			continue
 		}
 		if containsAny(text, rule.without...) {
@@ -99,10 +142,28 @@ func observeCategorySignals(input Input) []string {
 	return signals
 }
 
+// categoryRequestKeys is every kind the builder may emit: the 16 groups in
+// CategoryKeys order, then the leaves in assignable order. Leafless groups
+// are already groups, so they stay single kinds. Requests keep this order;
+// selection (MLClassifier) applies its own preference order over the
+// supported kinds.
+var categoryRequestKeys = func() []string {
+	keys := append([]string(nil), types.CategoryKeys...)
+	for _, key := range types.CategoryAssignableKeys {
+		if _, leaf := types.CategoryLeaves[key]; leaf {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}()
+
 // CategoryJudgmentRequests builds one judgment request per direction-eligible
-// category kind for a single transaction. Kinds without at least one observed
-// support or candidate signal are skipped, so a transaction with no evidence
-// emits nothing and stays uncategorized.
+// category kind for a single transaction: a leaf kind only when its leaf
+// signal fires, its group kind as fallback whenever the group signal or any
+// of its leaf signals fires, and a leafless assignable group as its single
+// kind. Kinds without at least one observed support or candidate signal are
+// skipped, so a transaction with no evidence emits nothing and stays
+// uncategorized.
 func CategoryJudgmentRequests(input Input) []types.AnalysisJudgmentInput {
 	observed := observeCategorySignals(input)
 	present := map[string]bool{}
@@ -137,7 +198,7 @@ func CategoryJudgmentRequests(input Input) []types.AnalysisJudgmentInput {
 		merchant = string([]rune(merchant)[:256])
 	}
 	requests := []types.AnalysisJudgmentInput{}
-	for _, key := range types.CategoryKeys {
+	for _, key := range categoryRequestKeys {
 		support, candidate, exclude, inflowOnly, outflowOnly := CategoryQuestion(key)
 		if inflowOnly && !inflow {
 			continue

@@ -40,8 +40,15 @@ type journalStore interface {
 // the row's zero-padded sequence prefix as "seq:slot" (slot 00 is the
 // confirm; rejects follow in kind order), so IDs are unique and strictly
 // ordered within (after, cursor], and the page cursor is the last emitted
-// item ID. The expansion rebuilds requests with CategoryJudgmentRequests
-// on the stored snapshot: deterministic, and the same builder as serving.
+// item ID. Pages are row-atomic: a page flushes only whole journal rows
+// within the limit, and a single row larger than the limit is emitted
+// whole rather than split across pages, so a rebuilt request set cannot
+// skip or duplicate slots when leaf kinds enlarge a row. The guarantee
+// holds within one code version: a cursor left inside a row by an older
+// splitting page drops that row's remainder and advances past the row
+// instead of resuming inside it. The expansion rebuilds
+// requests with CategoryJudgmentRequests on the stored snapshot:
+// deterministic, and the same builder as serving.
 type journalFeedbackSource struct {
 	store journalStore
 	owner string
@@ -146,41 +153,69 @@ func (s *journalFeedbackSource) Page(after string, limit int) (judgment.Feedback
 			break
 		}
 		items := expandJournalRow(row)
-		if row.Seq == baseSeq {
-			// Resume inside a partially delivered row: drop the slots
-			// the previous page already emitted.
-			if baseSlot+1 >= len(items) {
-				continue
+		if row.Seq == baseSeq && baseSlot >= 0 {
+			// A cursor inside this row straddles a legacy splitting
+			// page's partial delivery. Drop the row's remainder and
+			// advance past the row instead of resuming inside it: the
+			// already-delivered prefix is not redelivered, and the
+			// undelivered remainder is not trained.
+			if len(items) > 0 {
+				watermark = formatJournalEventID(row.Seq, len(items)-1)
+			} else {
+				watermark = formatJournalEventID(row.Seq, 0)
 			}
-			items = items[baseSlot+1:]
+			continue
 		}
-		for _, item := range items {
-			if emitted >= limit {
-				return page, nil
+		if len(items) == 0 {
+			// A latest row that expands to nothing (a nil clear, or a
+			// signal-free snapshot) still advances the checkpoint past
+			// itself, so a trailing zero-item row cannot stall delivery
+			// at the same cursor forever.
+			if row.Seq > baseSeq {
+				watermark = formatJournalEventID(row.Seq, 0)
 			}
+			continue
+		}
+		if emitted > 0 && emitted+len(items) > limit {
+			// Row-atomic flush: stop before this row so its items are
+			// never split across pages. The cursor stays at the last
+			// emitted item, a whole-row boundary.
+			return page, nil
+		}
+		// The first row of a page is emitted whole even when it alone
+		// exceeds the limit.
+		for _, item := range items {
 			page.Feedback = append(page.Feedback, item)
 			page.Cursor = item.EventID
 			emitted++
 		}
 	}
-	if emitted == 0 && watermark != "" {
-		// Nothing was deliverable, but superseded rows were absorbed:
-		// move the checkpoint past them so the next page skips them.
+	if emitted == 0 && watermark != "" && watermark > after {
+		// Nothing was deliverable, but superseded, straddled, or
+		// zero-item rows were absorbed: move the checkpoint past them
+		// so the next page skips them. The guard keeps a watermark at
+		// or behind the incoming cursor from moving it backwards.
 		page.Cursor = watermark
 	}
 	return page, nil
 }
 
 // expandJournalRow converts one matured, latest journal row into training
-// items. The learner keeps group kinds, so a leaf assignment or a cleared
-// leaf maps to its group before confirms and rejects are built; a journal
-// row already holding a group key expands as that group. An assign confirms
-// the assigned group kind and rejects every other kind the rebuilt request
-// set emits; a clear rejects every emitted kind (including the cleared
-// leaf's group). When the assigned kind emits no request (direction-gated,
-// or signal-free), the row contributes rejects only: the row is still
-// evidence against the emitted kinds, just not for the missing one. A clear
-// with no removed key removed nothing and expands to nothing.
+// items. A leaf assignment confirms the leaf kind and rejects every other
+// emitted kind except the confirmed leaf's own group, which stays neutral:
+// the leaf belongs to that group, so the owner's choice is no evidence
+// against the group's fallback kind. A journal row already holding a group
+// key (a legacy journal row, or a leafless assignable group) confirms that
+// group kind and is neutral on that group's leaves, matching the public
+// training rule for group-only labels (ml/eval training order_requests):
+// a group choice is no evidence against a leaf the owner did not pick,
+// so no leaf of the group is rejected either. A clear rejects every
+// emitted kind with no exclusion, including the cleared leaf's group and
+// leaf. When the assigned kind emits no request (direction-gated, or
+// signal-free), the row contributes rejects only (for a leaf, still
+// excluding its group; for a group, still excluding its leaves): the row
+// is still evidence against the emitted kinds, just not for the missing
+// one. A clear with no removed key removed nothing and expands to nothing.
 func expandJournalRow(row types.CategoryFeedback) []judgment.Feedback {
 	confirming := row.Action == types.CategoryFeedbackAssign && row.Category != nil
 	if row.Action == types.CategoryFeedbackClear && row.Category == nil {
@@ -188,8 +223,12 @@ func expandJournalRow(row types.CategoryFeedback) []judgment.Feedback {
 		return nil
 	}
 	assigned := ""
+	assignedKey := ""
+	assignedIsLeaf := false
 	if confirming {
-		assigned = "category:" + types.CategoryGroup(strings.TrimSpace(*row.Category))
+		assignedKey = strings.TrimSpace(*row.Category)
+		assigned = "category:" + assignedKey
+		_, assignedIsLeaf = types.CategoryLeaves[assignedKey]
 	}
 	input := Input{TransactionID: row.TransactionID, Name: row.Name, Direction: row.Direction, Facts: row.Facts}
 	requests := CategoryJudgmentRequests(input)
@@ -206,8 +245,19 @@ func expandJournalRow(row types.CategoryFeedback) []judgment.Feedback {
 		}
 	}
 	for _, request := range requests {
-		if confirming && request.Kind == assigned {
-			continue
+		if confirming {
+			kindKey := strings.TrimPrefix(request.Kind, "category:")
+			_, kindIsLeaf := types.CategoryLeaves[kindKey]
+			switch {
+			case request.Kind == assigned:
+				continue
+			case assignedIsLeaf && kindKey == types.CategoryGroup(assignedKey):
+				// The confirmed leaf's own group stays neutral.
+				continue
+			case !assignedIsLeaf && kindIsLeaf && types.CategoryGroup(kindKey) == assignedKey:
+				// A group assignment is neutral on its own leaves.
+				continue
+			}
 		}
 		items = append(items, judgment.Feedback{EventID: formatJournalEventID(row.Seq, slot), RunID: CategoryFeedbackRunID, Action: "reject", Request: request})
 		slot++

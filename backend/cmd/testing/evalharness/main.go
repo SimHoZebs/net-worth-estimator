@@ -46,26 +46,79 @@ var expectedKinds = map[string]string{
 	"Income": "income", "Rent": "rent", "Utilities": "utility", "Insurance": "auto-insurance",
 }
 
-// expectedCategories maps dataset labels onto category keys (locked). Transfer
-// resolves by direction at emission time: TRANSFER_IN on inflow, TRANSFER_OUT
-// otherwise. Labels without an entry map to "", meaning no expectation.
+// expectedCategories maps dataset labels onto category keys (locked).
+// Labels that already separate a leaf map to the leaf; mixed labels stay at
+// their group unless expectedCategoryFor separates a leaf by an unambiguous
+// descriptor pattern (mirroring datasets.EXPECTED_CATEGORY and the Python
+// pattern tables). Transfer resolves by direction at emission time, with a
+// people-transfer pattern resolving to leaves. Labels without an entry map
+// to "", meaning no expectation.
 var expectedCategories = map[string]string{
 	"Income":         "INCOME",
-	"Rent":           "RENT_AND_UTILITIES",
-	"Utilities":      "RENT_AND_UTILITIES",
-	"Insurance":      "GENERAL_SERVICES",
+	"Rent":           "RENT_AND_UTILITIES_HOUSING_BILLS",
+	"Utilities":      "RENT_AND_UTILITIES_HOUSING_BILLS",
+	"Insurance":      "GENERAL_SERVICES_INSURANCE",
 	"Mortgage":       "LOAN_PAYMENTS",
-	"Groceries":      "FOOD_AND_DRINK",
-	"Restaurants":    "FOOD_AND_DRINK",
-	"Shopping":       "GENERAL_MERCHANDISE",
+	"Groceries":      "FOOD_AND_DRINK_GROCERIES",
+	"Restaurants":    "FOOD_AND_DRINK_DINING_OUT",
+	"Shopping":       "GENERAL_MERCHANDISE_GENERAL_SHOPPING",
 	"Transportation": "TRANSPORTATION",
 	"Entertainment":  "ENTERTAINMENT",
 	"Subscription":   "ENTERTAINMENT",
-	"Healthcare":     "MEDICAL",
+	"Healthcare":     "MEDICAL_CARE",
 	"Travel":         "TRAVEL",
 	"Education":      "GENERAL_SERVICES",
 	"Personal Care":  "PERSONAL_CARE",
-	"Fees":           "BANK_FEES",
+	"Fees":           "BANK_FEES_CHARGES",
+}
+
+// Descriptor patterns separating leaves inside mixed public labels. Each
+// pattern mirrors the Python table in ml/eval/datasets.py exactly; the
+// Python scorer re-derives every expectation and raises on drift.
+var (
+	deliveryRe       = regexp.MustCompile(`(?i)UBER EATS|DOORDASH|GRUBHUB|POSTMATES`)
+	groceriesRe      = regexp.MustCompile(`(?i)WHOLE FOODS|WHOLEFDS|TRADER JOE|\bSAFEWAY\b|KROGER|ALDI|H MART|PUBLIX|\bQFC\b|COSTCO|SUPERMARKET|GROCERY|GROCERIES`)
+	coffeeRe         = regexp.MustCompile(`(?i)\b(COFFEE|STARBUCKS)\b|CAFE|CAFFE|ESPRESSO|MATCHA`)
+	diningRe         = regexp.MustCompile(`(?i)RESTAURANT|MCDONALD|KFC|BURGER|TACO|PIZZA|CHICKEN|DOMINO|CHIPOTLE|SUBWAY|STEAKHOUSE|BISTRO|\bDELI\b|NOODLE|SUSHI|RAMEN`)
+	parkingRe        = regexp.MustCompile(`(?i)\b(PARKING|TOLL)\b|GOODTOGO|GOOD TO GO|SP PLUS`)
+	bikesRe          = regexp.MustCompile(`(?i)\b(LIME|VANMOOF|BIKE|BIKES|SCOOTER|BICYCLE)\b`)
+	gasRe            = regexp.MustCompile(`(?i)\b(SHELL|CHEVRON|EXXON|MOBIL|SPEEDWAY|ARCO|VALERO|MURPHY|PETROLEUM|FUEL)\b|PHILLIPS 66|\bBP\b|GAS STATION|SAFEWAY FUEL`)
+	rideshareRe      = regexp.MustCompile(`(?i)\b(LYFT|UBER|TAXI)\b`)
+	carUpkeepRe      = regexp.MustCompile(`(?i)CAR WASH|AUTO REPAIR|OIL CHANGE|JIFFY LUBE|ADVANCE AUTO`)
+	transitRe        = regexp.MustCompile(`(?i)\b(TRANSIT|CALTRAIN|BART|MARTA|DART|MTA|METRO|FERRY)\b|ORC\*`)
+	streamingRe      = regexp.MustCompile(`(?i)\b(NETFLIX|SPOTIFY|HULU|DISNEY|ROKU|FUBOTV|PEACOCK)\b|PRIME VIDEO|APPLE TV`)
+	gamesRe          = regexp.MustCompile(`(?i)STEAM|PLAYSTATION|XBOX|NINTENDO|VALVE`)
+	moviesRe         = regexp.MustCompile(`(?i)\b(CINEMA|THEATER|THEATRE|AMC|REGAL|TICKETMASTER|CINEMARK|SHOWBOX)\b`)
+	phoneRe          = regexp.MustCompile(`(?i)VERIZON|AT&T|T-MOBILE|TMOBILE`)
+	pharmacyRe       = regexp.MustCompile(`(?i)\b(PHARMACY|CVS|WALGREENS)\b|RITE AID`)
+	electronicsRe    = regexp.MustCompile(`(?i)BEST BUY|ELECTRONICS|\bCAMERA\b`)
+	clothingRe       = regexp.MustCompile(`(?i)CLOTHING|UNIQLO|TJMAXX|TJ MAXX|AMERICAN EAGLE|APPAREL`)
+	petsRe           = regexp.MustCompile(`(?i)\b(ROVER|PETCO|PETSMART|PETPEOPLE)\b|PET SUPPLIES|URBAN ANIMAL`)
+	gymRe            = regexp.MustCompile(`(?i)\b(GYM|FITNESS|EQUINOX|CROSSFIT)\b`)
+	hairRe           = regexp.MustCompile(`(?i)\b(SALON|BARBER|SPA)\b|ULTA|SALLY BEAUTY`)
+	interestChargeRe = regexp.MustCompile(`(?i)INTEREST CHARGE`)
+	peopleTransferRe = regexp.MustCompile(`(?i)\b(ZELLE|VENMO)\b`)
+)
+
+// transportLeaf resolves the leaf separated by descriptor pattern inside a
+// Transportation label, or the group when no pattern matches.
+func transportLeaf(description string) string {
+	switch {
+	case parkingRe.MatchString(description):
+		return "TRANSPORTATION_PARKING_AND_TOLLS"
+	case bikesRe.MatchString(description):
+		return "TRANSPORTATION_BIKES_AND_SCOOTERS"
+	case gasRe.MatchString(description):
+		return "TRANSPORTATION_GAS"
+	case rideshareRe.MatchString(description) && !strings.Contains(strings.ToUpper(description), "UBER EATS"):
+		return "TRANSPORTATION_TAXIS_AND_RIDE_SHARES"
+	case carUpkeepRe.MatchString(description):
+		return "TRANSPORTATION_CAR_UPKEEP"
+	case transitRe.MatchString(description):
+		return "TRANSPORTATION_PUBLIC_TRANSIT"
+	default:
+		return "TRANSPORTATION"
+	}
 }
 
 // mitulBaseAmounts are plausible per-label monthly magnitudes for the mitul
@@ -85,6 +138,9 @@ var (
 	mitulLoanRe            = regexp.MustCompile(`(?i)\b(LOAN|MORTGAGE)\b`)
 	mitulInsuranceRe       = regexp.MustCompile(`(?i)\b(INSURANCE|TAX)\b`)
 	mitulWithdrawalRe      = regexp.MustCompile(`(?i)WITHDRAWAL`)
+	mitulInsuranceWordRe   = regexp.MustCompile(`(?i)\b(INSURANCE|INS)\b`)
+	mitulTaxPrepRe         = regexp.MustCompile(`(?i)TAX PREP`)
+	mitulGovTaxRe          = regexp.MustCompile(`(?i)\b(IRS|DMV)\b`)
 )
 
 // isMitulLabel reports whether a dataset label belongs to the mitul
@@ -112,27 +168,64 @@ func splitMitul(label, raw string) (description string, inflow bool, expected st
 	inflow = label == "Income"
 	switch label {
 	case "Food & Dining":
-		return description, inflow, "FOOD_AND_DRINK", true
+		switch {
+		case deliveryRe.MatchString(description):
+			return description, inflow, "FOOD_AND_DRINK_DELIVERY", true
+		case groceriesRe.MatchString(description):
+			return description, inflow, "FOOD_AND_DRINK_GROCERIES", true
+		case coffeeRe.MatchString(description):
+			return description, inflow, "FOOD_AND_DRINK_COFFEE", true
+		case diningRe.MatchString(description):
+			return description, inflow, "FOOD_AND_DRINK_DINING_OUT", true
+		default:
+			return description, inflow, "FOOD_AND_DRINK", true
+		}
 	case "Transportation":
-		return description, inflow, "TRANSPORTATION", true
+		return description, inflow, transportLeaf(description), true
 	case "Shopping & Retail":
-		if mitulHomeImprovementRe.MatchString(description) {
+		switch {
+		case mitulHomeImprovementRe.MatchString(description):
 			return description, inflow, "HOME_IMPROVEMENT", true
+		case electronicsRe.MatchString(description):
+			return description, inflow, "GENERAL_MERCHANDISE_ELECTRONICS", true
+		case clothingRe.MatchString(description):
+			return description, inflow, "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES", true
+		case petsRe.MatchString(description):
+			return description, inflow, "GENERAL_SERVICES_PETS", true
+		default:
+			return description, inflow, "GENERAL_MERCHANDISE", true
 		}
-		return description, inflow, "GENERAL_MERCHANDISE", true
 	case "Entertainment & Recreation":
-		if mitulPersonalCareRe.MatchString(description) {
-			return description, inflow, "PERSONAL_CARE", true
+		switch {
+		case mitulPersonalCareRe.MatchString(description):
+			return description, inflow, "PERSONAL_CARE_GYMS_AND_FITNESS", true
+		case streamingRe.MatchString(description):
+			return description, inflow, "ENTERTAINMENT_STREAMING", true
+		case gamesRe.MatchString(description):
+			return description, inflow, "ENTERTAINMENT_GAMES_AND_HOBBIES", true
+		case moviesRe.MatchString(description):
+			return description, inflow, "ENTERTAINMENT_MOVIES_AND_EVENTS", true
+		default:
+			return description, inflow, "ENTERTAINMENT", true
 		}
-		return description, inflow, "ENTERTAINMENT", true
 	case "Healthcare & Medical":
-		return description, inflow, "MEDICAL", true
+		if pharmacyRe.MatchString(description) {
+			return description, inflow, "MEDICAL_PHARMACY", true
+		}
+		return description, inflow, "MEDICAL_CARE", true
 	case "Utilities & Services":
+		if phoneRe.MatchString(description) {
+			return description, inflow, "RENT_AND_UTILITIES_PHONE", true
+		}
 		return description, inflow, "RENT_AND_UTILITIES", true
 	case "Financial Services":
 		switch {
 		case mitulLoanRe.MatchString(description):
 			return description, inflow, "LOAN_PAYMENTS", true
+		case mitulInsuranceWordRe.MatchString(description):
+			return description, inflow, "GENERAL_SERVICES_INSURANCE", true
+		case mitulTaxPrepRe.MatchString(description):
+			return description, inflow, "GENERAL_SERVICES_OTHER_SERVICES", true
 		case mitulInsuranceRe.MatchString(description):
 			return description, inflow, "GENERAL_SERVICES", true
 		case mitulWithdrawalRe.MatchString(description):
@@ -142,8 +235,13 @@ func splitMitul(label, raw string) (description string, inflow bool, expected st
 		}
 	case "Income":
 		return description, inflow, "INCOME", true
-	case "Government & Legal", "Charity & Donations":
+	case "Government & Legal":
+		if mitulGovTaxRe.MatchString(description) {
+			return description, inflow, "GOVERNMENT_AND_NON_PROFIT_TAXES_AND_GOVERNMENT_FEES", true
+		}
 		return description, inflow, "GOVERNMENT_AND_NON_PROFIT", true
+	case "Charity & Donations":
+		return description, inflow, "GOVERNMENT_AND_NON_PROFIT_DONATIONS", true
 	default:
 		return description, inflow, "", true
 	}
@@ -194,13 +292,78 @@ type evalOutput struct {
 }
 
 // expectedCategoryFor resolves a dataset label to its locked category key.
-// Transfer is direction-dependent; unknown labels carry no expectation.
-func expectedCategoryFor(label string, inflow bool) string {
-	if label == "Transfer" {
+// Transfer is direction-dependent, with a people-transfer pattern resolving
+// to leaves; mixed labels separate leaves by descriptor pattern. Unknown
+// labels carry no expectation. Mirrors datasets.resolve_expected_category.
+func expectedCategoryFor(label string, inflow bool, description string) string {
+	switch label {
+	case "Transfer":
+		if peopleTransferRe.MatchString(description) {
+			if inflow {
+				return "TRANSFER_IN_FROM_PEOPLE"
+			}
+			return "TRANSFER_OUT_PAYMENTS_TO_PEOPLE"
+		}
 		if inflow {
 			return "TRANSFER_IN"
 		}
 		return "TRANSFER_OUT"
+	case "Restaurants":
+		if deliveryRe.MatchString(description) {
+			return "FOOD_AND_DRINK_DELIVERY"
+		}
+	case "Utilities":
+		if phoneRe.MatchString(description) {
+			return "RENT_AND_UTILITIES_PHONE"
+		}
+	case "Shopping":
+		switch {
+		case electronicsRe.MatchString(description):
+			return "GENERAL_MERCHANDISE_ELECTRONICS"
+		case clothingRe.MatchString(description):
+			return "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES"
+		case petsRe.MatchString(description):
+			return "GENERAL_SERVICES_PETS"
+		default:
+			return "GENERAL_MERCHANDISE_GENERAL_SHOPPING"
+		}
+	case "Transportation":
+		return transportLeaf(description)
+	case "Entertainment":
+		switch {
+		case streamingRe.MatchString(description):
+			return "ENTERTAINMENT_STREAMING"
+		case gamesRe.MatchString(description):
+			return "ENTERTAINMENT_GAMES_AND_HOBBIES"
+		case moviesRe.MatchString(description):
+			return "ENTERTAINMENT_MOVIES_AND_EVENTS"
+		default:
+			return "ENTERTAINMENT"
+		}
+	case "Subscription":
+		if streamingRe.MatchString(description) {
+			return "ENTERTAINMENT_STREAMING"
+		}
+		return "GENERAL_SERVICES_SOFTWARE_AND_SUBSCRIPTIONS"
+	case "Healthcare":
+		if pharmacyRe.MatchString(description) {
+			return "MEDICAL_PHARMACY"
+		}
+		return "MEDICAL_CARE"
+	case "Personal Care":
+		switch {
+		case gymRe.MatchString(description):
+			return "PERSONAL_CARE_GYMS_AND_FITNESS"
+		case hairRe.MatchString(description):
+			return "PERSONAL_CARE_HAIR_AND_BEAUTY"
+		default:
+			return "PERSONAL_CARE"
+		}
+	case "Fees":
+		if interestChargeRe.MatchString(description) {
+			return "BANK_FEES_INTEREST_CHARGED"
+		}
+		return "BANK_FEES_CHARGES"
 	}
 	return expectedCategories[label]
 }
@@ -325,7 +488,7 @@ func run(fixturePath, outPath string, months, seed int, baseDate string) error {
 			if description == "" {
 				continue
 			}
-			expectedCategory = expectedCategoryFor(row.Category, inflow)
+			expectedCategory = expectedCategoryFor(row.Category, inflow, description)
 			var ok bool
 			baseAmount, ok = baseAmounts[row.Category]
 			if !ok {

@@ -31,9 +31,10 @@ Second category arm:
   categories (~450k each) of clean merchant-name descriptions (no
   bank-statement noise, no direction markers, no amounts). It trains
   descriptor breadth only — it never replaces owner labels as ground truth.
-- Sampling: UNIQUE descriptions per mapped key, 4,000 per key (fewer only
-  when a key exhausts uniques: TRANSFER_OUT has 3), fixed seed 7,
-  stratified — 48,003 rows regardless of `--slice`/`--full`. Currency is
+- Sampling: UNIQUE descriptions per resolved leaf/group key, 4,000 per key
+  (fewer only when a key exhausts uniques: the TRANSFER_OUT group has 3),
+  fixed seed 7, stratified — 108,162 rows regardless of
+  `--slice`/`--full`. Currency is
   carried as-is; amounts are synthesized per-label plausible bases with the
   same ±5% jitter as the HF arm; `months` is 1 (single representative
   occurrence, no payment-series synthesis).
@@ -42,30 +43,45 @@ Second category arm:
 
 HF/MoneyData labels map onto category keys identically in the Go
 evalharness and the Python scorer (a mismatch raises): Income→INCOME,
-Rent→RENT_AND_UTILITIES, Utilities→RENT_AND_UTILITIES,
-Insurance→GENERAL_SERVICES, Mortgage→LOAN_PAYMENTS,
-Transfer→TRANSFER_IN on inflow else TRANSFER_OUT, Groceries→FOOD_AND_DRINK,
-Restaurants→FOOD_AND_DRINK, Shopping→GENERAL_MERCHANDISE,
-Transportation→TRANSPORTATION, Entertainment→ENTERTAINMENT,
-Subscription→ENTERTAINMENT, Healthcare→MEDICAL, Travel→TRAVEL,
-Education→GENERAL_SERVICES, Personal Care→PERSONAL_CARE, Fees→BANK_FEES.
-HOME_IMPROVEMENT and GOVERNMENT_AND_NON_PROFIT stay exempt by policy — no
-HF/MoneyData label maps to them, so they stay cold-start baseline until
-production feedback arrives (the mitul arm warms their weights in the
-meantime).
+Rent→RENT_AND_UTILITIES_HOUSING_BILLS, Utilities→HOUSING_BILLS (PHONE leaf
+on a phone-carrier pattern), Insurance→GENERAL_SERVICES_INSURANCE,
+Mortgage→LOAN_PAYMENTS, Transfer→TRANSFER_IN on inflow else TRANSFER_OUT
+(people-transfer leaves on a Zelle/Venmo pattern), Groceries→FOOD_AND_DRINK_GROCERIES,
+Restaurants→FOOD_AND_DRINK_DINING_OUT (DELIVERY leaf on a delivery pattern),
+Shopping→GENERAL_MERCHANDISE_GENERAL_SHOPPING (ELECTRONICS, CLOTHING, or PETS
+leaf on those patterns), Transportation→TRANSPORTATION (GAS, RIDESHARE,
+TRANSIT, PARKING, BIKES, or CAR_UPKEEP leaf on those patterns),
+Entertainment→ENTERTAINMENT (STREAMING, GAMES, or MOVIES leaf on those
+patterns), Subscription→STREAMING on a streaming pattern else
+SOFTWARE_AND_SUBSCRIPTIONS, Healthcare→MEDICAL_CARE (PHARMACY leaf on a
+pharmacy pattern), Travel→TRAVEL, Education→GENERAL_SERVICES,
+Personal Care→PERSONAL_CARE (GYMS or HAIR leaf on those patterns),
+Fees→BANK_FEES_CHARGES (INTEREST_CHARGED leaf on an interest-charge pattern).
+HOME_IMPROVEMENT and GOVERNMENT_AND_NON_PROFIT stay exempt from the
+coverage gate by policy — no HF/MoneyData label maps to them; the mitul
+arm warms their weights, so they are model-decided on mitul evidence
+alone rather than cold-start baseline. Labels map to a leaf only where the label itself separates it;
+mixed labels stay at their group unless an unambiguous descriptor pattern
+separates a leaf.
 
 Mitul labels map identically in Go (`splitMitul`) and Python
-(`datasets.resolve_expected_mitul`); a mismatch raises: Food & Dining→FOOD_AND_DRINK,
-Transportation→TRANSPORTATION, Shopping & Retail→GENERAL_MERCHANDISE except
-IKEA/HOME DEPOT/LOWES descriptions→HOME_IMPROVEMENT, Entertainment &
-Recreation→ENTERTAINMENT except gym/fitness descriptions→PERSONAL_CARE,
-Healthcare & Medical→MEDICAL, Utilities & Services→RENT_AND_UTILITIES,
-Financial Services→LOAN_PAYMENTS on loan/mortgage words, GENERAL_SERVICES
-on insurance/tax words, TRANSFER_OUT on withdrawal, else DROP (bare
-bank/investment names carry no mappable key and never reach the fixture),
-Income→INCOME, Government & Legal and Charity & Donations both
-→GOVERNMENT_AND_NON_PROFIT. Direction is label-derived (Income inflow, all
-others outflow); currency rides along as-is.
+(`datasets.resolve_expected_mitul`); a mismatch raises: Food & Dining→FOOD_AND_DRINK
+(DELIVERY, GROCERIES, COFFEE, or DINING_OUT leaf on those patterns),
+Transportation→the same transport patterns as HF, Shopping & Retail→GENERAL_MERCHANDISE
+except IKEA/HOME DEPOT/LOWES descriptions→HOME_IMPROVEMENT and
+ELECTRONICS/CLOTHING/PETS patterns→those leaves, Entertainment &
+Recreation→ENTERTAINMENT except gym/fitness descriptions→PERSONAL_CARE_GYMS_AND_FITNESS
+and STREAMING/GAMES/MOVIES patterns→those leaves,
+Healthcare & Medical→MEDICAL_CARE (PHARMACY leaf on a pharmacy pattern),
+Utilities & Services→RENT_AND_UTILITIES (PHONE leaf on a phone pattern),
+Financial Services→LOAN_PAYMENTS on loan/mortgage words,
+GENERAL_SERVICES_INSURANCE on insurance words, OTHER_SERVICES on tax
+preparation words, GENERAL_SERVICES on other tax words, TRANSFER_OUT on
+withdrawal, else DROP (bare bank/investment names carry no mappable key
+and never reach the fixture), Income→INCOME, Government & Legal→GOVERNMENT_AND_NON_PROFIT
+(TAXES_AND_GOVERNMENT_FEES leaf on an IRS/DMV pattern), and Charity &
+Donations→GOVERNMENT_AND_NON_PROFIT_DONATIONS. Direction is label-derived
+(Income inflow, all others outflow); currency rides along as-is.
 
 The data is **never vendored**: the harness downloads the 1.6MB parquet at
 eval time into `ml/eval/.cache/` (gitignored) and reuses it on later runs.
@@ -111,9 +127,16 @@ followed by per-source interleaved category orders: HF, then MoneyData, then
 mitul; fixed seeds) trains a kept store, then
 writes a seed database containing ONLY the model row (warm weights,
 counts, generation, revision) with events/checkpoints emptied. Export fails loudly unless every payment classifier kind
-and every mapped category kind clears its coverage minimum (50 examples;
-HOME_IMPROVEMENT and GOVERNMENT_AND_NON_PROFIT stay exempt by policy — the
-mitul arm warms them, but they remain baseline until production feedback).
+and every non-exempt category kind (groups and leaves) clears its coverage
+minimum (50 emitted training events). The exempt kinds are documented in
+`training.CATEGORY_COVERAGE_EXEMPT`: HOME_IMPROVEMENT and
+GOVERNMENT_AND_NON_PROFIT have no HF label (the mitul arm warms them, so
+they are model-decided on mitul evidence alone), and the gifts,
+bikes-and-scooters, and interest-charged leaves emit fewer than 50
+training events in the canonical sources. Exempt means weakly evidenced,
+not cold: only gifts (1 event) and interest-charged (0) answer at
+cold-start baseline; the other exempt kinds are model-decided on thin
+evidence until production feedback strengthens them.
 The harness also writes a probe set (`--seed-probe`)
 covering payment, HF/MoneyData category, and mitul category requests (200
 each) and verifies that a fresh load of
@@ -206,9 +229,10 @@ touches only `PaymentModelStore.state/evaluate/observe` (stable API).
   `none_clean_rate` is the true-negative rate on rows with no mapped
   category (MoneyData unmapped rows).
 - `category_learner.<arm>`: strict accuracy before/after training on the
-  same category requests (`confirm` the expected kind, `reject` other
-  emitted kinds for the same transaction), lift, and per-event
-  latency. Small volumes show the same negative strict lift as the payment
+  same category requests (`confirm` the expected kind — a leaf row also
+  confirms its group — `reject` other emitted kinds for the same
+  transaction, with a group-only label neutral on that group's leaves),
+  lift, and per-event latency. Small volumes show the same negative strict lift as the payment
   arms while the undertrained model hedges `uncertain`; watch
   `decisive_rate` recover as event volume grows.
 - `seed`: always `null` in the persisted report; the combined export summary (path, revision, counts, `verification.identical`) is printed to stdout by `--export-seed`.

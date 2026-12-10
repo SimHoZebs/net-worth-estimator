@@ -13,7 +13,7 @@
       "sampling": "Seed trains full set; eval slices use datasets.sample_rows stratified per category, seed 7.",
       "mapping": "datasets.EXPECTED_KIND, datasets.EXPECTED_CATEGORY, datasets.resolve_expected_category",
       "alias": "datasets.build_aliases + datasets.merchant_token first-token heuristic; ALIAS_SIGNAL Utilities/Insurance.",
-      "seed_contribution": "Payment interleaved order first, then category interleaved order first (24,925 of 51,269 category events).",
+      "seed_contribution": "Payment interleaved order first, then category interleaved order first (57,763 of 228,228 category events).",
       "regenerate": "cd ml && uv run --group eval eval/harness.py --source hf-v2 --full"
     },
     {
@@ -27,35 +27,35 @@
       "sampling": "All 6,567 rows; no sampling.",
       "mapping": "datasets.load_moneydata keyword-hint table; datasets.MONEYDATASET_ID",
       "alias": "Same build_aliases path; UK descriptors often miss first-token keys (VIRGIN MEDIA); hit rate reported.",
-      "seed_contribution": "Payment interleaved order second, then category interleaved order second (1,223 category events).",
+      "seed_contribution": "Payment interleaved order second, then category interleaved order second (1,760 category events).",
       "regenerate": "cd ml && uv run --group eval eval/harness.py --source moneydata --moneydata-path <path/to/laramee26openBankTransactionData.xlsx> --full"
     },
     {
       "id": "mitul-sample",
       "source": "mitulshah/transaction-categorization (Hugging Face, gated)",
       "rows_total": 4501043,
-      "rows_used": 48003,
+      "rows_used": 108162,
       "license": "Gated, license unconfirmed — eval-use only, never committed",
       "local_path_hint": "<path/to/transaction-categorization/default/train/0000.parquet> via --mitul-path (gated; never committed)",
       "content_pointer": "No hash: gated local copy has no stable public digest; sampled deterministically from local parquet.",
-      "sampling": "UNIQUE descriptions per mapped key, per_key 4000, seed 7, keys sorted; TRANSFER_OUT exhausts at 3 uniques.",
+      "sampling": "UNIQUE descriptions per resolved leaf/group key, per_key 4000, seed 7, keys sorted; the TRANSFER_OUT group exhausts at 3 uniques.",
       "mapping": "datasets.resolve_expected_mitul; datasets.MITUL_HOME_RE/GYM_RE/LOAN_RE/INS_RE/WD_RE; datasets.load_mitul; datasets.MITUL_PER_KEY; datasets.SEED",
       "alias": "build_aliases runs but yields ~no entries (no mitul label in ALIAS_SIGNAL); descriptor breadth only.",
-      "seed_contribution": "Payment excluded (single occurrences carry no recurrence signal); category interleaved order third (25,121 events).",
-      "regenerate": "cd ml && uv run --group eval -- python3 -c \"from pathlib import Path; from eval.datasets import load_mitul; print(len(load_mitul(Path('<path/to/0000.parquet>'))))\" # expect 48003"
+      "seed_contribution": "Payment excluded (single occurrences carry no recurrence signal); category interleaved order third (168,705 category events in the installed leaf seed).",
+      "regenerate": "cd ml && uv run --group eval -- python3 -c \"from pathlib import Path; from eval.datasets import load_mitul; print(len(load_mitul(Path('<path/to/0000.parquet>'))))\" # expect 108162"
     },
     {
       "id": "seed",
       "source": "Derived seed trained on hf-v2 + moneydata + mitul-sample",
-      "rows_total": 55425,
-      "rows_used": 55425,
+      "rows_total": 232384,
+      "rows_used": 232384,
       "license": "Derived artifact (MIT + CC BY 4.0 sources; mitul gated eval-use only)",
       "local_path_hint": "ml/seed.sqlite3 (versioned seed)",
-      "content_pointer": "sha256 f6ee4d48dbdbc9e9760157961334fc94b8660cc5fe5843b6b37701f56cf444e0, 2109440 bytes, model row only",
-      "sampling": "Deterministic concatenation with fixed seeds; see training.run_seed_recipe.",
+      "content_pointer": "sha256 8ce52addc85f58ae80c5fd4d84e800e4b7d9afb3ca9755acf54446bca69f1782, 1515520 bytes, model row only",
+      "sampling": "Deterministic concatenation with fixed seeds; see training.run_seed_recipe. Leaf kinds trained (ml-categories-v2); probe verified 600/600 identical.",
       "mapping": "training.run_seed_recipe; seed_export.export_seed/verify_seed; training.order_requests interleaved mode",
       "alias": "N/A: seed stores weights only; alias tables are rebuilt per eval run.",
-      "seed_contribution": "4,156 payment events then 51,269 category events (HF, MoneyData, mitul); coverage gate >= 50 per kind (HOME_IMPROVEMENT, GOVERNMENT_AND_NON_PROFIT exempt).",
+      "seed_contribution": "4,156 payment events then 228,228 category events (HF 57,763, MoneyData 1,760, mitul 168,705); coverage gate >= 50 emitted events per non-exempt kind (exemptions in training.CATEGORY_COVERAGE_EXEMPT).",
       "regenerate": "See ml/eval/README.md#regenerate-the-canonical-seed: export and verify in a private task scratch directory, then deliberately copy to ml/seed.sqlite3."
     },
     {
@@ -66,8 +66,8 @@
       "license": "Owner-private; never committed",
       "local_path_hint": "No repo path; owner-only 17MB read-only copy, never committed",
       "content_pointer": "Counts only: 282 labels across 12 keys (12 direct, 262 delegated, 8 flagged); 266 emitting groups; 16 rows emit no request.",
-      "sampling": "No sampling; 80% trained experimentally, seed deliberately not re-exported.",
-      "mapping": "No mapping pointer; keyword-first default evidence recorded in docs/eval-datasets.md.",
+      "sampling": "No sampling; 80% trained experimentally, seed deliberately not re-exported from these labels. A separate private 418-row double-blind agent-labeled answer key (counts in docs/eval-datasets.md) measured the leaf candidate off-deployment before it was installed as the versioned seed; production installation follows the runbook in docs/categories.md.",
+      "mapping": "No mapping pointer; keyword-first default and leaf-candidate evidence recorded in docs/eval-datasets.md.",
       "alias": "N/A.",
       "seed_contribution": "Zero events: measured only (keyword 84 correct/0 wrong; keyword-first backfill 232 correct/6 new errors, joint 87.2%).",
       "regenerate": "Not regenerable in repo; owner-only labels, counts recorded here only."

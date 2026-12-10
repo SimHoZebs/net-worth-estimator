@@ -75,6 +75,9 @@ func TestJournalPageDeliversMaturedAssign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A legacy group assignment confirms the group kind and is neutral on
+	// its own group's leaves: the emitted gas leaf is neither confirmed
+	// nor rejected.
 	if len(page.Feedback) != 1 {
 		t.Fatalf("feedback=%+v", page.Feedback)
 	}
@@ -101,8 +104,9 @@ func TestJournalPageQuarantineBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The matured row delivers; the one-second-young row holds the cursor
-	// behind it instead of training early.
+	// The matured row delivers whole (confirm group only; its gas leaf
+	// stays neutral); the one-second-young row holds the cursor behind
+	// it instead of training early.
 	if len(page.Feedback) != 1 || page.Feedback[0].EventID != "00000000000000000001:00" {
 		t.Fatalf("feedback=%+v", page.Feedback)
 	}
@@ -126,9 +130,9 @@ func TestJournalPageSupersessionMatrix(t *testing.T) {
 		wantConfirms  int
 		wantRejects   int
 	}{
-		{"assignAssign", types.CategoryFeedbackAssign, types.CategoryFeedbackAssign, categoryKey(types.CategoryEntertainment), 1, 1},
-		{"assignClear", types.CategoryFeedbackAssign, types.CategoryFeedbackClear, nil, 0, 2},
-		{"clearAssign", types.CategoryFeedbackClear, types.CategoryFeedbackAssign, categoryKey(types.CategoryFoodAndDrink), 1, 1},
+		{"assignAssign", types.CategoryFeedbackAssign, types.CategoryFeedbackAssign, categoryKey(types.CategoryEntertainment), 1, 2},
+		{"assignClear", types.CategoryFeedbackAssign, types.CategoryFeedbackClear, nil, 0, 4},
+		{"clearAssign", types.CategoryFeedbackClear, types.CategoryFeedbackAssign, categoryKey(types.CategoryFoodAndDrink), 1, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rows := []types.CategoryFeedback{
@@ -180,7 +184,7 @@ func TestJournalPageClearExpandsToRejects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Feedback) != 1 {
+	if len(page.Feedback) != 2 {
 		t.Fatalf("feedback=%+v", page.Feedback)
 	}
 	item := page.Feedback[0]
@@ -189,6 +193,9 @@ func TestJournalPageClearExpandsToRejects(t *testing.T) {
 	}
 	if item.Request.Kind != "category:TRANSPORTATION" {
 		t.Fatalf("request=%+v", item.Request)
+	}
+	if page.Feedback[1].Action != "reject" || page.Feedback[1].Request.Kind != "category:TRANSPORTATION_GAS" {
+		t.Fatalf("clear did not reject the gas leaf: %+v", page.Feedback[1])
 	}
 }
 
@@ -204,6 +211,40 @@ func TestJournalPageNilClearExpandsToNothing(t *testing.T) {
 	if len(page.Feedback) != 0 {
 		t.Fatalf("nil-clear trained: %+v", page.Feedback)
 	}
+	// The trailing zero-item row still advances the checkpoint past
+	// itself, so delivery does not stall on it forever.
+	if page.Cursor != "00000000000000000008:00" {
+		t.Fatalf("cursor=%q, want watermark past the zero-item row", page.Cursor)
+	}
+}
+
+// TestJournalPageZeroItemRowsAdvanceWatermark: a latest row whose snapshot
+// emits no requests expands to zero items; the checkpoint advances past
+// it (trailing case) and delivery continues with later rows (middle case).
+func TestJournalPageZeroItemRowsAdvanceWatermark(t *testing.T) {
+	signalFree := journalRow(5, "txn-free", types.CategoryFeedbackAssign, categoryKey(types.CategoryFoodAndDrinkGroceries), "XYZQ PLACE", "out", matured(journalNow))
+	source := fixedJournalSource(&fakeJournalStore{rows: []types.CategoryFeedback{signalFree}}, journalNow)
+	page, err := source.Page("", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Feedback) != 0 || page.Cursor != "00000000000000000005:00" {
+		t.Fatalf("trailing zero-item row stalled checkpoint=%+v cursor=%q", page.Feedback, page.Cursor)
+	}
+	// With a deliverable row after it, the same page delivers that row and
+	// the cursor lands on its item, past the zero-item row.
+	rows := []types.CategoryFeedback{
+		signalFree,
+		journalRow(6, "txn-6", types.CategoryFeedbackAssign, categoryKey(types.CategoryTransportationGas), "SHELL OIL", "out", matured(journalNow)),
+	}
+	source = fixedJournalSource(&fakeJournalStore{rows: rows}, journalNow)
+	page, err = source.Page("", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Feedback) != 1 || page.Feedback[0].EventID != "00000000000000000006:00" || page.Cursor != "00000000000000000006:00" {
+		t.Fatalf("zero-item row blocked later delivery=%+v cursor=%q", page.Feedback, page.Cursor)
+	}
 }
 
 func TestJournalPageOrderingAndSubIDs(t *testing.T) {
@@ -216,7 +257,7 @@ func TestJournalPageOrderingAndSubIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(full.Feedback) != 3 {
+	if len(full.Feedback) != 4 {
 		t.Fatalf("feedback=%+v", full.Feedback)
 	}
 	// Every emitted ID belongs to its page interval and orders strictly.
@@ -231,14 +272,17 @@ func TestJournalPageOrderingAndSubIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first.Feedback) != 2 || first.Cursor != full.Feedback[1].EventID {
+	// Row-atomic: the first row (3 items: confirm its group, reject the
+	// other group and its leaf, neutral on its own streaming leaf)
+	// exceeds the limit of 2 and is emitted whole.
+	if len(first.Feedback) != 3 || first.Cursor != full.Feedback[2].EventID {
 		t.Fatalf("first=%+v", first)
 	}
 	second, err := source.Page(first.Cursor, 200)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(second.Feedback) != 1 || second.Feedback[0].EventID != full.Feedback[2].EventID || second.Cursor != full.Cursor {
+	if len(second.Feedback) != 1 || second.Feedback[0].EventID != full.Feedback[3].EventID || second.Cursor != full.Cursor {
 		t.Fatalf("second=%+v full=%+v", second, full)
 	}
 }
@@ -253,11 +297,11 @@ func TestJournalPageCursorSkipsSuperseded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Feedback) != 2 {
+	if len(page.Feedback) != 3 {
 		t.Fatalf("feedback=%+v", page.Feedback)
 	}
 	// The cursor advanced past the absorbed sequence in one page.
-	if page.Cursor != "00000000000000000002:01" {
+	if page.Cursor != "00000000000000000002:02" {
 		t.Fatalf("cursor=%q", page.Cursor)
 	}
 	// A later page resumes past both sequences without redelivery.
@@ -315,22 +359,32 @@ func TestJournalPageTrainingGatePausesDelivery(t *testing.T) {
 	}
 }
 
-func TestJournalPageLeafAssignConfirmsItsGroup(t *testing.T) {
-	// A leaf assignment confirms the learner's group kind for that leaf.
+func TestJournalPageLeafAssignConfirmsLeafExcludingGroup(t *testing.T) {
+	// A leaf assignment confirms the leaf kind. Its own group is excluded
+	// from the rejects: neutral, neither confirmed nor rejected.
 	rows := []types.CategoryFeedback{
-		journalRow(11, "txn-leaf", types.CategoryFeedbackAssign, categoryKey(types.CategoryTransportationGas), "SHELL OIL", "out", matured(journalNow)),
+		journalRow(11, "txn-leaf", types.CategoryFeedbackAssign, categoryKey(types.CategoryTransportationGas), "SHELL OIL NETFLIX", "out", matured(journalNow)),
 	}
 	source := fixedJournalSource(&fakeJournalStore{rows: rows}, journalNow)
 	page, err := source.Page("", 200)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Feedback) != 1 {
-		t.Fatalf("feedback=%+v", page.Feedback)
+	kinds := map[string]string{}
+	for _, item := range page.Feedback {
+		kinds[item.Request.Kind] = item.Action
 	}
-	item := page.Feedback[0]
-	if item.Action != "confirm" || item.Request.Kind != "category:TRANSPORTATION" || item.EventID != "00000000000000000011:00" {
-		t.Fatalf("leaf assign did not confirm its group: %+v", item)
+	if kinds["category:TRANSPORTATION_GAS"] != "confirm" {
+		t.Fatalf("leaf assign did not confirm the leaf: %+v", page.Feedback)
+	}
+	if _, present := kinds["category:TRANSPORTATION"]; present {
+		t.Fatalf("leaf assign must exclude its own group: %+v", page.Feedback)
+	}
+	if kinds["category:ENTERTAINMENT"] != "reject" || kinds["category:ENTERTAINMENT_STREAMING"] != "reject" {
+		t.Fatalf("leaf assign did not reject other emitted kinds: %+v", page.Feedback)
+	}
+	if page.Feedback[0].EventID != "00000000000000000011:00" || page.Feedback[0].Action != "confirm" {
+		t.Fatalf("confirm must take slot 00: %+v", page.Feedback[0])
 	}
 }
 
@@ -362,25 +416,133 @@ func TestJournalPageLeafClearRejectsItsGroup(t *testing.T) {
 	}
 }
 
-// TestExpandJournalRowBankFeesLeafConfirmsGroupContiguously: a
+// TestExpandJournalRowBankFeesLeafConfirmsLeafContiguously: a
 // BANK_FEES_CHARGES assignment on a fee descriptor confirms the learner's
-// BANK_FEES kind, and the confirm and reject slots stay contiguous (00, 01)
-// for the row's sequence.
-func TestExpandJournalRowBankFeesLeafConfirmsGroupContiguously(t *testing.T) {
+// BANK_FEES_CHARGES leaf kind, excludes its BANK_FEES group, and the
+// confirm and reject slots stay contiguous (00, 01, 02) for the row.
+func TestExpandJournalRowBankFeesLeafConfirmsLeafContiguously(t *testing.T) {
 	for _, descriptor := range []string{"ANNUAL MEMBERSHIP FEE", "LATE FEE"} {
 		name := descriptor + " SHELL OIL"
 		row := journalRow(21, "txn-fee", types.CategoryFeedbackAssign, categoryKey(types.CategoryBankFeesCharges), name, "out", matured(journalNow))
 		items := expandJournalRow(row)
-		if len(items) != 2 {
-			t.Fatalf("%s: items=%+v, want confirm BANK_FEES plus one reject", descriptor, items)
+		if len(items) != 3 {
+			t.Fatalf("%s: items=%+v, want confirm BANK_FEES_CHARGES plus transport rejects", descriptor, items)
 		}
-		confirm, reject := items[0], items[1]
-		if confirm.Action != "confirm" || confirm.Request.Kind != "category:BANK_FEES" || confirm.EventID != "00000000000000000021:00" {
+		confirm := items[0]
+		if confirm.Action != "confirm" || confirm.Request.Kind != "category:BANK_FEES_CHARGES" || confirm.EventID != "00000000000000000021:00" {
 			t.Fatalf("%s: confirm=%+v", descriptor, confirm)
 		}
-		if reject.Action != "reject" || reject.Request.Kind != "category:TRANSPORTATION" || reject.EventID != "00000000000000000021:01" {
-			t.Fatalf("%s: reject=%+v (slots must stay contiguous)", descriptor, reject)
+		wantRejects := []string{"category:TRANSPORTATION", "category:TRANSPORTATION_GAS"}
+		for slot, want := range wantRejects {
+			reject := items[slot+1]
+			if reject.Action != "reject" || reject.Request.Kind != want || reject.EventID != fmt.Sprintf("00000000000000000021:%02d", slot+1) {
+				t.Fatalf("%s: reject=%+v (slots must stay contiguous)", descriptor, reject)
+			}
 		}
+	}
+}
+
+// TestJournalPageRowAtomicSmallLimits: with limits smaller than one row,
+// pages flush only whole journal rows (a lone oversized row is emitted
+// whole), and concatenating every page yields the full delivery with no
+// skipped or duplicated slots and cursors only at row boundaries.
+func TestJournalPageRowAtomicSmallLimits(t *testing.T) {
+	removed := types.CategoryFoodAndDrinkGroceries
+	rows := []types.CategoryFeedback{
+		// Leaf assign: confirms the leaf, excludes its group, rejects the
+		// other group's kinds.
+		journalRow(1, "txn-1", types.CategoryFeedbackAssign, categoryKey(types.CategoryEntertainmentStreaming), "NETFLIX WHOLE FOODS", "out", matured(journalNow)),
+		// Leaf clear: rejects every emitted kind.
+		journalRow(2, "txn-2", types.CategoryFeedbackClear, &removed, "WHOLE FOODS NETFLIX", "out", matured(journalNow)),
+		journalRow(3, "txn-3", types.CategoryFeedbackAssign, categoryKey(types.CategoryTransportation), "SHELL OIL", "out", matured(journalNow)),
+	}
+	source := fixedJournalSource(&fakeJournalStore{rows: rows}, journalNow)
+	full, err := source.Page("", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(full.Feedback) != 8 {
+		t.Fatalf("full=%+v", full.Feedback)
+	}
+	for _, limit := range []int{1, 2, 3} {
+		var got []judgment.Feedback
+		cursor := ""
+		for pageCount := 0; pageCount < 10; pageCount++ {
+			page, err := source.Page(cursor, limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// A page never ends inside a journal row: its last item is
+			// that row's final slot in the full delivery.
+			if len(page.Feedback) > 0 {
+				lastSeq := page.Feedback[len(page.Feedback)-1].EventID[:20]
+				finalSlot := full.Feedback[0].EventID
+				for _, item := range full.Feedback {
+					if item.EventID[:20] == lastSeq {
+						finalSlot = item.EventID
+					}
+				}
+				if page.Cursor != finalSlot {
+					t.Fatalf("limit %d: page ended mid-row at %q, want row-final %q (%+v)", limit, page.Cursor, finalSlot, page.Feedback)
+				}
+			}
+			got = append(got, page.Feedback...)
+			if page.Cursor == cursor {
+				break
+			}
+			cursor = page.Cursor
+			if pageCount == 9 {
+				t.Fatalf("limit %d: paging did not terminate", limit)
+			}
+		}
+		if len(got) != len(full.Feedback) {
+			t.Fatalf("limit %d: got %d items, want %d (%+v)", limit, len(got), len(full.Feedback), got)
+		}
+		for i := range full.Feedback {
+			if got[i].EventID != full.Feedback[i].EventID || got[i].Action != full.Feedback[i].Action || got[i].Request.Kind != full.Feedback[i].Request.Kind {
+				t.Fatalf("limit %d item %d: got %+v want %+v", limit, i, got[i], full.Feedback[i])
+			}
+		}
+	}
+}
+
+// TestJournalPageDropsLegacyStraddledRowRemainder: a cursor left inside a
+// row by an older splitting page drops that row's remainder and advances
+// past the row; the already-delivered prefix is not redelivered and the
+// remainder is not trained. A trailing straddled row advances the
+// checkpoint past itself via the watermark.
+func TestJournalPageDropsLegacyStraddledRowRemainder(t *testing.T) {
+	rows := []types.CategoryFeedback{
+		journalRow(1, "txn-1", types.CategoryFeedbackAssign, categoryKey(types.CategoryEntertainment), "NETFLIX WHOLE FOODS", "out", matured(journalNow)),
+		journalRow(2, "txn-2", types.CategoryFeedbackAssign, categoryKey(types.CategoryTransportation), "SHELL OIL", "out", matured(journalNow)),
+	}
+	source := fixedJournalSource(&fakeJournalStore{rows: rows}, journalNow)
+	page, err := source.Page("00000000000000000001:00", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Row 1 remainder (slots 01+) is dropped; only row 2 delivers.
+	if len(page.Feedback) != 1 || page.Feedback[0].EventID != "00000000000000000002:00" || page.Cursor != "00000000000000000002:00" {
+		t.Fatalf("straddle=%+v cursor=%q", page.Feedback, page.Cursor)
+	}
+	next, err := source.Page(page.Cursor, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(next.Feedback) != 0 || next.Cursor != page.Cursor {
+		t.Fatalf("redelivery=%+v cursor=%q", next.Feedback, next.Cursor)
+	}
+	// Trailing straddle: nothing emits, and the watermark (the row's last
+	// slot under the current expansion) advances the checkpoint.
+	trailing := fixedJournalSource(&fakeJournalStore{rows: rows[:1]}, journalNow)
+	held, err := trailing.Page("00000000000000000001:00", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Row 1 now expands to 3 slots (confirm group, reject food group,
+	// reject groceries leaf), so the watermark is its last slot.
+	if len(held.Feedback) != 0 || held.Cursor != "00000000000000000001:02" {
+		t.Fatalf("trailing straddle=%+v cursor=%q", held.Feedback, held.Cursor)
 	}
 }
 

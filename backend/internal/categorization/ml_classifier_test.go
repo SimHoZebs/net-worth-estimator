@@ -52,10 +52,12 @@ func TestMLClassifierMapsStrongSupportedJudgments(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, ok := results["txn-ml"]
-	if !ok || got.Category != types.CategoryTransportation {
+	// Both the transportation group and its gas leaf are supported; the
+	// leaf is preferred over its own group.
+	if !ok || got.Category != types.CategoryTransportationGas {
 		t.Fatalf("results=%+v", results)
 	}
-	if got.Producer != "ml-categories-v1" {
+	if got.Producer != "ml-categories-v2" {
 		t.Fatalf("producer=%q", got.Producer)
 	}
 }
@@ -86,24 +88,98 @@ func TestMLClassifierUnsupportedIsTerminalEvaluated(t *testing.T) {
 	}
 }
 
-func TestMLClassifierDefersWhenAnyRequestIsPendingOrUnavailable(t *testing.T) {
-	input := Input{TransactionID: "txn-deferred", Name: "NETFLIX WHOLE FOODS", Direction: "out"}
-	requests := CategoryJudgmentRequests(input)
-	if len(requests) < 2 {
-		t.Fatalf("expected competing requests, got %d", len(requests))
+// judgmentsByKind builds one judgment per request: pending kinds are
+// pending, kinds in supported are ready supported strong, and every other
+// kind is ready unsupported strong.
+func judgmentsByKind(requests []types.AnalysisJudgmentInput, supported, pending map[string]bool) []types.AnalysisJudgment {
+	judgments := make([]types.AnalysisJudgment, len(requests))
+	for index, request := range requests {
+		kind := strings.TrimPrefix(request.Kind, "category:")
+		switch {
+		case pending[kind]:
+			judgments[index] = types.AnalysisJudgment{RequestID: request.ID, Status: "pending"}
+		case supported[kind]:
+			judgments[index] = types.AnalysisJudgment{RequestID: request.ID, Status: "ready", Decision: "supported", Strength: "strong"}
+		default:
+			judgments[index] = types.AnalysisJudgment{RequestID: request.ID, Status: "ready", Decision: "unsupported", Strength: "strong"}
+		}
 	}
-	for _, status := range []string{"pending", "unavailable"} {
-		t.Run(status, func(t *testing.T) {
-			judgments := supportedJudgments(requests, "supported", "strong")
-			judgments[len(judgments)-1] = types.AnalysisJudgment{RequestID: requests[len(requests)-1].ID, Status: status}
-			results, err := NewMLClassifier(stubProvider{session: stubSession{judgments: judgments}}).Classify(context.Background(), []Input{input})
+	return judgments
+}
+
+// TestMLClassifierPerKindDeferral: deferral is per kind, scoped to the
+// group hierarchy. A pending leaf never blocks its ready group and a
+// pending group never blocks its ready leaf; a pending kind of an earlier
+// group blocks a later group's pick, while a pending kind of a later group
+// cannot outrank an earlier pick.
+func TestMLClassifierPerKindDeferral(t *testing.T) {
+	shell := Input{TransactionID: "txn-shell", Name: "SHELL OIL", Direction: "out"}
+	mixed := Input{TransactionID: "txn-mixed", Name: "NETFLIX WHOLE FOODS", Direction: "out"}
+	for _, tc := range []struct {
+		name      string
+		input     Input
+		supported map[string]bool
+		pending   map[string]bool
+		want      string
+		outcome   string
+	}{
+		{"pending leaf does not block ready group", shell, map[string]bool{types.CategoryTransportation: true}, map[string]bool{types.CategoryTransportationGas: true}, types.CategoryTransportation, OutcomeAssigned},
+		{"pending group does not block ready leaf", shell, map[string]bool{types.CategoryTransportationGas: true}, map[string]bool{types.CategoryTransportation: true}, types.CategoryTransportationGas, OutcomeAssigned},
+		{"pending earlier group blocks later pick", mixed, map[string]bool{types.CategoryFoodAndDrinkGroceries: true}, map[string]bool{types.CategoryEntertainment: true}, "", OutcomeDeferred},
+		{"pending leaf of earlier group blocks later pick", mixed, map[string]bool{types.CategoryFoodAndDrinkGroceries: true}, map[string]bool{types.CategoryEntertainmentStreaming: true}, "", OutcomeDeferred},
+		{"pending later group does not block earlier pick", mixed, map[string]bool{types.CategoryEntertainmentStreaming: true}, map[string]bool{types.CategoryFoodAndDrink: true}, types.CategoryEntertainmentStreaming, OutcomeAssigned},
+		{"all kinds pending defers", shell, nil, map[string]bool{types.CategoryTransportation: true, types.CategoryTransportationGas: true}, "", OutcomeDeferred},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			requests := CategoryJudgmentRequests(tc.input)
+			judgments := judgmentsByKind(requests, tc.supported, tc.pending)
+			results, err := NewMLClassifier(stubProvider{session: stubSession{judgments: judgments}}).Classify(context.Background(), []Input{tc.input})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := results[input.TransactionID]; got.Outcome != OutcomeDeferred || got.ProblemCode != types.TransactionCategoryProblemProvider || got.Category != "" {
-				t.Fatalf("partial %s outcome=%+v", status, got)
+			got := results[tc.input.TransactionID]
+			if got.Outcome != tc.outcome || got.Category != tc.want {
+				t.Fatalf("outcome=%+v want %s/%q", got, tc.outcome, tc.want)
+			}
+			if tc.outcome == OutcomeDeferred && got.ProblemCode != types.TransactionCategoryProblemProvider {
+				t.Fatalf("deferred outcome=%+v", got)
 			}
 		})
+	}
+}
+
+// TestCategorySelectionOrderCoversAllKeysOnce: the selection order names
+// every supported key exactly once, each leaf before its own group, and
+// the groups in CategoryKeys display order. Driven from
+// types.AllCategoryKeys so a new key cannot silently miss selection.
+func TestCategorySelectionOrderCoversAllKeysOnce(t *testing.T) {
+	rank := categorySelectionRank()
+	if len(categorySelectionOrder) != len(types.AllCategoryKeys) {
+		t.Fatalf("selection order has %d keys, AllCategoryKeys has %d", len(categorySelectionOrder), len(types.AllCategoryKeys))
+	}
+	seen := map[string]bool{}
+	for _, key := range types.AllCategoryKeys {
+		if seen[key] {
+			t.Fatalf("key %s appears twice in selection order", key)
+		}
+		seen[key] = true
+		index, ok := rank[key]
+		if !ok {
+			t.Fatalf("key %s missing from selection order", key)
+		}
+		_ = index
+	}
+	for key, group := range types.CategoryLeaves {
+		if rank[key] >= rank[group] {
+			t.Fatalf("leaf %s (rank %d) does not precede its group %s (rank %d)", key, rank[key], group, rank[group])
+		}
+	}
+	previous := -1
+	for _, group := range types.CategoryKeys {
+		if rank[group] <= previous {
+			t.Fatalf("group %s does not follow CategoryKeys order", group)
+		}
+		previous = rank[group]
 	}
 }
 
@@ -152,12 +228,12 @@ func TestMLClassifierDefersMalformedBatches(t *testing.T) {
 }
 
 func TestMLClassifierPreservesEarlierChunkWhenLaterChunkFails(t *testing.T) {
-	inputs := make([]Input, 101)
+	inputs := make([]Input, 51)
 	for index := range inputs {
 		inputs[index] = Input{TransactionID: fmt.Sprintf("txn-%03d", index), Name: "SHELL OIL", Direction: "out"}
 	}
-	if got := len(CategoryJudgmentRequests(inputs[0])); got != 1 {
-		t.Fatalf("test input emitted %d requests, want 1", got)
+	if got := len(CategoryJudgmentRequests(inputs[0])); got != 2 {
+		t.Fatalf("test input emitted %d requests, want 2 (group plus gas leaf)", got)
 	}
 	calls := 0
 	session := stubSession{evaluate: func(_ context.Context, requests []types.AnalysisJudgmentInput) ([]types.AnalysisJudgment, error) {
@@ -174,10 +250,10 @@ func TestMLClassifierPreservesEarlierChunkWhenLaterChunkFails(t *testing.T) {
 	if calls != 2 {
 		t.Fatalf("Evaluate calls=%d, want 2", calls)
 	}
-	if got := results[inputs[0].TransactionID]; got.Outcome != OutcomeAssigned || got.Category != types.CategoryTransportation {
+	if got := results[inputs[0].TransactionID]; got.Outcome != OutcomeAssigned || got.Category != types.CategoryTransportationGas {
 		t.Fatalf("earlier successful chunk=%+v", got)
 	}
-	if got := results[inputs[100].TransactionID]; got.Outcome != OutcomeDeferred || got.ProblemCode != types.TransactionCategoryProblemProvider {
+	if got := results[inputs[50].TransactionID]; got.Outcome != OutcomeDeferred || got.ProblemCode != types.TransactionCategoryProblemProvider {
 		t.Fatalf("later failed chunk=%+v", got)
 	}
 }
@@ -205,8 +281,9 @@ func TestMLClassifierTiebreaksByCategoryOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// ENTERTAINMENT precedes FOOD_AND_DRINK in CategoryKeys.
-	if results["txn-tie"].Category != types.CategoryEntertainment {
+	// ENTERTAINMENT precedes FOOD_AND_DRINK in CategoryKeys, and within
+	// ENTERTAINMENT the streaming leaf precedes its group.
+	if results["txn-tie"].Category != types.CategoryEntertainmentStreaming {
 		t.Fatalf("results=%+v", results)
 	}
 }
@@ -261,7 +338,7 @@ func TestCompositeClassifierFallsBackOnMLError(t *testing.T) {
 		ML:      NewMLClassifier(stubProvider{err: errors.New("provider down")}),
 		Keyword: KeywordClassifier{},
 	}
-	if composite.Version() != "composite/ml-categories-v1+keyword-v5" {
+	if composite.Version() != "composite/ml-categories-v2+keyword-v5" {
 		t.Fatalf("version=%q", composite.Version())
 	}
 	results, err := composite.Classify(context.Background(), []Input{{TransactionID: "txn-kw", Name: "SHELL OIL", Direction: "out"}})
@@ -332,7 +409,7 @@ func TestCompositeClassifierBackfillsSkippedTransactions(t *testing.T) {
 	if got := results["txn-kw"]; got.Category != types.CategoryTransportationGas || got.Producer != "keyword-v5" {
 		t.Fatalf("keyword answer=%+v", results)
 	}
-	if got := results["txn-ml"]; got.Category != types.CategoryFoodAndDrink || got.Producer != "ml-categories-v1" {
+	if got := results["txn-ml"]; got.Category != types.CategoryFoodAndDrinkDiningOut || got.Producer != "ml-categories-v2" {
 		t.Fatalf("ml backfill=%+v", results)
 	}
 }

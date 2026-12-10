@@ -17,8 +17,29 @@ ML_DIR = EVAL_DIR.parent
 sys.path.insert(0, str(EVAL_DIR))
 sys.path.insert(0, str(ML_DIR))
 
-from datasets import CATEGORY_KINDS, MAPPED_KINDS
+from datasets import CATEGORY_KINDS, LEAF_TO_GROUP, MAPPED_KINDS
 from scoring import decision_accuracy
+
+# Category kinds exempt from the 50-example seed coverage gate. Exempt
+# means only that: the gate does not require 50 events for them, because
+# public sources evidence them weakly or not at all. HOME_IMPROVEMENT and
+# GOVERNMENT_AND_NON_PROFIT have no HF label (the mitul arm warms them,
+# so they are model-decided on mitul evidence alone), and the listed
+# leaves emit fewer than 50 training events in the canonical sources
+# (gifts and bikes-and-scooters descriptor signals are rare there; no
+# Fees descriptor in the canonical sources carries interest-charge
+# wording, so BANK_FEES_INTEREST_CHARGED emits none). Only gifts (1
+# event) and interest-charged (0) fall under the learner's <2 cold-start
+# rule and answer from the baseline support signal; the other exempt
+# kinds are weakly evidenced and model-decided. Every other group and
+# leaf kind must clear the gate or export fails.
+CATEGORY_COVERAGE_EXEMPT = {
+    "HOME_IMPROVEMENT",
+    "GOVERNMENT_AND_NON_PROFIT",
+    "GENERAL_MERCHANDISE_GIFTS",
+    "BANK_FEES_INTEREST_CHARGED",
+    "TRANSPORTATION_BIKES_AND_SCOOTERS",
+}
 
 
 class LearnerRun:
@@ -119,8 +140,25 @@ def order_requests(
     items = []
     for request_id, item in requests.items():
         want = expected_by_request.get(request_id, "")
-        action = "confirm" if want and want == item["kind"] else "reject"
-        items.append((item["request"], action, item["kind"], request_id))
+        kind = item["kind"]
+        action = "confirm" if want and want == kind else "reject"
+        if want.startswith("category:") and kind.startswith("category:"):
+            # Public leaf labels are full ground truth: a leaf row also
+            # confirms its group kind, which is the fallback hypothesis.
+            # A group-only public label is no evidence against that
+            # group's leaves, so those requests are neutral and skipped
+            # rather than trained as rejects. (The owner-feedback path in
+            # Go excludes the group instead; see expandJournalRow.)
+            want_key = want[len("category:"):]
+            kind_key = kind[len("category:"):]
+            if kind_key == LEAF_TO_GROUP.get(want_key):
+                action = "confirm"
+            elif (
+                want_key not in LEAF_TO_GROUP
+                and LEAF_TO_GROUP.get(kind_key) == want_key
+            ):
+                continue
+        items.append((item["request"], action, kind, request_id))
     if mode == "sequential":
         items.sort(key=lambda t: (t[2], t[3]))
     elif mode == "interleaved":
@@ -218,11 +256,12 @@ def run_seed_recipe(
     then every source's interleaved category order (HF descriptors, then
     MoneyData timelines, then mitul descriptors). Exports a database with ONLY
     the model row and fails loudly unless every payment classifier kind
-    and every mapped category kind clears the coverage minimum — a seed
-    that leaves a kind cold is worse than no seed. HOME_IMPROVEMENT and
-    GOVERNMENT_AND_NON_PROFIT are exempt by policy (no HF/MoneyData label
-    maps to them; the mitul arm warms them but they stay baseline until
-    production feedback).
+    and every non-exempt category kind (groups and leaves) clears the
+    coverage minimum — a seed that leaves a kind cold is worse than no
+    seed. CATEGORY_COVERAGE_EXEMPT kinds are exempt from that gate by the
+    documented policy there: public sources evidence them weakly or not
+    at all (only gifts and interest-charged, with under 2 events, answer
+    at cold-start baseline; the rest are weakly evidenced).
     """
     from seed_export import export_seed, verify_seed
 
@@ -248,7 +287,8 @@ def run_seed_recipe(
         }
         missing_cat = [
             k for k in CATEGORY_KINDS
-            if counts.get(f"category:{k}", 0) < min_per_kind
+            if k not in CATEGORY_COVERAGE_EXEMPT
+            and counts.get(f"category:{k}", 0) < min_per_kind
         ]
         if missing or missing_cat:
             raise ValueError(

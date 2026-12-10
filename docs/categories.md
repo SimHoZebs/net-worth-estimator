@@ -147,7 +147,7 @@ group rule applies it assigns the group as an inferred hint.
 
 When `ML_JUDGMENT_URL` names a judgment endpoint, both mains compose a
 composite classifier: keywords answer first and the learner
-(`ml-categories-v1`) backfills only what keywords skip, so the model can
+(`ml-categories-v2`) backfills only what keywords skip, so the model can
 add labels but never replace a keyword answer. `ML_CATEGORIES=0` forces
 keyword-only. A learner provider failure defers only the skipped transactions
 with the sanitized `provider_error` code; keyword assignments remain assigned.
@@ -158,11 +158,24 @@ transactions with the sanitized `provider_error` code. Context cancellation
 remains an error. The learner fills only eligible
 uncategorized rows, never bank or user assignments, the same as keywords. Each
 stored assignment records the producer that made it, while the evaluation records
-the classifier composition version. The learner keeps judging group kinds in
-this phase, so its answers land as inferred group hints (or an assignable
-leafless key); teaching it leaves is a later phase. The ML seed is
-deliberately not regenerated here, so the learner composition stays
-`ml-categories-v1` while the keyword composition moves to `keyword-v5`.
+the classifier composition version (`composite/ml-categories-v2+keyword-v5`).
+
+The learner judges group kinds and leaf kinds. A transaction emits only the
+leaf kinds its leaf descriptor signals support, plus its group kind as
+fallback; the leafless assignable groups (`INCOME`, `LOAN_PAYMENTS`,
+`HOME_IMPROVEMENT`, `TRAVEL`) stay single kinds. Selection prefers a
+supported confident leaf over its own group, with the group display order
+breaking ties across groups, so a learner answer lands as a leaf where a
+leaf was judged and as an inferred group hint where only the group was.
+Deferral is per kind: a pending leaf never blocks a ready group answer and
+a pending group never blocks its ready leaf, while a pending kind of an
+earlier group blocks a later group's pick. The versioned seed in the repo
+carries the leaf-trained weights: the candidate was trained and measured
+off-deployment first (see [eval datasets](eval-datasets.md)) and then
+installed as the repo seed in the same change, so code and model reach
+production together. Installing that seed into a live deployment stays a
+separate operator step (see Install runbook below), because boot never
+overwrites a learner database that recorded feedback.
 
 The learner previously opened judgment sessions with no training feedback, so
 user overrides did not train the learner yet; warm weights came from the
@@ -392,17 +405,26 @@ Two gates apply at `Page` time:
   it replaced.
 
 Each matured, latest row expands to one training item per request the
-rebuilt serving request set emits: a confirm for the assigned kind, rejects
-for every other kind. The learner keeps group kinds, so a leaf assignment
-maps to its group before the confirm and rejects are built, and a clear of
-a leaf rejects that leaf's group among the emitted kinds. Journal rows
-already holding a group key keep expanding as that group. A clear expands
-to rejects only, since the owner endorsed nothing. When the assigned kind
-emits no request (direction-gated or signal-free), the row contributes
-rejects only; a clear that removed nothing contributes nothing. The
-expansion rebuilds requests with `CategoryJudgmentRequests` on the stored
-snapshot: deterministic, and the same builder as serving. The request
-builder iterates only the 16 groups, never leaves.
+rebuilt serving request set emits. A leaf assignment confirms the leaf
+kind and rejects every other emitted kind except the confirmed leaf's own
+group, which stays neutral. The asymmetry with public training is
+deliberate: public leaf rows also confirm their group, because a public
+leaf label evidences group membership, while owner leaf feedback stays
+neutral on its group so an owner's choice does not move the fallback kind
+they did not judge. A journal row already holding a group key
+(legacy, or a leafless assignable group) confirms that group kind and is
+neutral on that group's leaves (no leaf of the group is rejected),
+matching the public training rule for group-only labels. A clear expands
+to rejects only with no exclusion — a clear of a leaf rejects that leaf
+and its group among the emitted kinds — since the owner endorsed nothing.
+When the assigned kind emits no request (direction-gated or signal-free),
+the row contributes rejects only (for a leaf, still excluding its group;
+for a group, still excluding its leaves);
+a clear that removed nothing contributes nothing, and a latest row that
+expands to zero items still advances the checkpoint past itself. The expansion rebuilds
+requests with `CategoryJudgmentRequests` on the stored snapshot:
+deterministic, and the same builder as serving. The request builder
+emits the 16 group kinds plus every leaf kind its signals support.
 
 Item event IDs share the row's sequence prefix as `f"{seq:020d}:{slot:02d}"`
 (slot 00 is the confirm when the assigned kind emits a request; otherwise
@@ -410,10 +432,18 @@ rejects start at 00), so IDs are unique
 and strictly ordered within `(after, cursor]`, and the page cursor is the
 last emitted item ID. Every item carries run ID `category-feedback`.
 Unmatured tail rows stop the page with the cursor behind them; superseded
-rows advance the cursor past them without emitting.
+rows advance the cursor past them without emitting. Pages are row-atomic
+within one code version: a page flushes only whole journal rows within
+its limit, and a single row larger than the limit is emitted whole, so
+one journal row's expanded items are never split across pages and
+training batches cannot skip or duplicate slots. A cursor left inside a
+row by an older splitting version drops that row's remainder and advances
+past the row instead of resuming inside it.
 
-No seed change ships in this chunk: the journal only records. The first
-production-label promotion happens once matured volume exists.
+The journal only records; it never writes the learner directly. Matured
+rows train through session-open delivery (see Delivery below), and seed
+promotion happens only through the off-deployment recipe in the
+Promotion loop below.
 
 ## Delivery
 
@@ -440,6 +470,72 @@ write path:
    for `ml/seed.sqlite3`; provenance is recorded in `docs/eval-datasets.md`.
 
 The learner never writes its own seed; an operator performs the swap.
+
+## Install runbook (leaf seed)
+
+Code and candidate model reach production together: the release image
+bakes the versioned seed, and boot installs it only over a missing or
+unlearned learner database. To install the baked seed into a live
+deployment that already recorded feedback, the shipping session runs
+this install immediately after the release verifies, in the same
+session: any row classified in between was judged by the old learner
+under the new code, and those interim assignments persist until the
+reprocess in step 7.
+
+The live learner database runs in WAL mode, and boot's seed install
+deletes the `-wal`, `-shm`, and `-journal` sidecars beside the target
+before copying the seed, so the swap must handle all three files, never
+the main file alone:
+
+1. Release the code (the image carries the new `ml/seed.sqlite3` at
+   `ML_SEED_PATH`). Record the learner's current `/state` revision
+   (its generation) for the proof in step 6.
+2. Open the maintenance window: create the `/data/waypoint-maintenance`
+   marker and restart the service. At a boot with the marker present,
+   the runtime serves maintenance and starts neither the API nor the
+   ML sidecar, so both writers are stopped before any file moves.
+3. Copy all three files aside — on Northflank the live path is
+   `/data/ml-v2.sqlite3` (named by `ML_MODEL_PATH`) plus its `-wal` and
+   `-shm` sidecars — into a private backup directory on the volume
+   (mode 700). This copy-all-three method is the chosen one; do not
+   checkpoint-and-copy. Run every copy, removal, and later restore as
+   the app user (uid and gid 10001, for example through
+   `northflank exec … --user 10001 --group 10001`), or `chown 10001:10001`
+   what you restore, so the runtime can open the files. Verify the copy
+   opens and recorded learning: opening the copied database reports
+   `events > 0`.
+4. Remove all three files from the live path.
+5. Clear the maintenance marker and restart, so boot installs the
+   baked seed as the live learner database.
+6. Verify the install, not just readiness: `/readyz` returning `ok`
+   proves only the API, because the runtime tolerates ML provider
+   failure and keeps serving. Require runtime log proof — the line
+   `northflank runtime: installed learner seed from /app/ml/seed.sqlite3`
+   — or a changed ML `/state` revision/generation against step 1. Then
+   require journal replay evidence for both learners: the payment
+   learner shares this database and is reseeded by the same swap, and
+   both the `categorization:<user>` category checkpoints and the bare
+   user payment checkpoints are fresh in the seed copy, so matured
+   journal rows redeliver on the next ticks under the unchanged
+   quarantine and latest-wins rules. Delivery rides a judgment session,
+   which opens only when a worker tick has candidates, so the replay
+   proof comes after step 7 creates them: after the first post-reprocess
+   rescan tick, require both owners' `checkpoints` cursors to have
+   advanced and the learner revision to have incremented.
+7. Run the one-time `category-reprocess` tool unconditionally after
+   the install, on a verified candidate copy of the app database,
+   publishing only after its postconditions pass. Unconditional,
+   because any candidate classified during the window — however short,
+   if step 2 followed the release immediately — carries an old-learner
+   judgment under the new code; reprocess clears inferred assignments
+   and evaluations so history is reclassified with the leaf seed
+   (user and bank rows and the journal are untouched, deferred
+   evaluations are kept), and the worker rescans.
+
+Rollback: open the maintenance window again (marker plus restart, so
+nothing writes), delete the live seed database and its `-wal`/`-shm`/
+`-journal` sidecars, restore all three backed-up files as uid 10001 to the live
+path, clear the marker, and restart.
 
 ## Training gates
 

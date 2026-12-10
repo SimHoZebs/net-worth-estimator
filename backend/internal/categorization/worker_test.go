@@ -553,14 +553,14 @@ func TestWorkerCursorSurvivesRestartAndWrapsToNewRows(t *testing.T) {
 func TestWorkerWritesPerResultProducer(t *testing.T) {
 	scoped, database := newCategoryStore(t)
 	transactionID := seedCharge(t, scoped, "LOCAL SHOP", "shop", "")
-	worker, err := categorization.NewWorker(database, stubProducerClassifier{producer: "ml-categories-v1"})
+	worker, err := categorization.NewWorker(database, stubProducerClassifier{producer: "ml-categories-v2"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := worker.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := categoryOf(t, scoped, transactionID); got.Producer != "ml-categories-v1" {
+	if got := categoryOf(t, scoped, transactionID); got.Producer != "ml-categories-v2" {
 		t.Fatalf("producer=%+v", got)
 	}
 }

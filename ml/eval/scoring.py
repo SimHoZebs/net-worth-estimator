@@ -58,7 +58,9 @@ def score_category_arm(
         if row["category"] in MITUL_LABELS:
             locked = resolve_expected_mitul(row["category"], row["description"])
         else:
-            locked = resolve_expected_category(row["category"], row["direction"])
+            locked = resolve_expected_category(
+                row["category"], row["direction"], row["description"]
+            )
         if row.get("expectedCategory") != locked or entry.get("expectedCategory") != locked:
             raise ValueError(
                 f"category mapping drift on {stem}: label={row['category']} "
