@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ProjectionResult } from "./contracts.ts";
+import type {
+	FinancialIndependenceEvaluation,
+	ProjectionResult,
+} from "./contracts.ts";
 import { modelFixture } from "../mocks/waypointServer.ts";
 import {
 	DEFAULT_STOCHASTIC_RUN_COUNT,
@@ -283,5 +286,26 @@ describe("financial independence evidence mapping", () => {
 			dateProbability: 0.91,
 			date: "2035-06-01",
 		});
+	});
+
+	it("maps a stored cashflow source missing transactionId to an empty income name", () => {
+		// Stored sources reach this map without a runtime check, so a
+		// cashflow source can arrive with no transactionId at all.
+		const display = financialIndependenceDisplay(
+			evaluationFromInstance(
+				"financialIndependence",
+				independenceConfig({
+					sources: [
+						{ type: "cashflow", included: true },
+					] as unknown as FinancialIndependenceEvaluation["config"]["sources"],
+				}),
+			),
+			independenceEnvelope(),
+			modelFixture(),
+			"2026-02-01",
+			"2046-02-01",
+			20,
+		);
+		expect(display.financialIndependence?.incomeNames).toEqual([""]);
 	});
 });

@@ -5,6 +5,11 @@ import {
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { responseScopeError } from "@/api/scopedRequest.ts";
 import { importModel } from "@/api/generated/endpoints.ts";
+import {
+	type FinancialModelPreview,
+	ModelImportError,
+	toFinancialModel,
+} from "@/api/modelImport.ts";
 
 export const READ_ONLY_IMPORT_MESSAGE =
 	"The server is read-only. The selected model was not uploaded.";
@@ -31,17 +36,33 @@ export type ServerModelImportOptions = {
 
 // The server owns the import diff: authored fields come from the document,
 // stored lifecycle state stays in place, and row order follows the document.
-// The client sends one document and reloads authoritative state.
+// The client sends one document and reloads authoritative state. The
+// document arrives as a checked preview; the full model is constructed
+// explicitly here, at the import point, and authoritative state replaces it
+// through the reload after a successful import.
 export async function importServerModel({
 	model,
 	preconditions,
 	recover,
 	reload,
 }: ServerModelImportOptions & {
-	model: FinancialModel;
+	model: FinancialModelPreview;
 }): Promise<boolean | Error> {
 	const scope = getUserScope();
-	if (!preconditions.hasWorkspace) return recover(model);
+	const build = () => {
+		const built = toFinancialModel(model);
+		if (built instanceof ModelImportError)
+			return new ServerModelImportError({
+				detail: built.message,
+				cause: built,
+			});
+		return built;
+	};
+	if (!preconditions.hasWorkspace) {
+		const built = build();
+		if (built instanceof Error) return built;
+		return recover(built);
+	}
 	if (preconditions.readOnly)
 		return new ServerModelImportError({
 			detail: READ_ONLY_IMPORT_MESSAGE,
@@ -51,9 +72,11 @@ export async function importServerModel({
 			detail:
 				"Wait for the current server operation to finish before importing a model.",
 		});
+	const built = build();
+	if (built instanceof Error) return built;
 	let applied: Awaited<ReturnType<typeof importModel>>;
 	try {
-		applied = await importModel({ model: toGeneratedFinancialModel(model) });
+		applied = await importModel({ model: toGeneratedFinancialModel(built) });
 	} catch (cause) {
 		return cause instanceof Error ? cause : new Error(String(cause));
 	}

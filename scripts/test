@@ -80,7 +80,8 @@ EOF
 run_unit() {
   node scripts/check-install.mjs
   backend/scripts/verify.sh
-  # No pre-hooks: generate the API client explicitly and once.
+  # No pre-hooks: fail on generated-model drift first, then generate explicit and once.
+  node scripts/check-generated-model.mjs
   bun --filter ./frontend api:generate
   bun --filter ./frontend test:unit
   bun --filter ./extension test
@@ -210,7 +211,8 @@ run_gate() {
   echo "gate: install drift"
   node scripts/check-install.mjs
 
-  echo "gate: generating API client up front"
+  echo "gate: checking generated model drift, then generating API client up front"
+  node scripts/check-generated-model.mjs >/dev/null
   bun --filter ./frontend api:generate >/dev/null
 
   if [ "$run_backend" -eq 1 ]; then

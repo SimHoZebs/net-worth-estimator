@@ -7,6 +7,7 @@ import {
 import { evaluationFromInstance } from "@/domain/model.ts";
 import type { TransactionResult } from "@/domain/result.ts";
 import {
+	independenceConfig,
 	independenceEnvelope,
 	independenceRow,
 } from "@/mocks/financialIndependence.ts";
@@ -222,10 +223,8 @@ describe("evaluation card registry", () => {
 
 	it("keeps the FI verdict, card and modal on the one backend milestone", async () => {
 		const fi = evaluationFromInstance("financialIndependence", {
+			...independenceConfig(),
 			instanceId: "fi",
-			name: "Financial independence",
-			enabled: true,
-			config: { annualExpenseTarget: 80000, evaluationYears: 10 },
 		});
 		const envelope = {
 			...independenceEnvelope({

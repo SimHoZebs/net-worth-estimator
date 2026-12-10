@@ -1,8 +1,10 @@
 import { FileUp, LockKeyhole, RotateCcw } from "lucide-react";
 import { type RefObject, useRef } from "react";
 import { dismissKey, notifyError } from "../state/notifications.ts";
-import type { FinancialModel } from "../api/index.ts";
-import { parseFinancialModel } from "../api/modelImport.ts";
+import {
+	type FinancialModelPreview,
+	parseFinancialModelPreview,
+} from "../api/modelImport.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 import { ModelImportPreview } from "../components/imports/ModelImportPreview.tsx";
@@ -36,9 +38,9 @@ export function ServerWorkspaceRecovery() {
 		},
 	});
 	const { candidate, reading, readFile, clearCandidate } =
-		useFileReview<FinancialModel>({
+		useFileReview<FinancialModelPreview>({
 			parse: (text) =>
-				parseFinancialModel({
+				parseFinancialModelPreview({
 					text,
 					malformedMessage: "The selected model file is not valid JSON.",
 				}),

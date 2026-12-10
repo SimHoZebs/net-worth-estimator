@@ -34,8 +34,9 @@ export function normalizedEvaluations(
 	evaluations: EvaluationTables | undefined,
 ): EvaluationTables {
 	const normalized = { ...evaluations } as EvaluationTables;
+	const out = normalized as unknown as Record<string, unknown>;
 	for (const kind of EVALUATION_KINDS) {
-		normalized[kind] = evaluations?.[kind] ?? [];
+		out[kind] = evaluations?.[kind] ?? [];
 	}
 	return normalized;
 }

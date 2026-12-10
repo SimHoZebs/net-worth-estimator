@@ -158,6 +158,28 @@ describe("server model replacement", () => {
 		expect(settled).toHaveBeenCalledExactlyOnceWith(true);
 	});
 
+	it("rejects a preview whose account rows lack a kind before any upload", async () => {
+		const { fetcher, recover, reload } = setup();
+		const result = await importServerModel({
+			model: {
+				...model,
+				accounts: [{ id: "checking", name: "Checking", enabled: true }],
+			},
+			preconditions: {
+				hasWorkspace: true,
+				readOnly: false,
+				loading: false,
+			},
+			recover,
+			reload,
+		});
+		expect(result).toBeInstanceOf(ServerModelImportError);
+		expect(String((result as Error).message)).toContain("kind");
+		expect(fetcher).not.toHaveBeenCalled();
+		expect(recover).not.toHaveBeenCalled();
+		expect(reload).not.toHaveBeenCalled();
+	});
+
 	it.each([401, 403, 500])(
 		"propagates HTTP %i errors without a reload",
 		async (status) => {

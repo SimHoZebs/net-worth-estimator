@@ -15,6 +15,7 @@ import type {
 	FIRunOutcome,
 	FinancialIndependenceEnvelope,
 	FinancialIndependenceEvaluation,
+	FinancialIndependenceSourceConfig,
 } from "./contracts.ts";
 
 /** Display names the analysis needs, shared by the model and row sources. */
@@ -176,7 +177,12 @@ function mapAnalysis(
 		),
 		incomeNames: (config.sources ?? [])
 			.filter(
-				(source) => source.included === true && source.type === "cashflow",
+				(
+					source,
+				): source is Extract<
+					FinancialIndependenceSourceConfig,
+					{ type: "cashflow" }
+				> => source.included === true && source.type === "cashflow",
 			)
 			.map(
 				(source) =>

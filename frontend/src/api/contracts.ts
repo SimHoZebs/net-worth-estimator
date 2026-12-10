@@ -48,10 +48,33 @@ import type {
 	EvaluationResultTablesTransactionFulfillmentItem as GeneratedTransactionFulfillmentResult,
 	EvaluationTables as GeneratedEvaluationTables,
 	EvaluationTablesAccountBalanceItem as GeneratedAccountBalanceEvaluation,
+	EvaluationTablesAccountBalanceItemConfig as GeneratedAccountBalanceConfig,
 	EvaluationTablesCycleFulfillmentItem as GeneratedCycleFulfillmentEvaluation,
+	EvaluationTablesCycleFulfillmentItemConfig as GeneratedCycleFulfillmentConfig,
 	EvaluationTablesFinancialIndependenceItem as GeneratedFinancialIndependenceEvaluation,
+	EvaluationTablesFinancialIndependenceItemConfig as GeneratedFinancialIndependenceConfig,
+	EvaluationTablesFinancialIndependenceItemConfigSourcesItem as GeneratedFinancialIndependenceSource,
 	EvaluationTablesNetWorthThresholdItem as GeneratedNetWorthThresholdEvaluation,
+	EvaluationTablesNetWorthThresholdItemConfig as GeneratedNetWorthThresholdConfig,
 	EvaluationTablesTransactionFulfillmentItem as GeneratedTransactionFulfillmentEvaluation,
+	EvaluationTablesTransactionFulfillmentItemConfig as GeneratedTransactionFulfillmentConfig,
+	FIAssetContribution as GeneratedFIAssetContribution,
+	FIAnalysisResult as GeneratedFIAnalysisResult,
+	FIBalanceTrajectoryAccount as GeneratedFIBalanceTrajectoryAccount,
+	FIBalanceTrajectoryPoint as GeneratedFIBalanceTrajectoryPoint,
+	FIFirstShortfall as GeneratedFIFirstShortfall,
+	FIMilestones as GeneratedFIMilestones,
+	FIProbabilisticResult as GeneratedFIProbabilisticResult,
+	FIRow as GeneratedFIRow,
+	FIRunOutcome as GeneratedFIRunOutcome,
+	FIWithdrawalSummary as GeneratedFIWithdrawalSummary,
+	CycleFulfillmentPathResult as GeneratedCycleFulfillmentPathResult,
+	CycleFulfillmentProbabilisticResult as GeneratedCycleFulfillmentProbabilisticResult,
+	PercentileBands as GeneratedPercentileBands,
+	ReachedDatePathResult as GeneratedReachedDatePathResult,
+	ReachedDateProbabilisticResult as GeneratedReachedDateProbabilisticResult,
+	TransactionFulfillmentPathResult as GeneratedTransactionFulfillmentPathResult,
+	TransactionFulfillmentProbabilisticResult as GeneratedTransactionFulfillmentProbabilisticResult,
 	FinancialModel as GeneratedFinancialModel,
 	FinancialModelResponse as GeneratedFinancialModelResponse,
 	FundingGapEvidence as GeneratedFundingGapEvidence,
@@ -229,14 +252,149 @@ export const EVALUATION_KINDS = [
 
 export type EvaluationKind = (typeof EVALUATION_KINDS)[number];
 
-/** Generated per-kind evaluation instances, used directly with no mirror. */
-export type FinancialIndependenceEvaluation =
-	GeneratedFinancialIndependenceEvaluation;
-export type NetWorthThresholdEvaluation = GeneratedNetWorthThresholdEvaluation;
-export type AccountBalanceEvaluation = GeneratedAccountBalanceEvaluation;
-export type TransactionFulfillmentEvaluation =
-	GeneratedTransactionFulfillmentEvaluation;
-export type CycleFulfillmentEvaluation = GeneratedCycleFulfillmentEvaluation;
+/**
+ * Compile-time exhaustiveness in both directions between the client kind
+ * tuple and the generated evaluation table keys: adding a kind to only one
+ * side fails typecheck here instead of silently dropping its rows at import.
+ * Type-only assertion; the runtime loop in `toGeneratedEvaluationTables`
+ * keeps its forward-compatibility behavior for unknown kinds.
+ */
+type EvaluationKindsMatchGeneratedTables =
+	Exclude<EvaluationKind, keyof GeneratedEvaluationTables> extends never
+		? Exclude<keyof GeneratedEvaluationTables, EvaluationKind> extends never
+			? true
+			: never
+		: never;
+const evaluationKindsMatchGeneratedTables: EvaluationKindsMatchGeneratedTables = true;
+void evaluationKindsMatchGeneratedTables;
+
+/**
+ * Parser-required evaluation config fields, narrowed client-side.
+ *
+ * The generated config schemas are deliberately relaxed (every field
+ * optional) so the backend kind parsers in evaluation_config.go stay the
+ * only validators; these aliases restore the fields each parser requires,
+ * following the BackendRecurrence narrowing pattern above. A construction
+ * that omits a required field now fails typecheck. Server-loaded partial
+ * configs still load at runtime through the response path, where the
+ * parsers default them; the generated response shapes remain the response
+ * aliases below, so loading behavior is unchanged.
+ */
+export type FIPrincipalPolicy =
+	| "allow-drawdown"
+	| "preserve-nominal-principal"
+	| "preserve-real-principal";
+export type FIExpenseBasis =
+	| "projection-start-purchasing-power"
+	| "fi-date-dollars";
+
+/** One FI funding source: the parser requires `included` and `type`, plus
+ * `transactionId` for cashflow sources and `accountId` for asset sources. */
+export type FinancialIndependenceSourceConfig =
+	| (Omit<
+			GeneratedFinancialIndependenceSource,
+			"type" | "transactionId" | "accountId" | "withdrawalRateOverride"
+	  > & {
+			type: "cashflow";
+			transactionId: string;
+			included: boolean;
+	  })
+	| (Omit<
+			GeneratedFinancialIndependenceSource,
+			"type" | "transactionId" | "accountId" | "withdrawalRateOverride"
+	  > & {
+			type: "asset";
+			accountId: string;
+			included: boolean;
+			withdrawalRateOverride?: number;
+	  });
+
+export type FinancialIndependenceConfig = Omit<
+	GeneratedFinancialIndependenceConfig,
+	| "minimumNetWorth"
+	| "annualExpenseTarget"
+	| "annualExpenseGrowthRate"
+	| "withdrawalRate"
+	| "evaluationYears"
+	| "requiredConfidence"
+	| "principalPolicy"
+	| "annualExpenseTargetBasis"
+	| "sources"
+	| "continuingTransactionIds"
+> & {
+	minimumNetWorth: number;
+	annualExpenseTarget: number;
+	annualExpenseGrowthRate: number;
+	withdrawalRate: number;
+	evaluationYears: number;
+	requiredConfidence: number;
+	principalPolicy: FIPrincipalPolicy;
+	annualExpenseTargetBasis?: FIExpenseBasis;
+	sources: FinancialIndependenceSourceConfig[];
+	continuingTransactionIds: string[];
+};
+
+export type NetWorthThresholdConfig = Omit<
+	GeneratedNetWorthThresholdConfig,
+	"target"
+> & {
+	target: number;
+};
+
+export type AccountBalanceConfig = Omit<
+	GeneratedAccountBalanceConfig,
+	"accountId" | "target"
+> & {
+	accountId: string;
+	target: number;
+};
+
+/** The transaction fulfillment parser requires no fields: an absent or null
+ * `transactionIds` is valid, so the generated shape already is the narrowed
+ * construction shape. */
+export type TransactionFulfillmentConfig =
+	GeneratedTransactionFulfillmentConfig;
+
+export type CycleFulfillmentConfig = Omit<
+	GeneratedCycleFulfillmentConfig,
+	"accountIds" | "statementDay" | "budget"
+> & {
+	accountIds: string[];
+	statementDay: number;
+	budget: number;
+};
+
+/** Per-kind evaluation instances with parser-required configs. */
+export type FinancialIndependenceEvaluation = Omit<
+	GeneratedFinancialIndependenceEvaluation,
+	"config"
+> & {
+	config: FinancialIndependenceConfig;
+};
+export type NetWorthThresholdEvaluation = Omit<
+	GeneratedNetWorthThresholdEvaluation,
+	"config"
+> & {
+	config: NetWorthThresholdConfig;
+};
+export type AccountBalanceEvaluation = Omit<
+	GeneratedAccountBalanceEvaluation,
+	"config"
+> & {
+	config: AccountBalanceConfig;
+};
+export type TransactionFulfillmentEvaluation = Omit<
+	GeneratedTransactionFulfillmentEvaluation,
+	"config"
+> & {
+	config: TransactionFulfillmentConfig;
+};
+export type CycleFulfillmentEvaluation = Omit<
+	GeneratedCycleFulfillmentEvaluation,
+	"config"
+> & {
+	config: CycleFulfillmentConfig;
+};
 
 export type EvaluationInstance =
 	| FinancialIndependenceEvaluation
@@ -325,12 +483,21 @@ export type ProjectionSummary = GeneratedProjectionSummary;
 
 export type EvaluationResultStatus = GeneratedEvaluationResultStatus;
 
-const EvaluationResultStatusValues = {
+/**
+ * Runtime status values, annotated over the generated status union so a
+ * status the backend adds fails compilation here (a missing key) instead of
+ * being rejected at runtime by the normalizer, mirroring the generated
+ * severity enum pattern.
+ */
+const EvaluationResultStatusValues: Record<
+	GeneratedEvaluationResultStatus,
+	GeneratedEvaluationResultStatus
+> = {
 	satisfied: "satisfied",
 	"not-satisfied": "not-satisfied",
 	warning: "warning",
 	indeterminate: "indeterminate",
-} as const;
+};
 
 export type EvaluationDiagnostic = Omit<
 	GeneratedEvaluationDiagnostic,
@@ -749,24 +916,92 @@ function payloadRecord(value: unknown): Record<string, unknown> | null {
 	throw new Error(ENVELOPE_ERROR);
 }
 
-function optionalString(value: unknown): boolean {
-	return value === undefined || value === null || typeof value === "string";
+function requiredRecord(value: unknown): Record<string, unknown> {
+	if (!isRecord(value)) throw new Error(ENVELOPE_ERROR);
+	return value;
 }
 
-function optionalNumber(value: unknown): boolean {
-	return (
-		value === undefined ||
-		value === null ||
-		(typeof value === "number" && Number.isFinite(value))
-	);
+function requiredString(value: unknown): string {
+	if (typeof value !== "string") throw new Error(ENVELOPE_ERROR);
+	return value;
 }
 
-function optionalBoolean(value: unknown): boolean {
-	return value === undefined || typeof value === "boolean";
+function requiredNullableString(value: unknown): string | null {
+	if (value === null) return null;
+	return requiredString(value);
+}
+
+function requiredFiniteNumber(value: unknown): number {
+	if (typeof value !== "number" || !Number.isFinite(value))
+		throw new Error(ENVELOPE_ERROR);
+	return value;
+}
+
+function requiredNullableNumber(value: unknown): number | null {
+	if (value === null) return null;
+	return requiredFiniteNumber(value);
+}
+
+function requiredBoolean(value: unknown): boolean {
+	if (typeof value !== "boolean") throw new Error(ENVELOPE_ERROR);
+	return value;
+}
+
+/** A schema-required nullable array: present, and either null or built items. */
+function nullableArray<Item>(
+	value: unknown,
+	build: (item: unknown) => Item,
+): Item[] | null {
+	if (value === null) return null;
+	if (!Array.isArray(value)) throw new Error(ENVELOPE_ERROR);
+	return value.map(build);
+}
+
+function nullableStringArray(value: unknown): string[] | null {
+	if (value === null) return null;
+	if (!Array.isArray(value) || value.some((item) => typeof item !== "string"))
+		throw new Error(ENVELOPE_ERROR);
+	return [...(value as string[])];
+}
+
+/** Optional payload fields (FIRunOutcome): absent stays absent, present is checked. */
+function optionalFiniteNumber(value: unknown): number | undefined {
+	if (value === undefined) return undefined;
+	return requiredFiniteNumber(value);
+}
+
+function optionalBoolean(value: unknown): boolean | undefined {
+	if (value === undefined) return undefined;
+	return requiredBoolean(value);
+}
+
+function optionalNullableString(value: unknown): string | null | undefined {
+	if (value === undefined) return undefined;
+	return requiredNullableString(value);
+}
+
+function optionalNullableArray<Item>(
+	value: unknown,
+	build: (item: unknown) => Item,
+): Item[] | null | undefined {
+	if (value === undefined) return undefined;
+	return nullableArray(value, build);
+}
+
+function buildPercentileBands(value: unknown): GeneratedPercentileBands {
+	const bands = requiredRecord(value);
+	return {
+		p10: requiredFiniteNumber(bands.p10),
+		p25: requiredFiniteNumber(bands.p25),
+		p50: requiredFiniteNumber(bands.p50),
+		p75: requiredFiniteNumber(bands.p75),
+		p90: requiredFiniteNumber(bands.p90),
+	};
 }
 
 /** Envelope shell shared by every kind: identity, backend status, payload
- * presence and diagnostics. Payload field checks stay with each kind. */
+ * presence and diagnostics. Each kind builder then copies and validates its
+ * payload fields; no builder casts the shell to its envelope type. */
 function envelopeShell(value: unknown) {
 	if (
 		!isRecord(value) ||
@@ -792,141 +1027,346 @@ function envelopeShell(value: unknown) {
 	};
 }
 
-function checkReachedDate(
-	deterministic: Record<string, unknown> | null,
-	probabilistic: Record<string, unknown> | null,
-): void {
-	if (
-		deterministic !== null &&
-		(typeof deterministic.reached !== "boolean" ||
-			!optionalString(deterministic.firstReachedDate))
-	)
-		throw new Error(ENVELOPE_ERROR);
-	if (
-		probabilistic !== null &&
-		(typeof probabilistic.probability !== "number" ||
-			!optionalString(probabilistic.p10ReachedDate) ||
-			!optionalString(probabilistic.medianReachedDate) ||
-			!optionalString(probabilistic.p90ReachedDate))
-	)
-		throw new Error(ENVELOPE_ERROR);
+function buildReachedDatePath(
+	value: Record<string, unknown>,
+): GeneratedReachedDatePathResult {
+	return {
+		firstReachedDate: requiredNullableString(value.firstReachedDate),
+		reached: requiredBoolean(value.reached),
+	};
 }
 
-function checkFinancialIndependence(
-	deterministic: Record<string, unknown> | null,
-	probabilistic: Record<string, unknown> | null,
-): void {
-	if (deterministic !== null) {
-		const milestones = deterministic.milestones;
-		if (
-			!isRecord(milestones) ||
-			!optionalString(milestones.firstCoverageDate) ||
-			!optionalString(milestones.firstSelfSustainingDate) ||
-			(deterministic.rows !== undefined &&
-				deterministic.rows !== null &&
-				!Array.isArray(deterministic.rows)) ||
-			(deterministic.runOutcomes !== undefined &&
-				deterministic.runOutcomes !== null &&
-				!Array.isArray(deterministic.runOutcomes))
-		)
-			throw new Error(ENVELOPE_ERROR);
-	}
-	if (
-		probabilistic !== null &&
-		(!optionalNumber(probabilistic.fiCycleSuccessProbability) ||
-			!optionalString(probabilistic.selfSustainingDate) ||
-			!optionalNumber(probabilistic.selfSustainingProbability))
-	)
-		throw new Error(ENVELOPE_ERROR);
+function buildReachedDateProbabilistic(
+	value: Record<string, unknown>,
+): GeneratedReachedDateProbabilisticResult {
+	return {
+		medianReachedDate: requiredNullableString(value.medianReachedDate),
+		p10ReachedDate: requiredNullableString(value.p10ReachedDate),
+		p90ReachedDate: requiredNullableString(value.p90ReachedDate),
+		probability: requiredFiniteNumber(value.probability),
+	};
 }
 
-function checkTransactionFulfillment(
-	deterministic: Record<string, unknown> | null,
-	probabilistic: Record<string, unknown> | null,
-): void {
-	if (
-		deterministic !== null &&
-		(!optionalString(deterministic.firstUnderfulfilledDate) ||
-			!optionalNumber(deterministic.completionRate) ||
-			!optionalNumber(deterministic.requestedAmount) ||
-			!optionalNumber(deterministic.realizedAmount) ||
-			!optionalNumber(deterministic.unfulfilledAmount))
-	)
-		throw new Error(ENVELOPE_ERROR);
-	if (
-		probabilistic !== null &&
-		(!optionalNumber(probabilistic.fulfilledRunCount) ||
-			!optionalNumber(probabilistic.fullFulfillmentProbability) ||
-			!optionalNumber(probabilistic.runCount))
-	)
-		throw new Error(ENVELOPE_ERROR);
+function buildFIMilestones(value: unknown): GeneratedFIMilestones {
+	const milestones = requiredRecord(value);
+	return {
+		firstCoverageDate: requiredNullableString(milestones.firstCoverageDate),
+		firstSelfSustainingDate: requiredNullableString(
+			milestones.firstSelfSustainingDate,
+		),
+	};
 }
 
-function checkCycleFulfillment(
-	deterministic: Record<string, unknown> | null,
-	probabilistic: Record<string, unknown> | null,
-): void {
-	if (
-		deterministic !== null &&
-		(!optionalBoolean(deterministic.withinBudget) ||
-			!optionalNumber(deterministic.spent) ||
-			!optionalNumber(deterministic.budget))
-	)
-		throw new Error(ENVELOPE_ERROR);
-	if (
-		probabilistic !== null &&
-		(!optionalNumber(probabilistic.withinBudgetProbability) ||
-			!optionalNumber(probabilistic.runCount))
-	)
-		throw new Error(ENVELOPE_ERROR);
-}
-
-function normalizeWithCheck<Item extends EvaluationResultEnvelope>(
+function buildFIAssetContribution(
 	value: unknown,
-	check: (
-		deterministic: Record<string, unknown> | null,
-		probabilistic: Record<string, unknown> | null,
-	) => void,
-): Item {
-	const shell = envelopeShell(value);
-	check(shell.deterministic, shell.probabilistic);
-	return shell as unknown as Item;
+): GeneratedFIAssetContribution {
+	const contribution = requiredRecord(value);
+	return {
+		accountId: requiredString(contribution.accountId),
+		annualWithdrawalCapacity: requiredFiniteNumber(
+			contribution.annualWithdrawalCapacity,
+		),
+		balance: requiredFiniteNumber(contribution.balance),
+		withdrawalRate: requiredFiniteNumber(contribution.withdrawalRate),
+	};
 }
 
-/** One runtime boundary normalizer per kind, shared by deterministic JSON
- * and the SSE stream. Unknown kinds keep the shell check only. */
+function buildFIRow(value: unknown): GeneratedFIRow {
+	const row = requiredRecord(value);
+	return {
+		annualDirectIncome: requiredFiniteNumber(row.annualDirectIncome),
+		annualExpenseTarget: requiredFiniteNumber(row.annualExpenseTarget),
+		annualWithdrawalCapacity: requiredFiniteNumber(
+			row.annualWithdrawalCapacity,
+		),
+		assetContributions: nullableArray(
+			row.assetContributions,
+			buildFIAssetContribution,
+		),
+		coverageRatio: requiredFiniteNumber(row.coverageRatio),
+		date: requiredString(row.date),
+		isCovered: requiredBoolean(row.isCovered),
+		isEligible: requiredBoolean(row.isEligible),
+		minimumNetWorth: requiredFiniteNumber(row.minimumNetWorth),
+		minimumNetWorthMet: requiredBoolean(row.minimumNetWorthMet),
+		netWorth: requiredFiniteNumber(row.netWorth),
+		selectedAssetBalance: requiredFiniteNumber(row.selectedAssetBalance),
+		totalAnnualCapacity: requiredFiniteNumber(row.totalAnnualCapacity),
+	};
+}
+
+function buildFIBalanceTrajectoryAccount(
+	value: unknown,
+): GeneratedFIBalanceTrajectoryAccount {
+	const account = requiredRecord(value);
+	return {
+		accountId: requiredString(account.accountId),
+		balance: requiredFiniteNumber(account.balance),
+	};
+}
+
+function buildFIBalanceTrajectoryPoint(
+	value: unknown,
+): GeneratedFIBalanceTrajectoryPoint {
+	const point = requiredRecord(value);
+	return {
+		accounts: nullableArray(point.accounts, buildFIBalanceTrajectoryAccount),
+		date: requiredString(point.date),
+	};
+}
+
+function buildFIFirstShortfall(value: unknown): GeneratedFIFirstShortfall {
+	const shortfall = requiredRecord(value);
+	return {
+		constraints: nullableStringArray(shortfall.constraints),
+		date: requiredString(shortfall.date),
+		realizedAmount: requiredFiniteNumber(shortfall.realizedAmount),
+		relatedAccountIds: nullableStringArray(shortfall.relatedAccountIds),
+		requestedAmount: requiredFiniteNumber(shortfall.requestedAmount),
+		shortfallAmount: requiredFiniteNumber(shortfall.shortfallAmount),
+	};
+}
+
+function buildFIWithdrawalSummary(
+	value: unknown,
+): GeneratedFIWithdrawalSummary {
+	const withdrawals = requiredRecord(value);
+	return {
+		firstShortfall:
+			withdrawals.firstShortfall === null
+				? null
+				: buildFIFirstShortfall(withdrawals.firstShortfall),
+		firstShortfallDate: requiredNullableString(withdrawals.firstShortfallDate),
+		realizedAmount: requiredFiniteNumber(withdrawals.realizedAmount),
+		requestedAmount: requiredFiniteNumber(withdrawals.requestedAmount),
+		shortfallAmount: requiredFiniteNumber(withdrawals.shortfallAmount),
+	};
+}
+
+function buildFIRunOutcome(value: unknown): GeneratedFIRunOutcome {
+	const outcome = requiredRecord(value);
+	return {
+		balanceTrajectory: optionalNullableArray(
+			outcome.balanceTrajectory,
+			buildFIBalanceTrajectoryPoint,
+		),
+		candidateDate: requiredString(outcome.candidateDate),
+		cycleEstablished: requiredBoolean(outcome.cycleEstablished),
+		endingRealSelectedAssetBalance: optionalFiniteNumber(
+			outcome.endingRealSelectedAssetBalance,
+		),
+		endingSelectedAssetBalance: optionalFiniteNumber(
+			outcome.endingSelectedAssetBalance,
+		),
+		expensesFullyCovered: optionalBoolean(outcome.expensesFullyCovered),
+		firstShortfallDate: optionalNullableString(outcome.firstShortfallDate),
+		hadWithdrawalShortfall: optionalBoolean(outcome.hadWithdrawalShortfall),
+		initialCoverageMet: requiredBoolean(outcome.initialCoverageMet),
+		minimumNetWorthMet: requiredBoolean(outcome.minimumNetWorthMet),
+		principalReplenished: optionalBoolean(outcome.principalReplenished),
+		simulationAttempted: optionalBoolean(outcome.simulationAttempted),
+		startingRealSelectedAssetBalance: optionalFiniteNumber(
+			outcome.startingRealSelectedAssetBalance,
+		),
+		startingSelectedAssetBalance: optionalFiniteNumber(
+			outcome.startingSelectedAssetBalance,
+		),
+		status: requiredString(outcome.status),
+		withdrawals:
+			outcome.withdrawals === undefined
+				? undefined
+				: buildFIWithdrawalSummary(outcome.withdrawals),
+	};
+}
+
+function buildFIAnalysisResult(
+	value: Record<string, unknown>,
+): GeneratedFIAnalysisResult {
+	return {
+		milestones: buildFIMilestones(value.milestones),
+		rows: nullableArray(value.rows, buildFIRow),
+		runOutcomes: nullableArray(value.runOutcomes, buildFIRunOutcome),
+	};
+}
+
+function buildFIProbabilisticResult(
+	value: Record<string, unknown>,
+): GeneratedFIProbabilisticResult {
+	return {
+		fiCycleSuccessProbability: requiredFiniteNumber(
+			value.fiCycleSuccessProbability,
+		),
+		selfSustainingDate: requiredNullableString(value.selfSustainingDate),
+		selfSustainingProbability: requiredNullableNumber(
+			value.selfSustainingProbability,
+		),
+	};
+}
+
+function buildTransactionFulfillmentPath(
+	value: Record<string, unknown>,
+): GeneratedTransactionFulfillmentPathResult {
+	return {
+		completionRate: requiredFiniteNumber(value.completionRate),
+		destinationLimitedAmount: requiredFiniteNumber(
+			value.destinationLimitedAmount,
+		),
+		firstUnderfulfilledDate: requiredNullableString(
+			value.firstUnderfulfilledDate,
+		),
+		realizedAmount: requiredFiniteNumber(value.realizedAmount),
+		requestedAmount: requiredFiniteNumber(value.requestedAmount),
+		unfulfilledAmount: requiredFiniteNumber(value.unfulfilledAmount),
+	};
+}
+
+function buildTransactionFulfillmentProbabilistic(
+	value: Record<string, unknown>,
+): GeneratedTransactionFulfillmentProbabilisticResult {
+	return {
+		fulfilledRunCount: requiredFiniteNumber(value.fulfilledRunCount),
+		fullFulfillmentProbability: requiredFiniteNumber(
+			value.fullFulfillmentProbability,
+		),
+		runCount: requiredFiniteNumber(value.runCount),
+		unfulfilledAmountPercentiles: buildPercentileBands(
+			value.unfulfilledAmountPercentiles,
+		),
+	};
+}
+
+function buildCycleFulfillmentPath(
+	value: Record<string, unknown>,
+): GeneratedCycleFulfillmentPathResult {
+	return {
+		accountIds: nullableStringArray(value.accountIds),
+		budget: requiredFiniteNumber(value.budget),
+		cycleEnd: requiredString(value.cycleEnd),
+		cycleStart: requiredString(value.cycleStart),
+		daysLeft: requiredFiniteNumber(value.daysLeft),
+		daysTotal: requiredFiniteNumber(value.daysTotal),
+		recordedSpend: requiredFiniteNumber(value.recordedSpend),
+		remaining: requiredFiniteNumber(value.remaining),
+		scheduledSpend: requiredFiniteNumber(value.scheduledSpend),
+		shortfall: requiredFiniteNumber(value.shortfall),
+		spent: requiredFiniteNumber(value.spent),
+		statementDay: requiredFiniteNumber(value.statementDay),
+		windowStart: requiredString(value.windowStart),
+		withinBudget: requiredBoolean(value.withinBudget),
+	};
+}
+
+function buildCycleFulfillmentProbabilistic(
+	value: Record<string, unknown>,
+): GeneratedCycleFulfillmentProbabilisticResult {
+	return {
+		runCount: requiredFiniteNumber(value.runCount),
+		spentPercentiles: buildPercentileBands(value.spentPercentiles),
+		withinBudgetProbability: requiredFiniteNumber(
+			value.withinBudgetProbability,
+		),
+		withinBudgetRunCount: requiredFiniteNumber(value.withinBudgetRunCount),
+	};
+}
+
+/**
+ * One runtime boundary normalizer per kind, shared by deterministic JSON and
+ * the SSE stream. Each builder copies the fields the UI consumes and
+ * validates nested element shapes against the generated schema, in the style
+ * of `normalizeDiagnostic`, instead of casting the unchecked shell.
+ */
 export function normalizeFinancialIndependenceEnvelope(
 	value: unknown,
 ): FinancialIndependenceEnvelope {
-	return normalizeWithCheck(value, checkFinancialIndependence);
-}
-
-const ENVELOPE_NORMALIZERS: Record<
-	string,
-	(value: unknown) => EvaluationResultEnvelope
-> = {
-	financialIndependence: normalizeFinancialIndependenceEnvelope,
-	netWorthThreshold: (value) =>
-		normalizeWithCheck<NetWorthThresholdEnvelope>(value, checkReachedDate),
-	accountBalance: (value) =>
-		normalizeWithCheck<AccountBalanceEnvelope>(value, checkReachedDate),
-	transactionFulfillment: (value) =>
-		normalizeWithCheck<TransactionFulfillmentEnvelope>(
-			value,
-			checkTransactionFulfillment,
-		),
-	cycleFulfillment: (value) =>
-		normalizeWithCheck<CycleFulfillmentEnvelope>(value, checkCycleFulfillment),
-};
-
-function genericEnvelope(value: unknown): EvaluationResultEnvelope {
 	const shell = envelopeShell(value);
-	return shell as unknown as EvaluationResultEnvelope;
+	return {
+		instanceId: shell.instanceId,
+		status: shell.status,
+		deterministic: shell.deterministic
+			? buildFIAnalysisResult(shell.deterministic)
+			: null,
+		probabilistic: shell.probabilistic
+			? buildFIProbabilisticResult(shell.probabilistic)
+			: null,
+		diagnostics: shell.diagnostics,
+	};
 }
+
+function reachedDateEnvelope(value: unknown) {
+	const shell = envelopeShell(value);
+	return {
+		instanceId: shell.instanceId,
+		status: shell.status,
+		deterministic: shell.deterministic
+			? buildReachedDatePath(shell.deterministic)
+			: null,
+		probabilistic: shell.probabilistic
+			? buildReachedDateProbabilistic(shell.probabilistic)
+			: null,
+		diagnostics: shell.diagnostics,
+	};
+}
+
+function normalizeNetWorthThresholdEnvelope(
+	value: unknown,
+): NetWorthThresholdEnvelope {
+	return reachedDateEnvelope(value);
+}
+
+function normalizeAccountBalanceEnvelope(
+	value: unknown,
+): AccountBalanceEnvelope {
+	return reachedDateEnvelope(value);
+}
+
+function normalizeTransactionFulfillmentEnvelope(
+	value: unknown,
+): TransactionFulfillmentEnvelope {
+	const shell = envelopeShell(value);
+	return {
+		instanceId: shell.instanceId,
+		status: shell.status,
+		deterministic: shell.deterministic
+			? buildTransactionFulfillmentPath(shell.deterministic)
+			: null,
+		probabilistic: shell.probabilistic
+			? buildTransactionFulfillmentProbabilistic(shell.probabilistic)
+			: null,
+		diagnostics: shell.diagnostics,
+	};
+}
+
+function normalizeCycleFulfillmentEnvelope(
+	value: unknown,
+): CycleFulfillmentEnvelope {
+	const shell = envelopeShell(value);
+	return {
+		instanceId: shell.instanceId,
+		status: shell.status,
+		deterministic: shell.deterministic
+			? buildCycleFulfillmentPath(shell.deterministic)
+			: null,
+		probabilistic: shell.probabilistic
+			? buildCycleFulfillmentProbabilistic(shell.probabilistic)
+			: null,
+		diagnostics: shell.diagnostics,
+	};
+}
+
+const ENVELOPE_BUILDERS: {
+	[K in EvaluationKind]: (value: unknown) => EvaluationResultEnvelope;
+} = {
+	financialIndependence: normalizeFinancialIndependenceEnvelope,
+	netWorthThreshold: normalizeNetWorthThresholdEnvelope,
+	accountBalance: normalizeAccountBalanceEnvelope,
+	transactionFulfillment: normalizeTransactionFulfillmentEnvelope,
+	cycleFulfillment: normalizeCycleFulfillmentEnvelope,
+};
 
 function requiredEnvelopes(
 	table: Record<string, unknown>,
 	key: string,
+	build: (value: unknown) => EvaluationResultEnvelope,
 ): EvaluationResultEnvelope[] {
 	if (!Object.hasOwn(table, key))
 		throw new Error(
@@ -936,85 +1376,260 @@ function requiredEnvelopes(
 	if (value === null) return [];
 	if (!Array.isArray(value))
 		throw new Error("The server returned an invalid evaluation result table.");
-	const normalize = ENVELOPE_NORMALIZERS[key] ?? genericEnvelope;
-	return value.map(normalize);
+	return value.map(build);
 }
 
+/**
+ * Normalize the five known result tables. Unknown or future kinds are
+ * dropped, not folded into the typed tables object: every consumer loops
+ * over EVALUATION_KINDS (outcome renderers, cards), so a dropped kind is
+ * invisible exactly as a folded one was, without the returned type
+ * asserting kinds it does not describe. Known kinds normalize identically
+ * to the previous shell-cast behavior on valid payloads.
+ */
 export function normalizeEvaluationResultTables(
 	value: unknown,
 ): EvaluationResultTables {
 	if (!isRecord(value))
 		throw new Error("The server returned no evaluation result tables.");
-	const tables = {} as EvaluationResultTables;
+	const tables: EvaluationResultTables = {
+		financialIndependence: [],
+		netWorthThreshold: [],
+		accountBalance: [],
+		transactionFulfillment: [],
+		cycleFulfillment: [],
+	};
+	const out = tables as unknown as Record<string, EvaluationResultEnvelope[]>;
 	for (const kind of EVALUATION_KINDS) {
-		(tables as unknown as Record<string, unknown>)[kind] = requiredEnvelopes(
-			value,
-			kind,
-		);
-	}
-	// A synthetic or future kind still flows through the generic shell.
-	for (const key of Object.keys(value)) {
-		if ((EVALUATION_KINDS as readonly string[]).includes(key)) continue;
-		const rows = requiredEnvelopes(value, key);
-		(tables as unknown as Record<string, unknown>)[key] = rows;
+		const build = ENVELOPE_BUILDERS[kind];
+		if (!build) continue;
+		out[kind] = requiredEnvelopes(value, kind, build);
 	}
 	return tables;
 }
 
-function normalizeFundingGapEvidence(
-	event: GeneratedTransactionEvent,
+const PROJECTION_ERROR = "The server returned an invalid projection result.";
+
+function projectionRecord(value: unknown): Record<string, unknown> {
+	if (!isRecord(value)) throw new Error(PROJECTION_ERROR);
+	return value;
+}
+
+function projectionString(value: unknown): string {
+	if (typeof value !== "string") throw new Error(PROJECTION_ERROR);
+	return value;
+}
+
+function projectionNullableString(value: unknown): string | null {
+	if (value === null) return null;
+	return projectionString(value);
+}
+
+function projectionFiniteNumber(value: unknown): number {
+	if (typeof value !== "number" || !Number.isFinite(value))
+		throw new Error(PROJECTION_ERROR);
+	return value;
+}
+
+function projectionBoolean(value: unknown): boolean {
+	if (typeof value !== "boolean") throw new Error(PROJECTION_ERROR);
+	return value;
+}
+
+function buildFundingGapEntry(value: unknown): FundingGapLedgerEntry {
+	const entry = projectionRecord(value);
+	return {
+		amount: projectionFiniteNumber(entry.amount),
+		counterpartAccountName:
+			entry.counterpartAccountName === undefined
+				? undefined
+				: projectionString(entry.counterpartAccountName),
+		date: projectionString(entry.date),
+		flow: projectionString(entry.flow),
+		id: projectionString(entry.id),
+		name: projectionString(entry.name),
+		transactionId: projectionString(entry.transactionId),
+	};
+}
+
+function buildFundingGapEvidence(
+	value: unknown,
 ): FundingGapEvidence | undefined {
-	const evidence = event.fundingGap;
-	if (evidence === undefined || evidence === null) return undefined;
+	if (value === undefined || value === null) return undefined;
+	const evidence = projectionRecord(value);
+	if (
+		evidence.entries !== null &&
+		evidence.entries !== undefined &&
+		!Array.isArray(evidence.entries)
+	)
+		throw new Error(PROJECTION_ERROR);
 	return {
-		...evidence,
-		entries: (evidence.entries ?? []).map((entry) => ({ ...entry })),
+		availableAmount: projectionFiniteNumber(evidence.availableAmount),
+		entries: (evidence.entries ?? []).map(buildFundingGapEntry),
+		fundingAccountId: projectionString(evidence.fundingAccountId),
+		fundingAccountName: projectionString(evidence.fundingAccountName),
+		openingBalance: projectionFiniteNumber(evidence.openingBalance),
+		requiredAmount: projectionFiniteNumber(evidence.requiredAmount),
+		unfulfilledAmount: projectionFiniteNumber(evidence.unfulfilledAmount),
+		windowStartDate: projectionString(evidence.windowStartDate),
 	};
 }
 
-function normalizeTransactionEvent(
-	event: GeneratedTransactionEvent,
-): TransactionEvent {
+function normalizeTransactionEvent(value: unknown): TransactionEvent {
+	const event = projectionRecord(value);
+	if (event.accountDeltas !== null && !Array.isArray(event.accountDeltas))
+		throw new Error(PROJECTION_ERROR);
+	if (
+		event.bindingConstraints !== undefined &&
+		event.bindingConstraints !== null &&
+		!Array.isArray(event.bindingConstraints)
+	)
+		throw new Error(PROJECTION_ERROR);
+	const origin = projectionRecord(event.origin);
+	const availableAmount =
+		event.availableAmount === undefined
+			? undefined
+			: projectionFiniteNumber(event.availableAmount);
+	let fulfillment: TransactionFulfillment | undefined;
+	if (event.fulfillment !== undefined) {
+		const record = projectionRecord(event.fulfillment);
+		fulfillment = {
+			unfulfilledAmount: projectionFiniteNumber(record.unfulfilledAmount),
+		};
+	}
 	return {
-		date: event.date,
-		sequence: event.sequence,
-		origin: event.origin,
-		requestedAmount: event.requestedAmount,
-		realizedAmount: event.realizedAmount,
-		accountDeltas: event.accountDeltas,
+		date: projectionString(event.date),
+		sequence: projectionFiniteNumber(event.sequence),
+		origin: { transactionId: projectionString(origin.transactionId) },
+		requestedAmount: projectionFiniteNumber(event.requestedAmount),
+		realizedAmount: projectionFiniteNumber(event.realizedAmount),
+		accountDeltas:
+			event.accountDeltas === null
+				? null
+				: (event.accountDeltas as unknown[]).map((delta) => {
+						const record = projectionRecord(delta);
+						return {
+							accountId: projectionString(record.accountId),
+							delta: projectionFiniteNumber(record.delta),
+						};
+					}),
 		bindingConstraints:
-			event.bindingConstraints?.map((constraint, index) =>
-				asJsonValue(constraint, `bindingConstraints[${index}]`),
-			) ?? undefined,
-		availableAmount: event.availableAmount,
-		fulfillment: event.fulfillment,
-		fundingGap: normalizeFundingGapEvidence(event),
+			event.bindingConstraints === undefined ||
+			event.bindingConstraints === null
+				? undefined
+				: (event.bindingConstraints as unknown[]).map((constraint, index) =>
+						asJsonValue(constraint, `bindingConstraints[${index}]`),
+					),
+		availableAmount,
+		fulfillment,
+		fundingGap: buildFundingGapEvidence(event.fundingGap),
 	};
 }
 
-export function normalizeProjectionResult(
-	result: GeneratedProjectionResult,
-): ProjectionResult {
+/**
+ * Build the client projection result field by field from unchecked JSON.
+ * The fetch mutator casts parsed JSON to the generated result type, so this
+ * normalizer is the boundary that actually checks it, mirroring the SSE
+ * path: totals, milestones, summary, timeline rows, account summaries, and
+ * transaction events are each validated before domain code reads them.
+ * Valid golden payloads normalize identically to the previous typed copy.
+ */
+export function normalizeProjectionResult(value: unknown): ProjectionResult {
+	const result = projectionRecord(value);
+	const timeline = projectionRecord(result.timeline);
+	if (
+		timeline.rows !== null &&
+		timeline.rows !== undefined &&
+		!Array.isArray(timeline.rows)
+	)
+		throw new Error(PROJECTION_ERROR);
+	const totals = projectionRecord(result.totals);
+	const milestones = projectionRecord(result.milestones);
+	const summary = projectionRecord(result.summary);
+	if (
+		result.accountSummaries !== null &&
+		result.accountSummaries !== undefined &&
+		!Array.isArray(result.accountSummaries)
+	)
+		throw new Error(PROJECTION_ERROR);
+	if (
+		result.transactionEvents !== undefined &&
+		result.transactionEvents !== null &&
+		!Array.isArray(result.transactionEvents)
+	)
+		throw new Error(PROJECTION_ERROR);
 	return {
 		timeline: {
-			rows: (result.timeline.rows ?? []).map((row) => ({
-				date: row.date,
-				isHistorical: row.isHistorical,
-				netWorth: row.netWorth,
-				accountSnapshots: (row.accountSnapshots ?? []).map((snapshot) => ({
-					accountId: snapshot.accountId,
-					balance: snapshot.balance,
-				})),
-				externalInflowAmount: row.externalInflowAmount,
-				externalOutflowAmount: row.externalOutflowAmount,
-				internalTransferAmount: row.internalTransferAmount,
-			})),
+			rows: (timeline.rows ?? []).map((rowValue) => {
+				const row = projectionRecord(rowValue);
+				if (
+					row.accountSnapshots !== null &&
+					row.accountSnapshots !== undefined &&
+					!Array.isArray(row.accountSnapshots)
+				)
+					throw new Error(PROJECTION_ERROR);
+				return {
+					date: projectionString(row.date),
+					isHistorical: projectionBoolean(row.isHistorical),
+					netWorth: projectionFiniteNumber(row.netWorth),
+					accountSnapshots: (row.accountSnapshots ?? []).map(
+						(snapshotValue) => {
+							const snapshot = projectionRecord(snapshotValue);
+							return {
+								accountId: projectionString(snapshot.accountId),
+								balance: projectionFiniteNumber(snapshot.balance),
+							};
+						},
+					),
+					externalInflowAmount: projectionFiniteNumber(
+						row.externalInflowAmount,
+					),
+					externalOutflowAmount: projectionFiniteNumber(
+						row.externalOutflowAmount,
+					),
+					internalTransferAmount: projectionFiniteNumber(
+						row.internalTransferAmount,
+					),
+				};
+			}),
 		},
-		accountSummaries: result.accountSummaries ?? [],
-		totals: result.totals,
-		milestones: result.milestones,
-		summary: result.summary,
+		accountSummaries: (result.accountSummaries ?? []).map((summaryValue) => {
+			const account = projectionRecord(summaryValue);
+			return {
+				accountId: projectionString(account.accountId),
+				color: projectionNullableString(account.color),
+				enabled: projectionBoolean(account.enabled),
+				endingBalance: projectionFiniteNumber(account.endingBalance),
+				name: projectionString(account.name),
+				startingBalance: projectionFiniteNumber(account.startingBalance),
+			};
+		}),
+		totals: {
+			externalInflowAmount: projectionFiniteNumber(totals.externalInflowAmount),
+			externalOutflowAmount: projectionFiniteNumber(
+				totals.externalOutflowAmount,
+			),
+			internalTransferAmount: projectionFiniteNumber(
+				totals.internalTransferAmount,
+			),
+		},
+		milestones: {
+			latestHistoricalDate: projectionNullableString(
+				milestones.latestHistoricalDate,
+			),
+			projectionStartDate: projectionString(milestones.projectionStartDate),
+		},
+		summary: {
+			currentNetWorth: projectionFiniteNumber(summary.currentNetWorth),
+			finalNetWorth: projectionFiniteNumber(summary.finalNetWorth),
+		},
 		evaluations: normalizeEvaluationResultTables(result.evaluations),
-		transactionEvents: result.transactionEvents?.map(normalizeTransactionEvent),
+		transactionEvents:
+			result.transactionEvents === undefined ||
+			result.transactionEvents === null
+				? undefined
+				: (result.transactionEvents as unknown[]).map(
+						normalizeTransactionEvent,
+					),
 	};
 }

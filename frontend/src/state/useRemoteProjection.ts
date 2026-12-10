@@ -111,7 +111,9 @@ async function fetchDeterministicResult(
 		throw new Error(
 			"The server returned no projection result. Retry the request.",
 		);
-	return normalizeProjectionResult(response.result);
+	// The transport cast above is unchecked JSON; the normalizer rebuilds
+	// the result from unknown and throws on malformed payloads.
+	return normalizeProjectionResult(response.result as unknown);
 }
 
 export function projectionRequest(

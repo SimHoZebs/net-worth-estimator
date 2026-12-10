@@ -593,9 +593,9 @@ export function evalSummaryOptions(scope = getUserScope()) {
 				// Generated per-kind instances pass through; a null table
 				// means no rows of that kind.
 				const evaluations = {} as EvaluationTables;
+				const out = evaluations as unknown as Record<string, unknown>;
 				for (const kind of EVALUATION_KINDS) {
-					evaluations[kind] = (tables[kind] ??
-						[]) as EvaluationTables[typeof kind];
+					out[kind] = tables[kind] ?? [];
 				}
 				return {
 					evaluations,

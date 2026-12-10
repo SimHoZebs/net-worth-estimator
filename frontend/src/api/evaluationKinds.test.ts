@@ -55,7 +55,7 @@ describe("EVALUATION_KINDS loops", () => {
 		expect(ids.has("sev-1")).toBe(true);
 	});
 
-	it("carries a synthetic seventh kind through result normalization", () => {
+	it("drops a synthetic seventh kind from result normalization", () => {
 		kinds.push("seventhKind");
 		const tables = normalizeEvaluationResultTables({
 			financialIndependence: [],
@@ -65,9 +65,11 @@ describe("EVALUATION_KINDS loops", () => {
 			cycleFulfillment: null,
 			seventhKind: [],
 		});
-		expect((tables as unknown as Record<string, unknown>).seventhKind).toEqual(
-			[],
-		);
+		// Unknown kinds are not folded into the typed result tables; the
+		// outbound saved-evaluation loops above keep carrying them.
+		expect(
+			(tables as unknown as Record<string, unknown>).seventhKind,
+		).toBeUndefined();
 		expect(tables.cycleFulfillment).toEqual([]);
 	});
 });
