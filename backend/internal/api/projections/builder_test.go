@@ -39,43 +39,6 @@ func TestCanonicalEvalJSONStable(t *testing.T) {
 	}
 }
 
-func TestSummarizeSamples(t *testing.T) {
-	stat := summarizeSamples("state", "2026-06-01", []float64{100, 200, 300}, false)
-	if stat.StateID != "state" || stat.AsOfAt != midnightRFC3339("2026-06-01") {
-		t.Fatalf("stat identity wrong: %+v", stat)
-	}
-	if stat.IsHistorical {
-		t.Fatalf("projected samples must persist as projected: %+v", stat)
-	}
-	if stat.P10 != 120 || stat.P25 != 150 || stat.P50 != 200 || stat.P75 != 250 || stat.P90 != 280 {
-		t.Fatalf("quantile bands wrong: %+v", stat)
-	}
-}
-
-func TestSummarizeSamplesUsesDomainPercentilesExactly(t *testing.T) {
-	for _, values := range [][]float64{
-		nil,
-		{42},
-		{-731271.5117751976, 694867.4738744653},
-		{9, 1, 5, 3},
-	} {
-		stat := summarizeSamples("state", "2026-06-01", values, false)
-		want := domain.ComputePercentiles(values)
-		got := types.PercentileBands{P10: stat.P10, P25: stat.P25, P50: stat.P50, P75: stat.P75, P90: stat.P90}
-		if got != want {
-			t.Fatalf("samples %v: bands = %+v, want %+v", values, got, want)
-		}
-	}
-	stat := summarizeSamples("state", "2026-06-01", []float64{-731271.5117751976, 694867.4738744653}, true)
-	if !stat.IsHistorical {
-		t.Fatalf("historical flag not persisted: %+v", stat)
-	}
-	// Percentile outputs round to cents after interpolation.
-	if stat.P25 != -374736.77 {
-		t.Fatalf("rounding-sensitive P25 = %v, want cent-rounded domain helper result", stat.P25)
-	}
-}
-
 func TestAssembleEvaluationsRoundTrip(t *testing.T) {
 	st := apitest.OpenStore(t)
 	h := &handler{store: st, resourceID: t.Name()}
@@ -209,26 +172,6 @@ func TestAssembleEvaluationRowsUsesSnapshotOutputsDirectly(t *testing.T) {
 	}
 	if len(assembled.Rows[types.EvaluationTypeFinancialIndependence]) != 1 || len(assembled.Rows[types.EvaluationTypeNetWorthThreshold]) != 1 {
 		t.Fatalf("snapshot rows were lost or duplicated: %+v", assembled)
-	}
-}
-
-func TestStatisticsMatchDatesRequiresExactSet(t *testing.T) {
-	stat := func(accountID, asOfAt string) types.MonteCarloStatistic {
-		return types.MonteCarloStatistic{AccountID: accountID, AsOfAt: asOfAt}
-	}
-	dates := []string{"2026-06-01", "2026-07-01"}
-	if !statisticsMatchDates([]types.MonteCarloStatistic{stat("", "2026-06-01T00:00:00Z"), stat("", "2026-07-01T00:00:00Z")}, dates) {
-		t.Fatal("exact persisted set must match")
-	}
-	if statisticsMatchDates([]types.MonteCarloStatistic{stat("", "2026-06-01T00:00:00Z")}, dates) {
-		t.Fatal("a subset of the projected dates must not match")
-	}
-	if statisticsMatchDates([]types.MonteCarloStatistic{stat("", "2026-06-01T00:00:00Z"), stat("", "2026-07-01T00:00:00Z"), stat("", "2026-08-01T00:00:00Z")}, dates) {
-		t.Fatal("extra persisted dates must not match")
-	}
-	// Coverage stays portfolio-only: per-account rows never decide the set.
-	if !statisticsMatchDates([]types.MonteCarloStatistic{stat("", "2026-06-01T00:00:00Z"), stat("", "2026-07-01T00:00:00Z"), stat("checking", "2026-08-01T00:00:00Z")}, dates) {
-		t.Fatal("per-account rows must not affect the coverage set")
 	}
 }
 

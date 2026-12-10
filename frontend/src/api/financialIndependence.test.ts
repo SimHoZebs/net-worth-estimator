@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectionResult } from "./contracts.ts";
 import { modelFixture } from "../mocks/waypointServer.ts";
-import { projectionResultToLocal } from "../state/useRemoteProjection.ts";
+import {
+	DEFAULT_STOCHASTIC_RUN_COUNT,
+	projectionResultToLocal,
+} from "../state/useRemoteProjection.ts";
 import {
 	detailedIndependenceOutcome,
 	independenceConfig,
@@ -215,7 +218,10 @@ describe("financial independence evidence mapping", () => {
 
 	it("maps confidence independently and preserves not calculated versus zero percent", () => {
 		expect(
-			financialIndependenceRange(independenceEnvelope(), 400).probability,
+			financialIndependenceRange(
+				independenceEnvelope(),
+				DEFAULT_STOCHASTIC_RUN_COUNT,
+			).probability,
 		).toBeNull();
 		const envelope = independenceEnvelope();
 		envelope.probabilistic = {
@@ -223,18 +229,22 @@ describe("financial independence evidence mapping", () => {
 			selfSustainingDate: null,
 			selfSustainingProbability: null,
 		};
-		expect(financialIndependenceRange(envelope, 400)).toEqual({
+		expect(
+			financialIndependenceRange(envelope, DEFAULT_STOCHASTIC_RUN_COUNT),
+		).toEqual({
 			probability: 0,
 			date: null,
 			dateProbability: null,
-			count: 400,
+			count: DEFAULT_STOCHASTIC_RUN_COUNT,
 		});
 		envelope.probabilistic = {
 			fiCycleSuccessProbability: 0.95,
 			selfSustainingDate: "2035-06-01",
 			selfSustainingProbability: 0.91,
 		};
-		expect(financialIndependenceRange(envelope, 400)).toMatchObject({
+		expect(
+			financialIndependenceRange(envelope, DEFAULT_STOCHASTIC_RUN_COUNT),
+		).toMatchObject({
 			probability: 0.95,
 			dateProbability: 0.91,
 			date: "2035-06-01",

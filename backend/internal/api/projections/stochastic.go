@@ -174,12 +174,10 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 	}
 	useSavedRange := savedProjectionEligible(body.Model, body.Overrides)
 
-	// Unseeded results are fresh random draws: they cancel on disconnect
-	// and are never shared or stored.
+	// Ranges are seeded, shared, and stored: an unseeded request has no
+	// production caller and cannot join the shared run or the stored range.
 	if body.Config.Seed == nil {
-		return stochasticStream(true, func(ctx context.Context, writeEvent sseEventWriter) {
-			s.serveStochasticInline(ctx, writeEvent, model, body.Settings, body.Overrides, body.Config)
-		}), nil
+		return nil, huma.Error422UnprocessableEntity("seed is required for stochastic projections")
 	}
 	if useSavedRange {
 		if result, served, err := s.readStochastic(model, &body.Settings, body.Config); err != nil {
@@ -265,33 +263,6 @@ func (s *handler) stochasticSSE(_ context.Context, input *struct{ Body stochasti
 // writeSharedRunOutcome streams the finished run's result or error event.
 func (s *handler) writeSharedRunOutcome(writeEvent func(id, name string, payload any) error, run *sharedStochasticRun) {
 	result, runErr := run.outcome()
-	if runErr != nil {
-		if err := writeEvent("error", "error", map[string]any{"error": runErr.Error()}); err != nil {
-			log.Printf("stochastic sse: error write failed: %v", err)
-		}
-		return
-	}
-	if err := writeEvent("done", "result", map[string]any{"result": result}); err != nil {
-		log.Printf("stochastic sse: result write failed: %v", err)
-	}
-}
-
-// serveStochasticInline runs an unseeded computation tied to the request:
-// fresh random draws cannot be shared or resumed, so the stream lives and
-// dies with this connection.
-func (s *handler) serveStochasticInline(
-	ctx context.Context,
-	writeEvent sseEventWriter,
-	model *types.FinancialModel,
-	settings types.ProjectionRuntimeSettings,
-	overrides types.ModelOverrides,
-	config types.StochasticConfig,
-) {
-	progressCallback := func(progress types.StochasticProgress, partial *types.StochasticProjectionResult) {
-		writeStochasticProgress(writeEvent, progress, partial)
-	}
-
-	result, runErr := domain.StochasticProjection(ctx, model, &settings, overrides, config, progressCallback)
 	if runErr != nil {
 		if err := writeEvent("error", "error", map[string]any{"error": runErr.Error()}); err != nil {
 			log.Printf("stochastic sse: error write failed: %v", err)

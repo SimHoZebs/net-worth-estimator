@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"sort"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api/apitest"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
@@ -23,109 +21,42 @@ func sameDayCheckpointModel() *types.FinancialModel {
 	return model
 }
 
-func decodeStochasticBands(t *testing.T, raw string) []types.StochasticBandRow {
-	t.Helper()
-	var payload struct {
-		Result *types.StochasticProjectionResult `json:"result"`
-	}
-	if err := json.Unmarshal([]byte(raw), &payload); err != nil || payload.Result == nil {
-		t.Fatalf("decode stochastic result: result=%+v err=%v", payload.Result, err)
-	}
-	return payload.Result.Bands
-}
-
-// seedSameDayStoredRange publishes a stored range whose statistics already
-// cover the boundary day the saved model's balance check covers. The kernel
-// suppresses start-date occurrences the history already applied, so no real
-// build produces this overlap; the read path must still obey the persisted
-// flags when it meets one.
-func seedSameDayStoredRange(t *testing.T, st store.FixtureStore, settings *types.ProjectionRuntimeSettings, seed int64) {
-	t.Helper()
-	h := &handler{store: st, resourceID: t.Name()}
-	if _, canonical, err := h.ensureCanonicalState(settings); err != nil || !canonical {
-		t.Fatalf("canonical state: canonical=%v err=%v", canonical, err)
-	}
-	state, err := st.GetProjectionState()
-	if err != nil {
-		t.Fatal(err)
-	}
-	empty := types.EmptyEvaluationTables()
-	evalJSON, err := canonicalEvalJSON(&empty)
-	if err != nil {
-		t.Fatal(err)
-	}
-	payloadRows := []types.ProjectionRow{{Date: "2026-06-01"}, {Date: "2026-07-01"}}
-	if published, err := st.SaveDeterministicProjection(store.DeterministicProjectionWrite{
-		StateID: state.ID, Revision: state.Revision, EvaluationsJSON: evalJSON, Rows: payloadRows,
-	}); err != nil || !published {
-		t.Fatalf("seed deterministic payload: published=%v err=%v", published, err)
-	}
-	stat := func(asOfAt string, p50 float64) types.MonteCarloStatistic {
-		return types.MonteCarloStatistic{
-			StateID: state.ID, AsOfAt: asOfAt,
-			P10: p50 - 10, P25: p50 - 5, P50: p50, P75: p50 + 5, P90: p50 + 10,
-		}
-	}
-	statistics := []types.MonteCarloStatistic{
-		stat("2026-06-01T00:00:00Z", 500),
-		stat("2026-07-01T00:00:00Z", 600),
-	}
-	if published, err := st.SaveStochasticProjection(store.StochasticProjectionWrite{
-		StateID: state.ID, Revision: state.Revision,
-		TrialCount: 2, Seed: &seed, EvaluationsJSON: evalJSON,
-		Statistics: statistics,
-	}); err != nil || !published {
-		t.Fatalf("seed stochastic range: published=%v err=%v", published, err)
-	}
-}
-
-// TestBalanceCheckOnFirstProjectedDateStaysProjected serves the stored range
-// over a saved model whose balance check covers the first stored date. The
-// boundary day yields one band marked projected from its persisted flag, and
-// a second identical request serves the stored row bit-identically.
-func TestBalanceCheckOnFirstProjectedDateStaysProjected(t *testing.T) {
+// TestStoredRangeServesBitIdenticallyWithSameDayCheckpoint covers the owner
+// whose balance check covers the projection start date: the stored seeded
+// range serves bit-identically on repeat instead of recomputing.
+func TestStoredRangeServesBitIdenticallyWithSameDayCheckpoint(t *testing.T) {
 	resetSharedRunsForTest()
 	t.Cleanup(resetSharedRunsForTest)
 	base := apitest.OpenStore(t)
-	if _, err := base.ImportModel(sameDayCheckpointModel()); err != nil {
+	model := sameDayCheckpointModel()
+	model.Evaluations = allEvaluationKinds()
+	if _, err := base.ImportModel(model); err != nil {
 		t.Fatal(err)
 	}
-	handler := projectionTestHandlerWithStore(t, base)
-	settings := &types.ProjectionRuntimeSettings{FallbackProjectionStartDate: "2026-06-01", HorizonYears: 1}
-	seed := int64(42)
-	seedSameDayStoredRange(t, base, settings, seed)
-	body := savedRangeBody(t, nil, types.EmptyModelOverrides(), 2, seed)
+	recording := &recordingStochasticStore{handlerStore: base}
+	handler := projectionTestHandlerWithStore(t, recording)
+	body := savedRangeBody(t, nil, types.EmptyModelOverrides(), 2, 42)
 
-	first := apitest.PostStochastic(t, handler, body)
-	firstEvents := apitest.SSEEvents(t, first.Body.String())
-	if first.Code != 200 || len(firstEvents["result"]) != 1 {
-		t.Fatalf("first = %d %s", first.Code, first.Body.String())
+	firstResponse := apitest.PostStochastic(t, handler, body)
+	first := stochasticResult(t, firstResponse)
+	if len(first.Evaluations.Rows[types.EvaluationTypeFinancialIndependence]) != 1 {
+		t.Fatalf("stored range carries no financial independence envelope: %+v", first.Evaluations)
 	}
-	bands := decodeStochasticBands(t, firstEvents["result"][0])
-	sameDay := 0
-	for _, band := range bands {
-		if string(band.Date) != "2026-06-01" {
-			continue
-		}
-		sameDay++
-		if band.IsHistorical {
-			t.Fatalf("same-day band served as historical: %+v", band)
-		}
-		if band.NetWorth.P50 != 500 {
-			t.Fatalf("same-day band does not carry the stored percentiles: %+v", band)
-		}
+	if recording.writes != 1 {
+		t.Fatalf("first request writes = %d, want one stored build", recording.writes)
 	}
-	if sameDay != 1 {
-		t.Fatalf("same-day bands = %d, want exactly one for 2026-06-01", sameDay)
-	}
+	firstRaw := apitest.SSEEvents(t, firstResponse.Body.String())["result"][0]
 
-	second := apitest.PostStochastic(t, handler, body)
-	secondEvents := apitest.SSEEvents(t, second.Body.String())
-	if second.Code != 200 || len(secondEvents["result"]) != 1 {
-		t.Fatalf("second = %d %s", second.Code, second.Body.String())
+	secondResponse := apitest.PostStochastic(t, handler, body)
+	secondEvents := apitest.SSEEvents(t, secondResponse.Body.String())
+	if secondResponse.Code != 200 || len(secondEvents["result"]) != 1 {
+		t.Fatalf("second = %d %s", secondResponse.Code, secondResponse.Body.String())
 	}
-	if secondEvents["result"][0] != firstEvents["result"][0] {
-		t.Fatalf("second request did not serve the stored row bit-identically:\nfirst:  %s\nsecond: %s", firstEvents["result"][0], secondEvents["result"][0])
+	if secondEvents["result"][0] != firstRaw {
+		t.Fatalf("second request did not serve the stored row bit-identically:\nfirst:  %s\nsecond: %s", firstRaw, secondEvents["result"][0])
+	}
+	if recording.reads != 1 || recording.hits != 1 || recording.writes != 1 {
+		t.Fatalf("cache behavior changed: reads=%d hits=%d writes=%d", recording.reads, recording.hits, recording.writes)
 	}
 }
 
@@ -160,18 +91,6 @@ func evalRangeBody(t *testing.T, ids []string, runCount int, seed *int64) []byte
 	return raw
 }
 
-func bandsEqual(first, second []types.StochasticBandRow) bool {
-	if len(first) != len(second) {
-		return false
-	}
-	for i := range first {
-		if first[i] != second[i] {
-			return false
-		}
-	}
-	return true
-}
-
 // TestChangingScenarioSeedOrSizeRebuildsTheRange covers the owner who tweaks
 // the saved range's seed or scenario count. Seed and run count are
 // request-local: a different seed or size rebuilds and replaces the stored
@@ -194,24 +113,27 @@ func TestChangingScenarioSeedOrSizeRebuildsTheRange(t *testing.T) {
 	}
 	handler := projectionTestHandlerWithStore(t, base)
 
-	first := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 400, ptrInt64(42))))
-	if first.Config.RunCount != 400 || first.Config.Seed == nil || *first.Config.Seed != 42 {
-		t.Fatalf("first config = %+v, want 400 runs at seed 42", first.Config)
+	defaultRuns := types.DefaultProjectionTrialCount
+	firstResponse := apitest.PostStochastic(t, handler, evalRangeBody(t, nil, defaultRuns, ptrInt64(42)))
+	first := stochasticResult(t, firstResponse)
+	if first.Config.RunCount != defaultRuns || first.Config.Seed == nil || *first.Config.Seed != 42 {
+		t.Fatalf("first config = %+v, want %d runs at seed 42", first.Config, defaultRuns)
 	}
 	state, err = base.GetProjectionState()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if state.TrialCount != 400 || state.StochasticSeed == nil || *state.StochasticSeed != 42 {
-		t.Fatalf("stored range kept %+v, want the last build at 400 runs seed 42", state)
+	if state.TrialCount != defaultRuns || state.StochasticSeed == nil || *state.StochasticSeed != 42 {
+		t.Fatalf("stored range kept %+v, want the last build at %d runs seed 42", state, defaultRuns)
 	}
 
-	second := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 400, ptrInt64(43))))
+	secondResponse := apitest.PostStochastic(t, handler, evalRangeBody(t, nil, defaultRuns, ptrInt64(43)))
+	second := stochasticResult(t, secondResponse)
 	if second.Config.Seed == nil || *second.Config.Seed != 43 {
 		t.Fatalf("second config = %+v, want seed 43", second.Config)
 	}
-	if bandsEqual(first.Bands, second.Bands) {
-		t.Fatal("different seed served identical bands; the range did not rebuild")
+	if apitest.SSEEvents(t, secondResponse.Body.String())["result"][0] == apitest.SSEEvents(t, firstResponse.Body.String())["result"][0] {
+		t.Fatal("different seed served the stored result; the range did not rebuild")
 	}
 	state, err = base.GetProjectionState()
 	if err != nil {
@@ -393,10 +315,10 @@ func TestSettingsEvaluationsFieldIsRejected(t *testing.T) {
 	}
 }
 
-// TestUnseededRangeNeverTouchesStoredRows covers the owner who previews one
-// fresh draw. An unseeded request computes inline without reading or
+// TestUnseededRangeIsRejectedWithoutTouchingStoredRows covers the owner
+// whose client sends no seed. The request is rejected without reading or
 // replacing the stored range, and the next seeded request still builds.
-func TestUnseededRangeNeverTouchesStoredRows(t *testing.T) {
+func TestUnseededRangeIsRejectedWithoutTouchingStoredRows(t *testing.T) {
 	resetSharedRunsForTest()
 	t.Cleanup(resetSharedRunsForTest)
 	base := apitest.OpenStore(t)
@@ -407,8 +329,8 @@ func TestUnseededRangeNeverTouchesStoredRows(t *testing.T) {
 	handler := projectionTestHandlerWithStore(t, recording)
 
 	unseeded := apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 4, nil))
-	if unseeded.Code != 200 || len(apitest.SSEEvents(t, unseeded.Body.String())["result"]) != 1 {
-		t.Fatalf("unseeded = %d %s", unseeded.Code, unseeded.Body.String())
+	if unseeded.Code != 422 {
+		t.Fatalf("unseeded = %d %s, want 422", unseeded.Code, unseeded.Body.String())
 	}
 	if recording.reads != 0 || recording.writes != 0 {
 		t.Fatalf("unseeded range touched stored rows: reads=%d writes=%d", recording.reads, recording.writes)
@@ -431,11 +353,10 @@ func postDeterministic(t *testing.T, handler http.Handler, body []byte) *httptes
 	return response
 }
 
-// TestStoredRangeCoversEveryProjectedDate covers the owner who compares the
-// ranged chart against the full projection. Every projected timeline date
-// carries exactly one range band, and the band dates match the deterministic
-// projected dates exactly.
-func TestStoredRangeCoversEveryProjectedDate(t *testing.T) {
+// TestStochasticResultHasNoBandFields covers the wire contract after the
+// band pipeline deletion: the seeded result carries only its config and
+// evaluation envelopes, with no per-date bands or final percentiles.
+func TestStochasticResultHasNoBandFields(t *testing.T) {
 	resetSharedRunsForTest()
 	t.Cleanup(resetSharedRunsForTest)
 	base := apitest.OpenStore(t)
@@ -444,52 +365,27 @@ func TestStoredRangeCoversEveryProjectedDate(t *testing.T) {
 	}
 	handler := projectionTestHandlerWithStore(t, base)
 
-	stochastic := stochasticResult(t, apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 4, ptrInt64(42))))
-	detBody, err := json.Marshal(map[string]any{
-		"settings": rangeSettings(nil),
-		"range":    map[string]any{"startDate": "2026-01-01", "endDate": "2028-01-01"},
-	})
-	if err != nil {
-		t.Fatal(err)
+	response := apitest.PostStochastic(t, handler, evalRangeBody(t, nil, 4, ptrInt64(42)))
+	if response.Code != 200 {
+		t.Fatalf("stochastic = %d %s", response.Code, response.Body.String())
 	}
-	detResponse := postDeterministic(t, handler, detBody)
-	if detResponse.Code != 200 {
-		t.Fatalf("deterministic = %d %s", detResponse.Code, detResponse.Body.String())
+	events := apitest.SSEEvents(t, response.Body.String())
+	if len(events["result"]) != 1 {
+		t.Fatalf("stochastic result count = %d, body %s", len(events["result"]), response.Body.String())
 	}
-	var detPayload struct {
-		Result *types.ProjectionResult `json:"result"`
+	var payload struct {
+		Result map[string]json.RawMessage `json:"result"`
 	}
-	if err := json.Unmarshal(detResponse.Body.Bytes(), &detPayload); err != nil || detPayload.Result == nil {
-		t.Fatalf("decode deterministic result: result=%+v err=%v", detPayload.Result, err)
+	if err := json.Unmarshal([]byte(events["result"][0]), &payload); err != nil || payload.Result == nil {
+		t.Fatalf("decode stochastic result: result=%+v err=%v", payload.Result, err)
 	}
-	projected := map[string]bool{}
-	for _, row := range detPayload.Result.Timeline.Rows {
-		if !row.IsHistorical {
-			projected[string(row.Date)] = true
-		}
+	if _, present := payload.Result["bands"]; present {
+		t.Fatal("stochastic result still carries bands")
 	}
-	seen := map[string]bool{}
-	for _, band := range stochastic.Bands {
-		if band.IsHistorical {
-			continue
-		}
-		date := string(band.Date)
-		if seen[date] {
-			t.Fatalf("projected date %s carries two range bands", date)
-		}
-		seen[date] = true
-		if !projected[date] {
-			t.Fatalf("range band %s has no projected timeline date", date)
-		}
+	if _, present := payload.Result["milestones"]; present {
+		t.Fatal("stochastic result still carries final percentiles")
 	}
-	if len(seen) != len(projected) {
-		missing := []string{}
-		for date := range projected {
-			if !seen[date] {
-				missing = append(missing, date)
-			}
-		}
-		sort.Strings(missing)
-		t.Fatalf("range misses projected dates %v", missing)
+	if payload.Result["config"] == nil || payload.Result["evaluations"] == nil {
+		t.Fatalf("stochastic result lost its config or evaluations: %+v", payload.Result)
 	}
 }

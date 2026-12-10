@@ -137,8 +137,6 @@ type ProjectionStore interface {
 	// ReadDeterministicProjection loads the published projected rows and
 	// events for one revision from one snapshot.
 	ReadDeterministicProjection(stateID string, revision int64) (*ProjectionPayload, []ProjectionEvent, bool, error)
-	// ListMonteCarloStatistics returns statistics stored for one state.
-	ListMonteCarloStatistics(stateID string) ([]types.MonteCarloStatistic, error)
 	// SaveStochasticProjection replaces one published range in one
 	// revision-guarded transaction. The stored trial count, seed, and
 	// evaluation fingerprint record the last published build: a request with
@@ -146,9 +144,9 @@ type ProjectionStore interface {
 	// a concurrent write moved the revision or dirtied the state, leaving the
 	// previously published range untouched.
 	SaveStochasticProjection(write StochasticProjectionWrite) (bool, error)
-	// ReadStochasticProjection reads state, statistics, evaluation outputs, and
-	// projected dates from one snapshot. It serves only a clean, published
-	// revision with the requested evaluation fingerprint.
+	// ReadStochasticProjection reads state and evaluation outputs from one
+	// snapshot. It serves only a clean, published revision with the
+	// requested evaluation fingerprint.
 	ReadStochasticProjection(stateID, kind string, revision int64, evaluationsJSON string) (*StochasticProjectionRead, bool, error)
 	// Evaluation outputs are one user-scoped table keyed by state, kind, and
 	// instance. Both JSON payload columns are the domain's final wire bytes;

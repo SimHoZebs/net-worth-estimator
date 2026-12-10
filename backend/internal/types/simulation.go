@@ -85,9 +85,3 @@ type PercentileBands struct {
 	P75 float64 `json:"p75"`
 	P90 float64 `json:"p90"`
 }
-
-type StochasticBandRow struct {
-	Date         IsoDate         `json:"date"`
-	IsHistorical bool            `json:"isHistorical"`
-	NetWorth     PercentileBands `json:"netWorth"`
-}

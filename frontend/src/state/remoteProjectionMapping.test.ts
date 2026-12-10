@@ -86,7 +86,7 @@ describe("remote projection mapping and SSE", () => {
 		});
 	});
 
-	it("maps server rows, transaction events, totals, and threshold dates to the local projection", () => {
+	it("maps server rows, transaction events, and threshold dates to the local projection", () => {
 		const model = modelFixture();
 		const result = projectionResultFixture();
 		result.timeline.rows[0]!.netWorth = 90;
@@ -111,7 +111,6 @@ describe("remote projection mapping and SSE", () => {
 		// First reached on the first non-historical row (2026-02-01), after
 		// the historical projection start (2026-01-31): already met.
 		expect(local.evaluations[0]?.alreadyMet).toBe(true);
-		expect(local).toMatchObject({ inflows: 100, outflows: 0, transfers: 0 });
 		const modelWithoutResult = {
 			...model,
 			evaluations: {
@@ -512,8 +511,22 @@ describe("remote projection mapping and SSE", () => {
 		});
 	});
 
-	it("maps stochastic bands and evaluation envelopes to FinancialIndependenceRanges", () => {
-		const range = stochasticResultToLocal(stochasticResultFixture());
-		expect(range).toEqual({ financialIndependence: {} });
+	it("maps stochastic financial independence envelopes to ranges", () => {
+		const envelope = independenceEnvelope();
+		envelope.probabilistic = {
+			fiCycleSuccessProbability: 0.5,
+			selfSustainingDate: "2035-06-01",
+			selfSustainingProbability: 0.25,
+		};
+		const range = stochasticResultToLocal({
+			...stochasticResultFixture(),
+			evaluations: { financialIndependence: [envelope] },
+		});
+		expect(range.financialIndependence["financial-independence"]).toEqual({
+			probability: 0.5,
+			date: "2035-06-01",
+			dateProbability: 0.25,
+			count: 4,
+		});
 	});
 });

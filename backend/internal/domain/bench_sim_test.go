@@ -62,18 +62,16 @@ func BenchmarkSim(b *testing.B) {
 	}
 }
 
-// BenchmarkStochasticSession is the cents-rounding regression gate: one
-// seeded 400-trial stochastic accumulation over the deterministic fixture
-// (400 trials × every projection row). Compare against the baseline recorded
-// in the cents-rounding disposition table; a regression beyond 15% means
-// sample quantization moves to percentile output instead of per sample.
+// BenchmarkStochasticSession times one seeded 400-trial stochastic
+// accumulation over the deterministic fixture (400 trials × every
+// projection row).
 func BenchmarkStochasticSession(b *testing.B) {
 	model, settings, overrides := loadBenchFixture(b)
 	seed := int64(42)
 	config := types.StochasticConfig{RunCount: 400, Seed: &seed}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, _, _, err := StochasticNetWorthSamples(context.Background(), model, settings, overrides, config, nil); err != nil {
+		if _, err := StochasticProjection(context.Background(), model, settings, overrides, config, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -177,24 +177,7 @@ func TestStochasticShortCircuitMatchesFullRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(first.Bands, second.Bands) {
+	if !reflect.DeepEqual(first, second) {
 		t.Fatal("seeded short-circuit runs must agree")
-	}
-	deterministic, err := ProjectFinancialModel(model, settings, types.ModelOverrides{}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]float64{}
-	for _, row := range deterministic.Timeline.Rows {
-		want[string(row.Date)] = row.NetWorth
-	}
-	if len(first.Bands) != len(want) {
-		t.Fatalf("band dates %d != timeline dates %d", len(first.Bands), len(want))
-	}
-	for _, band := range first.Bands {
-		date := string(band.Date)
-		if band.NetWorth.P10 != want[date] || band.NetWorth.P50 != want[date] || band.NetWorth.P90 != want[date] {
-			t.Fatalf("band at %s is not the deterministic value: %+v vs %v", date, band.NetWorth, want[date])
-		}
 	}
 }

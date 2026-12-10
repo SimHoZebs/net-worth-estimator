@@ -91,24 +91,6 @@ func NormalizeStochasticConfig(config types.StochasticConfig) types.StochasticCo
 	return types.StochasticConfig{RunCount: runCount, Seed: config.Seed}
 }
 
-// MergeSorted merges two ascending slices.
-func MergeSorted(a, b []float64) []float64 {
-	result := make([]float64, 0, len(a)+len(b))
-	i, j := 0, 0
-	for i < len(a) && j < len(b) {
-		if a[i] <= b[j] {
-			result = append(result, a[i])
-			i++
-		} else {
-			result = append(result, b[j])
-			j++
-		}
-	}
-	result = append(result, a[i:]...)
-	result = append(result, b[j:]...)
-	return result
-}
-
 func quantile(sorted []float64, q float64) float64 {
 	pos := q * float64(len(sorted)-1)
 	lo := int(math.Floor(pos))

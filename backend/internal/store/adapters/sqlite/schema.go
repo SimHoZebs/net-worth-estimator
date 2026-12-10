@@ -502,6 +502,8 @@ func schemaStatements() []string {
 			event_json TEXT NOT NULL,
 			PRIMARY KEY(user_id, projection_state_id, revision, date, sequence)
 		)`,
+		// Dormant: retained for schema and migration compatibility. No runtime
+		// path reads or writes stochastic band statistics any more.
 		`CREATE TABLE IF NOT EXISTS monte_carlo_statistics (
 			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			projection_state_id TEXT NOT NULL,

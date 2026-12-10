@@ -65,9 +65,9 @@ function readStochasticProgress(value: unknown): StochasticProgress | null {
 
 /**
  * Narrow result parsing: the range consumer reads only `config.runCount`
- * and the financial independence envelopes. Bands, milestones, seed and
- * other evaluation tables are ignored, so an unexpected shape there can
- * never reject a result the UI needs.
+ * and the financial independence envelopes. Seed and other evaluation
+ * tables are ignored, so an unexpected shape there can never reject a
+ * result the UI needs.
  */
 function readStochasticProjectionResult(
 	value: unknown,

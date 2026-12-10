@@ -29,11 +29,7 @@ func stochasticProjectionTestWrite(stateID string, revision int64, value float64
 	return store.StochasticProjectionWrite{
 		StateID: stateID, Revision: revision, TrialCount: 400, Seed: &seed,
 		EvaluationsJSON: fingerprint,
-		Statistics: []types.MonteCarloStatistic{
-			{StateID: stateID, AsOfAt: "2026-06-01T00:00:00Z", P10: value - 2, P25: value - 1, P50: value, P75: value + 1, P90: value + 2},
-			{StateID: stateID, AsOfAt: "2027-06-01T00:00:00Z", P10: value - 2, P25: value - 1, P50: value, P75: value + 1, P90: value + 2},
-		},
-		Outputs: stochasticEvaluationTestOutputs(stateID, revision, value),
+		Outputs:         stochasticEvaluationTestOutputs(stateID, revision, value),
 	}
 }
 
@@ -46,14 +42,6 @@ func seedStochasticProjectionTest(t *testing.T) (*sqliteStore, store.StochasticP
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Statistics coverage is verified against the assembled deterministic
-	// payload for the same state and revision.
-	if ok, err := s.SaveDeterministicProjection(store.DeterministicProjectionWrite{
-		StateID: "default", Revision: 1, EvaluationsJSON: `{"det":true}`,
-		Rows: []types.ProjectionRow{{Date: "2026-06-01"}, {Date: "2027-06-01"}},
-	}); err != nil || !ok {
-		t.Fatalf("seed deterministic payload: %v %v", ok, err)
-	}
 	write := stochasticProjectionTestWrite("default", 1, 100, `{"range":"original"}`)
 	if published, err := s.SaveStochasticProjection(write); err != nil || !published {
 		stored, _ := s.GetProjectionState()
@@ -64,13 +52,13 @@ func seedStochasticProjectionTest(t *testing.T) (*sqliteStore, store.StochasticP
 
 func TestSaveStochasticProjectionRollsBackPartialWrite(t *testing.T) {
 	s, original := seedStochasticProjectionTest(t)
-	if _, err := s.db.DB.Exec(`CREATE TRIGGER fail_second_statistic
-		BEFORE INSERT ON monte_carlo_statistics
-		WHEN NEW.as_of_at = '2027-06-01T00:00:00Z'
-		BEGIN SELECT RAISE(ABORT, 'forced statistic failure'); END`); err != nil {
+	if _, err := s.db.DB.Exec(`CREATE TRIGGER fail_second_output
+		BEFORE INSERT ON evaluation_outputs
+		WHEN NEW.instance_id = 'netWorthThreshold'
+		BEGIN SELECT RAISE(ABORT, 'forced output failure'); END`); err != nil {
 		t.Fatal(err)
 	}
-	defer s.db.DB.Exec(`DROP TRIGGER IF EXISTS fail_second_statistic`)
+	defer s.db.DB.Exec(`DROP TRIGGER IF EXISTS fail_second_output`)
 
 	replacement := stochasticProjectionTestWrite("default", 1, 200, `{"range":"replacement"}`)
 	if published, err := s.SaveStochasticProjection(replacement); err == nil || published {
@@ -79,9 +67,6 @@ func TestSaveStochasticProjectionRollsBackPartialWrite(t *testing.T) {
 	snapshot, served, err := s.ReadStochasticProjection("default", "stochastic", 1, original.EvaluationsJSON)
 	if err != nil || !served {
 		t.Fatalf("read original range: served=%v err=%v", served, err)
-	}
-	if len(snapshot.Statistics) != 2 || snapshot.Statistics[0].P50 != 100 || snapshot.Statistics[1].P50 != 100 {
-		t.Fatalf("partial write changed original statistics: %+v", snapshot.Statistics)
 	}
 	if !reflect.DeepEqual(snapshot.Outputs, original.Outputs) {
 		t.Fatalf("partial write changed original evaluations: %+v", snapshot.Outputs)
@@ -97,7 +82,7 @@ func TestSaveStochasticProjectionRollsBackPartialWrite(t *testing.T) {
 	}
 	// The forced failure trigger has served its rollback check; drop it
 	// before verifying that new parameters replace the stored range.
-	if _, err := s.db.DB.Exec(`DROP TRIGGER IF EXISTS fail_second_statistic`); err != nil {
+	if _, err := s.db.DB.Exec(`DROP TRIGGER IF EXISTS fail_second_output`); err != nil {
 		t.Fatal(err)
 	}
 	otherCount := replacement
@@ -145,24 +130,15 @@ func TestReadStochasticProjectionConcurrentPublicationIsConsistent(t *testing.T)
 				readDone <- observation{err: fmt.Errorf("published range disappeared")}
 				return
 			}
-			if snapshot.State.Revision != 1 || len(snapshot.Statistics) != 2 || len(snapshot.ProjectionDates) != 2 {
+			if snapshot.State.Revision != 1 || len(snapshot.Outputs) != len(types.EvaluationTypeOrder) {
 				readDone <- observation{err: fmt.Errorf("incomplete snapshot: %+v", snapshot)}
 				return
 			}
-			want := snapshot.Statistics[0].P50
-			if want != 100 && want != 200 {
-				readDone <- observation{err: fmt.Errorf("unexpected statistic %v", want)}
-				return
-			}
-			if !reflect.DeepEqual(snapshot.Outputs, stochasticEvaluationTestOutputs("default", 1, want)) {
+			consistent := reflect.DeepEqual(snapshot.Outputs, stochasticEvaluationTestOutputs("default", 1, 100)) ||
+				reflect.DeepEqual(snapshot.Outputs, stochasticEvaluationTestOutputs("default", 1, 200))
+			if !consistent {
 				readDone <- observation{err: fmt.Errorf("mixed evaluation snapshot: %+v", snapshot.Outputs)}
 				return
-			}
-			for _, stat := range snapshot.Statistics {
-				if stat.P50 != want {
-					readDone <- observation{err: fmt.Errorf("mixed range: evaluation=%v statistic=%v", want, stat.P50)}
-					return
-				}
 			}
 			count++
 		}

@@ -48,6 +48,8 @@ export function stochasticQueryKey(
 	seed: number,
 	attempt: number,
 	evaluationKey = "base",
+	rangeKey = "",
+	projectionStartDate = "",
 ): readonly unknown[] {
 	const scope = getUserScope();
 	return [
@@ -59,6 +61,8 @@ export function stochasticQueryKey(
 		seed,
 		attempt,
 		evaluationKey,
+		rangeKey,
+		projectionStartDate,
 	];
 }
 

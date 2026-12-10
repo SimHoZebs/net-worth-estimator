@@ -51,6 +51,12 @@ import { useUserScope } from "./useUserScope.ts";
  */
 export const DEFAULT_PROJECTION_YEARS = 20;
 export const DEFAULT_PROJECTION_RANGES = true;
+/**
+ * The production range always requests this fixed number of seeded runs, so
+ * the backend can share one computation and store the result for reuse.
+ */
+export const DEFAULT_STOCHASTIC_RUN_COUNT = 400;
+export const DEFAULT_STOCHASTIC_SEED = 42;
 
 export interface ProjectionDateRange {
 	startDate?: string;
@@ -300,9 +306,6 @@ export function projectionResultToLocal(
 			transactions.find((transaction) => transaction.constraint !== null) ??
 			null,
 		evaluations,
-		inflows: result.totals.externalInflowAmount,
-		outflows: result.totals.externalOutflowAmount,
-		transfers: result.totals.internalTransferAmount,
 		startDateHasCheckpoint: startCheckpoint,
 	};
 }
@@ -329,10 +332,6 @@ function projectionResponseError(
 	);
 	if (!errors.length) return null;
 	return new Error(errors.map((issue) => issue.message).join(" "));
-}
-
-function randomRunCount(): number {
-	return 400;
 }
 
 // Abortion travels disguised: the API client wraps every fetch rejection,
@@ -681,16 +680,28 @@ export function useRemoteProjection({
 					mappingErrorMessage ??
 					"The projection request failed. Retry the connection.");
 	const loading = sourcePending || deterministic.isFetching;
-	const runCount = randomRunCount();
-	const seed = 42;
+	const runCount = DEFAULT_STOCHASTIC_RUN_COUNT;
+	const seed = DEFAULT_STOCHASTIC_SEED;
 	// When pinned range evaluation ids are provided, an empty set starts no range.
 	const rangeEnabled =
 		enabled &&
 		ranges &&
 		activeSource !== null &&
 		(rangeEvaluationIds === undefined || rangeEvaluationIds.length > 0);
+	// The range re-anchors with the deterministic projection: its key carries
+	// the same range slice and the projection start date (today on every new
+	// view), so a next-day view never reuses yesterday's probability.
 	const rangeQueryKey = rangeEnabled
-		? stochasticQueryKey(baseKey, years, runCount, seed, 0, rangeEvalKey)
+		? stochasticQueryKey(
+				baseKey,
+				years,
+				runCount,
+				seed,
+				0,
+				rangeEvalKey,
+				rangeKey,
+				activeSource.startDate,
+			)
 		: ["stochastic-projection-disabled"];
 	const rangeRequest: StochasticProjectionRequest | null =
 		rangeEnabled && activeSource

@@ -139,6 +139,45 @@ describe("resource-scoped projection cache", () => {
 		expect(serverQueryClient().getQueryData(purchaseRange)).toBeUndefined();
 	});
 
+	it("isolates stochastic calculations by range and projection start date", () => {
+		owner("users/a");
+		const base = stochasticQueryKey(
+			"same-model",
+			10,
+			100,
+			42,
+			0,
+			"base",
+			"..2028-01-31",
+			"2026-01-31",
+		);
+		const nextDay = stochasticQueryKey(
+			"same-model",
+			10,
+			100,
+			42,
+			0,
+			"base",
+			"..2028-01-31",
+			"2026-02-01",
+		);
+		const narrowed = stochasticQueryKey(
+			"same-model",
+			10,
+			100,
+			42,
+			0,
+			"base",
+			"2026-01-31..2026-06-30",
+			"2026-01-31",
+		);
+		serverQueryClient().setQueryData(base, "yesterday-range");
+		expect(nextDay).not.toEqual(base);
+		expect(narrowed).not.toEqual(base);
+		expect(serverQueryClient().getQueryData(nextDay)).toBeUndefined();
+		expect(serverQueryClient().getQueryData(narrowed)).toBeUndefined();
+	});
+
 	it("clears user data without retiring identity discovery", async () => {
 		owner("users/a");
 		const client = serverQueryClient();

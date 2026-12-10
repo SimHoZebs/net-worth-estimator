@@ -37,7 +37,8 @@ func TestStochasticSSEHumaErrorsPrecedeStreamHeaders(t *testing.T) {
 }
 
 func TestStochasticSSEPreservesLargeRequestSupport(t *testing.T) {
-	body := append(bytes.Repeat([]byte(" "), 1024*1024), stochasticTestBody(t, 1, nil)...)
+	seed := int64(42)
+	body := append(bytes.Repeat([]byte(" "), 1024*1024), stochasticTestBody(t, 1, &seed)...)
 	response := postStochastic(t, New(openAPIStore(t), Config{}), body)
 	if response.Code != http.StatusOK || len(sseEvents(t, response.Body.String())["result"]) != 1 {
 		t.Fatalf("large request: %d %s", response.Code, response.Body.String())

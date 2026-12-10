@@ -32,6 +32,8 @@ import {
 } from "../state/serverQuery.ts";
 import { userResourceKey } from "./workspaceResources.ts";
 import {
+	DEFAULT_STOCHASTIC_RUN_COUNT,
+	DEFAULT_STOCHASTIC_SEED,
 	resolveProjectionRange,
 	useRemoteProjection,
 } from "../state/useRemoteProjection.ts";
@@ -84,7 +86,7 @@ describe("remote projection stream", () => {
 		const rendered = renderProjection();
 		await rendered.settle();
 
-		expect(rendered.result().base).toMatchObject({ inflows: 100 });
+		expect(rendered.result().base).toMatchObject({ currentNetWorth: 60 });
 		expect(rendered.result().range).toEqual({ financialIndependence: {} });
 		expect(deterministicBody()).toMatchObject({
 			settings: expect.objectContaining({
@@ -94,7 +96,10 @@ describe("remote projection stream", () => {
 		});
 		expect(deterministicBody()).not.toHaveProperty("model");
 		expect(stochasticBody()).toMatchObject({
-			config: { runCount: 400, seed: 42 },
+			config: {
+				runCount: DEFAULT_STOCHASTIC_RUN_COUNT,
+				seed: DEFAULT_STOCHASTIC_SEED,
+			},
 		});
 		rendered.unmount();
 		vi.unstubAllGlobals();
@@ -111,6 +116,73 @@ describe("remote projection stream", () => {
 			range: { endDate: horizonDate({ start: todayIso(), years: 2 }) },
 		});
 		expect(stochasticBody()).not.toHaveProperty("range");
+		rendered.unmount();
+		vi.unstubAllGlobals();
+	});
+
+	it("re-anchors the range with the deterministic projection on the next day", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(new Date("2026-11-25T12:00:00Z"));
+			const { seen } = stubProjectionFetch({
+				stream: sseEvent("result", { result: stochasticResultFixture() }),
+			});
+			const bodiesFor = (suffix: string) =>
+				seen
+					.filter((call) => call.url.endsWith(suffix))
+					.map(
+						(call) =>
+							JSON.parse(String(call.init?.body ?? "{}")) as {
+								settings?: { fallbackProjectionStartDate?: string };
+							},
+					);
+			const first = renderProjection();
+			await first.settle();
+			expect(bodiesFor("/v1/projections/stochastic")).toHaveLength(1);
+			expect(
+				bodiesFor("/v1/projections/stochastic")[0]?.settings,
+			).toMatchObject({
+				fallbackProjectionStartDate: "2026-11-25",
+			});
+			first.unmount();
+
+			// A same-model view on the next day must not keep yesterday's range:
+			// both computations re-anchor to the new start date.
+			vi.setSystemTime(new Date("2026-11-26T12:00:00Z"));
+			const second = renderProjection();
+			await second.settle();
+			await waitFor(() =>
+				expect(bodiesFor("/v1/projections/stochastic")).toHaveLength(2),
+			);
+			expect(
+				bodiesFor("/v1/projections/stochastic")[1]?.settings,
+			).toMatchObject({
+				fallbackProjectionStartDate: "2026-11-26",
+			});
+			expect(
+				bodiesFor("/v1/projections/deterministic")[1]?.settings,
+			).toMatchObject({ fallbackProjectionStartDate: "2026-11-26" });
+			second.unmount();
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("starts no range request for an empty range evaluation selection", async () => {
+		const { seen } = stubProjectionFetch({
+			stream: sseEvent("result", { result: stochasticResultFixture() }),
+		});
+		const rendered = renderProjection({ rangeEvaluationIds: [] });
+		await rendered.settle();
+		expect(
+			seen.filter((call) => call.url.endsWith("/v1/projections/deterministic")),
+		).toHaveLength(1);
+		expect(rendered.result().base).toMatchObject({ currentNetWorth: 60 });
+		expect(
+			seen.filter((call) => call.url.endsWith("/v1/projections/stochastic")),
+		).toHaveLength(0);
+		expect(rendered.result().range).toBeNull();
 		rendered.unmount();
 		vi.unstubAllGlobals();
 	});
@@ -254,7 +326,11 @@ describe("remote projection stream", () => {
 			expect(client.projectStochastic).toHaveBeenCalledTimes(1);
 			await act(async () => {
 				stream().send("partial", {
-					progress: { completedRuns: 200, totalRuns: 400, fraction: 0.5 },
+					progress: {
+						completedRuns: 200,
+						totalRuns: DEFAULT_STOCHASTIC_RUN_COUNT,
+						fraction: 0.5,
+					},
 					partial: stochasticResultFixture(),
 				});
 			});
@@ -288,7 +364,11 @@ describe("remote projection stream", () => {
 		await first.settle();
 		await act(async () => {
 			stream().send("partial", {
-				progress: { completedRuns: 200, totalRuns: 400, fraction: 0.5 },
+				progress: {
+					completedRuns: 200,
+					totalRuns: DEFAULT_STOCHASTIC_RUN_COUNT,
+					fraction: 0.5,
+				},
 				partial: stochasticResultFixture(),
 			});
 		});
@@ -342,7 +422,11 @@ describe("remote projection stream", () => {
 		await first.settle();
 		await act(async () => {
 			stream().send("partial", {
-				progress: { completedRuns: 200, totalRuns: 400, fraction: 0.5 },
+				progress: {
+					completedRuns: 200,
+					totalRuns: DEFAULT_STOCHASTIC_RUN_COUNT,
+					fraction: 0.5,
+				},
 				partial: stochasticResultFixture(),
 			});
 			stream().send("error", { error: "range failed" });
@@ -383,7 +467,11 @@ describe("remote projection stream", () => {
 		await first.settle();
 		await act(async () => {
 			stream().send("partial", {
-				progress: { completedRuns: 200, totalRuns: 400, fraction: 0.5 },
+				progress: {
+					completedRuns: 200,
+					totalRuns: DEFAULT_STOCHASTIC_RUN_COUNT,
+					fraction: 0.5,
+				},
 				partial: stochasticResultFixture(),
 			});
 		});

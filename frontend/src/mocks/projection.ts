@@ -25,9 +25,6 @@ export function projectionFixture(
 		transactions: [],
 		firstFailure: null,
 		evaluations: [],
-		inflows: 0,
-		outflows: 0,
-		transfers: 0,
 		startDateHasCheckpoint: true,
 		...overrides,
 	};

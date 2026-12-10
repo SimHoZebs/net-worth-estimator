@@ -453,11 +453,10 @@ func TestInitializeProjectionStateEngineVersionPurgesArtifacts(t *testing.T) {
 		t.Fatalf("seed deterministic publish: %v %v", published, err)
 	}
 
-	// Zero selected evaluations: statistics published, no stochastic outputs.
+	// Zero selected evaluations: no stochastic outputs.
 	seed := int64(42)
 	published, err = s.SaveStochasticProjection(store.StochasticProjectionWrite{
 		StateID: "default", Revision: 5, TrialCount: 400, Seed: &seed, EvaluationsJSON: "stoch-empty",
-		Statistics: []types.MonteCarloStatistic{{StateID: "default", AsOfAt: "2026-01-02T00:00:00Z", P50: 999}},
 	})
 	if err != nil || !published {
 		t.Fatalf("seed stochastic publish: %v %v", published, err)
@@ -465,9 +464,6 @@ func TestInitializeProjectionStateEngineVersionPurgesArtifacts(t *testing.T) {
 
 	if _, _, served, err := s.ReadDeterministicProjection("default", 5); err != nil || !served {
 		t.Fatalf("seeded deterministic payload not served: served=%v err=%v", served, err)
-	}
-	if stats, err := s.ListMonteCarloStatistics("default"); err != nil || len(stats) != 1 {
-		t.Fatalf("seeded statistics = %d, %v", len(stats), err)
 	}
 
 	updated, err := s.InitializeProjectionState("", "", "", "v3")
@@ -483,9 +479,6 @@ func TestInitializeProjectionStateEngineVersionPurgesArtifacts(t *testing.T) {
 
 	if _, _, served, err := s.ReadDeterministicProjection("default", 6); err != nil || served {
 		t.Fatalf("pre-bump deterministic payload served after purge: served=%v err=%v", served, err)
-	}
-	if stats, err := s.ListMonteCarloStatistics("default"); err != nil || len(stats) != 0 {
-		t.Fatalf("pre-bump statistics survived purge: %d %v", len(stats), err)
 	}
 	for _, kind := range []string{"deterministic", "stochastic"} {
 		outputs, err := s.ListEvaluationOutputs("default", kind)

@@ -2,8 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"sort"
-	"sync"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -38,16 +36,9 @@ type StochasticProgressCallback func(progress types.StochasticProgress, partial 
 type stochasticSession struct {
 	config                      types.StochasticConfig
 	prepared                    *types.PreparedProjection
-	deterministicPath           *types.ProjectionPath
-	deterministic               *types.ProjectionResult
 	runtimes                    *EvaluationRuntimeSet
 	sampleCountsByTransactionID map[string]int
 	sampler                     StochasticSampler
-	sortedDates                 []string
-	valuesMutex                 sync.Mutex
-	sortedValuesByDate          map[string][]float64
-	pendingValuesByDate         map[string][]float64
-	isHistoricalByDate          map[string]bool
 	progressUpdateRuns          int
 	completedRuns               int
 	onProgress                  StochasticProgressCallback
@@ -146,11 +137,8 @@ func buildStochasticRates(rules []types.Schedule, transactions []types.Transacti
 
 func newStochasticSession(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, overrides types.ModelOverrides, config types.StochasticConfig, onProgress StochasticProgressCallback) (*stochasticSession, error) {
 	session := &stochasticSession{
-		config:              NormalizeStochasticConfig(config),
-		onProgress:          onProgress,
-		sortedValuesByDate:  map[string][]float64{},
-		pendingValuesByDate: map[string][]float64{},
-		isHistoricalByDate:  map[string]bool{},
+		config:     NormalizeStochasticConfig(config),
+		onProgress: onProgress,
 	}
 	session.progressUpdateRuns = GetStochasticProgressUpdateRunInterval(session.config.RunCount)
 	if onProgress != nil {
@@ -171,11 +159,8 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 	if err != nil {
 		return nil, err
 	}
-	path, baseResult := AdaptSimulationRun(prepared, &run)
+	path, _ := AdaptSimulationRun(prepared, &run)
 	session.prepared = prepared
-	session.deterministicPath = path
-	deterministic := *baseResult // copy the shell; evaluations attach below
-	session.deterministic = &deterministic
 
 	sampleCounts, err := buildSampleCountsByTransactionId(
 		prepared.Request.Model.Schedules,
@@ -198,14 +183,12 @@ func newStochasticSession(model *types.FinancialModel, settings *types.Projectio
 		Path:        path,
 		DetailLevel: "summary",
 	})
-	session.runtimes.StartStochastic()
+	// Only financial independence accumulates over the sampled paths: it is
+	// the one stochastic envelope the range consumer reads. Every kind keeps
+	// the deterministic envelope evaluated above.
+	session.runtimes.StartStochasticForKind(types.EvaluationTypeFinancialIndependence)
 	if onProgress != nil {
 		onProgress(session.progress(), nil)
-	}
-	session.deterministic.Evaluations = session.runtimes.Result().Evaluations
-	session.sortedDates = make([]string, len(session.deterministic.Timeline.Rows))
-	for index, row := range session.deterministic.Timeline.Rows {
-		session.sortedDates[index] = row.Date
 	}
 	return session, nil
 }
@@ -236,45 +219,18 @@ func (s *stochasticSession) projectSample(sample *types.MonteCarloSample) (*type
 	return BuildStochasticSamplePath(s.prepared, &run), nil
 }
 
-// flushBatchLocked folds this batch's per-run values into the sorted
-// percentile buffers, closes evaluation accumulators for the completed runs,
-// and snapshots the partial result. Callers must hold valuesMutex; the
-// progress write itself happens outside the lock in the coordinator.
-func (s *stochasticSession) flushBatchLocked() *types.StochasticProjectionResult {
-	for date, values := range s.pendingValuesByDate {
-		sort.Float64s(values)
-		existing, ok := s.sortedValuesByDate[date]
-		if ok {
-			s.sortedValuesByDate[date] = MergeSorted(existing, values)
-		} else {
-			s.sortedValuesByDate[date] = values
-		}
-	}
-	s.pendingValuesByDate = map[string][]float64{}
+// flushBatch closes the evaluation accumulators for the completed runs and
+// snapshots the partial result.
+func (s *stochasticSession) flushBatch() *types.StochasticProjectionResult {
 	s.runtimes.Finalize()
 	return s.buildResult()
 }
 
 func (s *stochasticSession) buildResult() *types.StochasticProjectionResult {
-	bands := make([]types.StochasticBandRow, 0, len(s.sortedDates))
-	for _, date := range s.sortedDates {
-		bands = append(bands, types.StochasticBandRow{
-			Date:         date,
-			IsHistorical: s.isHistoricalByDate[date],
-			NetWorth:     ComputePercentilesFromSorted(s.sortedValuesByDate[date]),
-		})
-	}
-	finalBands := types.PercentileBands{}
-	if len(bands) > 0 {
-		finalBands = bands[len(bands)-1].NetWorth
-	}
-	result := &types.StochasticProjectionResult{
+	return &types.StochasticProjectionResult{
 		Config:      s.config,
-		Bands:       bands,
 		Evaluations: s.runtimes.Result().Evaluations,
 	}
-	result.Milestones.FinalNetWorthPercentiles = finalBands
-	return result
 }
 
 func (s *stochasticSession) result() (*types.StochasticProjectionResult, error) {

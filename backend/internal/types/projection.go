@@ -174,10 +174,6 @@ func TimelineFromPath(p *ProjectionPath) *EvaluationTimeline {
 }
 
 type StochasticProjectionResult struct {
-	Config     StochasticConfig    `json:"config"`
-	Bands      []StochasticBandRow `json:"bands"`
-	Milestones struct {
-		FinalNetWorthPercentiles PercentileBands `json:"finalNetWorthPercentiles"`
-	} `json:"milestones"`
+	Config      StochasticConfig       `json:"config"`
 	Evaluations EvaluationResultTables `json:"evaluations"`
 }

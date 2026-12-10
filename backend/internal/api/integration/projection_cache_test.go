@@ -128,13 +128,7 @@ func TestProjectionCacheServesSeededStochastic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stats, err := st.ListMonteCarloStatistics(state.ID)
-	if err != nil || len(stats) == 0 {
-		t.Fatalf("statistics must persist: %d %v", len(stats), err)
-	}
-	for _, stat := range stats {
-		if stat.StateID != state.ID {
-			t.Fatalf("statistic keyed by %q, want %q", stat.StateID, state.ID)
-		}
+	if state.TrialCount != 3 || state.StochasticSeed == nil || *state.StochasticSeed != 42 {
+		t.Fatalf("stored range parameters = trial %d seed %v, want 3 runs at seed 42", state.TrialCount, state.StochasticSeed)
 	}
 }

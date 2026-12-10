@@ -541,9 +541,14 @@ func (s *EvaluationRuntimeSet) EvaluateDeterministic(inputs *EvaluationInputs) {
 	}
 }
 
-// StartStochastic creates accumulators for enabled evaluators.
-func (s *EvaluationRuntimeSet) StartStochastic() {
+// StartStochasticForKind creates accumulators for enabled evaluators of one
+// kind. Stochastic accumulation is scoped to the kind the range consumer
+// reads; other kinds keep their deterministic envelopes and never accumulate.
+func (s *EvaluationRuntimeSet) StartStochasticForKind(kind string) {
 	for _, runtimeInstance := range s.runtimes {
+		if runtimeInstance.evaluationType != kind {
+			continue
+		}
 		runtimeInstance.startStochastic(runtimeInstance.configuredRaw)
 	}
 }

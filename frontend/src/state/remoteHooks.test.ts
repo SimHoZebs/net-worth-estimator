@@ -262,7 +262,7 @@ describe("remote workspace state", () => {
 			useRemoteProjection({ years: 2, ranges: false }),
 		);
 		await projected.settle();
-		expect(projected.result().base).toMatchObject({ inflows: 100 });
+		expect(projected.result().base).toMatchObject({ currentNetWorth: 60 });
 		expect(projected.result().baseError).toBeNull();
 		projected.unmount();
 		vi.unstubAllGlobals();

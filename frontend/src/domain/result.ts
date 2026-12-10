@@ -84,9 +84,6 @@ export interface Projection {
 	transactions: TransactionResult[];
 	firstFailure: TransactionResult | null;
 	evaluations: EvaluationDisplay[];
-	inflows: number;
-	outflows: number;
-	transfers: number;
 	startDateHasCheckpoint?: boolean;
 }
 export interface FinancialIndependenceRanges {

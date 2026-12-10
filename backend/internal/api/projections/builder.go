@@ -29,10 +29,6 @@ func canonicalEvalJSON(tables *types.EvaluationTables) (string, error) {
 	return string(encoded), nil
 }
 
-func midnightRFC3339(date string) string {
-	return date + "T00:00:00Z"
-}
-
 // ensureCanonicalState freezes the canonical window on first build and
 // reports whether the request settings address it.
 func (s *handler) ensureCanonicalState(settings *types.ProjectionRuntimeSettings) (types.ProjectionState, bool, error) {
@@ -408,7 +404,7 @@ func (s *handler) readDeterministic(model *types.FinancialModel, settings *types
 	return result, true, nil
 }
 
-// buildStochastic computes trials and publishes statistics plus outputs.
+// buildStochastic computes trials and publishes the evaluation outputs.
 func (s *handler) buildStochastic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, config types.StochasticConfig) (*types.StochasticProjectionResult, error) {
 	// No singleflight here: concurrent identical seeded runs already
 	// converge in the shared-run registry, which also attaches streams.
@@ -439,7 +435,7 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	// parameters of its last build, and a request with different
 	// parameters rebuilds and replaces it instead of failing.
 	effective := domain.NormalizeStochasticConfig(config)
-	result, samples, historical, err := domain.StochasticNetWorthSamples(context.Background(), model, settings, types.ModelOverrides{}, effective, nil)
+	result, err := domain.StochasticProjection(context.Background(), model, settings, types.ModelOverrides{}, effective, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -453,14 +449,10 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	if err != nil {
 		return nil, err
 	}
-	statistics, err := netWorthStatistics(state.ID, samples, historical, state.ProjectionStart, result.Bands)
-	if err != nil {
-		return nil, err
-	}
 	published, err := s.store.SaveStochasticProjection(store.StochasticProjectionWrite{
 		StateID: state.ID, Revision: state.Revision,
 		TrialCount: effective.RunCount, Seed: effective.Seed, EvaluationsJSON: evalJSON,
-		Statistics: statistics, Outputs: outputs,
+		Outputs: outputs,
 	})
 	if err != nil {
 		return nil, err
@@ -471,73 +463,7 @@ func (s *handler) buildStochasticLocked(model *types.FinancialModel, settings *t
 	return result, nil
 }
 
-// netWorthStatistics prepares portfolio bands from the persisted samples
-// and verifies that the persisted date set exactly matches the projected
-// result dates. The historical flag comes from the sample accumulator, so
-// the same-day row counts as projected.
-func netWorthStatistics(stateID string, samples map[string][]float64, historical map[string]bool, projectionStart string, bands []types.StochasticBandRow) ([]types.MonteCarloStatistic, error) {
-	statistics := []types.MonteCarloStatistic{}
-	for date, values := range samples {
-		if date < projectionStart {
-			continue
-		}
-		statistics = append(statistics, summarizeSamples(stateID, date, values, historical[date]))
-	}
-	dates := make([]string, 0, len(bands))
-	for _, band := range bands {
-		if !band.IsHistorical {
-			dates = append(dates, string(band.Date))
-		}
-	}
-	if !statisticsMatchDates(statistics, dates) {
-		return nil, fmt.Errorf("stochastic statistics do not exactly cover every projected date")
-	}
-	sort.Slice(statistics, func(i, j int) bool {
-		if statistics[i].AsOfAt != statistics[j].AsOfAt {
-			return statistics[i].AsOfAt < statistics[j].AsOfAt
-		}
-		return statistics[i].AccountID < statistics[j].AccountID
-	})
-	return statistics, nil
-}
-
-func statisticsMatchDates(statistics []types.MonteCarloStatistic, dates []string) bool {
-	want := map[string]bool{}
-	for _, date := range dates {
-		want[date] = true
-	}
-	covered := map[string]bool{}
-	for _, stat := range statistics {
-		if stat.AccountID == "" && len(stat.AsOfAt) >= 10 {
-			covered[stat.AsOfAt[:10]] = true
-		}
-	}
-	if len(covered) != len(want) {
-		return false
-	}
-	for date := range want {
-		if !covered[date] {
-			return false
-		}
-	}
-	return true
-}
-
-func summarizeSamples(stateID, date string, values []float64, isHistorical bool) types.MonteCarloStatistic {
-	bands := domain.ComputePercentiles(values)
-	return types.MonteCarloStatistic{
-		StateID:      stateID,
-		AsOfAt:       midnightRFC3339(date),
-		IsHistorical: isHistorical,
-		P10:          bands.P10,
-		P25:          bands.P25,
-		P50:          bands.P50,
-		P75:          bands.P75,
-		P90:          bands.P90,
-	}
-}
-
-// readStochastic assembles bands and evaluations from stored statistics.
+// readStochastic assembles the evaluation envelopes from the stored outputs.
 func (s *handler) readStochastic(model *types.FinancialModel, settings *types.ProjectionRuntimeSettings, config types.StochasticConfig) (*types.StochasticProjectionResult, bool, error) {
 	state, canonical, err := s.ensureCanonicalState(settings)
 	if err != nil || !canonical {
@@ -546,7 +472,7 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 	if config.RunCount != state.TrialCount {
 		return nil, false, nil
 	}
-	if config.Seed != nil && (state.StochasticSeed == nil || *config.Seed != *state.StochasticSeed) {
+	if config.Seed == nil || state.StochasticSeed == nil || *config.Seed != *state.StochasticSeed {
 		return nil, false, nil
 	}
 	if state.Dirty {
@@ -568,20 +494,8 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 	if config.RunCount != state.TrialCount {
 		return nil, false, nil
 	}
-	if config.Seed != nil && (state.StochasticSeed == nil || *config.Seed != *state.StochasticSeed) {
+	if config.Seed == nil || state.StochasticSeed == nil || *config.Seed != *state.StochasticSeed {
 		return nil, false, nil
-	}
-	all := snapshot.Statistics
-	if len(all) == 0 || !statisticsMatchDates(all, snapshot.ProjectionDates) {
-		return nil, false, nil
-	}
-	byDate := map[string][]types.MonteCarloStatistic{}
-	for _, stat := range all {
-		if len(stat.AsOfAt) < 10 {
-			return nil, false, nil
-		}
-		date := stat.AsOfAt[:10]
-		byDate[date] = append(byDate[date], stat)
 	}
 	tables, served, err := assembleEvaluationRows(snapshot.Outputs, &selected, state.Revision)
 	if err != nil {
@@ -590,69 +504,9 @@ func (s *handler) readStochastic(model *types.FinancialModel, settings *types.Pr
 	if !served {
 		return nil, false, nil
 	}
-	history, _, err := domain.HistoricalProjectionRows(model, settings, types.ModelOverrides{})
-	if err != nil {
-		return nil, false, err
-	}
-	// The persisted statistics own the boundary: a date with a stored row
-	// is served from that row with its persisted flag, and the same-day
-	// row counts as projected. History rows survive only where no stored
-	// row exists.
-	persisted := map[string]bool{}
-	for date := range byDate {
-		persisted[date] = true
-	}
-	bands := make([]types.StochasticBandRow, 0, len(history)+len(byDate))
-	for _, row := range history {
-		if persisted[string(row.Date)] {
-			continue
-		}
-		balance := domain.RoundSampleValue(row.NetWorth)
-		bands = append(bands, types.StochasticBandRow{
-			Date:         row.Date,
-			IsHistorical: true,
-			NetWorth:     types.PercentileBands{P10: balance, P25: balance, P50: balance, P75: balance, P90: balance},
-		})
-	}
-	dates := make([]string, 0, len(byDate))
-	for date := range byDate {
-		if date < state.ProjectionStart {
-			continue
-		}
-		dates = append(dates, date)
-	}
-	sort.Strings(dates)
-	for _, date := range dates {
-		portfolio, ok := portfolioStat(byDate[date])
-		if !ok {
-			return nil, false, nil
-		}
-		bands = append(bands, types.StochasticBandRow{
-			Date:         types.IsoDate(date),
-			IsHistorical: portfolio.IsHistorical,
-			NetWorth: types.PercentileBands{
-				P10: portfolio.P10, P25: portfolio.P25, P50: portfolio.P50,
-				P75: portfolio.P75, P90: portfolio.P90,
-			},
-		})
-	}
-	if len(bands) == 0 {
-		return nil, false, nil
-	}
 	result := &types.StochasticProjectionResult{
 		Config:      types.StochasticConfig{RunCount: config.RunCount, Seed: state.StochasticSeed},
-		Bands:       bands,
 		Evaluations: tables,
 	}
-	result.Milestones.FinalNetWorthPercentiles = bands[len(bands)-1].NetWorth
 	return result, true, nil
-}
-
-func portfolioStat(stats []types.MonteCarloStatistic) (types.MonteCarloStatistic, bool) {
-	for _, stat := range stats {
-		if stat.AccountID == "" {
-			return stat, true
-		}
-	}
-	return types.MonteCarloStatistic{}, false
 }

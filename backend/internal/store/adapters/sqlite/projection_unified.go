@@ -99,12 +99,9 @@ func (s *sqliteStore) SaveProjectionState(state types.ProjectionState) (types.Pr
 // advances the revision and marks the window dirty.
 //
 // An engine-version change discards every derived projection artifact for
-// the state — deterministic rows and events, monte_carlo_statistics, both
-// evaluation fingerprints, and evaluation_outputs — in the same transaction
-// as the version stamp. Nothing is converted; canonical financial rows are
-// untouched. The purge closes the seeded zero-evaluation stochastic read
-// serving pre-bump bands: statistics are deleted regardless of whether any
-// evaluation outputs exist.
+// the state — deterministic rows and events, both evaluation fingerprints,
+// and evaluation_outputs — in the same transaction as the version stamp.
+// Nothing is converted; canonical financial rows are untouched.
 func (s *sqliteStore) InitializeProjectionState(projectionStart, horizonEnd, scopeID, engineVersion string) (types.ProjectionState, error) {
 	state, err := s.GetProjectionState()
 	if err != nil {
@@ -126,7 +123,7 @@ func (s *sqliteStore) InitializeProjectionState(projectionStart, horizonEnd, sco
 			return types.ProjectionState{}, fmt.Errorf("initialize projection engine: %w", err)
 		}
 		if updated > 0 {
-			for _, table := range []string{"projection_results", "projection_events", "monte_carlo_statistics", "evaluation_outputs"} {
+			for _, table := range []string{"projection_results", "projection_events", "evaluation_outputs"} {
 				if _, err := tx.Exec(`DELETE FROM `+table+` WHERE projection_state_id = ? AND user_id = :user_id`, state.ID); err != nil {
 					return types.ProjectionState{}, fmt.Errorf("purge projection artifacts on engine change: %w", err)
 				}
@@ -272,56 +269,6 @@ func (s *sqliteStore) ReadDeterministicProjection(stateID string, revision int64
 	return payload, events, true, nil
 }
 
-// ListMonteCarloStatistics returns statistics stored for one projection state.
-func (s *sqliteStore) ListMonteCarloStatistics(stateID string) ([]types.MonteCarloStatistic, error) {
-	return listMonteCarloStatistics(s.db, stateID)
-}
-
-func listMonteCarloStatistics(db projectionQueryer, stateID string) ([]types.MonteCarloStatistic, error) {
-	out := []types.MonteCarloStatistic{}
-	rows, err := db.Query(`SELECT projection_state_id, account_id, as_of_at, is_historical, p10, p25, p50, p75, p90 FROM monte_carlo_statistics WHERE projection_state_id = ? AND user_id = :user_id ORDER BY account_id, as_of_at`, stateID)
-	if err != nil {
-		return nil, fmt.Errorf("list statistics: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var st types.MonteCarloStatistic
-		var historical int
-		if err := rows.Scan(&st.StateID, &st.AccountID, &st.AsOfAt, &historical, &st.P10, &st.P25, &st.P50, &st.P75, &st.P90); err != nil {
-			return nil, fmt.Errorf("scan statistic: %w", err)
-		}
-		st.IsHistorical = historical != 0
-		out = append(out, st)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate statistics: %w", err)
-	}
-	return out, nil
-}
-
-func saveMonteCarloStatistics(db projectionExecer, stats []types.MonteCarloStatistic) error {
-	for _, st := range stats {
-		historical := 0
-		if st.IsHistorical {
-			historical = 1
-		}
-		if _, err := db.Exec(`INSERT INTO monte_carlo_statistics (projection_state_id, account_id, as_of_at, is_historical, p10, p25, p50, p75, p90, user_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, :user_id)
-			ON CONFLICT(user_id, projection_state_id, account_id, as_of_at) DO UPDATE SET is_historical = excluded.is_historical, p10 = excluded.p10, p25 = excluded.p25, p50 = excluded.p50, p75 = excluded.p75, p90 = excluded.p90`,
-			st.StateID, st.AccountID, st.AsOfAt, historical, st.P10, st.P25, st.P50, st.P75, st.P90); err != nil {
-			return fmt.Errorf("save statistic: %w", err)
-		}
-	}
-	return nil
-}
-
-func deleteMonteCarloStatistics(db projectionExecer, stateID string) error {
-	if _, err := db.Exec(`DELETE FROM monte_carlo_statistics WHERE projection_state_id = ? AND user_id = :user_id`, stateID); err != nil {
-		return fmt.Errorf("delete statistics: %w", err)
-	}
-	return nil
-}
-
 var projectionOutputTables = []string{"evaluation_outputs"}
 
 // purgeProjectionArtifactsTx removes every derived projection and evaluation
@@ -330,7 +277,7 @@ var projectionOutputTables = []string{"evaluation_outputs"}
 // Canonical transactions are never touched: generated events live in their own
 // table.
 func purgeProjectionArtifactsTx(tx *userTx) error {
-	for _, table := range append([]string{"projection_events", "projection_results", "monte_carlo_statistics"}, projectionOutputTables...) {
+	for _, table := range append([]string{"projection_events", "projection_results"}, projectionOutputTables...) {
 		if _, err := tx.Exec(`DELETE FROM ` + table + ` WHERE user_id = :user_id`); err != nil {
 			return fmt.Errorf("delete projection artifacts %s: %w", table, err)
 		}

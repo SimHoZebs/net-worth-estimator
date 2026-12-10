@@ -129,21 +129,18 @@ func TestStochasticSSEAttachJoinsInFlightRun(t *testing.T) {
 	}
 }
 
-func TestStochasticSSEUnseededBypassesRegistry(t *testing.T) {
+func TestStochasticSSERequiresSeed(t *testing.T) {
 	resetSharedRunsForTest()
 	t.Cleanup(resetSharedRunsForTest)
 	response := apitest.PostStochastic(t, projectionTestHandler(t), apitest.StochasticBody(t, 2, nil))
-	if response.Code != http.StatusOK {
+	if response.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
-	}
-	if len(apitest.SSEEvents(t, response.Body.String())["result"]) != 1 {
-		t.Fatalf("unseeded response has no result event, body %s", response.Body.String())
 	}
 	sharedStochasticRegistry.Lock()
 	inflight := len(sharedStochasticRegistry.byKey)
 	sharedStochasticRegistry.Unlock()
 	if inflight != 0 {
-		t.Fatalf("unseeded run leaked %d registry entries", inflight)
+		t.Fatalf("rejected unseeded run leaked %d registry entries", inflight)
 	}
 }
 
@@ -281,8 +278,17 @@ func TestStochasticSavedRangeRoundTripsEveryEvaluationKind(t *testing.T) {
 	seen := map[string]bool{}
 	for _, output := range recording.lastWrite.Outputs {
 		seen[output.InstanceID] = true
-		if output.DeterministicJSON == "" || output.ProbabilisticJSON == "" {
-			t.Fatalf("output %s lacks a computed side: %+v", output.InstanceID, output)
+		if output.DeterministicJSON == "" {
+			t.Fatalf("output %s lacks a deterministic side: %+v", output.InstanceID, output)
+		}
+		// Stochastic accumulation is scoped to financial independence, the
+		// one probabilistic envelope the range consumer reads.
+		if output.InstanceID == types.EvaluationTypeFinancialIndependence {
+			if output.ProbabilisticJSON == "" {
+				t.Fatalf("financial independence output lacks a probabilistic side: %+v", output)
+			}
+		} else if output.ProbabilisticJSON != "" {
+			t.Fatalf("output %s accumulated stochastically outside financial independence: %+v", output.InstanceID, output)
 		}
 	}
 	for _, evaluationType := range types.EvaluationTypeOrder {
@@ -295,6 +301,18 @@ func TestStochasticSavedRangeRoundTripsEveryEvaluationKind(t *testing.T) {
 			len(result.Evaluations.Rows[types.EvaluationTypeAccountBalance]) != 1 || len(result.Evaluations.Rows[types.EvaluationTypeTransactionFulfillment]) != 1 ||
 			len(result.Evaluations.Rows[types.EvaluationTypeCycleFulfillment]) != 1 {
 			t.Fatalf("evaluation kind missing from response: %+v", result.Evaluations)
+		}
+		fi := result.Evaluations.Rows[types.EvaluationTypeFinancialIndependence][0]
+		if fi.Probabilistic == nil {
+			t.Fatalf("financial independence envelope lacks its probabilistic side: %+v", fi)
+		}
+		for _, kind := range types.EvaluationTypeOrder {
+			if kind == types.EvaluationTypeFinancialIndependence {
+				continue
+			}
+			if envelope := result.Evaluations.Rows[kind][0]; envelope.Probabilistic != nil || envelope.Deterministic == nil {
+				t.Fatalf("%s envelope must carry only its deterministic side: %+v", kind, envelope)
+			}
 		}
 	}
 }
@@ -424,13 +442,8 @@ func TestStochasticSavedRangeRebuildsOnDifferentSettings(t *testing.T) {
 			if recording.reads != 1 || recording.hits != 1 || recording.writes != 1 {
 				t.Fatalf("second request reads=%d hits=%d writes=%d, want one saved hit and no rewrite", recording.reads, recording.hits, recording.writes)
 			}
-			if first.Config.RunCount != test.runCount || second.Config.RunCount != test.runCount || len(first.Bands) != len(second.Bands) {
-				t.Fatalf("saved range config/coverage changed: first=%+v second=%+v", first.Config, second.Config)
-			}
-			for i := range first.Bands {
-				if first.Bands[i] != second.Bands[i] {
-					t.Fatalf("saved band %d differs: %+v vs %+v", i, first.Bands[i], second.Bands[i])
-				}
+			if first.Config.RunCount != test.runCount || second.Config.RunCount != test.runCount {
+				t.Fatalf("saved range config changed: first=%+v second=%+v", first.Config, second.Config)
 			}
 
 			reads, writes := recording.reads, recording.writes
@@ -464,8 +477,8 @@ func TestStochasticSavedRangeRebuildsOnDifferentSettings(t *testing.T) {
 			if recording.reads != reads+1 || recording.hits != 1+1 || recording.writes != writes {
 				t.Fatalf("rebuilt range not served: reads %d->%d hits writes %d->%d", reads, recording.reads, writes, recording.writes)
 			}
-			if len(repeated.Bands) == 0 {
-				t.Fatal("rebuilt range has no bands")
+			if repeated.Config.Seed == nil || *repeated.Config.Seed != 42 {
+				t.Fatalf("rebuilt range config = %+v, want seed 42", repeated.Config)
 			}
 			state, err := base.GetProjectionState()
 			if err != nil {

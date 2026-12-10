@@ -25,16 +25,11 @@ type StochasticProjectionWrite struct {
 	TrialCount      int
 	Seed            *int64
 	EvaluationsJSON string
-	Statistics      []types.MonteCarloStatistic
 	Outputs         []types.EvaluationOutput
 }
 
 // StochasticProjectionRead is a consistent snapshot of one published range.
-// ProjectionDates supplies the deterministic timeline used to verify complete
-// statistic coverage before the range is served.
 type StochasticProjectionRead struct {
-	State           types.ProjectionState
-	Statistics      []types.MonteCarloStatistic
-	ProjectionDates []string
-	Outputs         []types.EvaluationOutput
+	State   types.ProjectionState
+	Outputs []types.EvaluationOutput
 }
