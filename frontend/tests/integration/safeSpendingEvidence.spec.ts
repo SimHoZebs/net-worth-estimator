@@ -170,15 +170,10 @@ async function seedEvidence(api: APIRequestContext, billADate = "2026-11-20") {
 
 const TRANSFER_PAYMENT_ID = "01900000-0000-7000-8000-00000000e010";
 const TRANSFER_CARD_LEG_ID = "01900000-0000-7000-8000-00000000e011";
-const confirmedTransferLink = {
-	legA: TRANSFER_PAYMENT_ID,
-	legB: TRANSFER_CARD_LEG_ID,
-	actor: "owner",
-	createdAt: 1,
-	findingId: "synthetic-confirmed-transfer",
-};
 
-async function seedConfirmedCashTransfer(api: APIRequestContext) {
+// Seeds a cash payment and its card leg as plain transactions with no
+// confirmed transfer link between them.
+async function seedUnlinkedCashTransfer(api: APIRequestContext) {
 	await seedEvidence(api);
 	const read = await api.get(`${FIXTURE_API}/v1/financial-model`);
 	expect(read.ok(), await read.text()).toBe(true);
@@ -901,24 +896,20 @@ test("the dated allowance and recorded transactions come from the server", async
 	}
 });
 
-test("transactions wait for confirmed links without blocking the budget", async ({
+test("transactions wait for the spending review without blocking the budget", async ({
 	page,
 }) => {
 	const api = await request.newContext();
 	try {
-		await seedConfirmedCashTransfer(api);
-		let releaseLinks!: () => void;
-		const linksReady = new Promise<void>((resolve) => {
-			releaseLinks = resolve;
+		await seedUnlinkedCashTransfer(api);
+		let releaseReview!: () => void;
+		const reviewReady = new Promise<void>((resolve) => {
+			releaseReview = resolve;
 		});
-		await page.route("**/v1/transfer-links", async (route) => {
+		await page.route("**/v1/spending-review", async (route) => {
 			const response = await route.fetch();
-			const body = await response.json();
-			await linksReady;
-			await route.fulfill({
-				response,
-				json: { ...body, links: [confirmedTransferLink] },
-			});
+			await reviewReady;
+			await route.fulfill({ response });
 		});
 		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
 		await page.goto("/outlook?detail=safe-spending&tab=details");
@@ -941,24 +932,15 @@ test("transactions wait for confirmed links without blocking the budget", async 
 		await expect(
 			drawer.getByRole("heading", { name: "Cash payments this period" }),
 		).toHaveCount(0);
-		releaseLinks();
+		releaseReview();
 		await expect(
 			drawer.getByRole("heading", { name: "Spending on open statements" }),
 		).toBeVisible();
 		await expect(
-			drawer.getByRole("heading", { name: "Cash payments this period" }),
-		).toBeVisible();
-		await expect(
 			drawer.getByRole("button", {
-				name: /^View Synthetic confirmed cash payment /,
+				name: /^View Synthetic card charge /,
 			}),
 		).toBeVisible();
-		const spendingTable = drawer.getByRole("table", {
-			name: /Spending on open statements,/,
-		});
-		await expect(
-			spendingTable.getByText("Synthetic confirmed cash payment"),
-		).toHaveCount(0);
 		await expect(action).toHaveText("Details");
 		await expect(
 			drawer.getByRole("tab", { name: /^Details/ }),
@@ -968,30 +950,23 @@ test("transactions wait for confirmed links without blocking the budget", async 
 	}
 });
 
-test("failed transaction links keep the budget usable and retry in the drawer", async ({
+test("a failed spending review keeps the budget usable and retries in the drawer", async ({
 	page,
 }) => {
 	const api = await request.newContext();
 	try {
-		await seedConfirmedCashTransfer(api);
-		let failLinks = true;
+		await seedUnlinkedCashTransfer(api);
+		let failReview = true;
 		let attempts = 0;
-		await page.route("**/v1/transfer-links", async (route) => {
+		await page.route("**/v1/spending-review", async (route) => {
 			attempts += 1;
-			if (failLinks)
+			if (failReview)
 				await route.fulfill({
 					status: 500,
 					contentType: "application/json",
-					body: JSON.stringify({ error: "synthetic link failure" }),
+					body: JSON.stringify({ error: "synthetic review failure" }),
 				});
-			else {
-				const response = await route.fetch();
-				const body = await response.json();
-				await route.fulfill({
-					response,
-					json: { ...body, links: [confirmedTransferLink] },
-				});
-			}
+			else await route.continue();
 		});
 		await page.clock.setFixedTime(new Date(`${AS_OF}T12:00:00Z`));
 		await page.goto("/outlook");
@@ -1021,21 +996,21 @@ test("failed transaction links keep the budget usable and retry in the drawer", 
 		await expect(
 			drawer.getByRole("heading", { name: "Cash payments this period" }),
 		).toHaveCount(0);
-		failLinks = false;
+		failReview = false;
 		await alert.getByRole("button", { name: "Retry transactions" }).click();
 		await expect(
-			drawer.getByRole("heading", { name: "Cash payments this period" }),
+			drawer.getByRole("heading", { name: "Spending on open statements" }),
 		).toBeVisible();
 		await expect(
 			drawer.getByRole("button", {
-				name: /^View Synthetic confirmed cash payment /,
+				name: /^View Synthetic card charge /,
 			}),
 		).toBeVisible();
 		await expect(action).toHaveText("Details");
 		await expect(
 			drawer.getByRole("tab", { name: /^Details/ }),
 		).toHaveAccessibleName("Details 2");
-		expect(attempts).toBeGreaterThanOrEqual(3);
+		expect(attempts).toBeGreaterThanOrEqual(2);
 	} finally {
 		api.dispose();
 	}

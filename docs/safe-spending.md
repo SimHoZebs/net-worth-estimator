@@ -182,8 +182,8 @@ already in cash.
 ## Details
 
 The Safe Spending card's **Details** link opens the side sheet's **Details**
-tab; **Configure** remains a separate tab. The transaction count stays on
-the Details tab.
+tab; **Spending** and **Configure** remain separate tabs. The transaction
+count stays on the Details tab.
 
 The **Spare cash breakdown** lists **Cash** (`cash.available`), **Today's
 paycheck** when present (`cash.paycheckToday`), a **Due before …** subtotal
@@ -235,8 +235,19 @@ period. Cash rows run from `periodStart` through the full `cashAsOf` UTC
 day; card spending runs from each tracked card's open statement start,
 falling back to `periodStart`, through `cashAsOf`. The server owns the
 window (`periodStart`, `nextPaycheck`, and `cashAsOf`) and the effective
-tracked cards, cash accounts, and bills, so the drawer is a pure row filter
-(`safeSpendingActivity.ts`). The sheet caption runs from `periodStart` to
+tracked cards, cash accounts, and bills. Since the spending review phase,
+the `backend/internal/spending` package owns the selection itself and
+serves the selected rows as the `activity` field of
+`GET /v1/spending-review`; see [Spending review](spending-review.md#activity-and-safe-spending-details).
+Details renders those served rows directly, and the local filter in
+`safeSpendingActivity.ts` is deleted; that module keeps presentation only
+(joining each served row to its saved record and applying display order).
+Row amounts resolve through the same Safe Spending evidence cut as the
+summary, so Details now prices calculated amounts the summary can resolve
+where the former frontend filter, which read only literal amounts, showed
+Unavailable. An amount the evidence cannot resolve stays unknown.
+The **Spending** tab reads the same review response's anchored aggregates;
+see [Spending review](spending-review.md#spending-tab). The sheet caption runs from `periodStart` to
 the exclusive `nextPaycheck` date, or to `cashAsOf` when no next paycheck
 is published. Spending this period combines
 non-transfer spending from the effective cards and cash accounts, with

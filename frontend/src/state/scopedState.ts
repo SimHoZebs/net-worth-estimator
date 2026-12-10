@@ -17,7 +17,8 @@ export type UserResourceKind =
 	| "catalog"
 	| "eval-summary"
 	| "checkpoints"
-	| "safe-spending-summary";
+	| "safe-spending-summary"
+	| "spending-review";
 
 export function userResourceKey(
 	kind: UserResourceKind,

@@ -36,6 +36,7 @@ const SERVED_ELSEWHERE: Record<string, string> = {
 		"mocks/safeSpendingSummary.ts and per-test stubs",
 	"put /v1/safe-spending-settings":
 		"mocks/safeSpendingSummary.ts and per-test stubs",
+	"get /v1/spending-review": "mocks/spendingReview.ts and per-test stubs",
 	// Business logos are same-origin image URLs, never fetch clients.
 	"get /v1/assets/business-logos/{key}":
 		"same-origin image URLs (lib/businessLogos.ts)",

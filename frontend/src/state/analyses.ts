@@ -284,6 +284,11 @@ export function useAddPatternToExistingSchedule() {
 export const transferLinksKey = (scope = getUserScope()) =>
 	["user-resources", scope.key, "transfer-links"] as const;
 
+/** The spending review selects structural transfers through confirmed
+ * links, so a link change must invalidate it like every other reader. */
+const spendingReviewKey = (scope = getUserScope()) =>
+	["user-resources", scope.key, "spending-review"] as const;
+
 export function useTransferLinks(enabled = true) {
 	const scope = useUserScope();
 	return useQuery(
@@ -331,6 +336,9 @@ export function useConfirmTransferPair() {
 				await cache.invalidateQueries({
 					queryKey: transferLinksKey(scope),
 				});
+				await cache.invalidateQueries({
+					queryKey: spendingReviewKey(scope),
+				});
 				await refreshCardStatements(scope);
 				await cache.invalidateQueries({
 					queryKey: ["flow-graph", scope.key],
@@ -363,6 +371,9 @@ export function useRemoveTransferLinkByLeg() {
 				});
 				await cache.invalidateQueries({
 					queryKey: transferLinksKey(scope),
+				});
+				await cache.invalidateQueries({
+					queryKey: spendingReviewKey(scope),
 				});
 				await refreshCardStatements(scope);
 				await cache.invalidateQueries({

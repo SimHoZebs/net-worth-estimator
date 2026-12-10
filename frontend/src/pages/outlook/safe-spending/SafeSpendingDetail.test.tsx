@@ -1,10 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
+import {
+	spendingActivity,
+	spendingReviewFixture,
+} from "@/mocks/spendingReview.ts";
 import { defaultSafeSpendingSettings } from "@/mocks/safeSpendingTestBuilders.ts";
 import type { SafeSpendingSettingsState } from "@/state/useSafeSpendingSettings.ts";
 import { SafeSpendingDetail } from "./SafeSpendingDetail.tsx";
-import type { SafeSpendingActivity } from "./safeSpendingActivity.ts";
+import type { SafeSpendingDetailTab } from "./safeSpendingDetailModel.ts";
 
 vi.mock("@/state/useUserScope.ts", () => ({
 	useUserReadOnly: () => false,
@@ -14,13 +18,6 @@ vi.mock("@/state/useUserScope.ts", () => ({
 		apiBaseUrl: "",
 		resource: null,
 		subject: null,
-	}),
-}));
-vi.mock("@/state/analyses.ts", () => ({
-	useTransferLinks: () => ({
-		isError: false,
-		isFetching: false,
-		refetch: vi.fn(),
 	}),
 }));
 vi.mock("@/state/savedState.ts", () => ({
@@ -37,6 +34,9 @@ vi.mock("./SafeSpendingBreakdown.tsx", () => ({
 }));
 vi.mock("./SafeSpendingActivityPanel.tsx", () => ({
 	SafeSpendingActivityPanel: () => <div data-testid="activity-panel" />,
+}));
+vi.mock("./SafeSpendingSpendingPanel.tsx", () => ({
+	SafeSpendingSpendingPanel: () => <div data-testid="spending-panel" />,
 }));
 vi.mock("./SafeSpendingConfigurePanel.tsx", () => ({
 	SafeSpendingConfigurePanel: () => <div data-testid="configure-panel" />,
@@ -71,15 +71,11 @@ const settingsState: SafeSpendingSettingsState = {
 	retry: vi.fn(),
 };
 
-const activity: SafeSpendingActivity = {
-	spending: [],
-	cashPayments: [],
-	summary: { total: 0, byCard: [] },
-	cashPaymentsTotal: 0,
-	count: 0,
-};
+const review = spendingReviewFixture({
+	activity: spendingActivity({ count: 7 }),
+});
 
-function renderDetail(tab: "details" | "configure") {
+function renderDetail(tab: SafeSpendingDetailTab) {
 	return render(
 		<SafeSpendingDetail
 			tab={tab}
@@ -87,7 +83,7 @@ function renderDetail(tab: "details" | "configure") {
 			onClose={vi.fn()}
 			settingsState={settingsState}
 			summary={summaryFixture()}
-			activity={activity}
+			review={review}
 			accounts={[]}
 			transactions={[]}
 			transactionOrder="oldest"
@@ -96,7 +92,7 @@ function renderDetail(tab: "details" | "configure") {
 	);
 }
 
-describe("SafeSpendingDetail Details tab", () => {
+describe("SafeSpendingDetail tabs", () => {
 	it("renders the breakdown above the transaction list on the renamed tab", () => {
 		renderDetail("details");
 		const breakdown = screen.getByTestId("breakdown");
@@ -105,6 +101,14 @@ describe("SafeSpendingDetail Details tab", () => {
 			breakdown.compareDocumentPosition(panel) &
 				Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
+		expect(screen.queryByTestId("spending-panel")).toBeNull();
+	});
+
+	it("renders the Spending panel on the spending tab", () => {
+		renderDetail("spending");
+		expect(screen.getByTestId("spending-panel")).toBeTruthy();
+		expect(screen.queryByTestId("breakdown")).toBeNull();
+		expect(screen.queryByTestId("activity-panel")).toBeNull();
 	});
 
 	it("keeps Configure as a tab", () => {

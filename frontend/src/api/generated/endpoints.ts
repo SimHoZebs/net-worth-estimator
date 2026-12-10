@@ -37,6 +37,7 @@ import type {
 	FinancialProfileView,
 	FlowsOutputBody,
 	GetReceiptImageParams,
+	GetSpendingReviewParams,
 	GmailAuthURLOutputBody,
 	GmailCredentialBody,
 	GmailLookbackInputBody,
@@ -101,6 +102,7 @@ import type {
 	SessionResponse,
 	SetStatementAllocationStateRequest,
 	SettleCandidatesOutputBody,
+	SpendingReview,
 	StatementAllocationInputBody,
 	StatementAllocationOutputBody,
 	StatementPaymentSuggestionsOutputBody,
@@ -384,6 +386,7 @@ export const routes = {
 		method: "POST",
 		json: true,
 	},
+	getSpendingReview: { path: "/v1/spending-review", method: "GET", query: true },
 	listSchedules: { path: "/v1/schedules", method: "GET", query: true },
 	createSchedule: { path: "/v1/schedules", method: "POST", json: true },
 	deleteSchedule: { path: "/v1/schedules/{id}", method: "DELETE" },
@@ -755,6 +758,7 @@ export type previewSafeSpendingSummaryResponseSuccess = Envelope<
 	SafeSpendingSummary,
 	200
 >;
+export type getSpendingReviewResponseSuccess = Envelope<SpendingReview, 200>;
 export type listSchedulesResponseSuccess = Envelope<
 	ScheduleListOutputBody,
 	200
@@ -1324,6 +1328,13 @@ export const previewSafeSpendingSummary = (
 		options,
 		{ body: JSON.stringify(safeSpendingPreviewInputBody) },
 	);
+export const getSpendingReview = (
+	params?: GetSpendingReviewParams,
+	options?: Options,
+) =>
+	request<getSpendingReviewResponseSuccess>("getSpendingReview", options, {
+		params,
+	});
 export const listSchedules = (
 	params?: ListSchedulesParams,
 	options?: Options,

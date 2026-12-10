@@ -12,6 +12,30 @@ import (
 // The profile supplies the monthly savings goal, split across each calendar
 // month's paychecks; a missing profile means a goal of zero.
 func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSettings, profile *types.FinancialProfile, factualCut int64) types.SafeSpendingSummary {
+	st := buildAtCut(model, settings, profile, factualCut)
+	return *st.s
+}
+
+// BuildWithRecordedAmounts returns the summary and the recorded amounts
+// resolved during the same single evidence pass, keyed by transaction ID.
+// Amounts the pass could not resolve are absent from the map, so callers
+// keep them unknown instead of inventing a zero. The spending review
+// prices its rows from this map so its amounts cannot drift from the
+// summary built beside them.
+func BuildWithRecordedAmounts(model *types.FinancialModel, settings *types.SafeSpendingSettings, profile *types.FinancialProfile, factualCut int64) (types.SafeSpendingSummary, map[string]float64) {
+	st := buildAtCut(model, settings, profile, factualCut)
+	amounts := make(map[string]float64, len(st.model.Transactions))
+	if st.ctx != nil {
+		for _, tx := range st.model.Transactions {
+			if amount, ok := st.ctx.latest[tx.ID]; ok {
+				amounts[tx.ID] = amount
+			}
+		}
+	}
+	return *st.s, amounts
+}
+
+func buildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSettings, profile *types.FinancialProfile, factualCut int64) *cutState {
 	if settings == nil {
 		settings = &types.SafeSpendingSettings{}
 	}
@@ -94,7 +118,7 @@ func BuildAtCut(model *types.FinancialModel, settings *types.SafeSpendingSetting
 		st.s.Cash.DueItems = []types.SafeSpendingDueItem{}
 	}
 	st.sortReasons()
-	return *st.s
+	return st
 }
 
 // billsThroughReceivedPeriod bounds the internal bill rows to the received
@@ -125,6 +149,12 @@ func nextIsoDay(date string) string {
 
 func previousIsoDay(date string) string {
 	return domain.FormatIsoDate(domain.MustParseIsoDate(date).AddDate(0, 0, -1))
+}
+
+// PreviousIsoDay returns the UTC calendar day before a validated date. It
+// is the one implementation other packages reuse for period arithmetic.
+func PreviousIsoDay(date string) string {
+	return previousIsoDay(date)
 }
 
 func shiftIsoDay(date string, days int) string {

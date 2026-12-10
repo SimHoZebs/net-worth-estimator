@@ -16,7 +16,7 @@ function sortedOrNull(ids: readonly string[] | null): string[] | null {
 /** Stable settings fields the summary answer depends on. Id lists sort so
  * reorderings do not refetch; null stays null so automatic never reads as
  * an explicit empty selection. */
-function stableSettingsFields(settings: SafeSpendingSettings) {
+export function stableSettingsFields(settings: SafeSpendingSettings) {
 	return [
 		settings.cardPayoffDay,
 		sortedOrNull(settings.cardAccountIds),

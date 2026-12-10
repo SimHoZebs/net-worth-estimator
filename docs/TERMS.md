@@ -185,6 +185,18 @@ calculation authority; the quoted labels are the exact interface strings.
 - **Short by** is the dated cash guard: the lowest projected cash before a scheduled payment. Displayed as "Short by", "Short by $X before a scheduled payment", or "Drops to −$X before a later payment". Served field `forecastCashRoom`. Mechanism: [Future cash timeline](safe-spending.md#future-cash-timeline).
 - A **card payoff day** is the configured day of month whose close the card payoff covers. Displayed as "card payoff day". Served field `cardPayoffDay`. Mechanism: [Settings](safe-spending.md#settings).
 
+## J. Spending review
+
+The spending review lays out recorded spending for one anchored period. Use one name per concept in copy and documentation. The names are normative here; the mechanisms live in [Spending review](spending-review.md). Served fields are the calculation authority.
+
+- A **spending review** is the anchored-period breakdown of recorded spending by category group and category, with merchants and recurring charges beside it. Served field `GET /v1/spending-review`. Mechanism: [Endpoint and anchor](spending-review.md#endpoint-and-anchor).
+- A **period anchor** is the date selecting the reviewed period, defaulting to the cash cut. Served field `anchor`. Mechanism: [Endpoint and anchor](spending-review.md#endpoint-and-anchor).
+- An **anchored period** is the paycheck period or calendar month containing the anchor. Served fields `periodKind`, `periodStart`, `periodEnd`, `through`. Mechanism: [Endpoint and anchor](spending-review.md#endpoint-and-anchor).
+- **Typical** is the median of the preceding periods' totals for one group, category, or the Uncategorized row, null below three preceding periods. Served fields `typical`. Mechanism: [Typical](spending-review.md#typical).
+- **Needs a category** marks counting rows whose category is a group key with leaves: the group is known and no leaf applies yet. Served fields `needsCategoryTotal`, `needsCategoryCount`, `needsCategoryTransactionIds`. Mechanism: [Aggregation](spending-review.md#aggregation).
+- **Uncategorized** is the row for counting transactions with no valid category assignment. Served field `uncategorized`. Mechanism: [Aggregation](spending-review.md#aggregation).
+- **Payments to people** are spending in the `TRANSFER_OUT` group. Category key `TRANSFER_OUT_PAYMENTS_TO_PEOPLE`. Mechanism: [Selection](spending-review.md#selection).
+
 ## Verbs
 
 | Action                   | Use                                    |

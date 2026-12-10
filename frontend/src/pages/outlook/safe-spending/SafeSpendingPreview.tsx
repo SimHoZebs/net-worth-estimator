@@ -23,14 +23,13 @@ import {
 } from "@/domain/transactionSort.ts";
 import type { Account } from "@/domain/model.ts";
 import { useSavedTransactionsForAccounts } from "@/state/savedState.ts";
-import { useTransferLinks } from "@/state/analyses.ts";
 import type { SafeSpendingDetailTab } from "./safeSpendingDetailModel.ts";
 import { useSafeSpendingSettings } from "@/state/useSafeSpendingSettings.ts";
 import { SAFE_SPENDING_LABELS as labels } from "./safeSpendingLabels.ts";
 import { useSafeSpendingSummary } from "@/state/useSafeSpendingSummary.ts";
+import { useSpendingReview } from "@/state/useSpendingReview.ts";
 import { SafeSpendingBudget } from "./SafeSpendingBudget.tsx";
 import { SafeSpendingDetail } from "./SafeSpendingDetail.tsx";
-import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
 
 function SafeSpendingCardHeader({ action }: { action?: React.ReactNode }) {
 	return (
@@ -64,21 +63,15 @@ export function SafeSpendingPreview({
 	const transactions = useSavedTransactionsForAccounts(accounts);
 	const settingsState = useSafeSpendingSettings();
 	const summary = useSafeSpendingSummary();
-	const transferLinks = useTransferLinks();
+	// The review read serves both Details activity and the Spending tab;
+	// it fetches only while the sheet is open.
+	const review = useSpendingReview({ enabled: detail !== null });
 	const [transactionOrder, setTransactionOrder] = useState<TransactionOrder>(
 		DEFAULT_TRANSACTION_ORDER,
 	);
 	const accountList = accounts ?? [];
 	const noCashAccount =
 		summary.data?.reasons?.includes("cash-accounts-missing") ?? false;
-	const activity = useSafeSpendingActivity({
-		accounts,
-		transactions,
-		summary: summary.data,
-		transferLinks: transferLinks.data,
-		transferLinksError: transferLinks.isError,
-		order: transactionOrder,
-	});
 
 	if (settingsState.error)
 		return (
@@ -166,7 +159,10 @@ export function SafeSpendingPreview({
 					onClose={() => onDetail(null)}
 					settingsState={settingsState}
 					summary={summary.data}
-					activity={activity}
+					review={review.data}
+					reviewError={review.isError}
+					reviewFetching={review.isFetching}
+					onRetryReview={() => void review.refetch()}
 					accounts={accountList}
 					transactions={transactions}
 					transactionOrder={transactionOrder}

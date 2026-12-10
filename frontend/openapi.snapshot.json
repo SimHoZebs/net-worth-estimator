@@ -7858,6 +7858,654 @@
 				],
 				"type": "object"
 			},
+			"SpendingActivity": {
+				"additionalProperties": false,
+				"properties": {
+					"byCard": {
+						"description": "Spending total per tracked card, in effective card order",
+						"items": {
+							"$ref": "#/components/schemas/SpendingByCard"
+						},
+						"type": ["array", "null"]
+					},
+					"cashPayments": {
+						"description": "Outgoing cash legs of structural transfers, newest first",
+						"items": {
+							"$ref": "#/components/schemas/SpendingActivityRow"
+						},
+						"type": ["array", "null"]
+					},
+					"cashPaymentsTotal": {
+						"description": "Cash-payment total in dollars; null when any cash-payment amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"count": {
+						"description": "Spending rows plus cash-payment rows",
+						"format": "int64",
+						"type": "integer"
+					},
+					"spending": {
+						"description": "Non-transfer spending rows, newest first",
+						"items": {
+							"$ref": "#/components/schemas/SpendingActivityRow"
+						},
+						"type": ["array", "null"]
+					},
+					"total": {
+						"description": "Spending-row total in dollars; null when any spending amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					}
+				},
+				"required": [
+					"spending",
+					"cashPayments",
+					"total",
+					"byCard",
+					"cashPaymentsTotal",
+					"count"
+				],
+				"type": "object"
+			},
+			"SpendingActivityRow": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"description": "Unsigned transaction amount in dollars",
+						"format": "double",
+						"type": "number"
+					},
+					"amountKnown": {
+						"type": "boolean"
+					},
+					"category": {
+						"enum": [
+							"INCOME",
+							"TRANSFER_IN",
+							"TRANSFER_OUT",
+							"LOAN_PAYMENTS",
+							"BANK_FEES",
+							"ENTERTAINMENT",
+							"FOOD_AND_DRINK",
+							"GENERAL_MERCHANDISE",
+							"HOME_IMPROVEMENT",
+							"MEDICAL",
+							"PERSONAL_CARE",
+							"GENERAL_SERVICES",
+							"GOVERNMENT_AND_NON_PROFIT",
+							"TRANSPORTATION",
+							"TRAVEL",
+							"RENT_AND_UTILITIES",
+							"TRANSFER_IN_ACCOUNT_TRANSFER",
+							"TRANSFER_IN_FROM_PEOPLE",
+							"TRANSFER_OUT_ACCOUNT_TRANSFER",
+							"TRANSFER_OUT_PAYMENTS_TO_PEOPLE",
+							"BANK_FEES_INTEREST_CHARGED",
+							"BANK_FEES_CHARGES",
+							"ENTERTAINMENT_STREAMING",
+							"ENTERTAINMENT_MOVIES_AND_EVENTS",
+							"ENTERTAINMENT_GAMES_AND_HOBBIES",
+							"FOOD_AND_DRINK_GROCERIES",
+							"FOOD_AND_DRINK_DINING_OUT",
+							"FOOD_AND_DRINK_COFFEE",
+							"FOOD_AND_DRINK_DELIVERY",
+							"GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+							"GENERAL_MERCHANDISE_ELECTRONICS",
+							"GENERAL_MERCHANDISE_GIFTS",
+							"GENERAL_MERCHANDISE_GENERAL_SHOPPING",
+							"MEDICAL_PHARMACY",
+							"MEDICAL_CARE",
+							"PERSONAL_CARE_GYMS_AND_FITNESS",
+							"PERSONAL_CARE_HAIR_AND_BEAUTY",
+							"GENERAL_SERVICES_INSURANCE",
+							"GENERAL_SERVICES_SOFTWARE_AND_SUBSCRIPTIONS",
+							"GENERAL_SERVICES_PETS",
+							"GENERAL_SERVICES_OTHER_SERVICES",
+							"GOVERNMENT_AND_NON_PROFIT_TAXES_AND_GOVERNMENT_FEES",
+							"GOVERNMENT_AND_NON_PROFIT_DONATIONS",
+							"TRANSPORTATION_PUBLIC_TRANSIT",
+							"TRANSPORTATION_GAS",
+							"TRANSPORTATION_PARKING_AND_TOLLS",
+							"TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+							"TRANSPORTATION_BIKES_AND_SCOOTERS",
+							"TRANSPORTATION_CAR_UPKEEP",
+							"RENT_AND_UTILITIES_HOUSING_BILLS",
+							"RENT_AND_UTILITIES_PHONE"
+						],
+						"type": "string"
+					},
+					"categorySource": {
+						"enum": ["bank", "inferred", "user"],
+						"type": "string"
+					},
+					"claimOccurrenceDate": {
+						"type": "string"
+					},
+					"date": {
+						"description": "UTC calendar day of the transaction",
+						"type": "string"
+					},
+					"destinations": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"direction": {
+						"enum": ["in", "out"],
+						"type": "string"
+					},
+					"flow": {
+						"enum": ["income", "expense", "transfer"],
+						"type": "string"
+					},
+					"merchantKey": {
+						"description": "Normalized merchant key of the transaction name",
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"pending": {
+						"type": "boolean"
+					},
+					"scheduleId": {
+						"description": "Schedule claimed by the transaction, when present",
+						"type": "string"
+					},
+					"sortDate": {
+						"description": "Ordering instant or day for the row",
+						"type": "string"
+					},
+					"sourceAccountId": {
+						"type": ["string", "null"]
+					},
+					"spendingAmount": {
+						"description": "Signed spending effect in dollars; refunds are negative and transfers zero",
+						"format": "double",
+						"type": "number"
+					},
+					"spendingAmountUnknown": {
+						"type": "boolean"
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"transactionId",
+					"date",
+					"sortDate",
+					"name",
+					"direction",
+					"flow",
+					"amount",
+					"spendingAmount",
+					"spendingAmountUnknown",
+					"amountKnown",
+					"pending",
+					"sourceAccountId",
+					"destinations"
+				],
+				"type": "object"
+			},
+			"SpendingByCard": {
+				"additionalProperties": false,
+				"properties": {
+					"amount": {
+						"description": "Card spending total in dollars; null when any contributing amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					}
+				},
+				"required": ["id", "name", "amount"],
+				"type": "object"
+			},
+			"SpendingCategory": {
+				"additionalProperties": false,
+				"properties": {
+					"average": {
+						"description": "Mean transaction amount in dollars; null when total is null",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"category": {
+						"enum": [
+							"INCOME",
+							"TRANSFER_IN",
+							"TRANSFER_OUT",
+							"LOAN_PAYMENTS",
+							"BANK_FEES",
+							"ENTERTAINMENT",
+							"FOOD_AND_DRINK",
+							"GENERAL_MERCHANDISE",
+							"HOME_IMPROVEMENT",
+							"MEDICAL",
+							"PERSONAL_CARE",
+							"GENERAL_SERVICES",
+							"GOVERNMENT_AND_NON_PROFIT",
+							"TRANSPORTATION",
+							"TRAVEL",
+							"RENT_AND_UTILITIES",
+							"TRANSFER_IN_ACCOUNT_TRANSFER",
+							"TRANSFER_IN_FROM_PEOPLE",
+							"TRANSFER_OUT_ACCOUNT_TRANSFER",
+							"TRANSFER_OUT_PAYMENTS_TO_PEOPLE",
+							"BANK_FEES_INTEREST_CHARGED",
+							"BANK_FEES_CHARGES",
+							"ENTERTAINMENT_STREAMING",
+							"ENTERTAINMENT_MOVIES_AND_EVENTS",
+							"ENTERTAINMENT_GAMES_AND_HOBBIES",
+							"FOOD_AND_DRINK_GROCERIES",
+							"FOOD_AND_DRINK_DINING_OUT",
+							"FOOD_AND_DRINK_COFFEE",
+							"FOOD_AND_DRINK_DELIVERY",
+							"GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+							"GENERAL_MERCHANDISE_ELECTRONICS",
+							"GENERAL_MERCHANDISE_GIFTS",
+							"GENERAL_MERCHANDISE_GENERAL_SHOPPING",
+							"MEDICAL_PHARMACY",
+							"MEDICAL_CARE",
+							"PERSONAL_CARE_GYMS_AND_FITNESS",
+							"PERSONAL_CARE_HAIR_AND_BEAUTY",
+							"GENERAL_SERVICES_INSURANCE",
+							"GENERAL_SERVICES_SOFTWARE_AND_SUBSCRIPTIONS",
+							"GENERAL_SERVICES_PETS",
+							"GENERAL_SERVICES_OTHER_SERVICES",
+							"GOVERNMENT_AND_NON_PROFIT_TAXES_AND_GOVERNMENT_FEES",
+							"GOVERNMENT_AND_NON_PROFIT_DONATIONS",
+							"TRANSPORTATION_PUBLIC_TRANSIT",
+							"TRANSPORTATION_GAS",
+							"TRANSPORTATION_PARKING_AND_TOLLS",
+							"TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+							"TRANSPORTATION_BIKES_AND_SCOOTERS",
+							"TRANSPORTATION_CAR_UPKEEP",
+							"RENT_AND_UTILITIES_HOUSING_BILLS",
+							"RENT_AND_UTILITIES_PHONE"
+						],
+						"type": "string"
+					},
+					"count": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"total": {
+						"description": "Category total in dollars; null when any contributing amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"transactionIds": {
+						"description": "Counting transactions in this category, in activity order",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"typical": {
+						"description": "Median of the preceding periods' category totals in dollars; null below three preceding periods",
+						"format": "double",
+						"type": ["number", "null"]
+					}
+				},
+				"required": [
+					"category",
+					"total",
+					"count",
+					"average",
+					"typical",
+					"transactionIds"
+				],
+				"type": "object"
+			},
+			"SpendingGroup": {
+				"additionalProperties": false,
+				"properties": {
+					"average": {
+						"description": "Mean transaction amount in dollars; null when total is null",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"categories": {
+						"description": "Assignable categories present in this group",
+						"items": {
+							"$ref": "#/components/schemas/SpendingCategory"
+						},
+						"type": ["array", "null"]
+					},
+					"count": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"group": {
+						"enum": [
+							"INCOME",
+							"TRANSFER_IN",
+							"TRANSFER_OUT",
+							"LOAN_PAYMENTS",
+							"BANK_FEES",
+							"ENTERTAINMENT",
+							"FOOD_AND_DRINK",
+							"GENERAL_MERCHANDISE",
+							"HOME_IMPROVEMENT",
+							"MEDICAL",
+							"PERSONAL_CARE",
+							"GENERAL_SERVICES",
+							"GOVERNMENT_AND_NON_PROFIT",
+							"TRANSPORTATION",
+							"TRAVEL",
+							"RENT_AND_UTILITIES"
+						],
+						"type": "string"
+					},
+					"needsCategoryCount": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"needsCategoryTotal": {
+						"description": "Needs-a-category subtotal in dollars; null when any such amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"needsCategoryTransactionIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"total": {
+						"description": "Group total in dollars including needs-a-category rows; null when any contributing amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"transactionIds": {
+						"description": "Every counting transaction in this group, in activity order",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"typical": {
+						"description": "Median of the preceding periods' group totals in dollars; null below three preceding periods",
+						"format": "double",
+						"type": ["number", "null"]
+					}
+				},
+				"required": [
+					"group",
+					"total",
+					"count",
+					"average",
+					"typical",
+					"needsCategoryTotal",
+					"needsCategoryCount",
+					"needsCategoryTransactionIds",
+					"categories",
+					"transactionIds"
+				],
+				"type": "object"
+			},
+			"SpendingMerchant": {
+				"additionalProperties": false,
+				"properties": {
+					"count": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"merchantKey": {
+						"description": "Normalized merchant key grouping the transactions",
+						"type": "string"
+					},
+					"name": {
+						"description": "Exemplar transaction name, the most frequent name for the key",
+						"type": "string"
+					},
+					"total": {
+						"description": "Merchant total in dollars; null when any contributing amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"transactionIds": {
+						"description": "Counting transactions for this merchant, in activity order",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					}
+				},
+				"required": ["merchantKey", "name", "total", "count", "transactionIds"],
+				"type": "object"
+			},
+			"SpendingRecurringCharge": {
+				"additionalProperties": false,
+				"properties": {
+					"category": {
+						"enum": [
+							"INCOME",
+							"TRANSFER_IN",
+							"TRANSFER_OUT",
+							"LOAN_PAYMENTS",
+							"BANK_FEES",
+							"ENTERTAINMENT",
+							"FOOD_AND_DRINK",
+							"GENERAL_MERCHANDISE",
+							"HOME_IMPROVEMENT",
+							"MEDICAL",
+							"PERSONAL_CARE",
+							"GENERAL_SERVICES",
+							"GOVERNMENT_AND_NON_PROFIT",
+							"TRANSPORTATION",
+							"TRAVEL",
+							"RENT_AND_UTILITIES",
+							"TRANSFER_IN_ACCOUNT_TRANSFER",
+							"TRANSFER_IN_FROM_PEOPLE",
+							"TRANSFER_OUT_ACCOUNT_TRANSFER",
+							"TRANSFER_OUT_PAYMENTS_TO_PEOPLE",
+							"BANK_FEES_INTEREST_CHARGED",
+							"BANK_FEES_CHARGES",
+							"ENTERTAINMENT_STREAMING",
+							"ENTERTAINMENT_MOVIES_AND_EVENTS",
+							"ENTERTAINMENT_GAMES_AND_HOBBIES",
+							"FOOD_AND_DRINK_GROCERIES",
+							"FOOD_AND_DRINK_DINING_OUT",
+							"FOOD_AND_DRINK_COFFEE",
+							"FOOD_AND_DRINK_DELIVERY",
+							"GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+							"GENERAL_MERCHANDISE_ELECTRONICS",
+							"GENERAL_MERCHANDISE_GIFTS",
+							"GENERAL_MERCHANDISE_GENERAL_SHOPPING",
+							"MEDICAL_PHARMACY",
+							"MEDICAL_CARE",
+							"PERSONAL_CARE_GYMS_AND_FITNESS",
+							"PERSONAL_CARE_HAIR_AND_BEAUTY",
+							"GENERAL_SERVICES_INSURANCE",
+							"GENERAL_SERVICES_SOFTWARE_AND_SUBSCRIPTIONS",
+							"GENERAL_SERVICES_PETS",
+							"GENERAL_SERVICES_OTHER_SERVICES",
+							"GOVERNMENT_AND_NON_PROFIT_TAXES_AND_GOVERNMENT_FEES",
+							"GOVERNMENT_AND_NON_PROFIT_DONATIONS",
+							"TRANSPORTATION_PUBLIC_TRANSIT",
+							"TRANSPORTATION_GAS",
+							"TRANSPORTATION_PARKING_AND_TOLLS",
+							"TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+							"TRANSPORTATION_BIKES_AND_SCOOTERS",
+							"TRANSPORTATION_CAR_UPKEEP",
+							"RENT_AND_UTILITIES_HOUSING_BILLS",
+							"RENT_AND_UTILITIES_PHONE"
+						],
+						"type": "string"
+					},
+					"categorySource": {
+						"enum": ["bank", "inferred", "user"],
+						"type": "string"
+					},
+					"date": {
+						"description": "UTC calendar day of the transaction",
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"scheduleId": {
+						"type": "string"
+					},
+					"scheduleName": {
+						"type": "string"
+					},
+					"spendingAmount": {
+						"description": "Signed spending effect in dollars; null when the amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"transactionId": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"scheduleId",
+					"scheduleName",
+					"transactionId",
+					"date",
+					"name",
+					"spendingAmount"
+				],
+				"type": "object"
+			},
+			"SpendingReview": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": ["https://example.com/schemas/SpendingReview.json"],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"activity": {
+						"$ref": "#/components/schemas/SpendingActivity",
+						"description": "Server-selected recorded activity for the received period"
+					},
+					"anchor": {
+						"description": "Period anchor date in YYYY-MM-DD form; defaults to cashAsOf",
+						"type": "string"
+					},
+					"cashAsOf": {
+						"description": "UTC calendar date of the cash evidence cut",
+						"type": "string"
+					},
+					"count": {
+						"description": "Number of transactions counted in the anchored period",
+						"format": "int64",
+						"type": "integer"
+					},
+					"groups": {
+						"description": "Category groups present in the anchored period",
+						"items": {
+							"$ref": "#/components/schemas/SpendingGroup"
+						},
+						"type": ["array", "null"]
+					},
+					"merchants": {
+						"description": "Counting transactions grouped by normalized merchant key, largest total first",
+						"items": {
+							"$ref": "#/components/schemas/SpendingMerchant"
+						},
+						"type": ["array", "null"]
+					},
+					"periodEnd": {
+						"description": "Inclusive UTC end of the anchored period",
+						"type": "string"
+					},
+					"periodKind": {
+						"description": "Whether the anchored period follows the paycheck ledger or the calendar",
+						"enum": ["paycheck", "calendarMonth"],
+						"type": "string"
+					},
+					"periodStart": {
+						"description": "Inclusive UTC start of the anchored period",
+						"type": "string"
+					},
+					"recurring": {
+						"description": "Counting transactions claimed by an enabled schedule; overlaps totals, never added",
+						"items": {
+							"$ref": "#/components/schemas/SpendingRecurringCharge"
+						},
+						"type": ["array", "null"]
+					},
+					"revision": {
+						"type": "string"
+					},
+					"through": {
+						"description": "Inclusive UTC day through which rows are counted; periodEnd truncated to cashAsOf",
+						"type": "string"
+					},
+					"total": {
+						"description": "Anchored-period spending total in dollars; null when any contributing amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"uncategorized": {
+						"$ref": "#/components/schemas/SpendingUncategorizedRow",
+						"description": "Counting transactions with no valid category"
+					}
+				},
+				"required": [
+					"revision",
+					"anchor",
+					"cashAsOf",
+					"periodKind",
+					"periodStart",
+					"periodEnd",
+					"through",
+					"total",
+					"count",
+					"groups",
+					"uncategorized",
+					"merchants",
+					"recurring",
+					"activity"
+				],
+				"type": "object"
+			},
+			"SpendingUncategorizedRow": {
+				"additionalProperties": false,
+				"properties": {
+					"average": {
+						"description": "Mean transaction amount in dollars; null when total is null",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"count": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"total": {
+						"description": "Uncategorized total in dollars; null when any contributing amount is unknown",
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"transactionIds": {
+						"description": "Counting uncategorized transactions, in activity order",
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"typical": {
+						"description": "Median of the preceding periods' uncategorized totals in dollars; null below three preceding periods",
+						"format": "double",
+						"type": ["number", "null"]
+					}
+				},
+				"required": ["total", "count", "average", "typical", "transactionIds"],
+				"type": "object"
+			},
 			"StatementAllocation": {
 				"additionalProperties": false,
 				"properties": {
@@ -14015,6 +14663,53 @@
 					}
 				},
 				"summary": "Read one authorized shared transaction"
+			}
+		},
+		"/v1/spending-review": {
+			"get": {
+				"operationId": "get-spending-review",
+				"parameters": [
+					{
+						"description": "Period anchor date in YYYY-MM-DD form; defaults to cashAsOf, the current period",
+						"explode": false,
+						"in": "query",
+						"name": "anchor",
+						"schema": {
+							"description": "Period anchor date in YYYY-MM-DD form; defaults to cashAsOf, the current period",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SpendingReview"
+								}
+							}
+						},
+						"description": "OK",
+						"headers": {
+							"Cache-Control": {
+								"schema": {
+									"type": "string"
+								}
+							}
+						}
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Read the spending review for one anchored paycheck or calendar period, with server-selected recorded activity"
 			}
 		},
 		"/v1/statement-allocations/{id}": {

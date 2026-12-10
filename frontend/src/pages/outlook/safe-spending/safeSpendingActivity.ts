@@ -1,27 +1,30 @@
-import type { TransferLink } from "@/api/generated/model/transferLink.ts";
-import type { SafeSpendingPaycheck } from "@/api/generated/model/safeSpendingPaycheck.ts";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
+import type { SpendingActivity } from "@/api/generated/model/spendingActivity.ts";
+import type { SpendingActivityRow } from "@/api/generated/model/spendingActivityRow.ts";
+import type { SpendingReview } from "@/api/generated/model/spendingReview.ts";
 import {
-	accountTransactions,
+	externalCounterpartyName,
+	isExcluded,
 	type AccountTransaction,
 } from "@/domain/accountActivity.ts";
 import {
 	categoryGroup,
 	transactionCategoryLabels,
 } from "@/domain/categories.ts";
-import { isoDate, moneyCents, roundMoney } from "@/domain/format.ts";
-import type { Account, Transaction } from "@/domain/model.ts";
 import {
-	DEFAULT_TRANSACTION_ORDER,
+	destinationIdsOf,
+	type Account,
+	type Transaction,
+} from "@/domain/model.ts";
+import {
 	sortTransactionsByDate,
 	type TransactionOrder,
 } from "@/domain/transactionSort.ts";
 
-/** The server-owned received-period start plus the paycheck ledger that carries
- * each tracked card's open statement start. */
+/** The summary fields the Details caption and cash subtitle read. */
 export type ActivityWindow = Pick<
 	SafeSpendingSummary,
-	"periodStart" | "cashAsOf" | "paychecks"
+	"periodStart" | "cashAsOf"
 >;
 
 export interface SafeSpendingActivitySummary {
@@ -37,79 +40,83 @@ export interface SafeSpendingActivity {
 	count: number;
 }
 
-const roundCents = roundMoney;
-
-function isSpendCategory(category: string | null | undefined): boolean {
-	if (category == null || !Object.hasOwn(transactionCategoryLabels, category))
-		return false;
-	const group = categoryGroup(category);
-	return (
-		group !== "INCOME" && group !== "TRANSFER_IN" && group !== "TRANSFER_OUT"
-	);
+function accountNames(accounts: readonly Account[]): Map<string, string> {
+	return new Map(accounts.map((account) => [account.id, account.name]));
 }
 
-function transferEdgeKey(link: TransferLink): string {
-	return JSON.stringify([link.legA, link.legB].sort());
-}
-
-/** The summary owns a UTC calendar day, not an exact evidence instant. */
-function activityUtcDay(saved: Transaction, fallback: string): string {
-	const instant = saved.transactionTime;
-	if (typeof instant !== "number" || !Number.isFinite(instant)) return fallback;
-	const date = new Date(instant * 1000);
-	return Number.isFinite(date.getTime()) ? isoDate(date) : fallback;
-}
-
-function activityRow({
+function counterpartyOf({
 	row,
 	saved,
-	transfer,
+	names,
 }: {
-	row: AccountTransaction;
-	saved: Transaction;
-	transfer: boolean;
-}): AccountTransaction {
-	const direction = saved.fromId ? ("out" as const) : ("in" as const);
-	const refund = direction === "in" && isSpendCategory(saved.category);
-	const instant = saved.transactionTime;
+	row: SpendingActivityRow;
+	saved: Transaction | undefined;
+	names: Map<string, string>;
+}): { counterparty: string; from: string; to: string } {
+	// Saved rows arrive display-remapped (grouped accounts fold to their
+	// display account), so their endpoints name the accounts list this
+	// adapter renders against; server endpoints are raw IDs used only
+	// when no saved row exists to join.
+	const sourceId = saved ? saved.fromId : (row.sourceAccountId ?? null);
+	const destinations = saved
+		? destinationIdsOf(saved)
+		: (row.destinations ?? []);
+	const from = sourceId
+		? (names.get(sourceId) ?? "Unknown account")
+		: externalCounterpartyName("in");
+	const firstDestination = destinations[0];
+	const to = firstDestination
+		? (names.get(firstDestination) ?? "Unknown account")
+		: externalCounterpartyName("out");
 	return {
-		...row,
-		direction,
-		flow: transfer ? "transfer" : row.flow,
-		sortDate:
-			typeof instant === "number" && Number.isFinite(instant)
-				? new Date(instant * 1000).toISOString()
-				: row.date,
-		spendingAmount: transfer
-			? 0
-			: direction === "out"
-				? row.amount
-				: refund
-					? -row.amount
-					: 0,
-		spendingAmountUnknown:
-			!transfer &&
-			saved.category !== "INCOME" &&
-			(direction === "out" || refund) &&
-			saved.amountKnown === false,
+		from,
+		to,
+		counterparty: row.direction === "in" ? from : to,
 	};
 }
 
-function knownTotal(
-	rows: readonly AccountTransaction[],
-	amountOf: (row: AccountTransaction) => number,
-	unknown: (row: AccountTransaction) => boolean,
-): number | null {
-	if (rows.some(unknown)) return null;
-	let cents = 0;
-	for (const row of rows) {
-		// Shared shortest-string cent conversion; an unrepresentable amount
-		// makes the total unknown, never zero.
-		const rowCents = moneyCents(amountOf(row));
-		if (rowCents === null) return null;
-		cents += rowCents;
-	}
-	return roundCents(cents / 100);
+/**
+ * Adapt one server-selected activity row for the shared transaction rows.
+ * Selection, window, and totals stay server-owned; this only joins the
+ * saved row the shared detail sheet needs and names the route the shared
+ * row displays.
+ */
+export function spendingActivityRowToAccountTransaction({
+	row,
+	saved,
+	accounts,
+}: {
+	row: SpendingActivityRow;
+	saved: Transaction | undefined;
+	accounts: readonly Account[];
+}): AccountTransaction {
+	const names = accountNames(accounts);
+	const { counterparty, from, to } = counterpartyOf({ row, saved, names });
+	return {
+		id: `recorded-${row.transactionId}`,
+		transactionId: row.transactionId,
+		date: row.date,
+		sortDate: row.sortDate,
+		...(saved?.syncOwned === true && saved.postedDate
+			? { postedDate: saved.postedDate }
+			: {}),
+		name: row.name,
+		source: "historical",
+		direction: row.direction,
+		flow: row.flow,
+		counterparty,
+		from,
+		to,
+		amount: row.amount,
+		spendingAmount: row.spendingAmount,
+		spendingAmountUnknown: row.spendingAmountUnknown,
+		requested: row.amount,
+		shortfall: 0,
+		constraint: null,
+		excluded: saved ? isExcluded(saved) : false,
+		pending: row.pending,
+		void: saved?.void === true,
+	};
 }
 
 function sortRows(
@@ -124,145 +131,197 @@ function sortRows(
 	});
 }
 
-/** The earliest open statement start per tracked card across the ledger. A
- * card's spending runs from that statement's start through the cash cut. */
-export function openStatementStartByCard(
-	paychecks: SafeSpendingPaycheck[] | null | undefined,
-): Map<string, string> {
-	const starts = new Map<string, string>();
-	for (const paycheck of paychecks ?? []) {
-		for (const statement of paycheck.statements ?? []) {
-			if (statement.kind !== "open") continue;
-			const known = starts.get(statement.cardAccountId);
-			if (known === undefined || statement.start < known)
-				starts.set(statement.cardAccountId, statement.start);
-		}
-	}
-	return starts;
+/**
+ * The Details panel shape from the server-selected activity. Totals and
+ * per-card figures pass through untouched; rows join their saved records
+ * and take the caller's display order.
+ */
+export function toSafeSpendingActivity({
+	activity,
+	savedTransactions,
+	accounts,
+	order,
+}: {
+	activity: SpendingActivity;
+	savedTransactions: readonly Transaction[];
+	accounts: readonly Account[];
+	order: TransactionOrder;
+}): SafeSpendingActivity {
+	const savedById = new Map(savedTransactions.map((row) => [row.id, row]));
+	const adapt = (row: SpendingActivityRow) =>
+		spendingActivityRowToAccountTransaction({
+			row,
+			saved: savedById.get(row.transactionId),
+			accounts,
+		});
+	return {
+		spending: sortRows((activity.spending ?? []).map(adapt), order),
+		cashPayments: sortRows((activity.cashPayments ?? []).map(adapt), order),
+		summary: {
+			total: activity.total,
+			byCard: (activity.byCard ?? []).map((card) => ({
+				id: card.id,
+				name: card.name,
+				amount: card.amount,
+			})),
+		},
+		cashPaymentsTotal: activity.cashPaymentsTotal,
+		count: activity.count,
+	};
+}
+
+function isSpendCategory(category: string | null | undefined): boolean {
+	if (!category || !Object.hasOwn(transactionCategoryLabels, category))
+		return false;
+	const group = categoryGroup(category);
+	return (
+		group !== "INCOME" && group !== "TRANSFER_IN" && group !== "TRANSFER_OUT"
+	);
 }
 
 /**
- * Recorded activity for the server-owned received period. Card spending
- * runs from each tracked card's open statement start through the full
- * `cashAsOf` UTC day; cash rows run from `periodStart` through `cashAsOf`.
- * This adapter only selects and groups saved rows for display; it does not
- * recreate allowance, bill, payoff, or threshold calculations.
+ * Synthesize the shared row for one saved transaction the review counts
+ * but the received-period activity did not list. Display only: the
+ * review's own IDs stay authoritative for membership and order. The
+ * signed spending effect mirrors the server rule (refunds credit,
+ * structural transfers zero) so past-period drill rows read correctly.
  */
-export function buildSafeSpendingActivity({
+export function savedTransactionToAccountTransaction({
+	saved,
 	accounts,
-	transactions,
-	trackedIds,
-	spendingIds,
-	summary,
-	transferLinks = [],
-	order = DEFAULT_TRANSACTION_ORDER,
 }: {
-	accounts: Account[];
-	transactions: Transaction[];
-	trackedIds: string[];
-	spendingIds: string[];
-	summary: ActivityWindow;
-	transferLinks?: TransferLink[];
-	order?: TransactionOrder;
-}): SafeSpendingActivity {
-	const savedById = new Map(transactions.map((row) => [row.id, row]));
-	const accountById = new Map(accounts.map((account) => [account.id, account]));
-	const cardIds = [...new Set(trackedIds)];
-	const cashIds = [...new Set(spendingIds)];
-	const openStarts = openStatementStartByCard(summary.paychecks);
-	const linkById = new Map<string, TransferLink>();
-	for (const link of transferLinks) {
-		linkById.set(link.legA, link);
-		linkById.set(link.legB, link);
-	}
+	saved: Transaction;
+	accounts: readonly Account[];
+}): AccountTransaction {
+	const names = accountNames(accounts);
+	const direction = saved.fromId ? ("out" as const) : ("in" as const);
+	const destinations = destinationIdsOf(saved);
+	const flow =
+		saved.fromId && destinations.length > 0
+			? ("transfer" as const)
+			: saved.fromId
+				? ("expense" as const)
+				: ("income" as const);
+	const from = saved.fromId
+		? (names.get(saved.fromId) ?? "Unknown account")
+		: externalCounterpartyName("in");
+	const firstDestination = destinations[0];
+	const to = firstDestination
+		? (names.get(firstDestination) ?? "Unknown account")
+		: externalCounterpartyName("out");
+	const instant = saved.transactionTime;
+	const refund = direction === "in" && isSpendCategory(saved.category);
+	const transfer = flow === "transfer";
+	return {
+		id: `recorded-${saved.id}`,
+		transactionId: saved.id,
+		date: saved.startDate,
+		sortDate:
+			typeof instant === "number" && Number.isFinite(instant)
+				? new Date(instant * 1000).toISOString()
+				: saved.startDate,
+		...(saved.syncOwned === true && saved.postedDate
+			? { postedDate: saved.postedDate }
+			: {}),
+		name: saved.name,
+		source: "historical",
+		direction,
+		flow,
+		counterparty: direction === "in" ? from : to,
+		from,
+		to,
+		amount: saved.amount,
+		spendingAmount: transfer
+			? 0
+			: direction === "out"
+				? saved.amount
+				: refund
+					? -saved.amount
+					: 0,
+		spendingAmountUnknown:
+			!transfer &&
+			saved.category !== "INCOME" &&
+			(direction === "out" || refund) &&
+			saved.amountKnown === false,
+		requested: saved.amount,
+		shortfall: 0,
+		constraint: null,
+		excluded: isExcluded(saved),
+		pending: saved.pending === true,
+		void: saved.void === true,
+	};
+}
 
-	const spendingById = new Map<string, AccountTransaction>();
-	const cashByEdge = new Map<string, AccountTransaction>();
-	const selections = [
-		...cardIds.map((accountId) => ({
-			accountId,
-			cash: false,
-			start: openStarts.get(accountId) ?? summary.periodStart,
-		})),
-		...cashIds.map((accountId) => ({
-			accountId,
-			cash: true,
-			start: summary.periodStart,
-		})),
-	];
-	for (const { accountId, cash, start } of selections) {
-		for (const row of accountTransactions({
-			accountId,
-			accounts,
-			transactions,
-			startDate: summary.cashAsOf,
-		})) {
-			const saved = savedById.get(row.transactionId);
-			const day = saved ? activityUtcDay(saved, row.date) : row.date;
-			if (
-				!saved ||
-				saved.kind !== "transaction" ||
-				row.source !== "historical" ||
-				saved.void ||
-				(!saved.enabled && !saved.pending) ||
-				day < start ||
-				day > summary.cashAsOf
-			)
-				continue;
-			const link = linkById.get(saved.id);
-			const transfer = Boolean(saved.fromId && saved.toId) || Boolean(link);
-			const activity = activityRow({ row, saved, transfer });
-			if (transfer) {
-				// Cash payments are the outgoing cash leg. The opposite card or
-				// cash leg remains inspectable through its confirmed link without
-				// being counted or rendered a second time.
-				if (!cash || activity.direction !== "out") continue;
-				const key = link ? transferEdgeKey(link) : saved.id;
-				if (!cashByEdge.has(key)) cashByEdge.set(key, activity);
-				continue;
-			}
-			if (
-				saved.category === "INCOME" ||
-				(activity.direction === "in" && !isSpendCategory(saved.category))
-			)
-				continue;
-			if (!spendingById.has(saved.id)) spendingById.set(saved.id, activity);
+/**
+ * Every transaction the review can drill into, keyed by transaction ID.
+ * Server activity rows win where both exist; saved rows fill the rest so
+ * an anchored-period row outside the Details window still opens.
+ */
+export function reviewTransactionsById({
+	review,
+	savedTransactions,
+	accounts,
+}: {
+	review: SpendingReview;
+	savedTransactions: readonly Transaction[];
+	accounts: readonly Account[];
+}): Map<string, AccountTransaction> {
+	const savedById = new Map(savedTransactions.map((row) => [row.id, row]));
+	const byId = new Map<string, AccountTransaction>();
+	for (const list of [
+		review.activity.spending ?? [],
+		review.activity.cashPayments ?? [],
+	]) {
+		for (const row of list) {
+			byId.set(
+				row.transactionId,
+				spendingActivityRowToAccountTransaction({
+					row,
+					saved: savedById.get(row.transactionId),
+					accounts,
+				}),
+			);
 		}
 	}
-
-	const spending = sortRows([...spendingById.values()], order);
-	const cashPayments = sortRows([...cashByEdge.values()], order);
-	const byCard = cardIds.map((id) => {
-		const rows = spending.filter((row) => {
-			const saved = savedById.get(row.transactionId);
-			return saved?.fromId === id || saved?.toId === id;
-		});
-		return {
-			id,
-			name: accountById.get(id)?.name ?? id,
-			amount: knownTotal(
-				rows,
-				(row) => row.spendingAmount ?? 0,
-				(row) => row.spendingAmountUnknown === true,
-			),
-		};
-	});
-	return {
-		spending,
-		cashPayments,
-		summary: {
-			total: knownTotal(
-				spending,
-				(row) => row.spendingAmount ?? 0,
-				(row) => row.spendingAmountUnknown === true,
-			),
-			byCard,
-		},
-		cashPaymentsTotal: knownTotal(
-			cashPayments,
-			(row) => row.amount,
-			(row) => savedById.get(row.transactionId)?.amountKnown === false,
-		),
-		count: spending.length + cashPayments.length,
+	const ensure = (transactionId: string) => {
+		if (byId.has(transactionId)) return;
+		const saved = savedById.get(transactionId);
+		if (saved)
+			byId.set(
+				transactionId,
+				savedTransactionToAccountTransaction({ saved, accounts }),
+			);
 	};
+	for (const group of review.groups ?? []) {
+		for (const id of group.transactionIds ?? []) ensure(id);
+		for (const category of group.categories ?? [])
+			for (const id of category.transactionIds ?? []) ensure(id);
+		for (const id of group.needsCategoryTransactionIds ?? []) ensure(id);
+	}
+	for (const id of review.uncategorized.transactionIds ?? []) ensure(id);
+	for (const merchant of review.merchants ?? [])
+		for (const id of merchant.transactionIds ?? []) ensure(id);
+	for (const charge of review.recurring ?? []) ensure(charge.transactionId);
+	return byId;
+}
+
+/** Drill-down rows for one ID list, in the caller's display order. */
+export function drillDownRows({
+	transactionIds,
+	byId,
+	order,
+}: {
+	transactionIds: readonly string[];
+	byId: ReadonlyMap<string, AccountTransaction>;
+	order: TransactionOrder;
+}): AccountTransaction[] {
+	const rows = transactionIds
+		.map((id) => byId.get(id))
+		.filter((row): row is AccountTransaction => row !== undefined);
+	const unique = rows.filter(
+		(row, index) =>
+			rows.findIndex((item) => item.transactionId === row.transactionId) ===
+			index,
+	);
+	return sortRows(unique, order);
 }

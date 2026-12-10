@@ -40,7 +40,6 @@ const state = vi.hoisted(() => ({
 	accounts: null as Account[] | null,
 	transactions: null as Transaction[] | null,
 	transactionAccountCalls: [] as (Account[] | null)[],
-	activityInputs: [] as unknown[],
 	evalSummary: null as {
 		evaluations: {
 			financialIndependence: ReturnType<typeof independenceConfig>[];
@@ -155,11 +154,13 @@ vi.mock("@/state/useSafeSpendingSummary.ts", () => ({
 vi.mock("@/state/analyses.ts", () => ({
 	useTransferLinks: () => ({ data: { links: [] }, isError: false }),
 }));
-vi.mock("./safe-spending/useSafeSpendingActivity.ts", () => ({
-	useSafeSpendingActivity: (input: unknown) => {
-		state.activityInputs.push(input);
-		return { count: 1 };
-	},
+vi.mock("@/state/useSpendingReview.ts", () => ({
+	useSpendingReview: () => ({
+		data: undefined,
+		isError: false,
+		isFetching: false,
+		refetch: () => {},
+	}),
 }));
 vi.mock("./safe-spending/SafeSpendingBudget.tsx", () => ({
 	SafeSpendingBudget: () => "Safe spending budget",
@@ -204,7 +205,6 @@ beforeEach(() => {
 	state.accounts = [checking];
 	state.transactions = transactions;
 	state.transactionAccountCalls = [];
-	state.activityInputs = [];
 	state.evalSummary = {
 		evaluations: {
 			financialIndependence: [independenceConfig()],
@@ -240,10 +240,6 @@ describe("Outlook projection ownership", () => {
 
 		expect(state.balanceCalls).toBe(1);
 		expect(state.transactionAccountCalls).toEqual([[checking]]);
-		expect(state.activityInputs.at(-1)).toMatchObject({
-			accounts: [checking],
-			transactions,
-		});
 		expect(screen.getByRole("region", { name: "Safe spending" })).toBeTruthy();
 		expect(screen.getByText("Details")).toBeTruthy();
 		expect(state.calls).toEqual([

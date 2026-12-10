@@ -2,13 +2,14 @@ import { dateLabel, isIsoDate } from "../../../domain/format.ts";
 
 export const SAFE_SPENDING_DETAIL_TABS = [
 	{ id: "details", label: "Details" },
+	{ id: "spending", label: "Spending" },
 	{ id: "configure", label: "Configure" },
 ] as const;
 
 export type SafeSpendingDetailTab =
 	(typeof SAFE_SPENDING_DETAIL_TABS)[number]["id"];
 
-/** The details tab is the only non-configure tab. */
+/** The recorded-activity tab; Spending and Configure are separate views. */
 export function isSafeSpendingDetailsTab(
 	tab: SafeSpendingDetailTab,
 ): tab is "details" {

@@ -1,12 +1,11 @@
-import { render, renderHook, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { defaultSafeSpendingSettings } from "@/mocks/safeSpendingTestBuilders.ts";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
+import { spendingReviewFixture } from "@/mocks/spendingReview.ts";
 import { SafeSpendingPreview } from "./SafeSpendingPreview.tsx";
-import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
-import { useSafeSpendingActivity } from "./useSafeSpendingActivity.ts";
 
 const observers = vi.hoisted(() => ({
 	summary: vi.fn(),
@@ -14,7 +13,7 @@ const observers = vi.hoisted(() => ({
 	transactions: vi.fn(),
 	schedules: vi.fn(),
 	scheduleTransactions: vi.fn(),
-	transferLinks: vi.fn(),
+	review: vi.fn(),
 }));
 
 vi.mock("@/state/useSafeSpendingSummary.ts", () => ({
@@ -23,13 +22,13 @@ vi.mock("@/state/useSafeSpendingSummary.ts", () => ({
 vi.mock("@/state/useSafeSpendingSettings.ts", () => ({
 	useSafeSpendingSettings: observers.settings,
 }));
+vi.mock("@/state/useSpendingReview.ts", () => ({
+	useSpendingReview: observers.review,
+}));
 vi.mock("@/state/savedState.ts", () => ({
 	useSavedTransactionsForAccounts: observers.transactions,
 	useSavedSchedules: observers.schedules,
 	useSavedScheduleTransactions: observers.scheduleTransactions,
-}));
-vi.mock("@/state/analyses.ts", () => ({
-	useTransferLinks: observers.transferLinks,
 }));
 vi.mock("./SafeSpendingBudget.tsx", () => ({
 	SafeSpendingBudget: () => null,
@@ -51,6 +50,7 @@ beforeEach(() => {
 		data: summary,
 		isError: false,
 		isPending: false,
+		isFetching: false,
 		refetch: vi.fn(),
 	});
 	observers.settings.mockReset().mockReturnValue({
@@ -64,43 +64,15 @@ beforeEach(() => {
 	observers.transactions.mockReset().mockReturnValue(transactions);
 	observers.schedules.mockReset().mockReturnValue([]);
 	observers.scheduleTransactions.mockReset().mockReturnValue([]);
-	observers.transferLinks.mockReset().mockReturnValue({
-		data: { links: [] },
+	observers.review.mockReset().mockReturnValue({
+		data: spendingReviewFixture(),
 		isError: false,
 		isFetching: false,
 		refetch: vi.fn(),
 	});
 });
 
-describe("useSafeSpendingActivity", () => {
-	it("derives from resolved inputs without installing duplicate observers", () => {
-		const transferLinks = { links: [] };
-		const { result } = renderHook(() =>
-			useSafeSpendingActivity({
-				accounts,
-				transactions,
-				summary,
-				transferLinks,
-				order: "oldest",
-			}),
-		);
-
-		for (const observer of Object.values(observers))
-			expect(observer).not.toHaveBeenCalled();
-
-		expect(result.current).toEqual(
-			buildSafeSpendingActivity({
-				accounts,
-				transactions,
-				trackedIds: summary.effectiveCardAccountIds ?? [],
-				spendingIds: summary.effectiveCashAccountIds ?? [],
-				summary,
-				transferLinks: [],
-				order: "oldest",
-			}),
-		);
-	});
-
+describe("SafeSpendingPreview", () => {
 	it("keeps one summary observer when the detail is open", () => {
 		render(
 			<SafeSpendingPreview
@@ -114,6 +86,19 @@ describe("useSafeSpendingActivity", () => {
 		expect(screen.getByRole("dialog")).toBeTruthy();
 		expect(observers.summary).toHaveBeenCalledOnce();
 		expect(observers.transactions).toHaveBeenCalledWith(accounts);
+		expect(observers.review).toHaveBeenCalledWith({ enabled: true });
+	});
+
+	it("gates the review read to the open sheet", () => {
+		render(
+			<SafeSpendingPreview
+				accounts={accounts}
+				detail={null}
+				onDetail={vi.fn()}
+				onTabChange={vi.fn()}
+			/>,
+		);
+		expect(observers.review).toHaveBeenCalledWith({ enabled: false });
 	});
 });
 

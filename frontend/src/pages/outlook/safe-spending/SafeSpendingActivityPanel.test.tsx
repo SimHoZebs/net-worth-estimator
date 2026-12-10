@@ -2,13 +2,15 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransferLink } from "@/api/generated/model/transferLink.ts";
+import type { SpendingActivity } from "@/api/generated/model/spendingActivity.ts";
 import type { Account, Transaction } from "@/domain/model.ts";
 import type { TransactionOrder } from "@/domain/transactionSort.ts";
 import { financialModelFixture } from "@/mocks/financialModel.ts";
 import { transaction } from "@/mocks/safeSpendingTestBuilders.ts";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
+import { spendingActivity, spendingRow } from "@/mocks/spendingReview.ts";
 import { SafeSpendingActivityPanel } from "./SafeSpendingActivityPanel.tsx";
-import { buildSafeSpendingActivity } from "./safeSpendingActivity.ts";
+import { toSafeSpendingActivity } from "./safeSpendingActivity.ts";
 
 const queryState = vi.hoisted(() => ({
 	links: [] as TransferLink[],
@@ -70,19 +72,18 @@ const summary = summaryFixture({
 
 function Panel({
 	rows,
+	serverActivity,
 	onOrder,
 }: {
 	rows: Transaction[];
+	serverActivity: SpendingActivity;
 	onOrder: (order: TransactionOrder) => void;
 }) {
 	const [order, setOrder] = useState<TransactionOrder>("newest");
-	const activity = buildSafeSpendingActivity({
+	const activity = toSafeSpendingActivity({
+		activity: serverActivity,
+		savedTransactions: rows,
 		accounts,
-		transactions: rows,
-		trackedIds: [card.id],
-		spendingIds: [checking.id],
-		summary,
-		transferLinks: queryState.links,
 		order,
 	});
 	return (
@@ -101,9 +102,14 @@ function Panel({
 	);
 }
 
-function renderPanel(rows: Transaction[]) {
+function renderPanel(rows: Transaction[], serverActivity: SpendingActivity) {
 	const onOrder = vi.fn();
-	return { ...render(<Panel rows={rows} onOrder={onOrder} />), onOrder };
+	return {
+		...render(
+			<Panel rows={rows} serverActivity={serverActivity} onOrder={onOrder} />,
+		),
+		onOrder,
+	};
 }
 
 beforeEach(() => {
@@ -113,24 +119,58 @@ beforeEach(() => {
 
 describe("safe spending transactions panel", () => {
 	it("shows spent and per-card totals, sorted spending, and the recorded transfer section", () => {
-		const { onOrder } = renderPanel([
-			transaction("older-card", {
-				amount: 50,
-				startDate: "2026-11-05",
+		const { onOrder } = renderPanel(
+			[
+				transaction("older-card", {
+					amount: 50,
+					startDate: "2026-11-05",
+				}),
+				transaction("newer-cash", {
+					fromId: checking.id,
+					amount: 25,
+					startDate: "2026-11-15",
+				}),
+				transaction("payment", {
+					fromId: checking.id,
+					toId: card.id,
+					destinations: [card.id],
+					amount: 80,
+					startDate: "2026-11-19",
+				}),
+			],
+			spendingActivity({
+				spending: [
+					spendingRow("newer-cash", {
+						date: "2026-11-15",
+						sortDate: "2026-11-15T00:00:00Z",
+						amount: 25,
+						spendingAmount: 25,
+						sourceAccountId: checking.id,
+					}),
+					spendingRow("older-card", {
+						date: "2026-11-05",
+						sortDate: "2026-11-05T00:00:00Z",
+						amount: 50,
+						spendingAmount: 50,
+					}),
+				],
+				byCard: [{ id: card.id, name: "Test card", amount: 50 }],
+				total: 75,
+				cashPayments: [
+					spendingRow("payment", {
+						date: "2026-11-19",
+						sortDate: "2026-11-19T00:00:00Z",
+						flow: "transfer",
+						amount: 80,
+						spendingAmount: 0,
+						sourceAccountId: checking.id,
+						destinations: [card.id],
+					}),
+				],
+				cashPaymentsTotal: 80,
+				count: 3,
 			}),
-			transaction("newer-cash", {
-				fromId: checking.id,
-				amount: 25,
-				startDate: "2026-11-15",
-			}),
-			transaction("payment", {
-				fromId: checking.id,
-				toId: card.id,
-				destinations: [card.id],
-				amount: 80,
-				startDate: "2026-11-19",
-			}),
-		]);
+		);
 		expect(screen.getByText("Spent")).toBeTruthy();
 		expect(screen.getByText("$75.00")).toBeTruthy();
 		expect(screen.getByText("Test card")).toBeTruthy();
@@ -182,7 +222,12 @@ describe("safe spending transactions panel", () => {
 	});
 
 	it("renders the exact empty state and a proven zero summary", () => {
-		renderPanel([]);
+		renderPanel(
+			[],
+			spendingActivity({
+				byCard: [{ id: card.id, name: "Test card", amount: 0 }],
+			}),
+		);
 		expect(
 			screen.getByText("No spending on open statements yet."),
 		).toBeTruthy();
@@ -206,13 +251,24 @@ describe("safe spending transactions panel", () => {
 				startDate: "2026-11-15",
 			}),
 		];
-		const activity = buildSafeSpendingActivity({
+		const activity = toSafeSpendingActivity({
+			activity: spendingActivity({
+				cashPayments: [
+					spendingRow("payment", {
+						date: "2026-11-15",
+						sortDate: "2026-11-15T00:00:00Z",
+						flow: "transfer",
+						amount: 80,
+						spendingAmount: 0,
+						sourceAccountId: checking.id,
+						destinations: [card.id],
+					}),
+				],
+				cashPaymentsTotal: 80,
+				count: 1,
+			}),
+			savedTransactions: rows,
 			accounts,
-			transactions: rows,
-			trackedIds: [card.id],
-			spendingIds: [checking.id],
-			summary: capped,
-			transferLinks: queryState.links,
 			order: "newest",
 		});
 		render(
@@ -277,7 +333,46 @@ describe("safe spending transactions panel", () => {
 				findingId: "finding",
 			},
 		];
-		renderPanel(rows);
+		renderPanel(
+			rows,
+			spendingActivity({
+				spending: [
+					spendingRow("pending", {
+						name: "Pending charge",
+						amount: 12.34,
+						spendingAmount: 12.34,
+						pending: true,
+					}),
+					spendingRow("analyzed", {
+						name: "Analyzed charge",
+						amount: 40,
+						spendingAmount: 40,
+					}),
+					spendingRow("refund", {
+						name: "Card refund",
+						direction: "in",
+						flow: "income",
+						amount: 5,
+						spendingAmount: -5,
+						sourceAccountId: null,
+						destinations: [card.id],
+					}),
+				],
+				byCard: [{ id: card.id, name: "Test card", amount: 47.34 }],
+				total: 47.34,
+				cashPayments: [
+					spendingRow("payment", {
+						name: "Recorded card payment",
+						flow: "transfer",
+						amount: 90,
+						spendingAmount: 0,
+						sourceAccountId: checking.id,
+					}),
+				],
+				cashPaymentsTotal: 90,
+				count: 4,
+			}),
+		);
 		expect(screen.getByText("Pending", { exact: true })).toBeTruthy();
 		expect(screen.getByText("2 receipts")).toBeTruthy();
 		expect(screen.getByText("BNPL")).toBeTruthy();
