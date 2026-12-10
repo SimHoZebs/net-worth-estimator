@@ -122,7 +122,7 @@ test("installed extension connects, captures, picks, persists drafts, and saves 
         expect(request.headers["sec-fetch-site"]).toBe("none");
         saved = JSON.parse(body);
         saves++;
-        json({});
+        json({ saved: true });
         return;
       }
       default:

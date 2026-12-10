@@ -189,6 +189,9 @@ test("desktop navigation collapses to accessible icons and expands again", async
 test("Ctrl/Cmd+B toggles desktop navigation", async ({ page }) => {
 	await page.goto("/transactions");
 	const header = sidebarHeader(desktopSidebar(page));
+	await expect(
+		header.getByRole("button", { name: "Close navigation", exact: true }),
+	).toBeVisible();
 	await page.keyboard.press("ControlOrMeta+b");
 	await expect(
 		header.getByRole("button", { name: "Open navigation", exact: true }),
