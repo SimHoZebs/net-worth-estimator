@@ -11,8 +11,7 @@ import (
 // provider catalogs stay out of always-loaded runtime memory: a resolver may
 // page a store, consult a bounded cache, or embed only a stub map. The nil
 // resolver preserves current behavior and contributes no signals.
-// Revision versions the catalog behind the resolver; a change invalidates
-// analyzer freshness through the version string.
+// Revision identifies the catalog behind the resolver.
 type ProviderResolver interface {
 	ProviderSignal(normalizedMerchant string) (signal string, ok bool)
 	Revision() string

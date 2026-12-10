@@ -424,9 +424,14 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 	if err != nil {
 		return nil, err
 	}
-	periods := make([]BehaviorPeriod, plan.EvaluationYears*12)
+	type monthlyPeriod struct {
+		Index     int
+		StartDate IsoDate
+		EndDate   IsoDate
+	}
+	periods := make([]monthlyPeriod, plan.EvaluationYears*12)
 	for index := range periods {
-		periods[index] = BehaviorPeriod{
+		periods[index] = monthlyPeriod{
 			Index:     index,
 			StartDate: AddMonthsClamped(candidate.Date, index),
 			EndDate:   AddMonthsClamped(candidate.Date, index+1),
@@ -456,37 +461,31 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 		balanceTrajectory            []types.FIBalanceTrajectoryPoint
 	}
 
-	// First application/transition error is surfaced after the behavior loop as an
+	// First application/transition error is surfaced after the period loop as an
 	// evaluation diagnostic.
 	var branchErr error
 
-	behavior := ReactiveBehavior[branchState, *FIRunOutcome]{
-		Initialize: func() branchState {
-			state := branchState{
-				remainingWithdrawalByAccount: map[string]float64{},
-				balanceTrajectory:            []types.FIBalanceTrajectoryPoint{},
+	state := branchState{
+		remainingWithdrawalByAccount: map[string]float64{},
+		balanceTrajectory:            []types.FIBalanceTrajectoryPoint{},
+	}
+	if captureBalanceTrajectory {
+		state.balanceTrajectory = append(state.balanceTrajectory, balanceTrajectoryRow(candidate.Date))
+	}
+
+	for _, period := range periods {
+		if period.Index%12 == 0 {
+			state.remainingWithdrawalByAccount = map[string]float64{}
+			for _, accountID := range assetRateOrder {
+				rate := assetRates[accountID]
+				state.remainingWithdrawalByAccount[accountID] = math.Max(0, balances[accountID]) * rate
 			}
-			if captureBalanceTrajectory {
-				state.balanceTrajectory = append(state.balanceTrajectory, balanceTrajectoryRow(candidate.Date))
-			}
-			return state
-		},
-		Advance: func(state *branchState, period BehaviorPeriod) {
-			if period.Index%12 == 0 {
-				state.remainingWithdrawalByAccount = map[string]float64{}
-				for _, accountID := range assetRateOrder {
-					rate := assetRates[accountID]
-					state.remainingWithdrawalByAccount[accountID] = math.Max(0, balances[accountID]) * rate
-				}
-			}
-			directIncome, err := applyBranchTransactionEvents(eventsByPeriod[period.Index], baseRealizedByDateAndTransaction, dispositions, transitions)
-			if err != nil && branchErr == nil {
-				branchErr = err
-				return
-			}
-			if branchErr != nil {
-				return
-			}
+		}
+		directIncome, err := applyBranchTransactionEvents(eventsByPeriod[period.Index], baseRealizedByDateAndTransaction, dispositions, transitions)
+		if err != nil && branchErr == nil {
+			branchErr = err
+		}
+		if branchErr == nil {
 			remainingExpense := maxFloat(0, expenseAt(plan, expenseBaseline, period.StartDate)/12-directIncome)
 			type capacityEntry struct {
 				accountID   string
@@ -570,54 +569,57 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 			if captureBalanceTrajectory {
 				state.balanceTrajectory = append(state.balanceTrajectory, balanceTrajectoryRow(period.EndDate))
 			}
-		},
-		ShouldStop: func(state *branchState, period BehaviorPeriod) bool {
-			return branchErr != nil || (summaryOnly && state.hadWithdrawalShortfall)
-		},
-		Finish: func(state *branchState) *FIRunOutcome {
-			if summaryOnly && state.hadWithdrawalShortfall {
-				return &FIRunOutcome{
-					CandidateDate:       candidate.Date,
-					Status:              "summary",
-					SimulationAttempted: fiPtr(true),
-					MinimumNetWorthMet:  true,
-					InitialCoverageMet:  true,
-					CycleEstablished:    false,
-					FirstShortfallDate:  fiShortfallDatePtr(state.firstShortfallDate),
-				}
+		}
+		// Advance-then-check order: stop only after advancing a full period.
+		if branchErr != nil || (summaryOnly && state.hadWithdrawalShortfall) {
+			break
+		}
+	}
+
+	var outcome *FIRunOutcome
+	if summaryOnly && state.hadWithdrawalShortfall {
+		outcome = &FIRunOutcome{
+			CandidateDate:       candidate.Date,
+			Status:              "summary",
+			SimulationAttempted: fiPtr(true),
+			MinimumNetWorthMet:  true,
+			InitialCoverageMet:  true,
+			CycleEstablished:    false,
+			FirstShortfallDate:  fiShortfallDatePtr(state.firstShortfallDate),
+		}
+	} else {
+		endingSelectedAssetBalance := 0.0
+		for _, accountID := range selectedAccountIDs {
+			endingSelectedAssetBalance += math.Max(0, balances[accountID])
+		}
+		inflationFactor := math.Pow(1+plan.AnnualExpenseGrowthRate, float64(plan.EvaluationYears))
+		endingRealSelectedAssetBalance := endingSelectedAssetBalance / inflationFactor
+		principalReplenished := false
+		switch plan.PrincipalPolicy {
+		case types.PrincipalAllowDrawdown:
+			principalReplenished = true
+		case types.PrincipalPreserveNominal:
+			principalReplenished = endingSelectedAssetBalance+fiEpsilon >= startingSelectedAssetBalance
+		case types.PrincipalPreserveReal:
+			principalReplenished = endingRealSelectedAssetBalance+fiEpsilon >= startingSelectedAssetBalance
+		}
+		cycleEstablished := candidate.IsEligible && !state.hadWithdrawalShortfall && principalReplenished
+		if summaryOnly {
+			outcome = &FIRunOutcome{
+				CandidateDate:       candidate.Date,
+				Status:              "summary",
+				SimulationAttempted: fiPtr(true),
+				MinimumNetWorthMet:  true,
+				InitialCoverageMet:  true,
+				CycleEstablished:    cycleEstablished,
+				FirstShortfallDate:  fiShortfallDatePtr(nil),
 			}
-			endingSelectedAssetBalance := 0.0
-			for _, accountID := range selectedAccountIDs {
-				endingSelectedAssetBalance += math.Max(0, balances[accountID])
-			}
-			inflationFactor := math.Pow(1+plan.AnnualExpenseGrowthRate, float64(plan.EvaluationYears))
-			endingRealSelectedAssetBalance := endingSelectedAssetBalance / inflationFactor
-			principalReplenished := false
-			switch plan.PrincipalPolicy {
-			case types.PrincipalAllowDrawdown:
-				principalReplenished = true
-			case types.PrincipalPreserveNominal:
-				principalReplenished = endingSelectedAssetBalance+fiEpsilon >= startingSelectedAssetBalance
-			case types.PrincipalPreserveReal:
-				principalReplenished = endingRealSelectedAssetBalance+fiEpsilon >= startingSelectedAssetBalance
-			}
-			cycleEstablished := candidate.IsEligible && !state.hadWithdrawalShortfall && principalReplenished
-			if summaryOnly {
-				return &FIRunOutcome{
-					CandidateDate:       candidate.Date,
-					Status:              "summary",
-					SimulationAttempted: fiPtr(true),
-					MinimumNetWorthMet:  true,
-					InitialCoverageMet:  true,
-					CycleEstablished:    cycleEstablished,
-					FirstShortfallDate:  fiShortfallDatePtr(nil),
-				}
-			}
+		} else {
 			status := "ineligible"
 			if candidate.IsEligible {
 				status = "evaluated"
 			}
-			return &FIRunOutcome{
+			outcome = &FIRunOutcome{
 				CandidateDate:                    candidate.Date,
 				Status:                           status,
 				MinimumNetWorthMet:               candidate.MinimumNetWorthMet,
@@ -633,9 +635,8 @@ func evaluateCycleWithShared(path *types.ProjectionPath, plan *types.FIPlan, sha
 				Withdrawals:                      summarizeWithdrawals(state.withdrawalAttempts),
 				BalanceTrajectory:                fiPtr(state.balanceTrajectory),
 			}
-		},
+		}
 	}
-	outcome := RunReactiveBehavior(periods, behavior)
 	if branchErr != nil {
 		return nil, branchErr
 	}

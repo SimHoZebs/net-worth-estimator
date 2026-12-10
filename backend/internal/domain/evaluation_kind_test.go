@@ -31,6 +31,32 @@ func TestEvaluationRegistryRejectsMissingReferenceHooks(t *testing.T) {
 }
 
 func TestEvaluationRegistryClassifiesShippedDefinitions(t *testing.T) {
+	// The registered definitions and the wire order must name the same
+	// set of kinds. The loop below catches a wire kind with no
+	// registration; this catches the reverse, a registered definition
+	// with no wire entry that instance building would silently omit.
+	// Relative order is not asserted: result ordering follows the wire
+	// list by design.
+	wireKinds := make(map[string]bool, len(types.EvaluationTypeOrder))
+	for _, entry := range types.EvaluationTypeOrder {
+		if wireKinds[entry] {
+			t.Fatalf("duplicate wire kind %s in EvaluationTypeOrder", entry)
+		}
+		wireKinds[entry] = true
+	}
+	registeredKinds := make(map[string]bool, len(evaluationRegistryInstance.definitions))
+	for _, definition := range evaluationRegistryInstance.definitions {
+		if registeredKinds[definition.Type] {
+			t.Fatalf("duplicate registered definition for %s", definition.Type)
+		}
+		registeredKinds[definition.Type] = true
+		if !wireKinds[definition.Type] {
+			t.Fatalf("registered definition %s has no entry in EvaluationTypeOrder", definition.Type)
+		}
+	}
+	if len(registeredKinds) != len(wireKinds) {
+		t.Fatalf("registered definitions = %v, wire order = %v, want the same kinds", registeredKinds, wireKinds)
+	}
 	for _, entry := range types.EvaluationTypeOrder {
 		definition, ok := evaluationRegistryInstance.Get(entry)
 		if !ok {

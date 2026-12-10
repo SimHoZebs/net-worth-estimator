@@ -31,7 +31,7 @@ func TestAmountBindingDiagnosticIsSharedByDescriptorAndResolution(t *testing.T) 
 // a provider registered here resolve through the generic path.
 
 func TestCustomResolverAndProviderPlugin(t *testing.T) {
-	RegisterAmountResolver("test-double", "Test resolver doubling one input.", resolverDefinition{
+	registerAmountResolver("test-double", "Test resolver doubling one input.", resolverDefinition{
 		requiredInputs: func(config map[string]types.JsonValue) ([]string, error) {
 			return []string{"x"}, nil
 		},
@@ -39,7 +39,7 @@ func TestCustomResolverAndProviderPlugin(t *testing.T) {
 			return inputs["x"] * 2, nil
 		},
 	})
-	RegisterAmountProvider("test-const", "Test provider returning a constant.", providerDefinition{
+	registerAmountProvider("test-const", "Test provider returning a constant.", providerDefinition{
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			return 21, nil
 		},
@@ -64,22 +64,22 @@ func TestCustomResolverAndProviderPlugin(t *testing.T) {
 	}
 
 	found := false
-	for _, info := range ListAmountResolvers() {
+	for _, info := range ListAmountResolverSpecs() {
 		if info.Name == "test-double" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("test-double missing from ListAmountResolvers")
+		t.Fatalf("test-double missing from ListAmountResolverSpecs")
 	}
 	found = false
-	for _, info := range ListAmountProviders() {
+	for _, info := range ListAmountProviderSpecs() {
 		if info.Name == "test-const" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("test-const missing from ListAmountProviders")
+		t.Fatalf("test-const missing from ListAmountProviderSpecs")
 	}
 
 	mustPanic := func(fn func()) {
@@ -91,20 +91,20 @@ func TestCustomResolverAndProviderPlugin(t *testing.T) {
 		fn()
 	}
 	mustPanic(func() {
-		RegisterAmountResolver("test-double", "dup", resolverDefinition{
+		registerAmountResolver("test-double", "dup", resolverDefinition{
 			requiredInputs: func(map[string]types.JsonValue) ([]string, error) { return nil, nil },
 			resolve:        func(map[string]types.JsonValue, map[string]float64) (float64, error) { return 0, nil },
 		})
 	})
 	mustPanic(func() {
-		RegisterAmountProvider("test-const", "dup", providerDefinition{
+		registerAmountProvider("test-const", "dup", providerDefinition{
 			resolve: func(map[string]types.JsonValue, *AmountProviderContext) (float64, error) { return 0, nil },
 		})
 	})
 }
 
 func TestVolatileHookIsGeneric(t *testing.T) {
-	RegisterAmountProvider("test-volatile", "Test volatile provider.", providerDefinition{
+	registerAmountProvider("test-volatile", "Test volatile provider.", providerDefinition{
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			return 1, nil
 		},

@@ -40,13 +40,10 @@ func (p PaymentPatterns) Version() string {
 	data, _ := json.Marshal(definitions)
 	hash := sha256.Sum256(data)
 	version := PaymentPatternsVersion + "/" + hex.EncodeToString(hash[:8])
-	if p.Providers != nil && p.Providers.Revision() != "" {
-		version += "/providers-" + p.Providers.Revision()
-	}
 	return version
 }
 func (p PaymentPatterns) MatchesVersion(version string) bool {
-	base := (PaymentPatterns{Classifications: p.Classifications, Providers: p.Providers}).Version()
+	base := (PaymentPatterns{Classifications: p.Classifications}).Version()
 	return version == base || strings.HasPrefix(version, base+"/")
 }
 

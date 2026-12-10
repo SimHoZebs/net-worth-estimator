@@ -20,16 +20,18 @@ func TestEqualTimeTransactionExecutionDoesNotDependOnIdentity(t *testing.T) {
 		},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	_, before, _, err := applyHistoricalState(model, "2026-01-03")
+	appliedBefore, err := applyChronologicalHistoryUnified(model, "2026-01-03", mustDayCloseUnix(t, "2026-01-03"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	before := appliedBefore.snapshots
 	model.Transactions[0].ID = "01900000-0000-7000-8000-000000000001"
 	model.Transactions[1].ID = "01900000-0000-7000-8000-000000000002"
-	_, after, _, err := applyHistoricalState(model, "2026-01-03")
+	appliedAfter, err := applyChronologicalHistoryUnified(model, "2026-01-03", mustDayCloseUnix(t, "2026-01-03"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	after := appliedAfter.snapshots
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("identity replacement changed historical balances")
 	}

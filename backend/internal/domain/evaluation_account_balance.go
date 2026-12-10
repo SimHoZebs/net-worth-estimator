@@ -72,7 +72,7 @@ func accountBalanceInRow(row *types.ProjectionRow, accountID string) (float64, b
 }
 
 var accountBalanceDefinition = func() *Evaluator {
-	definition := NewReachedDateReader(
+	definition := newReachedDateEvaluator(
 		types.EvaluationTypeAccountBalance,
 		"Account balance",
 		typedConfigParser(ParseAccountBalanceConfig),
@@ -90,7 +90,7 @@ var accountBalanceDefinition = func() *Evaluator {
 	definition.References = accountBalanceReferences
 	definition.RewriteReferences = rewriteAccountBalanceReferences
 	definition.DiagnoseConfig = diagnoseAccountBalanceConfig
-	return definition
+	return &definition
 }()
 
 // diagnoseAccountBalanceConfig warns when the named account is not in the

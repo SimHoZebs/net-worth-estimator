@@ -25,20 +25,11 @@ type AmountFieldSpec struct {
 
 // ResolverSpecs returns wiring for every registered resolver.
 func ListAmountResolverSpecs() []AmountResolverInfo {
-	base := ListAmountResolvers()
-	out := make([]AmountResolverInfo, 0, len(base))
-	for _, info := range base {
-		def, ok := amountResolvers[info.Name]
-		if !ok {
-			out = append(out, info)
-			continue
-		}
+	out := make([]AmountResolverInfo, 0, len(amountResolvers))
+	for name, def := range amountResolvers {
 		spec := AmountResolverInfo{Name: def.name, Description: def.description}
 		if spec.Name == "" {
-			spec.Name = info.Name
-		}
-		if spec.Description == "" {
-			spec.Description = info.Description
+			spec.Name = name
 		}
 		spec.ConfigFields = append([]AmountFieldSpec(nil), def.configFields...)
 		out = append(out, spec)
@@ -49,20 +40,11 @@ func ListAmountResolverSpecs() []AmountResolverInfo {
 
 // ProviderSpecs returns wiring for every amount provider.
 func ListAmountProviderSpecs() []AmountProviderInfo {
-	base := ListAmountProviders()
-	out := make([]AmountProviderInfo, 0, len(base))
-	for _, info := range base {
-		def, ok := amountProviders[info.Name]
-		if !ok {
-			out = append(out, info)
-			continue
-		}
+	out := make([]AmountProviderInfo, 0, len(amountProviders))
+	for name, def := range amountProviders {
 		spec := AmountProviderInfo{Name: def.name, Description: def.description, Volatile: def.volatile}
 		if spec.Name == "" {
-			spec.Name = info.Name
-		}
-		if spec.Description == "" {
-			spec.Description = info.Description
+			spec.Name = name
 		}
 		spec.ArgFields = append([]AmountFieldSpec(nil), def.argFields...)
 		out = append(out, spec)

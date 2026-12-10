@@ -678,14 +678,14 @@ func (d *paymentIncrementalDefinition) Analyze(ctx context.Context, input types.
 }
 
 // paymentsAnalyzerVersionChanged reports whether the latest completed payments
-// run predates the prepared definition. Registry additions and provider
-// catalog revisions only change the claimed version; without a forced rebuild
-// the dirty-only update would carry old findings forward forever for owners
-// with no bank changes. The check runs in Prepare, before ClaimAnalysis
-// inserts the in-flight running row, so the latest completed run is still
-// visible. Any load failure returns false so the run falls back to existing
-// behavior instead of failing. A mismatch forces exactly one rebuild: the
-// completed run then records the new version and later prepares match.
+// run predates the prepared definition. Registry additions only change the
+// claimed version; without a forced rebuild the dirty-only update would carry
+// old findings forward forever for owners with no bank changes. The check
+// runs in Prepare, before ClaimAnalysis inserts the in-flight running row, so
+// the latest completed run is still visible. Any load failure returns false
+// so the run falls back to existing behavior instead of failing. A mismatch
+// forces exactly one rebuild: the completed run then records the new version
+// and later prepares match.
 func paymentsAnalyzerVersionChanged(scoped store.AnalysisStore, base PaymentPatterns) bool {
 	runs, _, err := scoped.ListAnalysisRuns()
 	if err != nil {
@@ -695,14 +695,7 @@ func paymentsAnalyzerVersionChanged(scoped store.AnalysisStore, base PaymentPatt
 		if run.Type != "payments" || run.State == "running" {
 			continue
 		}
-		if !base.MatchesVersion(run.Version) {
-			return true
-		}
-		// A resolver added or removed with a catalog revision still moves
-		// enrichment on or off every stream, so presence with a non-empty
-		// revision forces one rebuild even when the registry hash still matches.
-		baseHasProviders := base.Providers != nil && base.Providers.Revision() != ""
-		return baseHasProviders != strings.Contains(run.Version, "/providers-")
+		return !base.MatchesVersion(run.Version)
 	}
 	return false
 }

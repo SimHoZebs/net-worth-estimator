@@ -86,7 +86,7 @@ func TestBankTransactionAppliesAtPostedInstant(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			applied, err := applyChronologicalHistoryAt(model, "2026-01-05", testCase.cut)
+			applied, err := applyChronologicalHistoryUnified(model, "2026-01-05", testCase.cut)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -129,7 +129,7 @@ func TestEnabledPendingBankRowWithoutPostedTimeUsesTransactionTime(t *testing.T)
 		{name: "after transaction time", cut: occurred + 1, wantBalance: 900},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			applied, err := applyChronologicalHistoryAt(model, "2026-01-05", testCase.cut)
+			applied, err := applyChronologicalHistoryUnified(model, "2026-01-05", testCase.cut)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -214,7 +214,7 @@ func TestHistoryAndProjectionSharePostedOrdering(t *testing.T) {
 		Evaluations: types.EmptyEvaluationTables(),
 	}
 	t.Run("history", func(t *testing.T) {
-		applied, err := applyChronologicalHistory(model, "2026-01-02")
+		applied, err := applyChronologicalHistoryUnified(model, "2026-01-02", mustDayCloseUnix(t, "2026-01-02"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -305,7 +305,7 @@ func TestOwnerTransactionsApplyAtTransactionInstant(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			applied, err := applyChronologicalHistoryAt(model, "2026-01-02", testCase.cut)
+			applied, err := applyChronologicalHistoryUnified(model, "2026-01-02", testCase.cut)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -368,7 +368,7 @@ func TestClaimedOccurrenceCrossingCycleBoundaryPostsInNewCycle(t *testing.T) {
 		}},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	applied, err := applyChronologicalHistory(model, "2026-09-17")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-09-17", mustDayCloseUnix(t, "2026-09-17"))
 	if err != nil {
 		t.Fatal(err)
 	}

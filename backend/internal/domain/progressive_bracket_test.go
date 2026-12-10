@@ -28,7 +28,7 @@ func bracketTestAmount() types.TransactionAmountResolution {
 }
 
 func TestProgressiveBracketResolverIsRegistered(t *testing.T) {
-	def, ok := LookupAmountResolver("progressive-bracket")
+	def, ok := lookupAmountResolver("progressive-bracket")
 	if !ok {
 		t.Fatal("progressive-bracket missing from resolver registry")
 	}
@@ -40,13 +40,13 @@ func TestProgressiveBracketResolverIsRegistered(t *testing.T) {
 		t.Fatalf("required inputs = %v, want [gross pretax]", inputs)
 	}
 	found := false
-	for _, info := range ListAmountResolvers() {
+	for _, info := range ListAmountResolverSpecs() {
 		if info.Name == "progressive-bracket" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatal("progressive-bracket missing from ListAmountResolvers")
+		t.Fatal("progressive-bracket missing from ListAmountResolverSpecs")
 	}
 }
 

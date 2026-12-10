@@ -54,7 +54,7 @@ type AmountReferenceContext struct {
 
 type providerDefinition struct {
 	// Name is the provider key used in AmountInputBinding.Provider.
-	// Registered once via RegisterAmountProvider; duplicates panic.
+	// Registered once via registerAmountProvider; duplicates panic.
 	name string
 	// Description is human-readable help surfaced by the discovery endpoint.
 	description             string
@@ -122,40 +122,28 @@ func validateRateArgs(args map[string]types.JsonValue) (float64, float64, error)
 	return annualRate, volatility, nil
 }
 
-// RegisterAmountProvider adds a named amount provider. It panics on empty
+// registerAmountProvider adds a named amount provider. It panics on empty
 // names, nil resolve funcs, or duplicate registration so miswiring fails
 // fast at init time instead of surfacing as a mid-simulation unknown.
-func RegisterAmountProvider(name, description string, def providerDefinition) {
+func registerAmountProvider(name, description string, def providerDefinition) {
 	if name == "" {
-		panic("RegisterAmountProvider: empty provider name")
+		panic("registerAmountProvider: empty provider name")
 	}
 	if def.resolve == nil {
-		panic("RegisterAmountProvider: nil resolve for '" + name + "'")
+		panic("registerAmountProvider: nil resolve for '" + name + "'")
 	}
 	if _, exists := amountProviders[name]; exists {
-		panic("RegisterAmountProvider: duplicate provider '" + name + "'")
+		panic("registerAmountProvider: duplicate provider '" + name + "'")
 	}
 	def.name = name
 	def.description = description
 	amountProviders[name] = def
 }
 
-// LookupAmountProvider returns the provider and true when registered.
-func LookupAmountProvider(name string) (providerDefinition, bool) {
+// lookupAmountProvider returns the provider and true when registered.
+func lookupAmountProvider(name string) (providerDefinition, bool) {
 	def, ok := amountProviders[name]
 	return def, ok
-}
-
-// ListAmountProviders returns registered provider names in sorted order.
-// The order is part of no contract; VolatileRateInputOf sorts input names
-// instead so seeded sampling stays stable.
-func ListAmountProviders() []AmountProviderInfo {
-	out := make([]AmountProviderInfo, 0, len(amountProviders))
-	for name, def := range amountProviders {
-		out = append(out, AmountProviderInfo{Name: name, Description: def.description})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
 }
 
 // AmountProviderInfo describes one registered provider for discovery.
@@ -575,25 +563,25 @@ var amountResolvers = map[string]resolverDefinition{
 	},
 }
 
-// RegisterAmountResolver adds a named amount resolver. It panics on empty
+// registerAmountResolver adds a named amount resolver. It panics on empty
 // names, nil funcs, or duplicate registration so miswiring fails fast.
-func RegisterAmountResolver(name, description string, def resolverDefinition) {
+func registerAmountResolver(name, description string, def resolverDefinition) {
 	if name == "" {
-		panic("RegisterAmountResolver: empty resolver name")
+		panic("registerAmountResolver: empty resolver name")
 	}
 	if def.requiredInputs == nil || def.resolve == nil {
-		panic("RegisterAmountResolver: nil funcs for '" + name + "'")
+		panic("registerAmountResolver: nil funcs for '" + name + "'")
 	}
 	if _, exists := amountResolvers[name]; exists {
-		panic("RegisterAmountResolver: duplicate resolver '" + name + "'")
+		panic("registerAmountResolver: duplicate resolver '" + name + "'")
 	}
 	def.name = name
 	def.description = description
 	amountResolvers[name] = def
 }
 
-// LookupAmountResolver returns the resolver and true when registered.
-func LookupAmountResolver(name string) (resolverDefinition, bool) {
+// lookupAmountResolver returns the resolver and true when registered.
+func lookupAmountResolver(name string) (resolverDefinition, bool) {
 	def, ok := amountResolvers[name]
 	return def, ok
 }
@@ -605,16 +593,6 @@ type AmountResolverInfo struct {
 	Name         string            `json:"name"`
 	Description  string            `json:"description"`
 	ConfigFields []AmountFieldSpec `json:"configFields,omitempty"`
-}
-
-// ListAmountResolvers returns registered resolvers in sorted name order.
-func ListAmountResolvers() []AmountResolverInfo {
-	out := make([]AmountResolverInfo, 0, len(amountResolvers))
-	for _, def := range amountResolvers {
-		out = append(out, AmountResolverInfo{Name: def.name, Description: def.description})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
 }
 
 func init() {
@@ -683,7 +661,7 @@ func AmountDescriptorAccountIDs(amount types.TransactionAmountResolution) ([]str
 		if binding.Source != "provider" {
 			continue
 		}
-		provider, ok := LookupAmountProvider(binding.Provider)
+		provider, ok := lookupAmountProvider(binding.Provider)
 		if !ok || provider.accountReferences == nil {
 			continue
 		}
@@ -700,7 +678,7 @@ func AmountDescriptorAccountIDs(amount types.TransactionAmountResolution) ([]str
 
 // ValidateAmountDescriptor validates a descriptor and returns dependencies.
 func ValidateAmountDescriptor(amount types.TransactionAmountResolution, references *AmountReferenceContext) ([]string, error) {
-	resolver, ok := LookupAmountResolver(amount.Resolver)
+	resolver, ok := lookupAmountResolver(amount.Resolver)
 	if !ok {
 		return nil, amtErrf("Unknown amount resolver '%s'.", amount.Resolver)
 	}
@@ -727,7 +705,7 @@ func ValidateAmountDescriptor(amount types.TransactionAmountResolution, referenc
 		if binding.Source == "literal" {
 			continue
 		}
-		provider, ok := LookupAmountProvider(binding.Provider)
+		provider, ok := lookupAmountProvider(binding.Provider)
 		if !ok {
 			return nil, amtErrf("Unknown amount provider '%s' for input '%s'.", binding.Provider, name)
 		}
@@ -750,7 +728,7 @@ func ValidateAmountDescriptor(amount types.TransactionAmountResolution, referenc
 // ResolveTransactionAmountDescriptor resolves a transaction amount.
 // Resolver and provider implementations come from the registry.
 func ResolveTransactionAmountDescriptor(amount types.TransactionAmountResolution, ctx *AmountProviderContext) (float64, error) {
-	resolver, ok := LookupAmountResolver(amount.Resolver)
+	resolver, ok := lookupAmountResolver(amount.Resolver)
 	if !ok {
 		return 0, amtErrf("Unknown amount resolver '%s'.", amount.Resolver)
 	}
@@ -774,7 +752,7 @@ func ResolveTransactionAmountDescriptor(amount types.TransactionAmountResolution
 			}
 			value = literal
 		} else {
-			provider, ok := LookupAmountProvider(binding.Provider)
+			provider, ok := lookupAmountProvider(binding.Provider)
 			if !ok {
 				return 0, amtErrf("Unknown amount provider '%s'.", binding.Provider)
 			}

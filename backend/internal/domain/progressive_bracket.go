@@ -20,7 +20,7 @@ import (
 // like every other transaction amount: scale annual tables to the rule's
 // frequency when authoring. Annual caps come from the rule, not the resolver.
 func init() {
-	RegisterAmountResolver(
+	registerAmountResolver(
 		"progressive-bracket",
 		"Progressive tax liability on (gross - pretax - deduction).",
 		resolverDefinition{

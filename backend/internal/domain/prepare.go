@@ -30,14 +30,6 @@ func (e *SimulationPreparationError) Error() string {
 	return message
 }
 
-func applyHistoricalState(model *types.FinancialModel, projectionStartDate string) (*SimulationState, []types.HistoricalObservationSnapshot, bool, error) {
-	applied, err := applyChronologicalHistory(model, projectionStartDate)
-	if err != nil {
-		return nil, nil, false, err
-	}
-	return applied.state, applied.snapshots, applied.includeStartDateEvents, nil
-}
-
 // appliedHistory is the chronological application result shared by current
 // position and projection preparation: one calculation authority.
 type appliedHistory struct {
@@ -52,20 +44,6 @@ type appliedHistory struct {
 	noopCheckpointKeys map[ObservationKey]struct{}
 }
 
-// applyChronologicalHistory applies recorded history through the end of projectionStartDate.
-func applyChronologicalHistory(model *types.FinancialModel, projectionStartDate string) (*appliedHistory, error) {
-	cutInstant, err := dayCloseUnix(projectionStartDate)
-	if err != nil {
-		return nil, &SimulationPreparationError{Issues: []types.ModelValidationIssue{{
-			Severity: types.SeverityError,
-			Code:     "settings.projection-start.format",
-			Message:  fmt.Sprintf("fallbackProjectionStartDate must be a YYYY-MM-DD calendar date (got %q).", projectionStartDate),
-			Path:     []any{"fallbackProjectionStartDate"},
-		}}}
-	}
-	return applyChronologicalHistoryAt(model, projectionStartDate, cutInstant)
-}
-
 // historyEvent is the single unified input for applying recorded history: either one transaction/rule
 // occurrence at its effective instant or one absolute observation. There
 // are no date-wide gates, no per-day phases, and no identity-suppression
@@ -77,24 +55,6 @@ type historyEvent struct {
 	occurrence    DatedTransactionOccurrence
 	execDate      string
 	seq           int
-}
-
-// applyChronologicalHistoryAt applies one sorted event stream through the
-// cut instant. Every event at or before cutInstant is applied; everything
-// after is future. Observations SET their account balance; transactions CHANGE
-// balances; a later observation SETS that account again.
-//
-//   - Recurrence instances take effect at the day-close instant of their
-//     date, so a rule at 23:59:59 executes BEFORE an observation at the
-//     same instant (movement before anchor preserves day-close meaning).
-//   - Every one-time transaction carries its stored Unix time, including 00:00.
-//   - Transactions execute before an observation on a tie; owner observations
-//     execute last at the same instant.
-//   - Each account anchors independently. Observations sort by instant, so
-//     arrival order never matters and a backdated observation cannot roll
-//     the latest state back.
-func applyChronologicalHistoryAt(model *types.FinancialModel, projectionStartDate string, cutInstant int64) (*appliedHistory, error) {
-	return applyChronologicalHistoryAtMode(model, projectionStartDate, cutInstant, true)
 }
 
 // historyEarliestDay is the rule-expansion lower bound for history replay:
@@ -115,12 +75,11 @@ func historyEarliestDay(model *types.FinancialModel, projectionStartDate string)
 // history: every transaction/rule occurrence at its effective instant plus
 // every absolute observation. There are no date-wide gates, no per-day
 // phases, and no identity-suppression maps: one sorted list, one forward
-// pass. The caller selects the occurrence set through schedules: nil replays
-// recorded actuals only, the model schedules add modeled occurrences for
-// transaction ledgers.
-func collectHistoryEvents(model *types.FinancialModel, earliestDay, projectionStartDate string, cutInstant int64, schedules []types.Schedule) ([]historyEvent, error) {
+// pass. The model schedules always add modeled occurrences for transaction
+// ledgers.
+func collectHistoryEvents(model *types.FinancialModel, earliestDay, projectionStartDate string, cutInstant int64) ([]historyEvent, error) {
 	var history ResolvedOccurrences
-	history, err := ResolveOccurrences(schedules, model.Transactions, earliestDay, projectionStartDate, true)
+	history, err := ResolveOccurrences(model.Schedules, model.Transactions, earliestDay, projectionStartDate, true)
 	if err != nil {
 		return nil, err
 	}
@@ -283,86 +242,6 @@ func applyHistoryObservation(runtime *TransitionRuntime, observation types.Check
 	runtime.State.Balances[observation.AccountID] = observation.Balance
 }
 
-// runRecordedHistoryEvents makes one forward pass over the sorted stream.
-// Daily snapshots sample the running state: each calendar day flushes once
-// when the next day begins (and once at the end), so rows stay samples,
-// not phases.
-func runRecordedHistoryEvents(transitions *TransitionRuntime, events []historyEvent) (*historyEvidence, error) {
-	evidence := &historyEvidence{
-		latestObserved:     map[string]types.Checkpoint{},
-		noopCheckpointKeys: map[ObservationKey]struct{}{},
-	}
-	currentDay := ""
-	flushDay := func() {
-		if currentDay == "" {
-			return
-		}
-		snapshot := types.HistoricalObservationSnapshot{
-			Date:     currentDay,
-			Balances: SnapshotBalances(transitions.State.Balances),
-		}
-		evidence.snapshots = append(evidence.snapshots, snapshot)
-	}
-	for _, event := range events {
-		if event.execDate != currentDay {
-			flushDay()
-			currentDay = event.execDate
-		}
-		if event.isObservation {
-			applyHistoryObservation(transitions, event.checkpoint, evidence, true)
-			continue
-		}
-		historicalActual := event.occurrence.Rule == nil
-		if err := executeHistoryOccurrence(transitions, event.occurrence, event.execDate, historicalActual); err != nil {
-			return nil, err
-		}
-	}
-	flushDay()
-	return evidence, nil
-}
-
-// applyChronologicalHistoryAtMode replays one sorted event stream. Modeled
-// history includes schedule occurrences for timeline evidence and transaction
-// ledgers. Recorded history omits them so only recorded actuals move the
-// authoritative balance after a checkpoint.
-func applyChronologicalHistoryAtMode(model *types.FinancialModel, projectionStartDate string, cutInstant int64, includeScheduleOccurrences bool) (*appliedHistory, error) {
-	for _, checkpoint := range model.Checkpoints {
-		day := FormatIsoDate(time.Unix(CheckpointInstant(checkpoint), 0).UTC())
-		if CompareIsoDates(day, projectionStartDate) > 0 {
-			return nil, &SimulationPreparationError{Issues: []types.ModelValidationIssue{{
-				Severity: types.SeverityError,
-				Code:     "checkpoint.date.future",
-				Message: fmt.Sprintf("Checkpoint for '%s' is after the projection start (%s).",
-					checkpoint.AccountID, projectionStartDate),
-				Path: []any{"checkpoints"},
-			}}}
-		}
-	}
-
-	schedules := model.Schedules
-	if !includeScheduleOccurrences {
-		schedules = nil
-	}
-	events, err := collectHistoryEvents(model, historyEarliestDay(model, projectionStartDate), projectionStartDate, cutInstant, schedules)
-	if err != nil {
-		return nil, err
-	}
-	historyReplayPasses.Add(1)
-	transitions := newHistoryRuntime(model, projectionStartDate)
-	evidence, err := runRecordedHistoryEvents(transitions, events)
-	if err != nil {
-		return nil, err
-	}
-
-	return &appliedHistory{
-		state:                  &transitions.State,
-		snapshots:              evidence.snapshots,
-		includeStartDateEvents: true,
-		latestObserved:         evidence.latestObserved,
-		noopCheckpointKeys:     evidence.noopCheckpointKeys,
-	}, nil
-}
-
 // runUnifiedHistoryEvents makes one forward pass over the sorted stream over
 // two runtimes at once: recorded actuals plus observations move the recorded
 // balance authority, while every occurrence (including schedule instances)
@@ -419,7 +298,12 @@ func runUnifiedHistoryEvents(recorded, modeled *TransitionRuntime, events []hist
 // authoritative balance baseline; modeled schedule instances additionally
 // feed the transaction ledgers both share. The merged state carries recorded
 // balances with modeled ledgers, exactly as the former two-pass preparation
-// assembled them.
+// assembled them. Every event at or before the cut instant is applied and
+// everything after is future; observations SET their account balance while
+// transactions CHANGE balances. Recurrence instances take effect at the
+// day-close instant of their date, transactions execute before an
+// observation on a tie with owner observations last at the same instant,
+// and each account anchors independently so arrival order never matters.
 func applyChronologicalHistoryUnified(model *types.FinancialModel, projectionStartDate string, cutInstant int64) (*appliedHistory, error) {
 	for _, checkpoint := range model.Checkpoints {
 		day := FormatIsoDate(time.Unix(CheckpointInstant(checkpoint), 0).UTC())
@@ -434,7 +318,7 @@ func applyChronologicalHistoryUnified(model *types.FinancialModel, projectionSta
 		}
 	}
 
-	events, err := collectHistoryEvents(model, historyEarliestDay(model, projectionStartDate), projectionStartDate, cutInstant, model.Schedules)
+	events, err := collectHistoryEvents(model, historyEarliestDay(model, projectionStartDate), projectionStartDate, cutInstant)
 	if err != nil {
 		return nil, err
 	}

@@ -76,7 +76,7 @@ func TestListAmountSpecsAreMinimalWiring(t *testing.T) {
 }
 
 func TestAmountSpecsDeriveFromRegistry(t *testing.T) {
-	RegisterAmountResolver("test-spec-resolver", "Test spec resolver.", resolverDefinition{
+	registerAmountResolver("test-spec-resolver", "Test spec resolver.", resolverDefinition{
 		configFields: []AmountFieldSpec{{Key: "custom", Kind: "money", Required: true}},
 		requiredInputs: func(config map[string]types.JsonValue) ([]string, error) {
 			return []string{}, nil
@@ -85,7 +85,7 @@ func TestAmountSpecsDeriveFromRegistry(t *testing.T) {
 			return 0, nil
 		},
 	})
-	RegisterAmountProvider("test-spec-provider", "Test spec provider.", providerDefinition{
+	registerAmountProvider("test-spec-provider", "Test spec provider.", providerDefinition{
 		argFields: []AmountFieldSpec{{Key: "custom", Kind: "account", Required: true}},
 		resolve: func(args map[string]types.JsonValue, ctx *AmountProviderContext) (float64, error) {
 			return 0, nil

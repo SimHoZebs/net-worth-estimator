@@ -59,7 +59,7 @@ func TestTimestampedSameDayObservationAndLaterActual(t *testing.T) {
 func TestTimestampedLaterObservationAnchorsAgain(t *testing.T) {
 	model := observerFixture()
 	model.Checkpoints[1].Balance = 850
-	applied, err := applyChronologicalHistory(model, "2026-03-10")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-03-10", mustDayCloseUnix(t, "2026-03-10"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestTimestampedStaleObservationDoesNotRollBack(t *testing.T) {
 		},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	applied, err := applyChronologicalHistory(model, "2026-03-10")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-03-10", mustDayCloseUnix(t, "2026-03-10"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestTimestampedTiePolicyTransactionsFirst(t *testing.T) {
 		},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	applied, err := applyChronologicalHistory(model, "2026-03-10")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-03-10", mustDayCloseUnix(t, "2026-03-10"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestTimestampedOwnerWinsSameInstantOnly(t *testing.T) {
 		},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	applied, err := applyChronologicalHistory(model, "2026-03-10")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-03-10", mustDayCloseUnix(t, "2026-03-10"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestTransferLegsAnchorIndependently(t *testing.T) {
 		},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	applied, err := applyChronologicalHistory(model, "2026-03-10")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-03-10", mustDayCloseUnix(t, "2026-03-10"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -464,7 +464,7 @@ func TestHistoricalRulesKeepFundingClamps(t *testing.T) {
 	model.Transactions = []types.Transaction{
 		{ID: "drain", Name: "Drain", SourceAccountID: &drain, Amount: expenseAmount("1500"), TransactionTime: unixAt(10, 10), PostedTime: unixAt(10, 10), Enabled: true, Source: "user"},
 	}
-	applied, err := applyChronologicalHistory(model, "2026-03-10")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-03-10", mustDayCloseUnix(t, "2026-03-10"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -528,7 +528,7 @@ func TestBankActualBeforeLatestAnchorAbsorbedOnce(t *testing.T) {
 		},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	applied, err := applyChronologicalHistory(model, "2026-03-10")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-03-10", mustDayCloseUnix(t, "2026-03-10"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -608,7 +608,7 @@ func TestCheckpointMismatchProducesNoDerivedSnapshotFields(t *testing.T) {
 		}},
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	applied, err := applyChronologicalHistory(model, "2026-03-10")
+	applied, err := applyChronologicalHistoryUnified(model, "2026-03-10", mustDayCloseUnix(t, "2026-03-10"))
 	if err != nil {
 		t.Fatal(err)
 	}

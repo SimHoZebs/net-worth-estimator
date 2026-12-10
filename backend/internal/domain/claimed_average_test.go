@@ -236,7 +236,7 @@ func TestClaimedAverageScheduleTightShape(t *testing.T) {
 }
 
 func TestClaimedAverageProviderResolution(t *testing.T) {
-	def, ok := LookupAmountProvider(ClaimedAverageProvider)
+	def, ok := lookupAmountProvider(ClaimedAverageProvider)
 	if !ok {
 		t.Fatalf("claimed-average provider not registered")
 	}

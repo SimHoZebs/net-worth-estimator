@@ -15,23 +15,12 @@ type thresholdAccumulator struct {
 	totalRuns    int
 }
 
-// NewReachedDateReader builds the Reader plugin: a reader definition
+// newReachedDateEvaluator builds the Reader plugin: a reader definition
 // for evaluations whose outcome is "the first date a measure crossed a
 // target". This is the entire plugin contract for this family — type, name,
 // config validation, path evaluation, and the deterministic satisfied
 // predicate. Accumulation, finalization, and stochastic status come from
 // the shared wiring.
-
-func NewReachedDateReader(
-	evalType, name string,
-	parse func(config any) (any, error),
-	evaluate func(ctx *ReaderContext, config any) (PathResult, error),
-	satisfied func(deterministic PathResult) bool,
-) *Evaluator {
-	definition := newReachedDateEvaluator(evalType, name, parse, evaluate, satisfied)
-	return &definition
-}
-
 func newReachedDateEvaluator(
 	evalType, name string,
 	parse func(config any) (any, error),
@@ -137,7 +126,7 @@ func datePercentile(sortedDates []string, percentile float64) *string {
 }
 
 var netWorthThresholdDefinition = func() *Evaluator {
-	definition := NewReachedDateReader(
+	definition := newReachedDateEvaluator(
 		types.EvaluationTypeNetWorthThreshold,
 		"Net worth threshold",
 		typedConfigParser(ParseThresholdConfig),
@@ -153,5 +142,5 @@ var netWorthThresholdDefinition = func() *Evaluator {
 	definition.ConfigType = reflect.TypeFor[types.NetWorthThresholdConfig]()
 	definition.References = thresholdReferences
 	definition.RewriteReferences = rewriteThresholdReferences
-	return definition
+	return &definition
 }()
