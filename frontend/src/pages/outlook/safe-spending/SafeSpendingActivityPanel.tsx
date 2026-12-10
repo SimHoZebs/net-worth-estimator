@@ -60,8 +60,13 @@ export function SafeSpendingActivityPanel({
 							key={card.id}
 							className="flex items-center justify-between gap-3 text-sm"
 						>
-							<span className="text-muted-foreground">{card.name}</span>
-							<span className="font-semibold text-foreground">
+							{/* min-w-0 + anywhere-break keeps a spaceless card
+							    name from sizing the grid track past the sheet;
+							    spaced names still wrap at word boundaries. */}
+							<span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+								{card.name}
+							</span>
+							<span className="shrink-0 font-semibold text-foreground">
 								{amountText(card.amount)}
 							</span>
 						</div>

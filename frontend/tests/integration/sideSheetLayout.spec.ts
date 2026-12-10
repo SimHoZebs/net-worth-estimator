@@ -1,5 +1,9 @@
 import { expect, request, test, type Locator, type Page } from "./base.ts";
-import { FIXTURE_API, readSavedServerModel } from "./fixture.ts";
+import {
+	FIXTURE_API,
+	readSavedServerModel,
+	stampFixtureOnboarding,
+} from "./fixture.ts";
 
 // Behavioural journeys for the transaction detail sheet and the safe-spending
 // sheets: focus and Escape handling, save round-trips, dirty guards, and the
@@ -725,6 +729,250 @@ test("safe spending keeps the transaction sort for the page session", async ({
 			.getByRole("dialog", { name: "Safe spending" })
 			.getByRole("button", { name: /^Sort transactions: Oldest first/ }),
 	).toBeVisible();
+});
+
+// Regression: long transaction titles (and a spaceless card name) sized the
+// sheet's grid tracks to their full nowrap min-content, so the Safe Spending
+// sheet scrolled sideways instead of ellipsizing. The Details activity
+// tables fit because their scroll container is a direct grid item; the
+// Spending tab's merchant rows and drill-down nested theirs inside
+// visible-overflow grid items, and the token card name blew out the
+// breakdown and per-card rows the same way.
+test("safe spending long titles ellipsize without sideways scrolling", async ({
+	page,
+}) => {
+	const spacedTitle =
+		"Long mobile transaction title that must use the full available column width at narrow mobile sizes";
+	const tokenTitle =
+		"VERYLONGTOKENWITHOUTSPACES1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+	const cashTitle =
+		"Long cash payment title that also must ellipsize at narrow mobile widths in the cash payments section";
+	const tokenCardName =
+		"VeryLongCardAccountNameTokenWithoutSpacesForOverflow1234567890ABCDEF";
+	const expression = (value: number) => ({
+		resolver: "expression",
+		config: { expression: String(value) },
+		inputs: {},
+	});
+	const api = await request.newContext();
+	try {
+		const reset = await api.post(`${FIXTURE_API}/__fixture/reset`, {
+			data: { bankTransactions: [] },
+		});
+		expect(reset.ok(), await reset.text()).toBe(true);
+		await stampFixtureOnboarding(api);
+		const read = await api.get(`${FIXTURE_API}/v1/financial-model`);
+		expect(read.ok()).toBe(true);
+		const { model: baseline } = await read.json();
+		const mkAccount = (
+			id: string,
+			name: string,
+			kind: string,
+			closing: number | null,
+		) => ({
+			id,
+			name,
+			kind,
+			enabled: true,
+			minBalance: kind === "cash" ? 0 : null,
+			maxBalance: kind === "debt" ? 0 : null,
+			statementClosingDay: closing,
+			statementClosingDaySource: closing ? "owner" : null,
+			color: "#2f6f4f",
+			display: {
+				name,
+				components: [{ accountId: id, role: "primary" }],
+				interestScheduleId: "",
+				paymentScheduleId: "",
+			},
+		});
+		const noon = new Date();
+		noon.setHours(12, 0, 0, 0);
+		const posted = Math.floor(noon.getTime() / 1000);
+		const charge = (
+			id: string,
+			name: string,
+			source: string,
+			destinations: string[],
+			value: number,
+		) => ({
+			id,
+			name,
+			sourceAccountId: source,
+			destinations,
+			amount: expression(value),
+			transactionTime: posted,
+			postedTime: posted,
+			enabled: true,
+		});
+		const imported = await api.post(`${FIXTURE_API}/v1/model/import`, {
+			data: {
+				model: {
+					...baseline,
+					accounts: [
+						...baseline.accounts,
+						mkAccount("overflow-card", tokenCardName, "credit_card", 19),
+						mkAccount("overflow-cash", "Overflow checking", "cash", null),
+					],
+					checkpoints: [
+						...baseline.checkpoints,
+						{
+							AccountId: "overflow-card",
+							Balance: -180,
+							source: "user",
+							observedAt: posted - 3600,
+						},
+						{
+							AccountId: "overflow-cash",
+							Balance: 1000,
+							source: "user",
+							observedAt: posted - 3600,
+						},
+					],
+					transactions: [
+						...baseline.transactions,
+						charge(
+							"01900000-0000-7000-8000-000000000097",
+							spacedTitle,
+							"overflow-card",
+							[],
+							100,
+						),
+						charge(
+							"01900000-0000-7000-8000-000000000096",
+							tokenTitle,
+							"overflow-card",
+							[],
+							80,
+						),
+						charge(
+							"01900000-0000-7000-8000-000000000095",
+							cashTitle,
+							"overflow-cash",
+							["overflow-card"],
+							80,
+						),
+					],
+				},
+			},
+		});
+		expect(imported.ok(), await imported.text()).toBe(true);
+		const settings = await api.put(`${FIXTURE_API}/v1/safe-spending-settings`, {
+			data: {
+				cardAccountIds: ["overflow-card"],
+				cashAccountIds: ["overflow-cash"],
+				incomeScheduleIds: ["salary"],
+				billScheduleIds: null,
+			},
+		});
+		expect(settings.ok(), await settings.text()).toBe(true);
+	} finally {
+		await api.dispose();
+	}
+
+	await page.goto("/outlook?detail=safe-spending&tab=details");
+	const drawer = page.getByRole("dialog", { name: "Safe spending" });
+	await expect(
+		drawer.getByRole("heading", { name: "Spending on open statements" }),
+	).toBeVisible();
+	const rowButton = (title: string) =>
+		drawer.getByRole("button", { name: new RegExp(`^View ${title} `) });
+	await expect(rowButton(spacedTitle)).toBeVisible();
+	// The token card name must actually render (per-card row and the
+	// breakdown due-item label), so those hunks are pinned by a visible
+	// token name rather than by the seed alone.
+	await expect(drawer.getByText(tokenCardName).first()).toBeVisible();
+
+	async function expectSheetFits(): Promise<void> {
+		// The tab strip is a deliberate scroll region at 320px; the panel,
+		// sheet body, and every table container inside the drawer are not.
+		const geometry = await drawer.evaluate((root) => {
+			const overflowOf = (el: Element) => {
+				const node = el as HTMLElement;
+				return node.scrollWidth - node.clientWidth;
+			};
+			const panel = root.querySelector('[data-slot="tabs-content"]');
+			const body = root.querySelector('[data-slot="sheet-body"]');
+			return {
+				document: document.documentElement.scrollWidth - window.innerWidth,
+				panel: panel ? overflowOf(panel) : 0,
+				body: body ? overflowOf(body) : 0,
+				tables: [...root.querySelectorAll('[data-slot="table-container"]')].map(
+					overflowOf,
+				),
+			};
+		});
+		expect(geometry.document).toBeLessThanOrEqual(1);
+		expect(geometry.panel).toBeLessThanOrEqual(1);
+		expect(geometry.body).toBeLessThanOrEqual(1);
+		for (const table of geometry.tables) expect(table).toBeLessThanOrEqual(1);
+	}
+
+	async function expectTitleEllipsizes(button: Locator): Promise<void> {
+		const geometry = await button.evaluate((btn) => {
+			const titleEl = btn.querySelector("th strong") as HTMLElement;
+			const amountEl = btn
+				.closest("tr")
+				?.querySelector("td strong") as HTMLElement;
+			return {
+				titleScroll: titleEl.scrollWidth,
+				titleClient: titleEl.clientWidth,
+				textOverflow: getComputedStyle(titleEl).textOverflow,
+				titleAttr: titleEl.getAttribute("title"),
+				amountScroll: amountEl.scrollWidth,
+				amountClient: amountEl.clientWidth,
+			};
+		});
+		expect(geometry.titleScroll).toBeGreaterThan(geometry.titleClient);
+		expect(geometry.textOverflow).toBe("ellipsis");
+		expect(geometry.titleAttr).toBeTruthy();
+		expect(geometry.amountScroll).toBeLessThanOrEqual(
+			geometry.amountClient + 1,
+		);
+	}
+
+	for (const width of [1280, 390, 320]) {
+		await page.setViewportSize({ width, height: 844 });
+		await expectSheetFits();
+		await expectTitleEllipsizes(rowButton(spacedTitle));
+		await expectTitleEllipsizes(rowButton(tokenTitle));
+		await expectTitleEllipsizes(rowButton(cashTitle));
+
+		await drawer.getByRole("tab", { name: /^Spending/ }).click();
+		await expectSheetFits();
+		const merchant = drawer
+			.locator("button[aria-expanded]")
+			.filter({ hasText: spacedTitle })
+			.first();
+		await expect(merchant).toBeVisible();
+		const label = await merchant.evaluate((btn, title) => {
+			const node = [...btn.querySelectorAll("span")].find(
+				(span) => span.getAttribute("title") === title,
+			) as HTMLElement;
+			return {
+				scroll: node.scrollWidth,
+				client: node.clientWidth,
+				textOverflow: getComputedStyle(node).textOverflow,
+				titleAttr: node.getAttribute("title"),
+			};
+		}, spacedTitle);
+		expect(label.scroll).toBeGreaterThan(label.client);
+		expect(label.textOverflow).toBe("ellipsis");
+		expect(label.titleAttr).toBe(spacedTitle);
+
+		const drillToggle = drawer
+			.locator("button[aria-expanded]")
+			.filter({ hasText: "Uncategorized" })
+			.first();
+		if ((await drillToggle.getAttribute("aria-expanded")) === "false")
+			await drillToggle.click();
+		await expect(rowButton(spacedTitle)).toBeVisible();
+		await expectSheetFits();
+		await expectTitleEllipsizes(rowButton(spacedTitle));
+
+		await drawer.getByRole("tab", { name: /^Details/ }).click();
+		await expectSheetFits();
+	}
 });
 
 test.describe("side sheet narrow layout", () => {

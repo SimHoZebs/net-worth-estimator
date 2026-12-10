@@ -90,7 +90,14 @@ function SpendingRow({
 			>
 				{renderRowIcon(row, iconKey)}
 				<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<span className="truncate text-sm font-semibold text-foreground">
+					{/* Containment zeroes the label's intrinsic contribution:
+					    truncate clips the paint, but the nowrap min-content
+					    would otherwise size the li grid track to the full
+					    merchant/category name and scroll the sheet sideways. */}
+					<span
+						title={row.label}
+						className="truncate text-sm font-semibold text-foreground [contain:inline-size]"
+					>
 						{row.label}
 					</span>
 					<span className="text-xs text-muted-foreground">
@@ -317,7 +324,10 @@ export function SafeSpendingSpendingPanel({
 											className="flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
 										>
 											<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-												<span className="truncate text-sm font-semibold text-foreground">
+												<span
+													title={charge.name}
+													className="truncate text-sm font-semibold text-foreground [contain:inline-size]"
+												>
 													{charge.name}
 												</span>
 												<span className="text-xs text-muted-foreground">

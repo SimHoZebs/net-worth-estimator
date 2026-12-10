@@ -62,7 +62,14 @@ export function BudgetMetric({
 					: "flex flex-wrap items-baseline justify-between gap-x-3",
 			)}
 		>
-			<dt className={primary ? "font-medium" : "text-muted-foreground"}>
+			{/* overflow-wrap:anywhere matches the value side: a spaceless
+			    label token must break instead of widening the sheet. */}
+			<dt
+				className={cn(
+					"min-w-0 [overflow-wrap:anywhere]",
+					primary ? "font-medium" : "text-muted-foreground",
+				)}
+			>
 				{label}
 			</dt>
 			<dd
