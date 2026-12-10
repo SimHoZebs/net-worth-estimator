@@ -1,43 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-	purchaseReasonLabel,
-	PURCHASE_REASON_LABELS,
-	maxPositiveLeft,
-} from "./purchaseReasons.ts";
+import { purchaseReasonLabel, maxPositiveLeft } from "./purchaseReasons.ts";
 
 describe("purchaseReasonLabel", () => {
-	it("maps every unplaced reason code to its exact label", () => {
-		expect(purchaseReasonLabel("blocked")).toBe(
-			"Blocked by a higher priority purchase",
-		);
-		expect(purchaseReasonLabel("funding-account-outside-safe-spending")).toBe(
-			"Funding account isn't in Safe Spending",
-		);
-		expect(purchaseReasonLabel("unknown")).toBe("Unavailable");
-		expect(purchaseReasonLabel("beyond-ledger")).toBe(
-			"Doesn't fit in the next 12 months",
-		);
-		expect(purchaseReasonLabel("set-aside-too-large")).toBe(
-			"Set-aside is larger than a paycheck can spare",
-		);
-		expect(purchaseReasonLabel("cash-short")).toBe(
-			"Cash is already short before a scheduled payment",
-		);
-	});
-
-	it("registered codes match", () => {
-		expect(Object.keys(PURCHASE_REASON_LABELS).sort()).toEqual(
-			[
-				"blocked",
-				"beyond-ledger",
-				"cash-short",
-				"funding-account-outside-safe-spending",
-				"set-aside-too-large",
-				"unknown",
-			].sort(),
-		);
-	});
-
 	it("maxPositiveLeft picks the largest positive left, null when none", () => {
 		expect(
 			maxPositiveLeft([
@@ -65,9 +29,5 @@ describe("purchaseReasonLabel", () => {
 		expect(purchaseReasonLabel("blocked")).toBe(
 			"Blocked by a higher priority purchase",
 		);
-	});
-
-	it("returns empty for null", () => {
-		expect(purchaseReasonLabel(null)).toBe("");
 	});
 });

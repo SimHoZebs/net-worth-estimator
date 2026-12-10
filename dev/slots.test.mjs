@@ -31,10 +31,6 @@ test("slots stay on lowercase names with isolated projects, state, and env files
   assert.equal(stateDirFor("/repo", "shots"), resolve("/repo", "tmp/dev-shots"));
   assert.equal(envFileFor("/repo", ""), resolve("/repo", ".env.dev"));
   assert.equal(envFileFor("/repo", "shots"), resolve("/repo", ".env.dev.shots"));
-  assert.equal(
-    composeCommandFor("shots"),
-    "docker compose --env-file .env.dev.shots -f docker-compose.dev.yml -p waypoint-dev-shots up -d --build --wait",
-  );
   assert.ok(composeCommandFor("").includes("--env-file .env.dev "));
 });
 

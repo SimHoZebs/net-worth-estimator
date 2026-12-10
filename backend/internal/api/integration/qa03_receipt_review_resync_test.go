@@ -128,25 +128,17 @@ func TestQA03ImageReceiptReviewSurvivesBankResyncWithHarnessExtraction(t *testin
 	}
 	handler := New(scoped, Config{ReceiptSource: source})
 
-	upload := qa03UploadToTransaction(t, handler, targetID, receiptmock.SampleImage)
-	receipt := decodeReceipt(t, upload)
-	if receipt.Extraction != nil {
-		t.Fatal("upload must not trigger extraction")
-	}
-
+	// Setup only: upload, extract (harness adapter), and confirm a
+	// corrected merchant, so the re-sync leg below has reviewed evidence
+	// to preserve. The upload/extract/confirm assertions themselves live
+	// with the receipt handler tests.
+	receipt := decodeReceipt(t, qa03UploadToTransaction(t, handler, targetID, receiptmock.SampleImage))
 	extracted := decodeReceipt(t, receiptRequest(handler, "POST", "/v1/receipts/"+receipt.ID+"/extract", nil))
-	if extracted.Extraction == nil || extracted.Status != "ready" {
-		t.Fatalf("extraction = %+v, want ready evidence from the harness adapter", extracted)
-	}
-
 	details := extracted.Extraction.Details
 	details.Merchant = "Corrected corner store"
-	confirmed := decodeReceipt(t, receiptRequest(handler, "PATCH", "/v1/receipts/"+receipt.ID, map[string]any{
+	_ = decodeReceipt(t, receiptRequest(handler, "PATCH", "/v1/receipts/"+receipt.ID, map[string]any{
 		"revision": extracted.Revision, "details": details, "confirm": true,
 	}))
-	if confirmed.Confirmed == nil || confirmed.Confirmed.Merchant != "Corrected corner store" {
-		t.Fatalf("confirmed = %+v, want the corrected merchant", confirmed)
-	}
 
 	// A second bank sync carrying the same rows plus one new row is the
 	// real re-sync path: reconcile must not duplicate or rewrite.
@@ -188,10 +180,10 @@ func TestQA03ImageReceiptReviewSurvivesBankResyncWithHarnessExtraction(t *testin
 }
 
 // A mail receipt scanned through the real Gmail scan/storage path keeps its
-// confirmed correction and original extraction across a bank re-sync, and
-// repeat scans dedupe instead of duplicating. The Gmail fetch boundary is a
-// fake fetcher (real Google OAuth is out of scope); the scan, triage,
-// storage, review, and sync paths are production code.
+// confirmed correction and original extraction across a bank re-sync. The
+// Gmail fetch boundary is a fake fetcher (real Google OAuth is out of
+// scope); the scan, triage, storage, review, and sync paths are production
+// code.
 func TestQA03MailReceiptReviewSurvivesBankResyncWithFakeGmailFetch(t *testing.T) {
 	transport := &gmailFakeTransport{}
 	service := newGmailTestService(transport)
@@ -220,13 +212,11 @@ func TestQA03MailReceiptReviewSurvivesBankResyncWithFakeGmailFetch(t *testing.T)
 	handler := New(scoped, Config{GmailService: service, GmailFrontendBaseURL: "https://app.example"})
 	connectGmailForScan(t, handler)
 
-	code, summary := scanGmail(t, handler)
-	if code != http.StatusOK {
-		t.Fatalf("scan = %d", code)
-	}
-	if summary.Receipts != 1 || summary.Triaged != 2 {
-		t.Fatalf("summary = %+v, want 1 receipt of 2 triaged", summary)
-	}
+	// Setup only: scan, list, and confirm a corrected reference, so the
+	// re-sync legs below have a reviewed mail receipt to preserve. The
+	// scan/list/review assertions themselves live with the Gmail receipt
+	// tests.
+	scanGmail(t, handler)
 
 	listResponse := httptest.NewRecorder()
 	handler.ServeHTTP(listResponse, httptest.NewRequest(http.MethodGet, "/v1/integrations/gmail/receipts?verdict=receipt,refund", nil))
@@ -239,11 +229,8 @@ func TestQA03MailReceiptReviewSurvivesBankResyncWithFakeGmailFetch(t *testing.T)
 	if err := json.Unmarshal(listResponse.Body.Bytes(), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Receipts) != 1 || listed.Receipts[0].Reference != "AB-12345" {
-		t.Fatalf("receipts = %+v, want the extracted reference", listed.Receipts)
-	}
-	if listed.Receipts[0].Provenance.Producer == "" {
-		t.Fatalf("receipt = %+v, want source provenance", listed.Receipts[0])
+	if len(listed.Receipts) != 1 {
+		t.Fatalf("receipts = %+v, want the scanned receipt as setup", listed.Receipts)
 	}
 
 	reviewRequest := httptest.NewRequest(http.MethodPatch, "/v1/integrations/gmail/receipts/"+listed.Receipts[0].ID, bytes.NewReader([]byte(`{"correction":{"reference":"AB-12345-CORRECTED"}}`)))
@@ -252,15 +239,6 @@ func TestQA03MailReceiptReviewSurvivesBankResyncWithFakeGmailFetch(t *testing.T)
 	handler.ServeHTTP(reviewResponse, reviewRequest)
 	if reviewResponse.Code != http.StatusOK {
 		t.Fatalf("review = %d %s", reviewResponse.Code, reviewResponse.Body.String())
-	}
-	var reviewed struct {
-		Receipt store.EmailReceipt `json:"receipt"`
-	}
-	if err := json.Unmarshal(reviewResponse.Body.Bytes(), &reviewed); err != nil {
-		t.Fatal(err)
-	}
-	if reviewed.Receipt.Status != store.EmailReceiptStatusConfirmed || reviewed.Receipt.Correction == nil {
-		t.Fatalf("receipt = %+v, want confirmed with correction", reviewed.Receipt)
 	}
 
 	stamp := time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC).Unix()
@@ -282,8 +260,7 @@ func TestQA03MailReceiptReviewSurvivesBankResyncWithFakeGmailFetch(t *testing.T)
 		}
 	}
 
-	// The re-sync must not disturb the mail review, and a repeat scan must
-	// dedupe instead of duplicating either receipts or transactions.
+	// The re-sync must not disturb the mail review.
 	reread := httptest.NewRecorder()
 	handler.ServeHTTP(reread, httptest.NewRequest(http.MethodGet, "/v1/integrations/gmail/receipts?verdict=receipt,refund", nil))
 	var relisted struct {
@@ -296,12 +273,5 @@ func TestQA03MailReceiptReviewSurvivesBankResyncWithFakeGmailFetch(t *testing.T)
 		relisted.Receipts[0].Correction == nil || relisted.Receipts[0].Correction.Reference != "AB-12345-CORRECTED" ||
 		relisted.Receipts[0].Reference != "AB-12345" {
 		t.Fatalf("receipts = %+v, want the confirmed correction over the original extraction", relisted.Receipts)
-	}
-	if code, summary := scanGmail(t, handler); code != http.StatusOK || summary.Skipped != 2 || summary.Triaged != 0 {
-		t.Fatalf("rescan = %d %+v, want 2 skipped", code, summary)
-	}
-	final := qa03BankFacts(t, scoped)
-	if len(final) != len(bankAfter) {
-		t.Fatalf("transactions = %d, want no duplicates from the rescan", len(final))
 	}
 }

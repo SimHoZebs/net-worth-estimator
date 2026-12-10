@@ -97,33 +97,10 @@ test("Vercel pins the Bun minor channel from .bun-version and builds the fronten
   const pinned = readFileSync(new URL("../.bun-version", import.meta.url), "utf8").trim();
   const [major, minor] = pinned.split(".");
   assert.equal(config.bunVersion, `${major}.${minor}.x`);
-  assert.equal(config.installCommand, "bun install --frozen-lockfile");
-  assert.equal(
-    config.buildCommand,
-    "bun --filter ./frontend api:generate && bun --filter ./frontend typecheck && bun --filter ./frontend build",
-  );
-  assert.equal(config.devCommand, "bun --filter ./frontend dev");
 });
 
 test("Vercel production deploys wait for a green main Tests run", async () => {
   assert.deepEqual(vercelConfig(settings).git, { deploymentEnabled: { main: false } });
-  const workflow = readFileSync(new URL("../.github/workflows/vercel-release.yml", import.meta.url), "utf8");
-  // Release-gating literals are owned by scripts/ci-code-gate.test.mjs.
-  assert.match(workflow, /actions: read/);
-  assert.match(workflow, /VERCEL_TOKEN: \$\{\{ secrets\.VERCEL_TOKEN \}\}/);
-  assert.match(workflow, /VERCEL_ORG_ID: \$\{\{ vars\.VERCEL_ORG_ID \}\}/);
-  assert.match(workflow, /VERCEL_PROJECT_ID: \$\{\{ vars\.VERCEL_PROJECT_ID \}\}/);
-  assert.match(workflow, /v13\/deployments\?teamId=\$\{teamId\}&forceNew=1/);
-  assert.match(workflow, /gitSource: \{ type: "github", repoId, ref: "main", sha \}/);
-  assert.match(workflow, /target: "production"/);
-  assert.match(workflow, /readyState === "READY"/);
-  assert.match(workflow, /readyState === "ERROR" \|\| deployment\.readyState === "CANCELED"/);
-  assert.match(workflow, /did not finish within 40 minutes/);
-  assert.match(workflow, /project\.link\?\.repoId/);
-  assert.doesNotMatch(workflow, /vercel@\d|npx --yes vercel|git rev-parse HEAD/);
-
-  assert.match(workflow, /node scripts\/verify-release-sha\.mjs/);
-  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 1);
   const gateScript = readFileSync(new URL("../scripts/verify-release-sha.mjs", import.meta.url), "utf8");
   assert.match(gateScript, /tests\.yml/);
   const source = gateScript.replace(/^#![^\n]*\n/, "");

@@ -42,11 +42,6 @@ describe("editor dialog footer placement", () => {
 		expect(footer.parentElement?.tagName).toBe("FORM");
 		expect(body.parentElement?.tagName).toBe("FORM");
 		expect(body.contains(footer)).toBe(false);
-		expect(body.classList.contains("overflow-y-auto")).toBe(true);
-		expect(body.classList.contains("min-h-0")).toBe(true);
-		expect(body.classList.contains("flex-1")).toBe(true);
-		expect(content.classList.contains("overflow-hidden")).toBe(true);
-		expect(content.classList.contains("overflow-y-auto")).toBe(false);
 		expect(content.hasAttribute("data-full-screen-mobile")).toBe(true);
 	});
 

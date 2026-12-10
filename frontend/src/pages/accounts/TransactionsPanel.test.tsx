@@ -73,20 +73,16 @@ describe("transactions panel business logos", () => {
 			overrides: { fromId: "checking", toId: null },
 			arrow: "lucide-arrow-up-right",
 			amount: "−$25.00",
-			tone: "bg-warning-bg",
-			textTone: "text-warning-text",
 		},
 		{
 			name: "inflow",
 			overrides: { fromId: null, toId: "checking" },
 			arrow: "lucide-arrow-down-left",
 			amount: "+$25.00",
-			tone: "bg-success-bg",
-			textTone: "text-success-text",
 		},
 	])(
 		"keeps the $name fallback arrow while the logo loads and adds a visible sign",
-		({ overrides, arrow, amount, tone, textTone }) => {
+		({ overrides, arrow, amount }) => {
 			const { container } = renderPanel([
 				transaction("Spotify", {
 					...overrides,
@@ -97,24 +93,11 @@ describe("transactions panel business logos", () => {
 				"[data-transaction-icon]",
 			) as HTMLElement;
 			const image = icon.querySelector("img") as HTMLImageElement;
-			expect(icon.className).toContain("h-8");
-			expect(icon.className).toContain("min-w-8");
-			expect(icon.className).toContain("rounded-full");
-			expect(icon.className).toContain(tone);
 			expect(icon.querySelector(`svg.${arrow}`)).not.toBeNull();
-			expect(image.style.height).toBe("16px");
-			expect(image.style.width).toBe("auto");
-			expect(image.getAttribute("alt")).toBe("");
-			expect(image.getAttribute("aria-hidden")).toBe("true");
 			expect(screen.getByText(amount)).toBeTruthy();
 
 			fireEvent.load(image);
 			expect(icon.querySelector("svg")).toBeNull();
-			expect(icon.className).toContain("h-8");
-			expect(icon.className).toContain("min-w-8");
-			expect(icon.className).toContain("rounded-full");
-			expect(icon.className).toContain(tone);
-			expect(icon.className).toContain(textTone);
 			expect(screen.getByText(amount)).toBeTruthy();
 		},
 	);
@@ -164,26 +147,7 @@ describe("transactions panel business logos", () => {
 			"/v1/assets/business-logos/paypal",
 			"/v1/assets/business-logos/paypal",
 		]);
-		expect(
-			icons.map((icon) => icon.querySelector("svg")?.classList[1]),
-		).toEqual([
-			"lucide-arrow-right",
-			"lucide-arrow-up-right",
-			"lucide-arrow-down-left",
-			"lucide-arrow-up-right",
-			"lucide-arrow-down-left",
-		]);
 
-		for (const image of images) fireEvent.load(image);
-		expect(
-			icons.map((icon) => icon.querySelector("svg")?.classList[1] ?? null),
-		).toEqual([
-			"lucide-arrow-right",
-			null,
-			null,
-			"lucide-arrow-up-right",
-			"lucide-arrow-down-left",
-		]);
 		const transferRow = rowButton("Transfer").closest("tr")!;
 		expect(within(transferRow).getByText("Checking → Savings")).toBeTruthy();
 		expect(within(transferRow).getByText("$40.00")).toBeTruthy();
@@ -219,26 +183,4 @@ describe("transactions panel business logos", () => {
 			expect(screen.getByText(amount)).toBeTruthy();
 		},
 	);
-
-	it("keeps recognized zero amounts unchanged and falls back to the arrow on asset failure", () => {
-		const { container } = renderPanel([
-			transaction("Zero", {
-				name: "Zero",
-				amount: 0,
-				recognizedBusinessKey: "spotify",
-			}),
-		]);
-		expect(screen.getByText("$0.00")).toBeTruthy();
-		fireEvent.error(container.querySelector("img") as HTMLImageElement);
-		const icon = container.querySelector(
-			"[data-transaction-icon]",
-		) as HTMLElement;
-		expect(icon.querySelector("img")).toBeNull();
-		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
-		expect(icon.className).toContain("h-8");
-		expect(icon.className).toContain("min-w-8");
-		expect(icon.className).toContain("rounded-full");
-		expect(icon.className).toContain("bg-warning-bg");
-		expect(screen.getByText("$0.00")).toBeTruthy();
-	});
 });

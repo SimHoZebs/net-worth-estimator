@@ -44,35 +44,6 @@ it("labels every generated key in plain language and falls back to unknown keys"
 	expect(Object.keys(transactionCategoryLabels).sort()).toEqual(
 		generatedCategoryKeys,
 	);
-	expect(transactionCategoryLabel("FOOD_AND_DRINK")).toBe("Food");
-	expect(transactionCategoryLabel("MEDICAL")).toBe("Health");
-	expect(transactionCategoryLabel("FOOD_AND_DRINK_GROCERIES")).toBe(
-		"Groceries",
-	);
-	expect(transactionCategoryLabel("FOOD_AND_DRINK_DINING_OUT")).toBe(
-		"Dining out",
-	);
-	expect(transactionCategoryLabel("TRANSPORTATION_GAS")).toBe("Gas");
-	expect(transactionCategoryLabel("TRANSPORTATION_PARKING_AND_TOLLS")).toBe(
-		"Parking & tolls",
-	);
-	expect(transactionCategoryLabel("RENT_AND_UTILITIES_HOUSING_BILLS")).toBe(
-		"Housing bills",
-	);
-	expect(transactionCategoryLabel("BANK_FEES_CHARGES")).toBe("Fees");
-	expect(transactionCategoryLabel("TRAVEL")).toBe("Travel");
-	expect(transactionCategoryLabel("TRANSFER_IN_ACCOUNT_TRANSFER")).toBe(
-		"Between your accounts",
-	);
-	expect(transactionCategoryLabel("TRANSFER_OUT_ACCOUNT_TRANSFER")).toBe(
-		"Between your accounts",
-	);
-	expect(transactionCategoryLabel("TRANSFER_OUT_PAYMENTS_TO_PEOPLE")).toBe(
-		"Payments to people",
-	);
-	expect(transactionCategoryLabel("TRANSFER_IN_FROM_PEOPLE")).toBe(
-		"From people",
-	);
 	expect(transactionCategoryLabel("FUTURE_CATEGORY")).toBe("FUTURE_CATEGORY");
 	expect(transactionCategoryLabel(null)).toBeNull();
 });

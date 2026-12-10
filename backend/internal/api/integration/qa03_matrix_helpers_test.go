@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"testing"
 	"time"
-
-	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
 // Shared helpers for the QA-03 follow-up matrix (part 1 defines the feed
@@ -18,45 +16,10 @@ func qa03ResourceMemberID(t *testing.T, social *qa03Social) string {
 	return social.member
 }
 
-func qa03ResourceOwnerID(t *testing.T, social *qa03Social) string {
-	t.Helper()
-	return social.owner
-}
-
 func qa03Grant(t *testing.T, social *qa03Social, subject, transactionID, audienceType, audienceID string) {
 	t.Helper()
 	qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/grants", subject,
 		`{"transactionId":`+qa03Quote(transactionID)+`,"audienceType":`+qa03Quote(audienceType)+`,"audienceId":`+qa03Quote(audienceID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusCreated)
-}
-
-func qa03OwnerTransaction(t *testing.T, social *qa03Social, id string) types.Transaction {
-	t.Helper()
-	model, err := social.ownerSC.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, transaction := range model.Transactions {
-		if transaction.ID == id {
-			return transaction
-		}
-	}
-	t.Fatalf("owner transaction %s not found", id)
-	return types.Transaction{}
-}
-
-func qa03MemberTransaction(t *testing.T, social *qa03Social, id string) types.Transaction {
-	t.Helper()
-	model, err := social.memberSC.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, transaction := range model.Transactions {
-		if transaction.ID == id {
-			return transaction
-		}
-	}
-	t.Fatalf("member transaction %s not found", id)
-	return types.Transaction{}
 }
 
 func qa03Stranger(t *testing.T, social *qa03Social) string {

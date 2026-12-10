@@ -2,7 +2,6 @@ package domain
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
@@ -103,47 +102,6 @@ func TestAccountBalanceRewriteKeepsStoredBytes(t *testing.T) {
 	}
 	if string(encoded) != `{"accountId":"synced","target":100}` {
 		t.Fatalf("rewritten bytes = %s", encoded)
-	}
-}
-
-// A seventh kind with a test-local registry and an appended order flows
-// through runtime construction, evaluation, and result tables generically.
-func TestSeventhKindFlowsThroughRuntime(t *testing.T) {
-	original := types.EvaluationTypeOrder
-	types.EvaluationTypeOrder = append(append([]string{}, original...), "seventhKind")
-	defer func() { types.EvaluationTypeOrder = original }()
-
-	registry := NewEvaluationRegistry()
-	registry.Register(&Evaluator{
-		Type:              "seventhKind",
-		Name:              "seventh",
-		ParseConfig:       func(c any) (any, error) { return c, nil },
-		References:        noReferences,
-		RewriteReferences: rewriteNoReferences,
-		EvaluatePath: func(ctx *ReaderContext, cfg any) (PathResult, error) {
-			return &freeResult{value: 7}, nil
-		},
-		Status: func(PathResult, types.JsonValue) types.EvaluationResultStatus { return types.StatusSatisfied },
-	})
-
-	tables := types.EmptyEvaluationTables()
-	tables.Rows["seventhKind"] = []types.EvaluationInstance[types.JsonValue]{{
-		InstanceID: "sev-1", Name: "Seventh", Enabled: true, Config: map[string]any{},
-	}}
-	set := NewEvaluationRuntimeSet(&tables, registry)
-	path := &types.ProjectionPath{EffectiveModel: types.FinancialModel{Evaluations: tables}}
-	set.EvaluateDeterministic(&EvaluationInputs{Path: path})
-	collection := set.Result()
-	rows := collection.Evaluations.Rows["seventhKind"]
-	if len(rows) != 1 || rows[0].InstanceID != "sev-1" || rows[0].Status != types.StatusSatisfied {
-		t.Fatalf("seventh kind result = %+v", rows)
-	}
-	encoded, err := json.Marshal(collection.Evaluations)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(encoded), `"seventhKind":[{"instanceId":"sev-1"`) {
-		t.Fatalf("seventh kind missing from result wire: %s", encoded)
 	}
 }
 

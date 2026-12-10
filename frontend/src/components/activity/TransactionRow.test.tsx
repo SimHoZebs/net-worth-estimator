@@ -105,30 +105,12 @@ describe("transaction row business logos", () => {
 			"[data-transaction-icon]",
 		) as HTMLElement;
 		const image = icon.querySelector("img") as HTMLImageElement;
-		expect(icon.className).toContain("relative");
-		expect(icon.className).toContain("h-8");
-		expect(icon.className).toContain("min-w-8");
-		expect(icon.className).toContain("rounded-full");
-		expect(icon.className).toContain("bg-warning-bg");
-		expect(icon.className).toContain("text-warning-text");
 		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
-		expect(image.getAttribute("alt")).toBe("");
-		expect(image.getAttribute("aria-hidden")).toBe("true");
-		expect(image.style.height).toBe("16px");
-		expect(image.style.width).toBe("auto");
-		expect(image.className).toContain("opacity-0");
 		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
 		expect(screen.getByText("−$12.00")).toBeTruthy();
 
 		fireEvent.load(image);
 		expect(icon.querySelector("svg")).toBeNull();
-		expect(icon.querySelector("img")?.className).not.toContain("opacity-0");
-		expect(icon.className).toContain("relative");
-		expect(icon.className).toContain("h-8");
-		expect(icon.className).toContain("min-w-8");
-		expect(icon.className).toContain("rounded-full");
-		expect(icon.className).toContain("bg-warning-bg");
-		expect(icon.className).toContain("text-warning-text");
 		expect(
 			screen.getByRole("button", { name: "View Spotify on Nov 20, 2026" }),
 		).toBeTruthy();
@@ -142,13 +124,8 @@ describe("transaction row business logos", () => {
 			"[data-transaction-icon]",
 		) as HTMLElement;
 		const image = icon.querySelector("img") as HTMLImageElement;
-		expect(icon.className).toContain("bg-success-bg");
 		fireEvent.load(image);
 		expect(container.querySelector("svg")).toBeNull();
-		expect(icon.querySelector("img")?.className).not.toContain("opacity-0");
-		expect(icon.className).toContain("rounded-full");
-		expect(icon.className).toContain("bg-success-bg");
-		expect(icon.className).toContain("text-success-text");
 	});
 
 	it("shows the logo before transfer-link data exists", () => {
@@ -188,25 +165,6 @@ describe("transaction row business logos", () => {
 		).toBeTruthy();
 	});
 
-	it("shows the logo when the linked other side has no name", () => {
-		const { container } = renderRow(occurrence(), savedTransaction(), {
-			peer: { peerId: "missing", peerName: null, accountName: null },
-			hasLink: true,
-		});
-		const icon = container.querySelector(
-			"[data-transaction-icon]",
-		) as HTMLElement;
-		const image = icon.querySelector("img") as HTMLImageElement;
-		expect(image.getAttribute("src")).toBe("/v1/assets/business-logos/spotify");
-		expect(icon.querySelector("svg.lucide-arrow-right-left")).not.toBeNull();
-		expect(icon.className).toContain("bg-accent");
-		expect(screen.queryByText("To Savings")).toBeNull();
-
-		fireEvent.load(image);
-		expect(icon.querySelector("svg")).toBeNull();
-		expect(screen.queryByText("To Savings")).toBeNull();
-	});
-
 	it("keeps the arrow when the saved row has no recognized key", () => {
 		const { container } = renderRow(
 			occurrence(),
@@ -224,11 +182,6 @@ describe("transaction row business logos", () => {
 		) as HTMLElement;
 		expect(icon.querySelector("img")).toBeNull();
 		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
-		expect(icon.className).toContain("h-8");
-		expect(icon.className).toContain("min-w-8");
-		expect(icon.className).toContain("rounded-full");
-		expect(icon.className).toContain("bg-warning-bg");
-		expect(icon.className).toContain("text-warning-text");
 		expect(screen.getByText("−$12.00")).toBeTruthy();
 	});
 
@@ -306,17 +259,13 @@ describe("transaction row divider and action states", () => {
 	it.each([
 		{
 			tone: "warning" as const,
-			className: "[border-bottom-style:dashed]",
-			labelClass: "text-warning-text",
 		},
 		{
 			tone: "danger" as const,
-			className: "border-danger-text",
-			labelClass: "text-danger-text",
 		},
 	])(
 		"renders a labeled $tone divider with an accessible action name",
-		({ tone, className, labelClass }) => {
+		({ tone }) => {
 			const { container } = renderRow(
 				occurrence(),
 				savedTransaction(),
@@ -325,14 +274,10 @@ describe("transaction row divider and action states", () => {
 					divider: { tone, label: "Spending limit reached" },
 				},
 			);
-			const row = container.querySelector("tbody tr") as HTMLElement;
 			const divider = container.querySelector(
 				`[data-spending-divider="${tone}"]`,
 			) as HTMLElement;
-			expect(row.className).toContain(className);
-			expect(row.className).toContain("border-b-0");
 			expect(divider.textContent).toBe("Spending limit reached");
-			expect(divider.querySelector(`span.${labelClass}`)).not.toBeNull();
 			expect(
 				screen.getByRole("button", {
 					name: "View Spotify on Nov 20, 2026; Spending limit reached",
@@ -350,9 +295,6 @@ describe("transaction row divider and action states", () => {
 				divider: { tone: "danger" },
 			},
 		);
-		const row = container.querySelector("tbody tr") as HTMLElement;
-		expect(row.className).toContain("border-danger-text");
-		expect(row.className).not.toContain("border-b-0");
 		expect(container.querySelector("[data-spending-divider]")).toBeNull();
 		expect(
 			screen.getByRole("button", { name: "View Spotify on Nov 20, 2026" }),

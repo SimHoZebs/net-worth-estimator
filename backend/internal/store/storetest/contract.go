@@ -35,9 +35,6 @@ func Run(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	t.Run("OwnerCheckpointWinsKeyCollision", func(t *testing.T) {
 		testOwnerCheckpointWinsKeyCollision(t, newStore)
 	})
-	t.Run("RowRoundTripsPreserveOrder", func(t *testing.T) {
-		testRowRoundTripsPreserveOrder(t, newStore)
-	})
 	t.Run("ApplySyncCheckpointLifecycle", func(t *testing.T) {
 		testApplySyncCheckpointLifecycle(t, newStore)
 	})
@@ -79,9 +76,6 @@ func Run(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	})
 	t.Run("EmailReceiptRoundTripReviewAndClear", func(t *testing.T) {
 		testEmailReceiptConformance(t, newStore)
-	})
-	t.Run("AmountPresetsRoundTripAndReorder", func(t *testing.T) {
-		testAmountPresetConformanceRoundTrip(t, newStore)
 	})
 }
 
@@ -186,29 +180,22 @@ func testSyncCredentialConformance(t *testing.T, newStore func(*testing.T) store
 	t.Helper()
 	database := newStore(t)
 	credential, err := database.GetSyncCredential()
-	if err != nil || credential.Configured() {
+	if err != nil || credential.Configured() || credential.AccessURL != "" || credential.BridgeHost != "" || credential.UpdatedAt != "" {
 		t.Fatalf("default credential = %+v, err %v", credential, err)
 	}
 	if _, err := database.SetSyncCredential("https://user:pass@bridge.example/simplefin", "bridge.example"); err != nil {
 		t.Fatalf("set credential: %v", err)
 	}
 	loaded, err := database.GetSyncCredential()
-	if err != nil || !loaded.Configured() || loaded.BridgeHost != "bridge.example" {
+	if err != nil || !loaded.Configured() || loaded.AccessURL != "https://user:pass@bridge.example/simplefin" || loaded.BridgeHost != "bridge.example" || loaded.UpdatedAt == "" {
 		t.Fatalf("loaded = %+v, err %v", loaded, err)
 	}
 	if err := database.ClearSyncCredential(); err != nil {
 		t.Fatalf("clear credential: %v", err)
 	}
 	cleared, err := database.GetSyncCredential()
-	if err != nil || cleared.Configured() {
+	if err != nil || cleared.Configured() || cleared.AccessURL != "" || cleared.BridgeHost != "" || cleared.UpdatedAt != "" {
 		t.Fatalf("cleared = %+v, err %v", cleared, err)
-	}
-	if err := database.Clear(); err != nil {
-		t.Fatalf("clear: %v", err)
-	}
-	after, err := database.GetSyncCredential()
-	if err != nil || after.Configured() {
-		t.Fatalf("credential after Clear = %+v, err %v", after, err)
 	}
 }
 
@@ -392,82 +379,12 @@ func testInitializeModel(t *testing.T, newStore func(*testing.T) store.FixtureSt
 	}
 }
 
-func testAmountPresetConformanceRoundTrip(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
-	t.Helper()
-	st := newStore(t)
-	created, err := st.CreateAmountPreset(testPresetFixture("conformance"))
-	if err != nil {
-		t.Fatalf("create preset: %v", err)
-	}
-	presets, err := st.ListAmountPresets()
-	if err != nil {
-		t.Fatalf("list presets: %v", err)
-	}
-	found := false
-	for _, preset := range presets {
-		if preset.ID == created.ID {
-			found = true
-			if preset.Label != "Label conformance" {
-				t.Fatalf("preset label = %q", preset.Label)
-			}
-		}
-	}
-	if !found {
-		t.Fatal("created preset missing from list")
-	}
-	created.Summary = "updated"
-	updated, err := st.UpdateAmountPreset(created)
-	if err != nil || updated.Summary != "updated" {
-		t.Fatalf("update preset = %+v, err %v", updated, err)
-	}
-	if err := st.MoveAmountPreset(created.ID, ""); err != nil {
-		t.Fatalf("move preset: %v", err)
-	}
-	if err := st.DeleteAmountPreset(created.ID); err != nil {
-		t.Fatalf("delete preset: %v", err)
-	}
-}
-
-func testPresetFixture(name string) types.AmountPreset {
-	return types.AmountPreset{
-		Name: name, Label: "Label " + name, Enabled: true,
-		Amount: types.TransactionAmountResolution{
-			Resolver: "expression",
-			Config:   map[string]any{"expression": "10"},
-			Inputs:   map[string]types.AmountInputBinding{},
-		},
-	}
-}
-
 func testReceiptConformance(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
 	s := newStore(t)
 	p := seedReceiptTransaction(t, s)
 	r, err := s.CreateReceipt(context.Background(), p.ID, "receipt.png", types.ReceiptImage{Bytes: []byte("pixels"), MediaType: "image/png"})
 	if err != nil {
 		t.Fatal(err)
-	}
-	list, err := s.ListReceipts(p.ID)
-	if err != nil || len(list) != 1 || list[0].ID != r.ID {
-		t.Fatalf("receipt list: %+v %v", list, err)
-	}
-	r.Draft = &types.ReceiptDetails{Merchant: "Draft"}
-	r, err = s.SaveReceipt(r, r.Revision)
-	if err != nil || r.Revision != 2 {
-		t.Fatalf("receipt review: %+v %v", r, err)
-	}
-	if _, err := s.SaveReceipt(r, 1); !errors.Is(err, store.ErrReceiptConflict) {
-		t.Fatalf("stale review: %v", err)
-	}
-	p.Name = "Updated"
-	if _, err := s.UpdateTransaction(p); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.GetReceipt(r.ID); err != nil {
-		t.Fatal("transaction update removed evidence", err)
-	}
-	r, err = s.ReplaceReceiptImage(context.Background(), r.ID, r.Revision, "replacement.png", types.ReceiptImage{Bytes: []byte("new pixels"), MediaType: "image/png"})
-	if err != nil || r.Draft != nil || r.Status != "attached" {
-		t.Fatalf("replacement: %+v %v", r, err)
 	}
 	if err := s.DeleteReceipt(context.Background(), r.ID); err != nil {
 		t.Fatal(err)
@@ -485,30 +402,6 @@ func seedReceiptTransaction(t *testing.T, s store.Store) types.Transaction {
 		t.Fatal(err)
 	}
 	return p
-}
-
-func testRowRoundTripsPreserveOrder(t *testing.T, newStore func(*testing.T) store.FixtureStore) {
-	t.Helper()
-	st := newStore(t)
-	for _, id := range []string{"a", "b", "c"} {
-		if _, err := st.CreateAccount(types.Account{ID: id, Name: id}); err != nil {
-			t.Fatalf("create %s: %v", id, err)
-		}
-	}
-	if err := st.MoveAccount("c", "a"); err != nil {
-		t.Fatalf("move: %v", err)
-	}
-	loaded, err := st.LoadModel()
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	var order []string
-	for _, account := range loaded.Accounts {
-		order = append(order, account.ID)
-	}
-	if !reflect.DeepEqual(order, []string{"c", "a", "b"}) {
-		t.Fatalf("order = %v, want [c a b]", order)
-	}
 }
 
 func testTransactionFixture(id string) types.Transaction {

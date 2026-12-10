@@ -242,16 +242,6 @@ func TestEvaluateCycleFulfillmentReportsShortfall(t *testing.T) {
 	}
 }
 
-func TestCycleFulfillmentDefinitionIsRegistered(t *testing.T) {
-	definition, ok := evaluationRegistryInstance.Get(types.EvaluationTypeCycleFulfillment)
-	if !ok {
-		t.Fatalf("cycle fulfillment evaluator is not registered")
-	}
-	if definition.Name == "" {
-		t.Fatalf("cycle fulfillment evaluator needs a name")
-	}
-}
-
 func TestCycleFulfillmentFinalizeReportsProbability(t *testing.T) {
 	definition, _ := evaluationRegistryInstance.Get(types.EvaluationTypeCycleFulfillment)
 	acc, err := definition.CreateAccumulator(nil, nil)

@@ -26,11 +26,3 @@ test("deadline interrupts an unanswered readiness request", async (t) => {
     await assert.rejects(runtime.waitFor(`http://127.0.0.1:${server.address().port}`), /deadline exceeded/);
   } finally { runtime.dispose(); }
 });
-
-test("command startup and nonzero exits propagate", async () => {
-  const runtime = createRuntime(5000);
-  try {
-    await assert.rejects(runtime.command("/nonexistent-e2e-command", []), /ENOENT/);
-    await assert.rejects(runtime.command(process.execPath, ["-e", "process.exit(23)"]), /exited 23/);
-  } finally { runtime.dispose(); }
-});

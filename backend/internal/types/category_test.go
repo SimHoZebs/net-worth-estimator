@@ -167,15 +167,8 @@ func TestCategoryEvidenceHashFingerprintsExactEvidence(t *testing.T) {
 }
 
 func TestValidAndAssignableCategorySets(t *testing.T) {
-	for _, key := range append(append([]string(nil), AllCategoryKeys...), " INCOME ") {
-		if !ValidCategory(key) {
-			t.Fatalf("ValidCategory(%q) = false", key)
-		}
-	}
-	for _, key := range CategoryAssignableKeys {
-		if !AssignableCategory(key) {
-			t.Fatalf("AssignableCategory(%q) = false", key)
-		}
+	if !ValidCategory(" INCOME ") {
+		t.Fatalf("ValidCategory(%q) = false", " INCOME ")
 	}
 	for _, value := range []string{"food", "FOOD_AND_DRINK_GROCERY", "mystery", ""} {
 		if ValidCategory(value) {

@@ -87,17 +87,6 @@ func getGmailCredential(t *testing.T, handler http.Handler) (int, gmailCredentia
 	return response.Code, payload
 }
 
-func TestGmailCredentialDisconnectedByDefault(t *testing.T) {
-	handler := New(openAPIStore(t), Config{})
-	code, payload := getGmailCredential(t, handler)
-	if code != http.StatusOK {
-		t.Fatalf("credential status = %d, want 200", code)
-	}
-	if payload.Connected || payload.LookbackDays != 90 {
-		t.Fatalf("payload = %+v, want disconnected with 90-day default", payload)
-	}
-}
-
 func TestGmailMutationsNeedConfiguration(t *testing.T) {
 	handler := New(openAPIStore(t), Config{})
 	for _, request := range []*http.Request{

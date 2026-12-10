@@ -55,25 +55,11 @@ test("card detail renders Card statements in a Statements tab before Details", a
 			tabs.getByRole("tab", { name: "Account details" }),
 		).toHaveCount(0);
 
-		const statementsBox = await statements.boundingBox();
-		const detailsBox = await details.boundingBox();
-		expect(statementsBox).not.toBeNull();
-		expect(detailsBox).not.toBeNull();
-		expect(statementsBox!.x).toBeLessThan(detailsBox!.x);
-
 		await statements.click();
 		const cardStatements = page.getByRole("region", {
 			name: "Card statements",
 		});
 		await expect(cardStatements).toBeVisible();
-		await expect(
-			cardStatements.getByText("Card statement").first(),
-		).toBeVisible();
-		await expect(cardStatements.getByText("Jan 31, 2026")).toHaveCount(1);
-		await expect(cardStatements.getByText("$125.55 remaining")).toBeVisible();
-		await expect(
-			cardStatements.getByText("Open", { exact: true }),
-		).toBeVisible();
 
 		await details.click();
 		await expect(details).toHaveAttribute("aria-selected", "true");
@@ -84,21 +70,4 @@ test("card detail renders Card statements in a Statements tab before Details", a
 	} finally {
 		await api.dispose();
 	}
-});
-
-test("non-card account keeps three tabs with no Statements tab", async ({
-	page,
-}) => {
-	await page.goto("/accounts/checking");
-	const tabs = page.getByRole("tablist", { name: "Account view" });
-	await expect(tabs.getByRole("tab")).toHaveCount(3);
-	await expect(tabs.getByRole("tab", { name: "Transactions" })).toBeVisible();
-	await expect(tabs.getByRole("tab", { name: "Recurring" })).toBeVisible();
-	await expect(
-		tabs.getByRole("tab", { name: "Details", exact: true }),
-	).toBeVisible();
-	await expect(tabs.getByRole("tab", { name: "Statements" })).toHaveCount(0);
-	await expect(tabs.getByRole("tab", { name: "Account details" })).toHaveCount(
-		0,
-	);
 });

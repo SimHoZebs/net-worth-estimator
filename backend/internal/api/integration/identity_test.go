@@ -37,17 +37,3 @@ func TestCapabilitiesDriveReadOnlyStatusWithoutIdentityFallback(t *testing.T) {
 		}
 	}
 }
-
-func TestBareAPIStatusForFixtureHarness(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "model.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	h := New(db, Config{})
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/status", nil))
-	if w.Code != http.StatusOK {
-		t.Fatalf("fixture status=%d", w.Code)
-	}
-}

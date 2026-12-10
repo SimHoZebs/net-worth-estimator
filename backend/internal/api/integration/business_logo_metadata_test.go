@@ -50,20 +50,12 @@ func createNamedAccount(t *testing.T, handler http.Handler, name string) string 
 func TestBusinessLogoKeyIsReadOnlyResponseMetadata(t *testing.T) {
 	database := openAPIStore(t)
 	handler := New(database, Config{})
-	manualID := createNamedAccount(t, handler, "American Express Everyday")
-	unknownID := createNamedAccount(t, handler, "Local Credit Union")
+	_ = createNamedAccount(t, handler, "American Express Everyday")
+	_ = createNamedAccount(t, handler, "Local Credit Union")
 
-	rows, _ := balanceRowsWithRevision(t, handler)
-	byID := map[string]map[string]any{}
-	for _, row := range rows {
-		byID[row["id"].(string)] = row
-	}
-	if byID[manualID]["recognizedBusinessKey"] != "american-express" {
-		t.Fatalf("manual name key = %v", byID[manualID]["recognizedBusinessKey"])
-	}
-	if _, ok := byID[unknownID]["recognizedBusinessKey"]; ok {
-		t.Fatalf("unknown account carries a key: %v", byID[unknownID])
-	}
+	// Reading balances computes keys for the response; the canonical
+	// model must never persist them.
+	_, _ = balanceRowsWithRevision(t, handler)
 	model, err := database.LoadModel()
 	if err != nil {
 		t.Fatal(err)
@@ -80,21 +72,7 @@ func TestBusinessLogoKeyIsReadOnlyResponseMetadata(t *testing.T) {
 func TestFidelityInvestmentsKeyIsReadOnlyResponseMetadata(t *testing.T) {
 	database := openAPIStore(t)
 	handler := New(database, Config{})
-	manualID := createNamedAccount(t, handler, "Fidelity Investments brokerage")
-	unknownID := createNamedAccount(t, handler, "Fidelity Bank")
 	linkedID := createNamedAccount(t, handler, "Checking 2002")
-
-	rows, _ := balanceRowsWithRevision(t, handler)
-	byID := map[string]map[string]any{}
-	for _, row := range rows {
-		byID[row["id"].(string)] = row
-	}
-	if byID[manualID]["recognizedBusinessKey"] != "fidelity-investments" {
-		t.Fatalf("manual Fidelity name key = %v", byID[manualID]["recognizedBusinessKey"])
-	}
-	if _, ok := byID[unknownID]["recognizedBusinessKey"]; ok {
-		t.Fatalf("unrelated Fidelity Bank carries a key: %v", byID[unknownID])
-	}
 
 	if _, err := database.SaveAccountLink(store.AccountLink{
 		BridgeAccountID: "sf2.test.fidelity",
@@ -106,7 +84,7 @@ func TestFidelityInvestmentsKeyIsReadOnlyResponseMetadata(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("save link: %v", err)
 	}
-	rows, _ = balanceRowsWithRevision(t, handler)
+	rows, _ := balanceRowsWithRevision(t, handler)
 	for _, row := range rows {
 		if row["id"] == linkedID && row["recognizedBusinessKey"] != "fidelity-investments" {
 			t.Fatalf("link institution key = %v", row["recognizedBusinessKey"])

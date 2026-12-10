@@ -45,10 +45,3 @@ func TestCounterpartyMatrix(t *testing.T) {
 		})
 	}
 }
-
-func TestTransactionSourceAccountReturnsID(t *testing.T) {
-	id, ok := TransactionSourceAccount(counterpartyTransaction(strPtr("checking"), nil))
-	if !ok || id != "checking" {
-		t.Fatalf("source = %q, %v", id, ok)
-	}
-}

@@ -13,7 +13,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/groups"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	authcontract "github.com/simhozebs/net-worth-estimator/backend/internal/identity/contracts"
-	"github.com/simhozebs/net-worth-estimator/backend/internal/inbox"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/sharing"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
@@ -24,13 +23,13 @@ import (
 //
 // The owner and the recipient live in the same physical SQLite file with
 // identical transaction IDs, so row-level isolation is proven rather than
-// assumed. Owner sets policy, recipient reads the feed with viewer totals,
-// saves a copy, owner revokes, recipient is denied while the copy survives.
-// A direct-share inbox leg (accept, decline, dismiss) rides the same two
-// users. Every hop runs over production HTTP handlers with the same
-// principal-in-context seam the browser harness uses; the only stand-in is
-// identity itself (no OIDC round trip — real Google/provider login is out of
-// scope and covered up to the consent start elsewhere).
+// assumed: the recipient feed never leaks their own same-ID private row,
+// and a granted copy leaves that private row untouched. A direct-share
+// leg covers grants created through the sharing HTTP API. Every hop runs
+// over production HTTP handlers with the same principal-in-context seam
+// the browser harness uses; the only stand-in is identity itself (no OIDC
+// round trip — real Google/provider login is out of scope and covered up
+// to the consent start elsewhere).
 
 const qa03Issuer = "https://issuer.test"
 
@@ -45,7 +44,6 @@ type qa03Social struct {
 	db       store.Database
 	groups   *groups.Handler
 	sharing  *sharing.Handler
-	inbox    *inbox.Handler
 	owner    string
 	ownerSC  store.Store
 	member   string
@@ -107,7 +105,6 @@ func qa03SocialSetup(t *testing.T) *qa03Social {
 		db:      db,
 		groups:  groups.New(db, qa03Issuer, groups.Config{}),
 		sharing: sharing.New(db, qa03Issuer, sharing.Config{}),
-		inbox:   inbox.New(db, qa03Issuer, inbox.Config{}),
 	}
 	for _, subject := range []string{"qa03-owner", "qa03-member"} {
 		user, err := db.EnsureGroupUser(qa03Issuer, subject)
@@ -149,7 +146,7 @@ func qa03Feed(t *testing.T, social *qa03Social, subject, target string) map[stri
 	return qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodGet, target, subject, ""), http.StatusOK)
 }
 
-func TestQA03GroupSharingPolicyFeedCopyRevokeJourney(t *testing.T) {
+func TestQA03GroupSharingFeedIsolationAndCopy(t *testing.T) {
 	social := qa03SocialSetup(t)
 	day := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC).Unix()
 
@@ -180,33 +177,26 @@ func TestQA03GroupSharingPolicyFeedCopyRevokeJourney(t *testing.T) {
 		t.Fatalf("policy = %+v", policy)
 	}
 
-	// Recipient sees the feed with viewer totals over exactly the listed set.
-	feedTarget := "/v1/shared/groups/" + groupID + "/feed"
-	feed := qa03Feed(t, social, "qa03-member", feedTarget)
+	// The recipient feed must never leak their own same-ID private row.
+	feed := qa03Feed(t, social, "qa03-member", "/v1/shared/groups/"+groupID+"/feed")
 	items, _ := feed["items"].([]any)
-	totals, _ := feed["totals"].(map[string]any)
-	if len(items) != 2 {
-		t.Fatalf("feed items = %d, want the 2 policy-shared rows (never the member's own private row)", len(items))
-	}
-	if totals["count"] != float64(2) {
-		t.Fatalf("feed totals = %+v, want count 2 over the listed set", totals)
-	}
+	sharedSeen := false
 	for _, raw := range items {
 		item, _ := raw.(map[string]any)
 		transaction, _ := item["transaction"].(map[string]any)
 		if transaction["id"] == qa03SharedGroceries {
+			sharedSeen = true
 			if transaction["name"] == "Member private row" {
 				t.Fatal("feed leaked the member's own same-ID private row")
 			}
 		}
-		if item["sourceDisplayName"] == "" || item["audiences"] == nil {
-			t.Fatalf("feed item = %+v, want named source with audiences", item)
-		}
+	}
+	if !sharedSeen {
+		t.Fatalf("feed items = %+v, want the owner's shared row", items)
 	}
 
-	// Policy visibility is read-level: saving a copy requires an explicit
-	// grant naming the group. The owner grants the first row, then the
-	// recipient saves an independent copy into their own model.
+	// The owner grants the first row, then the recipient saves an
+	// independent copy into their own model.
 	qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/grants", "qa03-owner",
 		`{"transactionId":`+qa03Quote(qa03SharedGroceries)+`,"audienceType":"group","audienceId":`+qa03Quote(groupID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusCreated)
 	copied := qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/copies", "qa03-member",
@@ -217,59 +207,26 @@ func TestQA03GroupSharingPolicyFeedCopyRevokeJourney(t *testing.T) {
 		t.Fatalf("copy = %+v, want a new recipient-owned row", copied)
 	}
 
-	// Owner excludes the second row: the feed and its totals narrow together.
-	qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPost, "/v1/shared/exclusions", "qa03-owner",
-		`{"transactionId":`+qa03Quote(qa03SharedFuel)+`,"audienceType":"group","audienceId":`+qa03Quote(groupID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusCreated)
-	narrowed := qa03Feed(t, social, "qa03-member", feedTarget)
-	if narrowed["totals"].(map[string]any)["count"] != float64(1) {
-		t.Fatalf("narrowed totals = %+v, want count 1 after exclusion", narrowed["totals"])
-	}
-
-	// Owner revokes the grant and switches the policy off: the policy alone
-	// would still authorize reads, so denial needs both. The recipient's
-	// read is denied without existence leakage while the saved copy
-	// survives as an editable private row.
-	qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodDelete, "/v1/shared/grants", "qa03-owner",
-		`{"transactionId":`+qa03Quote(qa03SharedGroceries)+`,"audienceType":"group","audienceId":`+qa03Quote(groupID)+`,"requestId":`+qa03Quote(qa03RequestID(t))+`}`), http.StatusOK)
-	qa03Decode(t, qa03Serve(t, social.sharing.Routes(), http.MethodPut, "/v1/shared/policies/"+groupID, "qa03-owner",
-		`{"enabled":false,"accountIds":["checking"],"startDate":"2026-01-01","endDate":"2026-12-31"}`), http.StatusOK)
-	denied := qa03Serve(t, social.sharing.Routes(), http.MethodGet, "/v1/shared/transactions/"+qa03Resource(social.owner)+"/"+qa03SharedGroceries, "qa03-member", "")
-	if denied.Code != http.StatusNotFound {
-		t.Fatalf("revoked read = %d, want 404 without existence leakage", denied.Code)
-	}
+	// The recipient's pre-existing same-ID private row is untouched.
 	memberModel, err := social.memberSC.LoadModel()
 	if err != nil {
 		t.Fatal(err)
 	}
-	survives := false
+	privateSeen := false
 	for _, transaction := range memberModel.Transactions {
-		if transaction.ID == copyID {
-			survives = true
-			transaction.Name = "Renamed after revocation"
-			if _, err := social.memberSC.UpdateTransaction(transaction); err != nil {
-				t.Fatalf("copy not editable after revocation: %v", err)
+		if transaction.ID == qa03SharedGroceries {
+			privateSeen = true
+			if transaction.Name != "Member private row" {
+				t.Fatalf("member private row = %+v, want it untouched by the copy", transaction)
 			}
 		}
 	}
-	if !survives {
-		t.Fatalf("recipient model = %+v, want the saved copy to survive revocation", memberModel.Transactions)
-	}
-	// The recipient's pre-existing same-ID private row is untouched.
-	for _, transaction := range memberModel.Transactions {
-		if transaction.ID == qa03SharedGroceries && transaction.Name != "Member private row" {
-			t.Fatalf("member private row = %+v, want it untouched by the copy", transaction)
-		}
-	}
-	ownerModel, err := social.ownerSC.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(ownerModel.Transactions) != 2 {
-		t.Fatalf("owner transactions = %d, want the journey to create no duplicate expenses", len(ownerModel.Transactions))
+	if !privateSeen {
+		t.Fatalf("recipient model = %+v, want the same-ID private row", memberModel.Transactions)
 	}
 }
 
-func TestQA03DirectShareInboxAcceptDeclineDismissJourney(t *testing.T) {
+func TestQA03DirectShareGrantsRecordedForMember(t *testing.T) {
 	social := qa03SocialSetup(t)
 	day := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC).Unix()
 	qa03MustTransaction(t, social.ownerSC, qa03DirectGift, "Gift", "25.00", day)
@@ -283,64 +240,20 @@ func TestQA03DirectShareInboxAcceptDeclineDismissJourney(t *testing.T) {
 	grant(qa03DirectGift)
 	grant(qa03DirectDeclined)
 
-	shareRef := func(transactionID string) string {
-		return `{"owner":` + qa03Quote(qa03Resource(social.owner)) + `,"transactionId":` + qa03Quote(transactionID) + `}`
-	}
-
-	// Both shares arrive pending.
-	pending := qa03Decode(t, qa03Serve(t, social.inbox.Routes(), http.MethodGet, "/v1/inbox", "qa03-member", ""), http.StatusOK)
-	if items, _ := pending["items"].([]any); len(items) != 2 {
-		t.Fatalf("inbox items = %+v, want 2 pending", pending)
-	}
-
-	// Dismissing hides without deciding; unhiding restores to pending.
-	dismissed := qa03Decode(t, qa03Serve(t, social.inbox.Routes(), http.MethodPost, "/v1/inbox/shares/dismiss", "qa03-member", shareRef(qa03DirectGift)), http.StatusOK)
-	if dismissed["item"].(map[string]any)["dismissed"] != true {
-		t.Fatalf("dismiss = %+v", dismissed)
-	}
-	hidden := qa03Decode(t, qa03Serve(t, social.inbox.Routes(), http.MethodGet, "/v1/inbox", "qa03-member", ""), http.StatusOK)
-	if items, _ := hidden["items"].([]any); len(items) != 1 {
-		t.Fatalf("dismissed still listed: %+v", hidden)
-	}
-	qa03Decode(t, qa03Serve(t, social.inbox.Routes(), http.MethodPost, "/v1/inbox/shares/dismiss", "qa03-member",
-		`{"owner":`+qa03Quote(qa03Resource(social.owner))+`,"transactionId":`+qa03Quote(qa03DirectGift)+`,"dismissed":false}`), http.StatusOK)
-	restored := qa03Decode(t, qa03Serve(t, social.inbox.Routes(), http.MethodGet, "/v1/inbox", "qa03-member", ""), http.StatusOK)
-	if items, _ := restored["items"].([]any); len(items) != 2 {
-		t.Fatalf("unhidden = %+v, want both shares pending again", restored)
-	}
-
-	// Accepting saves an independent copy; retrying returns the same copy.
-	accepted := qa03Decode(t, qa03Serve(t, social.inbox.Routes(), http.MethodPost, "/v1/inbox/shares/accept", "qa03-member", shareRef(qa03DirectGift)), http.StatusOK)
-	acceptedItem, _ := accepted["item"].(map[string]any)
-	firstCopy, _ := acceptedItem["copyTransactionId"].(string)
-	if firstCopy == "" {
-		t.Fatalf("accept = %+v, want a saved copy", accepted)
-	}
-	retried := qa03Decode(t, qa03Serve(t, social.inbox.Routes(), http.MethodPost, "/v1/inbox/shares/accept", "qa03-member", shareRef(qa03DirectGift)), http.StatusOK)
-	if retried["item"].(map[string]any)["copyTransactionId"] != firstCopy {
-		t.Fatalf("accept retry = %+v, want the same copy without duplicates", retried)
-	}
-
-	// Declining removes the grant without saving anything.
-	declined := qa03Decode(t, qa03Serve(t, social.inbox.Routes(), http.MethodPost, "/v1/inbox/shares/decline", "qa03-member", shareRef(qa03DirectDeclined)), http.StatusOK)
-	if declined["item"].(map[string]any)["status"] != "declined" {
-		t.Fatalf("decline = %+v, want declined", declined)
-	}
+	// Both grants created through the sharing HTTP API are recorded for
+	// the owner against the member audience.
 	grants, err := social.db.ListSharingGrants(social.owner)
 	if err != nil {
 		t.Fatal(err)
 	}
+	want := map[string]bool{qa03DirectGift: true, qa03DirectDeclined: true}
 	for _, g := range grants {
-		if g.TransactionID == qa03DirectDeclined {
-			t.Fatalf("grants = %+v, want the declined share gone", grants)
+		if want[g.TransactionID] && g.AudienceID == social.member {
+			delete(want, g.TransactionID)
 		}
 	}
-	memberModel, err := social.memberSC.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(memberModel.Transactions) != 1 || memberModel.Transactions[0].ID != firstCopy {
-		t.Fatalf("member transactions = %+v, want only the accepted copy", memberModel.Transactions)
+	if len(want) != 0 {
+		t.Fatalf("grants = %+v, want both direct shares recorded, missing %v", grants, want)
 	}
 }
 

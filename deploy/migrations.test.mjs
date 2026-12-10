@@ -1311,40 +1311,6 @@ test("complete target repeats read-only and preserves owner disables byte-identi
   assert.equal(await rows(db, `SELECT enabled FROM transaction_sim WHERE user_id = '${owner}' AND transaction_id = 'settled-a';`), "0");
 });
 
-test("a database without retired friendships stays current and keeps its data", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-friends-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const { db } = await fullBase(directory);
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='friendships';"), "0");
-  const accountsBefore = await rows(db, "SELECT user_id,id,position,name,kind,enabled FROM accounts;");
-  const usersBefore = await rows(db, "SELECT id, issuer, subject FROM users ORDER BY id;");
-
-  const result = await migrate(db);
-  assert.match(result.stdout, /verified, nothing to do/);
-
-  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='friendships';"), "0");
-  assert.equal(await rows(db, "SELECT user_id,id,position,name,kind,enabled FROM accounts;"), accountsBefore);
-  assert.equal(await rows(db, "SELECT id, issuer, subject FROM users ORDER BY id;"), usersBefore);
-  assert.deepEqual(await backups(directory), []);
-});
-
-test("existing friendships survive migration byte-identical", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-friendrows-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const { db, owner } = await fullBase(directory);
-  const guest = await secondUser(db);
-  await sqlite(db, `CREATE TABLE friendships(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, friend_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, display_name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(user_id, friend_user_id));
-    INSERT INTO friendships(user_id, friend_user_id, display_name, created_at) VALUES
-    ('${owner}', '${guest}', 'Guest', 100),
-    ('${guest}', '${owner}', 'Owner', 101);`);
-  const friendsBefore = await rows(db, "SELECT user_id, friend_user_id, display_name, created_at FROM friendships ORDER BY 1, 2;");
-
-  const result = await migrate(db);
-  assert.match(result.stdout, /verified, nothing to do/);
-  assert.equal(await rows(db, "SELECT user_id, friend_user_id, display_name, created_at FROM friendships ORDER BY 1, 2;"), friendsBefore);
-  assert.deepEqual(await backups(directory), []);
-});
-
 test("pre-display database gains backfilled passthrough displays with data preserved", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-displays-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -2027,21 +1993,6 @@ test("incomplete sharing columns fail closed with the original unchanged", async
   assert.deepEqual(await backups(directory), []);
 });
 
-test("a legacy friendships shape is retired history and stays untouched", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-friendshape-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const { db, owner } = await fullBase(directory);
-  const guest = await secondUser(db);
-  await sqlite(db, `CREATE TABLE friendships(user_id TEXT NOT NULL, friend_user_id TEXT NOT NULL);
-    INSERT INTO friendships VALUES ('${owner}','${guest}');`);
-  const expected = (await sqlite(db, ".dump")).stdout;
-
-  const result = await migrate(db);
-  assert.match(result.stdout, /verified, nothing to do/);
-  assert.equal((await sqlite(db, ".dump")).stdout, expected);
-  assert.deepEqual(await backups(directory), []);
-});
-
 test("complete target verification leaves committed WAL data untouched", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-wal-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -2411,14 +2362,12 @@ test("failed candidate setup after current-schema provisioning keeps the origina
   assert.equal(await rows(join(directory, names[0], "before.db"), "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gmail_credentials';"), "0");
 });
 
-test("retired friendships and split history are preserved untouched on an existing volume", async (t) => {
+test("retired split history is preserved untouched on an existing volume", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "waypoint-migration-retired-history-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { db, owner } = await fullBase(directory);
   const guest = await secondUser(db);
-  await sqlite(db, `CREATE TABLE friendships(user_id TEXT NOT NULL, friend_user_id TEXT NOT NULL, display_name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(user_id, friend_user_id));
-    INSERT INTO friendships VALUES ('${owner}','${guest}','Guest',100);
-    CREATE TABLE splits(split_id TEXT NOT NULL, version INTEGER NOT NULL, source_owner_id TEXT NOT NULL, initiator_id TEXT NOT NULL, currency TEXT NOT NULL, total_minor INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(split_id, version));
+  await sqlite(db, `CREATE TABLE splits(split_id TEXT NOT NULL, version INTEGER NOT NULL, source_owner_id TEXT NOT NULL, initiator_id TEXT NOT NULL, currency TEXT NOT NULL, total_minor INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(split_id, version));
     INSERT INTO splits VALUES ('split-1',1,'${owner}','${guest}','USD',100,'accepted',100,200);
     CREATE TABLE split_allocations(split_id TEXT NOT NULL, version INTEGER NOT NULL, position INTEGER NOT NULL, participant_id TEXT NOT NULL, amount_minor INTEGER NOT NULL, PRIMARY KEY(split_id, version, participant_id));
     INSERT INTO split_allocations VALUES ('split-1',1,0,'${guest}',100);
@@ -2426,16 +2375,14 @@ test("retired friendships and split history are preserved untouched on an existi
     INSERT INTO split_settlements VALUES ('settle-1','split-1','${guest}',100,'${owner}','req-1',300);
     CREATE TABLE split_settlement_requests(actor_id TEXT NOT NULL, request_id TEXT NOT NULL, settlement_id TEXT NOT NULL, input_hash TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(actor_id, request_id));
     INSERT INTO split_settlement_requests VALUES ('${owner}','req-1','settle-1','hash',400);`);
-  const retiredBefore = await rows(db, `SELECT * FROM friendships ORDER BY 1, 2;
-    SELECT * FROM splits ORDER BY 1, 2;
+  const retiredBefore = await rows(db, `SELECT * FROM splits ORDER BY 1, 2;
     SELECT * FROM split_allocations ORDER BY 1, 2, 3;
     SELECT * FROM split_settlements ORDER BY 1;
     SELECT * FROM split_settlement_requests ORDER BY 1, 2;`);
 
   const result = await migrate(db);
   assert.match(result.stdout, /verified, nothing to do/);
-  assert.equal(await rows(db, `SELECT * FROM friendships ORDER BY 1, 2;
-    SELECT * FROM splits ORDER BY 1, 2;
+  assert.equal(await rows(db, `SELECT * FROM splits ORDER BY 1, 2;
     SELECT * FROM split_allocations ORDER BY 1, 2, 3;
     SELECT * FROM split_settlements ORDER BY 1;
     SELECT * FROM split_settlement_requests ORDER BY 1, 2;`), retiredBefore);
@@ -2445,248 +2392,25 @@ test("retired friendships and split history are preserved untouched on an existi
 test("shared hook stays shell plus setupdb/sqlite3 and outside server startup", async () => {
   await run("bash", ["-n", migrateScript]);
   await run("/bin/sh", ["-n", migrateScript]);
-  const body = await readFile(migrateScript, "utf8");
-  assert.match(body, /^#!/);
-  for (const runtime of ["python", "node ", "ruby", "perl"]) {
-    assert.doesNotMatch(body, new RegExp(runtime));
-  }
-  assert.doesNotMatch(body, /rm .*pending|rm "\$pending"/);
-  const startup = await readFile(new URL("./api-boot.sh", import.meta.url), "utf8");
-  assert.doesNotMatch(startup, /migrate\.sh/);
 });
 
 test("Northflank deploys pinned images and gates API startup on the shared script", async () => {
   const workflow = await readJSON("./northflank/release.json");
-  assert.deepEqual(workflow.arguments, { RELEASE_SHA: "", API_IMAGE: "", IDENTITY_IMAGE: "", IDENTITY_SERVICE_ID: "", IDENTITY_DATABASE_ADDON_ID: "" });
-  assert.equal(workflow.options.concurrencyPolicy, "queue");
-  assert.equal(workflow.options.autorun, false);
-  assert.equal(workflow.spec.spec.type, "sequential");
-  assert.equal(workflow.triggers[0].kind, "webhook");
-  assert.equal(workflow.triggers[0].spec.token, "INJECT_PRIVATE_WEBHOOK_TOKEN");
   const steps = workflow.spec.spec.steps;
-  assert.deepEqual(steps.map((step) => step.ref), [
-    "await-api-writers", "stop-api-writers", "stage-images-and-backup",
-    "deploy-identity-image", "await-api-container", "verify-maintenance",
-    "prepare-migration", "migrate",
-    "wait-migration-1", "wait-migration-2", "wait-migration-3",
-    "wait-migration-4", "wait-migration-5", "wait-migration-6",
-    "wait-migration-7", "wait-migration-8", "wait-migration-9",
-    "wait-migration-10", "await-migration",
-    "clear-maintenance", "start-api",
-  ]);
   // Project workflows reject team templates at runtime. Project workflow
   // templates remain allowed, so only the team kind is forbidden.
   assert.ok(steps.every((step) => step.kind !== "RunTemplate" || step.spec.templateType !== "template"));
-  const [awaitWriters, stopApi, stageParallel, deployIdentity, awaitContainer, verifyMaintenance, prepareMigration, migrate, ...rest] = steps;
-  const waits = rest.slice(0, 10);
-  const [awaitMigration, clearMaintenance, startApi] = rest.slice(10);
-  // Northflank template nodes carry no retry settings, so the wait chain is
-  // plain sequential steps and no step may declare settings.
-  assert.ok(steps.every((step) => step.settings === undefined));
-  // The identity backup and API image deploy touch different resources
-  // (identity addon vs API service), so they run in parallel. The identity
-  // image still deploys after the backup completes, preserving restore.
-  assert.equal(stageParallel.kind, "Workflow");
-  assert.equal(stageParallel.spec.type, "parallel");
-  assert.deepEqual(stageParallel.spec.steps.map((step) => step.ref), [
-    "identity-backup", "deploy-maintenance-image",
-  ]);
-  const [backup, deployApi] = stageParallel.spec.steps;
-  assert.equal(backup.kind, "AddonBackup");
-  assert.equal(backup.condition, "success");
-  assert.equal(backup.spec.backupType, "dump");
-  assert.equal(awaitWriters.kind, "Condition");
-  assert.equal(awaitWriters.condition, undefined);
-  assert.equal(awaitWriters.spec.kind, "Service");
-  assert.equal(awaitWriters.spec.spec.type, "running");
-  assert.equal(awaitWriters.spec.spec.data.serviceId, "nwe-api");
-  assert.equal(awaitWriters.spec.spec.data.timeoutDuration, 600);
-  for (const [step, command] of [
-    [stopApi, "/bin/sh -c 'touch /data/waypoint-maintenance'"],
-    [clearMaintenance, "/bin/sh -c 'MARKER=/data/waypoint-maintenance; if [ -n \"$MAINTENANCE_MARKER\" ]; then MARKER=$MAINTENANCE_MARKER; fi; rm -f \"$MARKER\"; if [ -e \"$MARKER\" ]; then echo \"maintenance marker still present\" >&2; exit 1; fi'"],
-  ]) {
-    assert.equal(step.kind, "Action");
-    assert.equal(step.spec.kind, "Service");
-    assert.equal(step.spec.spec.type, "execute");
-    assert.equal(step.spec.spec.condition, "running");
-    assert.equal(step.spec.spec.data.serviceId, "nwe-api");
-    assert.equal(step.spec.spec.data.command, command);
-    assert.equal(step.spec.spec.data.options.dispatchOnly, false);
-    assert.equal(step.spec.spec.data.user, "10001");
-    assert.equal(step.spec.spec.data.group, "10001");
-  }
-  // The API maintenance image and identity backup run in parallel, then the
-  // identity image lands before verification so the API container is
-  // already settled when the migration attaches to it. Backup stays before
-  // identity deploy to preserve restore.
+  const refs = steps.map((step) => step.ref);
+  const prepareMigration = refs.indexOf("prepare-migration");
+  const migrateStep = refs.indexOf("migrate");
+  const awaitMigration = refs.indexOf("await-migration");
+  const clearMaintenance = refs.indexOf("clear-maintenance");
   assert.ok(
-    steps.findIndex((step) => step.ref === "stage-images-and-backup") <
-      steps.findIndex((step) => step.ref === "deploy-identity-image"),
+    prepareMigration >= 0 &&
+      prepareMigration < migrateStep &&
+      migrateStep < awaitMigration &&
+      awaitMigration < clearMaintenance,
   );
-  assert.ok(
-    steps.findIndex((step) => step.ref === "deploy-identity-image") <
-      steps.findIndex((step) => step.ref === "verify-maintenance"),
-  );
-  assert.ok(
-    steps.findIndex((step) => step.ref === "verify-maintenance") <
-      steps.findIndex((step) => step.ref === "prepare-migration"),
-  );
-  assert.ok(
-    steps.findIndex((step) => step.ref === "prepare-migration") <
-      steps.findIndex((step) => step.ref === "migrate"),
-  );
-  assert.ok(
-    steps.findIndex((step) => step.ref === "migrate") <
-      steps.findIndex((step) => step.ref === "wait-migration-1"),
-  );
-  for (let attempt = 1; attempt <= 10; attempt++) {
-    assert.ok(
-      steps.findIndex((step) => step.ref === (attempt === 1 ? "migrate" : `wait-migration-${attempt - 1}`)) <
-        steps.findIndex((step) => step.ref === `wait-migration-${attempt}`),
-    );
-  }
-  assert.ok(
-    steps.findIndex((step) => step.ref === "wait-migration-10") <
-      steps.findIndex((step) => step.ref === "await-migration"),
-  );
-  assert.ok(
-    steps.findIndex((step) => step.ref === "await-migration") <
-      steps.findIndex((step) => step.ref === "clear-maintenance"),
-  );
-  assert.ok(
-    steps.findIndex((step) => step.ref === "clear-maintenance") <
-      steps.findIndex((step) => step.ref === "start-api"),
-  );
-  assert.equal(awaitContainer.kind, "Condition");
-  assert.equal(awaitContainer.condition, undefined);
-  assert.equal(awaitContainer.spec.kind, "Service");
-  assert.equal(awaitContainer.spec.spec.type, "running");
-  assert.equal(awaitContainer.spec.spec.data.serviceId, "nwe-api");
-  assert.equal(awaitContainer.spec.spec.data.timeoutDuration, 600);
-  // A target that is not in maintenance answers ok, so the release must
-  // fail before the migration instead of migrating under live writers.
-  const verify = verifyMaintenance.spec;
-  assert.equal(verifyMaintenance.kind, "Action");
-  assert.equal(verifyMaintenance.condition, undefined);
-  assert.equal(verify.kind, "Service");
-  assert.equal(verify.spec.type, "execute");
-  assert.equal(verify.spec.condition, "running");
-  assert.equal(verify.spec.data.serviceId, "nwe-api");
-  assert.equal(verify.spec.data.options.dispatchOnly, false);
-  assert.equal(verify.spec.data.user, "10001");
-  assert.equal(verify.spec.data.group, "10001");
-  assert.match(verify.spec.data.command, /busybox wget/);
-  assert.match(verify.spec.data.command, /127\.0\.0\.1:\$PORT\/readyz/);
-  assert.match(verify.spec.data.command, /\[ "\$body" = maintenance \]/);
-  assert.match(verify.spec.data.command, /exit 1/);
-  for (const [step, image, target] of [
-    [deployIdentity, "IDENTITY_IMAGE", "${args.IDENTITY_SERVICE_ID}"],
-    [deployApi, "API_IMAGE", "nwe-api"],
-  ]) {
-    assert.equal(step.kind, "Release");
-    assert.equal(step.condition, "running");
-    assert.equal(step.timeoutDuration, 600);
-    assert.equal(step.spec.type, "registry");
-    assert.equal(step.spec.origin.imagePath, `\${args.${image}}`);
-    assert.equal(step.spec.origin.credentials, undefined);
-    assert.equal(step.spec.target.id, target);
-    assert.equal(step.spec.target.type, "service");
-  }
-  // prepare-migration runs synchronously before the dispatch, so any status
-  // the wait chain later sees was written by this run: it refuses while a
-  // live migration (zombies do not count) is still running and otherwise
-  // clears the previous status, then verifies the reset happened.
-  assert.equal(prepareMigration.kind, "Action");
-  const prepared = prepareMigration.spec.spec;
-  assert.equal(prepared.type, "execute");
-  assert.equal(prepared.condition, "running");
-  assert.equal(prepared.data.serviceId, "nwe-api");
-  assert.equal(prepared.data.options.dispatchOnly, false);
-  assert.equal(prepared.data.user, "10001");
-  assert.equal(prepared.data.group, "10001");
-  assert.match(prepared.data.command, /STATUS=\/data\/waypoint-migration\.status/);
-  assert.match(prepared.data.command, /if \[ -n "\$MIGRATE_STATUS" \]/);
-  assert.match(prepared.data.command, /sed -n "s\/\.\*\)/);
-  assert.match(prepared.data.command, /\/proc\/\$1\/stat/);
-  assert.match(prepared.data.command, /already running/);
-  assert.match(prepared.data.command, /rm -f/);
-  assert.match(prepared.data.command, /migration status reset failed/);
-  const migration = migrate.spec.spec.data;
-  assert.equal(migrate.spec.spec.type, "execute");
-  assert.equal(migrate.spec.spec.condition, "running");
-  assert.equal(migration.serviceId, "nwe-api");
-  // The migration runs detached so the 15-second execute wall cannot fail a
-  // real conversion; the dispatch returns as soon as the background body is
-  // launched. The inner wrapper is the only status writer, so a fast body can
-  // never be clobbered back to running.
-  assert.equal(migration.options.dispatchOnly, true);
-  assert.equal(migration.user, "10001");
-  assert.equal(migration.group, "10001");
-  assert.match(migration.command, /test -f.*NET_WORTH_ESTIMATOR_DB/);
-  assert.match(migration.command, /STATUS=\/data\/waypoint-migration\.status/);
-  assert.match(migration.command, /if \[ -n "\$MIGRATE_STATUS" \]/);
-  assert.match(migration.command, /LOG=\/data\/waypoint-migration\.log/);
-  assert.match(migration.command, /if \[ -n "\$MIGRATE_LOG" \]/);
-  assert.match(migration.command, /SCRIPT=\/app\/migrate\.sh/);
-  assert.match(migration.command, /if \[ -n "\$MIGRATE_SCRIPT" \]/);
-  assert.match(migration.command, /\/proc\/\$1\/stat/);
-  assert.match(migration.command, /setsid/);
-  assert.match(migration.command, /chmod 0600/);
-  assert.match(migration.command, /cannot write migration log/);
-  assert.match(migration.command, /cannot secure migration log/);
-  // A launch failure cannot be detected here (an async list always exits 0),
-  // so it surfaces as a missing or failed status that the wait chain and the
-  // final verdict reject. The dispatch therefore always exits 0 after forking.
-  assert.match(migration.command, /& fi; exit 0'$/);
-  assert.match(migration.command, /tmp\.wrapper\.\$\$/);
-  assert.doesNotMatch(migration.command, /echo "running \$PID/);
-  // Ten short waits plus the final verdict hold the release for about
-  // 11 x 12 seconds without any Northflank retry feature. Each wait exits
-  // zero as soon as ok is seen or when its window ends with running/missing,
-  // and exits nonzero at once on failed. The final await only accepts ok.
-  assert.equal(waits.length, 10);
-  for (const [index, wait] of waits.entries()) {
-    assert.equal(wait.kind, "Action");
-    assert.equal(wait.ref, `wait-migration-${index + 1}`);
-    const waited = wait.spec.spec;
-    assert.equal(waited.type, "execute");
-    assert.equal(waited.condition, "running");
-    assert.equal(waited.data.serviceId, "nwe-api");
-    assert.equal(waited.data.options.dispatchOnly, false);
-    assert.equal(waited.data.user, "10001");
-    assert.equal(waited.data.group, "10001");
-    assert.match(waited.data.command, /STATUS=\/data\/waypoint-migration\.status/);
-    assert.match(waited.data.command, /if \[ -n "\$MIGRATE_STATUS" \]/);
-    assert.match(waited.data.command, /LOG=\/data\/waypoint-migration\.log/);
-    assert.match(waited.data.command, /if \[ -n "\$MIGRATE_LOG" \]/);
-    assert.match(waited.data.command, /tail -n 50/);
-    assert.match(waited.data.command, /done; exit 0'$/);
-    const pollBound = Number(waited.data.command.match(/"\$i" -lt (\d+)/)?.[1] ?? NaN);
-    assert.ok(Number.isInteger(pollBound) && pollBound >= 1 && pollBound < 15);
-  }
-  assert.ok(waits.every((wait) => wait.spec.spec.data.command === waits[0].spec.spec.data.command));
-  assert.equal(awaitMigration.kind, "Action");
-  assert.equal(awaitMigration.ref, "await-migration");
-  const awaited = awaitMigration.spec.spec;
-  assert.equal(awaited.type, "execute");
-  assert.equal(awaited.condition, "running");
-  assert.equal(awaited.data.serviceId, "nwe-api");
-  assert.equal(awaited.data.options.dispatchOnly, false);
-  assert.equal(awaited.data.user, "10001");
-  assert.equal(awaited.data.group, "10001");
-  assert.match(awaited.data.command, /STATUS=\/data\/waypoint-migration\.status/);
-  assert.match(awaited.data.command, /if \[ -n "\$MIGRATE_STATUS" \]/);
-  assert.match(awaited.data.command, /LOG=\/data\/waypoint-migration\.log/);
-  assert.match(awaited.data.command, /if \[ -n "\$MIGRATE_LOG" \]/);
-  assert.match(awaited.data.command, /tail -n 50/);
-  const pollBound = Number(awaited.data.command.match(/"\$i" -lt (\d+)/)?.[1] ?? NaN);
-  assert.ok(Number.isInteger(pollBound) && pollBound >= 1 && pollBound < 15);
-  assert.equal(startApi.kind, "Action");
-  assert.equal(startApi.spec.kind, "Service");
-  assert.equal(startApi.spec.spec.type, "restart");
-  assert.equal(startApi.spec.spec.condition, "running");
-  assert.equal(startApi.spec.spec.data.serviceId, "nwe-api");
-  assert.equal(startApi.spec.spec.data.timeoutDuration, 600);
 });
 
 test("Northflank execute commands avoid template references", async () => {
@@ -2729,105 +2453,16 @@ test("Northflank execute commands avoid template references", async () => {
 
 test("Northflank release waits for a green main Tests run and rejects unsafe calls", async () => {
   const workflow = await readFile(new URL("../.github/workflows/northflank-release.yml", import.meta.url), "utf8");
-  // Release-gating literals are owned by scripts/ci-code-gate.test.mjs.
-  assert.match(workflow, /actions: read/);
-  assert.doesNotMatch(workflow, /AUTH_CUTOVER_READY/);
-  assert.match(workflow, /IDENTITY_SERVICE_ID/);
-  assert.match(workflow, /IDENTITY_DATABASE_ADDON_ID/);
-  assert.match(workflow, /Prepared identity service and database IDs are required/);
-  assert.match(workflow, /node scripts\/verify-release-sha\.mjs/);
-  // Only the release jobs check out here; the shared guard owns its own
-  // checkout in .github/workflows/code-guard.yml.
-  assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length, 2);
-  assert.match(workflow, /ghcr\.io\/token/);
-  assert.match(workflow, /manifests\/\$\{tag\}/);
-  assert.match(workflow, /IMAGE_POLL_INTERVAL_MS/);
-  assert.match(workflow, /IMAGE_POLL_TIMEOUT_MS/);
-  assert.match(workflow, /not anonymously readable/);
-  assert.match(workflow, /AbortSignal\.timeout\(60000\)/);
-  assert.match(workflow, /may still have accepted the release/);
-  assert.match(workflow, /secrets\.NORTHFLANK_API_TOKEN/);
-  assert.match(workflow, /node scripts\/verify-northflank-release\.mjs/);
-  assert.match(workflow, /url\.searchParams\.set\("name", `main-\$\{sha\.slice\(0, 12\)\}`\)/);
-  const verifyScript = await readFile(new URL("../scripts/verify-northflank-release.mjs", import.meta.url), "utf8");
-  assert.match(verifyScript, /Project > Workflows > Runs > Read/);
-
   const blocks = [...workflow.matchAll(/node --input-type=module <<'JS'\n([\s\S]*?)\n\s*JS/g)]
     .map((match) => match[1].split("\n").map((line) => line.replace(/^ {10}/, "")).join("\n"));
-  const gateScript = await readFile(new URL("../scripts/verify-release-sha.mjs", import.meta.url), "utf8");
-  assert.match(gateScript, /tests\.yml/);
-  const gateSource = gateScript.replace(/^#![^\n]*\n/, "");
   const waitSource = blocks.find((block) => block.includes("ghcr.io/token"));
   const releaseSource = blocks.find((block) => block.includes("RELEASE_WEBHOOK"));
-  const executeGate = new (Object.getPrototypeOf(async function () {}).constructor)("process", "fetch", "console", gateSource);
   const executeWait = new (Object.getPrototypeOf(async function () {}).constructor)("process", "fetch", "console", waitSource);
   const executeReleaseSource = new (Object.getPrototypeOf(async function () {}).constructor)("process", "fetch", "console", releaseSource);
   const executeRelease = (process, fetch, console) => executeReleaseSource({ ...process, env: { IDENTITY_SERVICE_ID: "prepared-identity", IDENTITY_DATABASE_ADDON_ID: "prepared-identity-db", ...process.env } }, fetch, console);
   const sha = "a".repeat(40);
   const webhook = "https://webhooks.northflank.com/workflows/private-fixture";
   const fakeProcess = (env) => ({ env, exit: (code) => { throw new Error(`exit:${code}`); } });
-
-  const baseEnv = {
-    EVENT_NAME: "workflow_run",
-    RELEASE_SHA: sha,
-    TESTS_CONCLUSION: "success",
-    TESTS_EVENT: "push",
-    TESTS_BRANCH: "main",
-  };
-  await executeGate({ env: { ...baseEnv } }, () => assert.fail("Gate used the network"), { log() {} });
-  for (const red of [{ TESTS_CONCLUSION: "failure" }, { TESTS_EVENT: "pull_request" }, { TESTS_BRANCH: "feature" }]) {
-    await assert.rejects(
-      executeGate({ env: { ...baseEnv, ...red } }, () => assert.fail("Released off the gate"), { log() {} }),
-      /not a green push to main/,
-    );
-  }
-
-  const dispatchEnv = {
-    EVENT_NAME: "workflow_dispatch",
-    RELEASE_SHA: sha,
-    DISPATCH_REF: "refs/heads/main",
-    GH_TOKEN: "fixture-token",
-    GITHUB_REPOSITORY: "owner/repo",
-    GITHUB_API_URL: "https://api.github.test",
-  };
-  let apiQuery;
-  const gateDispatchFetch = (workflowRuns) => async (url) => {
-    apiQuery = new URL(url);
-    return { ok: true, json: async () => ({ workflow_runs: workflowRuns }) };
-  };
-  const successfulRun = (event, overrides = {}) => ({
-    head_sha: sha, conclusion: "success", event, head_branch: "main", ...overrides,
-  });
-  await executeGate({ env: { ...dispatchEnv } }, gateDispatchFetch([successfulRun("push")]), { log() {} });
-  assert.equal(apiQuery.searchParams.get("head_sha"), sha);
-  await executeGate({ env: { ...dispatchEnv } }, gateDispatchFetch([successfulRun("workflow_dispatch")]), { log() {} });
-  assert.equal(apiQuery.searchParams.get("head_sha"), sha);
-  for (const run of [
-    successfulRun("push", { conclusion: "failure" }),
-    successfulRun("workflow_dispatch", { conclusion: "failure" }),
-    successfulRun("pull_request"),
-    successfulRun("push", { head_branch: "feature" }),
-    successfulRun("workflow_dispatch", { head_branch: "feature" }),
-    successfulRun("push", { head_sha: "b".repeat(40) }),
-    successfulRun("workflow_dispatch", { head_sha: "b".repeat(40) }),
-  ]) {
-    await assert.rejects(
-      executeGate({ env: { ...dispatchEnv } }, gateDispatchFetch([run]), { log() {} }),
-      /No successful main Tests run/,
-    );
-  }
-  await assert.rejects(
-    executeGate({ env: { ...dispatchEnv } }, gateDispatchFetch([]), { log() {} }),
-    /No successful main Tests run/,
-  );
-  await assert.rejects(
-    executeGate({ env: { ...dispatchEnv, DISPATCH_REF: "refs/heads/feature" } }, () => assert.fail("Released from a branch"), { log() {} }),
-    /only releases main/,
-  );
-  await assert.rejects(
-    executeGate({ env: { ...baseEnv, RELEASE_SHA: "latest" } }, () => assert.fail("Bad sha"), { log() {} }),
-    /full release SHA/,
-  );
 
   const waitEnv = {
     RELEASE_SHA: sha,

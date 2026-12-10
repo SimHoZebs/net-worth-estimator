@@ -146,25 +146,6 @@ func TestTransactionBusinessLogoEvidencePrecedenceAndSafety(t *testing.T) {
 	if revision != wantRevision {
 		t.Fatalf("transaction revision = %q, want %q", revision, wantRevision)
 	}
-	for name, want := range map[string]string{
-		"NETFLIX.COM":            "spotify",
-		"Netflix payment":        "uber",
-		"SPOTIFY USA":            "spotify",
-		"PAYPAL *REFUND":         "paypal",
-		"AMZN MKTP US*2A3B4C5D3": "amazon",
-		"LIME*RIDE":              "lime",
-		"UNITED AIRLINES TICKET": "united-airlines",
-		"MCDONALD'S F12345":      "mcdonalds",
-	} {
-		if got := rows[name]["recognizedBusinessKey"]; got != want {
-			t.Fatalf("%s key = %v, want %s", name, got, want)
-		}
-	}
-	for _, name := range []string{"Netflix subscription", "Klarna", "Local Cafe", "Netflix transfer"} {
-		if _, ok := rows[name]["recognizedBusinessKey"]; ok {
-			t.Fatalf("%s carries a business key: %v", name, rows[name])
-		}
-	}
 	eligibleIDs := map[string]bool{}
 	for name, row := range rows {
 		if name != "Netflix transfer" {

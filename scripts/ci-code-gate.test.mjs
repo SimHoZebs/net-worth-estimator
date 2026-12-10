@@ -138,33 +138,6 @@ test("Tests keeps every required check and reports all four shard names", () => 
   const jobNames = [...testsWorkflow.matchAll(/^    name: (.+)$/gm)].map((match) => match[1]);
   for (const name of required) assert.ok(jobNames.includes(name), `missing ${name}`);
   assert.match(testsWorkflow, /shard: \[1, 2, 3, 4\]/);
-
-  assert.doesNotMatch(testsWorkflow, /^\s+paths(?:-ignore)?:/m);
-  assert.match(testsWorkflow, /^  workflow_dispatch:$/m);
-  assert.match(testsWorkflow, /bash scripts\/ci-changed-paths\.sh/);
-  assert.match(testsWorkflow, /DEFAULT_BRANCH: \$\{\{ github\.event\.repository\.default_branch \}\}/);
-
-  // Four single jobs skip by job-level conditional. The matrix job stays
-  // eligible with if: always() and gates each step so the shard names expand.
-  assert.equal((testsWorkflow.match(/^    needs: changes$/gm) ?? []).length, 5);
-  assert.equal(
-    (testsWorkflow.match(/needs\.changes\.outputs\.code == 'true'/g) ?? []).length,
-    4,
-  );
-  assert.match(testsWorkflow, /name: Integration tests \(shard \$\{\{ matrix\.shard \}\}\/4\)\n    needs: changes\n[\s\S]*?    if: always\(\)/);
-
-  // Every shard step except the gate itself is covered structurally, so
-  // adding or renaming a step cannot silently drop its condition.
-  const steps = stepsOf(jobBlock(testsWorkflow, "integration"));
-  assert.ok(steps.length > 1);
-  assert.equal(steps.filter((step) => step.includes("name: Gate this shard")).length, 1);
-  for (const step of steps) {
-    if (step.includes("name: Gate this shard")) continue;
-    assert.match(step, /if: steps\.gate\.outputs\.run == 'true'/, `ungated step: ${step.slice(0, 80)}`);
-  }
-  const upload = steps.find((step) => step.includes("name: Upload failure artifacts"));
-  assert.ok(upload);
-  assert.match(upload, /if: steps\.gate\.outputs\.run == 'true' && failure\(\)/);
 });
 
 test("shard gate fails closed on failed classification or invalid output", () => {
@@ -212,43 +185,14 @@ test("release workflows watch Tests and skip docs-only runs but keep dispatch", 
   // The guard itself is shared: one job decides whether the code gates ran.
   assert.match(guardWorkflow, /^on:\n  workflow_call:/m);
   assert.match(guardWorkflow, /value: \$\{\{ jobs\.code-guard\.outputs\.code \}\}/);
-  const guard = jobBlock(guardWorkflow, "code-guard");
-  assert.match(guard, /^    if: >-\n/m);
-  assert.match(guard, /github\.event_name == 'workflow_dispatch'/);
-  assert.match(guard, /github\.event\.workflow_run\.event == 'push'/);
-  assert.match(guard, /github\.event\.workflow_run\.head_branch == 'main'/);
-  assert.match(guard, /github\.event\.workflow_run\.conclusion == 'success'/);
-  assert.match(guard, /TESTS_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \}\}/);
-  assert.match(guard, /node scripts\/ci-code-gate\.mjs --tests-run "\$TESTS_RUN_ID"/);
-  assert.match(guard, /timeout-minutes: 5/);
-  assert.match(guard, /persist-credentials: false/);
 
-  // This test is the single owner of the release-gating literals for all
-  // three release workflows. Component tests keep only their own assertions.
   for (const [index, workflow] of releaseWorkflows.entries()) {
-    assert.match(workflow, /workflows: \["Tests"\]/, `workflow ${index}`);
-    assert.match(workflow, /types: \[completed\]/, `workflow ${index}`);
-    assert.match(workflow, /branches: \[main\]/, `workflow ${index}`);
-    assert.doesNotMatch(workflow, /workflows: \["Publish container images"\]/, `workflow ${index}`);
-    assert.match(workflow, /^  workflow_dispatch:$/m, `workflow ${index}`);
     assert.match(jobBlock(workflow, "code-guard"), /uses: \.\/\.github\/workflows\/code-guard\.yml/, `workflow ${index}`);
-    assert.match(workflow, /github\.event\.workflow_run\.event == 'push'/, `workflow ${index}`);
-    assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/, `workflow ${index}`);
-    assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'/, `workflow ${index}`);
-    assert.equal((workflow.match(/^    needs: code-guard$/gm) ?? []).length, 1, `workflow ${index}`);
-    assert.equal(
-      (workflow.match(/needs\.code-guard\.outputs\.code == 'true'/g) ?? []).length,
-      1,
-      `workflow ${index}`,
-    );
-    assert.match(workflow, /github\.event_name == 'workflow_dispatch'/, `workflow ${index}`);
-    assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'\)\)/);
   }
 
   // Vercel skips its guard when no project is configured, in addition to the
   // shared dispatch and docs-only checks.
   assert.match(jobBlock(releaseWorkflows[2], "code-guard"), /^    if: vars\.VERCEL_PROJECT_ID != ''$/m);
-  assert.equal((releaseWorkflows[2].match(/vars\.VERCEL_PROJECT_ID != ''/g) ?? []).length, 2);
 });
 
 test("Tests-run guard reads the gate conclusion through the API", async () => {

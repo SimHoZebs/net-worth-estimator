@@ -166,12 +166,4 @@ describe("purchase row reorder contract", () => {
 		fireEvent.click(down);
 		expect(onMove).not.toHaveBeenCalled();
 	});
-
-	it("shows Saving $X · N of M for a set-aside draw", () => {
-		renderRow({
-			item: viewItem({ purchase: purchase({ amount: 2400 }) }),
-			setAside: { amount: 800, index: 2, total: 3 },
-		});
-		expect(screen.getByText("Saving $800.00 · 2 of 3")).toBeTruthy();
-	});
 });

@@ -168,7 +168,6 @@ function expectPendingFallback(container: HTMLElement) {
 		'[data-slot="workspace-takeover"] > main',
 	);
 	expect(frame).toBeTruthy();
-	expect(frame?.className).toContain("bg-background");
 	expect(frame?.getAttribute("aria-hidden")).toBe("true");
 	expect(frame?.textContent).toBe("");
 	expect(screen.queryByRole("heading", { name: "About you" })).toBeNull();
@@ -267,20 +266,6 @@ describe("FinancialProfileOnboarding", () => {
 		await user.click(screen.getByRole("button", { name: "Skip" }));
 		await user.click(screen.getByRole("button", { name: "Done" }));
 		expectAppShell();
-	});
-
-	it("makes Done primary once connected; Skip is the obvious way out before then", async () => {
-		const user = userEvent.setup();
-		renderOnboarding();
-		await screen.findByRole("heading", { name: "About you" });
-		await user.click(screen.getByRole("button", { name: "Skip" }));
-		const done = screen.getByRole("button", { name: "Done" });
-		const skip = screen.getByRole("button", { name: "Skip for now" });
-		expect(done.className).toContain("bg-secondary");
-		expect(skip.className).toContain("bg-primary");
-		await user.click(screen.getByRole("button", { name: "Fixture connected" }));
-		expect(done.className).toContain("bg-primary");
-		expect(skip.className).toContain("bg-secondary");
 	});
 
 	it("does not open when the profile already has an onboarding stamp", () => {

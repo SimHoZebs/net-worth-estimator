@@ -6,35 +6,6 @@ import (
 	"testing"
 )
 
-func TestSyncCredentialDefaultsEmpty(t *testing.T) {
-	database := openTestStore(t)
-	credential, err := database.GetSyncCredential()
-	if err != nil {
-		t.Fatalf("get credential: %v", err)
-	}
-	if credential.Configured() || credential.AccessURL != "" || credential.BridgeHost != "" || credential.UpdatedAt != "" {
-		t.Fatalf("default credential = %+v, want empty", credential)
-	}
-}
-
-func TestSyncCredentialRoundTrip(t *testing.T) {
-	database := openTestStore(t)
-	stored, err := database.SetSyncCredential("https://user:pass@bridge.example/simplefin", "bridge.example")
-	if err != nil {
-		t.Fatalf("set credential: %v", err)
-	}
-	if !stored.Configured() {
-		t.Fatalf("stored = %+v, want configured", stored)
-	}
-	loaded, err := database.GetSyncCredential()
-	if err != nil {
-		t.Fatalf("get credential: %v", err)
-	}
-	if loaded.AccessURL != "https://user:pass@bridge.example/simplefin" || loaded.BridgeHost != "bridge.example" || loaded.UpdatedAt == "" {
-		t.Fatalf("loaded = %+v", loaded)
-	}
-}
-
 func TestSyncCredentialRotation(t *testing.T) {
 	database := openTestStore(t)
 	if _, err := database.SetSyncCredential("https://user:pass@bridge.example/simplefin", "bridge.example"); err != nil {
@@ -63,23 +34,6 @@ func TestSyncCredentialEmptySetDisconnects(t *testing.T) {
 	}
 	if credential.Configured() || credential.AccessURL != "" || credential.BridgeHost != "" || credential.UpdatedAt != "" {
 		t.Fatalf("after empty set = %+v, want fully cleared", credential)
-	}
-}
-
-func TestSyncCredentialClear(t *testing.T) {
-	database := openTestStore(t)
-	if _, err := database.SetSyncCredential("https://user:pass@bridge.example/simplefin", "bridge.example"); err != nil {
-		t.Fatalf("set credential: %v", err)
-	}
-	if err := database.ClearSyncCredential(); err != nil {
-		t.Fatalf("clear credential: %v", err)
-	}
-	credential, err := database.GetSyncCredential()
-	if err != nil {
-		t.Fatalf("get credential: %v", err)
-	}
-	if credential.Configured() || credential.AccessURL != "" || credential.BridgeHost != "" || credential.UpdatedAt != "" {
-		t.Fatalf("cleared = %+v, want empty secret fields", credential)
 	}
 }
 

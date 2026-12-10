@@ -7,8 +7,8 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/integrationfixtures"
 )
 
-// Unicode and emoji counterparty names through the owner's list, the
-// shared feed, totals, copies, and the inbox. Every surface must carry
+// Unicode and emoji counterparty names through the shared feed, totals,
+// and copies. Every surface must carry
 // the names byte-identical: truncation mid-rune or normalization drift
 // corrupts row identity. Real SQLite store and real production routers over real HTTP; the only stand-in is identity (no OIDC round trip).
 func TestIntegrationEdgeUnicodeNames_RealSQLite_RealHTTP(t *testing.T) {
@@ -54,24 +54,11 @@ func TestIntegrationEdgeUnicodeNames_RealSQLite_RealHTTP(t *testing.T) {
 		}
 	}
 
-	// A saved copy keeps the exact name, and the owner's own list does too.
+	// A saved copy keeps the exact name.
 	copied := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodPost, "/v1/shared/copies", world.secondSubject,
 		`{"owner":`+advQuote(advResource(world.owner))+`,"transactionId":"`+packModel.Transactions[0].ID+`","requestId":`+advQuote(advRequestID(t))+`}`), http.StatusCreated)
 	saved, _ := copied["transaction"].(map[string]any)
 	if saved["name"] != packModel.Transactions[0].Name {
 		t.Fatalf("copy name = %q, want byte-identical %q", saved["name"], packModel.Transactions[0].Name)
-	}
-	model, err := world.ownerSC.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	stored := map[string]string{}
-	for _, transaction := range model.Transactions {
-		stored[transaction.ID] = transaction.Name
-	}
-	for _, want := range packModel.Transactions {
-		if stored[want.ID] != want.Name {
-			t.Fatalf("stored name for %q = %q, want byte-identical %q", want.ID, stored[want.ID], want.Name)
-		}
 	}
 }

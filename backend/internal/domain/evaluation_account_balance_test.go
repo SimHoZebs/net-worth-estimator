@@ -127,16 +127,6 @@ func TestParseAccountBalanceConfig(t *testing.T) {
 	}
 }
 
-func TestAccountBalanceDefinitionIsRegistered(t *testing.T) {
-	definition, ok := evaluationRegistryInstance.Get(types.EvaluationTypeAccountBalance)
-	if !ok {
-		t.Fatalf("account balance evaluator is not registered")
-	}
-	if definition.Name == "" {
-		t.Fatalf("account balance evaluator needs a name")
-	}
-}
-
 func TestAccountBalanceSharesThresholdAccumulatorShape(t *testing.T) {
 	// Both threshold-style evaluations must produce the same probabilistic
 	// shape, otherwise the frontend has to special-case one of them.

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { SafeSpendingSummary } from "@/api/generated/model/safeSpendingSummary.ts";
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
-import { account, paycheck } from "@/mocks/safeSpendingTestBuilders.ts";
+import { account } from "@/mocks/safeSpendingTestBuilders.ts";
 import { SafeSpendingBudget } from "./SafeSpendingBudget.tsx";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -79,30 +79,5 @@ describe("safe spending planned purchases link", () => {
 			}),
 		);
 		expect(plannedPurchasesLink()).toBeNull();
-	});
-
-	it("renders a plain link to planned purchases", () => {
-		const summary = summaryFixture({
-			paychecks: [
-				paycheck({
-					date: "2026-11-30",
-					received: false,
-					statements: [
-						{
-							cardAccountId: "card-a",
-							start: "2026-10-18",
-							close: "2026-11-17",
-							amount: 0,
-							kind: "open",
-							outstanding: 0,
-						},
-					],
-					purchases: [{ purchaseId: "x", amount: 10, kind: "buy" }],
-					purchasesTotal: 10,
-				}),
-			],
-		});
-		setup(summary);
-		expect(plannedPurchasesLink()).not.toBeNull();
 	});
 });

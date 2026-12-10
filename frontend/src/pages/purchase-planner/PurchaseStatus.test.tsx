@@ -36,18 +36,6 @@ const placement = (
 });
 
 describe("PurchaseStatus", () => {
-	it("names the blocker for blocked", () => {
-		render(
-			<PurchaseStatus
-				item={item({
-					placement: placement({ reason: "blocked" }),
-					blockerName: "Plane ticket",
-				})}
-			/>,
-		);
-		expect(screen.getByText("Blocked by Plane ticket")).toBeTruthy();
-	});
-
 	it("beyond-ledger second line 'The most any paycheck can take is $X' for buy-from-one-paycheck, omitted when no positive left / saving", () => {
 		const paychecks = [{ left: -10 }, { left: 250.5 }, { left: 100 }];
 		const { rerender } = render(

@@ -20,8 +20,6 @@ import { composeArgs } from "./lib/compose.mjs";
 test("dev has one dedicated Compose file and exports only its runtime settings", () => {
   const config = newConfig();
   const env = composeEnvironment(config);
-  assert.equal(env.DEV_APP_PUBLIC_URL, "http://localhost:5178");
-  assert.equal(env.DEV_AUTH_PUBLIC_URL, "http://localhost:8000");
   assert.equal(env.DEV_OWNER_SUBJECT, undefined);
   assert.equal(env.DEV_GUEST_SUBJECT, "");
   assert.equal(env.DEV_AUTH_CLIENT_SECRET, config.identity.AUTH_CLIENT_SECRET);

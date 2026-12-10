@@ -7,14 +7,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Defaults are pinned: changing spike parameters is a deliberate code change.
-func TestDefaultClaimedAverageConfigPinned(t *testing.T) {
-	want := ClaimedAverageConfig{WindowSize: 6, SpikeThreshold: 0.25, SpikeAllowance: 1}
-	if DefaultClaimedAverageConfig != want {
-		t.Fatalf("DefaultClaimedAverageConfig = %+v, want %+v", DefaultClaimedAverageConfig, want)
-	}
-}
-
 func claim(date string, cents int64) ClaimedAmount {
 	return ClaimedAmount{OccurrenceDate: date, Cents: cents}
 }

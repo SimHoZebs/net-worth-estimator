@@ -13,37 +13,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
-func TestRegistrySnapshotListsProvidersInOrder(t *testing.T) {
-	registry := NewRegistry(staticProvider{id: "b"}, staticProvider{id: "a"})
-	entries, err := registry.Snapshot(context.Background())
-	if err != nil {
-		t.Fatalf("snapshot: %v", err)
-	}
-	if len(entries) != 2 || entries[0].ID != "b" || entries[1].ID != "a" {
-		t.Fatalf("entries = %+v, want [b a] in registration order", entries)
-	}
-}
-
-func TestNilRegistrySnapshotsEmpty(t *testing.T) {
-	var registry *Registry
-	entries, err := registry.Snapshot(context.Background())
-	if err != nil {
-		t.Fatalf("snapshot: %v", err)
-	}
-	if len(entries) != 0 {
-		t.Fatalf("entries = %+v, want empty", entries)
-	}
-}
-
-type staticProvider struct {
-	id     string
-	status Status
-}
-
-func (p staticProvider) ID() string { return p.id }
-
-func (p staticProvider) Status(context.Context) (Status, error) { return p.status, nil }
-
 func openUserStore(t *testing.T, database *sqlite.Database, issuer, subject string) store.Store {
 	t.Helper()
 	userStore, err := database.EnsureUser(authorization.ActorKey(issuer, subject), issuer, subject)

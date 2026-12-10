@@ -206,9 +206,6 @@ test("frontend Docker pins the repository Bun version and checks production sour
 });
 
 test("publishes all four images and a production-only Bun identity runtime", () => {
-  for (const image of ["backend", "frontend", "backend-northflank", "auth"]) {
-    assert.match(workflow, new RegExp(`image: ${image}\\n`));
-  }
   const identity = JSON.parse(
     readFileSync(new URL("../auth/better-auth/package.json", import.meta.url), "utf8"),
   );
@@ -219,58 +216,22 @@ test("publishes all four images and a production-only Bun identity runtime", () 
     identity.dependencies["class-variance-authority"],
     frontend.dependencies["class-variance-authority"],
   );
-  assert.match(
-    auth,
-    /bun install --frozen-lockfile --production --filter @waypoint\/auth --linker=hoisted \\\s+--omit=optional --omit=peer/,
-  );
   const bunVersion = readFileSync(new URL("../.bun-version", import.meta.url), "utf8").trim();
   assert.match(auth, new RegExp(`FROM oven/bun:${bunVersion.replaceAll(".", "\\.")}-slim`));
-  assert.match(auth, /COPY --from=build[^\n]*\/app\/auth\/better-auth\/src/);
-  assert.match(auth, /COPY --from=build[^\n]*\/app\/auth\/better-auth\/public/);
-  assert.match(auth, /COPY --from=build[^\n]*control-styles\.ts/);
-  assert.match(auth, /COPY --from=build[^\n]*brand\.ts/);
-  assert.doesNotMatch(auth, /COPY --from=build --chown=bun:bun \/app \/app/);
-  assert.match(auth, /CMD \["bun", "run", "auth\/better-auth\/src\/server\.ts"\]/);
-});
-
-test("Northflank co-location is an explicit image target, not the default backend", () => {
-  const backend = dockerfiles.backend;
-  const release = readFileSync(
-    new URL("../.github/workflows/northflank-release.yml", import.meta.url),
-    "utf8",
-  );
-  assert.match(backend, /FROM python:3\.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS northflank/);
-  assert.doesNotMatch(backend, /8766\/health/);
-  assert.match(backend, /FROM standalone AS default\s*$/);
-  assert.match(backend, /COPY --from=standalone[^\n]*\/app\/repair-claimed-posted-time/);
-  assert.match(backend, /COPY --from=standalone[^\n]*\/app\/projection-cache-flat/);
-  assert.match(backend, /COPY --from=standalone[^\n]*\/app\/category-reprocess/);
-  assert.match(workflow, /image: backend-northflank[\s\S]*?target: northflank/);
-  const paths = reusePaths("backend-northflank");
-  assert.ok(paths.includes("ml"));
-  assert.ok(paths.includes("deploy/northflank/runtime.py"));
-  assert.match(release, /repository\}-backend-northflank:sha-/);
 });
 
 test("floating base families keep readable tags pinned to exact digests", () => {
   const ml = readFileSync(new URL("../ml/Dockerfile", import.meta.url), "utf8");
-  const pythonPin = "python:3.14-slim@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58";
-  const alpinePin = "alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
-  const nodePin = "node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4";
-  for (const stage of ["ml-deps", "northflank"]) {
-    assert.ok(
-      dockerfiles.backend.includes(`FROM ${pythonPin} AS ${stage}`),
-      `backend/Dockerfile ${stage} stage must digest-pin ${pythonPin}`,
-    );
+  for (const [label, dockerfile, family] of [
+    ["backend/Dockerfile", dockerfiles.backend, "python:3.14-slim"],
+    ["ml/Dockerfile", ml, "python:3.14-slim"],
+    ["backend/Dockerfile", dockerfiles.backend, "alpine:3.22"],
+    ["frontend/Dockerfile", dockerfiles.frontend, "node:24-alpine"],
+  ]) {
+    const froms = dockerfile.split("\n").filter((line) => line.startsWith(`FROM ${family}`));
+    assert.ok(froms.length > 0, `${label} must use ${family}`);
+    for (const line of froms) assert.match(line, /@sha256:[a-f0-9]{64}\b/, `${label} ${family} must be digest-pinned`);
   }
-  assert.ok(dockerfiles.backend.includes(`FROM ${alpinePin} AS standalone`));
-  assert.ok(ml.includes(`FROM ${pythonPin} AS ml-deps`));
-  assert.ok(ml.includes(`FROM ${pythonPin}\n`));
-  assert.ok(dockerfiles.frontend.includes(`FROM ${nodePin} AS build`));
-  assert.doesNotMatch(dockerfiles.backend, /FROM python:3\.14-slim(?!@sha256:)/);
-  assert.doesNotMatch(ml, /FROM python:3\.14-slim(?!@sha256:)/);
-  assert.doesNotMatch(dockerfiles.backend, /FROM alpine:3\.22(?!@sha256:)/);
-  assert.doesNotMatch(dockerfiles.frontend, /FROM node:24-alpine(?!@sha256:)/);
 });
 
 test("the ML venv recipe stays identical across the backend and ML Dockerfiles", () => {

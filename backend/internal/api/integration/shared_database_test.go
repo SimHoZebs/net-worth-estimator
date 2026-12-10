@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -98,52 +97,5 @@ func TestSharedDatabaseAPICanonicalReadsRemainUserScoped(t *testing.T) {
 	}
 	if model := read(handlers[1]); model == nil || len(model.Accounts) != 2 || model.Accounts[0].Name != "bob" {
 		t.Fatalf("clear crossed the API plan boundary: %+v", model)
-	}
-}
-
-func TestSharedDatabaseAPIProjectionResultsRemainUserScoped(t *testing.T) {
-	database, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "shared.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
-	fixtureBytes, err := os.ReadFile(filepath.Join(apiProjectRoot(t), "backend", "testdata", "golden", "checkpoints.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixture struct {
-		Model    *types.FinancialModel           `json:"model"`
-		Settings types.ProjectionRuntimeSettings `json:"settings"`
-	}
-	if err := json.Unmarshal(fixtureBytes, &fixture); err != nil {
-		t.Fatal(err)
-	}
-	body, err := json.Marshal(projectionRequestBody{Model: fixture.Model, Settings: fixture.Settings, Range: fullSpanRange()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	const issuer = "https://identity.example"
-	for _, subject := range []string{"alice", "bob"} {
-		resource := authorization.ResourceFor(issuer, subject)
-		plan, err := database.EnsureUser(authorization.ActorKey(issuer, subject), issuer, subject)
-		if err != nil {
-			t.Fatal(err)
-		}
-		handler := New(plan, Config{ResourceID: resource.ID})
-		for range 2 {
-			request := httptest.NewRequest(http.MethodPost, "/v1/projections/deterministic", bytes.NewReader(body))
-			request.Header.Set("Content-Type", "application/json")
-			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, request)
-			if response.Code != http.StatusOK {
-				t.Fatalf("account %s wanted result: %d %s", subject, response.Code, response.Body.String())
-			}
-			var payload struct {
-				Result *types.ProjectionResult `json:"result"`
-			}
-			if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || payload.Result == nil {
-				t.Fatalf("account %s missing successful result: %v %s", subject, err, response.Body.String())
-			}
-		}
 	}
 }

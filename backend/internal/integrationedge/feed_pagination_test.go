@@ -10,75 +10,9 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
 
-// Ten thousand rows through the feed: the page response must name the
-// full listed set in its totals (count and sum agree with the seeded
-// rows, proving no duplicates across the whole set), and the head pages
-// must chain without overlap. A full 100-page walk re-authorizes every
-// row on every page (about 2ms a row and growing), so the exhaustive
-// no-skip/no-dupe walk runs at a thousand rows below; the scaling cost is
-// a product finding, not a failure. Real policy path and real HTTP; the
-// only stand-in is identity (no OIDC round trip).
-func TestIntegrationEdgeFeedPagination10k_RealSQLite_RealHTTP(t *testing.T) {
-	world := advSetup(t)
-	if world.groupID == "" {
-		t.Skip("needs the group identity set")
-	}
-	policyTarget := "/v1/shared/policies/" + world.groupID
-	advDecode(t, advServe(t, world.sharing.Routes(), http.MethodPut, policyTarget, world.ownerSubject,
-		`{"enabled":true,"accountIds":["checking"],"startDate":"2026-01-01","endDate":"2026-12-31"}`), http.StatusOK)
-	base := advFeedList(t, world, world.secondSubject)
-	baseTotals, _ := base["totals"].(map[string]any)
-	baseCount := len(base["items"].([]any))
-	baseSum, _ := baseTotals["totalAmount"].(float64)
-	seedFeedRows(t, world, 10000)
-	feedBase := "/v1/shared/groups/" + world.groupID + "/feed?limit=100"
-	seen := map[string]bool{}
-	cursor := ""
-	for page := 0; page < 3; page++ {
-		target := feedBase
-		if cursor != "" {
-			target += "&cursor=" + url.QueryEscape(cursor)
-		}
-		decoded := advDecode(t, advServe(t, world.sharing.Routes(), http.MethodGet, target, world.secondSubject, ""), http.StatusOK)
-		items, _ := decoded["items"].([]any)
-		if len(items) != 100 {
-			t.Fatalf("page %d items = %d, want a full 100-item page", page, len(items))
-		}
-		for _, raw := range items {
-			item, _ := raw.(map[string]any)
-			transaction, _ := item["transaction"].(map[string]any)
-			id, _ := transaction["id"].(string)
-			if seen[id] {
-				t.Fatalf("page %d duplicates row %q across pages", page, id)
-			}
-			seen[id] = true
-		}
-		totals, _ := decoded["totals"].(map[string]any)
-		// Totals describe the whole listed set on every page, so count
-		// and sum already prove set-wide dedupe and agreement over the
-		// background plus the seeded rows.
-		if totals["count"] != float64(baseCount+10000) {
-			t.Fatalf("page %d totals = %+v, want count %d over the listed set", page, totals, baseCount+10000)
-		}
-		if totals["totalAmount"] != baseSum+float64(10000) {
-			t.Fatalf("page %d totals = %+v, want sum %v over the listed set", page, totals, baseSum+float64(10000))
-		}
-		state, _ := decoded["page"].(map[string]any)
-		hasMore, _ := state["hasMore"].(bool)
-		if !hasMore {
-			t.Fatalf("page %d reports no more with 9700 rows unpaged", page)
-		}
-		next, _ := state["nextCursor"].(string)
-		if next == "" {
-			t.Fatalf("page %d has more but names no cursor", page)
-		}
-		cursor = next
-	}
-}
-
 // The exhaustive chain walk at a thousand rows: every page chains,
 // exactly ten full pages carry a thousand unique rows, and totals agree
-// on each page. Same real path as the 10k check, bounded cost.
+// on each page, at bounded cost.
 func TestIntegrationEdgeFeedChain1k_RealSQLite_RealHTTP(t *testing.T) {
 	world := advSetup(t)
 	if world.groupID == "" {

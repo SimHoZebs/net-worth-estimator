@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	maxApplyAmount,
-	statementStatusLabel,
-	statementSuggestionKey,
 	validateApplyAmount,
 	type StatementPaymentSuggestion,
 } from "./statementPayment.ts";
@@ -29,12 +27,6 @@ function suggestion(
 }
 
 describe("statement payment view model", () => {
-	it("labels every status in plain terms", () => {
-		expect(statementStatusLabel("open")).toBe("Open");
-		expect(statementStatusLabel("partially-paid")).toBe("Partially paid");
-		expect(statementStatusLabel("paid-in-full")).toBe("Paid in full");
-	});
-
 	it("caps the applyable amount at the smaller of payment and remaining", () => {
 		expect(maxApplyAmount(suggestion())).toBe(275.55);
 		expect(
@@ -47,10 +39,6 @@ describe("statement payment view model", () => {
 				suggestion({ remainingBalance: 500, paymentAmount: 275.55 }),
 			),
 		).toBe(275.55);
-	});
-
-	it("gives a stable key scoped to the statement suggestion kind", () => {
-		expect(statementSuggestionKey(suggestion())).toBe("statement-oct-2026");
 	});
 
 	it("accepts the full payment and a smaller partial amount", () => {

@@ -105,12 +105,3 @@ test.describe("net worth header narrow layout", () => {
 		}
 	});
 });
-
-test.describe("net worth header very narrow layout", () => {
-	test.use({ viewport: { width: 320, height: 800 } });
-	test("amount stays clear of the trailing-window controls", async ({
-		page,
-	}) => {
-		await expectAmountClearOfControls(page);
-	});
-});

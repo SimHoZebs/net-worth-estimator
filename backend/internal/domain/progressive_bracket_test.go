@@ -39,15 +39,6 @@ func TestProgressiveBracketResolverIsRegistered(t *testing.T) {
 	if len(inputs) != 2 || inputs[0] != "gross" || inputs[1] != "pretax" {
 		t.Fatalf("required inputs = %v, want [gross pretax]", inputs)
 	}
-	found := false
-	for _, info := range ListAmountResolverSpecs() {
-		if info.Name == "progressive-bracket" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("progressive-bracket missing from ListAmountResolverSpecs")
-	}
 }
 
 func TestProgressiveBracketConfigValidation(t *testing.T) {

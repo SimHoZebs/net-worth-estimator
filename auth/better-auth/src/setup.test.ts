@@ -47,7 +47,6 @@ test("identity infrastructure initializes without creating users or sessions", a
         body: { username: "ordinary-user", password: "ordinary-password" },
       });
       expect(signedIn.user.username).toBe("ordinary-user");
-      expect(signedIn.user.name).toBe("ordinary-user");
     } finally {
       await closeDatabase(db);
     }

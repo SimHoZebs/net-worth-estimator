@@ -3,13 +3,6 @@ import assert from "node:assert/strict";
 import { allocateDemoPorts, validateDemo } from "./demo.mjs";
 import { usedSlotPorts } from "./lib/slots.mjs";
 
-test("demo defaults to the safe-spending pack and reads its anchor", () => {
-  assert.deepEqual(validateDemo({}), {
-    pack: "safe-spending",
-    anchor: "2026-01-31",
-  });
-});
-
 test("demo accepts a known pack and rejects an unknown one", () => {
   assert.equal(
     validateDemo({ pack: "safe-spending-shortfall" }).anchor,

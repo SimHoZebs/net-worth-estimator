@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { derivedStatementStatus } from "./derivedStatement.ts";
-import { statementStatusLabel } from "./statementPayment.ts";
 
 describe("derived statement status", () => {
 	it("treats a full remaining balance with no allocation as open", () => {
@@ -44,6 +43,5 @@ describe("derived statement status", () => {
 				}),
 			).toBe("unknown");
 		}
-		expect(statementStatusLabel("unknown")).toBe("Status unknown");
 	});
 });

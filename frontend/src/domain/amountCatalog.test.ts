@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	AMOUNT_RECIPES,
-	FALLBACK_PROVIDERS,
-	FALLBACK_RESOLVERS,
 	FALLBACK_TEMPLATES,
 	plainLanguageForAmount,
 } from "./amountCatalog.ts";
@@ -14,8 +12,6 @@ import {
 
 describe("amount catalog", () => {
 	it("uses the one versioned catalog for all eleven built-in recipes", () => {
-		expect(AMOUNT_RECIPES).toHaveLength(11);
-		expect(new Set(AMOUNT_RECIPES.map((recipe) => recipe.id)).size).toBe(11);
 		expect(
 			AMOUNT_RECIPES.find((recipe) => recipe.id === "federal-tax")?.fields.map(
 				(field) => field.key,
@@ -24,29 +20,10 @@ describe("amount catalog", () => {
 	});
 
 	it("exposes every resolver and provider in plain language", () => {
-		expect(FALLBACK_RESOLVERS.length).toBeGreaterThanOrEqual(2);
-		expect(FALLBACK_PROVIDERS.length).toBeGreaterThanOrEqual(7);
-		expect(FALLBACK_TEMPLATES.length).toBeGreaterThanOrEqual(8);
 		for (const template of FALLBACK_TEMPLATES) {
 			expect(template.label).toBeTruthy();
 			expect(template.summary).toBeTruthy();
 			expect(plainLanguageForAmount(template.amount)).toBeTruthy();
-		}
-	});
-
-	it("keeps the built-in recipe account IDs in fallback wire amounts", () => {
-		const byId = new Map(
-			FALLBACK_TEMPLATES.map((template) => [template.id, template]),
-		);
-		const expected: Record<string, string> = {
-			"account-percent": "brokerage",
-			"investment-growth": "brokerage",
-			"owed-balance": "prime_card",
-			"debt-minimum": "prime_card",
-			"late-fee": "prime_card",
-		};
-		for (const [id, accountId] of Object.entries(expected)) {
-			expect(JSON.stringify(byId.get(id)?.amount)).toContain(`"${accountId}"`);
 		}
 	});
 

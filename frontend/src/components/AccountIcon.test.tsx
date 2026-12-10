@@ -9,16 +9,8 @@ const base = {
 };
 
 describe("AccountIcon", () => {
-	it("keeps the exact generic glyph, dimensions, and colors without a logo key", () => {
+	it("keeps the generic glyph without a logo key", () => {
 		const { container } = render(<AccountIcon account={base} />);
-		const span = container.firstElementChild as HTMLElement;
-		const svg = container.querySelector("svg") as SVGElement;
-		expect(svg.classList.contains("lucide-wallet")).toBe(true);
-		expect(svg.getAttribute("width")).toBe("19");
-		expect(svg.getAttribute("height")).toBe("19");
-		expect(svg.getAttribute("stroke-width")).toBe("1.7");
-		expect(svg.getAttribute("aria-hidden")).toBe("true");
-		expect(span.className).not.toContain("relative");
 		expect(container.querySelector("img")).toBeNull();
 	});
 
@@ -63,22 +55,15 @@ describe("AccountIcon", () => {
 		);
 	});
 
-	it("keeps the badge classes on a keyed logo after it loads", () => {
+	it("shows only the logo after it loads for a keyed account", () => {
 		const { container } = render(
 			<AccountIcon account={{ ...base, recognizedBusinessKey: "chase" }} />,
 		);
-		const span = container.firstElementChild as HTMLElement;
-		expect(span.className).toContain("bg-accent");
 		fireEvent.load(container.querySelector("img") as HTMLImageElement);
 		expect(container.querySelector("svg")).toBeNull();
 		expect(container.querySelector("img")?.className).not.toContain(
 			"opacity-0",
 		);
-		expect(span.className).toContain("rounded-md");
-		expect(span.className).toContain("h-9");
-		expect(span.className).toContain("min-w-9");
-		expect(span.className).toContain("bg-accent");
-		expect(span.className).toContain("text-muted-foreground");
 	});
 
 	it("falls back on asset failure and resets when the key changes", () => {

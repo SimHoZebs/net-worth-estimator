@@ -1,8 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { DateRange } from "react-day-picker";
 import { describe, expect, it, vi } from "vitest";
-import { todayIso } from "../../domain/format.ts";
-import { flowPresetRange } from "../../domain/flowWindow.ts";
 import { FlowDateRangePicker } from "./FlowDateRangePicker.tsx";
 
 vi.mock("../../state/useMediaQuery.ts", () => ({
@@ -31,6 +29,8 @@ vi.mock("@/components/ui/calendar.tsx", () => ({
 
 describe("FlowDateRangePicker", () => {
 	it("applies a preset as one controlled FlowWindow", () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-03-15T12:00:00Z"));
 		const onApply = vi.fn();
 		render(
 			<FlowDateRangePicker
@@ -42,9 +42,11 @@ describe("FlowDateRangePicker", () => {
 		fireEvent.click(screen.getByRole("button", { name: /^Date range: / }));
 		fireEvent.click(screen.getByRole("button", { name: "Last month" }));
 
-		expect(onApply).toHaveBeenCalledWith(
-			flowPresetRange("last-month", todayIso()),
-		);
+		expect(onApply).toHaveBeenCalledWith({
+			startDate: "2026-02-01",
+			endDate: "2026-02-28",
+		});
+		vi.useRealTimers();
 	});
 
 	it("normalizes a custom draft before applying the controlled window", () => {

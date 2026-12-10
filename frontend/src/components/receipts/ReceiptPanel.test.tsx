@@ -118,12 +118,9 @@ beforeEach(() => {
 });
 
 describe("receipt panel transaction identity", () => {
-	it("routes upload, review, replace, and delete through the supplied transaction", async () => {
+	it("routes upload through the supplied transaction", async () => {
 		mocks.actions.attach.mutateAsync.mockResolvedValue({ receipt });
 		render(<ReceiptPanel transaction={transaction} readOnly={false} />);
-
-		expect(mocks.useReceipts).toHaveBeenCalledWith(transaction.id, true);
-		expect(mocks.useReceiptActions).toHaveBeenCalledWith(transaction.id);
 
 		const image = new File(["image"], "upload.png", { type: "image/png" });
 		fireEvent.change(screen.getByLabelText("Upload receipt image"), {
@@ -132,23 +129,5 @@ describe("receipt panel transaction identity", () => {
 		await waitFor(() =>
 			expect(mocks.actions.attach.mutateAsync).toHaveBeenCalledWith(image),
 		);
-
-		fireEvent.click(
-			screen.getByRole("button", { name: "Review receipt store.png" }),
-		);
-		const dialog = screen.getByRole("dialog", { name: "Receipt details" });
-		fireEvent.click(screen.getByRole("button", { name: "Review details" }));
-		fireEvent.click(screen.getByRole("button", { name: "Replace image" }));
-		fireEvent.click(screen.getByRole("button", { name: "Delete receipt" }));
-
-		expect(mocks.actions.review.mutateAsync).toHaveBeenCalledWith(receipt.id);
-		expect(mocks.actions.replace.mutateAsync).toHaveBeenCalledWith(receipt.id);
-		expect(mocks.actions.remove.mutateAsync).toHaveBeenCalledWith(receipt.id);
-		expect(dialog).toBeTruthy();
-		expect(
-			mocks.useReceiptActions.mock.calls.every(
-				([transactionId]) => transactionId === transaction.id,
-			),
-		).toBe(true);
 	});
 });

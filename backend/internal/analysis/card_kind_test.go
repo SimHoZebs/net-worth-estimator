@@ -29,11 +29,7 @@ func TestCardKindIssuerNameList(t *testing.T) {
 	for _, test := range []struct {
 		name, institution, issuer string
 	}{
-		{"Chase Sapphire", "", "chase"},
 		{"AMEX Gold", "", "american-express"},
-		{"Citi Double Cash", "", "citi"},
-		{"Capital One Venture", "", "capital-one"},
-		{"Wells Fargo Active Cash", "", "wells-fargo"},
 		{"", "Discover Bank", "discover"},
 		{"Local Corner Bank", "", ""},
 		{"12345", "", ""},

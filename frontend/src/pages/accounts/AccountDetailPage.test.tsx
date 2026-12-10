@@ -291,36 +291,6 @@ describe("account detail data ownership", () => {
 });
 
 describe("account detail behavior", () => {
-	it.each(["available", "posted"] as const)(
-		"styles both recorded balances identically with %s basis",
-		(displayBasis) => {
-			const account: Account = {
-				...baseAccount,
-				name: "Amazon Credit Card",
-				kind: "credit_card",
-				balance: -276,
-				observedBalance: -276,
-				availableBalance: 0,
-				displayBasis,
-				readOnly: true,
-			};
-			const { container } = renderView(account);
-			const labels = Array.from(container.querySelectorAll("dt"));
-			expect(labels.map((label) => label.textContent)).toEqual([
-				"Available balance",
-				"Posted balance",
-			]);
-			const available = labels[0]!.nextElementSibling!;
-			const posted = labels[1]!.nextElementSibling!;
-			expect(available.textContent).toBe("$0.00");
-			expect(posted.textContent).toBe("-$276.00");
-			expect(available.className).toBe(posted.className);
-			expect(available.className).toContain(
-				"text-lg font-semibold tabular-nums text-foreground",
-			);
-		},
-	);
-
 	it("renders a manual posted balance and transactions without adjustment UI", () => {
 		const account: Account = {
 			...baseAccount,

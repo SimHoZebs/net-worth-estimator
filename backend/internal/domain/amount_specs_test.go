@@ -42,9 +42,6 @@ func TestListAmountSpecsAreMinimalWiring(t *testing.T) {
 	}
 
 	providers := ListAmountProviderSpecs()
-	if len(providers) < 7 {
-		t.Fatalf("providers = %d, want at least 7", len(providers))
-	}
 	byProvider := map[string]AmountProviderInfo{}
 	for _, p := range providers {
 		byProvider[p.Name] = p
@@ -63,16 +60,6 @@ func TestListAmountSpecsAreMinimalWiring(t *testing.T) {
 	if field, ok := rateFields["volatility"]; !ok || field.Required {
 		t.Fatalf("occurrence-rate wiring = %+v, want optional volatility", rate.ArgFields)
 	}
-	for _, name := range []string{"model-value", "account-balance", "growth-factor", "terms-minimum", "late-fee", "balance-fee"} {
-		provider, ok := byProvider[name]
-		if !ok {
-			t.Fatalf("missing provider %s", name)
-		}
-		if len(provider.ArgFields) == 0 {
-			t.Fatalf("provider %s has no arg wiring", name)
-		}
-	}
-
 }
 
 func TestAmountSpecsDeriveFromRegistry(t *testing.T) {

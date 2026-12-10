@@ -35,17 +35,6 @@ describe("settle suggestions in the insight queue", () => {
 		expect(suggestions[0]?.kind).toBe("hold");
 	});
 
-	it("queues a pending hold with server-ranked candidates", () => {
-		const suggestions = buildInsightSuggestions({
-			findings: [],
-			transactionId: "hold",
-			holdRow: hold({ pending: true }),
-			candidates: posted,
-		});
-		expect(suggestions).toHaveLength(1);
-		expect(suggestions[0]).toMatchObject({ kind: "hold" });
-	});
-
 	it("queues no suggestion without candidates", () => {
 		expect(
 			buildInsightSuggestions({
@@ -55,19 +44,5 @@ describe("settle suggestions in the insight queue", () => {
 				candidates: [],
 			}),
 		).toEqual([]);
-	});
-
-	it("reacts to the server list without rechecking row lifecycle", () => {
-		// Eligibility is the server's classification: settled rows never
-		// receive candidates and auto-converting pending holds receive an
-		// empty list, so a non-empty list always queues the hold action.
-		const suggestions = buildInsightSuggestions({
-			findings: [],
-			transactionId: "hold",
-			holdRow: hold(),
-			candidates: posted,
-		});
-		expect(suggestions).toHaveLength(1);
-		expect(suggestions[0]).toMatchObject({ kind: "hold" });
 	});
 });

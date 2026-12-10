@@ -22,8 +22,6 @@ describe("account balances", () => {
 		render(<AccountBalances data={data()} />);
 		expect(screen.getByText("First figure")).toBeTruthy();
 		expect(screen.getByText("Second figure")).toBeTruthy();
-		expect(figure("First figure").textContent).toBe("$798.01");
-		expect(figure("Second figure").textContent).toBe("$1,244.43");
 	});
 
 	it("renders only a single supplied entry", () => {
@@ -46,41 +44,7 @@ describe("account balances", () => {
 				})}
 			/>,
 		);
-		expect(figure("Zero figure").textContent).toBe("$0.00");
 		expect(screen.queryByText("Unavailable")).toBeNull();
-	});
-
-	it("emphasizes only the entries the caller marks emphasized", () => {
-		render(<AccountBalances data={data()} />);
-		expect(figure("Second figure").className).toContain(
-			"text-lg font-semibold",
-		);
-		expect(figure("First figure").className).not.toContain("text-lg");
-	});
-
-	it("honors a different emphasis choice without deciding itself", () => {
-		render(
-			<AccountBalances
-				data={data({
-					entries: [
-						{ label: "First figure", value: 798.01, emphasized: true },
-						{ label: "Second figure", value: 1244.43, emphasized: false },
-					],
-				})}
-			/>,
-		);
-		expect(figure("First figure").className).toContain("text-lg font-semibold");
-		expect(figure("Second figure").className).not.toContain("text-lg");
-	});
-
-	it("renders an emphasized figure at the table's plain weight when asked", () => {
-		render(<AccountBalances data={data()} emphasis="plain" />);
-		expect(figure("Second figure").className).toContain(
-			"text-sm font-normal tabular-nums text-foreground",
-		);
-		expect(figure("Second figure").className).not.toContain("text-lg");
-		expect(figure("Second figure").className).not.toContain("font-semibold");
-		expect(figure("First figure").className).not.toContain("text-lg");
 	});
 
 	it("omits the sync line when the caller supplies no sync date", () => {

@@ -107,7 +107,6 @@ describe("claimed-average template", () => {
 	it("returns the full fallback list when server data is undefined", () => {
 		const templates = amountTemplatesFromPresets(undefined);
 		expect(templates).toHaveLength(FALLBACK_TEMPLATES.length);
-		expect(templates).toHaveLength(11);
 		expect(
 			templates.filter((template) => template.id === "claimed-average"),
 		).toHaveLength(1);

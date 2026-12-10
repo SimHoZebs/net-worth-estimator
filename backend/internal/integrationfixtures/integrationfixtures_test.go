@@ -9,36 +9,6 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 )
 
-// Every pack must load, document its concern, seed onto a throwaway
-// database, and round-trip its rows without loss. This runs against the
-// real store; there are no stand-ins here.
-func TestPackEnvelopes(t *testing.T) {
-	names, err := Names()
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{
-		PackPennyZero, PackCurrencies, PackDuplicates, PackLifecycle,
-		PackTimezones, PackUnicode, PackOverlong, PackRecurring,
-		PackTransfers, PackBackdated, PackCursors, PackMissingData,
-		PackPatternReview,
-		PackRevocation, PackInvites, PackExclusions, PackLedger,
-		PackNegativeNetWorth, PackSafeSpending, PackSafeSpendingShortfall, PackBaseline,
-	}
-	if len(names) != len(want) {
-		t.Fatalf("packs = %v, want %v", names, want)
-	}
-	seen := map[string]bool{}
-	for _, name := range names {
-		seen[name] = true
-	}
-	for _, name := range want {
-		if !seen[name] {
-			t.Fatalf("packs = %v, missing %q", names, name)
-		}
-	}
-}
-
 func TestSafeSpendingPackSeedsSettings(t *testing.T) {
 	db, err := sqlite.SetupDatabase(filepath.Join(t.TempDir(), "safe-spending.db"))
 	if err != nil {

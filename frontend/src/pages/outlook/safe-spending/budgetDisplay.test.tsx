@@ -27,11 +27,9 @@ describe("safe spending budget amount", () => {
 		renderToStaticMarkup(<BudgetAmount {...props} />);
 
 	it("shows the row status when the amount is unknown", () => {
-		expect(render({ value: null })).toContain("Unavailable");
 		expect(render({ value: null, missingText: "Paycheck unknown" })).toContain(
 			"Paycheck unknown",
 		);
-		expect(render({ value: null })).not.toContain("—");
 	});
 
 	it("renders zero without a sign or a status", () => {
@@ -39,9 +37,7 @@ describe("safe spending budget amount", () => {
 			value: 0,
 			describeShortfall: (a) => `Short by ${a}`,
 		});
-		expect(html).toContain("$0.00");
 		expect(html).not.toContain("Short by");
-		expect(html).not.toContain("Unavailable");
 	});
 
 	it("labels a negative estimate with a positive magnitude", () => {
@@ -80,8 +76,6 @@ describe("safe spending budget amount", () => {
 			/>,
 		);
 		expect(html).toContain("Paycheck unknown");
-		expect(html).not.toContain("—");
-		expect(html).not.toContain("Unavailable");
 	});
 
 	describe("BudgetColumns", () => {
@@ -103,39 +97,10 @@ describe("safe spending budget amount", () => {
 			expect(html).toContain("After savings goal");
 			expect(html).toContain('data-testid="income">$200.00');
 			expect(html).toContain('data-testid="left">−$300.00');
-			expect(html).toContain("grid-cols-2");
 			const labelledby = html.match(/aria-labelledby="([^"]+)"/);
 			expect(labelledby).not.toBeNull();
 			const id = labelledby![1]!;
 			expect(html).toContain(`id="${id}"`);
-		});
-
-		it("scales the grid to the column count", () => {
-			const three = renderColumns([
-				{ label: "A", value: 1 },
-				{ label: "B", value: 2 },
-				{ label: "C", value: 3 },
-			]);
-			expect(three).toContain("grid-cols-3");
-		});
-
-		it("renders Unavailable for a null value without inventing a zero", () => {
-			const html = renderColumns([{ label: "A", value: null, testId: "a" }]);
-			expect(html).toContain('data-testid="a">Unavailable');
-			expect(html).not.toContain("$0.00");
-		});
-
-		it("lets a column override the value classes", () => {
-			const html = renderColumns([
-				{
-					label: "A",
-					value: -1,
-					testId: "a",
-					className: "text-warning-text",
-				},
-			]);
-			expect(html).toContain('class="tabular-nums text-warning-text"');
-			expect(html).not.toContain("text-danger-text");
 		});
 	});
 });

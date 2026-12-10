@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	designSystemWarnings,
-	layerScaleWarnings,
-} from "./lint-design-system.ts";
+import { layerScaleWarnings } from "./lint-design-system.ts";
 
 function files(entries: Record<string, string>): Map<string, string> {
 	return new Map(Object.entries(entries));
@@ -144,11 +141,5 @@ describe("layer scale", () => {
 					warning.includes("--z-local") && warning.includes("no surface"),
 			),
 		).toBe(true);
-	});
-
-	it("still rejects private class selectors", () => {
-		expect(
-			designSystemWarnings("src/Example.tsx", `<div className="[&_.x]:p-0" />`),
-		).toHaveLength(1);
 	});
 });

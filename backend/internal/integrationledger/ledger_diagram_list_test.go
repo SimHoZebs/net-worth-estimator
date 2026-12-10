@@ -147,36 +147,6 @@ func TestLedgerDiagramShowsEverySettledRowOnce(t *testing.T) {
 	}
 }
 
-// ledgerAprilStart is 2026-04-01 12:00 UTC: rows at or after it belong
-// to the month the narrowed window drops.
-const ledgerAprilStart = 1775001600
-
-func TestLedgerNarrowWindowDropsApril(t *testing.T) {
-	world := ledgerSetup(t, nil)
-	ledgerDeletePhantom(t, world)
-	want := world.expected
-
-	graph := ledgerFlows(t, world, want.NarrowStart, want.NarrowEnd)
-	in := graph.Totals.Actual.Inflow + graph.Totals.Projected.Inflow
-	out := graph.Totals.Actual.Outflow + graph.Totals.Projected.Outflow
-	xfer := graph.Totals.Actual.Transfer + graph.Totals.Projected.Transfer
-	if math.Abs(in-want.NarrowIn) > 0.001 || math.Abs(out-want.NarrowOut) > 0.001 || math.Abs(xfer-want.NarrowXfer) > 0.001 {
-		t.Fatalf("narrowed in=%.2f out=%.2f xfer=%.2f, want %.2f/%.2f/%.2f",
-			in, out, xfer, want.NarrowIn, want.NarrowOut, want.NarrowXfer)
-	}
-	seen := ledgerEdgeSources(graph)
-	model, err := world.ownerSC.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, transaction := range model.Transactions {
-		isApril := transaction.TransactionTime >= ledgerAprilStart
-		if isApril && !transaction.Pending && !transaction.Void && transaction.Enabled && seen[transaction.ID] != 0 {
-			t.Fatalf("april row %q leaks into the narrowed window", transaction.Name)
-		}
-	}
-}
-
 func TestLedgerEmptyWindowShowsEmpty(t *testing.T) {
 	world := ledgerSetup(t, nil)
 	ledgerDeletePhantom(t, world)

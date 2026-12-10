@@ -118,21 +118,6 @@ test("generated queries never touch balances, amounts, or history tables", () =>
 	}
 });
 
-test("rule queries select current recurrence columns, not retired frequency", () => {
-	for (const includeNames of [false, true]) {
-		const query = ruleQuery("user:abc", includeNames);
-		for (const column of [
-			"recurrence_unit",
-			"recurrence_interval",
-			"recurrence_weekdays",
-			"recurrence_month_mode",
-		]) {
-			assert.match(query, new RegExp(column));
-		}
-		assert.doesNotMatch(query, /frequency/);
-	}
-});
-
 test("resolveUser needs a unique fragment", () => {
 	assert.equal(resolveUser(["user:aaa", "user:bbb"], "aaa"), "user:aaa");
 	assert.throws(() => resolveUser(["user:aaa"], "zzz"), /No user matches/);

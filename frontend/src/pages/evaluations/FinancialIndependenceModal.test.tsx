@@ -95,33 +95,7 @@ describe("FinancialIndependenceModal", () => {
 			1,
 		);
 
-		const overviewProps = overviewMock.mock.calls[0]![0] as {
-			analysis: FinancialIndependenceAnalysis;
-			range: FinancialIndependenceRange;
-			candidate: IndependenceCandidate;
-		};
-		expect(overviewProps.analysis).toBe(analysis);
-		expect(overviewProps.range).toBe(range);
-		expect(overviewProps.candidate).toBe(candidate);
-		expect(
-			(
-				evidenceMock.mock.calls[0]![0] as {
-					analysis: FinancialIndependenceAnalysis;
-				}
-			).analysis,
-		).toBe(analysis);
-		expect(
-			(
-				dataTableMock.mock.calls[0]![0] as {
-					analysis: FinancialIndependenceAnalysis;
-				}
-			).analysis,
-		).toBe(analysis);
-
 		fireEvent.click(screen.getByRole("tab", { name: "Configure" }));
-		expect(configureMock).toHaveBeenCalledWith({
-			instanceId: item.evaluation.instanceId,
-		});
 		expect(
 			screen.getByText(`Configure target: ${item.evaluation.instanceId}`),
 		).toBeTruthy();

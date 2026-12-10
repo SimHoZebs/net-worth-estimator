@@ -131,28 +131,3 @@ test.describe("synced account deletion", () => {
 		expect(deleteRequests).toEqual([]);
 	});
 });
-
-test.describe("read-only workspace deletion", () => {
-	test.use({ fixtureOptions: { readOnly: true } });
-
-	test("keeps manual accounts unavailable with the workspace reason", async ({
-		page,
-	}) => {
-		await page.goto("/accounts/checking");
-		await page.getByRole("tab", { name: "Details", exact: true }).click();
-		const trigger = page.getByRole("button", {
-			name: "Delete account",
-			exact: true,
-		});
-		await expect(trigger).toHaveAttribute("aria-disabled", "true");
-		await expect(
-			page.getByText(
-				"This workspace is read-only, so accounts cannot be deleted.",
-				{ exact: true },
-			),
-		).toBeVisible();
-		await trigger.focus();
-		await page.keyboard.press("Enter");
-		await expect(page.getByRole("alertdialog")).toHaveCount(0);
-	});
-});

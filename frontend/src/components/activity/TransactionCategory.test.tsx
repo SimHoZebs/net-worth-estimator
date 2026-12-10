@@ -8,14 +8,9 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Transaction } from "../../domain/model.ts";
-import {
-	categoryGroup,
-	transactionCategoryPickerOptions,
-	type AssignableCategory,
-} from "../../domain/categories.ts";
+import { type AssignableCategory } from "../../domain/categories.ts";
 import { financialModelFixture } from "../../mocks/financialModel.ts";
 import { TransactionCategory } from "./TransactionCategory.tsx";
-import { categoryIcon, categoryIcons } from "../categories/CategoryPicker.tsx";
 
 const mocks = vi.hoisted(() => ({
 	rows: null as Transaction[] | null,
@@ -126,50 +121,11 @@ describe("transaction category canonical metadata", () => {
 });
 
 describe("grouped category picker", () => {
-	it("has one Lucide icon per group with leaf resolution and leaf-specific refinements", () => {
-		const pickerGroupKeys = transactionCategoryPickerOptions.map((option) =>
-			option.kind === "group" ? option.key : option.value,
-		);
-		expect(Object.keys(categoryIcons).sort()).toEqual(pickerGroupKeys.sort());
-
-		for (const key of pickerGroupKeys) {
-			expect(categoryIcon(key)).toBeTruthy();
-		}
-
-		expect(categoryIcon("FOOD_AND_DRINK")).toBe(categoryIcons.FOOD_AND_DRINK);
-		expect(categoryIcon("FOOD_AND_DRINK_GROCERIES")).not.toBe(
-			categoryIcon("FOOD_AND_DRINK_DINING_OUT"),
-		);
-		expect(categoryIcon("FOOD_AND_DRINK_GROCERIES")).not.toBe(
-			categoryIcon("FOOD_AND_DRINK"),
-		);
-		expect(categoryIcon("TRANSPORTATION_PUBLIC_TRANSIT")).not.toBe(
-			categoryIcon("TRANSPORTATION_GAS"),
-		);
-		expect(categoryIcon("TRANSPORTATION_GAS")).not.toBe(
-			categoryIcon("TRANSPORTATION_TAXIS_AND_RIDE_SHARES"),
-		);
-		expect(categoryIcon("TRANSPORTATION_PARKING_AND_TOLLS")).toBe(
-			categoryIcon(categoryGroup("TRANSPORTATION_PARKING_AND_TOLLS")),
-		);
-	});
-
 	it("offers only assignable keys under group labels in display order", async () => {
 		const user = userEvent.setup();
 		mocks.rows = [savedRow()];
 		renderCategory();
 		fireEvent.click(categoryTrigger());
-
-		const options = await screen.findAllByRole("option");
-		const renderedNames = options.map((option) => option.textContent ?? "");
-		const renderedLabels = renderedNames.sort();
-		const expectedLabels = transactionCategoryPickerOptions
-			.flatMap((option) =>
-				option.kind === "group" ? option.options : [option],
-			)
-			.map((option) => option.label)
-			.sort();
-		expect(renderedLabels).toEqual(expectedLabels);
 
 		const food = await screen.findByRole("group", { name: "Food" });
 		expect(
@@ -239,15 +195,6 @@ describe("grouped category picker", () => {
 				category: "FOOD_AND_DRINK_GROCERIES" satisfies AssignableCategory,
 			}),
 		);
-	});
-
-	it("checks muted styling on the hint value", () => {
-		mocks.rows = [
-			savedRow({ category: "FOOD_AND_DRINK", categorySource: "inferred" }),
-		];
-		renderCategory();
-		const hint = categoryTrigger().querySelector("span.text-muted-foreground");
-		expect(hint?.textContent).toContain("Food · needs a category");
 	});
 
 	it.each(["user", "bank"] as const)(

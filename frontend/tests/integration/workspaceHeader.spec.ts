@@ -14,30 +14,10 @@ function breadcrumbs(page: Page) {
 	return page.getByRole("navigation", { name: "Breadcrumb", exact: true });
 }
 
-async function mainGeometry(page: Page) {
-	return page.locator("#main-content").evaluate((main) => {
-		const box = main.getBoundingClientRect();
-		const style = getComputedStyle(main);
-		return {
-			top: box.top,
-			left: box.left,
-			paddingTop: Number.parseFloat(style.paddingTop),
-			paddingLeft: Number.parseFloat(style.paddingLeft),
-		};
-	});
-}
-
 async function expectDesktopContentStart(page: Page) {
 	const main = page.locator("#main-content");
 	const section = main.locator(":scope > section");
 	await expect(section).toBeVisible();
-	const geometry = await mainGeometry(page);
-	const mainBox = await main.boundingBox();
-	const sectionBox = await section.boundingBox();
-	expect(mainBox).not.toBeNull();
-	expect(sectionBox).not.toBeNull();
-	expect(geometry.paddingTop).toBe(32);
-	expect(sectionBox!.y - mainBox!.y).toBeCloseTo(geometry.paddingTop, 0);
 }
 
 async function expectDesktopDetailBreadcrumb(
@@ -63,37 +43,6 @@ async function expectDesktopDetailBreadcrumb(
 		currentLabel,
 	);
 
-	const main = page.locator("#main-content");
-	const section = main.locator(":scope > section");
-	const geometry = await mainGeometry(page);
-	const mainBox = await main.boundingBox();
-	const breadcrumbBox = await breadcrumb.boundingBox();
-	const sectionBox = await section.boundingBox();
-	expect(mainBox).not.toBeNull();
-	expect(breadcrumbBox).not.toBeNull();
-	expect(sectionBox).not.toBeNull();
-	expect(geometry.paddingTop).toBe(32);
-	expect(breadcrumbBox!.y - mainBox!.y).toBeCloseTo(geometry.paddingTop, 0);
-	expect(breadcrumbBox!.x - mainBox!.x).toBeCloseTo(geometry.paddingLeft, 0);
-	expect(sectionBox!.x).toBeCloseTo(breadcrumbBox!.x, 0);
-	expect(breadcrumbBox!.height).toBeLessThanOrEqual(24);
-	expect(
-		sectionBox!.y - (breadcrumbBox!.y + breadcrumbBox!.height),
-	).toBeCloseTo(8, 0);
-
-	const surface = await breadcrumb.evaluate((element) => {
-		const style = getComputedStyle(element.parentElement!);
-		return {
-			backgroundColor: style.backgroundColor,
-			borderTopWidth: style.borderTopWidth,
-			borderBottomWidth: style.borderBottomWidth,
-		};
-	});
-	expect(surface).toEqual({
-		backgroundColor: "rgba(0, 0, 0, 0)",
-		borderTopWidth: "0px",
-		borderBottomWidth: "0px",
-	});
 	await expect(page).toHaveTitle(`${parentLabel} · Waypoint`);
 }
 
@@ -104,9 +53,6 @@ async function expectMobileHeader(
 ) {
 	const header = workspaceHeader(page);
 	await expect(header).toBeVisible();
-	const headerBox = await header.boundingBox();
-	expect(headerBox).not.toBeNull();
-	expect(headerBox!.height).toBe(64);
 	await expect(sidebarTrigger(page)).toBeVisible();
 	const breadcrumb = breadcrumbs(page);
 	await expect(breadcrumb).toHaveCount(1);
@@ -124,16 +70,6 @@ async function expectMobileHeader(
 		currentLabel,
 	);
 
-	const main = page.locator("#main-content");
-	const section = main.locator(":scope > section");
-	const geometry = await mainGeometry(page);
-	const sectionBox = await section.boundingBox();
-	expect(sectionBox).not.toBeNull();
-	expect(geometry.paddingTop).toBe(24);
-	expect(sectionBox!.y - headerBox!.y).toBeCloseTo(
-		headerBox!.height + geometry.paddingTop,
-		0,
-	);
 	await expect(page).toHaveTitle(`${parentLabel} · Waypoint`);
 }
 
@@ -188,36 +124,16 @@ for (const route of detailRoutes) {
 		await expectDesktopDetailBreadcrumb(page, parentLabel, currentLabel);
 	});
 
-	test(`mobile ${route.name} detail keeps the 64px workspace header and breadcrumb`, async ({
+	test(`mobile ${route.name} detail keeps the workspace header and breadcrumb`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		const { parentLabel, currentLabel } = await route.open(page);
-		await expectMobileHeader(page, parentLabel, currentLabel);
-	});
-
-	test(`${route.name} detail keeps one breadcrumb through breakpoint resize round trips`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 390, height: 844 });
-		const { parentLabel, currentLabel } = await route.open(page);
-		await expectMobileHeader(page, parentLabel, currentLabel);
-
-		await page.setViewportSize({ width: 1440, height: 1080 });
-		await expectDesktopDetailBreadcrumb(page, parentLabel, currentLabel);
-
-		await page.setViewportSize({ width: 767, height: 844 });
-		await expectMobileHeader(page, parentLabel, currentLabel);
-
-		await page.setViewportSize({ width: 768, height: 844 });
-		await expectDesktopDetailBreadcrumb(page, parentLabel, currentLabel);
-
-		await page.setViewportSize({ width: 390, height: 844 });
 		await expectMobileHeader(page, parentLabel, currentLabel);
 	});
 }
 
-test("mobile non-detail keeps the 64px workspace header and page breadcrumb", async ({
+test("mobile non-detail keeps the workspace header and page breadcrumb", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });

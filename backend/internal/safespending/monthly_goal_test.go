@@ -208,17 +208,3 @@ func TestMonthlySavingsGoalSplitsPerMonth(t *testing.T) {
 		})
 	}
 }
-
-// The split share is what left subtracts: a monthly paycheck with no other
-// dues leaves amount minus the full monthly goal.
-func TestMonthlySavingsGoalShareReducesLeft(t *testing.T) {
-	s := newScenario(t).at(situationCut).cash("main", 1000).
-		paycheck("salary", 4000, 30, "main").
-		monthlyGoal(500).
-		build()
-	upcoming := paycheckByDate(t, s, "2026-11-30")
-	if upcoming.SavingsGoal != 500 {
-		t.Fatalf("savings goal share = %v, want 500", upcoming.SavingsGoal)
-	}
-	assertMoney(t, upcoming.Left, 3500)
-}

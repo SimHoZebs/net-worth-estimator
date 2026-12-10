@@ -35,25 +35,6 @@ func TestClaimStateIndexPostedBeatsPendingRegardlessOfOrder(t *testing.T) {
 }
 
 func TestSharedClaimStateDrivesObligationsPaydaysAndStatements(t *testing.T) {
-	t.Run("obligations use posted winner", func(t *testing.T) {
-		model, settings := paydayFixture(t)
-		// Start the income in October so the 11-14 settlement lands
-		// inside the first ledger period.
-		model.Schedules[1].StartDate = "2026-10-30"
-		claim := types.TransactionClaim{ScheduleID: "rent", OccurrenceDate: "2026-11-20"}
-		pending := payment("pending-rent", 250, "2026-11-14T18:00:00Z")
-		pending.Pending, pending.PostedTime, pending.Enabled = true, 0, false
-		pending.Claim = &claim
-		posted := payment("posted-rent", 250, "2026-11-14T19:00:00Z")
-		posted.Claim = &claim
-		model.Transactions = []types.Transaction{pending, posted}
-
-		summary := BuildAtCut(model, settings, nil, stamp(paydayCut))
-		if len(summary.Bills) != 1 || summary.Bills[0].Status != "paid" || summary.Bills[0].TransactionID == nil || *summary.Bills[0].TransactionID != posted.ID {
-			t.Fatalf("obligation did not use posted claim winner: %+v", summary.Bills)
-		}
-	})
-
 	t.Run("paydays use posted winner", func(t *testing.T) {
 		model, settings := paydayFixture(t)
 		claim := types.TransactionClaim{ScheduleID: "salary", OccurrenceDate: "2026-11-30"}

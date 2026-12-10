@@ -62,6 +62,9 @@ func TestEvaluationRegistryClassifiesShippedDefinitions(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing shipped definition for %s", entry)
 		}
+		if definition.Name == "" {
+			t.Fatalf("%s must declare a Name", entry)
+		}
 		switch entry {
 		case types.EvaluationTypeFinancialIndependence:
 			if !definition.NeedsPath {

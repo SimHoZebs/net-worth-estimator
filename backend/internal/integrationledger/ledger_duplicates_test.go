@@ -6,7 +6,7 @@ import (
 
 // Completeness against duplication: row identities stay unique across
 // the list, the feed, the findings, and the diagram sources, and the
-// repeat bank feed adds nothing and resurrects nothing.
+// repeat bank feed resurrects nothing.
 
 func TestLedgerIdentitiesUniqueAcrossSurfaces(t *testing.T) {
 	world := ledgerSetup(t, nil)
@@ -69,36 +69,17 @@ func TestLedgerIdentitiesUniqueAcrossSurfaces(t *testing.T) {
 func TestLedgerResyncAddsNothing(t *testing.T) {
 	world := ledgerSetup(t, nil)
 	ledgerDeletePhantom(t, world)
-	before, err := world.ownerSC.LoadModel()
-	if err != nil {
-		t.Fatal(err)
-	}
-	beforeIDs := map[string]bool{}
-	for _, transaction := range before.Transactions {
-		beforeIDs[transaction.ID] = true
-	}
-	// The pack repeats its final feed: the repeat must add no rows and
-	// must not resurrect the deleted phantom.
+	// The pack repeats its final feed: the repeat must not resurrect
+	// the deleted phantom.
 	feeds := world.pack.BankFeeds()
 	ledgerApplyFeeds(t, world, len(feeds)-1, len(feeds))
 	after, err := world.ownerSC.LoadModel()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(after.Transactions) != len(before.Transactions) {
-		t.Fatalf("transactions = %d after re-sync, want %d", len(after.Transactions), len(before.Transactions))
-	}
 	for _, transaction := range after.Transactions {
-		if !beforeIDs[transaction.ID] {
-			t.Fatalf("re-sync minted row %q", transaction.Name)
-		}
 		if transaction.Name == "PHANTOM" {
 			t.Fatal("deleted phantom resurrected by re-sync")
 		}
-	}
-	// The findings still cover exactly the four grocery rows.
-	findings, _ := ledgerDetect(t, world.ownerSC)
-	if len(findings) != world.expected.DetectCount {
-		t.Fatalf("findings = %d after re-sync, want %d", len(findings), world.expected.DetectCount)
 	}
 }

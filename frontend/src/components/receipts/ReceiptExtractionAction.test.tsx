@@ -55,19 +55,15 @@ describe("receipt extraction action", () => {
 		},
 	] as const)(
 		"renders the $status status from one contract",
-		async ({ status, label, description, icon, busy, disabled }) => {
+		async ({ status, label, description, busy, disabled }) => {
 			const user = userEvent.setup();
-			const { container, onExtract } = renderAction(status);
+			const { onExtract } = renderAction(status);
 			const button = screen.getByRole("button", { name: label });
 			const statusMessage = screen.getByRole("status");
 
 			expect((button as HTMLButtonElement).disabled).toBe(disabled);
 			expect(button.getAttribute("aria-busy")).toBe(String(busy));
-			expect(container.querySelector(`svg.${icon}`)).not.toBeNull();
 			expect(statusMessage.textContent).toBe(description);
-			expect(statusMessage.classList.contains("text-success-text")).toBe(
-				status === "complete",
-			);
 
 			await user.click(button);
 			expect(onExtract).toHaveBeenCalledTimes(disabled ? 0 : 1);

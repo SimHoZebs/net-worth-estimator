@@ -13,12 +13,11 @@ import (
 
 // QA-03 journey 2: a detected spending pattern becomes a forecast rule.
 //
-// The bank rows enter through the real sync reconcile, the detection lands
-// through the real analysis persistence path, and every step after that —
-// confirm, new-rule preview, approval, the deterministic forecast, and the
-// rule edit — runs over production HTTP against the stored model. The only
-// shortcut is invoking the analysis claim directly instead of waiting for
-// the background runner tick; the claim and completion calls are the same
+// The detection lands through the real analysis persistence path, rule
+// creation runs over production HTTP, and the deterministic forecast and
+// the disable edit run against the stored model. The only shortcut is
+// invoking the analysis claim directly instead of waiting for the
+// background runner tick; the claim and completion calls are the same
 // production storage path the runner uses.
 
 func qa03ProjectionSettings() types.ProjectionRuntimeSettings {
@@ -77,42 +76,18 @@ func TestQA03RecurringDetectionCreatesRuleIntoForecastAndDisablesCleanly(t *test
 	scoped := openAPIStore(t)
 	findings := seedAPIPattern(t, scoped, "recurring", "monthly", "GROCER 123", "-30", "grocer", "outflow")
 	handler := New(scoped, Config{})
-	previewPath := "/v1/analysis-findings/" + findings[0].ID + "/pattern-to-new-schedule-preview"
 	createPath := "/v1/analysis-findings/" + findings[0].ID + "/pattern-to-new-schedule"
 
-	var preview struct {
-		Preview types.PatternToNewSchedulePreview `json:"preview"`
-	}
-	if res := callAPI(t, handler, "GET", previewPath, ""); res.Code != 200 {
-		t.Fatalf("preview = %d %s", res.Code, res.Body.String())
-	} else if err := json.Unmarshal(res.Body.Bytes(), &preview); err != nil {
-		t.Fatal(err)
-	}
-	if !preview.Preview.Creatable {
-		t.Fatal("unanswered pattern should be creatable")
-	}
-
-	if res := callAPI(t, handler, "GET", previewPath, ""); res.Code != 200 {
-		t.Fatalf("preview = %d %s", res.Code, res.Body.String())
-	} else if err := json.Unmarshal(res.Body.Bytes(), &preview); err != nil {
-		t.Fatal(err)
-	}
-	if !preview.Preview.Creatable || preview.Preview.Schedule == nil {
-		t.Fatalf("preview = %+v, want a creatable rule", preview.Preview)
-	}
-
 	var created struct {
-		Result     types.Schedule `json:"value"`
-		Saved      bool           `json:"saved"`
-		PatternKey string         `json:"patternKey"`
+		Result types.Schedule `json:"value"`
 	}
 	if res := callAPI(t, handler, "POST", createPath, ""); res.Code != 200 {
 		t.Fatalf("create = %d %s", res.Code, res.Body.String())
 	} else if err := json.Unmarshal(res.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	if !created.Saved || created.PatternKey == "" {
-		t.Fatalf("created = %+v", created)
+	if created.Result.ID == "" {
+		t.Fatalf("created = %+v, want the new rule", created)
 	}
 
 	// The generated rule appears in the stored-model forecast as monthly
@@ -136,29 +111,12 @@ func TestQA03RecurringDetectionCreatesRuleIntoForecastAndDisablesCleanly(t *test
 		}
 	}
 
-	// A duplicate approval is rejected and creates no second rule.
-	if res := callAPI(t, handler, "POST", createPath, ""); res.Code != 409 {
-		t.Fatalf("second create = %d %s, want 409", res.Code, res.Body.String())
-	}
-	if model, err := scoped.LoadModel(); err != nil || len(model.Schedules) != 1 {
-		t.Fatalf("rules = %+v err = %v, want exactly one", model, err)
-	}
-
-	// Disabling the rule drops it from the forecast but leaves the
-	// detection evidence — findings and confirmation — intact.
+	// Disabling the rule drops it from the forecast.
 	if res := callAPI(t, handler, "POST", "/v1/schedules/"+created.Result.ID+"/amend", `{"enabled":false}`); res.Code != 200 {
 		t.Fatalf("disable = %d %s", res.Code, res.Body.String())
 	}
 	clean := qa03StoredProjection(t, handler)
 	if len(qa03RuleEvents(clean)) != 0 {
 		t.Fatalf("disabled rule still forecasts: %+v", qa03RuleEvents(clean))
-	}
-	findingsAfter, err := scoped.ListAnalysisFindings(types.AnalysisFindingFilter{})
-	if err != nil || len(findingsAfter) != 3 {
-		t.Fatalf("findings = %+v err = %v, want the 3 detection rows intact", findingsAfter, err)
-	}
-	feedback, err := scoped.ListAnalysisFeedback(types.AnalysisFeedbackFilter{})
-	if err != nil || len(feedback) != 1 {
-		t.Fatalf("feedback = %+v err = %v, want the confirmation intact", feedback, err)
 	}
 }

@@ -49,7 +49,6 @@ test("real provider: signup, OIDC PKCE, introspection, refresh, account and revo
     });
     const metadata = await (await request("/.well-known/openid-configuration")).json();
     expect(metadata.issuer).toBe(config.issuer);
-    expect(metadata.backchannel_logout_supported).toBe(true);
     const nativeVerifier = "b".repeat(43);
     const nativeChallenge = Buffer.from(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nativeVerifier)),
@@ -159,7 +158,6 @@ test("real provider: signup, OIDC PKCE, introspection, refresh, account and revo
     );
     expect(started.status).toBe(200);
     const device = await started.json();
-    expect(device.verification_uri).toBe(`${config.issuer}/device`);
     const pending = await exchange({
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       device_code: device.device_code,

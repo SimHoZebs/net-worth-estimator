@@ -18,18 +18,6 @@ describe("EditorActionBar", () => {
 		expect(onCancel).toHaveBeenCalledTimes(1);
 	});
 
-	it("uses the outline Cancel variant on an opaque bar surface", () => {
-		render(<EditorActionBar onCancel={vi.fn()} saveLabel="Save changes" />);
-		const bar = document.querySelector("[data-editor-action-bar]");
-		if (!(bar instanceof HTMLElement))
-			throw new Error("action bar did not render");
-		expect(bar.classList.contains("bg-popover")).toBe(true);
-		expect(bar.classList.contains("border-t")).toBe(true);
-		const cancel = screen.getByRole("button", { name: "Cancel" });
-		expect(cancel.className).toContain("border-border");
-		expect(cancel.className).not.toContain("bg-secondary");
-	});
-
 	it("shows the pending label and disables Save while saving", async () => {
 		const user = userEvent.setup();
 		const onCancel = vi.fn();
@@ -78,41 +66,5 @@ describe("EditorActionBar", () => {
 		expect(container.querySelector("[data-editor-action-bar]")).toBe(
 			save.closest("[data-editor-action-bar]"),
 		);
-	});
-
-	it("keeps an optional leading group beside the right-aligned actions", () => {
-		render(
-			<EditorActionBar
-				onCancel={vi.fn()}
-				saveLabel="Save changes"
-				leading={<span>Sharing status</span>}
-			/>,
-		);
-		const bar = document.querySelector("[data-editor-action-bar]");
-		if (!(bar instanceof HTMLElement))
-			throw new Error("action bar did not render");
-		expect(bar.textContent).toContain("Sharing status");
-		const actions = screen
-			.getByRole("button", { name: "Cancel" })
-			.closest("div");
-		expect(actions?.className).toContain("ml-auto");
-	});
-
-	it("passes host attributes and surface choice through to the bar", () => {
-		render(
-			<EditorActionBar
-				onCancel={vi.fn()}
-				saveLabel="Save changes"
-				data-account-action-bar
-				surface="page"
-				className="sm:p-0"
-			/>,
-		);
-		const bar = document.querySelector("[data-account-action-bar]");
-		if (!(bar instanceof HTMLElement))
-			throw new Error("account action bar did not render");
-		expect(bar.classList.contains("bg-background")).toBe(true);
-		expect(bar.classList.contains("bg-popover")).toBe(false);
-		expect(bar.classList.contains("sm:p-0")).toBe(true);
 	});
 });

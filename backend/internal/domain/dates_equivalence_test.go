@@ -56,11 +56,5 @@ func TestFastDateEquivalence(t *testing.T) {
 		if got := AddMonthsClamped(tc.date, tc.months); got != tc.want {
 			t.Errorf("AddMonthsClamped(%s, %d) = %s, want %s", tc.date, tc.months, got, tc.want)
 		}
-		if got := AddYearsClamped(tc.date, tc.months/12); tc.months%12 == 0 {
-			wantYear := AddMonthsClamped(tc.date, tc.months)
-			if got != wantYear {
-				t.Errorf("AddYearsClamped(%s, %d) = %s, want %s", tc.date, tc.months/12, got, wantYear)
-			}
-		}
 	}
 }

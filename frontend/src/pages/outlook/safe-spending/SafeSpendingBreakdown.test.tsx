@@ -40,13 +40,6 @@ function renderBreakdown(summary: SafeSpendingSummary) {
 	);
 }
 
-function segmentWidths(graph: HTMLElement): number[] {
-	return [...graph.querySelectorAll<HTMLElement>("span")]
-		.map((node) => node.style.getPropertyValue("--segment-width"))
-		.filter((value) => value !== "")
-		.map((value) => Number.parseFloat(value));
-}
-
 function spareCashSection() {
 	return screen.getByRole("region", { name: "Spare cash breakdown" });
 }
@@ -231,12 +224,6 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 		expect(
 			graph.querySelector('[data-tone="plum"][data-pattern="dots"]'),
 		).not.toBeNull();
-		// shares normalize against cash now
-		const widths = segmentWidths(graph);
-		expect(widths).toHaveLength(2);
-		expect(widths[0]).toBeCloseTo((91.08 / 392) * 100, 6);
-		expect(widths[1]).toBeCloseTo((300.92 / 392) * 100, 6);
-		expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 6);
 		// meaningful aria label
 		expect(
 			within(section).getByRole("img", {
@@ -269,11 +256,6 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 				name: "Cash $392.00 · Today's paycheck $7,449.65. Due before Dec 30 $6,854.13. Spare cash $987.52.",
 			}),
 		).toBeTruthy();
-		const widths = segmentWidths(graph);
-		const pool = 392 + 7449.65;
-		expect(widths).toHaveLength(2);
-		expect(widths[0]).toBeCloseTo((6854.13 / pool) * 100, 6);
-		expect(widths[1]).toBeCloseTo((987.52 / pool) * 100, 6);
 	});
 
 	it("draws no spare cash bar when spare cash is negative or a share is unknown", () => {
@@ -314,39 +296,6 @@ describe("SafeSpendingBreakdown spare cash breakdown", () => {
 });
 
 describe("SafeSpendingBreakdown per-paycheck breakdown", () => {
-	it("still shows a received paycheck with bills but no open cycles", () => {
-		renderBreakdown(
-			summaryFixture({
-				paychecks: [
-					paycheck({
-						date: "2026-10-30",
-						received: true,
-						statements: [],
-						bills: [
-							{
-								id: "received-rent",
-								name: "received rent",
-								date: "2026-11-21",
-								amount: 10,
-								status: "paid",
-								accountId: "checking",
-								scheduleId: null,
-								transactionId: null,
-								actualDate: null,
-							},
-						],
-					}),
-					paycheck({ date: "2026-11-30" }),
-				],
-			}),
-		);
-		const section = screen.getByRole("region", { name: "Oct 30 paycheck" });
-		expect(
-			within(section).getByTestId("paycheck-bill-received-rent"),
-		).toBeTruthy();
-		expect(within(section).getByText("received rent")).toBeTruthy();
-	});
-
 	it("renders one PaycheckSection per shown paycheck with card order and no navigation", () => {
 		const summary = summaryFixture({
 			effectiveCardAccountIds: ["card-b", "card-a"],

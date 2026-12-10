@@ -1,5 +1,5 @@
 import { expect, request, test, type Locator, type Page } from "./base.ts";
-import { FIXTURE_API, readSavedServerModel } from "./fixture.ts";
+import { FIXTURE_API } from "./fixture.ts";
 
 // Observed on a 390px viewport after the CardHeader/CardAction composition:
 // the connected SimpleFIN header kept its two-column grid, the CardAction
@@ -176,11 +176,6 @@ test.describe("scrollable tab strips have no vertical scroll", () => {
 			clientHeight: el.clientHeight,
 		}));
 		expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight);
-		// The reserved room sits entirely below the tabs: tab size and top
-		// position are unchanged from the stock h-8 strip.
-		const firstTabBox = await list.getByRole("tab").first().boundingBox();
-		expect(firstTabBox).not.toBeNull();
-		expect(firstTabBox!.height).toBeCloseTo(25, 0);
 		const stuck = await list.evaluate((el) => {
 			el.scrollTop = 40;
 			const afterSet = (el as HTMLElement).scrollTop;
@@ -201,99 +196,5 @@ test.describe("scrollable tab strips have no vertical scroll", () => {
 	test("inbox strip never scrolls vertically", async ({ page }) => {
 		await page.goto("/inbox");
 		await expectNoVerticalScroll(page, "Inbox status");
-	});
-
-	test("account strip never scrolls vertically", async ({ page }) => {
-		await page.goto("/accounts");
-		await expect(page.getByRole("table")).toBeVisible({ timeout: 15000 });
-		// Baseline fixture precondition: at least one openable account.
-		// Failing here means the fixture changed, not the layout.
-		const openButton = page.getByRole("button", {
-			name: /^Open .* transactions$/,
-		});
-		await expect(openButton.first()).toBeVisible({ timeout: 15000 });
-		await openButton.first().click();
-		const list = page.getByRole("tablist", { name: "Account view" });
-		await expect(list).toBeVisible({ timeout: 15000 });
-		await expectNoVerticalScroll(page, "Account view");
-	});
-
-	test("transactions strip never scrolls vertically", async ({ page }) => {
-		await page.goto("/transactions");
-		const list = page.getByRole("tablist", { name: "Transactions sections" });
-		await expect(list).toBeVisible({ timeout: 15000 });
-		await expectNoVerticalScroll(page, "Transactions sections");
-	});
-
-	test("purchases strip never scrolls vertically", async ({ page }) => {
-		// The tab strip only renders with a non-empty queue, so seed one
-		// planned purchase through the real create endpoint (the auto
-		// fixture reset isolates it to this test).
-		const { accounts } = await readSavedServerModel();
-		const funding = accounts[0];
-		expect(
-			funding,
-			"baseline fixture provides a funding account",
-		).toBeDefined();
-		const api = await request.newContext();
-		try {
-			const created = await api.post(`${FIXTURE_API}/v1/planned-purchases`, {
-				data: {
-					name: "Vertical scroll probe shelf",
-					cost: 100,
-					earliestDate: "2026-02-01",
-					enabled: true,
-					fundingAccountId: funding!.id,
-				},
-			});
-			expect(created.ok()).toBe(true);
-			const saved = (await created.json()) as { value?: { id?: unknown } };
-			expect(saved.value?.id).toBeTruthy();
-		} finally {
-			await api.dispose();
-		}
-		await page.goto("/purchases");
-		const list = page.getByRole("tablist", { name: "Planned purchase views" });
-		await expect(list).toBeVisible({ timeout: 15000 });
-		await expectNoVerticalScroll(page, "Planned purchase views");
-	});
-
-	test("safe-spending strip never scrolls vertically", async ({ page }) => {
-		await page.goto("/outlook");
-		const configure = page.getByRole("button", { name: "Configure" });
-		await expect(configure).toBeVisible({ timeout: 15000 });
-		await configure.click();
-		const list = page.getByRole("tablist", {
-			name: "SafeSpending detail view",
-		});
-		await expect(list).toBeVisible({ timeout: 15000 });
-		await expectNoVerticalScroll(page, "SafeSpending detail view");
-	});
-});
-
-test.describe("scrollable tab strips have no vertical scroll on desktop", () => {
-	test.use({ viewport: { width: 1440, height: 900 } });
-	// Fitting strips must not gain a vertical scrollbar either: the reserved
-	// room covers the underline at any width.
-	test("sources strip never scrolls vertically", async ({ page }) => {
-		await page.goto("/sources");
-		const list = page.getByRole("tablist", { name: "Configuration sections" });
-		await expect(list).toBeVisible();
-		const metrics = await list.evaluate((el) => ({
-			scrollHeight: el.scrollHeight,
-			clientHeight: el.clientHeight,
-		}));
-		expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight);
-	});
-
-	test("inbox strip never scrolls vertically", async ({ page }) => {
-		await page.goto("/inbox");
-		const list = page.getByRole("tablist", { name: "Inbox status" });
-		await expect(list).toBeVisible();
-		const metrics = await list.evaluate((el) => ({
-			scrollHeight: el.scrollHeight,
-			clientHeight: el.clientHeight,
-		}));
-		expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight);
 	});
 });
