@@ -5,11 +5,6 @@ export interface DevTmpEnv {
 }
 
 export const STALE_GO_BUILD_MS: number;
-export const CACHE_PRUNE_MAX_AGE_MS: number;
-export const CACHE_PRUNE_KEEP_NEWEST: number;
-export const CACHE_PRUNE_RECENT_MS: number;
-export const CACHE_LOCK_STALE_MS: number;
-export const CACHE_LAST_USED_NAME: string;
 
 export function isTmpPath(path: string): boolean;
 
@@ -18,17 +13,7 @@ export function cacheHome(
 	home?: string,
 ): string;
 
-export function devCacheRoot(
-	env?: Record<string, string | undefined>,
-	home?: string,
-): string;
-
 export function devTmpRoot(
-	env?: Record<string, string | undefined>,
-	home?: string,
-): string;
-
-export function migrationToolsRoot(
 	env?: Record<string, string | undefined>,
 	home?: string,
 ): string;
@@ -45,22 +30,18 @@ export function ensureDevTmp(
 	options?: { cwd?: string; now?: number; staleGoBuildMs?: number },
 ): DevTmpEnv;
 
-export function touchLastUsed(
-	entryPath: string,
-	markerName?: string,
-): Promise<void>;
+export interface OwnedTempDir {
+	dir: string;
+	cleanup: () => void;
+}
 
-export function pruneCacheEntries(
-	root: string,
-	options?: {
-		currentKey?: string | null;
-		now?: number;
-		maxAgeMs?: number;
-		keepNewest?: number;
-		recentMs?: number;
-		lockStaleMs?: number;
-		lockName?: string;
-		markerName?: string;
-		onClaimed?: ((entryPath: string) => void | Promise<void>) | null;
-	},
-): Promise<string[]>;
+export function sweepDeadOwnedTempDirs(
+	parentDir: string,
+	prefix?: string,
+): string[];
+
+export function createOwnedTempDir(
+	parentDir: string,
+	prefix?: string,
+): OwnedTempDir;
+

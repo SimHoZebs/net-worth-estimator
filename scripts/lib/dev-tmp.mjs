@@ -11,23 +11,20 @@
 // scripts/lib/dev-tmp.sh; keep the two definitions in step.
 import {
 	chmodSync,
+	existsSync,
 	lstatSync,
 	mkdirSync,
+	mkdtempSync,
 	readdirSync,
 	realpathSync,
+	renameSync,
 	rmSync,
 } from "node:fs";
-import { mkdir, open, readdir, rm, stat, utimes } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const STALE_GO_BUILD_MS = 2 * DAY_MS;
-export const CACHE_PRUNE_MAX_AGE_MS = 2 * DAY_MS;
-export const CACHE_PRUNE_KEEP_NEWEST = 3;
-export const CACHE_PRUNE_RECENT_MS = 60 * 60 * 1000;
-export const CACHE_LOCK_STALE_MS = 15 * 60 * 1000;
-export const CACHE_LAST_USED_NAME = ".last-used";
 
 const TMP_ROOTS = ["/tmp", "/private/tmp"];
 
@@ -70,10 +67,6 @@ export function cacheHome(env = process.env, home = homedir()) {
 	return join(home, ".cache");
 }
 
-export function devCacheRoot(env = process.env, home = homedir()) {
-	return join(cacheHome(env, home), "net-worth-estimator");
-}
-
 function acceptedDevTmpRoot(env) {
 	const root = explicitValue(env, "NWE_DEV_TMP_ROOT");
 	if (root && isAbsolute(root) && !pointsAtTmp(root)) return root;
@@ -85,10 +78,6 @@ export function devTmpRoot(env = process.env, home = homedir()) {
 		acceptedDevTmpRoot(env) ??
 		join(cacheHome(env, home), "net-worth-estimator", "tmp")
 	);
-}
-
-export function migrationToolsRoot(env = process.env, home = homedir()) {
-	return join(devCacheRoot(env, home), "migration-tools");
 }
 
 function absolutized(env, name, cwd) {
@@ -185,149 +174,136 @@ export function ensureDevTmp(env = process.env, home = homedir(), options = {}) 
 	return resolved;
 }
 
-// Take the builder's lock (an atomic mkdir) so no builder can start work
-// in this entry while it is being removed; a builder already waiting on
-// the lock recreates the entry when it wakes. Returns the lock path when
-// claimed, null when the entry must be kept. A stale lock left by a killed
-// builder may be taken over only when allowStaleTakeover is set (the
-// age-based path); for rank-based deletion any existing lock keeps the
-// entry.
-async function claimPruneLock(path, lockName, { now, lockStaleMs, allowStaleTakeover }) {
-	const lock = join(path, lockName);
-	for (let attempt = 0; attempt < 2; attempt += 1) {
-		try {
-			await mkdir(lock);
-			return lock;
-		} catch (error) {
-			if (error.code === "ENOENT") return null;
-			if (error.code !== "EEXIST") return null;
-		}
-		let info = null;
-		try {
-			info = await stat(lock);
-		} catch {
-			continue;
-		}
-		if (!allowStaleTakeover || now - info.mtimeMs <= lockStaleMs) return null;
-		await rm(lock, { recursive: true, force: true }).catch(() => {});
-	}
-	return null;
-}
+// A per-run owned temp directory. Nothing temporary outlives its run: the
+// directory is removed on normal process exit, and on SIGINT, SIGTERM, and
+// SIGHUP the signal handler removes it synchronously, unregisters every
+// handler, and re-raises the signal so the parent still sees death by that
+// signal (the 'exit' event alone never fires for a signal death). A hard
+// kill (SIGKILL, crash) can still strand the directory, so it is named with
+// the owning pid (`<prefix><pid>-XXXXXX`) and the next creator sweeps
+// sibling directories whose owner pid is dead; a sibling whose pid is
+// alive is never touched.
+const OWNED_TEMP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
+const OWNED_TEMP_PREFIX = "nwe-migration-tools-";
 
-// Usage tracking for cache entries lives in a marker file inside the
-// entry, touched on every use. Directory mtimes cannot carry this signal:
-// creating the prune lock bumps the parent directory's mtime, and filesystems
-// do not guarantee that bump equals the lock's own mtime, so comparisons
-// against the directory self-destruct. The marker is a separate file the
-// claim never touches, so its mtime can be compared exactly before/after.
-export async function touchLastUsed(entryPath, markerName = CACHE_LAST_USED_NAME) {
-	const marker = join(entryPath, markerName);
-	const handle = await open(marker, "a", 0o644);
-	await handle.close();
-	const stamp = new Date();
-	await utimes(marker, stamp, stamp);
-}
-
-async function markerMtime(entryPath, markerName) {
+// Removal can race a dying writer (a Go linker from the interrupted run
+// still finishing its output file): rmSync then fails with ENOTEMPTY part
+// way through. Rename the directory aside first — one atomic syscall, so
+// writers can no longer create entries under the original path — then
+// retry the removal briefly until it is actually gone; the writers are
+// dying from the same signal or are already dead. A hard kill landing
+// mid-removal can still strand the renamed sibling, which the dead-owner
+// sweep recognizes by its leading dot and removes on the next run. The
+// sleep is a synchronous Atomics.wait because cleanup runs in signal and
+// 'exit' handlers where no async work is possible.
+function removeDirSync(dir) {
+	const targets = [];
 	try {
-		return (await stat(join(entryPath, markerName))).mtimeMs;
+		const trash = join(dirname(dir), `.${basename(dir)}.removing`);
+		renameSync(dir, trash);
+		targets.push(trash);
 	} catch {
-		return null;
+		// Already gone, or the rename raced a parallel removal.
+	}
+	targets.push(dir);
+	const wait = new Int32Array(new SharedArrayBuffer(4));
+	for (let attempt = 0; attempt < 100; attempt += 1) {
+		let gone = true;
+		for (const target of targets) {
+			try {
+				rmSync(target, { recursive: true, force: true });
+			} catch {
+				// Retried below while the path still exists.
+			}
+			if (existsSync(target)) gone = false;
+		}
+		if (gone) return;
+		Atomics.wait(wait, 0, 0, 10);
+	}
+	for (const target of targets) {
+		try {
+			rmSync(target, { recursive: true, force: true });
+		} catch {
+			// The temp directory is already gone or cannot be removed.
+		}
 	}
 }
 
-// The usage time of an entry: the marker's mtime, falling back to the
-// entry directory's mtime for entries created before markers existed.
-async function lastUsedAt(entryPath, markerName) {
-	const marker = await markerMtime(entryPath, markerName);
-	if (marker !== null) return marker;
-	return (await stat(entryPath)).mtimeMs;
+function pidAlive(pid) {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		// ESRCH means no such process; EPERM means it exists under another
+		// user. Anything unexpected keeps the directory.
+		return error.code !== "ESRCH";
+	}
 }
 
-// Prune one content-keyed cache entry per directory under root. An entry
-// is removed only when it is not the current key, was not used within the
-// recent window, and is either unused for longer than maxAgeMs (with a
-// stale-or-absent lock) or ranks beyond the newest keepNewest entries
-// (with no lock at all). The marker is statted authoritatively before
-// claiming the lock and again after: any change (a use that landed during
-// the scan or after the claim) aborts the removal under the claimed lock.
-// options.onClaimed(entryPath) is a test seam invoked after a successful
-// claim and before the post-claim marker check.
-export async function pruneCacheEntries(root, options = {}) {
-	const {
-		currentKey = null,
-		now = Date.now(),
-		maxAgeMs = CACHE_PRUNE_MAX_AGE_MS,
-		keepNewest = CACHE_PRUNE_KEEP_NEWEST,
-		recentMs = CACHE_PRUNE_RECENT_MS,
-		lockStaleMs = CACHE_LOCK_STALE_MS,
-		lockName = "lock",
-		markerName = CACHE_LAST_USED_NAME,
-		onClaimed = null,
-	} = options;
-	let entries;
+export function sweepDeadOwnedTempDirs(parentDir, prefix = OWNED_TEMP_PREFIX) {
+	let names;
 	try {
-		entries = await readdir(root, { withFileTypes: true });
+		names = readdirSync(parentDir);
 	} catch {
 		return [];
 	}
-	const candidates = [];
-	for (const entry of entries) {
-		if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-		const path = join(root, entry.name);
-		try {
-			candidates.push({
-				name: entry.name,
-				path,
-				usedAt: await lastUsedAt(path, markerName),
-			});
-		} catch {
-			// A parallel session removed it first.
-		}
-	}
-	candidates.sort((a, b) => b.usedAt - a.usedAt);
 	const removed = [];
-	for (const [index, candidate] of candidates.entries()) {
-		if (candidate.name === currentKey) continue;
-		// Authoritative stat before claiming: using the scan-time mtime
-		// alone would miss a use that landed during the scan.
-		let beforeMarker;
-		let beforeUsedAt;
+	for (const name of names) {
+		// A sibling renamed aside mid-removal (leading dot, ".removing"
+		// suffix) is still this run's directory for sweep purposes.
+		const bare = name.startsWith(".") ? name.slice(1) : name;
+		if (!bare.startsWith(prefix)) continue;
+		const match = /^(\d+)-/.exec(bare.slice(prefix.length));
+		if (!match) continue;
+		const pid = Number(match[1]);
+		if (!pid || pid === process.pid || pidAlive(pid)) continue;
+		const path = join(parentDir, name);
 		try {
-			beforeMarker = await markerMtime(candidate.path, markerName);
-			beforeUsedAt =
-				beforeMarker ??
-				(await stat(candidate.path)).mtimeMs;
+			const info = lstatSync(path);
+			if (!info.isDirectory() || info.isSymbolicLink()) continue;
+			removeDirSync(path);
+			removed.push(name);
 		} catch {
-			continue;
+			// A parallel session may have removed it first.
 		}
-		if (now - beforeUsedAt <= recentMs) continue;
-		const tooOld = now - beforeUsedAt > maxAgeMs;
-		if (!tooOld && index < keepNewest) continue;
-		const lock = await claimPruneLock(candidate.path, lockName, {
-			now,
-			lockStaleMs,
-			allowStaleTakeover: tooOld,
-		});
-		if (!lock) continue;
-		if (onClaimed) await onClaimed(candidate.path);
-		let abort = true;
-		try {
-			await stat(candidate.path);
-			const afterMarker = await markerMtime(candidate.path, markerName);
-			abort =
-				beforeMarker === null
-					? afterMarker !== null
-					: afterMarker !== beforeMarker;
-		} catch {
-			abort = true;
-		}
-		if (abort) {
-			await rm(lock, { recursive: true, force: true }).catch(() => {});
-			continue;
-		}
-		await rm(candidate.path, { recursive: true, force: true }).catch(() => {});
-		removed.push(candidate.name);
 	}
 	return removed;
+}
+
+export function createOwnedTempDir(parentDir, prefix = OWNED_TEMP_PREFIX) {
+	sweepDeadOwnedTempDirs(parentDir, prefix);
+	const dir = mkdtempSync(join(parentDir, `${prefix}${process.pid}-`));
+	let cleaned = false;
+	const handlers = new Map(
+		OWNED_TEMP_SIGNALS.map((signal) => [
+			signal,
+			() => {
+				cleanup();
+				process.kill(process.pid, signal);
+			},
+		]),
+	);
+	function cleanup() {
+		if (cleaned) return;
+		cleaned = true;
+		// Remove first, unregister after: while the signal listeners are
+		// still registered, a second signal (for example the test runner
+		// terminating this process after an interrupt) queues in libuv
+		// instead of taking the default action and killing the process
+		// mid-removal. The signal handler re-raises only after cleanup
+		// returns, by which point no listeners remain.
+		removeDirSync(dir);
+		process.off("exit", cleanup);
+		for (const [signal, handler] of handlers) process.off(signal, handler);
+	}
+	process.on("exit", cleanup);
+	// Registered with `on`, not `once`: `once` drops the listener before
+	// invoking it, so a second identical signal arriving during cleanup
+	// (double Ctrl-C, a supervisor's repeat) would find no listener and
+	// take the default action, killing the process mid-removal. With `on`
+	// the listener stays registered until cleanup unregisters it; the
+	// synchronous removal cannot recurse, and the handler re-raises only
+	// after cleanup returns.
+	for (const [signal, handler] of handlers) process.on(signal, handler);
+	return { dir, cleanup };
 }

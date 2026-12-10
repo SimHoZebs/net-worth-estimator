@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
-  CACHE_LAST_USED_NAME,
+  createOwnedTempDir,
   devTmpRoot,
   ensureDevTmp,
   isTmpPath,
-  pruneCacheEntries,
   resolveDevTmp,
-  touchLastUsed,
+  sweepDeadOwnedTempDirs,
 } from "./lib/dev-tmp.mjs";
 
 // Fixtures live under the resolved dev temp root, never os.tmpdir(): this
@@ -266,141 +265,150 @@ test("the shell helper prunes only wholly stale real go-build directories under 
   assert.ok(existsSync(file));
 });
 
-test("pruneCacheEntries removes old and surplus entries but spares current, recent, and locked ones", async (t) => {
-  const scratch = makeScratch("nwe-prune-cache-");
+// Owned temp dirs (the migration tools build dir) must not outlive their
+// run: not on normal exit, not on a termination signal, and not after a
+// hard kill. Signal behavior is exercised in a child process because the
+// handler re-raises the signal, which would kill this test runner.
+const ownedChildSource = `
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createOwnedTempDir } from ${JSON.stringify(new URL("./lib/dev-tmp.mjs", import.meta.url).href)};
+const { dir } = createOwnedTempDir(process.argv[3]);
+writeFileSync(join(dir, "dummy.txt"), "x");
+if (process.argv[2] === "wait-many") {
+  for (let i = 0; i < 3000; i++) writeFileSync(join(dir, "f" + i + ".txt"), "x");
+}
+process.stdout.write(dir + "\\n");
+if (process.argv[2].startsWith("wait")) setInterval(() => {}, 1000);
+`;
+
+async function spawnOwnedChild(t, mode) {
+  const scratch = makeScratch("nwe-owned-child-");
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
-  // Real-clock ages on the marker file: claiming the prune lock bumps the
-  // entry *directory* mtime, so usage must ride on the marker, and a fixed
-  // past `now` would mask a broken post-claim recheck anyway.
-  const now = Date.now();
-  const minute = 60 * 1000;
-  const hour = 60 * minute;
-  const day = 24 * hour;
-
-  const make = (name, usedAgoMs, lockAgoMs = null) => {
-    const dir = join(scratch, name);
-    mkdirSync(join(dir, "bin"), { recursive: true });
-    writeFileSync(join(dir, "bin", "tool"), "x");
-    if (lockAgoMs !== null) {
-      mkdirSync(join(dir, "lock"));
-      const lockTime = new Date(now - lockAgoMs);
-      utimesSync(join(dir, "lock"), lockTime, lockTime);
-    }
-    const usedAt = new Date(now - usedAgoMs);
-    const marker = join(dir, CACHE_LAST_USED_NAME);
-    writeFileSync(marker, "");
-    utimesSync(marker, usedAt, usedAt);
-    utimesSync(dir, usedAt, usedAt);
-    return dir;
-  };
-
-  const kept = [
-    make("current", 10 * day),
-    // Fresh lock: a builder is working in this very old entry.
-    make("locked", 10 * day, 0),
-    make("recent", 5 * minute),
-    make("newest-a", 90 * minute),
-    make("newest-b", 100 * minute),
-    // Surplus by rank, but a (stale) lock exists: rank-based deletion
-    // keeps any locked entry; only age-based deletion may take a stale lock.
-    make("surplus-stale-lock", 130 * minute, day),
-  ];
-  const removedDirs = [
-    // Age-based: lock is stale and the entry is over maxAge, so the pruner
-    // takes the lock over and removes it.
-    make("locked-stale", 10 * day, day),
-    make("too-old", 3 * day),
-    make("surplus-c", 110 * minute),
-    make("surplus-d", 120 * minute),
-  ];
-  const plainFile = join(scratch, "a-file");
-  writeFileSync(plainFile, "x");
-  const oldTime = new Date(now - 10 * day);
-  utimesSync(plainFile, oldTime, oldTime);
-  const hidden = make(".hidden", 10 * day);
-
-  const removed = await pruneCacheEntries(scratch, { currentKey: "current", now });
-  assert.deepEqual([...removed].sort(), ["locked-stale", "surplus-c", "surplus-d", "too-old"]);
-  for (const dir of kept) assert.ok(existsSync(dir), dir);
-  for (const dir of removedDirs) assert.equal(existsSync(dir), false, dir);
-  assert.ok(existsSync(plainFile));
-  assert.ok(existsSync(hidden));
-  // The kept locked entries still hold their builder locks untouched.
-  assert.ok(existsSync(join(scratch, "locked", "lock")));
-  assert.ok(existsSync(join(scratch, "surplus-stale-lock", "lock")));
-
-  // A missing cache root is a no-op, not an error.
-  assert.deepEqual(await pruneCacheEntries(join(scratch, "absent"), { now }), []);
-});
-
-test("pruneCacheEntries actually removes a real stale entry under a real clock", async (t) => {
-  const scratch = makeScratch("nwe-prune-stale-");
-  t.after(() => rmSync(scratch, { recursive: true, force: true }));
-  const stale = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
-  // Marker-based usage: the marker is three days old.
-  const marked = join(scratch, "stale-key");
-  mkdirSync(join(marked, "bin"), { recursive: true });
-  writeFileSync(join(marked, "bin", "tool"), "x");
-  const marker = join(marked, CACHE_LAST_USED_NAME);
-  writeFileSync(marker, "");
-  utimesSync(marker, stale, stale);
-  // Fallback: no marker (an entry from before markers existed), judged by
-  // the entry directory mtime.
-  const legacy = join(scratch, "legacy-key");
-  mkdirSync(join(legacy, "bin"), { recursive: true });
-  writeFileSync(join(legacy, "bin", "tool"), "x");
-  utimesSync(legacy, stale, stale);
-
-  const removed = await pruneCacheEntries(scratch, {});
-  assert.deepEqual([...removed].sort(), ["legacy-key", "stale-key"]);
-  assert.equal(existsSync(marked), false);
-  assert.equal(existsSync(legacy), false);
-});
-
-test("pruneCacheEntries aborts when the marker is touched between claim and delete", async (t) => {
-  const scratch = makeScratch("nwe-prune-touch-race-");
-  t.after(() => rmSync(scratch, { recursive: true, force: true }));
-  const dir = join(scratch, "raced-key");
-  mkdirSync(join(dir, "bin"), { recursive: true });
-  writeFileSync(join(dir, "bin", "tool"), "x");
-  const marker = join(dir, CACHE_LAST_USED_NAME);
-  writeFileSync(marker, "");
-  const stale = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
-  utimesSync(marker, stale, stale);
-  utimesSync(dir, stale, stale);
-
-  const removed = await pruneCacheEntries(scratch, {
-    onClaimed: async (entryPath) => {
-      // A suite uses the entry after the pruner claimed its lock.
-      await touchLastUsed(entryPath);
-    },
+  const script = join(scratch, "child.mjs");
+  writeFileSync(script, ownedChildSource);
+  const child = spawn(process.execPath, [script, mode, scratch]);
+  let stderr = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
   });
-  assert.deepEqual(removed, []);
-  assert.ok(existsSync(dir));
-  // The claimed lock is released on abort; only the builder may hold one.
-  assert.equal(existsSync(join(dir, "lock")), false);
-  assert.ok(statSync(marker).mtimeMs > stale.getTime());
-});
-
-test("claiming the prune lock never changes the marker mtime", async (t) => {
-  const scratch = makeScratch("nwe-prune-claim-marker-");
-  t.after(() => rmSync(scratch, { recursive: true, force: true }));
-  const dir = join(scratch, "claimed-key");
-  mkdirSync(join(dir, "bin"), { recursive: true });
-  writeFileSync(join(dir, "bin", "tool"), "x");
-  const marker = join(dir, CACHE_LAST_USED_NAME);
-  writeFileSync(marker, "");
-  const stale = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
-  utimesSync(marker, stale, stale);
-  const beforeClaim = statSync(marker).mtimeMs;
-
-  let markerAtClaim = null;
-  const removed = await pruneCacheEntries(scratch, {
-    onClaimed: (entryPath) => {
-      markerAtClaim = statSync(join(entryPath, CACHE_LAST_USED_NAME)).mtimeMs;
-    },
+  const exitPromise = new Promise((resolve) => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
   });
-  assert.equal(markerAtClaim, beforeClaim);
-  assert.deepEqual(removed, ["claimed-key"]);
+  const dir = await new Promise((resolve, reject) => {
+    let out = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      out += chunk;
+      const newline = out.indexOf("\n");
+      if (newline >= 0) resolve(out.slice(0, newline));
+    });
+    child.once("exit", () => reject(new Error(`owned-temp child exited before ready: ${stderr}`)));
+  });
+  return { child, dir, exitPromise };
+}
+
+test("an owned temp dir is removed on normal exit", async (t) => {
+  const { dir, exitPromise } = await spawnOwnedChild(t, "exit");
+  const { code, signal } = await exitPromise;
+  assert.equal(code, 0);
+  assert.equal(signal, null);
   assert.equal(existsSync(dir), false);
+});
+
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+  test(`an owned temp dir is removed on ${signal} and the child still dies by ${signal}`, async (t) => {
+    const { child, dir, exitPromise } = await spawnOwnedChild(t, "wait");
+    assert.ok(existsSync(join(dir, "dummy.txt")));
+    child.kill(signal);
+    const { code, signal: exitSignal } = await exitPromise;
+    assert.equal(code, null);
+    assert.equal(exitSignal, signal);
+    assert.equal(existsSync(dir), false);
+  });
+}
+
+// A second identical signal lands while the first cleanup is still
+// removing thousands of files. The listener stays registered during
+// removal (registered with `on`, not `once`), so the repeat queues
+// instead of taking the default action and killing the child mid-removal.
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  test(`an owned temp dir with many files is removed despite a second ${signal} during cleanup`, async (t) => {
+    const { child, dir, exitPromise } = await spawnOwnedChild(t, "wait-many");
+    assert.ok(existsSync(join(dir, "f2999.txt")));
+    child.kill(signal);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    child.kill(signal);
+    const { code, signal: exitSignal } = await exitPromise;
+    assert.equal(code, null);
+    assert.equal(exitSignal, signal);
+    assert.equal(existsSync(dir), false);
+    // Not even the renamed-aside trash sibling may remain.
+    const leftovers = readdirSync(dirname(dir)).filter((name) => name.includes("nwe-migration-tools-"));
+    assert.deepEqual(leftovers, []);
+  });
+}
+
+test("a hard-killed owned temp dir is swept by the next createOwnedTempDir", async (t) => {
+  const { child, dir, exitPromise } = await spawnOwnedChild(t, "wait");
+  child.kill("SIGKILL");
+  const { code, signal } = await exitPromise;
+  assert.equal(code, null);
+  assert.equal(signal, "SIGKILL");
+  assert.ok(existsSync(dir), "SIGKILL strands the directory for the next run to sweep");
+  const owned = createOwnedTempDir(dirname(dir));
+  t.after(() => owned.cleanup());
+  assert.equal(existsSync(dir), false);
+  owned.cleanup();
+});
+
+test("owned temp dirs are swept only when their owner pid is dead", (t) => {
+  const scratch = makeScratch("nwe-owned-sweep-");
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const deadPid = spawnSync(process.execPath, ["-e", ""]).pid;
+  assert.ok(deadPid);
+  assert.throws(() => process.kill(deadPid, 0), (error) => error.code === "ESRCH");
+
+  const deadName = `nwe-migration-tools-${deadPid}-dead00`;
+  const deadDir = join(scratch, deadName);
+  mkdirSync(join(deadDir, "bin"), { recursive: true });
+  writeFileSync(join(deadDir, "bin", "tool"), "x");
+  // A directory renamed aside mid-removal by a hard-killed run.
+  const removingName = `.nwe-migration-tools-${deadPid}-dead00.removing`;
+  const removingDir = join(scratch, removingName);
+  mkdirSync(removingDir, { recursive: true });
+  writeFileSync(join(removingDir, "tool"), "x");
+  const deadFileName = `nwe-migration-tools-${deadPid}-afile0`;
+  writeFileSync(join(scratch, deadFileName), "x");
+  const linkTarget = join(scratch, "link-target");
+  mkdirSync(linkTarget);
+  writeFileSync(join(linkTarget, "tool"), "x");
+  const deadLinkName = `nwe-migration-tools-${deadPid}-link00`;
+  symlinkSync(linkTarget, join(scratch, deadLinkName));
+  const liveName = `nwe-migration-tools-${process.pid}-live00`;
+  mkdirSync(join(scratch, liveName));
+  mkdirSync(join(scratch, "unrelated-fixture"));
+
+  assert.deepEqual([...sweepDeadOwnedTempDirs(scratch)].sort(), [deadName, removingName].sort());
+  assert.equal(existsSync(deadDir), false);
+  assert.equal(existsSync(removingDir), false);
+  assert.ok(existsSync(join(scratch, liveName)), "a live owner's directory is kept");
+  assert.ok(existsSync(join(scratch, deadFileName)), "a plain file is never swept");
+  assert.ok(lstatSync(join(scratch, deadLinkName)).isSymbolicLink(), "a symlink is never swept");
+  assert.ok(existsSync(join(linkTarget, "tool")), "the symlink target is untouched");
+  assert.ok(existsSync(join(scratch, "unrelated-fixture")));
+
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP", "exit"];
+  const listenerCounts = Object.fromEntries(signals.map((name) => [name, process.listenerCount(name)]));
+  const owned = createOwnedTempDir(scratch);
+  t.after(() => owned.cleanup());
+  assert.ok(owned.dir.startsWith(join(scratch, `nwe-migration-tools-${process.pid}-`)));
+  assert.ok(existsSync(owned.dir));
+  assert.ok(existsSync(join(scratch, liveName)), "creating a dir keeps live-owner siblings");
+  writeFileSync(join(owned.dir, "dummy.txt"), "x");
+  owned.cleanup();
+  assert.equal(existsSync(owned.dir), false);
+  owned.cleanup();
+  for (const name of signals) assert.equal(process.listenerCount(name), listenerCounts[name], name);
 });
