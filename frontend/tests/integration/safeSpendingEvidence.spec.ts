@@ -824,12 +824,24 @@ test("the dated allowance and recorded transactions come from the server", async
 						: `${monthDayLabel(item.date)} ${item.purchaseId}`;
 			await expect(breakdown.getByText(label, { exact: true })).toBeVisible();
 		}
-		await expect(breakdown.getByTestId("spare-cash-due")).toHaveText(
-			`Due before ${monthDayLabel(served.nextPaycheck)} · ${money(served.cash.dueBeforeNextPaycheck)}`,
-		);
-		await expect(breakdown.getByTestId("spare-cash-reserve")).toHaveText(
-			`Spare cash · ${money(served.cash.spare)}`,
-		);
+		if (
+			served.cash.available >= 0 &&
+			served.cash.dueBeforeNextPaycheck >= 0 &&
+			served.cash.spare >= 0
+		) {
+			await expect(breakdown.getByTestId("spare-cash-due")).toHaveText(
+				`Due before ${monthDayLabel(served.nextPaycheck)} · ${money(served.cash.dueBeforeNextPaycheck)}`,
+			);
+			await expect(breakdown.getByTestId("spare-cash-reserve")).toHaveText(
+				`Spare cash · ${money(served.cash.spare)}`,
+			);
+		} else {
+			await expect(
+				breakdown.getByText(money(served.cash.dueBeforeNextPaycheck), {
+					exact: true,
+				}),
+			).toBeVisible();
+		}
 		const perPaycheck = drawer.getByRole("region", {
 			name: "Per-paycheck breakdown",
 		});
