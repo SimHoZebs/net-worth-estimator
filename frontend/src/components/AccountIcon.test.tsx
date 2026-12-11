@@ -8,10 +8,32 @@ const base = {
 	color: null,
 };
 
+function classTokens(element: HTMLElement) {
+	return element.className.split(/\s+/).filter(Boolean);
+}
+
+function wrapperOf(container: HTMLElement) {
+	return container.firstElementChild as HTMLElement;
+}
+
+/** Default-size cash badge tokens from accountIconStyles. */
+const accountBadgeClasses = [
+	"rounded-md",
+	"border",
+	"border-transparent",
+	"bg-accent",
+	"h-9",
+	"min-w-9",
+];
+
 describe("AccountIcon", () => {
 	it("keeps the generic glyph without a logo key", () => {
 		const { container } = render(<AccountIcon account={base} />);
 		expect(container.querySelector("img")).toBeNull();
+		const tokens = classTokens(wrapperOf(container));
+		for (const badgeClass of accountBadgeClasses) {
+			expect(tokens).toContain(badgeClass);
+		}
 	});
 
 	it("keeps savings and kind behavior with a logo key present", () => {
@@ -36,7 +58,7 @@ describe("AccountIcon", () => {
 		).toBe("#4287f5");
 	});
 
-	it("shows the generic glyph while the logo loads, then only the logo", () => {
+	it("shows the generic glyph while the logo loads, then only the bare logo", () => {
 		const { container } = render(
 			<AccountIcon account={{ ...base, recognizedBusinessKey: "paypal" }} />,
 		);
@@ -46,16 +68,29 @@ describe("AccountIcon", () => {
 		expect(image.style.height).toBe("19px");
 		expect(image.style.width).toBe("auto");
 		expect(image.className).toContain("opacity-0");
+		expect(image.className).toContain("dark:invert");
 		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
+		const loadingTokens = classTokens(wrapperOf(container));
+		for (const badgeClass of accountBadgeClasses) {
+			expect(loadingTokens).toContain(badgeClass);
+		}
 
 		fireEvent.load(image);
 		expect(container.querySelector("svg")).toBeNull();
 		expect(container.querySelector("img")?.className).not.toContain(
 			"opacity-0",
 		);
+		expect(container.querySelector("img")?.className).toContain("dark:invert");
+		const loadedTokens = classTokens(wrapperOf(container));
+		for (const badgeClass of accountBadgeClasses) {
+			expect(loadedTokens).not.toContain(badgeClass);
+		}
+		expect(loadedTokens).toContain("grid");
+		expect(loadedTokens).toContain("shrink-0");
+		expect(loadedTokens).toContain("place-items-center");
 	});
 
-	it("shows only the logo after it loads for a keyed account", () => {
+	it("shows only the bare logo after it loads for a keyed account", () => {
 		const { container } = render(
 			<AccountIcon account={{ ...base, recognizedBusinessKey: "chase" }} />,
 		);
@@ -64,6 +99,10 @@ describe("AccountIcon", () => {
 		expect(container.querySelector("img")?.className).not.toContain(
 			"opacity-0",
 		);
+		const loadedTokens = classTokens(wrapperOf(container));
+		for (const badgeClass of accountBadgeClasses) {
+			expect(loadedTokens).not.toContain(badgeClass);
+		}
 	});
 
 	it("falls back on asset failure and resets when the key changes", () => {
@@ -73,6 +112,10 @@ describe("AccountIcon", () => {
 		fireEvent.error(container.querySelector("img") as HTMLImageElement);
 		expect(container.querySelector("img")).toBeNull();
 		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
+		const failedTokens = classTokens(wrapperOf(container));
+		for (const badgeClass of accountBadgeClasses) {
+			expect(failedTokens).toContain(badgeClass);
+		}
 
 		rerender(
 			<AccountIcon account={{ ...base, recognizedBusinessKey: "klarna" }} />,
@@ -80,8 +123,10 @@ describe("AccountIcon", () => {
 		const next = container.querySelector("img") as HTMLImageElement;
 		expect(next.getAttribute("src")).toBe("/v1/assets/business-logos/klarna");
 		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
+		expect(classTokens(wrapperOf(container))).toContain("bg-accent");
 		fireEvent.load(next);
 		expect(container.querySelector("svg")).toBeNull();
+		expect(classTokens(wrapperOf(container))).not.toContain("bg-accent");
 	});
 
 	it("resets a loaded logo when the key changes", () => {
@@ -94,6 +139,8 @@ describe("AccountIcon", () => {
 			<AccountIcon account={{ ...base, recognizedBusinessKey: "discover" }} />,
 		);
 		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
+		expect(classTokens(wrapperOf(container))).toContain("rounded-md");
+		expect(classTokens(wrapperOf(container))).toContain("min-w-9");
 	});
 
 	it("keeps account labels and their name semantics unchanged", () => {

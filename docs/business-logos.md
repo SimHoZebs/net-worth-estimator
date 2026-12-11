@@ -268,17 +268,19 @@ and `aria-hidden="true"`. The generic glyph remains visible during loading
 and after an asset error, and a changed key starts a fresh load. No new
 announcement, remote URL, or account name change results from a logo.
 
-A loaded logo replaces only the generic glyph. It keeps the caller's badge
-circle and tone, so account and transaction icons look the same before and
-after the image loads. Images are sized by height: the height equals the
-caller's icon size and the width follows the asset's aspect ratio. A wide
-wordmark such as Capital One therefore paints at the full icon height instead
-of being reduced to a few pixels inside a square. The badge keeps a minimum
-size and grows with the mark, becoming a pill when the mark is wider than it is
-tall.
+A loaded logo replaces the generic glyph and renders bare, with no badge
+circle, tone, border, or minimum-size padding around it. The badge keeps its
+shape, tone, and minimum size only while the generic glyph shows: before the
+key is recognized, while the image loads, and after an asset error. Images
+are sized by height: the height equals the caller's icon size and the width
+follows the asset's aspect ratio. A wide wordmark such as Capital One
+therefore paints at the full icon height instead of being reduced to a few
+pixels inside a square, and the bare wrapper grows with the mark when the
+mark is wider than it is tall.
 
 Transaction logos keep their original colors. On dark pages they use a light
-backing instead of the account glyph's monochrome inversion.
+backing instead of the account glyph's monochrome inversion; that backing on
+the image itself remains for loaded transaction logos.
 
 A saved row renders the logo whenever it carries a recognized key. Transfer
 links, transfer flow, and record kind do not affect that decision. The

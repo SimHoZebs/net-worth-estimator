@@ -81,7 +81,7 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 		<>
 			<BusinessLogo
 				data-transaction-icon
-				className={transactionIconStyles({ tone })}
+				fallbackClassName={transactionIconStyles({ tone })}
 				businessKey={businessKey}
 				fallback={icon}
 				size={16}

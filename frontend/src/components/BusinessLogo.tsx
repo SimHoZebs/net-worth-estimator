@@ -5,9 +5,9 @@ import { businessLogoURL } from "../lib/businessLogos.ts";
 /**
  * Decorative business mark with the caller's generic glyph as its loading and
  * error fallback. Callers supply the badge's color, shape, and minimum size
- * through className, which applies to both the fallback and the loaded logo.
- * The image is sized by height so a wide wordmark keeps its aspect ratio and
- * paints at the full icon height.
+ * through fallbackClassName, which wraps only the generic glyph: a loaded
+ * logo renders bare, with no badge padding. The image is sized by height so
+ * a wide wordmark keeps its aspect ratio and paints at the full icon height.
  */
 export function BusinessLogo({
 	businessKey,
@@ -15,12 +15,15 @@ export function BusinessLogo({
 	size,
 	onLightSurface = false,
 	className,
+	fallbackClassName,
 	...props
 }: {
 	businessKey?: string | null;
 	fallback: ReactNode;
 	size: number;
 	onLightSurface?: boolean;
+	/** Badge chrome applied to the wrapper only while the fallback shows. */
+	fallbackClassName?: string;
 } & ComponentProps<"span">) {
 	const logoURL = businessLogoURL(businessKey);
 	// A key change starts a fresh load: both outcomes are tagged with the key
@@ -41,6 +44,7 @@ export function BusinessLogo({
 				"grid shrink-0 place-items-center",
 				businessKey ? "relative" : undefined,
 				className,
+				showLogo ? undefined : fallbackClassName,
 			)}
 		>
 			{businessKey && logoURL && status !== "failed" ? (

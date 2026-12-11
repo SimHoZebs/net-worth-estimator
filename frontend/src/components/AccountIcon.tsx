@@ -68,7 +68,7 @@ export function AccountIcon({
 	return (
 		<BusinessLogo
 			{...props}
-			className={cn(
+			fallbackClassName={cn(
 				accountIconStyles({
 					kind: account.color ? undefined : account.kind,
 					size,

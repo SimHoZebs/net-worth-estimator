@@ -2,8 +2,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 export const transactionIconStyles = cva("grid shrink-0 place-items-center", {
 	variants: {
-		// A wide logo grows the badge past its minimum width rather than being
-		// clipped or shrunk; the fixed height keeps rows aligned.
+		// The badge wraps the generic fallback glyph only; a loaded business
+		// logo renders bare without it (see BusinessLogo).
 		size: {
 			row: "h-8 min-w-8 rounded-full",
 			hero: "h-11 min-w-11 rounded-xl",

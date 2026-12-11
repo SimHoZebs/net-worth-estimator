@@ -56,6 +56,10 @@ function savedTransaction(overrides: Partial<Transaction> = {}): Transaction {
 	};
 }
 
+function classTokens(element: HTMLElement) {
+	return element.className.split(/\s+/).filter(Boolean);
+}
+
 type RowProps = Omit<
 	ComponentProps<typeof TransactionRow>,
 	"transaction" | "savedTransaction" | "transfer" | "onEdit"
@@ -116,7 +120,7 @@ describe("transaction row business logos", () => {
 		).toBeTruthy();
 	});
 
-	it("keeps the tone badge when a keyed logo loads", () => {
+	it("drops the tone badge when a keyed logo loads, keeping it while loading", () => {
 		const { container } = renderRow(
 			occurrence({ direction: "in", flow: "income" }),
 		);
@@ -124,8 +128,23 @@ describe("transaction row business logos", () => {
 			"[data-transaction-icon]",
 		) as HTMLElement;
 		const image = icon.querySelector("img") as HTMLImageElement;
+		const badgeClasses = ["bg-success-bg", "rounded-full", "h-8", "min-w-8"];
+		const loadingTokens = classTokens(icon);
+		for (const badgeClass of badgeClasses) {
+			expect(loadingTokens).toContain(badgeClass);
+		}
 		fireEvent.load(image);
 		expect(container.querySelector("svg")).toBeNull();
+		const loadedTokens = classTokens(icon);
+		for (const badgeClass of badgeClasses) {
+			expect(loadedTokens).not.toContain(badgeClass);
+		}
+		expect(loadedTokens).toContain("grid");
+		expect(loadedTokens).toContain("shrink-0");
+		expect(loadedTokens).toContain("place-items-center");
+		// Transaction logos keep their dark-mode light backing on the bare mark.
+		expect(image.className).toContain("dark:bg-white");
+		expect(image.className).toContain("dark:rounded-sm");
 	});
 
 	it("shows the logo before transfer-link data exists", () => {
@@ -160,21 +179,31 @@ describe("transaction row business logos", () => {
 
 		fireEvent.load(image);
 		expect(icon.querySelector("svg")).toBeNull();
+		expect(classTokens(icon)).not.toContain("bg-accent");
+		expect(classTokens(icon)).not.toContain("rounded-full");
 		expect(
 			screen.getByRole("button", { name: "View Spotify on Nov 20, 2026" }),
 		).toBeTruthy();
 	});
 
-	it("keeps the arrow when the saved row has no recognized key", () => {
+	it("keeps the arrow and its badge when the saved row has no recognized key", () => {
 		const { container } = renderRow(
 			occurrence(),
 			savedTransaction({ recognizedBusinessKey: undefined }),
 		);
 		expect(container.querySelector("[data-transaction-icon] img")).toBeNull();
 		expect(container.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
+		const icon = container.querySelector(
+			"[data-transaction-icon]",
+		) as HTMLElement;
+		const tokens = classTokens(icon);
+		expect(tokens).toContain("bg-warning-bg");
+		expect(tokens).toContain("rounded-full");
+		expect(tokens).toContain("h-8");
+		expect(tokens).toContain("min-w-8");
 	});
 
-	it("restores the direction arrow and keeps the signed amount after an asset failure", () => {
+	it("restores the direction arrow and its badge and keeps the signed amount after an asset failure", () => {
 		const { container } = renderRow(occurrence());
 		fireEvent.error(container.querySelector("img") as HTMLImageElement);
 		const icon = container.querySelector(
@@ -182,6 +211,11 @@ describe("transaction row business logos", () => {
 		) as HTMLElement;
 		expect(icon.querySelector("img")).toBeNull();
 		expect(icon.querySelector("svg.lucide-arrow-up-right")).not.toBeNull();
+		const tokens = classTokens(icon);
+		expect(tokens).toContain("bg-warning-bg");
+		expect(tokens).toContain("rounded-full");
+		expect(tokens).toContain("h-8");
+		expect(tokens).toContain("min-w-8");
 		expect(screen.getByText("−$12.00")).toBeTruthy();
 	});
 
