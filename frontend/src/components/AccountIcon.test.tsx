@@ -129,6 +129,43 @@ describe("AccountIcon", () => {
 		expect(classTokens(wrapperOf(container))).not.toContain("bg-accent");
 	});
 
+	it("keeps caller classes in every state while the badge wraps only the fallback", () => {
+		const { container, rerender } = render(
+			<AccountIcon
+				account={{ ...base, recognizedBusinessKey: "paypal" }}
+				className="size-6"
+			/>,
+		);
+		// Loading: the fallback badge shows, and the caller's size-6 wins the
+		// height conflict against the badge's h-9 as it did before the split.
+		let tokens = classTokens(wrapperOf(container));
+		expect(tokens).toContain("size-6");
+		expect(tokens).toContain("bg-accent");
+		expect(tokens).toContain("min-w-9");
+		expect(tokens).not.toContain("h-9");
+
+		fireEvent.error(container.querySelector("img") as HTMLImageElement);
+		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
+		tokens = classTokens(wrapperOf(container));
+		expect(tokens).toContain("size-6");
+		expect(tokens).toContain("bg-accent");
+		expect(tokens).toContain("min-w-9");
+
+		rerender(
+			<AccountIcon
+				account={{ ...base, recognizedBusinessKey: "klarna" }}
+				className="size-6"
+			/>,
+		);
+		fireEvent.load(container.querySelector("img") as HTMLImageElement);
+		expect(container.querySelector("svg")).toBeNull();
+		tokens = classTokens(wrapperOf(container));
+		expect(tokens).toContain("size-6");
+		expect(tokens).not.toContain("bg-accent");
+		expect(tokens).not.toContain("min-w-9");
+		expect(tokens).not.toContain("rounded-md");
+	});
+
 	it("resets a loaded logo when the key changes", () => {
 		const { container, rerender } = render(
 			<AccountIcon account={{ ...base, recognizedBusinessKey: "chase" }} />,

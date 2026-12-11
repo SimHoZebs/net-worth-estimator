@@ -262,7 +262,8 @@ working directory.
 
 ## Frontend behavior
 
-`AccountIcon` keeps its outer size, colors, kind label, and savings override.
+While the generic fallback glyph shows, `AccountIcon` keeps its outer size,
+colors, kind label, and savings override.
 When a key is present it renders a contained decorative image with `alt=""`
 and `aria-hidden="true"`. The generic glyph remains visible during loading
 and after an asset error, and a changed key starts a fresh load. No new

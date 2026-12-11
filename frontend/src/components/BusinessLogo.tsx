@@ -43,8 +43,8 @@ export function BusinessLogo({
 			className={cn(
 				"grid shrink-0 place-items-center",
 				businessKey ? "relative" : undefined,
-				className,
 				showLogo ? undefined : fallbackClassName,
+				className,
 			)}
 		>
 			{businessKey && logoURL && status !== "failed" ? (

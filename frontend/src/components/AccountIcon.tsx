@@ -68,14 +68,12 @@ export function AccountIcon({
 	return (
 		<BusinessLogo
 			{...props}
-			fallbackClassName={cn(
-				accountIconStyles({
-					kind: account.color ? undefined : account.kind,
-					size,
-					customColor: Boolean(account.color),
-				}),
-				className,
-			)}
+			className={className}
+			fallbackClassName={accountIconStyles({
+				kind: account.color ? undefined : account.kind,
+				size,
+				customColor: Boolean(account.color),
+			})}
 			style={{
 				...(account.color
 					? cssVariables({ "--account-color": account.color })
