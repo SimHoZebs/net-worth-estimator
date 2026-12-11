@@ -26,7 +26,10 @@ export const SAFE_SPENDING_LABELS = {
 	plannedPurchases: "Planned purchases",
 	/** Suffix on a fully paid closed statement row/legend. */
 	statementPaidSuffix: "paid",
+	short: "Short",
 	shortBy: "Short by",
+	/** Legend note for the part of an obligation a paycheck cannot cover. */
+	notCovered: "not covered",
 	cardPayoffDay: "card payoff day",
 	unavailable: "Unavailable",
 } as const;

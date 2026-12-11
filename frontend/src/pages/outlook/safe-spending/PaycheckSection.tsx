@@ -167,10 +167,17 @@ export function PaycheckSection({
 						caption="Paycheck breakdown"
 						captionClassName="sr-only"
 						formatAmount={exactMoney}
-						ariaLabel={`${heading} ${exactMoney(graph.headline)}. ${graph.segments.map((segment) => `${segment.label} ${exactMoney(segment.amount)}`).join(". ")}.${graph.boundary ? ` ${graph.boundary.label} ${exactMoney(graph.boundary.amount)}.` : ""}`}
+						ariaLabel={`${heading} ${exactMoney(graph.headline)}. ${graph.segments.map((segment) => `${segment.label} ${exactMoney(segment.legendAmount ?? segment.amount)}${segment.legendDetail ? ` (${segment.legendDetail})` : ""}`).join(". ")}.${graph.shortfall != null ? ` ${labels.short} ${exactMoney(graph.shortfall)}.` : ""}`}
 						segments={graph.segments}
-						boundary={graph.boundary}
 					/>
+					{graph.shortfall != null && (
+						<p
+							className="m-0 text-xs font-medium text-danger-text"
+							data-testid={`paycheck-short-${paycheck.date}`}
+						>
+							{`${labels.short} ${exactMoney(graph.shortfall)}`}
+						</p>
+					)}
 				</div>
 			) : (
 				<dl className="m-0 grid gap-2 text-sm">

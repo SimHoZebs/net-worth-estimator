@@ -380,7 +380,7 @@ describe("paycheck breakdown bar rendering", () => {
 		expect(html).toContain("card-b · Oct 20 – Nov 19 · $2,615.01");
 	});
 
-	it("draws the obligations bar with a paycheck boundary for an overdrawn left", () => {
+	it("draws the paycheck-width bar with the shortfall stated for an overdrawn left", () => {
 		const html = renderPaycheckMarkup(
 			novemberPaycheck({ left: -110, amount: 7244.13 }),
 		);
@@ -395,14 +395,30 @@ describe("paycheck breakdown bar rendering", () => {
 		expect(html).toContain(
 			'data-testid="paycheck-cash-low-2026-11-30">$896.44',
 		);
-		// the bar spans the $7,354.13 obligations with no Left segment, and
-		// the legend marks the $7,244.13 paycheck amount
+		// the bar equals the $7,244.13 paycheck with no Left segment and no
+		// boundary marker; the savings goal draws only its covered $390.00,
+		// legends its full $500.00 with the uncovered remainder, and the
+		// shortfall is stated under the bar
 		expect(html).toContain('data-testid="paycheck-graph-2026-11-30"');
-		expect(html).toContain("data-boundary-marker");
-		expect(html).toContain("Paycheck · $7,244.13");
+		expect(html).not.toContain("data-boundary-marker");
+		expect(html).not.toContain("Paycheck · $7,244.13");
 		expect(html).toContain(
-			'aria-label="Nov 30 paycheck $7,354.13. Card A · Oct 18 – Nov 17 $275.55. Card B · Oct 20 – Nov 19 $2,615.01. Bills scheduled $3,963.57. Savings goal share $500.00. Paycheck $7,244.13."',
+			"Savings goal share · $500.00 ($110.00 not covered)",
 		);
+		expect(html).toContain(
+			'data-testid="paycheck-short-2026-11-30">Short $110.00',
+		);
+		expect(html).toContain(
+			'aria-label="Nov 30 paycheck $7,244.13. Card A · Oct 18 – Nov 17 $275.55. Card B · Oct 20 – Nov 19 $2,615.01. Bills scheduled $3,963.57. Savings goal share $500.00 ($110.00 not covered). Short $110.00."',
+		);
+		// four drawn shares fill the paycheck; no Left segment draws
+		const graphStart = html.indexOf('data-testid="paycheck-graph-2026-11-30"');
+		const graph = html.slice(graphStart);
+		const widths = [...graph.matchAll(/--segment-width:([0-9.]+)%/g)].map(
+			(match) => Number(match[1]),
+		);
+		expect(widths).toHaveLength(4);
+		expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 6);
 		expect(html).not.toContain('data-testid="paycheck-statement-card-a"');
 	});
 });

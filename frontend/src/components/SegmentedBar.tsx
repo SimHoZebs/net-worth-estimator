@@ -1,4 +1,4 @@
-import { money, moneyCents } from "../domain/format.ts";
+import { money } from "../domain/format.ts";
 import { cssVariables } from "./cssVariables.ts";
 import { cn } from "@/lib/utils.ts";
 import {
@@ -22,18 +22,17 @@ const toneClasses: Record<SegmentTone, string> = TONE_BACKGROUNDS;
 
 export interface BarSegment {
 	label: string;
+	/** Drawn share of the pool. Zero draws nothing but still legends. */
 	amount: number;
 	pattern: SegmentPattern;
 	tone: SegmentTone;
 	testId?: string;
-}
-
-/** A marker at a cumulative point inside the pool, labelled in the legend.
- * The caller owns the wording; the bar only draws the line at that share. */
-export interface BarBoundary {
-	amount: number;
-	label: string;
-	testId?: string;
+	/** Legend amount when it differs from the drawn share (e.g. a segment
+	 * clipped at the pool edge). Defaults to `amount`. */
+	legendAmount?: number;
+	/** Parenthetical note appended to the legend entry; the caller owns
+	 * the wording and any amounts inside it. */
+	legendDetail?: string;
 }
 
 /** A stacked bar splitting one pool of money into labeled segments.
@@ -48,7 +47,6 @@ export function SegmentedBar({
 	captionClassName,
 	showAmounts = true,
 	formatAmount = money,
-	boundary,
 }: {
 	caption: string;
 	segments: BarSegment[];
@@ -58,19 +56,8 @@ export function SegmentedBar({
 	captionClassName?: string;
 	showAmounts?: boolean;
 	formatAmount?: (value: number) => string;
-	boundary?: BarBoundary;
 }) {
 	const total = segments.reduce((sum, segment) => sum + segment.amount, 0);
-	// Compare in integer cents (shared shortest-string rule): float segment
-	// widths can sum marginally below a cent-exact boundary (e.g. 12.2 +
-	// 1.35), which must not drop the marker.
-	const boundaryCents = boundary == null ? null : moneyCents(boundary.amount);
-	const totalCents = moneyCents(total);
-	const showBoundary =
-		boundaryCents !== null &&
-		totalCents !== null &&
-		boundaryCents > 0 &&
-		boundaryCents <= totalCents;
 	// oxlint-disable jsx-a11y/no-redundant-roles -- Safari removes semantics from unstyled flex lists.
 	return (
 		<div className={cn("grid gap-2", className)}>
@@ -85,7 +72,7 @@ export function SegmentedBar({
 				</p>
 			)}
 			<div
-				className="m-0 relative flex h-3.5 overflow-hidden rounded-md bg-accent"
+				className="m-0 flex h-3.5 overflow-hidden rounded-md bg-accent"
 				role="img"
 				aria-label={ariaLabel}
 			>
@@ -104,16 +91,6 @@ export function SegmentedBar({
 							})}
 						/>
 					) : null,
-				)}
-				{showBoundary && (
-					<span
-						aria-hidden="true"
-						className="pointer-events-none absolute inset-y-0 left-(--boundary-left) z-10 w-0.5 -translate-x-1/2 bg-card"
-						data-boundary-marker="true"
-						style={cssVariables({
-							"--boundary-left": `${(boundary!.amount / total) * 100}%`,
-						})}
-					/>
 				)}
 			</div>
 			{showDetails && (
@@ -138,22 +115,11 @@ export function SegmentedBar({
 								aria-hidden="true"
 							/>
 							{segment.label}
-							{showAmounts && ` · ${formatAmount(segment.amount)}`}
+							{showAmounts &&
+								` · ${formatAmount(segment.legendAmount ?? segment.amount)}`}
+							{segment.legendDetail && ` (${segment.legendDetail})`}
 						</li>
 					))}
-					{showBoundary && (
-						<li
-							className="flex items-center gap-2"
-							data-testid={boundary!.testId}
-						>
-							<span
-								aria-hidden="true"
-								className="inline-block h-2.5 w-0.5 flex-none rounded-sm bg-foreground"
-							/>
-							{boundary!.label}
-							{showAmounts && ` · ${formatAmount(boundary!.amount)}`}
-						</li>
-					)}
 				</ul>
 			)}
 		</div>

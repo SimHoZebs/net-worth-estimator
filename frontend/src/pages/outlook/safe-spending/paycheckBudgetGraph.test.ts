@@ -74,15 +74,17 @@ describe("paycheck budget graph model", () => {
 		expect(paid.tone).not.toBe(scheduled.tone);
 	});
 
-	it("draws an overdrawn paycheck as its obligations with a paycheck boundary", () => {
+	it("clips an overdrawn paycheck inside bills scheduled and legends the full obligations", () => {
+		// Paycheck ends $42.10 inside bills scheduled; the savings goal is
+		// wholly past the paycheck.
 		const graph = buildPaycheckBudgetGraph({
 			...november,
-			amount: 7000,
-			left: 7000 - 275.55 - 2615.01 - 3963.57 - 500,
+			amount: 6812.03,
+			left: 6812.03 - 275.55 - 2615.01 - 3963.57 - 500,
 		});
 		expect(graph).not.toBeNull();
-		// total width is the obligations, with no Left segment
-		expect(graph!.headline).toBeCloseTo(275.55 + 2615.01 + 3963.57 + 500, 10);
+		// the bar always equals the paycheck, never the obligations total
+		expect(Math.round(graph!.headline * 100)).toBe(681203);
 		expect(graph!.segments.map((segment) => segment.label)).toEqual([
 			"Card A",
 			"Card B",
@@ -92,9 +94,70 @@ describe("paycheck budget graph model", () => {
 		expect(graph!.segments.map((segment) => segment.label)).not.toContain(
 			labels.left,
 		);
-		// the boundary marks the paycheck amount in integer cents
-		expect(graph!.boundary?.label).toBe("Paycheck");
-		expect(Math.round(graph!.boundary!.amount * 100)).toBe(700000);
+		// drawn amounts are the covered shares, in integer cents
+		expect(
+			graph!.segments.map((segment) => Math.round(segment.amount * 100)),
+		).toEqual([27555, 261501, 392147, 0]);
+		expect(
+			graph!.segments.reduce(
+				(sum, segment) => sum + Math.round(segment.amount * 100),
+				0,
+			),
+		).toBe(681203);
+		// covered segments carry no legend override
+		expect(graph!.segments[0]!.legendAmount).toBeUndefined();
+		expect(graph!.segments[0]!.legendDetail).toBeUndefined();
+		expect(graph!.segments[1]!.legendAmount).toBeUndefined();
+		expect(graph!.segments[1]!.legendDetail).toBeUndefined();
+		// the crossing segment legends its full amount plus the uncovered part
+		expect(Math.round(graph!.segments[2]!.legendAmount! * 100)).toBe(396357);
+		expect(graph!.segments[2]!.legendDetail).toBe("$42.10 not covered");
+		// the wholly uncovered segment still legends at its full amount
+		expect(graph!.segments[3]!.legendAmount).toBe(500);
+		expect(graph!.segments[3]!.legendDetail).toBe("$500.00 not covered");
+		// the shortfall is stated outside the bar, with no boundary marker
+		expect(Math.round(graph!.shortfall! * 100)).toBe(54210);
+		expect(graph).not.toHaveProperty("boundary");
+	});
+
+	it("clips an overdrawn paycheck exactly at a segment edge", () => {
+		// Paycheck covers statements and bills scheduled exactly; the
+		// savings goal draws nothing and is wholly uncovered.
+		const graph = buildPaycheckBudgetGraph({
+			...november,
+			amount: 6854.13,
+			left: 6854.13 - 275.55 - 2615.01 - 3963.57 - 500,
+		});
+		expect(graph).not.toBeNull();
+		expect(Math.round(graph!.headline * 100)).toBe(685413);
+		expect(
+			graph!.segments.map((segment) => Math.round(segment.amount * 100)),
+		).toEqual([27555, 261501, 396357, 0]);
+		// the segment ending exactly at the paycheck is fully covered
+		expect(graph!.segments[2]!.legendAmount).toBeUndefined();
+		expect(graph!.segments[2]!.legendDetail).toBeUndefined();
+		expect(graph!.segments[3]!.legendAmount).toBe(500);
+		expect(graph!.segments[3]!.legendDetail).toBe("$500.00 not covered");
+		expect(Math.round(graph!.shortfall! * 100)).toBe(50000);
+	});
+
+	it("clips inside the first segment when the shortfall exceeds everything after it", () => {
+		const graph = buildPaycheckBudgetGraph({
+			...november,
+			amount: 100,
+			left: 100 - 275.55 - 2615.01 - 3963.57 - 500,
+		});
+		expect(graph).not.toBeNull();
+		expect(Math.round(graph!.headline * 100)).toBe(10000);
+		expect(
+			graph!.segments.map((segment) => Math.round(segment.amount * 100)),
+		).toEqual([10000, 0, 0, 0]);
+		expect(Math.round(graph!.segments[0]!.legendAmount! * 100)).toBe(27555);
+		expect(graph!.segments[0]!.legendDetail).toBe("$175.55 not covered");
+		expect(graph!.segments[1]!.legendDetail).toBe("$2,615.01 not covered");
+		expect(graph!.segments[2]!.legendDetail).toBe("$3,963.57 not covered");
+		expect(graph!.segments[3]!.legendDetail).toBe("$500.00 not covered");
+		expect(Math.round(graph!.shortfall! * 100)).toBe(725413);
 	});
 
 	it("omits zero components but keeps a known left", () => {
