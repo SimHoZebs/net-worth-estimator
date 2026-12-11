@@ -35,6 +35,12 @@ normalizes them to the outlook landing page.
 
 ## Production deployment
 
+The project is `simhozebs-projects/net-worth-estimator`, served at
+`https://net-worth-estimator.vercel.app`. The CLI evaluates `vercel.mjs` with
+your local shell environment, so export `BACKEND_URL`,
+`NET_WORTH_ESTIMATOR_PUBLIC_URL`, and the proxy secret before a CLI run.
+`.vercelignore` patterns are anchored to the repository root.
+
 Vercel's Git integration does not deploy production. `vercel.mjs` disables Git
 deployments for `main`, and `.github/workflows/vercel-release.yml` creates a
 production deployment through the Vercel REST API only after the `Tests`

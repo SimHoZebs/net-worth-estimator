@@ -47,7 +47,7 @@ The demo uses the browser fixture harness and stops with Ctrl-C. Snapshot-backed
 
 Dev setup checks: `node --test dev/*.test.mjs`. Provider checks: `bun --filter @waypoint/auth test`. Configuration checks require the Docker Compose CLI, but no running daemon.
 
-Parallel agents use isolated slots instead of stopping the canonical stack or stealing its ports:
+Parallel work uses isolated slots instead of stopping the canonical stack or stealing its ports:
 
 ```bash
 scripts/dev setup --slot shots
@@ -119,7 +119,7 @@ TEST_PRODUCTION=1 bun --filter ./frontend test:integration
 
 ## Completion gate
 
-Agents run the narrowest local check, push the branch, and watch hosted `Tests` for the exact commit. Completion and release requirements live in [release gates](docs/release-gates.md); mixed changes and manual dispatch run every gate. `scripts/ci-code-gate.test.mjs` and `scripts/ci-changed-paths.test.mjs` cover the docs patterns and diff ranges in the completion gate. For an optional local aggregate:
+Completion and release requirements live in [release gates](docs/release-gates.md); mixed changes and manual dispatch run every gate. `scripts/ci-code-gate.test.mjs` and `scripts/ci-changed-paths.test.mjs` cover the docs patterns and diff ranges in the completion gate. For an optional local aggregate:
 
 ```bash
 scripts/test --gate

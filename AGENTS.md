@@ -20,7 +20,7 @@
 - Delete application legacy aliases, migration fallbacks, retired modes, and tests dedicated to legacy acceptance, rejection, or migration.
 - Financial data must survive schema migrations. Database upgrades belong in separate one-time operator scripts that convert a verified candidate copy and publish it only after postconditions pass. Never reset a live financial database as an upgrade path, and never put conversion logic in runtime, setup, or normal import paths.
 - Keep current-state validation and tests. Test one-time scripts for conversion correctness and data safety.
-- Retire one-time scripts through `deploy/MIGRATIONS.md` only after every supported target verifies the upgrade.
+- Retire one-time scripts through `deploy/MIGRATIONS.md` only after production verifies the upgrade.
 
 ## Parallel work
 
@@ -56,48 +56,18 @@
 - Every branch push triggers the `Tests` workflow. Watch the run for your exact commit before landing. Mixed changes run every gate, and manual dispatch always runs every gate. A documentation-only push is classified by `scripts/ci-code-gate.mjs`; see [release gates](docs/release-gates.md) for what that classification does to the run and to downstream releases. `scripts/ci-changed-paths.sh` resolves the first-push, PR, and force-push ranges, and `scripts/ci-code-gate.test.mjs` plus `scripts/ci-changed-paths.test.mjs` cover them:
 
 ```bash
-branch="$(git branch --show-current)"
-git push -u origin "$branch"
-sha="$(git rev-parse HEAD)"
-run=""
-for attempt in 1 2 3 4 5 6; do
-  run="$(gh run list --commit "$sha" --workflow tests.yml --event push --limit 1 \
-    --json databaseId --jq '.[0].databaseId // empty')"
-  [ -n "$run" ] && break
-  sleep 5
-done
-[ -n "$run" ] || { echo "no Tests run for $sha" >&2; exit 1; }
-gh run watch "$run" --exit-status --interval 10
+git push -u origin HEAD
+scripts/watch-tests
 ```
 
-- Resolve the run ID once, then let `gh run watch` be the single waiter. Do not run extra `gh run list` or `gh run view` polls alongside it. Repeated list and view calls trigger a secondary GitHub Actions limit with `403`. On `403` or `429`, stop polling for 120 seconds, then retry a single check. Never tight loop list calls.
-
-- Read the failing job log first with `gh run view "$run" --log-failed`. Download the failure artifact when the log prints only a tail: `gh run download "$run" -n gate-artifacts` or `gh run download "$run" --pattern 'integration-artifacts-shard-*'`.
+- `scripts/watch-tests` resolves the run once and is the single waiter. Do not run extra `gh run list` or `gh run view` polls alongside it. Repeated list and view calls trigger a secondary GitHub Actions limit with `403`. On `403` or `429`, stop polling for 120 seconds, then retry a single check. Never tight loop list calls.
+- Read the failing job log first with `gh run view RUN_ID --log-failed`. Download the failure artifact when the log prints only a tail: `gh run download RUN_ID -n gate-artifacts` or `gh run download RUN_ID --pattern 'integration-artifacts-shard-*'`.
 - Push fixes to the same branch. The workflow reruns for the new commit. Reuse the same feedback loop until it is green. A cancelled watch means a newer push replaced the run; resolve the new SHA instead of debugging the cancelled one.
 - Land only when the branch run is green and the landing is allowed: a minor change under the auto-ship rule, or explicit user approval for anything else. The one exception is a failure that reproduces on the exact current `origin/main` SHA: link that failing run in the landing message and file the fix before or with the landing. A release still requires every gate to pass on the release commit.
-- After the landing push, resolve the `main` run for the new SHA and watch it. Squash or rebase mints a different commit from the one you tested. If the landed run is red for a new reason, fix it immediately.
-- For a code release, resolve `northflank-release.yml` and `vercel-release.yml` run IDs for the exact landed SHA with the same bounded lookup as `Tests`. Watch them concurrently with one bounded `gh run watch "$run" --exit-status --interval 10` per run. The Northflank workflow waits for pinned images, so skip a separate image-workflow watch.
-- Use the completed deployment jobs as the release record. Northflank’s `Verify exact Northflank release` job verifies the rollout, migration success, and public `/readyz` returning exactly `ok`; record the `waypoint-release` run ID from its log. Vercel’s successful `deploy` job verifies production readiness; record the ready deployment ID from its log. Report skipped or disabled deployments as not requested.
-- The shipping session owns its release health. After the release jobs finish, start this watcher as a background shell command with a 6-hour timeout. It runs `deploy/watchdog/incident.mjs` every 5 minutes without a model. It exits quietly once the deployment is healthy at the landed SHA, or with the report after two consecutive incidents, and the session wakes on exit to fix forward with the `deployment-watchdog` skill. The machine cron runs the same check for releases no session watches and posts incidents into the `nwe deployment incidents` OpenCode session without starting a model.
-
-```bash
-sha="$(git rev-parse HEAD)"; misses=0
-report="$HOME/.local/share/opencode/scratch/release-watch-$sha.txt"
-for _ in $(seq 72); do
-  if node deploy/watchdog/incident.mjs > "$report" 2>&1; then
-    misses=$((misses + 1)); [ "$misses" -ge 2 ] && { cat "$report"; exit 1; }
-  else
-    misses=0
-    # Settled: healthy at this SHA with no open window or skipped checks.
-    grep -q "^DEPLOYMENT HEALTHY at $sha" "$report" \
-      && ! grep -qE '^(Notes|Checks that could not run):' "$report" && exit 0
-  fi
-  sleep 300
-done
-cat "$report"; exit 1
-```
-
-- Query production directly only to diagnose a failure or missing verification, record the hash of a migration backup produced by the release, or verify live behavior specific to the change. Inspect a failed stage and retry the same reviewed target before declaring the release complete. See `docs/release-gates.md` for the release contract.
+- After the landing push, run `scripts/watch-tests` again for the new `main` SHA. Squash or rebase mints a different commit from the one you tested. If the landed run is red for a new reason, fix it immediately.
+- The shipping session owns its release health. After landing code, run `scripts/watch-release` as a background command with a 6-hour timeout. It waits for the release workflows, then checks production every 5 minutes without a model. It exits zero once the deployment is healthy at the landed SHA, or nonzero with the report after two consecutive incidents, and the session wakes on exit to fix forward with the `deployment-watchdog` skill. The machine cron runs the same check for releases no session watches and posts incidents into the `nwe deployment incidents` OpenCode session without starting a model.
+- Use the completed deployment jobs as the release record. Record the `waypoint-release` run ID and the ready Vercel deployment ID from their logs. Report skipped or disabled deployments as not requested. See [release gates](docs/release-gates.md) for the release contract.
+- Query production directly only to diagnose a failure or missing verification, record the hash of a migration backup produced by the release, or verify live behavior specific to the change. Inspect a failed stage and retry the same reviewed target before declaring the release complete.
 - Dispatch `End-to-end tests` for changes to auth, images, migrations, or the proxy. Otherwise, it runs nightly, on dispatch, and on pull requests carrying the `e2e` label.
 - For frontend interaction changes, capture and share one WebM recording per affected workflow. For static visual changes, screenshots are sufficient. Pace recordings at one interaction every three seconds.
 
@@ -108,10 +78,6 @@ cat "$report"; exit 1
 - Capture against TESTING.md browser harnesses on isolated ports. Place media under `viz/captures/<area>/` with descriptive names. Embed screenshots and link `.webm` recordings in chat; use a PNG preview if inline video is unavailable.
 - Keep worktrees out of `/tmp`. Use the standard worktree dir; relocate with remove plus re-add at the same ref when a move must cross devices.
 
-## Production deployment
+## Deployment
 
-- Frontend is Vercel project `simhozebs-projects/net-worth-estimator` (`https://net-worth-estimator.vercel.app`). The CLI evaluates root `vercel.mjs` with local shell env, so export `BACKEND_URL`, `NET_WORTH_ESTIMATOR_PUBLIC_URL`, and the proxy secret for CLI runs. `.vercelignore` patterns are root-anchored.
-- API is Northflank service `nwe-api` in project `net-worth` (us-central, Sandbox) at `https://http--nwe-api--bc5m9smksgps.code.run`. Keep the `http--` prefix. Smallest compute plan, 6 GB volume at `/data`, boots with the custom command `python /app/northflank-runtime.py`, which starts the ML sidecar and then runs `/app/api-boot.sh`, health at `/readyz`, port 10000. The image workflow builds backend, backend-northflank, frontend, and Better Auth images after `Tests`. The live volume uses `/data/waypoint.db` and `/data/ml-v2.sqlite3`; older files under the image-default names `/data/net-worth-estimator.db` and `/data/ml.sqlite3` also exist on that volume but are not live, so operators must use the environment variables.
-- Identity target is Better Auth on Bun from `auth/better-auth/Dockerfile`, port 8000, health `/healthz`. PostgreSQL and SQLite are supported. Go embeds Casbin and reads `NET_WORTH_ESTIMATOR_AUTHZ_DB`. Northflank release requires prepared identity service/addon IDs. Keep the exact existing issuer and subjects. No source push performs live conversion or changes shared tailnet routes.
-- Northflank notes: env PATCH replaces all variables; boot command nests under `deployment.docker`; use exact `Dockerfile` names; one build at a time; one free volume; no volume snapshots, so the API database has no automated backup.
-- Northflank access is via the authenticated `northflank` CLI (`northflank list workflow-runs --project net-worth --workflow waypoint-release`, `get workflow-run`, `get service logs --project net-worth --service nwe-api`). The Komodo `NORTHFLANK_API_TOKEN` is expired; do not use it. Spend runs near $15 of the $20 allowance; check dashboard billing before growing.
+Deployment facts and procedures live in the repository, not here. Start at [deploy/README.md](deploy/README.md) before you touch production, a release definition, or a database schema. Add new deployment knowledge to the document that owns it.

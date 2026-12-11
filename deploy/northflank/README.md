@@ -63,6 +63,31 @@ restart, and graceful shutdown at those limits.
 
 The ML service commits model and delivery state atomically. Back up persistent storage with SQLite's backup API; the application migration backup does not include the ML database, and no automatic volume snapshot is assumed.
 
+## Service facts
+
+| Fact | Value |
+| --- | --- |
+| API service | `nwe-api` in project `net-worth`, region us-central, on the Sandbox plan |
+| API URL | `https://http--nwe-api--bc5m9smksgps.code.run`; the `http--` prefix is part of the hostname |
+| Listener and health | Port 10000, `/readyz` |
+| Volume | One 6 GB volume at `/data`. The plan has no volume snapshots, so the API database has no automated backup |
+| Identity service | Better Auth from `auth/better-auth/Dockerfile`, port 8000, `/healthz`. Keep its existing issuer and subjects |
+| Budget | About $15 of a $20 monthly allowance. Check dashboard billing before adding resources |
+
+Use the authenticated CLI for operations:
+
+```bash
+northflank list workflow-runs --project net-worth --workflow waypoint-release
+northflank get workflow-run --project net-worth --workflow waypoint-release --run RUN_ID
+northflank get service logs --project net-worth --service nwe-api
+```
+
+Platform behavior to plan around:
+
+- An environment PATCH replaces every variable, so send the complete set.
+- The boot command nests under `deployment.docker` in the service definition.
+- Builds run one at a time, and Dockerfile names must match exactly.
+
 ## Release webhook
 
 At installation, replace `INJECT_PRIVATE_WEBHOOK_TOKEN` in `release.json`
