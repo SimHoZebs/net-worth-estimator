@@ -26,6 +26,11 @@ const icons: Record<Account["kind"], LucideIcon> = {
 /** Shared kind glyphs for pickers that render options outside AccountIcon. */
 export const accountKindIcons: Record<Account["kind"], LucideIcon> = icons;
 
+/**
+ * Fallback-only badge chrome. The size variant carries shape only; the one
+ * box size per variant lives in accountBoxSizes below and is passed to
+ * BusinessLogo, so the glyph, the loaded logo, and the badge share it.
+ */
 export const accountIconStyles = cva(
 	"grid shrink-0 place-items-center rounded-md border",
 	{
@@ -38,9 +43,9 @@ export const accountIconStyles = cva(
 				debt: "border-transparent bg-danger-bg text-danger-text",
 			},
 			size: {
-				sm: "h-8 min-w-8",
-				md: "h-9 min-w-9",
-				lg: "h-12 min-w-12 rounded-xl",
+				sm: "",
+				md: "",
+				lg: "rounded-xl",
 			},
 			customColor: {
 				true: "border-[color-mix(in_srgb,var(--account-color)_42%,var(--border))] bg-[color-mix(in_srgb,var(--account-color)_22%,var(--card))] text-(--account-color)",
@@ -50,9 +55,10 @@ export const accountIconStyles = cva(
 	},
 );
 
-export const accountLabelStyles = cva("flex min-w-0 items-center gap-3");
+/** The single fixed square box size (px) behind each public size variant. */
+const accountBoxSizes = { sm: 32, md: 36, lg: 48 } as const;
 
-const iconSizes = { sm: 17, md: 19, lg: 24 } as const;
+export const accountLabelStyles = cva("flex min-w-0 items-center gap-3");
 
 export function AccountIcon({
 	account,
@@ -81,10 +87,8 @@ export function AccountIcon({
 				...style,
 			}}
 			businessKey={account.recognizedBusinessKey}
-			size={iconSizes[size]}
-			fallback={
-				<Icon size={iconSizes[size]} strokeWidth={1.7} aria-hidden="true" />
-			}
+			size={accountBoxSizes[size]}
+			fallback={<Icon strokeWidth={1.7} aria-hidden="true" />}
 		/>
 	);
 }

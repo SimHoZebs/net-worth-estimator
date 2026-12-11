@@ -84,7 +84,7 @@ export function TransactionItemRow(props: TransactionItemRowProps) {
 				fallbackClassName={transactionIconStyles({ tone })}
 				businessKey={businessKey}
 				fallback={icon}
-				size={16}
+				size={32}
 				onLightSurface
 			/>
 			<span className="flex min-w-0 flex-1 flex-col gap-1">

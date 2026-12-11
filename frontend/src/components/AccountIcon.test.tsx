@@ -16,24 +16,32 @@ function wrapperOf(container: HTMLElement) {
 	return container.firstElementChild as HTMLElement;
 }
 
-/** Default-size cash badge tokens from accountIconStyles. */
+/** Default-size cash badge chrome from accountIconStyles (no sizing). */
 const accountBadgeClasses = [
 	"rounded-md",
 	"border",
 	"border-transparent",
 	"bg-accent",
-	"h-9",
-	"min-w-9",
 ];
+
+/** The wrapper's one box: the size utility plus its carried px value. */
+const boxClass = "size-(--business-logo-size)";
+
+function expectFixedBox(wrapper: HTMLElement, px: string) {
+	expect(wrapper.style.getPropertyValue("--business-logo-size")).toBe(px);
+	expect(classTokens(wrapper)).toContain(boxClass);
+}
 
 describe("AccountIcon", () => {
 	it("keeps the generic glyph without a logo key", () => {
 		const { container } = render(<AccountIcon account={base} />);
 		expect(container.querySelector("img")).toBeNull();
-		const tokens = classTokens(wrapperOf(container));
+		const wrapper = wrapperOf(container);
+		const tokens = classTokens(wrapper);
 		for (const badgeClass of accountBadgeClasses) {
 			expect(tokens).toContain(badgeClass);
 		}
+		expectFixedBox(wrapper, "36px");
 	});
 
 	it("keeps savings and kind behavior with a logo key present", () => {
@@ -49,13 +57,12 @@ describe("AccountIcon", () => {
 		const colored = render(
 			<AccountIcon account={{ ...base, color: "#4287f5" }} size="lg" />,
 		);
-		const coloredSvg = colored.container.querySelector("svg") as SVGElement;
-		expect(coloredSvg.getAttribute("width")).toBe("24");
-		expect(
-			(
-				colored.container.firstElementChild as HTMLElement
-			).style.getPropertyValue("--account-color"),
-		).toBe("#4287f5");
+		const coloredWrapper = colored.container.firstElementChild as HTMLElement;
+		// The lg variant's one box value replaces the old glyph-size map.
+		expectFixedBox(coloredWrapper, "48px");
+		expect(coloredWrapper.style.getPropertyValue("--account-color")).toBe(
+			"#4287f5",
+		);
 	});
 
 	it("shows the generic glyph while the logo loads, then only the bare logo", () => {
@@ -65,15 +72,27 @@ describe("AccountIcon", () => {
 		const image = container.querySelector("img") as HTMLImageElement;
 		expect(image.getAttribute("alt")).toBe("");
 		expect(image.getAttribute("aria-hidden")).toBe("true");
-		expect(image.style.height).toBe("19px");
-		expect(image.style.width).toBe("auto");
+		// Contained in the wrapper box, never sized by height alone.
+		expect(image.style.height).toBe("");
+		expect(image.style.width).toBe("");
+		for (const containedClass of [
+			"h-auto",
+			"w-auto",
+			"max-h-full",
+			"max-w-full",
+			"object-contain",
+		]) {
+			expect(image.className).toContain(containedClass);
+		}
 		expect(image.className).toContain("opacity-0");
 		expect(image.className).toContain("dark:invert");
 		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
-		const loadingTokens = classTokens(wrapperOf(container));
+		const loadingWrapper = wrapperOf(container);
+		const loadingTokens = classTokens(loadingWrapper);
 		for (const badgeClass of accountBadgeClasses) {
 			expect(loadingTokens).toContain(badgeClass);
 		}
+		expectFixedBox(loadingWrapper, "36px");
 
 		fireEvent.load(image);
 		expect(container.querySelector("svg")).toBeNull();
@@ -81,13 +100,16 @@ describe("AccountIcon", () => {
 			"opacity-0",
 		);
 		expect(container.querySelector("img")?.className).toContain("dark:invert");
-		const loadedTokens = classTokens(wrapperOf(container));
+		const loadedWrapper = wrapperOf(container);
+		const loadedTokens = classTokens(loadedWrapper);
 		for (const badgeClass of accountBadgeClasses) {
 			expect(loadedTokens).not.toContain(badgeClass);
 		}
 		expect(loadedTokens).toContain("grid");
 		expect(loadedTokens).toContain("shrink-0");
 		expect(loadedTokens).toContain("place-items-center");
+		// Same single box once loaded: no growth with the mark's aspect.
+		expectFixedBox(loadedWrapper, "36px");
 	});
 
 	it("shows only the bare logo after it loads for a keyed account", () => {
@@ -103,6 +125,7 @@ describe("AccountIcon", () => {
 		for (const badgeClass of accountBadgeClasses) {
 			expect(loadedTokens).not.toContain(badgeClass);
 		}
+		expectFixedBox(wrapperOf(container), "36px");
 	});
 
 	it("falls back on asset failure and resets when the key changes", () => {
@@ -116,6 +139,7 @@ describe("AccountIcon", () => {
 		for (const badgeClass of accountBadgeClasses) {
 			expect(failedTokens).toContain(badgeClass);
 		}
+		expectFixedBox(wrapperOf(container), "36px");
 
 		rerender(
 			<AccountIcon account={{ ...base, recognizedBusinessKey: "klarna" }} />,
@@ -136,20 +160,20 @@ describe("AccountIcon", () => {
 				className="size-6"
 			/>,
 		);
-		// Loading: the fallback badge shows, and the caller's size-6 wins the
-		// height conflict against the badge's h-9 as it did before the split.
+		// Loading: the fallback badge shows around the caller's own box.
+		// size-6 merges after the box class and replaces it, in every state,
+		// while badge chrome stays fallback-only.
 		let tokens = classTokens(wrapperOf(container));
 		expect(tokens).toContain("size-6");
+		expect(tokens).not.toContain(boxClass);
 		expect(tokens).toContain("bg-accent");
-		expect(tokens).toContain("min-w-9");
-		expect(tokens).not.toContain("h-9");
 
 		fireEvent.error(container.querySelector("img") as HTMLImageElement);
 		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
 		tokens = classTokens(wrapperOf(container));
 		expect(tokens).toContain("size-6");
+		expect(tokens).not.toContain(boxClass);
 		expect(tokens).toContain("bg-accent");
-		expect(tokens).toContain("min-w-9");
 
 		rerender(
 			<AccountIcon
@@ -161,9 +185,10 @@ describe("AccountIcon", () => {
 		expect(container.querySelector("svg")).toBeNull();
 		tokens = classTokens(wrapperOf(container));
 		expect(tokens).toContain("size-6");
+		expect(tokens).not.toContain(boxClass);
 		expect(tokens).not.toContain("bg-accent");
-		expect(tokens).not.toContain("min-w-9");
 		expect(tokens).not.toContain("rounded-md");
+		expect(tokens).not.toContain("border");
 	});
 
 	it("resets a loaded logo when the key changes", () => {
@@ -177,7 +202,7 @@ describe("AccountIcon", () => {
 		);
 		expect(container.querySelector("svg.lucide-wallet")).not.toBeNull();
 		expect(classTokens(wrapperOf(container))).toContain("rounded-md");
-		expect(classTokens(wrapperOf(container))).toContain("min-w-9");
+		expectFixedBox(wrapperOf(container), "36px");
 	});
 
 	it("keeps account labels and their name semantics unchanged", () => {

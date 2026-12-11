@@ -295,7 +295,7 @@ export function SharedFeed({ groupId }: { groupId: string }) {
 								return (
 									<TransactionItemRow
 										key={key}
-										icon={<DirectionIcon size={16} aria-hidden="true" />}
+										icon={<DirectionIcon aria-hidden="true" />}
 										tone={tone}
 										title={item.transaction.name}
 										slots={{

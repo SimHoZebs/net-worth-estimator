@@ -57,7 +57,7 @@ export function CardStatementsList({ accountId }: { accountId: string }) {
 							<TransactionItemRow
 								key={statement.id}
 								readOnly
-								icon={<FileText size={16} aria-hidden="true" />}
+								icon={<FileText aria-hidden="true" />}
 								tone="transfer"
 								title="Card statement"
 								slots={{

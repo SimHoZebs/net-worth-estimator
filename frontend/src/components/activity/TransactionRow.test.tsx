@@ -60,6 +60,14 @@ function classTokens(element: HTMLElement) {
 	return element.className.split(/\s+/).filter(Boolean);
 }
 
+/** The row wrapper's one box: the size utility plus its carried px value. */
+const boxClass = "size-(--business-logo-size)";
+
+function expectFixedBox(wrapper: HTMLElement, px: string) {
+	expect(wrapper.style.getPropertyValue("--business-logo-size")).toBe(px);
+	expect(classTokens(wrapper)).toContain(boxClass);
+}
+
 type RowProps = Omit<
 	ComponentProps<typeof TransactionRow>,
 	"transaction" | "savedTransaction" | "transfer" | "onEdit"
@@ -128,10 +136,22 @@ describe("transaction row business logos", () => {
 			"[data-transaction-icon]",
 		) as HTMLElement;
 		const image = icon.querySelector("img") as HTMLImageElement;
-		const badgeClasses = ["bg-success-bg", "rounded-full", "h-8", "min-w-8"];
+		const badgeClasses = ["bg-success-bg", "rounded-full"];
 		const loadingTokens = classTokens(icon);
 		for (const badgeClass of badgeClasses) {
 			expect(loadingTokens).toContain(badgeClass);
+		}
+		expectFixedBox(icon, "32px");
+		// Contained in the box, never sized by height alone.
+		expect(image.style.height).toBe("");
+		for (const containedClass of [
+			"h-auto",
+			"w-auto",
+			"max-h-full",
+			"max-w-full",
+			"object-contain",
+		]) {
+			expect(image.className).toContain(containedClass);
 		}
 		fireEvent.load(image);
 		expect(container.querySelector("svg")).toBeNull();
@@ -139,6 +159,8 @@ describe("transaction row business logos", () => {
 		for (const badgeClass of badgeClasses) {
 			expect(loadedTokens).not.toContain(badgeClass);
 		}
+		// Same single box once loaded: no growth with the mark's aspect.
+		expectFixedBox(icon, "32px");
 		expect(loadedTokens).toContain("grid");
 		expect(loadedTokens).toContain("shrink-0");
 		expect(loadedTokens).toContain("place-items-center");
@@ -199,8 +221,7 @@ describe("transaction row business logos", () => {
 		const tokens = classTokens(icon);
 		expect(tokens).toContain("bg-warning-bg");
 		expect(tokens).toContain("rounded-full");
-		expect(tokens).toContain("h-8");
-		expect(tokens).toContain("min-w-8");
+		expectFixedBox(icon, "32px");
 	});
 
 	it("restores the direction arrow and its badge and keeps the signed amount after an asset failure", () => {
@@ -214,8 +235,7 @@ describe("transaction row business logos", () => {
 		const tokens = classTokens(icon);
 		expect(tokens).toContain("bg-warning-bg");
 		expect(tokens).toContain("rounded-full");
-		expect(tokens).toContain("h-8");
-		expect(tokens).toContain("min-w-8");
+		expectFixedBox(icon, "32px");
 		expect(screen.getByText("−$12.00")).toBeTruthy();
 	});
 

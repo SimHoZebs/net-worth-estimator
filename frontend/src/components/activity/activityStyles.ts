@@ -2,11 +2,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 export const transactionIconStyles = cva("grid shrink-0 place-items-center", {
 	variants: {
-		// The badge wraps the generic fallback glyph only; a loaded business
-		// logo renders bare without it (see BusinessLogo).
+		// Fallback-only badge chrome: shape and tone, never sizing. The one
+		// box size lives with the slot (BusinessLogo takes 32px for a row;
+		// the plain span in RecurringRules carries its own size-8), so the
+		// glyph, the loaded logo, and the badge share a single value.
 		size: {
-			row: "h-8 min-w-8 rounded-full",
-			hero: "h-11 min-w-11 rounded-xl",
+			row: "rounded-full",
+			hero: "rounded-xl",
 		},
 		tone: {
 			transfer: "bg-accent text-muted-foreground",

@@ -232,7 +232,7 @@ Embedded and imported assets are served only from the catalog through
 `/v1/assets/business-logos/{key}/{hash}`; the versioned response is immutable
 and verified against the manifest digest before it is written. Content type is
 fixed by the manifest's declared format, either `image/svg+xml` or `image/png`,
-with `X-Content-Type-Options: nosniff`, explicit width and height in the UI,
+with `X-Content-Type-Options: nosniff`, an explicit fixed box in the UI,
 conditional GET with `ETag`, and bounded payloads. The embedded PNG is
 validated at build time. Imported PNGs are validated during import and again
 when the API loads them.
@@ -270,18 +270,25 @@ and after an asset error, and a changed key starts a fresh load. No new
 announcement, remote URL, or account name change results from a logo.
 
 A loaded logo replaces the generic glyph and renders bare, with no badge
-circle, tone, border, or minimum-size padding around it. The badge keeps its
-shape, tone, and minimum size only while the generic glyph shows: before the
-key is recognized, while the image loads, and after an asset error. Images
-are sized by height: the height equals the caller's icon size and the width
-follows the asset's aspect ratio. A wide wordmark such as Capital One
-therefore paints at the full icon height instead of being reduced to a few
-pixels inside a square, and the bare wrapper grows with the mark when the
-mark is wider than it is tall.
+circle, tone, or border around it. Badge chrome (shape, tone, border) wraps
+only the generic glyph: before the key is recognized, while the image loads,
+and after an asset error. It carries no sizing of its own.
+
+Every account and transaction icon slot has one fixed square box size: 32px,
+36px, or 48px for the account variants, and 32px for a transaction row. The
+wrapper occupies exactly that box in every state (no key, loading, failed,
+loaded), so labels never shift when a mark arrives. The fallback glyph is
+scaled to a fixed fraction of the same box inside `BusinessLogo`, and a
+loaded logo is contained inside it (`object-contain` with full max-width and
+max-height): a wide wordmark such as Capital One fits the box width and
+shrinks rather than widening the wrapper, and a tall mark fits the height.
+Caller sizing classes still win over the slot box when a slot chooses its
+own single size.
 
 Transaction logos keep their original colors. On dark pages they use a light
 backing instead of the account glyph's monochrome inversion; that backing on
-the image itself remains for loaded transaction logos.
+the image itself remains for loaded transaction logos and adds no padding
+beyond the contained image box.
 
 A saved row renders the logo whenever it carries a recognized key. Transfer
 links, transfer flow, and record kind do not affect that decision. The

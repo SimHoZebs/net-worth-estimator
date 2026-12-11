@@ -52,7 +52,7 @@ export function TransactionRow({
 		: transaction.direction === "in"
 			? ArrowDownLeft
 			: ArrowUpRight;
-	const directionIcon = <DirectionIcon size={16} aria-hidden="true" />;
+	const directionIcon = <DirectionIcon aria-hidden="true" />;
 	const tone = isTransfer
 		? ("transfer" as const)
 		: transaction.direction === "in"

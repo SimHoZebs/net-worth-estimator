@@ -120,9 +120,7 @@ export function TransactionsPanel({
 									: transaction.fromId
 										? ArrowUpRight
 										: ArrowDownLeft;
-								const directionIcon = (
-									<DirectionIcon size={16} aria-hidden="true" />
-								);
+								const directionIcon = <DirectionIcon aria-hidden="true" />;
 								const dateText =
 									transaction.kind === "transaction"
 										? dateLabel(transaction.startDate, true)

@@ -254,7 +254,7 @@ function PatternEvidenceRow({
 	return (
 		<TransactionItemRow
 			readOnly
-			icon={<DirectionIcon size={16} aria-hidden="true" />}
+			icon={<DirectionIcon aria-hidden="true" />}
 			businessKey={transaction.recognizedBusinessKey}
 			tone={inflow ? "inflow" : "outflow"}
 			title={transaction.name}
@@ -521,7 +521,7 @@ export function PatternReviewRowItem({
 	return (
 		<Fragment>
 			<TransactionItemRow
-				icon={<DirectionIcon size={16} aria-hidden="true" />}
+				icon={<DirectionIcon aria-hidden="true" />}
 				businessKey={businessKey}
 				tone={inflow ? "inflow" : "outflow"}
 				title={title}

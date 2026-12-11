@@ -47,6 +47,7 @@ import {
 	ItemMedia,
 	ItemTitle,
 } from "@/components/ui/item.tsx";
+import { cn } from "@/lib/utils.ts";
 import { transactionIconStyles } from "./activityStyles.ts";
 import { TransactionDetail } from "./TransactionDetail.tsx";
 import { useSavedScheduleTransactions } from "../../state/savedState.ts";
@@ -305,14 +306,19 @@ export function RecurringRules({
 				</span>
 				<ItemMedia>
 					<span
-						className={transactionIconStyles({
-							tone:
-								direction === "transfer"
-									? "transfer"
-									: direction === "in"
-										? "inflow"
-										: "outflow",
-						})}
+						// Plain span, not BusinessLogo: it carries its own fixed
+						// 32px box (the row slot size) beside the chrome tokens.
+						className={cn(
+							"size-8",
+							transactionIconStyles({
+								tone:
+									direction === "transfer"
+										? "transfer"
+										: direction === "in"
+											? "inflow"
+											: "outflow",
+							}),
+						)}
 					>
 						<DirectionIcon size={16} aria-hidden="true" />
 					</span>

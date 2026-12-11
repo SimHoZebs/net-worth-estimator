@@ -1,13 +1,24 @@
-import { useState, type ComponentProps, type ReactNode } from "react";
+import {
+	useState,
+	type ComponentProps,
+	type CSSProperties,
+	type ReactNode,
+} from "react";
 import { cn } from "@/lib/utils.ts";
 import { businessLogoURL } from "../lib/businessLogos.ts";
+import { cssVariables } from "./cssVariables.ts";
 
 /**
  * Decorative business mark with the caller's generic glyph as its loading and
- * error fallback. Callers supply the badge's color, shape, and minimum size
- * through fallbackClassName, which wraps only the generic glyph: a loaded
- * logo renders bare, with no badge padding. The image is sized by height so
- * a wide wordmark keeps its aspect ratio and paints at the full icon height.
+ * error fallback. `size` is the one fixed square box (in px) the wrapper
+ * occupies in every state: no-key, loading, failed, and loaded. A loaded
+ * logo is contained inside that box and never grows past it, whatever its
+ * aspect ratio; the fallback glyph is scaled to a fixed fraction of the
+ * same box, so callers pass a bare icon node with no pixel size of its own.
+ * Callers supply badge chrome (color, shape, border) through
+ * fallbackClassName, which wraps only the generic glyph; it carries no
+ * sizing. A caller size utility in className still wins over the box class
+ * (see cn order below), so a slot can choose a different single box.
  */
 export function BusinessLogo({
 	businessKey,
@@ -16,10 +27,12 @@ export function BusinessLogo({
 	onLightSurface = false,
 	className,
 	fallbackClassName,
+	style,
 	...props
 }: {
 	businessKey?: string | null;
 	fallback: ReactNode;
+	/** The single fixed square box size in px, identical in every state. */
 	size: number;
 	onLightSurface?: boolean;
 	/** Badge chrome applied to the wrapper only while the fallback shows. */
@@ -40,8 +53,17 @@ export function BusinessLogo({
 	return (
 		<span
 			{...props}
+			style={
+				{
+					...style,
+					...cssVariables({ "--business-logo-size": `${size}px` }),
+				} as CSSProperties
+			}
 			className={cn(
-				"grid shrink-0 place-items-center",
+				// Direct svg children (the fallback glyph) take 55% of the box;
+				// any other child is only contained within it. The loaded img
+				// gets the same containment from its own classes.
+				"grid shrink-0 place-items-center size-(--business-logo-size) [&>*]:max-h-full [&>*]:max-w-full [&>svg]:size-[55%]",
 				businessKey ? "relative" : undefined,
 				showLogo ? undefined : fallbackClassName,
 				className,
@@ -52,9 +74,8 @@ export function BusinessLogo({
 					src={logoURL}
 					alt=""
 					aria-hidden="true"
-					style={{ height: size, width: "auto" }}
 					className={cn(
-						"object-contain",
+						"h-auto w-auto max-h-full max-w-full object-contain",
 						onLightSurface ? "dark:rounded-sm dark:bg-white" : "dark:invert",
 						showLogo ? undefined : "pointer-events-none absolute opacity-0",
 					)}
