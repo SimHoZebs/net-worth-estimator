@@ -61,7 +61,94 @@ a successful image build does not prove capacity. The constrained image test
 exercises startup, feedback, duplicate delivery, provider failure, persisted
 restart, and graceful shutdown at those limits.
 
-The ML service commits model and delivery state atomically. Back up persistent storage with SQLite's backup API; the application migration backup does not include the ML database, and no automatic volume snapshot is assumed.
+The ML service commits model and delivery state atomically. Back up persistent storage with SQLite's backup API; the application migration backup does not include the ML database. The Sandbox volume has no snapshots, so a nightly job on this machine copies all three databases off the volume (see Backups and restore below).
+
+## Backups and restore
+
+A nightly job on this machine runs [`scripts/backup-production.mjs`](../../scripts/backup-production.mjs)
+through [`../backup/cron.sh`](../backup/cron.sh). For each database named by the service environment it takes a
+consistent copy with `sqlite3 SRC ".backup DEST"` into a private temporary directory on `/data`, checks
+`PRAGMA integrity_check` and `foreign_key_check` there, downloads the copies, always removes the remote
+temporary directory and verifies the removal, then rechecks integrity and foreign keys locally. It records
+SHA-256 hashes in `SHA256SUMS` and `manifest.json`, proves the financial copy opens with the current
+application by running `setupdb` on a scratch copy without changing it, publishes the dated directory
+atomically under `${XDG_DATA_HOME:-~/.local/share}/net-worth-estimator/production-backups/` (directories
+0700, files 0600), and prunes to the newest 14 complete backups. A backup counts as complete only when all
+six published files (the three databases, `identity.sql.gz`, `manifest.json`, `SHA256SUMS`) are present
+and the manifest parses as JSON; anything else is never counted or deleted, and a destination that cannot
+be read fails the run instead of silently skipping the prune. A run killed by a signal cannot remove its
+remote temporary directory, so each run first sweeps stranded leftovers older than 12 hours by the
+timestamp embedded in their names: real directories under `/data/.nwe-backup-*` on the volume (never
+symlinks, never this run's own path, removed in one exec) and local `*.partial` directories in the
+destination root; the summary line and any failure report name what was swept. Remote creation refuses
+an already-existing path and must print its confirmation token, which the caller asserts before any
+database copy starts. The cron wrapper extracts
+the scripts and the backend tree from the fetched `origin/main` into its state directory and builds
+`setupdb` there, so the restore test always validates against the code production runs rather than the
+canonical checkout's working tree, which is often stale or dirty; the extracted backend tree is removed
+after the build. The wrapper archives the commit SHA it captured after fetching, never the movable
+`origin/main` ref itself, and it captures the fetch result: when fetching fails it still runs the backup
+from the last fetched ref and records `fetchOk: false` with the ref's commit time and last-fetch time in
+the manifest and summary line, unless the last successful fetch was more than 7 days ago, in which case
+the run fails and posts its report. The manifest
+records that commit and source as `restoreTest.setupdbCommit` and `restoreTest.setupdbSource`
+(`origin/main` for cron runs). A manual run of the script instead builds `setupdb` from the checkout it runs
+in (`NWE_BACKUP_ROOT`, defaulting to the tree the script lives in) and records that checkout's `HEAD` commit
+with source `checkout`, unless `NWE_BACKUP_SETUPDB` supplies a prebuilt binary with
+`NWE_BACKUP_SETUPDB_COMMIT` and `NWE_BACKUP_SETUPDB_SOURCE`. A failed run publishes and prunes nothing,
+and the cron wrapper posts its report into the deployment-incident session, including when extracting
+`origin/main` or building `setupdb` fails. Install it nightly with:
+
+```
+17 3 * * * /home/simho/projects/net-worth-estimator/deploy/backup/cron.sh >/dev/null 2>&1
+```
+
+The identity PostgreSQL addon already carries a weekly Northflank dump schedule (gzip, 7-day retention).
+Each nightly run also copies the newest completed dump from addon `nwe-casdoor-db` into the same dated
+directory as `identity.sql.gz`: it lists the addon backups, selects the newest `completed` entry, and
+downloads it through the temporary link printed by
+`northflank get addon backup download --project net-worth --addon nwe-casdoor-db --backup BACKUP_ID`.
+It never triggers a new backup or a restore. The link is a credential, so it is held only in memory and
+never printed, logged, or stored; error messages omit it. Links must use HTTPS — plain HTTP is accepted
+only for loopback hosts — and every redirect hop is validated the same way, so an HTTPS link cannot
+downgrade to a non-loopback HTTP URL. The copy must download completely at the listed
+size, be non-empty, and pass a full gzip decompression check, and the manifest records it under
+`identityBackup` with its Northflank backup ID, creation time, byte count, and SHA-256 hash (also listed
+in `SHA256SUMS`). The run fails and publishes nothing when no completed dump exists, when fetching or
+verifying it fails, or when the newest completed dump is more than 8 days old — the weekly schedule plus
+a day of slack — with a message naming the stale dump and its creation time. The cron wrapper's
+production defaults can be overridden for tests with `NWE_BACKUP_CRON_REPO`, `NWE_BACKUP_CRON_STATE`, and
+`NWE_BACKUP_CRON_SESSION`; the wrapper's tests in `scripts/backup-production.test.mjs` point it at a
+fixture repository and fake `northflank` and `opencode` binaries, and prove that a failed run posts its
+report to the session exactly once while a successful run posts nothing.
+
+To restore a backup, stop the API first so it cannot write during publication:
+
+1. Verify the backup: `sha256sum -c SHA256SUMS` in the backup directory, plus `PRAGMA integrity_check`
+   answering `ok` and `PRAGMA foreign_key_check` returning no rows on each database.
+2. Write the maintenance marker and restart, then confirm `/readyz` answers `maintenance`:
+
+   ```bash
+   northflank exec service --project net-worth --service nwe-api --user 10001 --group 10001 \
+     --shell-cmd 'sh -c' --cmd 'touch /data/waypoint-maintenance'
+   northflank restart service --project net-worth --service nwe-api
+   ```
+
+3. Upload each backup file and publish it over the live path from the service environment with SQLite's
+   backup API (shown for the financial database; repeat for the others):
+
+   ```bash
+   northflank upload service file --project net-worth --service nwe-api \
+     --localPath BACKUP/application.db --remotePath /data/waypoint-restore.db
+   northflank exec service --project net-worth --service nwe-api --user 10001 --group 10001 \
+     --shell-cmd 'sh -c' --cmd 'sqlite3 /data/waypoint-restore.db ".backup main $NET_WORTH_ESTIMATOR_DB"'
+   ```
+
+4. Remove the marker, restart, and confirm `/readyz` answers exactly `ok`; also confirm SQL integrity on
+   the live files. Restoring discards writes made after the backup, so reconcile or accept that loss first.
+   The `identity.sql.gz` in the same directory is a copy of that run's newest completed weekly identity
+   dump (verify it with `gzip -t identity.sql.gz`); restore identity data separately through Northflank's
+   addon backup restore for `nwe-casdoor-db` using the backup ID recorded in `manifest.json`.
 
 ## Service facts
 
@@ -70,7 +157,7 @@ The ML service commits model and delivery state atomically. Back up persistent s
 | API service | `nwe-api` in project `net-worth`, region us-central, on the Sandbox plan |
 | API URL | `https://http--nwe-api--bc5m9smksgps.code.run`; the `http--` prefix is part of the hostname |
 | Listener and health | Port 10000, `/readyz` |
-| Volume | One 6 GB volume at `/data`. The plan has no volume snapshots, so the API database has no automated backup |
+| Volume | One 6 GB volume at `/data`. The plan has no volume snapshots; nightly off-volume backups run from this machine (see Backups and restore) |
 | Identity service | Better Auth from `auth/better-auth/Dockerfile`, port 8000, `/healthz`. Keep its existing issuer and subjects |
 | Budget | About $15 of a $20 monthly allowance. Check dashboard billing before adding resources |
 
