@@ -86,7 +86,48 @@ func TestRecognizeTransactionPrecedenceAndScope(t *testing.T) {
 		{"unsupported merchant stays generic", "Corner Store", "", "Local Purchase", ""},
 		{"lime ride descriptor", "", "", "LIME*RIDE", "lime"},
 		{"lime payee", "", "Lime", "Scooter trip", "lime"},
+		{"lime pass payee", "", "Lime Pass", "LIME*PASS 3DTM", "lime"},
+		{"lime rides payee", "", "Lime Rides", "LIME*2 RIDES 3DTM", "lime"},
 		{"lime fruit is unrelated", "", "", "Lime juice", ""},
+		{"lyft payee", "", "Lyft", "LYFT *STANDARD 10-30", "lyft"},
+		{"shell exact payee", "", "Shell", "SHELL OIL 57444033104", "shell"},
+		{"shell oil descriptor", "", "", "SHELL OIL 57444033104", "shell"},
+		{"shell ordinary word needs oil", "", "", "Shell script tutorial", ""},
+		{"steam exact payee", "", "Steam", "STEAMGAMES.COM 4259522985", "steam"},
+		{"steamgames descriptor", "", "", "STEAMGAMES.COM 4259522985", "steam"},
+		{"steam ordinary word is unrelated", "", "", "Steam cleaning service", ""},
+		{"ticketmaster payee", "", "Ticketmaster", "TM *TICKETMASTER", "ticketmaster"},
+		{"target exact payee", "", "Target", "TARGET T-0627", "target"},
+		{"target ordinary word is unrelated", "", "", "Target practice range", ""},
+		{"qfc payee", "", "Quality Food Centers", "QFC #5881", "qfc"},
+		{"costco falls through instacart payee to name", "", "Instacart via Instacart", "COSTCO BY INSTACART", "costco"},
+		{"whole foods concatenated descriptor", "", "", "WHOLEFDS WSL 10216", "whole-foods"},
+		{"openai payee", "", "OpenAI", "OPENAI *CHATGPT SUBSCR", "openai"},
+		{"shake shack payee", "", "Shake Shack", "SQ *SHAKE SHACK", "shake-shack"},
+		{"progressive payee", "", "Progressive", "PROG DIRECT INS INS PREM", "progressive"},
+		{"sallie mae payee", "", "Sallie Mae", "SALLIE MAE BANK AUTOPAY", "sallie-mae"},
+		{"walgreens descriptor", "", "", "WALGREENS #6194", "walgreens"},
+		{"prime video payee", "", "Prime Video", "Prime Video Channels", "prime-video"},
+		{"h mart payee", "", "H Mart", "H MART", "h-mart"},
+		{"pagliacci valley payee", "", "Pagliacci Valley", "PAGLIACCI VALLEY", "pagliacci"},
+		{"olive garden payee", "", "Olive Garden", "OLIVE GARDEN ZK 0021082", "olive-garden"},
+		{"amc theatres payee", "", "AMC Theatres", "AMC 9640 ONLINE", "amc-theatres"},
+		{"amc number name alone is unrelated", "", "", "AMC 9640 ONLINE", ""},
+		{"regal cinemas payee", "", "Regal Cinemas", "REGAL CINEMAS INC", "regal-cinemas"},
+		{"reg meridian payee", "", "Reg Meridian", "REG MERIDIAN 16 1931", "regal-cinemas"},
+		{"yard house payee", "", "Yard House", "YARD HOUSE ZK 0108343", "yard-house"},
+		{"safeway fuel payee", "", "Safeway Fuel", "SAFEWAY FUEL3613", "safeway"},
+		{"rover exact payee", "", "Rover", "ROVER.COM* PET SVCS.", "rover"},
+		{"rover ordinary word is unrelated", "", "", "Rover dog walking", ""},
+		{"hudson news payee", "", "Hudson News", "HUDSONNEWS ST1110", "hudson-news"},
+		{"plaid pantry payee", "", "Plaid Pantry", "PLAID PANTRY #309", "plaid-pantry"},
+		{"best buy payee", "", "Best Buy", "BEST BUY 0001491", "best-buy"},
+		{"walmart payee", "", "Walmart", "WM SUPERCENTER #6998", "walmart"},
+		{"seven eleven payee", "", "7-Eleven", "7-ELEVEN 39656", "seven-eleven"},
+		{"circle k concatenated descriptor", "", "", "CIRCLEK #2745020", "circle-k"},
+		{"goodwill exact payee", "", "Goodwill", "GOODWILL - SEATTLE.", "goodwill"},
+		{"goodwill ordinary word is unrelated", "", "", "Goodwill hunting trip", ""},
+		{"american eagle payee", "", "American Eagle", "American Eagle Outfitters", "american-eagle"},
 		{"subway transit is unrelated", "", "", "Subway fare", ""},
 		{"american alone is not an airline", "", "", "American Home Supply", ""},
 		{"united alone is not an airline", "", "", "United Health", ""},
@@ -106,6 +147,9 @@ func TestRecognizeTransactionPrecedenceAndScope(t *testing.T) {
 	}
 	if got := Recognize("Netflix", "Spotify", "Uber"); got != "" {
 		t.Fatalf("transaction-only merchant became an account business: %q", got)
+	}
+	if got := Recognize("Lyft", "Shell", "Target"); got != "" {
+		t.Fatalf("embedded transaction-only merchant became an account business: %q", got)
 	}
 	if got := Recognize("", "", "Chase Sapphire"); got != "chase" {
 		t.Fatalf("transaction aliases changed account recognition: %q", got)
@@ -166,7 +210,7 @@ func TestRecognizeExpandedUSBankCatalog(t *testing.T) {
 }
 
 func TestSVGCatalogAssetsAreStaticMonochrome(t *testing.T) {
-	keys := []string{"ally", "bmo", "capital-one", "citi", "netflix", "pnc", "spotify", "truist", "uber", "us-bank"}
+	keys := []string{"ally", "bmo", "capital-one", "citi", "lyft", "netflix", "pnc", "shell", "spotify", "steam", "target", "ticketmaster", "truist", "uber", "us-bank"}
 	for _, key := range keys {
 		asset, ok := Lookup(key)
 		if !ok {

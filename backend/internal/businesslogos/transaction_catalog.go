@@ -14,7 +14,7 @@ var providerMerchants = []struct {
 	aliases []string
 }{
 	{"amazon", "amazon.com", []string{"amazon", "amzn"}},
-	{"lime", "li.me", []string{"=lime", "limebike", "neutron holdings", "lime ride", "lim ride cost", "limeride cost", "lime temp hold", "lim temp hold", "lime subscription cost", "lim subscription cost", "lime add balance", "lim add balance", "lime restore balance", "lim restore balance", "lime scooters"}},
+	{"lime", "li.me", []string{"=lime", "limebike", "neutron holdings", "lime ride", "lime rides", "lime pass", "lim ride cost", "limeride cost", "lime temp hold", "lim temp hold", "lime subscription cost", "lim subscription cost", "lime add balance", "lim add balance", "lime restore balance", "lim restore balance", "lime scooters"}},
 
 	{"aeromexico", "aeromexico.com", []string{"aeromexico", "aeroméxico"}},
 	{"air-canada", "aircanada.com", []string{"air canada"}},
@@ -78,6 +78,33 @@ var providerMerchants = []struct {
 	{"subway", "subway.com", []string{"=subway", "subway restaurant", "subway sandwiches"}},
 	{"taco-bell", "tacobell.com", []string{"taco bell", "tacobell"}},
 	{"wendys", "wendys.com", []string{"wendy's", "wendys"}},
+
+	{"american-eagle", "ae.com", []string{"american eagle", "american eagle outfitters"}},
+	{"best-buy", "bestbuy.com", []string{"best buy"}},
+	{"circle-k", "circlek.com", []string{"circle k", "circlek"}},
+	{"costco", "costco.com", []string{"costco"}},
+	{"goodwill", "goodwill.org", []string{"=goodwill"}},
+	{"h-mart", "hmart.com", []string{"h mart"}},
+	{"hudson-news", "hudsongroup.com", []string{"hudson news"}},
+	{"pagliacci", "pagliacci.com", []string{"pagliacci"}},
+	{"plaid-pantry", "plaidpantry.com", []string{"plaid pantry"}},
+	{"progressive", "progressive.com", []string{"progressive"}},
+	{"qfc", "qfc.com", []string{"quality food centers", "qfc"}},
+	{"rover", "rover.com", []string{"=rover"}},
+	{"safeway", "safeway.com", []string{"safeway"}},
+	{"sallie-mae", "salliemae.com", []string{"sallie mae"}},
+	{"seven-eleven", "7-eleven.com", []string{"7 eleven"}},
+	{"walgreens", "walgreens.com", []string{"walgreens"}},
+	{"walmart", "walmart.com", []string{"walmart"}},
+	{"whole-foods", "wholefoodsmarket.com", []string{"whole foods", "whole foods market", "wholefds"}},
+
+	{"amc-theatres", "amctheatres.com", []string{"amc theatres"}},
+	{"olive-garden", "olivegarden.com", []string{"olive garden"}},
+	{"openai", "openai.com", []string{"openai"}},
+	{"prime-video", "primevideo.com", []string{"prime video"}},
+	{"regal-cinemas", "regmovies.com", []string{"regal cinemas", "regal meridian", "reg meridian"}},
+	{"shake-shack", "shakeshack.com", []string{"shake shack"}},
+	{"yard-house", "yardhouse.com", []string{"yard house"}},
 }
 
 var logoDevDomains = func() map[string]string {

@@ -86,10 +86,15 @@ var logoSpecs = []logoSpec{
 		licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
 	},
 	{key: "klarna", file: "klarna.svg", format: svgLogo},
+	{key: "lyft", file: "lyft.svg", format: svgLogo},
 	{key: "netflix", file: "netflix.svg", format: svgLogo},
 	{key: "paypal", file: "paypal.svg", format: svgLogo},
 	{key: "pnc", file: "pnc.svg", format: svgLogo},
+	{key: "shell", file: "shell.svg", format: svgLogo},
 	{key: "spotify", file: "spotify.svg", format: svgLogo},
+	{key: "steam", file: "steam.svg", format: svgLogo},
+	{key: "target", file: "target.svg", format: svgLogo},
+	{key: "ticketmaster", file: "ticketmaster.svg", format: svgLogo},
 	{key: "truist", file: "truist.svg", format: svgLogo},
 	{key: "uber", file: "uber.svg", format: svgLogo},
 	{key: "us-bank", file: "usbank.svg", format: svgLogo},
@@ -187,6 +192,9 @@ var businesses = append([]business{
 	{key: "klarna", aliases: []alias{
 		{tokens: []string{"klarna"}, bridge: true, manual: true, transaction: true},
 	}},
+	{key: "lyft", aliases: []alias{
+		{tokens: []string{"lyft"}, transaction: true},
+	}},
 	{key: "netflix", aliases: []alias{
 		{tokens: []string{"netflix"}, transaction: true},
 	}},
@@ -198,8 +206,27 @@ var businesses = append([]business{
 		{tokens: []string{"pnc", "bank"}, bridge: true, manual: true},
 		{tokens: []string{"pnc", "financial", "services"}, bridge: true, manual: true},
 	}},
+	// "Shell" is an ordinary word, so bare Shell matches only as a whole
+	// source; "Shell Oil" descriptors name the merchant inside a longer name.
+	{key: "shell", aliases: []alias{
+		{tokens: []string{"shell"}, transaction: true, exact: true},
+		{tokens: []string{"shell", "oil"}, transaction: true},
+	}},
 	{key: "spotify", aliases: []alias{
 		{tokens: []string{"spotify"}, transaction: true},
+	}},
+	// "Steam" is an ordinary word, so bare Steam matches only as a whole
+	// source; STEAMGAMES.COM descriptors carry the concatenated token.
+	{key: "steam", aliases: []alias{
+		{tokens: []string{"steam"}, transaction: true, exact: true},
+		{tokens: []string{"steamgames"}, transaction: true},
+	}},
+	// "Target" is an ordinary word, so it matches only as a whole source.
+	{key: "target", aliases: []alias{
+		{tokens: []string{"target"}, transaction: true, exact: true},
+	}},
+	{key: "ticketmaster", aliases: []alias{
+		{tokens: []string{"ticketmaster"}, transaction: true},
 	}},
 	{key: "truist", aliases: []alias{
 		{tokens: []string{"truist"}, bridge: true, manual: true},

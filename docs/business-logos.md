@@ -80,10 +80,15 @@ resolve to unknown and keep the generic glyph.
 | `discover` | Discover | Account | Discover business resources |
 | `fidelity-investments` | Fidelity Investments, Fidelity Brokerage Services, Fidelity NetBenefits, NetBenefits; manual Fidelity brokerage/IRA/401(k) | Account | Wikimedia Commons `Fidelity Logo.jpg` by Prodbot, CC BY-SA 4.0 |
 | `klarna` | Klarna | Account + transaction | klarna.design |
+| `lyft` | Lyft | Transaction | Simple Icons `lyft.svg` |
 | `netflix` | Netflix | Transaction | Simple Icons `netflix.svg` |
 | `paypal` | PayPal | Account + transaction | paypal.com |
 | `pnc` | PNC, PNC Bank, PNC Financial Services | Account | Wikimedia Commons `PNClogo.svg` |
+| `shell` | Shell (whole source only), Shell Oil | Transaction | Simple Icons `shell.svg` |
 | `spotify` | Spotify | Transaction | Simple Icons `spotify.svg` |
+| `steam` | Steam (whole source only), Steamgames | Transaction | Simple Icons `steam.svg` |
+| `target` | Target (whole source only) | Transaction | Simple Icons `target.svg` |
+| `ticketmaster` | Ticketmaster | Transaction | Simple Icons `ticketmaster.svg` |
 | `truist` | Truist, Truist Bank, Truist Financial | Account | Wikimedia Commons `Truist Financial logo.svg` |
 | `uber` | Uber | Transaction | Simple Icons `uber.svg` |
 | `us-bank` | US Bank, U.S. Bank, US Bancorp, U.S. Bancorp | Account | Wikimedia Commons `US Bank logo 2023 color.svg` |
@@ -97,10 +102,15 @@ CC0-1.0. Original source URLs are recorded in Simple Icons'
 guidelines at the URLs above.
 
 Netflix, Spotify, and Uber are a small transaction-only starter set from that
-same pinned CC0 release. Their aliases identify a merchant on a transaction;
-they never classify an account or sync institution as that merchant. PayPal,
-Venmo, and Klarna explicitly share their existing whole-token aliases between
-account and transaction recognition, so descriptors such as `PAYPAL *REFUND`
+same pinned CC0 release, joined by Lyft, Shell, Steam, Target, and
+Ticketmaster from the same pinned commit and license. Their aliases identify
+a merchant on a transaction; they never classify an account or sync
+institution as that merchant. Shell, Steam, and Target are ordinary words, so
+bare Shell, Steam, and Target match only when the whole normalized source is
+that word; Shell Oil and Steamgames descriptors match inside a longer name.
+PayPal, Venmo, and Klarna explicitly share their existing whole-token aliases
+between account and transaction recognition, so descriptors such as
+`PAYPAL *REFUND`
 can resolve without duplicating catalog entries. A source naming multiple
 shared or transaction-only brands remains ambiguous and keeps the generic
 icon. Other account aliases remain account-only.
@@ -163,12 +173,27 @@ catalog tests, and a provenance row here.
 ## Logo.dev imports
 
 The transaction catalog also recognizes Amazon (`Amazon` and `AMZN`), Lime,
-major domestic and international airlines, and common fast-food chains. The
+major domestic and international airlines, common fast-food chains, and
+further retail, grocery, dining, entertainment, and service merchants. The
 domain and alias allowlist is in `backend/internal/businesslogos/transaction_catalog.go`.
 Short ambiguous labels such as `Delta` or `United` need the airline name;
 ordinary names such as `Lime` and `Subway` match only as whole labels or via
 more specific aliases. Coverage depends on both a recognized descriptor and
 an imported logo.
+
+The newest provider keys recognize transactions immediately but still need
+their PNG assets imported onto the deployment volume: `american-eagle`,
+`amc-theatres`, `best-buy`, `circle-k`, `costco`, `goodwill`, `h-mart`,
+`hudson-news`, `olive-garden`, `openai`, `pagliacci`, `plaid-pantry`,
+`prime-video`, `progressive`, `qfc`, `regal-cinemas`, `rover`, `safeway`,
+`sallie-mae`, `seven-eleven`, `shake-shack`, `walgreens`, `walmart`,
+`whole-foods`, and `yard-house`. Until that import runs (`--all` below covers
+the new keys), those rows keep the generic glyph. `Rover` and `Goodwill` are
+ordinary words and match only as whole labels. A `COSTCO BY INSTACART`
+transaction name still resolves to Costco because the `Instacart via
+Instacart` payee names no catalog business, so recognition falls through to
+the transaction name; adding an Instacart merchant would make that payee
+decisive instead.
 
 The importer uses the [Logo.dev API for self-hosting](https://www.logo.dev/docs/platform/self-hosting).
 It sends only public domains from the allowlist. Bank data, transaction
