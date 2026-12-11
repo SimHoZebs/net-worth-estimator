@@ -48,6 +48,10 @@ test("frontend entry and vendor chunks stay within their gzip budgets", () => {
         "--outDir",
         outDir,
         "--emptyOutDir",
+        // Vite refuses a second build of the same project while the gate's
+        // own frontend build runs. This build writes its bundle output only to
+        // its private outDir, so the duplicate-process lock protects nothing here.
+        "--bypass-lock",
       ],
       {
         cwd: root,

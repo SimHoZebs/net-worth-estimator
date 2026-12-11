@@ -120,8 +120,10 @@ export default defineConfig({
 			// bunx resolves the workspace binaries from this directory. Flags
 			// pass straight to vite; npm needed the extra `--` separator.
 			// --host mirrors the dev/preview scripts: without it vite binds
-			// localhost only and 127.0.0.1 refuses connections.
-			command: `bunx --no-install vite ${production ? "preview" : "dev"} --port ${frontendPort} --strictPort --host 0.0.0.0`,
+			// localhost only and 127.0.0.1 refuses connections. Shards run
+			// concurrently on their own ports, so --bypass-lock lets each start
+			// past Vite's one-server-per-project lock.
+			command: `bunx --no-install vite ${production ? "preview" : "dev"} --port ${frontendPort} --strictPort --host 0.0.0.0 --bypass-lock`,
 			env: { NET_WORTH_ESTIMATOR_BACKEND: apiOrigin },
 			url: baseURL,
 			reuseExistingServer: false,
