@@ -7,12 +7,12 @@
 Requires Docker Compose 5.0+, Node 24+, and Bun 1.4.5.
 
 ```bash
-./scripts/dev setup
+./scripts/dev setup --from /absolute/path/backup.db
 ```
 
-Setup generates private credentials, provisions Better Auth and Casbin, and snapshots the stopped production database; stop the production container first so the file copies cleanly. Use `setup --from /absolute/path/backup.db` for an existing shared-schema backup and `--source-user "$SOURCE_USER"` when the source has several private users. Setup copies the selected financial data into the bootstrap dev user, excludes production identity records and other users, and does not start the API or frontend. Daily startup requires the existing complete schema and never creates or repairs a database.
+First-time canonical setup requires `--from /absolute/path/backup.db` naming an existing shared-schema backup file and fails before creating any state without it. A new `--slot` without `--from` clones the canonical dev database (`tmp/dev/data/net-worth-estimator.db`) when one exists, and fails before creating any state when neither `--from` nor a canonical database is available. Add `--source-user "$SOURCE_USER"` when the source has several private users. Setup generates private credentials, provisions Better Auth and Casbin, snapshots the selected file with SQLite's backup API, copies the selected financial data into the bootstrap dev user, excludes production identity records and other users, and does not start the API or frontend. Daily startup requires the existing complete schema and never creates or repairs a database.
 
-For an existing dev stack, run the same command once: it preserves saved credentials, issuer URLs, user ownership, financial data, and sessions. If the dev database is incompatible, delete it and run setup again. Setup exports runtime settings to the ignored `.env.dev` and refuses to overwrite one whose settings differ. `tmp/dev/config.json` retains setup credentials and the snapshot source; both are private.
+For an existing dev stack, run `./scripts/dev setup` once without `--from`: it preserves saved credentials, issuer URLs, user ownership, financial data, and sessions, and uses the configured file source only if the dev database must be created again. If the dev database is incompatible, delete it and run setup again. Setup exports runtime settings to the ignored `.env.dev` and refuses to overwrite one whose settings differ. `tmp/dev/config.json` retains setup credentials and the snapshot source file path; both are private.
 
 ## Daily commands
 
@@ -35,11 +35,11 @@ sudo tailscale serve --bg --https=5178 http://127.0.0.1:5178
 sudo tailscale serve --bg --https=8000 http://127.0.0.1:8000
 ```
 
-For a new dev identity, run `scripts/dev setup --tailnet`. Setup checks the routes without changing them and prints the HTTPS frontend and issuer URLs. Never reset shared Serve settings or switch an existing issuer to another origin without an explicit identity migration.
+For a new dev identity, run `scripts/dev setup --tailnet --from /absolute/path/backup.db`. Setup checks the routes without changing them and prints the HTTPS frontend and issuer URLs. Never reset shared Serve settings or switch an existing issuer to another origin without an explicit identity migration.
 
 ## Explicit data operations
 
-Start the stack before these operations. Each command validates the incoming database, stops the API for the scoped update, then starts the same API container. `refresh-db` reads the configured snapshot source by default; stop the production container first so the file copies cleanly. `publish-sample` reads the current dev database by default.
+Start the stack before these operations. Each command validates the incoming database, stops the API for the scoped update, then starts the same API container. `refresh-db` uses `--from /absolute/path/backup.db` when given and otherwise reads the configured snapshot source file. `publish-sample` reads the current dev database by default.
 
 ```bash
 ./scripts/dev refresh-db --user "$TARGET_USER" --source-user "$SOURCE_USER"

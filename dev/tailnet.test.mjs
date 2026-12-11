@@ -4,6 +4,7 @@ import { newConfig } from "./config.mjs";
 import { checkServe, nodeHostname } from "./tailnet.mjs";
 
 const host = "test-node.example.ts.net";
+const fileSource = { file: "/private/backup.db" };
 const node = { BackendState: "Running", Self: { DNSName: `${host}.` }, CertDomains: [host] };
 function routes() {
   return {
@@ -23,13 +24,13 @@ test("tailnet dev verifies the two HTTPS proxies without changing Serve configur
   assert.equal(nodeHostname(node), host);
   const serve = routes();
   const before = JSON.stringify(serve);
-  checkServe(newConfig(undefined, host), node, serve);
+  checkServe(newConfig(fileSource, host), node, serve);
   assert.equal(JSON.stringify(serve), before);
-  checkServe(newConfig(), {}, {});
+  checkServe(newConfig(fileSource), {}, {});
 });
 
 test("missing routes, public Funnel, another node, and missing HTTPS support fail closed", () => {
-  const config = newConfig(undefined, host);
+  const config = newConfig(fileSource, host);
   assert.throws(() => checkServe(config, node, {}), /route 5178/);
   const wrong = routes();
   wrong.Web[`${host}:8000`].Handlers["/"].Proxy = "http://127.0.0.1:9999";

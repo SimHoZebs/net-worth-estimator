@@ -35,7 +35,7 @@ test("slots stay on lowercase names with isolated projects, state, and env files
 });
 
 test("slot configs use free loopback ports and refuse tailnet", () => {
-  const config = newConfig(undefined, undefined, {
+  const config = newConfig({ file: "/private/backup.db" }, undefined, {
     slot: "shots",
     appPort: 5180,
     authPort: 8100,
@@ -50,12 +50,12 @@ test("slot configs use free loopback ports and refuse tailnet", () => {
     null,
   );
   assert.throws(
-    () => newConfig(undefined, "test-node.example.ts.net", { slot: "shots" }),
+    () => newConfig({ file: "/private/backup.db" }, "test-node.example.ts.net", { slot: "shots" }),
     /canonical stack/,
   );
-  assert.throws(() => newConfig(undefined, undefined, { slot: "bad name" }), /Slot names/);
+  assert.throws(() => newConfig({ file: "/private/backup.db" }, undefined, { slot: "bad name" }), /Slot names/);
   assert.throws(
-    () => newConfig(undefined, undefined, { slot: "x", appPort: 8100, authPort: 8100 }),
+    () => newConfig({ file: "/private/backup.db" }, undefined, { slot: "x", appPort: 8100, authPort: 8100 }),
     /differ/,
   );
 });
@@ -79,7 +79,7 @@ test("ps-all and slot options validate before any service operation", () => {
 test("slot state rejects another slot name and fixed-port changes", async () => {
   const dir = await mkdtemp(resolve(tmpdir(), "waypoint-dev-slot-"));
   try {
-    await loadConfig(dir, true, undefined, undefined, {
+    await loadConfig(dir, true, { file: "/private/backup.db" }, undefined, {
       slot: "shots",
       appPort: 5181,
       authPort: 8101,
@@ -134,7 +134,7 @@ test("slot reservations include saved config before an owner record exists", asy
 test("slot compose file isolates project, ports, and state", async () => {
   const dir = await mkdtemp(resolve(tmpdir(), "waypoint-dev-slot-compose-"));
   const path = resolve(dir, ".env.dev.shots");
-  const config = newConfig(undefined, undefined, {
+  const config = newConfig({ file: "/private/backup.db" }, undefined, {
     slot: "shots",
     appPort: 5182,
     authPort: 8102,

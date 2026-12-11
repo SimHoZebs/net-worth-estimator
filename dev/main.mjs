@@ -23,7 +23,7 @@ export async function main(args) {
   const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log(
-      "Usage: scripts/dev setup [--tailnet] [--from migrated-app.db] [--source-user SOURCE_ID] [--slot NAME] [--app-port N] [--auth-port N] [--backend-port N] | refresh-db --user USER_ID --source-user SOURCE_ID [--from migrated-app.db] [--slot NAME] | publish-sample --user users/<guest-hash> --source-user SOURCE_ID [--from approved-app.db] [--slot NAME] | seed (--bulk NxM[:seed] | --clear) [--user USER_ID] [--slot NAME] | demo [--pack NAME] | ps-all | check --port N",
+      "Usage: scripts/dev setup [--tailnet] [--from /absolute/path/backup.db] [--source-user SOURCE_ID] [--slot NAME] [--app-port N] [--auth-port N] [--backend-port N] | refresh-db --user USER_ID --source-user SOURCE_ID [--from /absolute/path/backup.db] [--slot NAME] | publish-sample --user users/<guest-hash> --source-user SOURCE_ID [--from /absolute/path/approved-snapshot.db] [--slot NAME] | seed (--bulk NxM[:seed] | --clear) [--user USER_ID] [--slot NAME] | demo [--pack NAME] | ps-all | check --port N",
     );
     return;
   }
@@ -35,7 +35,7 @@ export async function main(args) {
   const run = commands[command];
   if (!run)
     throw new Error(
-      "Use scripts/dev setup once. Use docker compose --env-file .env.dev -f docker-compose.dev.yml for up, down, ps, and logs. Use scripts/dev check --port N before an ad hoc server.",
+      "Run scripts/dev setup --from /absolute/path/backup.db once for first-time setup. Use docker compose --env-file .env.dev -f docker-compose.dev.yml for up, down, ps, and logs. Use scripts/dev check --port N before an ad hoc server.",
     );
   await run(values, rest);
 }

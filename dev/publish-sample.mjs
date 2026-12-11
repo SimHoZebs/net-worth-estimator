@@ -33,7 +33,7 @@ export async function main(args) {
   const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log(
-      "Usage: scripts/dev publish-sample --user users/<guest-hash> --source-user SOURCE_ID [--from approved-app.db] [--slot NAME]",
+      "Usage: scripts/dev publish-sample --user users/<guest-hash> --source-user SOURCE_ID [--from /absolute/path/approved-snapshot.db] [--slot NAME]",
     );
     return;
   }

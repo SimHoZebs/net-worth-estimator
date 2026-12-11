@@ -24,8 +24,6 @@ import { exists, root, run as runCommand } from "./lib/shell.mjs";
 import { pickFreePorts, portIsAvailable, usedSlotPorts, writeOwner } from "./lib/slots.mjs";
 import { snapshot } from "./lib/snapshot.mjs";
 
-const canonicalStateDir = stateDirFor(root, "");
-
 export function validateSetup(values, positionals = []) {
   if (positionals.length > 0) throw new Error("Unexpected dev arguments. Use scripts/dev --help.");
   const slot = slotFromOptions(values);
@@ -49,10 +47,10 @@ export function validateSetup(values, positionals = []) {
     throw new Error("--tailnet applies only to the canonical stack");
 }
 
-export async function resolveSetupScope(values) {
+export async function resolveSetupScope(values, scopeRoot = root) {
   const slot = slotFromOptions(values);
-  const stateDir = stateDirFor(root, slot);
-  const envFile = envFileFor(root, slot);
+  const stateDir = stateDirFor(scopeRoot, slot);
+  const envFile = envFileFor(scopeRoot, slot);
   let source = values.from ? { file: resolve(values.from) } : undefined;
   const explicitPorts = {
     appPort: values["app-port"],
@@ -63,10 +61,27 @@ export async function resolveSetupScope(values) {
     explicitPorts.appPort !== undefined ||
     explicitPorts.authPort !== undefined ||
     explicitPorts.backendPort !== undefined;
+  // Resolve the snapshot source before port probing or the lock creates any
+  // state. A new slot without --from clones the canonical dev database.
+  const hasSavedConfig = await exists(resolve(stateDir, "config.json"));
+  if (!hasSavedConfig && !source) {
+    if (slot !== "") {
+      const canonicalDb = resolve(stateDirFor(scopeRoot, ""), "data", databaseName);
+      if (await exists(canonicalDb)) source = { file: canonicalDb };
+      else
+        throw new Error(
+          "New slot setup has no snapshot source to clone. Pass --from /absolute/path/backup.db (add --source-user SOURCE_ID when the source has several private users), or create the canonical dev database first so the new slot can clone it.",
+        );
+    } else {
+      throw new Error(
+        "First-time canonical setup requires an explicit snapshot source. Pass --from /absolute/path/backup.db (add --source-user SOURCE_ID when the source has several private users).",
+      );
+    }
+  }
   // Resolve ports before the lock so validation failures leave no empty state dir.
   let slotOptions = { slot };
-  if (slot !== "" && !(await exists(resolve(stateDir, "config.json")))) {
-    const used = await usedSlotPorts(slot);
+  if (slot !== "" && !hasSavedConfig) {
+    const used = await usedSlotPorts(slot, scopeRoot);
     const parsePort = (raw, name) => {
       if (raw === undefined) return undefined;
       const port = parseLoopbackPort(raw, name);
@@ -96,11 +111,6 @@ export async function resolveSetupScope(values) {
         `Port ${occupied.join(", ")} is already in use on a loopback address. Choose different slot ports.`,
       );
     slotOptions = { slot, appPort, authPort, backendPort };
-    // Clone the canonical database when the slot has no explicit source.
-    if (!source) {
-      const canonicalDb = resolve(canonicalStateDir, "data", databaseName);
-      if (await exists(canonicalDb)) source = { file: canonicalDb };
-    }
   } else if (wantsExplicitPorts) {
     slotOptions = {
       slot,
@@ -259,7 +269,7 @@ export async function main(args) {
   const { values, positionals } = parseDevArgs(args);
   if (values.help) {
     console.log(
-      "Usage: scripts/dev setup [--tailnet] [--from migrated-app.db] [--source-user SOURCE_ID] [--slot NAME] [--app-port N] [--auth-port N] [--backend-port N]",
+      "Usage: scripts/dev setup [--tailnet] [--from /absolute/path/backup.db] [--source-user SOURCE_ID] [--slot NAME] [--app-port N] [--auth-port N] [--backend-port N]",
     );
     return;
   }

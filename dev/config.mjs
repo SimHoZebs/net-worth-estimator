@@ -82,7 +82,14 @@ export function originProfile(appUrl, issuerUrl) {
   return app.hostname;
 }
 
-export function newConfig(source = { container: "net-worth-estimator" }, hostname, options = {}) {
+function assertFileSource(source) {
+  if (typeof source?.file !== "string" || !source.file.startsWith("/")) {
+    throw new Error("Snapshot source must be an absolute file path");
+  }
+}
+
+export function newConfig(source, hostname, options = {}) {
+  assertFileSource(source);
   const secret = () => randomBytes(24).toString("hex");
   const slot = sanitizeSlot(options.slot ?? "");
   const appPort = options.appPort ?? defaultPorts.app;
@@ -101,7 +108,7 @@ export function newConfig(source = { container: "net-worth-estimator" }, hostnam
   if (!hostname && app === issuer) throw new Error("App and auth loopback ports must differ");
   return {
     version: 3,
-    source,
+    source: { file: source.file },
     guestSubject: null,
     slot,
     ports: {
@@ -139,21 +146,7 @@ export function settings(config) {
   ) {
     throw new Error("The provisioned guest must be one verified OIDC subject");
   }
-  if (
-    !config.source ||
-    (typeof config.source.file === "string") === (typeof config.source.container === "string")
-  ) {
-    throw new Error("Configure exactly one snapshot source: file or container");
-  }
-  if (
-    (config.source.file !== undefined &&
-      (typeof config.source.file !== "string" || !config.source.file.startsWith("/"))) ||
-    (config.source.container !== undefined &&
-      (typeof config.source.container !== "string" ||
-        !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(config.source.container)))
-  ) {
-    throw new Error("Snapshot sources require an absolute file path or a Docker container name");
-  }
+  assertFileSource(config.source);
   const result = settingsFromEnv(config.identity);
   originProfile(result.appUrl, result.publicUrl);
   if (typeof config.ports !== "object" || config.ports === null) {
