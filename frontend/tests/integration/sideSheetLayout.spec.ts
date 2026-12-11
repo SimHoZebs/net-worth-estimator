@@ -786,9 +786,14 @@ test("safe spending long titles ellipsize without sideways scrolling", async ({
 				paymentScheduleId: "",
 			},
 		});
-		const noon = new Date();
-		noon.setHours(12, 0, 0, 0);
-		const posted = Math.floor(noon.getTime() / 1000);
+		// Anchor to earlier today (UTC): backend activity windows compare
+		// UTC days, so the seed must land on today's UTC day (inside both
+		// the cash window and the open-statement window), while the
+		// settings guard rejects future-dated balance checkpoints — cap
+		// at now so runs in the first hour after UTC midnight still work.
+		const nowMs = Date.now();
+		const utcMidnight = Math.floor(nowMs / 86_400_000) * 86_400_000;
+		const posted = Math.floor(Math.min(nowMs, utcMidnight + 3_600_000) / 1000);
 		const charge = (
 			id: string,
 			name: string,
