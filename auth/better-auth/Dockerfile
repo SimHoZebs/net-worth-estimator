@@ -1,6 +1,6 @@
 FROM oven/bun:1.4.5 AS build
 WORKDIR /app
-# Keep in sync with .github/workflows/images.yml reuse paths for the auth
+# Keep in sync with the publish job in .github/workflows/release.yml for auth
 # component. deploy/images.test.mjs parses these COPY sources and verifies
 # the workflow list covers each one (Dockerfile is the single source).
 COPY package.json bun.lock ./

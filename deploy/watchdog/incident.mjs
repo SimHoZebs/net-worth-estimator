@@ -7,9 +7,12 @@
 // watchdog wakes an agent instead of failing silently.
 //
 // An incident is one of:
-//   - the Northflank release for the current main tip failed
+//   - the Northflank release (full or short API deploy) for the current
+//     main tip failed
 //   - a Northflank release is still open past the stuck threshold
-//   - the frontend deploy for the current main tip failed
+//   - the unified release workflow for the current main tip failed before
+//     or during the frontend deploy (a frontend-only commit has no
+//     Northflank run at all and settles once that workflow succeeds)
 //   - readiness does not answer "ok" once the release window has closed
 //   - the ML learner provider is not answering on loopback
 //
@@ -36,7 +39,11 @@ import { pathToFileURL } from "node:url";
 const DEFAULT_PROJECT = "net-worth";
 const DEFAULT_API_SERVICE = "nwe-api";
 const DEFAULT_RELEASE_WORKFLOW = "waypoint-release";
-const DEFAULT_FRONTEND_WORKFLOW = "vercel-release.yml";
+const DEFAULT_DEPLOY_WORKFLOW = "waypoint-deploy";
+const DEFAULT_FRONTEND_WORKFLOW = "release.yml";
+const FRONTEND_JOB_NAME = "Deploy frontend to Vercel";
+/** How many ancestors a vacuous docs-only success may be walked through. */
+const MAX_ANCESTOR_DEPTH = 10;
 const DEFAULT_READINESS_URL = "https://http--nwe-api--bc5m9smksgps.code.run/readyz";
 const MAIN_REF = "refs/heads/main";
 /** A release that just closed can still be booting the API. */
@@ -88,10 +95,22 @@ const stepHint = (ref) =>
   : ref === "prepare-migration" ? " (a migration is still running or status could not be reset)"
   : ref === "await-migration" ? " (failed or did not finish within the budget)"
   : /^wait-migration-\d+$/.test(ref ?? "") ? " (migration failed)"
+  : ref === "deploy-maintenance-image" ? " (API image did not deploy; the maintenance marker may be stranded)"
+  : ref === "deploy-api-image" ? " (API image did not deploy)"
+  : ref === "refuse-maintenance-marker" ? " (a stranded maintenance window was refused; recover it through the full release, never by clearing the marker for a short deploy)"
   : "";
 
+const collectSteps = (steps, out = []) => {
+  for (const step of steps ?? []) {
+    out.push(step);
+    collectSteps(step.spec?.steps, out);
+    collectSteps(step.spec?.spec?.steps, out);
+  }
+  return out;
+};
+
 const failedStep = (run) => {
-  for (const step of run?.spec?.spec?.steps ?? []) {
+  for (const step of collectSteps(run?.spec?.spec?.steps ?? [])) {
     const response = step.response ?? {};
     if (response.status && response.status !== "success" && response.status !== "skipped") {
       return { ref: step.ref, status: response.status, error: response.error ?? null, hint: stepHint(step.ref) };
@@ -181,6 +200,7 @@ export async function assess({
   project = DEFAULT_PROJECT,
   apiService = DEFAULT_API_SERVICE,
   releaseWorkflow = DEFAULT_RELEASE_WORKFLOW,
+  deployWorkflow = DEFAULT_DEPLOY_WORKFLOW,
   frontendWorkflow = DEFAULT_FRONTEND_WORKFLOW,
   readinessUrl = DEFAULT_READINESS_URL,
 } = {}) {
@@ -199,6 +219,19 @@ export async function assess({
   let learnerDisabled = false;
   // True while any release run keeps the API in its maintenance container.
   let windowOpen = false;
+  // Whether at least one Northflank workflow list could be read, and the
+  // newest run for the tip across both workflows.
+  let releaseListsOk = false;
+  let latestNorthflank = null;
+  // True once the unified release workflow for the tip succeeded carrying
+  // code, or succeeded docs-only with a verified parent outcome. A commit
+  // with no Northflank run in either workflow then needed none
+  // (frontend-only, or documentation-only), so it must settle instead of
+  // carrying a permanent "no run yet" note.
+  let pipelineSettledWithoutNorthflank = false;
+  // Why a successful tip run did not settle the commit (kept in Notes so
+  // the watcher stays unsettled with the reason visible, never silently).
+  let settlementNote = null;
 
   try {
     const refs = call("git", ["ls-remote", "origin", MAIN_REF]);
@@ -210,18 +243,34 @@ export async function assess({
   }
 
   if (tip) {
-    try {
-      const listed = JSON.parse(
-        call("northflank", [
-          "list", "workflow-runs",
-          "--project", project,
-          "--workflow", releaseWorkflow,
-          "--output", "json",
-        ]),
-      );
+    // Both Northflank workflows can serve the tip: the full release and the
+    // short API deploy. A commit neither workflow has a run for may need
+    // none at all (frontend-only); the GitHub check below decides whether
+    // that absence is settled or merely "not yet".
+    const runs = [];
+    for (const workflowId of [releaseWorkflow, deployWorkflow]) {
+      try {
+        const listed = JSON.parse(
+          call("northflank", [
+            "list", "workflow-runs",
+            "--project", project,
+            "--workflow", workflowId,
+            "--output", "json",
+          ]),
+        );
+        releaseListsOk = true;
+        for (const entry of listed.runs ?? []) runs.push({ ...entry, workflowId });
+      } catch (error) {
+        blind.push(`release runs (${workflowId}): ${error.message}`);
+      }
+    }
+    if (releaseListsOk) {
       confirmed.add("release");
-      const runs = listed.runs ?? [];
-      const latest = runs.find((entry) => entry.name === `main-${short}`);
+      const startedAt = (run) => Date.parse(run.createdAt ?? run.startedAt ?? "") || 0;
+      const latest = runs
+        .filter((entry) => entry.name === `main-${short}`)
+        .sort((left, right) => startedAt(right) - startedAt(left))[0] ?? null;
+      latestNorthflank = latest;
       // A missing timestamp means age is unknown. Treat that as still in
       // flight rather than turning an absent field into a decades-old run.
       const age = (run) => {
@@ -239,26 +288,24 @@ export async function assess({
         problems.push({
           area: "release",
           summary: `Northflank release ${stuck.name} never concluded`,
-          detail: `run ${stuck.id} started ${stuck.startedAt ?? stuck.createdAt ?? "at an unknown time"} and is still ${stuck.status}`,
+          detail: `run ${stuck.id} (${stuck.workflowId}) started ${stuck.startedAt ?? stuck.createdAt ?? "at an unknown time"} and is still ${stuck.status}`,
         });
       } else if (open.length > 0) {
         windowOpen = true;
         const active = open.find((run) => run === latest) ?? open[0];
         notes.push(
-          `${releaseWorkflow} ${active.name} is still running (${active.status})` +
+          `${active.workflowId} ${active.name} is still running (${active.status})` +
             (active === latest ? "" : "; its window holds readiness"),
         );
       }
-      if (!latest) {
-        notes.push(`no ${releaseWorkflow} run for main-${short} yet`);
-      } else if (latest.concluded && latest.status === "failure") {
+      if (latest?.concluded && latest.status === "failure") {
         let detail = "";
         try {
           const inspected = JSON.parse(
             call("northflank", [
               "get", "workflow-run",
               "--project", project,
-              "--workflow", releaseWorkflow,
+              "--workflow", latest.workflowId,
               "--run", latest.id,
               "--output", "json",
             ]),
@@ -274,7 +321,7 @@ export async function assess({
         problems.push({
           area: "release",
           summary: `Northflank release ${latest.name} failed`,
-          detail: `run ${latest.id} concluded ${latest.concludedAt}${detail}`,
+          detail: `run ${latest.id} (${latest.workflowId}) concluded ${latest.concludedAt}${detail}`,
         });
       }
       if (!stuck && !windowOpen) {
@@ -293,9 +340,89 @@ export async function assess({
           Number.isFinite(concluded) &&
           now() - concluded < BOOT_GRACE_MS;
       }
-    } catch (error) {
-      blind.push(`release runs: ${error.message}`);
     }
+
+    // A docs-only tip inherits its ancestors' code, so its vacuous release
+    // success proves nothing about them: walk up the commit chain (bounded)
+    // to the newest ancestor whose release run carried code. That run must
+    // have succeeded with its publish job successful; a cancelled/failed
+    // code-carrying run, a newer pending re-dispatch at any level, a
+    // vacuous success chain longer than the bound, or any lookup trouble
+    // keeps the tip unsettled. A vacuous (docs-only) ancestor success
+    // proves nothing by itself, so the walk continues past it.
+    const ancestorReleaseOutcome = () => {
+      let commit = tip;
+      for (let depth = 1; depth <= MAX_ANCESTOR_DEPTH; depth += 1) {
+        const ancestor = call("gh", [
+          "api", `repos/{owner}/{repo}/commits/${commit}`, "--jq", ".parents[0].sha",
+        ]).trim();
+        if (!/^[a-f0-9]{40}$/.test(ancestor)) throw new Error(`unexpected ancestor commit at depth ${depth}`);
+        const listed = JSON.parse(
+          call("gh", [
+            "run", "list",
+            "--commit", ancestor,
+            "--workflow", frontendWorkflow,
+            "--limit", "5",
+            "--json", "databaseId,conclusion,status",
+          ]),
+        );
+        const index = listed.findIndex(
+          (entry) => ["success", "failure", "cancelled"].includes(entry.conclusion),
+        );
+        const run = index >= 0 ? listed[index] : undefined;
+        if (!run) return { ok: false, reason: `parent chain: no completed ancestor release run found at depth ${depth}` };
+        const newerPending = listed
+          .slice(0, index)
+          .some((entry) => entry.status && entry.status !== "completed");
+        if (newerPending) {
+          return {
+            ok: false,
+            reason: `parent chain: ancestor release run ${run.databaseId} is superseded by a newer pending run`,
+          };
+        }
+        let jobs;
+        try {
+          jobs = JSON.parse(
+            call("gh", ["run", "view", String(run.databaseId), "--json", "jobs"]),
+          ).jobs ?? [];
+        } catch {
+          return {
+            ok: false,
+            reason: `parent chain: ancestor release run ${run.databaseId} ${run.conclusion} and its job detail is unavailable`,
+          };
+        }
+        const publishJob = jobs.find((job) => job.name?.startsWith("Publish image"));
+        if (run.conclusion === "success") {
+          if (publishJob?.conclusion === "success") return { ok: true };
+          if (publishJob?.conclusion === "skipped") {
+            commit = ancestor;
+            continue;
+          }
+          return {
+            ok: false,
+            reason: `parent chain: ancestor release run ${run.databaseId} succeeded without a successful publish job (code outcome unknown)`,
+          };
+        }
+        const carriedCode = jobs.some((job) => {
+          if (job.name === "Code change guard" || job.name?.endsWith(" / Code change guard")) return false;
+          return Boolean(job.conclusion) && job.conclusion !== "skipped";
+        });
+        if (carriedCode) {
+          return {
+            ok: false,
+            reason: `parent chain: ancestor release run ${run.databaseId} ${run.conclusion} while carrying code`,
+          };
+        }
+        return {
+          ok: false,
+          reason: `parent chain: ancestor release run ${run.databaseId} ${run.conclusion} with no downstream job outcome (code outcome unknown)`,
+        };
+      }
+      return {
+        ok: false,
+        reason: `parent chain: no code-carrying successful ancestor release run within ${MAX_ANCESTOR_DEPTH} commits`,
+      };
+    };
 
     try {
       const listed = JSON.parse(
@@ -310,18 +437,92 @@ export async function assess({
       confirmed.add("frontend");
       // Newest first. Only a real deploy outcome supersedes an earlier one; a
       // skipped or cancelled run proves nothing either way.
-      const latest = listed.find(
+      const latestIndex = listed.findIndex(
         (entry) => entry.conclusion === "success" || entry.conclusion === "failure",
       );
-      if (latest?.conclusion === "failure") {
-        problems.push({
-          area: "frontend",
-          summary: "frontend deploy failed",
-          detail: `run ${latest.databaseId} for main-${short}`,
-        });
+      const latestRun = latestIndex >= 0 ? listed[latestIndex] : undefined;
+      // A re-dispatch newer than the successful run supersedes it: while
+      // that run is queued or in progress the tip has not settled.
+      const newerPending = listed
+        .slice(0, Math.max(0, latestIndex))
+        .some((entry) => entry.status && entry.status !== "completed");
+      if (latestRun?.conclusion === "success" && !newerPending && !latestNorthflank) {
+        // The unified workflow succeeded for this tip. With no Northflank
+        // run in either workflow, the commit needed none (frontend-only, or
+        // documentation-only with a verified parent) and settles here. A
+        // successful publish job proves the run carried code for this tip
+        // (its tree includes the parent's), so no parent check is needed;
+        // a skipped publish job is the vacuous docs-only win, which needs
+        // the parent outcome above.
+        let jobs = null;
+        try {
+          jobs = JSON.parse(
+            call("gh", ["run", "view", String(latestRun.databaseId), "--json", "jobs"]),
+          ).jobs ?? [];
+        } catch (error) {
+          blind.push(`frontend job detail: ${error.message}`);
+        }
+        const publishJob = jobs?.find((job) => job.name?.startsWith("Publish image"));
+        if (publishJob?.conclusion === "success") {
+          pipelineSettledWithoutNorthflank = true;
+        } else if (publishJob?.conclusion === "skipped") {
+          try {
+            const outcome = ancestorReleaseOutcome();
+            if (outcome.ok) {
+              pipelineSettledWithoutNorthflank = true;
+            } else {
+              settlementNote = `release settlement not confirmed: ${outcome.reason}`;
+            }
+          } catch (error) {
+            settlementNote = `release settlement not confirmed: parent release outcome unavailable (${error.message})`;
+          }
+        } else {
+          settlementNote = "release settlement not confirmed: publish job outcome unavailable";
+        }
+      }
+      if (latestRun?.conclusion === "failure") {
+        let jobs = [];
+        try {
+          jobs = JSON.parse(
+            call("gh", ["run", "view", String(latestRun.databaseId), "--json", "jobs"]),
+          ).jobs ?? [];
+        } catch (error) {
+          blind.push(`frontend job detail: ${error.message}`);
+        }
+        const frontendJob = jobs.find(
+          (job) => job.name === FRONTEND_JOB_NAME || job.name?.endsWith(` / ${FRONTEND_JOB_NAME}`),
+        );
+        if (frontendJob?.conclusion === "failure") {
+          problems.push({
+            area: "frontend",
+            summary: "frontend deploy failed",
+            detail: `run ${latestRun.databaseId} for main-${short}`,
+          });
+        } else if (!problems.some((problem) => problem.area === "release")) {
+          // A Northflank failure is already reported above; anything else
+          // that failed the workflow (publish, decision, request) must not
+          // pass silently just because no Northflank run exists for it.
+          const failedJobs = jobs
+            .filter((job) => job.conclusion === "failure")
+            .map((job) => job.name)
+            .filter(Boolean);
+          problems.push({
+            area: "release",
+            summary: `release workflow for main-${short} failed`,
+            detail: `run ${latestRun.databaseId}` + (failedJobs.length > 0 ? `; failed jobs: ${failedJobs.join(", ")}` : ""),
+          });
+        }
       }
     } catch (error) {
       blind.push(`frontend runs: ${error.message}`);
+    }
+
+    if (releaseListsOk && !latestNorthflank && !pipelineSettledWithoutNorthflank) {
+      // Short-lived by construction: the release pipeline either produces a
+      // Northflank run for this tip or finishes successfully without one,
+      // and either outcome replaces this note on the next check.
+      notes.push(`no ${releaseWorkflow} or ${deployWorkflow} run for main-${short} yet`);
+      if (settlementNote) notes.push(settlementNote);
     }
   }
 

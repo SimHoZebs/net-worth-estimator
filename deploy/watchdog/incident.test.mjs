@@ -4,6 +4,7 @@ import test from "node:test";
 import { assess, needsAgent, report } from "./incident.mjs";
 
 const TIP = "987e006855014eee50ae9e3424a26d530104d5e5";
+const PARENT = "8".repeat(40);
 const SHORT = TIP.slice(0, 12);
 
 // Older than the boot grace, so readiness counts as evidence.
@@ -76,8 +77,18 @@ const runtimeLearnerErrors = [
 
 const fakeRun = ({
   runs = [],
+  deployRuns = [],
   detail = failedDetail,
   frontend = [],
+  parentFrontend = [],
+  grandparentFrontend = [],
+  grandparentJobs = null,
+  grandparentSha = "7".repeat(40),
+  extraAncestors = {},
+  commitParents = {},
+  releaseJobs = null,
+  parentJobs = null,
+  parentSha = PARENT,
   learnerProbe = healthyLearnerProbe,
   learnerProbeError = null,
   learnerLogs = healthyLearnerLogs,
@@ -86,7 +97,10 @@ const fakeRun = ({
   learnerErrorsError = null,
 } = {}) => (command, args) => {
   if (command === "git") return `${TIP}\trefs/heads/main\n`;
-  if (command === "northflank" && args[0] === "list") return JSON.stringify({ runs });
+  if (command === "northflank" && args[0] === "list") {
+    const workflowAt = args.indexOf("--workflow");
+    return JSON.stringify({ runs: args[workflowAt + 1] === "waypoint-deploy" ? deployRuns : runs });
+  }
   if (command === "northflank" && args[0] === "exec") {
     if (learnerProbeError) throw learnerProbeError;
     return learnerProbe;
@@ -100,7 +114,34 @@ const fakeRun = ({
     return learnerLogs;
   }
   if (command === "northflank" && args[0] === "get") return JSON.stringify(detail);
-  if (command === "gh") return JSON.stringify(frontend);
+  if (command === "gh" && args[0] === "api") {
+    const queried = args[1].split("/commits/").at(-1);
+    const parent = commitParents[queried] ?? (queried === parentSha ? grandparentSha : parentSha);
+    return `${parent}\n`;
+  }
+  if (command === "gh" && args[1] === "view") {
+    const extraJobs = Object.values(extraAncestors)
+      .flatMap((ancestor) => Object.entries(ancestor.jobsByRun ?? {}))
+      .find(([runId]) => runId === args[2])?.[1];
+    const inGrandparent = grandparentFrontend.some((candidate) => String(candidate.databaseId) === args[2]);
+    const inParent = parentFrontend.some((candidate) => String(candidate.databaseId) === args[2]);
+    const entry = [...frontend, ...parentFrontend, ...grandparentFrontend].find((candidate) => String(candidate.databaseId) === args[2]);
+    const fallback = [
+      { name: "Publish image (backend)", conclusion: entry?.conclusion === "failure" ? "success" : entry?.conclusion ?? "success" },
+      { name: "Deploy frontend to Vercel", conclusion: entry?.conclusion ?? "success" },
+    ];
+    const jobs = extraJobs ?? (inGrandparent ? grandparentJobs ?? fallback : inParent ? parentJobs ?? fallback : releaseJobs ?? fallback);
+    return JSON.stringify({ jobs });
+  }
+  if (command === "gh") {
+    const commitAt = args.indexOf("--commit");
+    const commit = args[commitAt + 1];
+    const runsForCommit = commit === TIP ? frontend
+      : extraAncestors[commit]?.runs ?? (commit === parentSha ? parentFrontend
+      : commit === grandparentSha ? grandparentFrontend
+      : []);
+    return JSON.stringify(runsForCommit);
+  }
   throw new Error(`unexpected command: ${command} ${args.join(" ")}`);
 };
 
@@ -190,7 +231,7 @@ test("a release for an older commit is ignored, because a newer tip supersedes i
     now: () => AFTER_GRACE,
   });
   assert.equal(result.problems.length, 0);
-  assert.match(result.notes.join("\n"), new RegExp(`no waypoint-release run for main-${SHORT} yet`));
+  assert.match(result.notes.join("\n"), new RegExp(`no waypoint-release or waypoint-deploy run for main-${SHORT} yet`));
   assert.equal(needsAgent(result), false);
 });
 
@@ -209,7 +250,7 @@ test("readiness is not evidence while an earlier tip's release is still in fligh
     now: () => Date.parse(prior.startedAt) + 2 * 60 * 1000,
   });
   assert.equal(result.problems.length, 0);
-  assert.match(result.notes.join("\n"), new RegExp(`no waypoint-release run for main-${SHORT} yet`));
+  assert.match(result.notes.join("\n"), new RegExp(`no waypoint-release or waypoint-deploy run for main-${SHORT} yet`));
   assert.match(result.notes.join("\n"), /release window is open/);
   assert.equal(needsAgent(result), false);
 });
@@ -450,6 +491,237 @@ test("a skipped rerun does not hide an earlier frontend failure", async () => {
   assert.equal(needsAgent(result), true);
 });
 
+test("a frontend-only commit settles with no Northflank run in either workflow", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [],
+      deployRuns: [],
+      frontend: [{ databaseId: 7, conclusion: "success", status: "completed" }],
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.blind.length, 0);
+  assert.doesNotMatch(result.notes.join("\n"), /no .* run for/);
+  // The release-session watcher settles only with no Notes section, so a
+  // legitimate frontend-only release must leave none behind.
+  assert.doesNotMatch(report(result), /^Notes:$/m);
+  assert.equal(needsAgent(result), false);
+});
+
+test("a successful release run does not settle while a newer run for the tip is in progress", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [],
+      deployRuns: [],
+      frontend: [
+        { databaseId: 8, conclusion: null, status: "in_progress" },
+        { databaseId: 7, conclusion: "success", status: "completed" },
+      ],
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.match(result.notes.join("\n"), new RegExp(`no waypoint-release or waypoint-deploy run for main-${SHORT} yet`));
+  assert.match(report(result), /^Notes:$/m);
+  assert.equal(needsAgent(result), false);
+});
+
+const docsOnlyJobs = [
+  { name: "Code change guard", conclusion: "success" },
+  { name: "Publish image (backend)", conclusion: "skipped" },
+  { name: "Deploy frontend to Vercel", conclusion: "skipped" },
+];
+
+test("a docs-only tip after a cancelled code parent does not settle silently", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [],
+      deployRuns: [],
+      frontend: [{ databaseId: 11, conclusion: "success", status: "completed" }],
+      releaseJobs: docsOnlyJobs,
+      parentFrontend: [{ databaseId: 10, conclusion: "cancelled", status: "completed" }],
+      parentJobs: [
+        { name: "Code change guard", conclusion: "success" },
+        { name: "Publish image (auth)", conclusion: "cancelled" },
+        { name: "Deploy frontend to Vercel", conclusion: "skipped" },
+      ],
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.match(result.notes.join("\n"), /parent/);
+  assert.match(result.notes.join("\n"), /cancelled/);
+  assert.match(report(result), /^Notes:$/m);
+  assert.equal(needsAgent(result), false);
+});
+
+test("a docs-only tip after a successful parent release settles", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [],
+      deployRuns: [],
+      frontend: [{ databaseId: 11, conclusion: "success", status: "completed" }],
+      releaseJobs: docsOnlyJobs,
+      parentFrontend: [{ databaseId: 10, conclusion: "success", status: "completed" }],
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(result.blind.length, 0);
+  assert.doesNotMatch(result.notes.join("\n"), /parent/);
+  assert.doesNotMatch(report(result), /^Notes:$/m);
+  assert.equal(needsAgent(result), false);
+});
+
+test("cancelled code, then docs, then docs: the grandparent outcome keeps the tip unsettled", async () => {
+  // B (grandparent) carried code and was cancelled; D1 (parent) is a docs
+  // commit whose vacuous success must not settle D2 (the tip).
+  const result = await assess({
+    run: fakeRun({
+      runs: [],
+      deployRuns: [],
+      frontend: [{ databaseId: 31, conclusion: "success", status: "completed" }],
+      releaseJobs: docsOnlyJobs,
+      parentFrontend: [{ databaseId: 21, conclusion: "success", status: "completed" }],
+      parentJobs: docsOnlyJobs,
+      grandparentFrontend: [{ databaseId: 20, conclusion: "cancelled", status: "completed" }],
+      grandparentJobs: [
+        { name: "Code change guard", conclusion: "success" },
+        { name: "Publish image (auth)", conclusion: "cancelled" },
+        { name: "Deploy frontend to Vercel", conclusion: "skipped" },
+      ],
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.match(result.notes.join("\n"), /parent/);
+  assert.match(result.notes.join("\n"), /cancelled while carrying code/);
+  assert.match(report(result), /^Notes:$/m);
+  assert.equal(needsAgent(result), false);
+});
+
+test("a docs-only tip does not settle while a newer parent run is pending", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [],
+      deployRuns: [],
+      frontend: [{ databaseId: 31, conclusion: "success", status: "completed" }],
+      releaseJobs: docsOnlyJobs,
+      parentFrontend: [
+        { databaseId: 22, conclusion: null, status: "in_progress" },
+        { databaseId: 21, conclusion: "success", status: "completed" },
+      ],
+      parentJobs: [
+        { name: "Publish image (backend)", conclusion: "success" },
+        { name: "Deploy frontend to Vercel", conclusion: "success" },
+      ],
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.match(result.notes.join("\n"), /pending/);
+  assert.match(report(result), /^Notes:$/m);
+  assert.equal(needsAgent(result), false);
+});
+
+test("a docs-only tip does not settle through more than ten vacuous ancestors", async () => {
+  const chainShas = ["2", "3", "4", "5", "6", "7", "9", "a", "b", "c"].map((char) => char.repeat(40));
+  const commitParents = { [TIP]: chainShas[0] };
+  const extraAncestors = {};
+  chainShas.forEach((sha, index) => {
+    const runId = String(100 + index);
+    commitParents[sha] = chainShas[index + 1] ?? "1".repeat(40);
+    extraAncestors[sha] = {
+      runs: [{ databaseId: Number(runId), conclusion: "success", status: "completed" }],
+      jobsByRun: { [runId]: docsOnlyJobs },
+    };
+  });
+  const result = await assess({
+    run: fakeRun({
+      runs: [],
+      deployRuns: [],
+      frontend: [{ databaseId: 31, conclusion: "success", status: "completed" }],
+      releaseJobs: docsOnlyJobs,
+      extraAncestors,
+      commitParents,
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.match(result.notes.join("\n"), /within 10/);
+  assert.match(report(result), /^Notes:$/m);
+  assert.equal(needsAgent(result), false);
+});
+
+test("a missing Northflank run is only a short-lived note while the pipeline has not settled", async () => {
+  const result = await assess({
+    run: fakeRun({ runs: [], deployRuns: [] }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.match(result.notes.join("\n"), new RegExp(`no waypoint-release or waypoint-deploy run for main-${SHORT} yet`));
+  assert.equal(needsAgent(result), false);
+});
+
+test("a failed waypoint-deploy run is reported with its failing step", async () => {
+  const deployFailed = {
+    spec: { spec: { steps: [
+      { ref: "refuse-maintenance-marker", response: { status: "success" } },
+      { ref: "deploy-api-image", response: { status: "failure", error: { message: "image pull failed" } } },
+    ] } },
+  };
+  const result = await assess({
+    run: fakeRun({ deployRuns: [releaseRun({ status: "failure" })], detail: deployFailed }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.equal(result.problems[0].area, "release");
+  assert.match(result.problems[0].detail, /waypoint-deploy/);
+  assert.match(result.problems[0].detail, /step deploy-api-image reported failure \(API image did not deploy\): image pull failed/);
+  assert.equal(needsAgent(result), true);
+});
+
+test("a newer successful deploy supersedes an older failed full release for the tip", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [releaseRun({ id: "full-old", status: "failure", createdAt: "2026-11-10T22:00:00.000Z" })],
+      deployRuns: [releaseRun({ id: "deploy-new", createdAt: "2026-11-10T23:00:00.000Z" })],
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 0);
+  assert.equal(needsAgent(result), false);
+});
+
+test("a release workflow failure before any Northflank run is an incident naming the failed job", async () => {
+  const result = await assess({
+    run: fakeRun({
+      runs: [],
+      deployRuns: [],
+      frontend: [{ databaseId: 9, conclusion: "failure", status: "completed" }],
+      releaseJobs: [{ name: "Publish image (auth)", conclusion: "failure" }],
+    }),
+    read: healthyRead,
+    now: () => AFTER_GRACE,
+  });
+  assert.equal(result.problems.length, 1);
+  assert.equal(result.problems[0].area, "release");
+  assert.match(result.problems[0].summary, /release workflow/);
+  assert.match(result.problems[0].detail, /run 9; failed jobs: Publish image \(auth\)/);
+  assert.equal(needsAgent(result), true);
+});
+
 test("a broken watchdog wakes an agent instead of failing silently", async () => {
   const blind = () => {
     throw new Error("command not found");
@@ -478,7 +750,9 @@ test("blind release checks are not an incident while readiness is confirmed ok",
     now: () => AFTER_GRACE,
   });
   assert.equal(result.problems.length, 0);
-  assert.equal(result.blind.length, 3);
+  // Both Northflank workflow lists fail, plus the frontend check and the
+  // learner check; readiness alone confirms.
+  assert.equal(result.blind.length, 4);
   assert.equal(result.confirmed, 1);
   assert.equal(needsAgent(result), false);
 });

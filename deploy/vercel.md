@@ -42,10 +42,12 @@ your local shell environment, so export `BACKEND_URL`,
 `.vercelignore` patterns are anchored to the repository root.
 
 Vercel's Git integration does not deploy production. `vercel.mjs` disables Git
-deployments for `main`, and `.github/workflows/vercel-release.yml` creates a
-production deployment through the Vercel REST API only after the `Tests`
-workflow succeeds for the pushed `main` commit and the Northflank release for
-that same commit has verified. Preview branches keep their Git deployments.
+deployments for `main`, and the deploy job in `.github/workflows/release.yml`
+creates a production deployment through the Vercel REST API only after the
+`Tests` workflow succeeds for the pushed `main` commit, the pinned images
+publish, the release decision runs, and the Northflank job for that same
+commit has verified (or correctly needed no Northflank run). Preview
+branches keep their Git deployments.
 
 The config pins Bun `1.4.x`. The frontend build runs `typecheck` once before
 `vite build`, which needs Bun 1.4.
@@ -72,31 +74,31 @@ Set these repository settings in GitHub:
 
 Create the token in Vercel account settings with project scope for this project
 and a finite expiry. Vercel shows the value once. Store it with
-`gh secret set VERCEL_TOKEN`. Until `VERCEL_PROJECT_ID` is set, the workflow
-skips instead of failing.
+`gh secret set VERCEL_TOKEN`. Until `VERCEL_PROJECT_ID` is set, the deploy
+job skips instead of failing.
 
-The workflow creates a deployment with `gitSource` pinned to the exact tested
-`main` commit, then polls it until `READY`. Vercel builds with the project's
-production environment variables, so the runner does not need `BACKEND_URL`,
-the public URL, or the proxy secret. A manual dispatch requests the current
-`main` commit and requires a green `main` push Tests run for it. A
-documentation-only push skips the frontend deploy because the code gates did
-not run.
+The deploy job creates a deployment with `gitSource` pinned to the exact
+tested `main` commit, then polls it until `READY`. Vercel builds with the
+project's production environment variables, so the runner does not need
+`BACKEND_URL`, the public URL, or the proxy secret. A manual dispatch of
+`release.yml` releases the current `main` commit (with the `full` input to
+force the full Northflank release) and requires a green `main` Tests run for
+it. A documentation-only push skips the frontend deploy because the code
+gates did not run. Until `VERCEL_PROJECT_ID` is set, only this deploy job
+skips; image publishing and the Northflank decision still run.
 
-Before deploying, the workflow waits for the Northflank release of the same
-commit. It deploys only when that release verified, or when it was
-legitimately skipped as documentation-only. Manual dispatch follows the same
-rule; it proceeds at once when a verified Northflank run for the current
-`main` commit already exists, and otherwise waits up to 25 minutes for the
-in-flight run. A failed or timed-out wait fails the job without deploying, so
-production keeps the previous frontend. Dispatch `Request Northflank release`
-first and let it verify when no such run exists, then dispatch this workflow
-again.
+Ordering is a job dependency, not a wait: the deploy job needs the
+Northflank job in the same workflow, so it runs only after that release
+verified, or after a frontend-only decision needed no Northflank run. A
+failed Northflank request or verification fails the workflow without
+deploying, so production keeps the previous frontend. To retry, dispatch
+`release.yml` again for the same `main` commit (add the `full` input when a
+full release is required).
 
 Leave the project's Ignored Build Step empty. A skip command also cancels API
 and CLI deployments. During a database or API-contract migration no manual
-hold is needed because the deploy waits for Northflank automatically; see
-[the migration SOP](MIGRATIONS.md).
+hold is needed because a pending migration always takes the full Northflank
+release before this job runs; see [the migration SOP](MIGRATIONS.md).
 
 See [the deployment index](README.md) for the shared runtime and reverse-proxy contracts.
 

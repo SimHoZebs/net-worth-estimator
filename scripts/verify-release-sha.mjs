@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Verifies that a release targets a commit that passed the Tests gates.
-// Shared by the Northflank and Vercel release workflows so a fix to the SHA
-// check, the green-main-run requirement, or the dispatch-ref rule applies to
-// both gates. Reads its entire context from the caller's env.
+// Shared by the Northflank request and Vercel deploy jobs in the unified
+// release workflow so a fix to the SHA check, the green-main-run
+// requirement, or the dispatch-ref rule applies to both gates. Reads its
+// entire context from the caller's env.
 const sha = process.env.RELEASE_SHA;
 if (!/^[a-f0-9]{40}$/.test(sha || "")) throw new Error("A full release SHA is required");
 

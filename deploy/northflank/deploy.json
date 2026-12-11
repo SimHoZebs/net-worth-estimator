@@ -1,0 +1,73 @@
+{
+  "name": "waypoint-deploy",
+  "description": "Replace only the API image with the pinned registry image. Refuses while a maintenance marker strands the volume, then waits for the new container to run.",
+  "apiVersion": "v1.2",
+  "arguments": { "RELEASE_SHA": "", "API_IMAGE": "" },
+  "options": { "autorun": false, "concurrencyPolicy": "queue" },
+  "triggers": [
+    {
+      "kind": "webhook",
+      "ref": "deploy-hook",
+      "spec": { "token": "INJECT_PRIVATE_WEBHOOK_TOKEN" }
+    }
+  ],
+  "spec": {
+    "kind": "Workflow",
+    "spec": {
+      "type": "sequential",
+      "steps": [
+        {
+          "kind": "Condition",
+          "ref": "await-api-running",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "running",
+              "data": { "serviceId": "nwe-api", "timeoutDuration": 600 }
+            }
+          }
+        },
+        {
+          "kind": "Action",
+          "ref": "refuse-maintenance-marker",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "execute",
+              "condition": "running",
+              "data": {
+                "serviceId": "nwe-api",
+                "command": "/bin/sh -c 'if [ -e /data/waypoint-maintenance ]; then echo \"maintenance marker present: refusing a short deploy over a stranded window\" >&2; exit 1; fi'",
+                "options": { "dispatchOnly": false },
+                "user": "10001",
+                "group": "10001"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Release",
+          "ref": "deploy-api-image",
+          "condition": "running",
+          "timeoutDuration": 600,
+          "spec": {
+            "type": "registry",
+            "origin": { "imagePath": "${args.API_IMAGE}" },
+            "target": { "id": "nwe-api", "type": "service" }
+          }
+        },
+        {
+          "kind": "Condition",
+          "ref": "await-api-container",
+          "spec": {
+            "kind": "Service",
+            "spec": {
+              "type": "running",
+              "data": { "serviceId": "nwe-api", "timeoutDuration": 600 }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

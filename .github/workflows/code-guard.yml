@@ -1,6 +1,6 @@
 name: Code change guard
 
-# Shared by the release workflows. A docs-only Tests run finishes green with
+# Shared by the release workflow. A docs-only Tests run finishes green with
 # its code jobs skipped, so a release must not be requested for it even though
 # workflow_run still fires. Dispatch always runs the guard.
 on:

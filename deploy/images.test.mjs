@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-const workflow = readFileSync(new URL("../.github/workflows/images.yml", import.meta.url), "utf8");
+const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
+// The publish job is the former images workflow folded into release.yml;
+// its checks stay scoped to that job because the rest of the file carries
+// the Northflank and Vercel credentials.
+const publishJob = workflow.slice(workflow.indexOf("\n  publish:"), workflow.indexOf("\n  decide:"));
 const dockerfiles = {
   backend: readFileSync(new URL("../backend/Dockerfile", import.meta.url), "utf8"),
   frontend: readFileSync(new URL("../frontend/Dockerfile", import.meta.url), "utf8"),
@@ -108,14 +112,15 @@ const changesInput = (roots, changed, excluded = []) =>
 // are owned by scripts/ci-code-gate.test.mjs; this test keeps only the
 // image-publishing specifics.
 test("publishes commit-addressed images with pinned actions and no latest tag", () => {
-  assert.doesNotMatch(workflow, /pull_request|secrets\.(?!GITHUB_TOKEN)/);
-  assert.match(workflow, /packages: write/);
-  assert.match(workflow, /persist-credentials: false/);
-  assert.match(workflow, /sha-\$\{\{ github\.event_name == 'workflow_run'/);
-  assert.match(workflow, /head_sha \|\| github\.sha/);
-  assert.doesNotMatch(workflow, /:latest\b/);
-  for (const [, ref] of workflow.matchAll(/uses: (\S+)/g)) {
-    assert.match(ref, /^(?:\.\/\S+|[^@\s]+@[a-f0-9]{40})$/);
+  assert.ok(publishJob.length > 0, "release workflow must carry the publish job");
+  assert.doesNotMatch(publishJob, /pull_request|secrets\.(?!GITHUB_TOKEN)/);
+  assert.match(publishJob, /packages: write/);
+  assert.match(publishJob, /persist-credentials: false/);
+  assert.match(publishJob, /sha-\$\{\{ github\.event_name == 'workflow_run'/);
+  assert.match(publishJob, /head_sha \|\| github\.sha/);
+  assert.doesNotMatch(publishJob, /:latest\b/);
+  for (const [, ref] of publishJob.matchAll(/uses: (\S+)/g)) {
+    assert.match(ref, /^[^@\s]+@[a-f0-9]{40}$/);
   }
 });
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Follow the production release of one landed commit (default HEAD).
-#   1. Wait for the Northflank and Vercel release workflows.
+#   1. Wait for the unified release workflow.
 #   2. Check production every five minutes, for up to six hours.
 # Exits 0 once production is healthy at the commit. Exits 1 with the report
 # after two consecutive incidents, or when six hours pass without settling.
@@ -14,24 +14,23 @@ fi
 sha="$(git rev-parse --verify "${1:-HEAD}^{commit}")"
 cd "$(dirname "$0")/.."
 
-# Release runs list under the main tip at creation time, so match both
-# workflows by commit and fall through to the production check when a later
-# push hides one.
-for workflow in northflank-release.yml vercel-release.yml; do
-  run=""
-  for _ in 1 2 3 4 5 6; do
-    run="$(gh run list --commit "$sha" --workflow "$workflow" --limit 1 \
-      --json databaseId --jq '.[0].databaseId // empty')" || run=""
-    [ -n "$run" ] && break
-    sleep "${WATCH_LOOKUP_SECONDS:-5}"
-  done
-  if [ -z "$run" ]; then
-    echo "No $workflow run listed for $sha; relying on the production check."
-    continue
-  fi
+# Release runs list under the main tip at creation time, so match the
+# release workflow by commit and fall through to the production check when
+# a later push hides it.
+workflow="release.yml"
+run=""
+for _ in 1 2 3 4 5 6; do
+  run="$(gh run list --commit "$sha" --workflow "$workflow" --limit 1 \
+    --json databaseId --jq '.[0].databaseId // empty')" || run=""
+  [ -n "$run" ] && break
+  sleep "${WATCH_LOOKUP_SECONDS:-5}"
+done
+if [ -z "$run" ]; then
+  echo "No $workflow run listed for $sha; relying on the production check."
+else
   echo "Watching $workflow run $run"
   gh run watch "$run" --exit-status --interval 10 || echo "$workflow run $run did not succeed."
-done
+fi
 
 # The incident check exits 0 for an incident and nonzero when healthy.
 incidents=0

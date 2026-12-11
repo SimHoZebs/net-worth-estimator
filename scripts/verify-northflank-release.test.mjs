@@ -169,6 +169,52 @@ test("rejects an explicit nonzero await-migration exit code", async () => {
   );
 });
 
+const refuseStep = { kind: "Action", ref: "refuse-maintenance-marker", response: { status: "success", attempts: 1 } };
+const apiDeploy = { kind: "Release", ref: "deploy-api-image", response: { status: "success", attempts: 1 } };
+const deployEnv = { ...baseEnv, NORTHFLANK_WORKFLOW_ID: "waypoint-deploy" };
+const deployDetail = (steps) => ({ data: { ...exactRun, spec: { kind: "Workflow", spec: { type: "sequential", steps } } } });
+
+test("verifies a waypoint-deploy run by its refuse and deploy steps plus readiness exactly ok", async () => {
+  const calls = [];
+  const result = await verifyNorthflankRelease({
+    env: deployEnv,
+    fetchImpl: successfulFetch({ detail: deployDetail([refuseStep, apiDeploy]), calls }),
+    sleep: async () => {},
+    now: () => 1000,
+  });
+  assert.match(result.message, /deploy-api-image succeeded/);
+  assert.ok(calls.some((call) => call.url.includes("/workflows/waypoint-deploy/runs?per_page=100&page=1")));
+});
+
+test("rejects waypoint-deploy runs that bypass the marker refusal or never deploy", async () => {
+  const cases = [
+    { detail: deployDetail([{ ...refuseStep, response: { status: "failure" } }, apiDeploy]), error: /refuse-maintenance-marker step.*did not succeed/ },
+    { detail: deployDetail([apiDeploy]), error: /has no refuse-maintenance-marker step/ },
+    { detail: deployDetail([refuseStep]), error: /has no deploy-api-image step/ },
+    { detail: deployDetail([refuseStep, { ...apiDeploy, response: { status: "failure" } }]), error: /deploy-api-image step.*did not succeed/ },
+  ];
+  for (const { detail, error } of cases) {
+    await assert.rejects(
+      verifyNorthflankRelease({
+        env: deployEnv,
+        fetchImpl: successfulFetch({ detail }),
+        sleep: async () => {},
+        now: () => 1000,
+      }),
+      error,
+    );
+  }
+  await assert.rejects(
+    verifyNorthflankRelease({
+      env: { ...deployEnv, NORTHFLANK_VERIFY_TIMEOUT_MS: "1" },
+      fetchImpl: successfulFetch({ detail: deployDetail([refuseStep, apiDeploy]), readiness: "maintenance" }),
+      sleep: async () => {},
+      now: () => 1000,
+    }),
+    /exactly ok/,
+  );
+});
+
 test("readiness must be exactly ok", async () => {
   for (const readiness of ["ok\n", " ok", "ok ", "maintenance", "", "ok\nok"]) {
     await assert.rejects(

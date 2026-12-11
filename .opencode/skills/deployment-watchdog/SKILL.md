@@ -38,11 +38,26 @@ advanced.
      learner section below.
 3. Fix forward. Reproduce the failing step before and after the change.
 4. Re-run the release for the current `main` tip.
-5. Verify: the `prepare-migration` reset exits zero, every `wait-migration-N`
-   step exits zero, the `await-migration` step exits zero (await-migration exit
-   0, meaning migrate.sh exited 0 and wrote ok; the `migrate` dispatch only
-   hands the body off), readiness answers `ok`, and the
-   frontend serves the landed commit. Record the run ID and the evidence.
+5. Verify against the release type the run actually took. Full
+   (`waypoint-release`): the `prepare-migration` reset exits zero, every
+   `wait-migration-N` step exits zero, the `await-migration` step exits zero
+   (await-migration exit 0, meaning migrate.sh exited 0 and wrote ok; the
+   `migrate` dispatch only hands the body off), readiness answers `ok`, and
+   the frontend serves the landed commit. Short API deploy (`waypoint-deploy`): the
+   `refuse-maintenance-marker` and `deploy-api-image` steps succeed and
+   readiness answers `ok`; there is no migration step. Frontend-only: no
+   Northflank run exists for the commit in either workflow, the unified
+   `release.yml` run succeeded carrying code with no newer run for the tip
+   still queued or in progress, and production is healthy; that settles the
+   watcher with no `Notes:` section. A successful docs-only run (publish
+   skipped) settles only when the walk up its ancestors (bounded at ten
+   commits, skipping vacuous docs-only successes, with no newer pending
+   run at any level) reaches a code-carrying ancestor whose release run
+   succeeded with publish successful; a cancelled or failed code-carrying
+   ancestor, a pending ancestor re-dispatch, an over-long vacuous chain,
+   or an unverifiable ancestor outcome stays unsettled with a note saying
+   why.
+   Record the run ID and the evidence.
 
 ## Learner provider down
 
@@ -102,13 +117,14 @@ newer commit that contains it, never older code.
 - Never restore a database backup.
 - Never touch another session's worktree, branch, or uncommitted files. Restore
   foreign state byte-identical if a pass disturbs it.
-- Preserve the release webhook token, arguments, and argument overrides when
-  updating the workflow definition, and read the applied definition back.
+- Preserve both webhook tokens (`waypoint-release` and `waypoint-deploy`),
+  their arguments, and argument overrides when updating either workflow
+  definition, and read the applied definition back.
 - Record the run ID, the failed step, the fix, and the verification.
 
 ## Commands
 
 - Detect: `node deploy/watchdog/incident.mjs`
-- Inspect a run: `northflank get workflow-run --project net-worth --workflow waypoint-release --run <id> --output json`
+- Inspect a run: `northflank get workflow-run --project net-worth --workflow waypoint-release --run <id> --output json` (or `--workflow waypoint-deploy` for a short API deploy)
 - Inspect logs: `northflank get service logs --project net-worth --service nwe-api`
-- Re-request the release: `gh workflow run northflank-release.yml --ref main`
+- Re-request the release: `gh workflow run release.yml --ref main` (add `-f full=true` to force the full `waypoint-release` path)

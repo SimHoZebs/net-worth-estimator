@@ -1,16 +1,19 @@
 # GHCR container images
 
-`.github/workflows/images.yml` publishes each tested `main` commit on GitHub
-Actions, after the `Tests` workflow succeeds. A documentation-only push leaves
-the code gates skipped, so no `sha-<full commit>` tag is created for that
-commit. It builds a Linux AMD64 image only when that component changed since
-the last published image; otherwise it retags
-the previous immutable digest. Every component still receives a
-`sha-<full commit>` tag and OCI source/revision labels. A retagged image keeps
-the original build's revision label while its tag records the release commit.
-The workflow uses its
-short-lived `GITHUB_TOKEN`, not a personal token. Every action is pinned to a
-commit. No deployment credentials enter the build.
+The publish job in `.github/workflows/release.yml` publishes each tested
+`main` commit on GitHub Actions, after the `Tests` workflow succeeds. A
+documentation-only push leaves the code gates skipped, so no
+`sha-<full commit>` tag is created for that commit. It builds a Linux AMD64
+image only when that component changed since the last published image;
+otherwise it retags the previous immutable digest. Every component still
+receives a `sha-<full commit>` tag and OCI source/revision labels. A retagged
+image keeps the original build's revision label while its tag records the
+release commit. The publish job uses its short-lived `GITHUB_TOKEN`, not a
+personal token. Every action is pinned to a commit. No deployment
+credentials enter the build. Because reuse retags the same digest, a
+frontend-only commit's backend-northflank and auth tags already carry the
+production digests: the release decision compares those digests, not the
+tags, to skip Northflank for such commits.
 
 | Image | Runtime |
 | --- | --- |
@@ -28,11 +31,12 @@ GitHub package settings before anonymous hosts pull them. Do not use an expiring
 workflow token as a production registry credential. Production pins resolved
 image digests, and only advances after the complete publishing workflow succeeds.
 Keep the previous digest references for rollback. Databases and runtime secrets
-remain on the existing hosts. Northflank deploys the pinned backend-northflank
-and Better Auth images; Vercel deploys the frontend from the gated `Tests`
-result.
+remain on the existing hosts. In the same release workflow, Northflank
+deploys the pinned backend-northflank and Better Auth images when the
+decision needs them (and is skipped entirely when both digests still match
+production); Vercel then deploys the frontend from the gated `Tests` result.
 
-Validate the publisher with `actionlint .github/workflows/images.yml`,
+Validate the publisher with `actionlint .github/workflows/release.yml`,
 `node --test deploy/images.test.mjs`, and
 `node --test scripts/ci-code-gate.test.mjs`. The first successful Actions run
 verifies the actual registry upload. Verify anonymous manifest access before cutover.

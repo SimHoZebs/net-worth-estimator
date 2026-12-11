@@ -29,6 +29,17 @@ shared application database before `/app/server`. An unavailable ML provider
 never delays or blocks this boot. Do not change the identity provider or issuer
 as part of adopting this packaging.
 
+`deploy.json` is the short companion workflow `waypoint-deploy` for releases
+that change only the API image (see [the release
+gates](../../docs/release-gates.md)). It is also self-contained: it refuses
+to run while `/data/waypoint-maintenance` exists, deploys the pinned API
+image as a registry release, and waits for the new container to run. It
+creates no marker, takes no identity backup, and runs no migration, so a
+stranded maintenance window is never bypassed by it; recover that window
+through the full release instead. Both definitions use the
+`INJECT_PRIVATE_WEBHOOK_TOKEN` placeholder convention described under
+[Release and deploy webhooks](#release-and-deploy-webhooks).
+
 The existing API volume holds three current application databases whose paths
 come from the service environment:
 
@@ -166,6 +177,8 @@ Use the authenticated CLI for operations:
 ```bash
 northflank list workflow-runs --project net-worth --workflow waypoint-release
 northflank get workflow-run --project net-worth --workflow waypoint-release --run RUN_ID
+northflank list workflow-runs --project net-worth --workflow waypoint-deploy
+northflank get workflow-run --project net-worth --workflow waypoint-deploy --run RUN_ID
 northflank get service logs --project net-worth --service nwe-api
 ```
 
@@ -175,32 +188,106 @@ Platform behavior to plan around:
 - The boot command nests under `deployment.docker` in the service definition.
 - Builds run one at a time, and Dockerfile names must match exactly.
 
-## Release webhook
+## Release and deploy webhooks
 
-At installation, replace `INJECT_PRIVATE_WEBHOOK_TOKEN` in `release.json`
-with a new private token and keep that value when applying later definition
-updates. Save the resulting webhook URL as the GitHub Actions secret through
-standard input, never command arguments, and never commit the token or URL.
-Northflank accepts `RELEASE_SHA`, `API_IMAGE`, `IDENTITY_IMAGE`,
-`IDENTITY_SERVICE_ID`, and `IDENTITY_DATABASE_ADDON_ID` in the URL query, not a
-POST body. `RELEASE_SHA` is recorded for identification; the image references
-drive the deployment. The two identity IDs are prepared Northflank IDs that the
-gated workflow supplies automatically; they are needed explicitly only for a
-manual run. [`release.json`](release.json) owns the argument list.
+Two Northflank workflows carry two private webhook tokens, and GitHub only
+ever requests them; no Northflank write credential lives in GitHub:
 
-The dispatch name is `main-<12-char-sha>`, within Northflank's 39-character run-name limit. After dispatch, a separate GitHub job
-reads Northflank through the public REST API and requires that exact run to be
-concluded and successful, its `prepare-migration` reset to have succeeded, its
-`migrate` dispatch to have succeeded, its `wait-migration-1` through
-`wait-migration-10` steps to have succeeded, its
-`await-migration` step to have succeeded with exit code zero (await-migration
-exit 0, meaning migrate.sh exited 0 and wrote ok), and public `/readyz` to
-return exactly `ok`. This is read-only. It requires
-a repository secret named `NORTHFLANK_API_TOKEN` with
-**Project > Workflows > Runs > Read** permission; this is distinct from the
-expired local Komodo token and no token value belongs in Git. Without that
-secret the verification job fails after dispatch, so configure it before
-relying on the release workflow.
+| Workflow | Definition | GitHub secret | Query arguments |
+| --- | --- | --- | --- |
+| `waypoint-release` (full) | [`release.json`](release.json) | `NORTHFLANK_RELEASE_WEBHOOK` | `RELEASE_SHA`, `API_IMAGE`, `IDENTITY_IMAGE`, `IDENTITY_SERVICE_ID`, `IDENTITY_DATABASE_ADDON_ID` |
+| `waypoint-deploy` (API only) | [`deploy.json`](deploy.json) | `NORTHFLANK_DEPLOY_WEBHOOK` | `RELEASE_SHA`, `API_IMAGE` |
+
+Northflank accepts the arguments in the URL query, not a POST body.
+`RELEASE_SHA` is recorded for identification; the image references drive the
+deployment. The two identity IDs are prepared Northflank IDs that the
+release workflow supplies automatically; they are needed explicitly only
+for a manual full run. Each definition owns its argument list.
+
+At installation, replace `INJECT_PRIVATE_WEBHOOK_TOKEN` in a scratch copy of
+the definition (never the committed file) with a new private token and keep
+that value when applying later definition updates. Save the resulting
+webhook URL as the GitHub Actions secret through standard input, never
+command arguments, and never commit or print the token or URL.
+
+The dispatch name is `main-<12-char-sha>`, within Northflank's 39-character
+run-name limit, for both workflows. After dispatch, the release workflow
+reads Northflank through the public REST API and requires that exact run to
+be concluded and successful plus public `/readyz` to return exactly `ok`.
+For a full release it additionally requires the `prepare-migration` reset,
+the `migrate` dispatch, `wait-migration-1` through `wait-migration-10`, and
+the `await-migration` verdict (exit 0, meaning migrate.sh exited 0 and wrote
+ok) to have succeeded. For a short API deploy it requires the
+`refuse-maintenance-marker` and `deploy-api-image` steps to have succeeded.
+This is read-only. It requires a repository secret named
+`NORTHFLANK_API_TOKEN` with **Project > Workflows > Runs > Read**
+permission (the same token also lists both workflows for the release
+decision); this is distinct from the expired local Komodo token and no
+token value belongs in Git. Without that secret the verification step fails
+after dispatch, so configure it before relying on the release workflow.
+
+### One-time setup for `waypoint-deploy`
+
+Do this once, before landing the unified release workflow on `main`, so
+every release keeps working across the cutover. The old
+`waypoint-release` webhook secret and its committed `release.json`
+definition are unaffected (this setup does not change the full workflow),
+and the old release workflows keep using them until they are deleted by
+that landing. Until `NORTHFLANK_DEPLOY_WEBHOOK` is set, the release
+decision also falls back to full for API-only changes, so landing first
+would still release safely; setting the secret first is what avoids those
+extra full windows.
+
+Work in a private scratch directory outside the repository (mode 0700,
+files 0600). Generate a new private token for the short deploy, replace
+`INJECT_PRIVATE_WEBHOOK_TOKEN` in a scratch copy of `deploy.json` with it,
+and create the workflow from that copy:
+
+```bash
+mkdir -p ~/.local/share/opencode/scratch/release-only-setup
+chmod 700 ~/.local/share/opencode/scratch/release-only-setup
+cp deploy/northflank/deploy.json ~/.local/share/opencode/scratch/release-only-setup/deploy.json
+chmod 600 ~/.local/share/opencode/scratch/release-only-setup/deploy.json
+# Edit the scratch copy only: replace INJECT_PRIVATE_WEBHOOK_TOKEN with a
+# fresh `openssl rand -hex 32` value. Never edit the committed file.
+northflank create workflow --project net-worth \
+  -f ~/.local/share/opencode/scratch/release-only-setup/deploy.json \
+  --output json
+```
+
+Read the created definition back and confirm its name, steps, and token
+match the scratch copy (compare without printing the token):
+
+```bash
+northflank get workflow --project net-worth --workflow waypoint-deploy --output json \
+  > ~/.local/share/opencode/scratch/release-only-setup/waypoint-deploy.live.json
+chmod 600 ~/.local/share/opencode/scratch/release-only-setup/waypoint-deploy.live.json
+```
+
+Take the webhook URL for the `deploy-hook` trigger from the Northflank UI
+or that read-back, and store it through standard input:
+
+```bash
+printf %s "$DEPLOY_WEBHOOK_URL" | gh secret set NORTHFLANK_DEPLOY_WEBHOOK
+```
+
+Finally, read the live `waypoint-release` definition back (read-only; do
+not update it) and confirm it still matches the committed `release.json`:
+`deploy-identity-image` after `stage-images-and-backup` and before
+`await-api-container`, with its existing trigger token unchanged, so the
+existing `NORTHFLANK_RELEASE_WEBHOOK` secret keeps working:
+
+```bash
+northflank get workflow --project net-worth --workflow waypoint-release --output json \
+  > ~/.local/share/opencode/scratch/release-only-setup/waypoint-release.live.json
+chmod 600 ~/.local/share/opencode/scratch/release-only-setup/waypoint-release.live.json
+```
+
+Delete the scratch copies (they hold the new deploy token) when the
+read-backs confirm both definitions and the secret is set. After landing, confirm the
+first release run for the landing commit exists; if none appears within a
+few minutes, dispatch it manually with
+`gh workflow run release.yml --ref main`.
 
 ## Release window and recovery
 
@@ -220,6 +307,19 @@ the maintenance answer survives retries; any other target keeps answering
 they touch different resources (identity addon vs API service); the identity
 image still deploys after that parallel block, so the backup completes first
 and the API container is already settled when the migration attaches to it.
+That identity rollout's duration is the settle buffer against Northflank
+refusing an execute command against a container replaced moments earlier
+(`No running container found`, commits 53444beb and e252e7f4), so the
+identity step stays between the parallel stage and `await-api-container`.
+
+The short `waypoint-deploy` path has no maintenance window: it waits for
+the running API, refuses while the marker exists, replaces the API image,
+and waits for the new container. The old container stops as the new one
+starts (one read-write-once volume), so readiness dips only for that
+replacement instead of the whole migration window. If its refusal fires,
+a full release is stranded in maintenance; recover that window through
+the full release below and never clear the marker just to let a short
+deploy through.
 
 If the service is not running before a release, restart it before requesting
 the release so the marker execute action has a container to reach.
@@ -248,8 +348,9 @@ Northflank can still refuse that command with `No running container found`
 when the container was replaced moments earlier. The migration never mutates
 the database before it publishes, so a refused command leaves the API in
 maintenance with the database unchanged. Request the release again. A GitHub
-manual dispatch of the release workflow requests the current `main` commit and
-its published images, so use it while `main` still points at the failed commit.
+manual dispatch of `release.yml` requests the current `main` commit and
+its published images (add the `full` input to force `waypoint-release`),
+so use it while `main` still points at the failed commit.
 To release the failed target exactly, run the workflow from the Northflank UI
 or API with `RELEASE_SHA`, `API_IMAGE`, `IDENTITY_IMAGE`, `IDENTITY_SERVICE_ID`,
 and `IDENTITY_DATABASE_ADDON_ID` overridden to that target's values, as

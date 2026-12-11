@@ -4,10 +4,11 @@
 
 `deploy/migrate.sh` is a small generic safety frame. The API image carries
 it at `/app/migrate.sh`, beside an optional `/app/pending-migration.sh`.
-The Northflank release runs the frame from the target image with the API
-stopped; see [the Northflank deployment guide](northflank/README.md) for
-the release window, execute limits, and stranded-window recovery. The
-server never invokes the frame. Northflank is the only production
+The full Northflank release (`waypoint-release`) runs the frame from the
+target image with the API stopped; see [the Northflank deployment
+guide](northflank/README.md) for the release window, execute limits, and
+stranded-window recovery. The server never invokes the frame. The short
+`waypoint-deploy` path never runs it. Northflank is the only production
 database target.
 
 Financial data must survive every schema upgrade. Never remove or reset
@@ -91,13 +92,14 @@ stays: a hot rollback journal (`<db>-journal`) refuses.
 3. Land the pending script with the schema change it belongs to. The
    Docker build glob-copies `deploy/pending-migration.sh*` beside
    `migrate.sh`, so the image succeeds with or without the file and
-   carries it only when present. Release through
-   the Northflank workflow like any other commit; the frame runs with
-   the API stopped by the maintenance window.
+   carries it only when present. While the file is present in the release
+   commit, the release decision always takes the full `waypoint-release`
+   workflow, never the short API deploy; the frame runs with the API
+   stopped by the maintenance window.
 4. Verify the release: migration exit 0, the published database passes
    integrity and foreign-key checks plus the pending postconditions,
-   and readiness returns exactly `ok` (owned by the Northflank release
-   verification; see the Northflank guide).
+   and readiness returns exactly `ok` (owned by the full Northflank
+   release verification; see the Northflank guide).
 5. Delete `deploy/pending-migration.sh` in a separate reviewed commit
    only after the production database has applied it and a rerun has
    reported `already applied`. The next release then takes the

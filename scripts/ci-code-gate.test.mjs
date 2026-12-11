@@ -9,11 +9,7 @@ import { codeRanInTestsRun, isDocPath, isDocsOnly } from "./ci-code-gate.mjs";
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
 const classifier = new URL("./ci-code-gate.mjs", import.meta.url).pathname;
 const testsWorkflow = read("../.github/workflows/tests.yml");
-const releaseWorkflows = [
-  "../.github/workflows/images.yml",
-  "../.github/workflows/northflank-release.yml",
-  "../.github/workflows/vercel-release.yml",
-].map(read);
+const releaseWorkflows = ["../.github/workflows/release.yml"].map(read);
 const guardWorkflow = read("../.github/workflows/code-guard.yml");
 
 function classify(input) {
@@ -190,9 +186,13 @@ test("release workflows watch Tests and skip docs-only runs but keep dispatch", 
     assert.match(jobBlock(workflow, "code-guard"), /uses: \.\/\.github\/workflows\/code-guard\.yml/, `workflow ${index}`);
   }
 
-  // Vercel skips its guard when no project is configured, in addition to the
-  // shared dispatch and docs-only checks.
-  assert.match(jobBlock(releaseWorkflows[2], "code-guard"), /^    if: vars\.VERCEL_PROJECT_ID != ''$/m);
+  // The unified workflow skips only the Vercel deploy job when no project is
+  // configured; publishing and Northflank still run, as they did when the
+  // three workflows were separate.
+  const deployJob = jobBlock(releaseWorkflows[0], "deploy");
+  assert.match(deployJob, /vars\.VERCEL_PROJECT_ID != ''/);
+  assert.match(deployJob, /needs\.code-guard\.outputs\.code == 'true'/);
+  assert.match(deployJob, /needs: \[code-guard, publish, decide, northflank\]/);
 });
 
 test("Tests-run guard reads the gate conclusion through the API", async () => {

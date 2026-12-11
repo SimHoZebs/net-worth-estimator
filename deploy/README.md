@@ -2,7 +2,7 @@
 
 The frontend and API can use different providers. They share one public browser origin through a reverse proxy, and neither application contains provider addresses. SQLite and Better Auth remain separate stateful dependencies. Database-engine and identity-provider migrations are outside this contract.
 
-Schema upgrades run through the migration frame in `MIGRATIONS.md`. The Northflank release invokes the target image's `/app/migrate.sh` with the API stopped; it is not part of server startup. Stop all API writers and take a verified backup before any migration.
+Schema upgrades run through the migration frame in `MIGRATIONS.md`. The full Northflank release (`waypoint-release`) invokes the target image's `/app/migrate.sh` with the API stopped; it is not part of server startup. Stop all API writers and take a verified backup before any migration. A commit carrying `deploy/pending-migration.sh` always takes that full release. A commit that changes only the API image, with no pending migration, takes the short `waypoint-deploy` path instead: it replaces the API image with no maintenance window and no migration. See [the release gates](../docs/release-gates.md) for how the release workflow chooses between frontend-only, API, and full per commit.
 
 `backend/Dockerfile` has a default Go-only target plus an explicit `northflank` target that adds the Python ML sidecar and its supervisor. `deploy/` owns the host adapters and runtime hooks that wrap either image, including the boot wrapper, the migration body, and the release definitions.
 
@@ -90,8 +90,8 @@ Deliver stochastic POST responses incrementally. Preserve `text/event-stream`, d
 
 ## Deployment guides
 
-- [Vercel frontend](vercel.md) — project settings, env vars, preview isolation, gated production deploy.
-- [Northflank Sandbox](northflank/README.md) — pinned images, release webhook, ML sidecar supervisor, maintenance window.
+- [Vercel frontend](vercel.md) — project settings, env vars, preview isolation, gated production deploy in the unified release workflow.
+- [Northflank Sandbox](northflank/README.md) — pinned images, release and deploy webhooks, ML sidecar supervisor, maintenance window.
 - [GHCR container images](images.md) — published images, digest pins, publisher checks.
 - [Database migrations](MIGRATIONS.md) — the `/app/migrate.sh` frame and the optional pending-migration contract.
 - [Deployment watchdog](../.opencode/skills/deployment-watchdog/SKILL.md) — fix a failed release, the failure classes, and the boundaries.

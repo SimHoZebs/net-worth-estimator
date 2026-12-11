@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -56,7 +56,8 @@ test("a failed run lookup is retried", (t) => {
   assert.match(tests.stdout, /watched 42/);
   const release = watch(t, "watch-release", { failFirstList: true, check: healthy(head) });
   assert.equal(release.status, 0, release.stderr);
-  assert.equal(release.stdout.match(/watched 42/g)?.length, 2);
+  // One unified release workflow replaced the old Northflank and Vercel pair.
+  assert.equal(release.stdout.match(/watched 42/g)?.length, 1);
 });
 
 test("watch-release settles only when production is healthy at the commit", (t) => {
@@ -64,6 +65,12 @@ test("watch-release settles only when production is healthy at the commit", (t) 
   assert.equal(settled.status, 0, settled.stdout + settled.stderr);
   assert.equal(watch(t, "watch-release", { check: healthy("0".repeat(40)) }).status, 1);
   assert.equal(watch(t, "watch-release", { check: healthy(head, "\\n\\nNotes:\\n- open") }).status, 1);
+});
+
+test("watch-release watches only the unified release workflow", () => {
+  const script = readFileSync(new URL("./watch-release", import.meta.url), "utf8");
+  assert.match(script, /^workflow="release\.yml"$/m);
+  assert.doesNotMatch(script, /northflank-release\.yml|vercel-release\.yml/);
 });
 
 test("watch-release reports after two consecutive incidents", (t) => {
