@@ -457,7 +457,7 @@ try {
       "-v", `${dataDir}:/data`, "--user", `${uid}:${gid}`,
       "--env", "NET_WORTH_ESTIMATOR_DB=/data/migrate-candidate.db",
       apiTag, "/app/migrate.sh"], { timeout: 600_000, log: resolve(logDir, "migrate.log") });
-    assert.match(out, /verified, nothing to do/, "complete target must repeat read-only with no writes");
+    assert.match(out, /no pending migration, nothing to do/, "complete target must repeat read-only with no writes");
     const { stdout: integrity } = await run("docker", ["run", "--rm", "--network", "none",
       "-v", `${dataDir}:/data`, "--user", `${uid}:${gid}`, apiTag,
       "sqlite3", "/data/migrate-candidate.db", "PRAGMA integrity_check;"]);

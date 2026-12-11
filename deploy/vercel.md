@@ -8,7 +8,7 @@ Set these variables in Vercel's Environment Variables settings:
 
 | Variable | Example |
 | --- | --- |
-| `BACKEND_URL` | `https://your-api.onrender.com` |
+| `BACKEND_URL` | `https://your-api.example.com` |
 | `NET_WORTH_ESTIMATOR_PUBLIC_URL` | `https://app.example.com` |
 | `NET_WORTH_ESTIMATOR_PROXY_SECRET` | The same private secret as the API |
 | `NET_WORTH_ESTIMATOR_AUTH_ISSUER` | The canonical Better Auth issuer origin |

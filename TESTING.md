@@ -24,11 +24,11 @@ Temp files stay on disk. `/tmp` is RAM-backed on the dev machine, so the repo en
 
 The root aliases are `bun run test:unit`, `bun run test:integration`, and `E2E_TEST_MUTATIONS=1 bun run test:e2e`. The e2e alias keeps the deliberate disposable-run confirmation.
 
-Unit includes the Go verify script, frontend unit tests, Better Auth provider tests with disposable databases, and `scripts/test-contracts` for configuration, script, E2E contract, Northflank runtime, evaluation-output migration, and host migration safety suites. Host migration checks need Go and sqlite3; a local completion gate also needs actionlint on PATH (CI installs the pinned copy in the toolchain step). Run the whole unit file list, not only a new test. Integration boots real HTTP servers. E2E exercises real provider and deployment images against disposable state. Physical passkeys, external recovery delivery, and production mutations remain manual. `--all` covers tests, not the lint, typecheck, and build gates.
+Unit includes the Go verify script, frontend unit tests, Better Auth provider tests with disposable databases, and `scripts/test-contracts` for configuration, script, E2E contract, Northflank runtime, and host migration safety suites. Host migration checks need Go and sqlite3; a local completion gate also needs actionlint on PATH (CI installs the pinned copy in the toolchain step). Run the whole unit file list, not only a new test. Integration boots real HTTP servers. E2E exercises real provider and deployment images against disposable state. Physical passkeys, external recovery delivery, and production mutations remain manual. `--all` covers tests, not the lint, typecheck, and build gates.
 
 The purchase-capture extension adds `bun --filter ./extension test` to unit and `bun --filter ./extension test:browser` to integration. Its completion gate also runs `bun --filter ./extension lint` and `bun --filter ./extension build`. See [extension setup and verification](extension/README.md).
 
-Standalone planned-purchase CRUD and user isolation run in the API/store suites. The one-time upgrade script has its own tests under `backend/scripts/one-time/planned-purchases/`, included in the backend gate. See [purchase persistence](docs/purchase-queue.md#persistence).
+Standalone planned-purchase CRUD and user isolation run in the API/store suites. See [purchase persistence](docs/purchase-queue.md#persistence).
 
 Gate rules and tier details live in [release gates](docs/release-gates.md), [integration edge gates](docs/integration-edge-gates.md), [the e2e gate](docs/e2e-gate.md), [shared database](docs/shared-database.md), [authentication](docs/authentication.md), and [receipts](docs/receipts.md#verification).
 
@@ -191,13 +191,13 @@ backend/scripts/verify.sh ./cmd/server
 node --test deploy/vercel.test.mjs scripts/smoke-compose.test.mjs
 node --test deploy/migrations.test.mjs
 docker build -f backend/Dockerfile -t waypoint-deployment-test .
-DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test deploy/container.test.mjs deploy/migrations.test.mjs deploy/analysis-migration.test.mjs
+DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test deploy/container.test.mjs deploy/migrations.test.mjs deploy/migrate.test.mjs
 docker build -f backend/Dockerfile --target northflank -t waypoint-northflank-test .
 python3 -B -m unittest discover -s deploy/northflank -p 'test_*.py' -v
 NORTHFLANK_TEST_IMAGE=waypoint-northflank-test node --test deploy/northflank/container.test.mjs
 ```
 
-These checks use disposable state, not the dev stack or production database. They cover authenticated and Host-preserving HTTP proxies, real API writes, CSRF denial, incremental streaming, persistent sessions and artifacts, public probes, command overrides, and a provider-assigned API port. See [the Vercel guide](deploy/vercel.md), [the Render/container-host guide](deploy/render.md), and [the deployment index](deploy/README.md). Migration changes also require the [shared SOP](deploy/MIGRATIONS.md) gate on every supported target. Hosted `Tests` additionally runs the two `target image` tests in `deploy/analysis-migration.test.mjs` against the standalone deployment image it builds, with `DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test --test-name-pattern 'target image' deploy/analysis-migration.test.mjs`; the local command above remains the full-file manual path, and the two target-image tests skip when `DEPLOYMENT_TEST_IMAGE` is unset.
+These checks use disposable state, not the dev stack or production database. They cover authenticated and Host-preserving HTTP proxies, real API writes, CSRF denial, incremental streaming, persistent sessions and artifacts, public probes, command overrides, and a provider-assigned API port. See [the Vercel guide](deploy/vercel.md) and [the deployment index](deploy/README.md). Migration changes also require the [migration guide](deploy/MIGRATIONS.md) gate. Hosted `Tests` additionally runs the API-image frame test in `deploy/migrate.test.mjs` against the standalone and Northflank deployment images it builds, with `DEPLOYMENT_TEST_IMAGE=<image> node --test --test-name-pattern 'API image' deploy/migrate.test.mjs`; the local command above remains the full-file manual path, and the image test skips when `DEPLOYMENT_TEST_IMAGE` is unset.
 
 ## Scoped Go tests
 

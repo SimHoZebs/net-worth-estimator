@@ -40,7 +40,7 @@ test("unit and completion commands execute the same contract inventory once", as
   assert.equal(contracts(unit.calls).length, 1);
   assert.equal(contracts(gate.calls).length, 1);
   assert.deepEqual(contracts(gate.calls), contracts(unit.calls));
-  for (const file of ["auth/e2e-runtime.test.mjs", "deploy/migrations.test.mjs", "deploy/analysis-migration.test.mjs"])
+  for (const file of ["auth/e2e-runtime.test.mjs", "deploy/migrations.test.mjs", "deploy/migrate.test.mjs"])
     assert.ok(contracts(unit.calls)[0].includes(file), file);
 });
 

@@ -12,27 +12,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o /out/ \
     ./cmd/server ./cmd/setupdb ./cmd/refreshmodel ./cmd/authzctl
 
-# Independent one-time operator tools. Neither server nor setupdb imports them.
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-transaction-sim-split ./scripts/one-time/transaction-sim-split
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-planned-purchases ./scripts/one-time/planned-purchases
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/simplefin-v2-keys ./scripts/one-time/simplefin-v2-keys
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/prune-noop-checkpoints ./scripts/one-time/noop-checkpoints
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-transaction-rename ./scripts/one-time/transaction-rename
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/repair-claimed-posted-time ./scripts/one-time/repair-claimed-posted-time
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-statement-closing-day ./scripts/one-time/statement-closing-day
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/upgrade-statement-closing-day-nullable ./scripts/one-time/statement-closing-day-nullable
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/retire-provisional-postings ./scripts/one-time/retire-provisional-postings
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
-    -o /out/projection-cache-flat ./scripts/one-time/projection-cache-flat
+# Independent operator tool for the classifier-composition runbook in
+# docs/categories.md. Neither server nor setupdb imports it; it is an
+# ongoing operator tool, not a schema migration.
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" \
     -o /out/category-reprocess ./scripts/one-time/category-reprocess
 
@@ -49,10 +31,11 @@ WORKDIR /app
 
 COPY --from=build --chown=app:app /out/ /app/
 COPY --chown=app:app deploy/api-boot.sh /app/api-boot.sh
-COPY --chown=app:app deploy/migrate.sh /app/migrate.sh
-COPY --chown=app:app deploy/analysis-schema.sql /app/analysis-schema.sql
-COPY --chown=app:app deploy/one-time/ /app/one-time/
-RUN chmod 0555 /app/api-boot.sh /app/migrate.sh /app/one-time/evaluation-outputs/migrate-evaluation-outputs.sh
+# The pending migration exists in the repository only while an upgrade is
+# pending. The glob matches nothing when it is absent, so the build
+# succeeds either way and never invents the file.
+COPY --chown=app:app --chmod=0555 deploy/migrate.sh deploy/pending-migration.sh* /app/
+RUN chmod 0555 /app/api-boot.sh
 
 ENV HOST=0.0.0.0 \
     PORT=8787 \
@@ -90,13 +73,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && chown -R app:app /data /home/app
 WORKDIR /app
 COPY --from=ml-deps /opt/venv /opt/venv
-# Copy only the runtime binaries the Sandbox needs. refreshmodel and
-# upgrade-transaction-rename stay operator-only outside the migration body;
-# repair-claimed-posted-time is included because migrate.sh runs it on the
-# verified candidate, and category-reprocess because an operator runs it by
-# hand against a verified candidate copy on the volume.
-COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/upgrade-transaction-sim-split /app/upgrade-planned-purchases /app/simplefin-v2-keys /app/prune-noop-checkpoints /app/repair-claimed-posted-time /app/upgrade-statement-closing-day /app/upgrade-statement-closing-day-nullable /app/retire-provisional-postings /app/projection-cache-flat /app/category-reprocess /app/api-boot.sh /app/migrate.sh /app/analysis-schema.sql /app/
-COPY --from=standalone --chown=app:app /app/one-time/ /app/one-time/
+# Copy only the runtime binaries the Sandbox needs. category-reprocess is
+# included because an operator runs it by hand against a verified
+# candidate copy on the volume (docs/categories.md).
+COPY --from=standalone --chown=app:app /app/server /app/setupdb /app/authzctl /app/category-reprocess /app/api-boot.sh /app/
+# Same optional pending migration as the standalone stage: the glob
+# matches nothing when no upgrade is pending.
+COPY --from=standalone --chown=app:app --chmod=0555 /app/migrate.sh /app/pending-migration.sh* /app/
 # Runtime imports only server, model, and evidence. Test modules stay out
 # of the image.
 COPY ml/server.py ml/model.py ml/evidence.py /app/ml/

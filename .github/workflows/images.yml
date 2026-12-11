@@ -86,10 +86,10 @@ jobs:
           set -euo pipefail
           case "$COMPONENT" in
             backend)
-              paths=(.dockerignore backend deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh deploy/one-time)
+              paths=(.dockerignore backend deploy/migrate.sh deploy/pending-migration.sh deploy/api-boot.sh)
               ;;
             backend-northflank)
-              paths=(.dockerignore backend ml deploy/northflank/runtime.py deploy/migrate.sh deploy/analysis-schema.sql deploy/api-boot.sh deploy/one-time)
+              paths=(.dockerignore backend ml deploy/northflank/runtime.py deploy/migrate.sh deploy/pending-migration.sh deploy/api-boot.sh)
               ;;
             frontend)
               paths=(.dockerignore .bun-version frontend package.json bun.lock extension/package.json auth/better-auth/package.json)
@@ -115,11 +115,9 @@ jobs:
             ':(exclude)backend/cmd/testing/**'
             ':(exclude)backend/internal/integrationfixtures/**'
             ':(exclude)backend/internal/simplefin/testdata/**'
-            ':(exclude)backend/scripts/one-time/**/test_*.py'
             ':(exclude)deploy/**/*.test.mjs'
             ':(exclude)deploy/migration-test-fixture.mjs'
             ':(exclude)deploy/northflank/test_*.py'
-            ':(exclude)deploy/one-time/evaluation-outputs/test.sh'
             ':(exclude)frontend/tests/**'
             ':(exclude)frontend/**/*.test.ts'
             ':(exclude)frontend/**/*.test.tsx'

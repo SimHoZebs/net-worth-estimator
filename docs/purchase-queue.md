@@ -160,12 +160,10 @@ clear, private refresh, and approved guest publication include these rows.
 Canonical JSON exports preserve purchases. Planned purchases remain model data
 but play no part in projection.
 
-Version upgrades use a separate one-time operator script. Follow
-[deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md). The shared
-`deploy/migrate.sh` body adds `set_aside_per_paycheck` additively and deletes
-stored `evaluations` rows with type `plannedPurchases` (pinned rows cascade).
-Neither the server nor `setupdb` invokes conversion. See the
-[planned purchases upgrade script](../backend/scripts/one-time/planned-purchases/README.md).
+The `set_aside_per_paycheck` column is part of the current schema that
+`setupdb` provisions on fresh databases. Neither the server nor `setupdb`
+invokes conversion; a future schema upgrade would run as a pending migration
+under [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md).
 
 ## Retired projection evaluation
 

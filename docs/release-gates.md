@@ -61,10 +61,10 @@ the QA-03 test files' headers and in section 4 below.
 
 ## 2. Data and deployment gates
 
-- One-time database upgrades follow the shared handover in
-  [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md) on every supported
-  target, with conversion-correctness, data-safety, and rollback tests
-  under `backend/scripts/one-time/`.
+- A pending database upgrade follows the migration frame in
+  [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md) on Northflank, the only
+  production database target, with the frame safety tests in
+  `deploy/migrate.test.mjs`.
 - Payment-pattern scale-up to hundreds of active overlapping classifications
   on arbitrary histories stays gated on broader CPU/memory/load measurements
   before enabling such workloads.
@@ -72,8 +72,8 @@ the QA-03 test files' headers and in section 4 below.
   [TESTING.md](../TESTING.md#deployment-portability) against disposable state,
   never the dev stack or production data. The validation commands live in
   [the images guide](../deploy/images.md).
-- The Vercel/Render settings stay per their guides
-  ([Vercel](../deploy/vercel.md), [Render/container host](../deploy/render.md));
+- The Vercel settings stay per its guide
+  ([Vercel](../deploy/vercel.md));
   the actual-provider checklist in [the deployment index](../deploy/README.md)
   stays manual. Northflank deploys after the pinned images for that commit
   are published; the image workflow itself runs only after `Tests` succeeds.

@@ -59,4 +59,4 @@ bun --filter ./extension test:browser
 backend/scripts/verify.sh
 ```
 
-Browser tests load a real extension in a disposable Chromium profile with a local HTTP fixture for the external app and provider. Go tests cover real SQLite, the purchase API, duplicate-ID responses, and the identity boundary. Real-provider sign-in, Brave, and physical passkeys need separate manual checks. If the backend predates the `planned_purchases` table, run the one-time planned-purchases upgrade before using the extension.
+Browser tests load a real extension in a disposable Chromium profile with a local HTTP fixture for the external app and provider. Go tests cover real SQLite, the purchase API, duplicate-ID responses, and the identity boundary. Real-provider sign-in, Brave, and physical passkeys need separate manual checks. If the backend database predates the `planned_purchases` table, use the retired combined body preserved at Git tag `migrations-complete-2026-12` (see [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md#older-databases)) before using the extension.

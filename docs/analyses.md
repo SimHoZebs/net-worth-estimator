@@ -334,11 +334,8 @@ are invalidated once at the end of the batch, not per row. The single-row
 dialog behavior is unchanged.
 
 Setup installs `analysis_promotions` alongside the other Analysis tables;
-runtime rejects an incomplete schema. The deployment body provisions the
-record table for sources that predate it and verifies it on candidates. A
+runtime rejects an incomplete schema. A
 user clear removes pattern-to-new-schedule records with the model rows they name.
-Existing income deployments also require the explicit offline
-[payment-patterns upgrade](../backend/scripts/one-time/payment-patterns/README.md).
 
 ## Pattern to existing schedule
 
@@ -498,9 +495,9 @@ Back up the application database. Stop the API. Run the existing explicit
 `analysis-transfer-links-v1`; runtime rejects an incomplete schema. Restore a
 compatible backup for schema rollback.
 
-Container releases run that setup through the shared `deploy/migrate.sh` hook.
-The hook verifies and preserves a private backup, rejects partial schemas, and
-compares existing application rows before API startup. See
+Container releases run that setup through `api-boot.sh` before the server
+starts. A pending schema upgrade would run through the shared
+`deploy/migrate.sh` frame on a verified candidate copy before API startup. See
 [the migration contract](../deploy/MIGRATIONS.md). The backend's HTTP Analysis
 routes live in `backend/internal/api/analyses`, under the shared Huma write policy.
 

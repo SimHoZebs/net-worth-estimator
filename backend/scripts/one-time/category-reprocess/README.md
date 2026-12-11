@@ -47,8 +47,8 @@ be converted without a mapping.
 
 This is an offline tool. Neither the server nor `setupdb` calls it, and
 `deploy/migrate.sh` does not run it: an operator runs it by hand against a
-verified candidate copy. It is pending in `deploy/MIGRATIONS.md` and is
-retired through that ledger only after every supported target records a run.
+verified candidate copy. It is an ongoing operator tool for classifier
+changes, owned by [the categories guide](../../../../docs/categories.md), not a migration.
 
 ## Maintenance window
 
@@ -164,9 +164,3 @@ connection, so a planning refusal writes nothing and creates no sidecars
 on a checkpointed candidate; the real run opens read-write only after
 planning succeeds and re-plans inside its write transaction. The tool is
 idempotent: a second run deletes nothing and keeps deferred rows.
-
-## Retire
-
-Keep this script until every supported target records a reprocess run in
-`deploy/MIGRATIONS.md`. Remove it only through that ledger after the target
-checklist records a verified run and readiness.

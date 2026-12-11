@@ -25,9 +25,6 @@ coverage
 !backend/internal/receipts/adapters/mock/testdata/**
 backend/cmd/testing
 backend/internal/integrationfixtures
-backend/scripts/one-time/**/test_*.py
-backend/scripts/one-time/**/__pycache__
-backend/scripts/one-time/**/*.pyc
 frontend/tests
 frontend/**/*.test.ts
 frontend/**/*.test.tsx
@@ -37,7 +34,6 @@ frontend/playwright.demo.config.ts
 deploy/**/*.test.mjs
 deploy/migration-test-fixture.mjs
 deploy/northflank/test_*.py
-deploy/one-time/evaluation-outputs/test.sh
 scripts/*.test.mjs
 dev/**/*.test.mjs
 auth/*.test.mjs

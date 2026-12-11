@@ -1,0 +1,476 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile } from "node:fs/promises";
+import { chmod } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test, { after } from "node:test";
+import { backups, migrateScript, rows, run, runTool, sha256File, sqlite, tools } from "./migration-test-fixture.mjs";
+
+const owned = new Set();
+after(async () => { for (const directory of owned) await rm(directory, { recursive: true, force: true }); });
+
+const quiesce = (db) => sqlite(db, "PRAGMA wal_checkpoint(TRUNCATE);");
+const dump = async (db) => (await sqlite(db, ".dump")).stdout;
+
+// A synthetic pending migration with the frame contract: check-applied
+// exits 0 only when its marker row is present, changed-tables declares
+// every table it touches, convert applies the change, and verify proves
+// the postcondition against the candidate and the retained backup.
+const DEFAULT_CONVERT = `sqlite3 "$db" "INSERT OR IGNORE INTO schema_migrations(name) VALUES ('synthetic-pending-v1'); UPDATE accounts SET name = name || ' (migrated)';"`;
+const DEFAULT_VERIFY = `test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM schema_migrations WHERE name = 'synthetic-pending-v1';")" = 1 \\
+  && test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM accounts WHERE name LIKE '% (migrated)';")" = "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM accounts;")"`;
+const DEFAULT_CHECK = `test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM schema_migrations WHERE name = 'synthetic-pending-v1';")" = 1`;
+
+function pendingScript({ changed = "schema_migrations accounts model_revisions", convert = DEFAULT_CONVERT, verify = DEFAULT_VERIFY, check = DEFAULT_CHECK } = {}) {
+  return `#!/bin/sh
+cmd=$1
+case "$cmd" in
+  check-applied)
+    db=$2
+    ${check}
+    ;;
+  changed-tables)
+    printf '%s\\n' '${changed}'
+    ;;
+  convert)
+    db=$2
+    ${convert}
+    ;;
+  verify)
+    db=$2
+    before=$3
+    ${verify}
+    ;;
+  *)
+    echo "unknown pending command: $cmd" >&2
+    exit 2
+    ;;
+esac
+`;
+}
+
+async function writePending(frameDir, body) {
+  const path = join(frameDir, "pending-migration.sh");
+  await writeFile(path, body, { mode: 0o755 });
+  await chmod(path, 0o755);
+}
+
+// Stage a copy of the frame (and optionally a pending script) in its own
+// directory, so the pending file sits beside migrate.sh exactly as in the
+// image without touching the repository copy.
+async function harness(pending = null) {
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-frame-"));
+  owned.add(directory);
+  await copyFile(migrateScript, join(directory, "migrate.sh"));
+  await chmod(join(directory, "migrate.sh"), 0o755);
+  if (pending !== null) await writePending(directory, pending);
+  return directory;
+}
+
+const runFrame = (frameDir, db, extraEnv = {}) => run("/bin/sh", [join(frameDir, "migrate.sh")], {
+  env: {
+    ...process.env,
+    PATH: `${tools}${delimiter}${process.env.PATH}`,
+    ...extraEnv,
+    NET_WORTH_ESTIMATOR_DB: db,
+  },
+});
+
+const frameFails = async (frameDir, db, extraEnv) => {
+  const error = await runFrame(frameDir, db, extraEnv).then(() => null, (failure) => failure);
+  assert.ok(error, `migration unexpectedly succeeded for ${db}`);
+  return error;
+};
+
+async function seedDb(directory) {
+  const db = join(directory, "application.db");
+  await runTool("setupdb", ["--db", db, "--issuer", "https://fixture.invalid", "--subject", "owner"]);
+  const owner = await rows(db, "SELECT id FROM users;");
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','checking',0,'Checking','cash',1);`);
+  await quiesce(db);
+  return { db, owner };
+}
+
+test("no pending migration beside migrate.sh is a no-op with no backup and no writes", async () => {
+  const frameDir = await harness(null);
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-none-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  const hash = await sha256File(db);
+  const result = await runFrame(frameDir, db);
+  assert.match(result.stdout, /no pending migration, nothing to do/);
+  assert.deepEqual(await backups(directory), []);
+  assert.equal(await dump(db), before);
+  assert.equal(await sha256File(db), hash);
+});
+
+test("missing database fails with and without a pending migration, and missing env fails closed", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-missing-"));
+  owned.add(directory);
+  const missing = join(directory, "missing.db");
+  for (const pending of [null, pendingScript()]) {
+    const frameDir = await harness(pending);
+    const error = await frameFails(frameDir, missing);
+    assert.match(String(error.stderr), /existing application database/);
+    assert.deepEqual(await backups(directory), []);
+  }
+  const frameDir = await harness(pendingScript());
+  const noEnv = await run("/bin/sh", [join(frameDir, "migrate.sh")], {
+    env: { ...process.env, PATH: `${tools}${delimiter}${process.env.PATH}`, NET_WORTH_ESTIMATOR_DB: "" },
+  }).then(() => null, (failure) => failure);
+  assert.ok(noEnv, "missing NET_WORTH_ESTIMATOR_DB must fail");
+  assert.match(String(noEnv.stderr), /NET_WORTH_ESTIMATOR_DB is required/);
+});
+
+test("pending migration applies on a verified candidate, keeps a private backup, and publishes", async () => {
+  const frameDir = await harness(pendingScript());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-success-"));
+  owned.add(directory);
+  const { db, owner } = await seedDb(directory);
+  const usersBefore = await rows(db, "SELECT id, issuer, subject FROM users;");
+
+  const result = await runFrame(frameDir, db);
+  assert.match(result.stdout, /Backup ready at/);
+  assert.match(result.stdout, /Applied pending migration/);
+  assert.equal(await rows(db, "SELECT name FROM accounts;"), "Checking (migrated)");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'synthetic-pending-v1';"), "1");
+  assert.equal(await rows(db, "SELECT id, issuer, subject FROM users;"), usersBefore);
+  assert.equal(owner.length > 0, true);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "PRAGMA foreign_key_check;"), "");
+
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  const backupDir = join(directory, names[0]);
+  assert.equal((await stat(backupDir)).mode & 0o077, 0, "backup directory must be private");
+  const beforeDb = join(backupDir, "before.db");
+  assert.equal((await stat(beforeDb)).mode & 0o077, 0, "backup database must be private");
+  assert.equal(await rows(beforeDb, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(beforeDb, "SELECT name FROM accounts;"), "Checking");
+  assert.equal(await rows(beforeDb, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'synthetic-pending-v1';"), "0");
+  const recorded = (await readFile(join(backupDir, "sha256sum.txt"), "utf8")).trim();
+  assert.match(recorded, new RegExp(`^${await sha256File(beforeDb)} `), "recorded hash must match the backup");
+  // The candidate is deleted after successful publication; the backup,
+  // its hash, and the logs are retained.
+  await assert.rejects(stat(join(backupDir, "candidate.db")), /ENOENT/);
+  assert.ok((await readdir(backupDir)).includes("pending-conversion.log"), "conversion log must be retained");
+});
+
+test("rerun after successful publication is an already-applied no-op with no new backup", async () => {
+  const frameDir = await harness(pendingScript());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-rerun-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  await runFrame(frameDir, db);
+  const published = await dump(db);
+  const names = await backups(directory);
+  const result = await runFrame(frameDir, db);
+  assert.match(result.stdout, /already applied, nothing to do/);
+  assert.deepEqual(await backups(directory), names);
+  assert.equal(await dump(db), published);
+});
+
+test("conversion failure leaves the original unchanged and a plain retry with a fixed pending script succeeds", async () => {
+  const broken = pendingScript({
+    convert: `${DEFAULT_CONVERT}\necho synthetic conversion exploded >&2\nexit 3`,
+  });
+  const frameDir = await harness(broken);
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-convert-fail-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /Pending migration conversion failed/);
+  assert.match(String(error.stderr), /Original unchanged/);
+  assert.equal(await dump(db), before);
+  const firstNames = await backups(directory);
+  assert.equal(firstNames.length, 1);
+  // The candidate is kept on failure for operator inspection.
+  assert.ok((await readdir(join(directory, firstNames[0]))).includes("candidate.db"));
+
+  await writePending(frameDir, pendingScript());
+  await runFrame(frameDir, db);
+  assert.equal(await rows(db, "SELECT name FROM accounts;"), "Checking (migrated)");
+  const names = await backups(directory);
+  assert.equal(names.length, 2, "each attempt must keep its own exclusive backup");
+  assert.notEqual(names[0], names[1]);
+});
+
+test("setupdb failure on the candidate leaves the original unchanged and permits retry", async () => {
+  const frameDir = await harness(pendingScript());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-setup-fail-"));
+  owned.add(directory);
+  const stubDir = await mkdtemp(join(tmpdir(), "nwe-migrate-stub-"));
+  owned.add(stubDir);
+  await writeFile(join(stubDir, "setupdb"), "#!/bin/sh\nexit 23\n", { mode: 0o700 });
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db, { PATH: `${stubDir}${delimiter}${tools}${delimiter}${process.env.PATH}` });
+  assert.match(String(error.stderr), /Candidate setup failed/);
+  assert.equal(await dump(db), before);
+  assert.equal((await backups(directory)).length, 1);
+  await runFrame(frameDir, db);
+  assert.equal(await rows(db, "SELECT name FROM accounts;"), "Checking (migrated)");
+});
+
+test("postcondition failure leaves the original unchanged with the backup retained", async () => {
+  const frameDir = await harness(pendingScript({
+    verify: `echo synthetic postcondition failed >&2\nexit 1`,
+  }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-verify-fail-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /postcondition/);
+  assert.equal(await dump(db), before);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'synthetic-pending-v1';"), "0");
+  assert.equal((await backups(directory)).length, 1);
+});
+
+test("pending commands run without NET_WORTH_ESTIMATOR_DB so a convert cannot reach the live database by accident", async () => {
+  const frameDir = await harness(pendingScript({
+    convert: `${DEFAULT_CONVERT}\nsqlite3 "$NET_WORTH_ESTIMATOR_DB" "UPDATE accounts SET name = 'live tamper' WHERE id = 'checking';"`,
+  }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-env-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /Pending migration conversion failed/);
+  assert.equal(await dump(db), before);
+});
+
+test("a live write after the backup aborts publication and the new write survives", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-live-write-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  // The synthetic convert simulates a stray live writer by writing to the
+  // hard-coded live path, not to its candidate argument.
+  const frameDir = await harness(pendingScript({
+    convert: `${DEFAULT_CONVERT}\nsqlite3 '${db}' "INSERT OR IGNORE INTO schema_migrations(name) VALUES ('live-writer-row');"`,
+  }));
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /pre-publication check/);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'live-writer-row';"), "1", "the live write must survive the aborted publication");
+  assert.equal(await rows(db, "SELECT name FROM accounts WHERE id = 'checking';"), "Checking", "the candidate must not have been published over the live write");
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  assert.ok((await readdir(join(directory, names[0]))).includes("candidate.db"), "candidate is kept on failure");
+});
+
+test("a postcondition that alters the retained backup fails the sha256 recheck before publication", async () => {
+  const frameDir = await harness(pendingScript({
+    verify: `sqlite3 "$before" "UPDATE accounts SET name = 'backup tamper';"\n${DEFAULT_VERIFY}`,
+  }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-backup-tamper-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const beforeDump = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /sha256 mismatch/);
+  assert.equal(await dump(db), beforeDump);
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  assert.equal(await rows(join(directory, names[0], "before.db"), "SELECT name FROM accounts WHERE id = 'checking';"), "backup tamper", "the tamper really happened; the hash recheck caught it");
+});
+
+test("a verify that mutates its database is rejected as not read-only and never publishes", async () => {
+  const frameDir = await harness(pendingScript({
+    verify: `sqlite3 "$db" "UPDATE accounts SET name = name || '!';"\ntest "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM schema_migrations WHERE name = 'synthetic-pending-v1';")" = 1`,
+  }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-verify-mutates-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const beforeDump = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /verify must be read-only|modified the candidate/);
+  assert.equal(await dump(db), beforeDump);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'synthetic-pending-v1';"), "0");
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  assert.equal(await rows(join(directory, names[0], "candidate.db"), "SELECT name FROM accounts WHERE id = 'checking';"), "Checking (migrated)!", "the mutation happened once, on the candidate only");
+});
+
+test("undeclared row change fails closed", async () => {
+  const frameDir = await harness(pendingScript({ changed: "schema_migrations" }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-undeclared-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /Candidate changed table accounts without declaring it/);
+  assert.equal(await dump(db), before);
+});
+
+test("undeclared dropped table fails closed", async () => {
+  const frameDir = await harness(pendingScript({
+    convert: `${DEFAULT_CONVERT}\nsqlite3 "$db" "DROP TABLE synthetic_scratch;"`,
+  }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-drop-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  await sqlite(db, "CREATE TABLE synthetic_scratch(x INTEGER); INSERT INTO synthetic_scratch VALUES (7);");
+  await quiesce(db);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /Candidate dropped table synthetic_scratch without declaring it/);
+  assert.equal(await dump(db), before);
+});
+
+test("declared dropped table publishes when the postcondition proves the drop", async () => {
+  const frameDir = await harness(pendingScript({
+    changed: "schema_migrations accounts model_revisions synthetic_scratch",
+    convert: `${DEFAULT_CONVERT}\nsqlite3 "$db" "DROP TABLE synthetic_scratch;"`,
+    verify: `${DEFAULT_VERIFY} \\
+  && test "$(sqlite3 -readonly "$db" "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'synthetic_scratch';")" = 0`,
+  }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-declared-drop-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  await sqlite(db, "CREATE TABLE synthetic_scratch(x INTEGER); INSERT INTO synthetic_scratch VALUES (7);");
+  await quiesce(db);
+  await runFrame(frameDir, db);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'synthetic_scratch';"), "0");
+  assert.equal(await rows(db, "SELECT name FROM accounts;"), "Checking (migrated)");
+});
+
+test("undeclared new table fails closed", async () => {
+  const frameDir = await harness(pendingScript({
+    convert: `${DEFAULT_CONVERT}\nsqlite3 "$db" "CREATE TABLE synthetic_new(x INTEGER);"`,
+  }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-new-table-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /Candidate added table synthetic_new without declaring it/);
+  assert.equal(await dump(db), before);
+});
+
+test("hot rollback journal refuses before any backup", async () => {
+  const frameDir = await harness(pendingScript());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-journal-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  await writeFile(db + "-journal", "");
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /not quiescent/);
+  assert.deepEqual(await backups(directory), []);
+  await rm(db + "-journal");
+  assert.equal(await dump(db), before);
+});
+
+test("single quote in the database path is rejected before any backup", async () => {
+  const frameDir = await harness(pendingScript());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-quote-"));
+  owned.add(directory);
+  const quoted = join(directory, "it's");
+  await mkdir(quoted);
+  const { db } = await seedDb(quoted);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /without single quotes/);
+  assert.deepEqual(await backups(quoted), []);
+});
+
+test("ambiguous check-applied exit code fails closed before any backup", async () => {
+  const frameDir = await harness(pendingScript({ check: "exit 2" }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-check-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /check-applied/);
+  assert.deepEqual(await backups(directory), []);
+  assert.equal(await dump(db), before);
+});
+
+test("invalid declared table name fails closed before any backup", async () => {
+  const frameDir = await harness(pendingScript({ changed: "schema_migrations bad;name" }));
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-baddecl-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /changed-tables/);
+  assert.deepEqual(await backups(directory), []);
+});
+
+test("committed WAL data not yet checkpointed survives publication and lands in the backup", async () => {
+  const frameDir = await harness(pendingScript());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-wal-"));
+  owned.add(directory);
+  const { db, owner } = await seedDb(directory);
+  // A disposable killed writer leaves a valid committed WAL without a live
+  // connection, so the data exists only in the -wal sidecar.
+  const dbSync = new DatabaseSync(db);
+  dbSync.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;");
+  dbSync.close();
+  await assert.rejects(run(process.execPath, ["--input-type=module", "-e", `
+    import { DatabaseSync } from 'node:sqlite';
+    const db = new DatabaseSync(process.argv[1]);
+    db.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','wal-asset',1,'Retained WAL asset','cash',1); INSERT INTO account_displays(user_id,account_id,display_json) VALUES ('${owner}','wal-asset',json_object('name','Retained WAL asset','components',json_array(json_object('accountId','wal-asset','role','primary')),'interestScheduleId','','paymentScheduleId',''));");
+    process.kill(process.pid, 'SIGKILL');
+  `, db]), (error) => error.signal === "SIGKILL");
+  assert.ok((await stat(db + "-wal")).size > 0, "committed WAL must be uncheckpointed");
+
+  await runFrame(frameDir, db);
+  assert.equal(await rows(db, "SELECT name FROM accounts WHERE id = 'wal-asset';"), "Retained WAL asset (migrated)");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  const beforeDb = join(directory, names[0], "before.db");
+  assert.equal(await rows(beforeDb, "SELECT name FROM accounts WHERE id = 'wal-asset';"), "Retained WAL asset");
+});
+
+test("operator restore from the retained backup returns the pre-migration database and permits a clean rerun", async () => {
+  const frameDir = await harness(pendingScript());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-restore-"));
+  owned.add(directory);
+  const { db } = await seedDb(directory);
+  const before = await dump(db);
+  await runFrame(frameDir, db);
+  assert.equal(await rows(db, "SELECT name FROM accounts;"), "Checking (migrated)");
+
+  const names = await backups(directory);
+  assert.equal(names.length, 1);
+  const beforeDb = join(directory, names[0], "before.db");
+  assert.equal(await rows(beforeDb, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(beforeDb, "PRAGMA foreign_key_check;"), "");
+  // Operator recovery with every writer stopped: verify the backup, then
+  // publish it back over the live database with the backup API. No reverse
+  // migration runs.
+  await sqlite(beforeDb, `.backup main '${db}'`);
+  assert.equal(await dump(db), before);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'synthetic-pending-v1';"), "0");
+
+  await runFrame(frameDir, db);
+  assert.equal(await rows(db, "SELECT name FROM accounts;"), "Checking (migrated)");
+});
+
+test("API image with no pending migration writes nothing and fails on a missing database", {
+  skip: !process.env.DEPLOYMENT_TEST_IMAGE,
+}, async () => {
+  const image = process.env.DEPLOYMENT_TEST_IMAGE;
+  await run("docker", ["run", "--rm", "--network", "none", image, "/bin/sh", "-c", `
+set -eu
+test "$(id -u)" = 10001
+test -x /app/migrate.sh
+test ! -e /app/pending-migration.sh
+export NET_WORTH_ESTIMATOR_DB=/tmp/frame-check.db
+if /app/migrate.sh 2>/dev/null; then echo "missing database must fail" >&2; exit 1; fi
+/app/setupdb --db "$NET_WORTH_ESTIMATOR_DB" --issuer https://fixture.invalid --subject owner >/dev/null
+owner="$(sqlite3 "$NET_WORTH_ESTIMATOR_DB" 'SELECT id FROM users;')"
+sqlite3 "$NET_WORTH_ESTIMATOR_DB" "INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('$owner','checking',0,'Checking','cash',1);"
+sqlite3 "$NET_WORTH_ESTIMATOR_DB" "PRAGMA wal_checkpoint(TRUNCATE);"
+sha_before="$(sha256sum "$NET_WORTH_ESTIMATOR_DB" | cut -d' ' -f1)"
+out="$(/app/migrate.sh)"
+printf '%s\\n' "$out" | grep -q "no pending migration, nothing to do"
+test "$(sha256sum "$NET_WORTH_ESTIMATOR_DB" | cut -d' ' -f1)" = "$sha_before"
+test -z "$(find /tmp -maxdepth 1 -name '*.analysis-backup.*')"
+test "$(sqlite3 -readonly "$NET_WORTH_ESTIMATOR_DB" 'PRAGMA integrity_check;')" = ok
+`]);
+});

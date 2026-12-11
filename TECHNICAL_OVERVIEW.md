@@ -269,16 +269,15 @@ normal WAL/SHM sidecars during operation.
 
 Setup creates the complete schema only in a fresh database. Existing databases
 must already have the current schema. Setup never converts data or repairs
-missing schema objects. The shared candidate-copy migration in
-`deploy/migrate.sh` owns version upgrades; retained one-time scripts are
-recovery primitives only. Restore a compatible backup instead of downgrading.
+missing schema objects. A pending version upgrade runs through the
+`deploy/migrate.sh` frame as an optional pending migration on a verified
+candidate copy. Restore a compatible backup instead of downgrading.
 
-Timestamped observations use the one-time offline body in `deploy/migrate.sh`.
 The deployment adapter runs `/app/migrate.sh` from the target image with all
-API writers stopped and the actual data mount attached. The body itself is
-the authoritative step list; [the migration ledger](deploy/MIGRATIONS.md)
-owns the contract and release evidence around it. `setupdb` only validates
-the finished schema. Complete target databases only verify on retries.
+API writers stopped and the actual data mount attached.
+[The migration guide](deploy/MIGRATIONS.md) owns the contract around it.
+`setupdb` only validates the finished schema. With no pending migration the
+frame exits as a no-op and takes no backup.
 Fresh databases use `SetupDatabase` before the hook.
 The server and setup never invoke the migration.
 
@@ -685,7 +684,7 @@ planned work tracked in [its task file](tasks/INT-04.md).
 `internal/simplefin` is configured once in `cmd/server`:
 
 - The Bridge key is connected per user through `POST /v1/sync/simplefin/credential` and stored in `sync_credentials`.
-- Account links live in the `account_links` table. Bridge identity is the connection-scoped key `sf2.<conn_id>.<account_id>`, not a bare account ID. Sync uses current keys without a runtime migration check. Offline key conversion remains available through `simplefin-v2-keys`.
+- Account links live in the `account_links` table. Bridge identity is the connection-scoped key `sf2.<conn_id>.<account_id>`, not a bare account ID. Sync uses current keys without a runtime migration check.
 - The client sends SimpleFIN protocol version 2 and rejects a response without both `errlist` and `connections`. General and authentication errors fail the run, except the verified `gen.api` notices for the 90-day cap and 45-day recommendation. Those notices accompany usable data and remain visible while the database accepts the data. Connection and account errors exclude only the affected rows, so an incomplete snapshot never voids healthy pending holds. The last condition is stored on the provider connection row and exposed as `syncError` on `/v1/status`; a clean success clears it. Structured response logs record requested dates, connection/account/transaction counts, and notice codes before error classification. Applied-sync logs record provisioning and row-change counts. Neither log contains credentials, balances, account names, or transaction details.
 - Bank mirroring covers every mapped account, independent of safe-spending account selection.
 - Bridge accounts with no link are auto-provisioned as model accounts (investment when holdings are reported, cash otherwise) with an `auto` link; `GET /v1/sync/simplefin/accounts` lists links and snapshots for user relinking. Disaster recovery is a database backup: links live in `account_links` beside the data.

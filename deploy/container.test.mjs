@@ -21,6 +21,8 @@ test "$(id -u)" = 10001
 test -d "$HOME/.ssh"
 test "$(stat -c %a "$HOME/.ssh")" = 700
 test -x /app/refreshmodel
+test -x /app/migrate.sh
+test ! -e /app/pending-migration.sh
 mkdir -p /tmp/provider/.well-known
 cat > /tmp/provider/.well-known/openid-configuration <<'JSON'
 {"issuer":"http://127.0.0.1:18000","authorization_endpoint":"http://127.0.0.1:18000/authorize","token_endpoint":"http://127.0.0.1:18000/token","jwks_uri":"http://127.0.0.1:18000/jwks","introspection_endpoint":"http://127.0.0.1:18000/introspect","backchannel_logout_supported":true}

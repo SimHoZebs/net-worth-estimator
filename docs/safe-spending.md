@@ -332,9 +332,11 @@ and `effectiveBillScheduleIds` report the schedule ids the server actually
 used, and the served `candidateIncomeScheduleIds` and
 `candidateBillScheduleIds` list every eligible schedule the Configure
 toggles offer. An unsaved settings document resolves to null income. Stored
-documents convert through the offline body in `deploy/migrate.sh` (see
-`deploy/MIGRATIONS.md`); no settings are created for a user without a saved
-document. Deleting a manual account removes it from the stored card and cash
+documents from earlier shapes were converted by the retired offline body
+preserved at Git tag `migrations-complete-2026-12` (see
+[deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md)); current documents are
+written in the current shape, and no settings are created for a user
+without a saved document. Deleting a manual account removes it from the stored card and cash
 lists in the same transaction while unrelated settings and the null versus
 empty card distinction are preserved.
 

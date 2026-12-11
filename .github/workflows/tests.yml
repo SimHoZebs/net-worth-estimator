@@ -65,8 +65,6 @@ jobs:
           cache-dependency-path: backend/go.sum
       - name: Run backend gates
         run: backend/scripts/verify.sh
-      - name: Verify offline payment-pattern upgrade
-        run: python3 -B -m unittest discover -s backend/scripts/one-time/payment-patterns -v
 
   ml:
     name: ML service tests
@@ -110,8 +108,8 @@ jobs:
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=northflank-test' || '' }}
       - name: Verify the constrained deployment
         run: NORTHFLANK_TEST_IMAGE=northflank-ml-test node --test deploy/northflank/container.test.mjs
-      - name: Verify offline migration in the deployment image
-        run: DEPLOYMENT_TEST_IMAGE=northflank-ml-test node --test --test-name-pattern 'API image migrates' deploy/migrations.test.mjs
+      - name: Verify the migration frame in the deployment image
+        run: DEPLOYMENT_TEST_IMAGE=northflank-ml-test node --test --test-name-pattern 'API image' deploy/migrate.test.mjs
       - name: Build the standalone deployment image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -124,8 +122,8 @@ jobs:
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=deployment-test' || '' }}
       - name: Verify the standalone deployment image
         run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test deploy/container.test.mjs
-      - name: Verify the target-image Analysis migration in the standalone deployment image
-        run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test --test-name-pattern 'target image' deploy/analysis-migration.test.mjs
+      - name: Verify the migration frame in the standalone deployment image
+        run: DEPLOYMENT_TEST_IMAGE=waypoint-deployment-test node --test --test-name-pattern 'API image' deploy/migrate.test.mjs
       - name: Verify the real-Nginx provider and receipt routing contracts
         run: NGINX_TEST_IMAGE=nginx:1.31.10-alpine REQUIRE_NGINX_TEST_IMAGE=1 node --test scripts/nginx-provider.test.mjs scripts/nginx-receipts.test.mjs
 

@@ -566,8 +566,8 @@ func schemaStatements() []string {
 
 // schemaMigrationMarkers is the one list of fresh-database
 // schema_migrations rows. Runtime setup inserts them from
-// allSetupStatements; the offline deploy migration body reads the markers
-// (and writes its own during each upgrade step) but never generates them.
+// allSetupStatements; a pending deploy migration may read them but never
+// generates them.
 var schemaMigrationMarkers = []string{
 	"receipt-evidence-v1",
 	"statement-closing-day-v1",
@@ -596,15 +596,6 @@ func allSetupStatements() []string {
 		statements = append(statements, "INSERT OR IGNORE INTO schema_migrations(name) VALUES ('"+marker+"')")
 	}
 	return statements
-}
-
-// SetupStatements returns every statement SetupDatabase executes for a
-// fresh database, in order. The deploy migration generator
-// (backend/cmd/gencurrentschema) reads it so the frozen current-schema
-// block in deploy/migrate.sh is generated from the runtime DDL instead of
-// maintained as a second copy.
-func SetupStatements() []string {
-	return append([]string(nil), allSetupStatements()...)
 }
 
 // schemaRequirements holds the derived validation lists: every table with

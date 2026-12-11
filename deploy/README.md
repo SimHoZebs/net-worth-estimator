@@ -2,7 +2,7 @@
 
 The frontend and API can use different providers. They share one public browser origin through a reverse proxy, and neither application contains provider addresses. SQLite and Better Auth remain separate stateful dependencies. Database-engine and identity-provider migrations are outside this contract.
 
-Application and data migrations run through the shared migration SOP in `MIGRATIONS.md`. Every deployment adapter invokes the target image's `/app/migrate.sh` with the API stopped; it is not part of server startup. Stop all API writers and take a verified backup before any migration.
+Schema upgrades run through the migration frame in `MIGRATIONS.md`. The Northflank release invokes the target image's `/app/migrate.sh` with the API stopped; it is not part of server startup. Stop all API writers and take a verified backup before any migration.
 
 `backend/Dockerfile` has a default Go-only target plus an explicit `northflank` target that adds the Python ML sidecar and its supervisor. `deploy/` owns the host adapters and runtime hooks that wrap either image, including the boot wrapper, the migration body, and the release definitions.
 
@@ -62,11 +62,11 @@ The policy database is separate. Provision it once before the first API start, f
 
 See [authorization](../docs/authorization.md) for the policy model and later role assignments.
 
-`/app/server` never creates a missing application database and never adds missing required tables or repairs the required schema. Startup stops with an operator error when required tables are missing. Hosts configured to run `/app/api-boot.sh` provision or validate the shared application database before the server starts; that wrapper does not create the policy database or provision users. Complete any one-time upgrade before the new API starts.
+`/app/server` never creates a missing application database and never adds missing required tables or repairs the required schema. Startup stops with an operator error when required tables are missing. Hosts configured to run `/app/api-boot.sh` provision or validate the shared application database before the server starts; that wrapper does not create the policy database or provision users. Complete any pending migration before the new API starts.
 
 ## Backups
 
-Treat the whole application database as a credential store. It holds provider tokens and financial data for every user, so a full backup stays private and never serves as published guest data. Never copy a live database file alone; use the SQLite backup API and verify the backup before relying on it. The commands and verification steps are in [the migration SOP](MIGRATIONS.md#3-back-up-execute-and-verify).
+Treat the whole application database as a credential store. It holds provider tokens and financial data for every user, so a full backup stays private and never serves as published guest data. Never copy a live database file alone; use the SQLite backup API and verify the backup before relying on it. The commands and verification steps are in [the migration guide](MIGRATIONS.md#recovery).
 
 Before new writes, restoring a verified backup returns the exact pre-upgrade state. After new writes, a rollback requires reconciliation or an accepted loss of those writes.
 
@@ -91,10 +91,9 @@ Deliver stochastic POST responses incrementally. Preserve `text/event-stream`, d
 ## Deployment guides
 
 - [Vercel frontend](vercel.md) — project settings, env vars, preview isolation, gated production deploy.
-- [API on Render or another container host](render.md) — service settings, disk maintenance, setupdb usage.
 - [Northflank Sandbox](northflank/README.md) — pinned images, release webhook, ML sidecar supervisor, maintenance window.
 - [GHCR container images](images.md) — published images, digest pins, publisher checks.
-- [Shared migration SOP](MIGRATIONS.md) — one-time `/app/migrate.sh` contract every adapter runs.
+- [Database migrations](MIGRATIONS.md) — the `/app/migrate.sh` frame and the optional pending-migration contract.
 - [Deployment watchdog](../.opencode/skills/deployment-watchdog/SKILL.md) — fix a failed release, the failure classes, and the boundaries.
 - [Release gates](../docs/release-gates.md) — the ship/no-ship checklist, the manual operator checks, and the known coverage gaps.
 

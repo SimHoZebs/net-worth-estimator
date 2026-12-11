@@ -55,8 +55,10 @@ test("Northflank target persists learning and keeps the API independent of ML wi
   assert.equal(config.User, "app:app");
   assert.deepEqual(config.Cmd, ["python", "/app/northflank-runtime.py"]);
   assert.doesNotMatch(config.Healthcheck.Test[1], /8766/);
-  // migrate.sh invokes this offline converter; it must ship in the target image.
-  await docker("run", "--rm", image, "/bin/busybox", "test", "-f", "/app/one-time/evaluation-outputs/migrate-evaluation-outputs.sh");
+  // The migration frame ships in the target image; no pending migration
+  // is present in a release built from this tree.
+  await docker("run", "--rm", image, "/bin/busybox", "test", "-x", "/app/migrate.sh");
+  await docker("run", "--rm", image, "/bin/busybox", "test", "!", "-e", "/app/pending-migration.sh");
   const boot = `
 set -eu
 mkdir -p /tmp/provider/.well-known

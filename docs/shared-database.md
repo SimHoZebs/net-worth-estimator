@@ -41,9 +41,9 @@ columns, indexes, or triggers to an existing database.
 Schema and data upgrades require a separately reviewed offline operation. Stop the
 API and create a verified backup before an upgrade. Setup and runtime validate
 the required objects of the current schema.
-This tree supplies the [planned-purchase upgrade](purchase-queue.md#persistence)
-and the separate [deployment operation](../deploy/MIGRATIONS.md), which also
-removes completed transaction-ID audit bookkeeping before model refresh or publication.
+A pending upgrade runs through the [migration frame](../deploy/MIGRATIONS.md)
+as an optional pending migration beside `deploy/migrate.sh` on a verified
+candidate copy. This tree currently has no pending migration.
 For other unsupported shapes, restore a verified current-schema backup or prepare
 an operator upgrade specific to the source. No replacement converter is supplied.
 
@@ -66,14 +66,14 @@ Fresh setup creates only current tables and indexes. Retired inert
 existing volume copies are left untouched. Migration-ledger and history rows
 are preserved.
 
-Use the same private environment file and volume for setup and the API. Komodo
-runs this setup as the stack `post_deploy` step on every deploy. That step
+Use the same private environment file and volume for setup and the API. Setup
 provisions a fresh database or validates a current one. It does not perform
-version upgrades. Complete any required one-time upgrade before the new API
+version upgrades. Complete any pending migration before the new API
 starts. Keep version upgrades and data conversion out of the server entrypoint
 and any automatic startup dependency. Fresh or current schema provisioning may
-run through `/app/api-boot.sh`, as [the migration SOP](../deploy/MIGRATIONS.md)
-describes. Outside Komodo, run setup and any conversion explicitly.
+run through `/app/api-boot.sh`, as [the migration guide](../deploy/MIGRATIONS.md)
+describes. Northflank is the only production database target; run setup and any
+pending conversion explicitly there.
 Dev setup and the isolated fixture harness also provision explicitly.
 
 New user signup still inserts user and default-preset rows. It does not
@@ -81,24 +81,24 @@ create database files or change schema.
 
 ## Backups, rollback, and recovery
 
-Every schema upgrade runs under the [migration SOP](../deploy/MIGRATIONS.md):
+Every schema upgrade runs under the [migration guide](../deploy/MIGRATIONS.md):
 stop all API writers, take a new private backup set with the SQLite backup
 API, verify `PRAGMA integrity_check` and `PRAGMA foreign_key_check` on the
 backup, and record the backup hash with the source/target SHAs and run ID in
 the release checklist. Never overwrite a backup set on retry, and never copy a
 live database file alone.
 
-The SOP owns the exact backup and integrity-check commands.
+The guide owns the exact backup and integrity-check commands.
 
 Downgrade recovery restores the verified backup, never a reverse migration.
 With all API writers still stopped, verify the backup, publish it over the
-database with the backup API, and verify the restored file. The SOP owns the
+database with the backup API, and verify the restored file. The guide owns the
 restore commands and their verification order.
 
 Then confirm the restored users and financial rows match the recorded backup
 hash (`sha256sum` against the backup set's `sha256sum.txt`), restore the
 previous images, and restart the API only after the
-readiness and login checks in the SOP pass.
+readiness and login checks pass.
 
 Before new writes, this restore returns the exact pre-upgrade state. After new
 writes, a rollback requires reconciliation or an accepted loss of those writes.
@@ -169,8 +169,8 @@ Run operator tools in a separate stopped-stack maintenance container with the
 same non-root user and explicit private volume mounts. Do not use an active
 server container for migration or user replacement.
 
-One-time upgrades belong in the deployment repository's single replaceable
-migration script, not in `setupdb` or server startup. Production uses the
-[migration SOP](../deploy/MIGRATIONS.md).
-The SOP requires a verified backup, an offline rehearsal, explicit postconditions,
+A pending schema upgrade belongs in the optional pending migration beside
+`deploy/migrate.sh`, not in `setupdb` or server startup. Production uses the
+[migration guide](../deploy/MIGRATIONS.md).
+The guide requires a verified backup, an offline rehearsal, explicit postconditions,
 and a rollback plan.

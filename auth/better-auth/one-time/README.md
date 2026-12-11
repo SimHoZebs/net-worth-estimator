@@ -42,5 +42,5 @@ Without `--apply` the script prints the plan and changes nothing. With
 
 Stop every identity writer first. Record the database target, the backup name
 or path, the pre- and post-migration `user` columns, the user row count, and the
-release run ID in the deployment checklist. Retire this script through
-`deploy/MIGRATIONS.md` only after every supported target verifies the upgrade.
+release run ID in the deployment checklist. Retire this script once the production identity database has verified the
+upgrade.

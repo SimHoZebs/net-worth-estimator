@@ -32,34 +32,14 @@ selected account owns a display relationship. Deleting a loan removes both compo
 
 ## Existing databases
 
-Stop every API writer and run the shared target-image migration. Its verified
-candidate-copy body provisions `account_displays`, writes a stored 1:1
-passthrough display row for every account that lacks visible coverage, leaves
-grouped loan displays untouched, and publishes only a verified candidate:
-
-```sh
-NET_WORTH_ESTIMATOR_DB=/data/waypoint.db /app/migrate.sh
-```
-
-Runtime and normal setup never convert existing accounts or infer relationships.
-
-To link an existing loan pair, first run the shared migration, stop every API
-writer, and retain a verified backup. Then use the unique loan-link tool with a reviewed
-JSON file with `userId`, `principalId`, `interestId`,
-`interestScheduleId`, `paymentScheduleId`, and `name`. Pass its path through
-`--link` to `backend/scripts/one-time/account-displays/upgrade.py`. It preserves all account and rule
-IDs, amounts, and history. Do not use the same backup destination twice.
-The link tool rejects calculated payments, custom interest formulas, volatility,
-annual caps, end dates, and mismatched inclusion. Those rules cannot round-trip
-through this loan form. Fixed payments use decimal literals in whole cents,
-without a leading plus sign. Name-only edits retain the exact supported descriptors.
-Payments must use an existing non-debt funding account owned by the same user.
-Run separately for each user relationship. Verify the result through the
-ordinary account view after deployment.
+Existing databases already carry the current schema. `setupdb` provisions
+`account_displays` on fresh databases, and ordinary accounts carry a stored
+1:1 passthrough display row written at creation. Grouped loan displays are
+created and converted through the account dialog described above. Runtime
+and normal setup never convert existing accounts or infer relationships. A
+future schema upgrade to this table would run as a pending migration on a
+verified candidate copy; see [deploy/MIGRATIONS.md](../deploy/MIGRATIONS.md).
 
 Future debt products can extend the explicit role mapping and their own
 setup compiler. Capitalization can use a transfer from principal to interest
-under a separate product contract. Ordinary accounts carry a stored 1:1
-passthrough display row written at creation; grouped displays work as before.
-Existing databases gain their passthrough rows through the shared
-`/app/migrate.sh` candidate-copy migration rather than at runtime.
+under a separate product contract.

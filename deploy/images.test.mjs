@@ -146,7 +146,7 @@ test("build exclusions and Dockerfile inputs invalidate every image while test-o
     );
     assert.equal(changesInput(paths, ["README.md"]), false, `${component} must reuse for unrelated Markdown`);
     const testOnly = {
-      backend: ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/account-displays/test_upgrade.py", "deploy/migrations.test.mjs", "deploy/one-time/evaluation-outputs/test.sh"],
+      backend: ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/category-reprocess/main_test.go", "deploy/migrations.test.mjs"],
       frontend: ["frontend/src/domain/model.test.ts", "frontend/src/components/Editor.test.tsx", "frontend/tests/integration/selectLabels.spec.ts", "frontend/scripts/lint-design-system.test.ts", "frontend/playwright.config.ts"],
       "backend-northflank": ["backend/internal/domain/model_test.go", "deploy/northflank/test_runtime.py", "deploy/northflank/container.test.mjs"],
       auth: ["auth/better-auth/src/server.test.ts", "auth/better-auth/test-support.ts"],
@@ -154,12 +154,18 @@ test("build exclusions and Dockerfile inputs invalidate every image while test-o
     for (const path of testOnly) assert.equal(changesInput(paths, [path], exclusions), false, `${component} must reuse for test-only ${path}`);
 
     for (const source of contextCopySources(dockerfile, imageTargets[component])) {
+      // A trailing glob (the optional pending migration) may match
+      // nothing in the context; its base path must still invalidate reuse
+      // so adding, changing, or removing the file rebuilds the image.
+      const effective = source.replace(/\*$/, "");
+      if (!source.endsWith("*")) {
+        assert.ok(
+          existsSync(new URL(`../${source}`, import.meta.url)),
+          `Dockerfile COPY source must exist: ${source}`,
+        );
+      }
       assert.ok(
-        existsSync(new URL(`../${source}`, import.meta.url)),
-        `Dockerfile COPY source must exist: ${source}`,
-      );
-      assert.ok(
-        covers(source, paths),
+        covers(effective, paths),
         `workflow ${component} reuse paths must include Dockerfile COPY source: ${source} (got ${paths.join(" ")})`,
       );
     }
@@ -183,13 +189,32 @@ test("build exclusions and Dockerfile inputs invalidate every image while test-o
   }
 });
 
+test("backend images carry the migration frame and only the optional pending migration", () => {
+  for (const component of ["backend", "backend-northflank"]) {
+    const paths = reusePaths(component);
+    assert.ok(paths.includes("deploy/migrate.sh"), `${component} reuse must include the migration frame`);
+    assert.ok(
+      paths.includes("deploy/pending-migration.sh"),
+      `${component} reuse must include the optional pending migration so adding or removing it rebuilds`,
+    );
+  }
+  const dockerfile = dockerfiles.backend;
+  // Both stages glob-copy the optional pending migration beside
+  // migrate.sh, so the build succeeds whether or not it exists in
+  // context, and reuse paths above rebuild when it appears or changes.
+  assert.equal((dockerfile.match(/pending-migration\.sh\*/g) ?? []).length, 2);
+  assert.doesNotMatch(dockerfile, /--mount=type=bind,source=deploy/);
+  assert.match(dockerfile, /category-reprocess/);
+  assert.doesNotMatch(dockerfile, /analysis-schema\.sql|deploy\/one-time|upgrade-transaction-sim-split|upgrade-planned-purchases|simplefin-v2-keys|prune-noop-checkpoints|upgrade-statement-closing-day|retire-provisional-postings|projection-cache-flat|repair-claimed-posted-time/);
+});
+
 test("Docker contexts exclude tests while retaining runtime embedded fixtures", () => {
   const directory = mkdtempSync(join(tmpdir(), "waypoint-dockerignore-"));
   try {
     assert.equal(spawnSync("git", ["init", "--quiet", directory], { encoding: "utf8" }).status, 0);
     writeFileSync(join(directory, ".gitignore"), readFileSync(new URL("../.dockerignore", import.meta.url)));
     const included = ["backend/cmd/server/main.go", "backend/internal/receipts/adapters/mock/testdata/market.json", "backend/internal/receipts/adapters/mock/testdata/market.png", "backend/internal/simplefin/profiles.json", "backend/internal/businesslogos/logos/example.svg", "frontend/src/main.tsx"];
-    const excluded = ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/account-displays/test_upgrade.py", "frontend/tests/integration/selectLabels.spec.ts", "frontend/src/domain/model.test.ts", "frontend/scripts/lint-design-system.test.ts", "deploy/migrations.test.mjs", "deploy/northflank/test_runtime.py", "deploy/one-time/evaluation-outputs/test.sh"];
+    const excluded = ["backend/internal/domain/model_test.go", "backend/testdata/integration/v1/baseline.json", "backend/internal/simplefin/testdata/settle-cases.json", "backend/cmd/testing/fixtureapi/main.go", "backend/scripts/one-time/category-reprocess/main_test.go", "frontend/tests/integration/selectLabels.spec.ts", "frontend/src/domain/model.test.ts", "frontend/scripts/lint-design-system.test.ts", "deploy/migrations.test.mjs", "deploy/northflank/test_runtime.py"];
     const result = spawnSync("git", ["-C", directory, "check-ignore", "--no-index", "--stdin"], { input: [...included, ...excluded].join("\n") + "\n", encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trim().split("\n"), excluded);
