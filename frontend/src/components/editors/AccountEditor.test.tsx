@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account } from "../../domain/model.ts";
-import { waitForDialogInteractive } from "../../mocks/testScope.tsx";
 import { AccountEditor } from "./AccountEditor.tsx";
 
 function account(
@@ -130,8 +129,28 @@ describe("AccountEditor shared detail state", () => {
 			const user = userEvent.setup();
 			expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
 
+			// The dialog moves focus to its first tabbable element on the
+			// next animation frame. Typing before that frame lands can lose
+			// the keystrokes to that element if the frame fires between
+			// clear focusing this field and type dispatching its keys,
+			// leaving the required balance empty: Save stays enabled
+			// (empty is dirty) but the submit is then blocked by validation
+			// and no save request is ever sent. Wait for the initial focus
+			// to land inside the dialog before interacting.
+			const dialogContent = document.querySelector(
+				'[data-slot="dialog-content"]',
+			);
+			await waitFor(
+				() =>
+					expect(dialogContent?.contains(document.activeElement)).toBe(true),
+				{ timeout: 10000 },
+			);
+
 			await user.clear(screen.getByLabelText("Balance"));
 			await user.type(screen.getByLabelText("Balance"), "150");
+			expect((screen.getByLabelText("Balance") as HTMLInputElement).value).toBe(
+				"150",
+			);
 			expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
 
 			await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -144,29 +163,6 @@ describe("AccountEditor shared detail state", () => {
 			expect(editor.onClose).not.toHaveBeenCalled();
 
 			mocks.saveOk = false;
-			// The discard confirmation unmounts on Base UI's exit transition;
-			// click Save only once teardown has fully settled — portal gone
-			// from the DOM and Save enabled again — instead of racing the
-			// exit, and budget the async save for suite-parallel load. A
-			// click landing mid-teardown can be swallowed without sending
-			// the save request, which the updateAccount assertion below
-			// distinguishes from a rendered save failure. The alert portal
-			// leaving the DOM is not the last step: Base UI restores the
-			// outer dialog's inert marking in a later flush, so also wait
-			// for the dialog content to be interactive again.
-			await waitFor(
-				() => {
-					expect(screen.queryByRole("alertdialog")).toBeNull();
-					expect(
-						document.querySelector('[data-slot="alert-dialog-portal"]'),
-					).toBeNull();
-					expect((saveButton() as HTMLButtonElement).disabled).toBe(false);
-				},
-				{
-					timeout: 10000,
-				},
-			);
-			await waitForDialogInteractive();
 			await user.click(saveButton());
 			await waitFor(
 				() => expect(mocks.updateAccount).toHaveBeenCalledTimes(1),
