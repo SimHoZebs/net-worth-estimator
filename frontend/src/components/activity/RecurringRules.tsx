@@ -307,9 +307,11 @@ export function RecurringRules({
 				<ItemMedia>
 					<span
 						// Plain span, not BusinessLogo: it carries its own fixed
-						// 32px box (the row slot size) beside the chrome tokens.
+						// 32px box (the row slot size) beside the chrome tokens,
+						// and its glyph takes the same 55% of the box that
+						// BusinessLogo gives the transaction-row fallback.
 						className={cn(
-							"size-8",
+							"size-8 [&>svg]:size-[55%]",
 							transactionIconStyles({
 								tone:
 									direction === "transfer"
@@ -320,7 +322,7 @@ export function RecurringRules({
 							}),
 						)}
 					>
-						<DirectionIcon size={16} aria-hidden="true" />
+						<DirectionIcon aria-hidden="true" />
 					</span>
 				</ItemMedia>
 				<ItemContent>

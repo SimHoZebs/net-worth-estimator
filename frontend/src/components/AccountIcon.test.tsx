@@ -41,7 +41,12 @@ describe("AccountIcon", () => {
 		for (const badgeClass of accountBadgeClasses) {
 			expect(tokens).toContain(badgeClass);
 		}
+		// The fallback glyph scales from the box inside BusinessLogo.
+		expect(tokens).toContain("[&>svg]:size-[55%]");
 		expectFixedBox(wrapper, "36px");
+
+		const small = render(<AccountIcon account={base} size="sm" />);
+		expectFixedBox(wrapperOf(small.container), "32px");
 	});
 
 	it("keeps savings and kind behavior with a logo key present", () => {
