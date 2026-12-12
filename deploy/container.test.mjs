@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import test from "node:test";
@@ -22,7 +23,7 @@ test -d "$HOME/.ssh"
 test "$(stat -c %a "$HOME/.ssh")" = 700
 test -x /app/refreshmodel
 test -x /app/migrate.sh
-test ! -e /app/pending-migration.sh
+${existsSync(new URL("./pending-migration.sh", import.meta.url)) ? "test -x /app/pending-migration.sh" : "test ! -e /app/pending-migration.sh"}
 mkdir -p /tmp/provider/.well-known
 cat > /tmp/provider/.well-known/openid-configuration <<'JSON'
 {"issuer":"http://127.0.0.1:18000","authorization_endpoint":"http://127.0.0.1:18000/authorize","token_endpoint":"http://127.0.0.1:18000/token","jwks_uri":"http://127.0.0.1:18000/jwks","introspection_endpoint":"http://127.0.0.1:18000/introspect","backchannel_logout_supported":true}

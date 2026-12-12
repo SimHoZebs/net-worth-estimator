@@ -77,6 +77,9 @@ func TestPrivateAnalysisEvidenceIsExcludedFromPublicCopy(t *testing.T) {
 	if _, err := scoped.ConfirmTransferPair(transferFindings[0].ID, inID, "tester"); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.SQL().Exec(`INSERT INTO account_classifications(user_id, id, model_account_id, bridge_account_id, decided_at, actor, rule_version, to_kind, signals_json, outcome, sync_batch_id) VALUES ('other', 'class-1', 'checking', 'bridge-1', 1700000000, 'system', 'account-kind-v1', 'credit_card', '["account-kind.default-cash"]', 'active', 'batch-1')`); err != nil {
+		t.Fatal(err)
+	}
 	db.Close()
 	if err := refresh(target, source, "other", "owner", false); err != nil {
 		t.Fatal(err)
@@ -101,10 +104,13 @@ func TestPrivateAnalysisEvidenceIsExcludedFromPublicCopy(t *testing.T) {
 	if got := query(t, target, "SELECT COUNT(*) FROM analysis_fact_dirty WHERE user_id='owner'"); got != "3" {
 		t.Fatalf("private analysis_fact_dirty=%s", got)
 	}
+	if got := query(t, target, "SELECT COUNT(*) FROM account_classifications WHERE user_id='owner'"); got != "1" {
+		t.Fatalf("private account_classifications=%s", got)
+	}
 	if err := refresh(target, source, "other", "owner", true); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"transaction_source_facts", "analysis_inputs", "analysis_runs", "analysis_findings", "analysis_fact_dirty", "analysis_payment_streams", "analysis_transfer_links", "analysis_transfer_link_members"} {
+	for _, table := range []string{"transaction_source_facts", "analysis_inputs", "analysis_runs", "analysis_findings", "analysis_fact_dirty", "analysis_payment_streams", "analysis_transfer_links", "analysis_transfer_link_members", "account_classifications"} {
 		if got := query(t, target, "SELECT COUNT(*) FROM "+table+" WHERE user_id='owner'"); got != "0" {
 			t.Fatalf("public copied private %s=%s", table, got)
 		}

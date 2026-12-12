@@ -25,7 +25,7 @@ import (
 var financialTables = []string{
 	"account_displays",
 	"accounts", "checkpoints", "checkpoint_available_balances", "transactions", "transaction_sim", "transaction_claims", "transaction_sync_keys", "suppressed_sync_keys", "transaction_categories", "category_scan_progress", "category_evaluations", "category_feedback",
-	"statement_allocations", "statement_allocation_events",
+	"statement_allocations", "statement_allocation_events", "account_classifications",
 	"planned_purchases", "recurrence_rules", "evaluations",
 	"model_metadata", "model_revisions", "payment_terms", "entity_ids",
 	"account_links", "pinned_evaluations", "sync_state", "sync_credentials", "gmail_credentials", "amount_presets", "safe_spending_settings", "financial_profiles",
@@ -183,11 +183,12 @@ func refresh(target, source, sourceUser, targetUser string, financialOnly bool) 
 			// preserved one and could reissue a stale revision value.
 			continue
 		}
-		if financialOnly && (table.name == "account_links" || table.name == "transaction_sync_keys" || table.name == "suppressed_sync_keys" || table.name == "transaction_source_facts" || table.name == "category_scan_progress" || table.name == "category_evaluations" || table.name == "category_feedback" || table.name == "email_receipts" || strings.HasPrefix(table.name, "analysis_") || table.name == "provider_connections" || table.name == "projection_states" || table.name == "projection_results" || table.name == "projection_events" || table.name == "monte_carlo_statistics" || table.name == "evaluation_outputs") {
+		if financialOnly && (table.name == "account_links" || table.name == "account_classifications" || table.name == "transaction_sync_keys" || table.name == "suppressed_sync_keys" || table.name == "transaction_source_facts" || table.name == "category_scan_progress" || table.name == "category_evaluations" || table.name == "category_feedback" || table.name == "email_receipts" || strings.HasPrefix(table.name, "analysis_") || table.name == "provider_connections" || table.name == "projection_states" || table.name == "projection_results" || table.name == "projection_events" || table.name == "monte_carlo_statistics" || table.name == "evaluation_outputs") {
 			// Guest publication carries no sync identity: the provisioned
 			// guest never syncs, so bank keys and the do-not-import list
 			// stay behind with the credentials. Full refresh copies both.
-			// Email receipt evidence stays private like image receipts.
+			// Email receipt evidence and account classification history
+			// stay private like image receipts and analysis evidence.
 			// Provider connections and derived projection caches rebuild
 			// on first use, so publication carries none of them.
 			continue

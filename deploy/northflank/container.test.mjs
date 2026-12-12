@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -55,10 +56,16 @@ test("Northflank target persists learning and keeps the API independent of ML wi
   assert.equal(config.User, "app:app");
   assert.deepEqual(config.Cmd, ["python", "/app/northflank-runtime.py"]);
   assert.doesNotMatch(config.Healthcheck.Test[1], /8766/);
-  // The migration frame ships in the target image; no pending migration
-  // is present in a release built from this tree.
+  // The migration frame ships in the target image, which is also the
+  // image the release migration runs from. The pending script sits beside
+  // it exactly while this tree carries one: present and executable then,
+  // absent when no upgrade is pending.
   await docker("run", "--rm", image, "/bin/busybox", "test", "-x", "/app/migrate.sh");
-  await docker("run", "--rm", image, "/bin/busybox", "test", "!", "-e", "/app/pending-migration.sh");
+  if (existsSync(new URL("../pending-migration.sh", import.meta.url))) {
+    await docker("run", "--rm", image, "/bin/busybox", "test", "-x", "/app/pending-migration.sh");
+  } else {
+    await docker("run", "--rm", image, "/bin/busybox", "test", "!", "-e", "/app/pending-migration.sh");
+  }
   const boot = `
 set -eu
 mkdir -p /tmp/provider/.well-known

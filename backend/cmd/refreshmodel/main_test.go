@@ -288,7 +288,7 @@ func TestFinancialOnlyPublicationStripsPrivateHistory(t *testing.T) {
 	if got := query(t, target, "SELECT name FROM accounts WHERE user_id='owner'"); got != "owner" {
 		t.Fatal(got)
 	}
-	for _, table := range []string{"account_links", "transaction_sync_keys", "provider_connections", "projection_states", "projection_results", "projection_events", "monte_carlo_statistics"} {
+	for _, table := range []string{"account_links", "account_classifications", "transaction_sync_keys", "provider_connections", "projection_states", "projection_results", "projection_events", "monte_carlo_statistics"} {
 		if got := query(t, target, "SELECT COUNT(*) FROM "+table+" WHERE user_id='owner'"); got != "0" {
 			t.Fatal(table, got)
 		}

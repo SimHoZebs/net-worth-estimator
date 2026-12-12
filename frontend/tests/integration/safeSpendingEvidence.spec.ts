@@ -49,6 +49,7 @@ async function seedEvidence(api: APIRequestContext, billADate = "2026-11-20") {
 		maxBalance: account.kind === "debt" ? 0 : null,
 		statementClosingDay: account.kind === "credit_card" ? 19 : null,
 		statementClosingDaySource: account.kind === "credit_card" ? "owner" : null,
+		kindSource: null,
 		color: "#2f6f4f",
 		display: {
 			name: account.name,
@@ -219,6 +220,7 @@ async function seedConfirmedBill(
 		maxBalance: null,
 		statementClosingDay: null,
 		statementClosingDaySource: null,
+		kindSource: null,
 		color: "#2f6f4f",
 		display: {
 			name: "Synthetic checking",

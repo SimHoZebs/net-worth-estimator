@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { copyFile } from "node:fs/promises";
 import { chmod } from "node:fs/promises";
@@ -514,11 +515,15 @@ test("API image with no pending migration writes nothing and fails on a missing 
   skip: !process.env.DEPLOYMENT_TEST_IMAGE,
 }, async () => {
   const image = process.env.DEPLOYMENT_TEST_IMAGE;
+  // The pending script ships beside the frame exactly while this tree
+  // carries one; a fresh current-schema database then reports the pending
+  // migration already applied instead of the no-pending no-op.
+  const pendingInTree = existsSync(new URL("./pending-migration.sh", import.meta.url));
   await run("docker", ["run", "--rm", "--network", "none", image, "/bin/sh", "-c", `
 set -eu
 test "$(id -u)" = 10001
 test -x /app/migrate.sh
-test ! -e /app/pending-migration.sh
+${pendingInTree ? "test -x /app/pending-migration.sh" : "test ! -e /app/pending-migration.sh"}
 export NET_WORTH_ESTIMATOR_DB=/tmp/frame-check.db
 if /app/migrate.sh 2>/dev/null; then echo "missing database must fail" >&2; exit 1; fi
 /app/setupdb --db "$NET_WORTH_ESTIMATOR_DB" --issuer https://fixture.invalid --subject owner >/dev/null
@@ -527,7 +532,7 @@ sqlite3 "$NET_WORTH_ESTIMATOR_DB" "INSERT INTO accounts(user_id,id,position,name
 sqlite3 "$NET_WORTH_ESTIMATOR_DB" "PRAGMA wal_checkpoint(TRUNCATE);"
 sha_before="$(sha256sum "$NET_WORTH_ESTIMATOR_DB" | cut -d' ' -f1)"
 out="$(/app/migrate.sh)"
-printf '%s\\n' "$out" | grep -q "no pending migration, nothing to do"
+printf '%s\\n' "$out" | grep -q "${pendingInTree ? "already applied, nothing to do" : "no pending migration, nothing to do"}"
 test "$(sha256sum "$NET_WORTH_ESTIMATOR_DB" | cut -d' ' -f1)" = "$sha_before"
 test -z "$(find /tmp -maxdepth 1 -name '*.analysis-backup.*')"
 test "$(sqlite3 -readonly "$NET_WORTH_ESTIMATOR_DB" 'PRAGMA integrity_check;')" = ok

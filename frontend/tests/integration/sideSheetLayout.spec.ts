@@ -778,6 +778,7 @@ test("safe spending long titles ellipsize without sideways scrolling", async ({
 			maxBalance: kind === "debt" ? 0 : null,
 			statementClosingDay: closing,
 			statementClosingDaySource: closing ? "owner" : null,
+			kindSource: null,
 			color: "#2f6f4f",
 			display: {
 				name,
