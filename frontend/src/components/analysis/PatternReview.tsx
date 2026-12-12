@@ -24,7 +24,7 @@ import {
 	type RecurringPattern,
 } from "@/domain/recurringPatterns.ts";
 import type { PaymentPattern } from "@/domain/paymentFindings.ts";
-import { dateLabel, exactMoney } from "@/domain/format.ts";
+import { dateLabel } from "@/domain/format.ts";
 import {
 	createPatternToNewScheduleForFinding,
 	invalidatePatternToNewScheduleQueries,
@@ -48,6 +48,7 @@ import {
 	TransactionTable,
 } from "@/components/activity/TransactionTable.tsx";
 import { TransactionItemRow } from "@/components/activity/TransactionItem.tsx";
+import { TransactionEvidenceRow } from "@/components/activity/TransactionEvidenceRow.tsx";
 import {
 	Tabs,
 	TabsContent,
@@ -243,42 +244,6 @@ function RepetitionActions({
 /** Evidence cap in the dialog: show the newest, count the rest. */
 const PAYMENTS_CAP = 12;
 
-function PatternEvidenceRow({
-	transaction,
-	inflow,
-}: {
-	transaction: Transaction;
-	inflow: boolean;
-}) {
-	const DirectionIcon = inflow ? ArrowDownLeft : ArrowUpRight;
-	return (
-		<TransactionItemRow
-			readOnly
-			icon={<DirectionIcon aria-hidden="true" />}
-			businessKey={transaction.recognizedBusinessKey}
-			tone={inflow ? "inflow" : "outflow"}
-			title={transaction.name}
-			slots={{ subtitle: dateLabel(transaction.startDate, true) }}
-			amount={
-				transaction.amountKnown ? (
-					<strong className={transactionAmountStyles({ positive: inflow })}>
-						{transaction.amount === 0
-							? exactMoney(0)
-							: `${inflow ? "+" : "−"}${exactMoney(transaction.amount)}`}
-					</strong>
-				) : (
-					<strong
-						className={transactionAmountStyles({ positive: inflow })}
-						title="Amount varies"
-					>
-						{inflow ? "+" : "−"}Varies
-					</strong>
-				)
-			}
-		/>
-	);
-}
-
 /** Newest-first member transactions, date as subtitle, capped with a count. */
 function PatternPayments({
 	members,
@@ -303,7 +268,7 @@ function PatternPayments({
 			) : (
 				<TransactionTable caption="Payments behind this pattern, newest first.">
 					{shown.map((transaction) => (
-						<PatternEvidenceRow
+						<TransactionEvidenceRow
 							key={transaction.id}
 							transaction={transaction}
 							inflow={inflow}

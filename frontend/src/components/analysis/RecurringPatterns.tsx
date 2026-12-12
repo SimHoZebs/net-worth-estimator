@@ -13,7 +13,7 @@ import {
 	usePatternToNewSchedulePreview,
 } from "@/state/analyses.ts";
 import { notifySuccess } from "@/state/notifications.ts";
-import { useSavedAccounts } from "@/state/savedState.ts";
+import { useSavedAccounts, useSavedTransactions } from "@/state/savedState.ts";
 import { useTransactionCatalog } from "@/state/workspaceResources.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
@@ -26,6 +26,8 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select.tsx";
+import { TransactionEvidenceRow } from "@/components/activity/TransactionEvidenceRow.tsx";
+import { TransactionTable } from "@/components/activity/TransactionTable.tsx";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog.tsx";
 import { WideDialogContent } from "@/components/ui/wide-dialog-content.tsx";
 import { useId } from "react";
@@ -42,7 +44,7 @@ export function AnalysisDialogContent(
 /**
  * Single vocabulary for the forecast-schedule pair so repeating rows,
  * payment rows, and transaction insights share order, labels, and
- * dialog titles instead of drifting through kind-specific overrides.
+ * headings instead of drifting through kind-specific overrides.
  */
 export const FORECAST_SCHEDULE_EYEBROW = "Repeating payment";
 export const FORECAST_SCHEDULE_LINK_HEADING =
@@ -58,10 +60,11 @@ export type ForecastScheduleDialog = "new" | "existing";
 /**
  * The shared create-plus-link button pair with one order, one set of
  * labels, and one aria vocabulary. Extra answers (Not repeating, Review
- * again) slot in via before/after. Dialog ownership stays with the
- * caller: ForecastScheduleActions mounts them inline, while surfaces
- * that must survive queue refreshes (transaction insights) mount the
- * dialogs at panel level and wire this pair to them.
+ * again) slot in via before/after. Ownership stays with the caller:
+ * ForecastScheduleActions mounts both dialogs inline, while transaction
+ * insights (which must survive queue refreshes) mounts the create
+ * dialog at panel level and swaps the link view into the panel content,
+ * keyed by finding, instead of opening the link dialog.
  */
 export function ForecastScheduleButtons({
 	title,
@@ -346,6 +349,240 @@ function ForecastRows({
 	);
 }
 
+/**
+ * Link payments to an existing schedule: the pattern's payments as
+ * transaction rows, schedule select, start/end move notes, reason,
+ * error, and actions. One body serves both hosts. The dialog host
+ * (ExistingScheduleDialog, via ForecastScheduleActions on the Sources
+ * page) renders the heading as the dialog title with a Cancel action;
+ * the inline host (transaction insights) renders it as a sheet-level
+ * heading with a Back action returning to the suggestion question.
+ * The payments stay visible above the select in every state: before a
+ * schedule is chosen, while its preview loads, or if it errors they
+ * are the pattern's recorded occurrences; once the existing-schedule
+ * preview loads they become its assignments, whose dates and amounts
+ * are what the link records. The pattern preview's direction signs
+ * the rows when present.
+ */
+export function ExistingScheduleLink({
+	findingId,
+	title,
+	names,
+	readOnly,
+	heading = FORECAST_SCHEDULE_LINK_HEADING,
+	variant = "inline",
+	onClose,
+}: {
+	findingId: string;
+	title: string;
+	names: Map<string, string>;
+	readOnly: boolean;
+	heading?: string;
+	variant?: "dialog" | "inline";
+	onClose: () => void;
+}) {
+	const catalog = useTransactionCatalog();
+	const savedTransactions = useSavedTransactions() ?? [];
+	const catalogItems = catalog.data?.items ?? [];
+	const schedules = catalogItems.filter((item) => item.kind === "schedule");
+	const transactionsById = new Map(
+		savedTransactions.map((transaction) => [transaction.id, transaction]),
+	);
+	const catalogNamesById = new Map(
+		catalogItems.map((item) => [item.id, item.name]),
+	);
+	const [scheduleId, setScheduleId] = useState("");
+	const selected = scheduleId || schedules[0]?.id || "";
+	const selectedLabel =
+		schedules.find((schedule) => schedule.id === selected)?.name ??
+		"Choose a schedule…";
+	const preview = usePatternToExistingSchedulePreview(
+		findingId,
+		selected ? selected : undefined,
+	);
+	const patternPreview = usePatternToNewSchedulePreview(findingId);
+	const add = useAddPatternToExistingSchedule();
+	const [added, setAdded] = useState<number | null>(null);
+	const [addedSchedule, setAddedSchedule] = useState<string | null>(null);
+	const [failed, setFailed] = useState(false);
+	const plan = preview.data;
+	const scheduleFieldId = useId();
+	const PaymentsHeading = variant === "dialog" ? "h3" : "h4";
+	// Payments above the select in every state: assignment rows once the
+	// existing-schedule preview has loaded, the pattern's recorded
+	// occurrences until then (no selection, pending, or error).
+	const loadedAssignments =
+		preview.isPending || preview.isError ? [] : (plan?.assignments ?? []);
+	const paymentRows =
+		loadedAssignments.length > 0
+			? loadedAssignments
+			: (patternPreview.data?.occurrences ?? []);
+	const patternDirection = patternPreview.data?.direction;
+	const paymentsInflow =
+		patternDirection === "inflow"
+			? true
+			: patternDirection === "outflow"
+				? false
+				: undefined;
+	return (
+		<>
+			{variant === "dialog" ? (
+				<DialogHeader>
+					<p className="mb-2 type-eyebrow">{title}</p>
+					<DialogTitle>{heading}</DialogTitle>
+				</DialogHeader>
+			) : (
+				<div>
+					<p className="mb-2 type-eyebrow">{title}</p>
+					<h3 className="m-0 mb-3 text-xl leading-snug font-bold tracking-tight">
+						{heading}
+					</h3>
+				</div>
+			)}
+			<div className="space-y-4">
+				<div>
+					<PaymentsHeading className="text-sm font-semibold">
+						Payments
+					</PaymentsHeading>
+					{paymentRows.length > 0 && (
+						<TransactionTable caption="Payments this link updates.">
+							{paymentRows.map((item) => {
+								const transaction = transactionsById.get(item.transactionId);
+								return (
+									<TransactionEvidenceRow
+										key={item.transactionId}
+										transaction={transaction}
+										title={
+											transaction
+												? undefined
+												: (names.get(item.transactionId) ??
+													catalogNamesById.get(item.transactionId) ??
+													item.transactionId)
+										}
+										date={item.date}
+										amount={item.amount}
+										inflow={paymentsInflow}
+									/>
+								);
+							})}
+						</TransactionTable>
+					)}
+				</div>
+				<Field className="flex min-w-0 flex-col gap-2">
+					<Label htmlFor={scheduleFieldId}>Existing forecast schedule</Label>
+					<Select
+						name="schedule"
+						value={selected}
+						onValueChange={(value) => {
+							setScheduleId(value ?? "");
+							setAdded(null);
+							setAddedSchedule(null);
+							setFailed(false);
+						}}
+					>
+						<SelectTrigger id={scheduleFieldId}>
+							<SelectValue>{selectedLabel}</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="">Choose a schedule…</SelectItem>
+							{schedules.map((schedule) => (
+								<SelectItem key={schedule.id} value={schedule.id}>
+									{schedule.name}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</Field>
+				{!selected ? (
+					<p className="m-0 text-sm text-muted-foreground">
+						Forecast schedule for these recorded payments.
+					</p>
+				) : preview.isPending ? (
+					<p className="text-sm text-muted-foreground">
+						Checking the forecast schedule…
+					</p>
+				) : preview.isError || !plan ? (
+					<Alert variant="destructive">
+						<AlertDescription>
+							The link preview could not be loaded. Try again.
+						</AlertDescription>
+					</Alert>
+				) : added !== null ? (
+					<div className="space-y-3">
+						<p className="m-0 text-sm">
+							{added} recorded {added === 1 ? "payment" : "payments"} now{" "}
+							{added === 1 ? "records" : "record"} an occurrence of “
+							{addedSchedule ?? plan.scheduleName}”. Future movements stay on
+							that schedule.
+						</p>
+						<Button type="button" variant="secondary" onClick={onClose}>
+							Close
+						</Button>
+					</div>
+				) : (
+					<>
+						{plan.claimable &&
+							plan.scheduleStartDateMoved &&
+							plan.scheduleStartDate && (
+								<p className="m-0 text-sm text-muted-foreground">
+									Linking moves this schedule's start to{" "}
+									{dateLabel(plan.scheduleStartDate, true)}.
+								</p>
+							)}
+						{plan.claimable &&
+							plan.scheduleEndDateMoved &&
+							plan.scheduleEndDate && (
+								<p className="m-0 text-sm text-muted-foreground">
+									Linking moves this schedule's end to{" "}
+									{dateLabel(plan.scheduleEndDate, true)}.
+								</p>
+							)}
+						{!plan.claimable && plan.reason && (
+							<p className="m-0 text-sm text-muted-foreground">{plan.reason}</p>
+						)}
+						{failed && (
+							<p role="alert" className={analysisErrorClassName}>
+								The payments could not be added.
+							</p>
+						)}
+						<div className="flex gap-2">
+							<Button type="button" variant="secondary" onClick={onClose}>
+								{variant === "dialog" ? "Cancel" : "Back"}
+							</Button>
+							{plan.claimable && !readOnly && (
+								<Button
+									type="button"
+									variant="default"
+									disabled={add.isPending}
+									onClick={() =>
+										add.mutate(
+											{ id: findingId, scheduleId: plan.scheduleId },
+											{
+												onSuccess: (result) => {
+													setFailed(false);
+													setAdded((result.matches ?? []).length);
+													setAddedSchedule(plan.scheduleName);
+												},
+												onError: () => setFailed(true),
+											},
+										)
+									}
+								>
+									{add.isPending ? "Linking…" : "Link payments to schedule"}
+								</Button>
+							)}
+						</div>
+					</>
+				)}
+			</div>
+		</>
+	);
+}
+
+/**
+ * Dialog host for the link view, used by ForecastScheduleActions.
+ * Transaction insights renders ExistingScheduleLink inline instead.
+ */
 export function ExistingScheduleDialog({
 	findingId,
 	title,
@@ -361,25 +598,6 @@ export function ExistingScheduleDialog({
 	heading?: string;
 	onClose: () => void;
 }) {
-	const catalog = useTransactionCatalog();
-	const schedules = (catalog.data?.items ?? []).filter(
-		(item) => item.kind === "schedule",
-	);
-	const [scheduleId, setScheduleId] = useState("");
-	const selected = scheduleId || schedules[0]?.id || "";
-	const selectedLabel =
-		schedules.find((schedule) => schedule.id === selected)?.name ??
-		"Choose a schedule…";
-	const preview = usePatternToExistingSchedulePreview(
-		findingId,
-		selected ? selected : undefined,
-	);
-	const add = useAddPatternToExistingSchedule();
-	const [added, setAdded] = useState<number | null>(null);
-	const [addedSchedule, setAddedSchedule] = useState<string | null>(null);
-	const [failed, setFailed] = useState(false);
-	const plan = preview.data;
-	const scheduleFieldId = useId();
 	return (
 		<Dialog
 			open
@@ -388,134 +606,15 @@ export function ExistingScheduleDialog({
 			}}
 		>
 			<AnalysisDialogContent>
-				<DialogHeader>
-					<p className="mb-2 type-eyebrow">{title}</p>
-					<DialogTitle>{heading}</DialogTitle>
-				</DialogHeader>
-				<div className="space-y-4">
-					<Field className="flex min-w-0 flex-col gap-2">
-						<Label htmlFor={scheduleFieldId}>Existing forecast schedule</Label>
-						<Select
-							name="schedule"
-							value={selected}
-							onValueChange={(value) => {
-								setScheduleId(value ?? "");
-								setAdded(null);
-								setAddedSchedule(null);
-								setFailed(false);
-							}}
-						>
-							<SelectTrigger id={scheduleFieldId}>
-								<SelectValue>{selectedLabel}</SelectValue>
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="">Choose a schedule…</SelectItem>
-								{schedules.map((schedule) => (
-									<SelectItem key={schedule.id} value={schedule.id}>
-										{schedule.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</Field>
-					{!selected ? (
-						<p className="m-0 text-sm text-muted-foreground">
-							Forecast schedule for these recorded payments.
-						</p>
-					) : preview.isPending ? (
-						<p className="text-sm text-muted-foreground">
-							Checking the forecast schedule…
-						</p>
-					) : preview.isError || !plan ? (
-						<Alert variant="destructive">
-							<AlertDescription>
-								The link preview could not be loaded. Try again.
-							</AlertDescription>
-						</Alert>
-					) : added !== null ? (
-						<div className="space-y-3">
-							<p className="m-0 text-sm">
-								{added} recorded {added === 1 ? "payment" : "payments"} now{" "}
-								{added === 1 ? "records" : "record"} an occurrence of “
-								{addedSchedule ?? plan.scheduleName}”. Future movements stay on
-								that schedule.
-							</p>
-							<Button type="button" variant="secondary" onClick={onClose}>
-								Close
-							</Button>
-						</div>
-					) : (
-						<>
-							{(plan.assignments ?? []).length > 0 && (
-								<div>
-									<h3 className="text-sm font-semibold">Matched occurrences</h3>
-									<ul className="mb-0 mt-1 space-y-1 pl-4 text-sm text-muted-foreground">
-										{(plan.assignments ?? []).map((item) => (
-											<li key={item.transactionId}>
-												{names.get(item.transactionId) ?? item.transactionId} ·{" "}
-												{item.date}
-												{item.amount ? ` · ${item.amount}` : ""}
-											</li>
-										))}
-									</ul>
-								</div>
-							)}
-							{plan.claimable &&
-								plan.scheduleStartDateMoved &&
-								plan.scheduleStartDate && (
-									<p className="m-0 text-sm text-muted-foreground">
-										Linking moves this schedule's start to{" "}
-										{dateLabel(plan.scheduleStartDate, true)}.
-									</p>
-								)}
-							{plan.claimable &&
-								plan.scheduleEndDateMoved &&
-								plan.scheduleEndDate && (
-									<p className="m-0 text-sm text-muted-foreground">
-										Linking moves this schedule's end to{" "}
-										{dateLabel(plan.scheduleEndDate, true)}.
-									</p>
-								)}
-							{!plan.claimable && plan.reason && (
-								<p className="m-0 text-sm text-muted-foreground">
-									{plan.reason}
-								</p>
-							)}
-							{failed && (
-								<p role="alert" className={analysisErrorClassName}>
-									The payments could not be added.
-								</p>
-							)}
-							<div className="flex gap-2">
-								<Button type="button" variant="secondary" onClick={onClose}>
-									Cancel
-								</Button>
-								{plan.claimable && !readOnly && (
-									<Button
-										type="button"
-										variant="default"
-										disabled={add.isPending}
-										onClick={() =>
-											add.mutate(
-												{ id: findingId, scheduleId: plan.scheduleId },
-												{
-													onSuccess: (result) => {
-														setFailed(false);
-														setAdded((result.matches ?? []).length);
-														setAddedSchedule(plan.scheduleName);
-													},
-													onError: () => setFailed(true),
-												},
-											)
-										}
-									>
-										{add.isPending ? "Linking…" : "Link payments to schedule"}
-									</Button>
-								)}
-							</div>
-						</>
-					)}
-				</div>
+				<ExistingScheduleLink
+					findingId={findingId}
+					title={title}
+					names={names}
+					readOnly={readOnly}
+					heading={heading}
+					variant="dialog"
+					onClose={onClose}
+				/>
 			</AnalysisDialogContent>
 		</Dialog>
 	);

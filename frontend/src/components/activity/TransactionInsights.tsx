@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/select.tsx";
 import { answerInput, durationInput } from "../analysis/analysisAnswer.ts";
 import {
-	ExistingScheduleDialog,
+	ExistingScheduleLink,
 	FORECAST_SCHEDULE_EYEBROW,
 	FORECAST_SCHEDULE_LINK_HEADING,
 	ForecastScheduleButtons,
@@ -271,9 +271,9 @@ export function TransactionInsightsPanel({
 	const [holdSaving, setHoldSaving] = useState(false);
 	const [holdError, setHoldError] = useState<string | null>(null);
 	const [ruleDialog, setRuleDialog] = useState<"new" | "existing" | null>(null);
-	// The forecast dialog is keyed by finding id so acceptance can refresh the
-	// queue without unmounting it. Preview data follows the id, never a stale
-	// anchor object.
+	// The forecast create dialog and the inline link view are keyed by
+	// finding id so acceptance can refresh the queue without unmounting
+	// either. Preview data follows the id, never a stale anchor object.
 	const [dialogFinding, setDialogFinding] = useState<{
 		id: string;
 		title: string;
@@ -282,6 +282,12 @@ export function TransactionInsightsPanel({
 	const linkButtonRef = useRef<HTMLButtonElement>(null);
 	const doneButtonRef = useRef<HTMLButtonElement>(null);
 	const durationRef = useRef<HTMLInputElement>(null);
+	// Focus to restore once the question view commits after a rule view
+	// closes. Applied in an effect below, not requestAnimationFrame: the
+	// closing view unmounts the focused button, the hosting sheet's
+	// focus management then claims the popup, and a frame callback can
+	// lose that race (or fire before the new buttons mount).
+	const pendingFocusRef = useRef<"new" | "existing" | null>(null);
 
 	const open = suggestions.filter(
 		(suggestion) => !handled.includes(suggestionKey(suggestion)),
@@ -289,10 +295,10 @@ export function TransactionInsightsPanel({
 	const active = open[0] ?? null;
 	const activeKey = active ? suggestionKey(active) : null;
 
-	// Reset the step when the queue head changes. The dialog stays mounted
-	// across the refetch boundary via dialogFinding.
+	// Reset the step when the queue head changes. The link view stays
+	// mounted across the refetch boundary via dialogFinding.
 	useEffect(() => {
-		// oxlint-disable-next-line react/set-state-in-effect -- keyed reset of the step state when the queue head changes; the dialog intentionally stays mounted.
+		// oxlint-disable-next-line react/set-state-in-effect -- keyed reset of the step state when the queue head changes; the link view intentionally stays mounted.
 		setPhase(
 			active?.kind === "bnpl" && active.finding.review?.decision
 				? "details"
@@ -347,17 +353,27 @@ export function TransactionInsightsPanel({
 		if (ok) markHandled(active);
 		return ok;
 	};
-	// Derived from the live queue only; the dialog below stays mounted by id.
+	// Derived from the live queue only; the panel-level rules below stay
+	// mounted by id.
 	const shown: InsightSuggestion | null = active;
 	const closeRuleDialog = (kind: "new" | "existing") => {
+		pendingFocusRef.current = kind;
 		setRuleDialog(null);
 		setDialogFinding(null);
-		const target = kind === "new" ? createButtonRef : linkButtonRef;
-		requestAnimationFrame(
-			() => target.current?.focus() ?? doneButtonRef.current?.focus(),
-		);
 	};
-	const scheduleDialog = (
+
+	// Restore focus after the view swap commits, when the invoking
+	// button (or the Done fallback) is mounted again. Fall back only
+	// when the target ref itself is unset: focus() returns undefined,
+	// so chaining with ?? would always evaluate the fallback.
+	useEffect(() => {
+		const pending = pendingFocusRef.current;
+		if (!pending || ruleDialog) return;
+		pendingFocusRef.current = null;
+		const target = pending === "new" ? createButtonRef : linkButtonRef;
+		(target.current ?? doneButtonRef.current)?.focus();
+	}, [ruleDialog]);
+	const newScheduleDialog = (
 		<>
 			{ruleDialog === "new" && dialogFinding && (
 				<NewScheduleDialog
@@ -369,19 +385,26 @@ export function TransactionInsightsPanel({
 					onClose={() => closeRuleDialog("new")}
 				/>
 			)}
-			{ruleDialog === "existing" && dialogFinding && (
-				<ExistingScheduleDialog
-					key={dialogFinding.id}
-					findingId={dialogFinding.id}
-					title={dialogFinding.title}
-					names={names}
-					readOnly={readOnly}
-					heading={FORECAST_SCHEDULE_LINK_HEADING}
-					onClose={() => closeRuleDialog("existing")}
-				/>
-			)}
 		</>
 	);
+
+	// Link to an existing schedule swaps the panel content instead of
+	// opening a dialog over this sheet. Rendered ahead of every queue
+	// branch so it stays mounted, keyed by finding id, even when a
+	// refresh changes or removes the active suggestion.
+	if (ruleDialog === "existing" && dialogFinding) {
+		return (
+			<ExistingScheduleLink
+				key={dialogFinding.id}
+				findingId={dialogFinding.id}
+				title={dialogFinding.title}
+				names={names}
+				readOnly={readOnly}
+				heading={FORECAST_SCHEDULE_LINK_HEADING}
+				onClose={() => closeRuleDialog("existing")}
+			/>
+		);
+	}
 
 	if (!shown) {
 		return (
@@ -404,7 +427,7 @@ export function TransactionInsightsPanel({
 						</Button>
 					</EmptyContent>
 				</Empty>
-				{scheduleDialog}
+				{newScheduleDialog}
 			</>
 		);
 	}
@@ -428,7 +451,7 @@ export function TransactionInsightsPanel({
 					onDismiss={onDismissStatement ? dismissStatement : undefined}
 					onError={setError}
 				/>
-				{scheduleDialog}
+				{newScheduleDialog}
 			</>
 		);
 	}
@@ -870,7 +893,7 @@ export function TransactionInsightsPanel({
 				)}
 			</div>
 
-			{scheduleDialog}
+			{newScheduleDialog}
 		</div>
 	);
 }
