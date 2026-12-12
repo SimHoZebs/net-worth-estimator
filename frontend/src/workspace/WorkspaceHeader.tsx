@@ -1,13 +1,17 @@
-import { useRouterState } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import type { Ref } from "react";
 import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { useBreadcrumbSlotTarget } from "./breadcrumbSlot.tsx";
-import type { PageDefinition } from "./navigation.ts";
+import { stripBasepath, type PageDefinition } from "./navigation.ts";
 
 export function WorkspaceTopbar({ page }: { page: PageDefinition }) {
-	const pathname = useRouterState({
-		select: (state) => state.location.pathname,
-	});
+	const router = useRouter();
+	const pathname = stripBasepath(
+		useRouterState({
+			select: (state) => state.location.pathname,
+		}),
+		router.basepath,
+	);
 	const mobileSlot = useBreadcrumbSlotTarget("belowMd");
 	const detail =
 		pathname.startsWith("/accounts/") || pathname.startsWith("/groups/");

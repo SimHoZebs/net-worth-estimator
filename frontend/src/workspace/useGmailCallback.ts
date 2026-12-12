@@ -32,7 +32,12 @@ export function useGmailCallback() {
 			(outcome !== "connected" && outcome !== "error")
 		)
 			return;
-		const url = new URL(location.href, window.location.href);
+		// publicHref carries any router basepath; href is router-relative
+		// under a mount and would drop the prefix from the replaced URL.
+		const url = new URL(
+			location.publicHref || location.href,
+			window.location.href,
+		);
 		url.searchParams.delete("gmail");
 		// Remove only this flag. Typed navigation reconstructs validated
 		// search and would erase malformed input before its error is shown.

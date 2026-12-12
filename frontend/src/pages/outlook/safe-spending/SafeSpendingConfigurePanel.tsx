@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { AccountToggle } from "../../../components/AccountToggle.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -120,12 +121,13 @@ export function SafeSpendingConfigurePanel({
 					{monthlySavingsGoal === undefined
 						? "Monthly savings goal, split across each month's paychecks. "
 						: `Monthly savings goal ${exactMoney(monthlySavingsGoal)}, split across each month's paychecks. `}
-					<a
-						href="/sources#about-you"
+					<Link
+						to="/sources"
+						hash="about-you"
 						className="font-medium text-primary underline underline-offset-4"
 					>
 						Update in About you
-					</a>
+					</Link>
 				</p>
 			</FieldSet>
 			<FieldSet>

@@ -8,6 +8,25 @@ import {
 import { SafeSpendingConfigurePanel } from "./SafeSpendingConfigurePanel.tsx";
 import { useSafeSpendingDraft } from "./useSafeSpendingDraft.ts";
 import { emptySafeSpendingAutomatic } from "./useSafeSpendingSelections.ts";
+import type { ReactNode } from "react";
+
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({
+		children,
+		to,
+		hash,
+		className,
+	}: {
+		children: ReactNode;
+		to: string;
+		hash?: string;
+		className?: string;
+	}) => (
+		<a href={`${to}${hash ? `#${hash}` : ""}`} className={className}>
+			{children}
+		</a>
+	),
+}));
 
 const checking = account({ id: "checking", name: "Checking" });
 const salary = schedule({

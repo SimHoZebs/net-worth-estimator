@@ -88,6 +88,18 @@ Use 32 to 256 URL-safe characters for the secret, generated with `openssl rand -
 
 Deliver stochastic POST responses incrementally. Preserve `text/event-stream`, disable buffering and caching, and permit long response bodies. The API flushes an initial response and sends heartbeats every 15 seconds. Vercel's external proxy permits 120 seconds before the first byte and between subsequent data, an inactivity limit rather than a total duration. A proxy cut during a seeded stochastic run detaches the client without an error event; repeat the same request to attach or read the saved result.
 
+## Frontend mounts
+
+One frontend build serves at an origin root or under a path mount. The mount is a build-time router basepath, not a runtime setting: `FRONTEND_BASEPATH` in Compose (passed as `VITE_APP_BASEPATH` to the frontend build; set `VITE_APP_BASEPATH` directly for non-Compose and Vercel builds). Vite `base` stays `/`, so assets remain root-absolute and the existing SPA fallbacks (nginx `try_files`, the Vercel catch-all) serve deep links without server changes. `/v1/*` paths and auth callbacks do not move with the mount.
+
+| Mount | Build-time variable | Public origin |
+| --- | --- | --- |
+| App subdomain, e.g. `https://app.example.com/transactions` | `FRONTEND_BASEPATH=/` (default) | `NET_WORTH_ESTIMATOR_PUBLIC_URL` and `APP_PUBLIC_URL` (Better Auth callbacks) name the app origin; `BACKEND_URL` is the internal API the frontend proxies `/v1` to |
+| Self-hosted on its own domain | `FRONTEND_BASEPATH=/` (default) | Same origin variables, naming that domain |
+| Shared domain, e.g. `https://example.com/app/transactions` | `FRONTEND_BASEPATH=/app` (`VITE_APP_BASEPATH=/app`) | Same origin variables, naming the shared domain; the app lives under `/app` and `/v1` stays at the origin root |
+
+Rebuild the frontend to change mounts. The two root mounts differ only in the origin variables, not in the build.
+
 ## Deployment guides
 
 - [Vercel frontend](vercel.md) — project settings, env vars, preview isolation, gated production deploy in the unified release workflow.

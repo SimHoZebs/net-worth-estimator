@@ -107,3 +107,20 @@ export const pagePaths = {
 export function pageDefinition(page: Page): PageDefinition {
 	return pages.find((item) => item.id === page) ?? pages[0]!;
 }
+
+/** Normalize a mount basepath: '' or '/' yields '/', 'app' and '/app/' yield '/app'. */
+export function normalizeBasepath(raw?: string | null): string {
+	const core = (raw?.trim() ?? "").replace(/^\/+/, "").replace(/\/+$/, "");
+	return core === "" ? "/" : `/${core}`;
+}
+
+/** Map a pathname mounted under basepath to its router-relative path. */
+export function stripBasepath(pathname: string, basepath: string): string {
+	const normalized = normalizeBasepath(basepath);
+	if (normalized === "/") return pathname;
+	if (pathname === normalized) return "/";
+	if (pathname.startsWith(`${normalized}/`)) {
+		return pathname.slice(normalized.length);
+	}
+	return pathname;
+}

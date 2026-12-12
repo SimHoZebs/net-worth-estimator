@@ -37,6 +37,8 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        VITE_APP_BASEPATH: ${FRONTEND_BASEPATH:-/}
     environment:
       BACKEND_URL: ${BACKEND_URL:-http://backend:8787}
     ports:

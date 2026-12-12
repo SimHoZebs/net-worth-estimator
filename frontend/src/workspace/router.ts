@@ -4,7 +4,12 @@ import {
 	parseWorkspaceSearch,
 	stringifyWorkspaceSearch,
 } from "./overlaySearch.ts";
+import { normalizeBasepath } from "./navigation.ts";
 import { WorkspaceCallbacks } from "./useGmailCallback.ts";
+
+export const appBasepath = normalizeBasepath(
+	import.meta.env.VITE_APP_BASEPATH as string | undefined,
+);
 
 // History carries navigation provenance only. Shareable return destinations
 // live in validated search parameters.
@@ -14,8 +19,12 @@ declare module "@tanstack/react-router" {
 	}
 }
 
-export function createWorkspaceRouter(history?: RouterHistory) {
+export function createWorkspaceRouter(
+	history?: RouterHistory,
+	options?: { basepath?: string },
+) {
 	const router = createRouter({
+		basepath: normalizeBasepath(options?.basepath ?? appBasepath),
 		routeTree,
 		InnerWrap: WorkspaceCallbacks,
 		parseSearch: parseWorkspaceSearch,

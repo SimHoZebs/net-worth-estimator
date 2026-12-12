@@ -6,6 +6,7 @@ import { defaultSafeSpendingSettings } from "@/mocks/safeSpendingTestBuilders.ts
 import { summaryFixture } from "@/mocks/safeSpendingSummary.ts";
 import { spendingReviewFixture } from "@/mocks/spendingReview.ts";
 import { SafeSpendingPreview } from "./SafeSpendingPreview.tsx";
+import type { ReactNode } from "react";
 
 const observers = vi.hoisted(() => ({
 	summary: vi.fn(),
@@ -32,6 +33,23 @@ vi.mock("@/state/savedState.ts", () => ({
 }));
 vi.mock("./SafeSpendingBudget.tsx", () => ({
 	SafeSpendingBudget: () => null,
+}));
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({
+		children,
+		to,
+		hash,
+		className,
+	}: {
+		children: ReactNode;
+		to: string;
+		hash?: string;
+		className?: string;
+	}) => (
+		<a href={`${to}${hash ? `#${hash}` : ""}`} className={className}>
+			{children}
+		</a>
+	),
 }));
 
 const settings = defaultSafeSpendingSettings;
