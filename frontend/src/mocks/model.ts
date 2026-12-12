@@ -51,6 +51,7 @@ export function fixtureModel(
 				color,
 				statementClosingDay: null,
 				statementClosingDaySource: null,
+				kindSource: null,
 			}),
 		),
 		checkpoints: data.accounts.map((account) => ({

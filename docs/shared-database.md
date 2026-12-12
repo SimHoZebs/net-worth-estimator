@@ -126,7 +126,12 @@ name, institution, the bridge's own type hint, and the first observed
 balance sign (`accountkind.InferAccountKind`; cash, investment, debt, or
 credit card — never property; ambiguity stays cash, today's default).
 Provisioning applies only to new accounts: an existing account's kind is
-never changed, and user edits stay authoritative.
+never changed by sync, and user edits stay authoritative. Each provisioning
+decision is appended to `account_classifications` in the same transaction
+(decided kind, signal codes, rule version, sync-batch grouping, outcome
+`active`) and the account carries kind provenance `system`; owners revert a
+classification from the Inbox, which sets provenance `owner` permanently.
+See [Provisioning classification and notices](analyses.md#provisioning-classification-and-notices).
 
 ## Verification
 

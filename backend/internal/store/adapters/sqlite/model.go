@@ -58,6 +58,9 @@ func deleteModelRows(tx *userTx) error {
 }
 
 func clearModel(tx *userTx) error {
+	if _, err := tx.Exec(`DELETE FROM account_classifications WHERE user_id = ?`); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(`DELETE FROM analysis_findings WHERE user_id = ?`); err != nil {
 		return err
 	}
@@ -205,8 +208,8 @@ func replaceModel(tx *userTx, model *types.FinancialModel) error {
 		maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
 		color := nullable(account.Color)
 		if _, err := tx.Exec(
-			`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?, ?)`,
-			account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), boolToInt(account.Enabled),
+			`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, kind_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, ?)`,
+			account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.KindSource), boolToInt(account.Enabled),
 		); err != nil {
 			return fmt.Errorf("insert account %s: %w", account.ID, err)
 		}
@@ -557,7 +560,7 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		SourcePath:  sourcePath,
 		Evaluations: types.EmptyEvaluationTables(),
 	}
-	accountRows, err := q.Query(`SELECT id, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled FROM accounts WHERE user_id = ? ORDER BY position`)
+	accountRows, err := q.Query(`SELECT id, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, kind_source, enabled FROM accounts WHERE user_id = ? ORDER BY position`)
 	if err != nil {
 		return nil, err
 	}
@@ -571,7 +574,8 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		var enabled int64
 		var closingDay sql.NullInt64
 		var closingSource sql.NullString
-		if err := accountRows.Scan(&account.ID, &account.Name, &kind, &minBalance, &maxBalance, &color, &basis, &closingDay, &closingSource, &enabled); err != nil {
+		var kindSource sql.NullString
+		if err := accountRows.Scan(&account.ID, &account.Name, &kind, &minBalance, &maxBalance, &color, &basis, &closingDay, &closingSource, &kindSource, &enabled); err != nil {
 			return nil, err
 		}
 		if closingDay.Valid {
@@ -581,6 +585,10 @@ func loadModel(q queryer) (*types.FinancialModel, error) {
 		if closingSource.Valid {
 			value := closingSource.String
 			account.StatementClosingDaySource = &value
+		}
+		if kindSource.Valid {
+			value := kindSource.String
+			account.KindSource = &value
 		}
 		account.Kind = types.AccountKind(kind)
 		account.DisplayBasis = types.NormalizeDisplayBasis(types.DisplayBasis(basis))

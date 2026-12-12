@@ -20,6 +20,11 @@ const mocks = vi.hoisted(() => ({
 	activity: {} as Record<string, unknown>,
 	findings: {} as Record<string, unknown>,
 	refetchAnalyses: vi.fn(),
+	notices: [] as Array<Record<string, unknown>>,
+	classificationDismiss: vi.fn(),
+	classificationDismissBatch: vi.fn(),
+	classificationRevert: vi.fn(),
+	refetchNotices: vi.fn(),
 }));
 
 vi.mock("../state/inbox.ts", () => ({
@@ -57,6 +62,23 @@ vi.mock("../state/activity.ts", () => ({
 vi.mock("../state/notifications.ts", () => ({
 	notifyError: mocks.notifyError,
 	notifySuccess: mocks.notifySuccess,
+}));
+vi.mock("../state/accountClassifications.ts", () => ({
+	useAccountClassificationNotices: () => ({
+		data: mocks.notices,
+		isPending: false,
+		isError: false,
+		refetch: mocks.refetchNotices,
+	}),
+	useDismissAccountClassification: () => ({
+		mutateAsync: mocks.classificationDismiss,
+	}),
+	useDismissAccountClassificationBatch: () => ({
+		mutateAsync: mocks.classificationDismissBatch,
+	}),
+	useRevertAccountClassification: () => ({
+		mutateAsync: mocks.classificationRevert,
+	}),
 }));
 
 function transaction(id: string, name: string): Transaction {
@@ -170,6 +192,7 @@ beforeEach(() => {
 		rangesRunning: true,
 		running: true,
 	};
+	mocks.notices = [];
 	for (const mock of [
 		mocks.refetch,
 		mocks.accept,
@@ -180,9 +203,48 @@ beforeEach(() => {
 		mocks.markUnread,
 		mocks.notifyError,
 		mocks.notifySuccess,
+		mocks.classificationDismiss,
+		mocks.classificationDismissBatch,
+		mocks.classificationRevert,
+		mocks.refetchNotices,
 	])
 		mock.mockReset().mockResolvedValue(undefined);
 });
+
+function noticeBatch() {
+	return [
+		{
+			syncBatchId: "batch-1",
+			decidedAt: 1_700_000_000,
+			notices: [
+				{
+					classificationId: "class-1",
+					accountId: "account-1",
+					accountName: "Travel Rewards Card",
+					accountKind: "credit_card",
+					toKind: "credit_card",
+					signals: ["account-kind.explicit-card-phrase"],
+					reasons: ["The account name calls it a credit card."],
+					decidedAt: 1_700_000_000,
+					syncBatchId: "batch-1",
+				},
+				{
+					classificationId: "class-2",
+					accountId: "account-2",
+					accountName: "Sapphire Preferred",
+					accountKind: "credit_card",
+					toKind: "credit_card",
+					signals: ["account-kind.card-brand-keyword"],
+					reasons: [
+						"The account name mentions a card brand such as Visa or Mastercard.",
+					],
+					decidedAt: 1_700_000_000,
+					syncBatchId: "batch-1",
+				},
+			],
+		},
+	];
+}
 
 describe("InboxPage lifecycle", () => {
 	it("disables only the item with an action in flight", async () => {
@@ -507,5 +569,59 @@ describe("InboxPage activity", () => {
 		).getAllByRole("listitem");
 		expect(klarna?.textContent).toContain("Likely BNPL · Klarna");
 		expect(grocer?.textContent).toContain("Not concluded");
+	});
+
+	it("hides the account notices section entirely when empty", async () => {
+		const user = userEvent.setup();
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		expect(
+			screen.queryByRole("heading", { name: "Account notices" }),
+		).toBeNull();
+	});
+
+	it("groups classification notices and runs Undo and Dismiss", async () => {
+		const user = userEvent.setup();
+		mocks.notices = noticeBatch();
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+
+		expect(
+			screen.getByRole("heading", { name: "Account notices" }),
+		).toBeTruthy();
+		const first = screen.getByRole("listitem", {
+			name: "Travel Rewards Card, classified as a credit card automatically",
+		});
+		expect(first.textContent).toContain(
+			"The account name calls it a credit card.",
+		);
+		const second = screen.getByRole("listitem", {
+			name: "Sapphire Preferred, classified as a credit card automatically",
+		});
+		expect(second.textContent).toContain("card brand");
+
+		await user.click(within(first).getByRole("button", { name: "Undo" }));
+		expect(mocks.classificationRevert).toHaveBeenCalledWith("class-1");
+		expect(mocks.notifySuccess).toHaveBeenCalledWith(
+			"account-classification",
+			expect.stringContaining("Classification undone"),
+		);
+
+		await user.click(within(second).getByRole("button", { name: "Dismiss" }));
+		expect(mocks.classificationDismiss).toHaveBeenCalledWith("class-2");
+	});
+
+	it("dismisses a whole sync batch from the group action", async () => {
+		const user = userEvent.setup();
+		mocks.notices = noticeBatch();
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+
+		await user.click(screen.getByRole("button", { name: "Dismiss all" }));
+		expect(mocks.classificationDismissBatch).toHaveBeenCalledWith("batch-1");
+		expect(mocks.notifySuccess).toHaveBeenCalledWith(
+			"account-classification",
+			"Notices dismissed.",
+		);
 	});
 });

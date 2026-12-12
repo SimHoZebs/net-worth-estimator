@@ -451,6 +451,65 @@ test("operator restore from the retained backup returns the pre-migration databa
   assert.equal(await rows(db, "SELECT name FROM accounts;"), "Checking (migrated)");
 });
 
+// The real account-classification-v1 pending script from this repository,
+// exercised through a copy of the real frame exactly as the image stages
+// them. The seed database is downgraded to the pre-migration shape (no
+// kind_source column, no classifications table, no marker) so the
+// conversion's own work is what the assertions measure.
+const realPendingBody = () => readFile(new URL("./pending-migration.sh", import.meta.url), "utf8");
+
+async function seedPreClassificationDb(directory) {
+  const { db, owner } = await seedDb(directory);
+  await sqlite(db, "DROP TABLE account_classifications; ALTER TABLE accounts DROP COLUMN kind_source; DELETE FROM schema_migrations WHERE name = 'account-classification-v1';");
+  await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','savings',1,'Savings','cash',1);`);
+  await quiesce(db);
+  return { db, owner };
+}
+
+test("real account-classification pending migration applies additively and preserves accounts row-for-row", async () => {
+  const frameDir = await harness(await realPendingBody());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-real-classification-"));
+  owned.add(directory);
+  const { db } = await seedPreClassificationDb(directory);
+  const accountsBefore = await rows(db, "SELECT id, name, kind, enabled FROM accounts ORDER BY id;");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'kind_source';"), "0");
+
+  const result = await runFrame(frameDir, db);
+  assert.match(result.stdout, /Applied pending migration/);
+  assert.equal(await rows(db, "SELECT id, name, kind, enabled FROM accounts ORDER BY id;"), accountsBefore);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'kind_source';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM accounts WHERE kind_source IS NOT NULL;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'account_classifications';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM account_classifications;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "1");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "PRAGMA foreign_key_check;"), "");
+
+  const published = await dump(db);
+  const names = await backups(directory);
+  const rerun = await runFrame(frameDir, db);
+  assert.match(rerun.stdout, /already applied, nothing to do/);
+  assert.deepEqual(await backups(directory), names);
+  assert.equal(await dump(db), published);
+});
+
+test("real account-classification pending migration refuses a partial shape without applying", async () => {
+  const frameDir = await harness(await realPendingBody());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-real-classification-partial-"));
+  owned.add(directory);
+  const { db } = await seedPreClassificationDb(directory);
+  // Partial shape: the column landed but the table and marker did not.
+  await sqlite(db, "ALTER TABLE accounts ADD COLUMN kind_source TEXT;");
+  await quiesce(db);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /Pending migration conversion failed/);
+  assert.match(String(error.stderr), /refusing partial account-classification-v1 shape/);
+  assert.equal(await dump(db), before);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'account_classifications';"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "0");
+});
+
 test("API image with no pending migration writes nothing and fails on a missing database", {
   skip: !process.env.DEPLOYMENT_TEST_IMAGE,
 }, async () => {

@@ -219,9 +219,15 @@ func insertAccountTx(tx *userTx, account *types.Account) error {
 	minBalance := valueOr(account.MinBalance, types.NoFloor)
 	maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
 	color := nullable(account.Color)
+	// Manual creation is always owner provenance: force it regardless of
+	// any authored value, so an import document cannot forge "system"
+	// (which would claim a classification log that does not exist). Sync
+	// provisioning never reaches this helper (EnsureLinkedAccount writes
+	// system provenance itself), so nothing legitimate needs system here.
+	kindSource := any(types.KindSourceOwner)
 	if _, err := tx.Exec(
-		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, ?)`,
-		account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.StatementClosingDaySource), boolToInt(account.Enabled),
+		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, kind_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?, ?)`,
+		account.ID, position, account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.StatementClosingDaySource), kindSource, boolToInt(account.Enabled),
 	); err != nil {
 		return fmt.Errorf("insert account %s: %w", account.ID, err)
 	}
@@ -230,20 +236,43 @@ func insertAccountTx(tx *userTx, account *types.Account) error {
 
 func updateAccountTx(tx *userTx, account *types.Account) error {
 	var position int
-	if err := tx.QueryRow(`SELECT position FROM accounts WHERE id = ? AND user_id = ?`, account.ID).Scan(&position); err != nil {
+	var storedKind string
+	var storedKindSource sql.NullString
+	if err := tx.QueryRow(`SELECT position, kind, kind_source FROM accounts WHERE id = ? AND user_id = ?`, account.ID).Scan(&position, &storedKind, &storedKindSource); err != nil {
 		if err == sql.ErrNoRows {
 			return NotFound(account.ID)
 		}
 		return fmt.Errorf("read account %s: %w", account.ID, err)
 	}
+	// Kind provenance is server-owned: a write that changes the kind hands
+	// provenance to the owner, and a write resubmitting the same kind
+	// preserves the stored provenance (the editor sends the whole model,
+	// so a rename must never flip a system classification to owner).
+	kindChanged := account.Kind != types.AccountKind(storedKind)
+	if kindChanged {
+		owner := types.KindSourceOwner
+		account.KindSource = &owner
+	} else if storedKindSource.Valid {
+		source := storedKindSource.String
+		account.KindSource = &source
+	} else {
+		account.KindSource = nil
+	}
 	minBalance := valueOr(account.MinBalance, types.NoFloor)
 	maxBalance := valueOr(account.MaxBalance, types.NoCeiling)
 	color := nullable(account.Color)
 	if _, err := tx.Exec(
-		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, enabled = ? WHERE id = ? AND user_id = ?`,
-		account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.StatementClosingDaySource), boolToInt(account.Enabled), account.ID,
+		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, kind_source = ?, enabled = ? WHERE id = ? AND user_id = ?`,
+		account.Name, string(account.Kind), minBalance, maxBalance, color, string(types.NormalizeDisplayBasis(account.DisplayBasis)), nullable(account.StatementClosingDay), nullable(account.StatementClosingDaySource), nullable(account.KindSource), boolToInt(account.Enabled), account.ID,
 	); err != nil {
 		return fmt.Errorf("update account %s: %w", account.ID, err)
+	}
+	// An owner kind change away from a system classification closes the
+	// latest active classification as corrected in the same transaction.
+	if kindChanged && storedKindSource.Valid && storedKindSource.String == types.KindSourceSystem {
+		if err := closeLatestActiveClassificationTx(tx, account.ID, types.AccountClassificationCorrected, account.Kind, "owner"); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -900,8 +929,8 @@ func EnsureLinkedAccount(tx *userTx, bridgeAccountID, bridgeName, institution, c
 		name = "Synced account"
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?, ?)`,
-		id, position, name, string(kind), types.NoFloor, types.NoCeiling, nil, string(types.DisplayBasisAvailable), nil, nil, 1,
+		`INSERT INTO accounts (id, position, name, kind, min_balance, max_balance, color, display_basis, statement_closing_day, statement_closing_day_source, kind_source, enabled, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?, ?)`,
+		id, position, name, string(kind), types.NoFloor, types.NoCeiling, nil, string(types.DisplayBasisAvailable), nil, nil, types.KindSourceSystem, 1,
 	); err != nil {
 		return "", false, fmt.Errorf("provision account for %s: %w", bridgeAccountID, err)
 	}

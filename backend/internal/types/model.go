@@ -108,6 +108,16 @@ const (
 	ClosingDaySourceDetected = "detected"
 )
 
+// Kind provenance values. Owner means the owner chose the kind (manual
+// creation, an editor change to a different kind, a classification revert,
+// or a supersede that carried a manual account's profile); system means
+// sync provisioning classified the account automatically. NULL (nil) means
+// the row predates kind provenance.
+const (
+	KindSourceOwner  = "owner"
+	KindSourceSystem = "system"
+)
+
 type Account struct {
 	Display    *AccountDisplay `json:"display,omitempty"`
 	ID         string          `json:"id"`
@@ -132,6 +142,11 @@ type Account struct {
 	// the server sets it on every account write. Only credit_card accounts
 	// may carry a value; detected requires a day.
 	StatementClosingDaySource *string `json:"statementClosingDaySource"`
+	// KindSource is the provenance of Kind: owner when the owner chose the
+	// kind, system when sync provisioning classified the account
+	// automatically, nil for rows that predate kind provenance. It is
+	// read-only to clients; the server sets it on every account write.
+	KindSource *string `json:"kindSource"`
 }
 
 func (a *Account) MinBalanceValue() float64 {

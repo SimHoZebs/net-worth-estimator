@@ -96,6 +96,11 @@ type accountBalanceRow struct {
 	// detection filled an unknown day, null when never set. Read-only;
 	// the server sets it on every account write.
 	StatementClosingDaySource *string `json:"statementClosingDaySource"`
+	// KindSource is the provenance of Kind: owner when the owner chose the
+	// kind, system when sync provisioning classified the account, null for
+	// rows that predate kind provenance. Read-only; the server sets it on
+	// every account write.
+	KindSource *string `json:"kindSource"`
 	// RecognizedBusinessKey is a curated catalog key computed from the sync
 	// link and the owner's account name. It is read-only response metadata:
 	// it is not stored on the account, never affects its kind, and is absent
@@ -232,6 +237,7 @@ func (s *handler) listAccountBalances(_ context.Context, input *struct {
 				DisplayBasis:              account.DisplayBasis,
 				StatementClosingDay:       account.StatementClosingDay,
 				StatementClosingDaySource: account.StatementClosingDaySource,
+				KindSource:                account.KindSource,
 			}
 			bridgeInstitution, bridgeName := "", ""
 			if institution != nil {

@@ -127,6 +127,51 @@ auto-changes it, and an account already declared `credit_card` gets no suggestio
   endpoint. Confirm saves through the existing account kind write in the account
   editor; dismiss goes through the existing finding dismiss and feedback writes.
 
+## Provisioning classification and notices
+
+Provisioning classification is the separate decision made once, at first sync,
+when a bridge account has no model account yet. It applies silently: there is
+no confirmation step, and the account is created with the inferred kind. The
+decision is nevertheless recorded and reviewable.
+
+- `accountkind.InferAccountKindWithSignals` makes the same decision
+  `InferAccountKind` always made (bridge type hint, then name and institution
+  wording, then brokerage institution, then negative balance at a known card
+  issuer; never property; ambiguity stays cash) and also names the signal
+  codes that fired under rule version `account-kind-v1`.
+- In the same transaction as account creation, provisioning appends one
+  `account_classifications` row: bridge and model account ids, decision time,
+  actor `system`, rule version, decided kind, signal codes, one grouping key
+  per provisioning call, and outcome `active`. The account carries kind
+  provenance `system`. Every provisioned kind is logged for data; a re-sync
+  of the same bridge account creates no duplicate row.
+- Only `credit_card` decisions notify. `GET
+  /v1/account-classification-notices` returns the active, non-dismissed
+  credit-card classifications grouped by sync batch, newest first, with the
+  account's current name and kind and plain-language reasons mapped from the
+  signal codes. The Inbox **Activity** tab shows them in an **Account
+  notices** section that is absent when empty; the received-share tabs are
+  unchanged. Dismiss (`POST
+  /v1/account-classification-notices/{id}/dismiss`, or the batch dismiss for
+  one sync) only stamps `dismissed_at`; it records no label about the
+  decision.
+- Undo (`POST /v1/account-classification-notices/{id}/revert`) succeeds only
+  while the outcome is still active, the account still sits at the classified
+  kind, and provenance is still `system`. It restores the pre-classification
+  kind (cash at provisioning), sets provenance `owner`, and closes the outcome
+  as `reverted`; retrying an applied revert is idempotent success, and a
+  stale undo is refused with 409 and changes nothing. An ordinary editor
+  write that changes the kind closes the outcome as `corrected` with owner
+  provenance, while a write resubmitting the same kind preserves `system`
+  provenance. Superseding a synced account with a manual profile carries the
+  manual account's provenance and closes any active outcome as `superseded`.
+  Once provenance is `owner`, nothing re-classifies the account automatically.
+- The later-evidence suggestion above is unchanged: for an account that
+  already exists, strong or moderate card-kind evidence stays a finding the
+  owner confirms in the editor. Provisioning classification never runs again
+  on an existing account, and there is no later auto-promotion in this
+  version.
+
 ## Closing-day detection
 
 Closing-day detection infers a card's statement closing day from bank

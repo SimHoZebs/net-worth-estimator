@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils.ts";
 import { analysisIsActive, useWorkspaceActivity } from "../state/activity.ts";
 import { useAnalysisFindings } from "../state/analyses.ts";
 import { useTransactionCatalog } from "../state/workspaceResources.ts";
+import { AccountClassificationNotices } from "./AccountClassificationNotices.tsx";
 
 const analysisLabels: Record<string, string> = {
 	bnpl: "Buy now, pay later",
@@ -242,11 +243,12 @@ function AnalysisItem({ status }: { status: AnalysisStatus }) {
 	);
 }
 
-/** Live background work: nothing here is stored or needs a decision. */
+/** Live background work plus account notices that need a decision. */
 export function InboxActivity() {
 	const activity = useWorkspaceActivity();
 	return (
 		<div className="grid gap-6">
+			<AccountClassificationNotices />
 			<section aria-labelledby="activity-analysis" className="grid gap-3">
 				<div>
 					<h3 id="activity-analysis" className="m-0 text-base font-semibold">

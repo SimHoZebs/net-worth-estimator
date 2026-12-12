@@ -156,6 +156,57 @@ func hasAnyKeyword(paddedText string, keywords []string) bool {
 	return false
 }
 
+// RuleVersion versions the provisioning classifier. A change to any rule in
+// InferAccountKindWithSignals belongs in a new version so recorded
+// classification decisions stay attributable to the rules that made them.
+const RuleVersion = "account-kind-v1"
+
+// Signal codes naming which rule fired at provisioning. They are stored on
+// the classification log row and mapped to plain-language reasons by
+// SignalReason below.
+const (
+	SignalBridgeTypeCard            = "account-kind.bridge-type-card"
+	SignalExplicitCardPhrase        = "account-kind.explicit-card-phrase"
+	SignalDebtKeyword               = "account-kind.debt-keyword"
+	SignalInvestmentKeyword         = "account-kind.investment-keyword"
+	SignalDepositKeyword            = "account-kind.deposit-keyword"
+	SignalCardBrandKeyword          = "account-kind.card-brand-keyword"
+	SignalCashKeyword               = "account-kind.cash-keyword"
+	SignalBrokerageInstitution      = "account-kind.brokerage-institution"
+	SignalNegativeBalanceCardIssuer = "account-kind.negative-balance-card-issuer"
+	SignalDefaultCash               = "account-kind.default-cash"
+)
+
+// SignalReason maps one signal code to the plain-language sentence shown in
+// the Inbox notice, following the analysis evidence reason style. Unknown
+// codes fall back to a generic automatic-classification sentence.
+func SignalReason(code string) string {
+	switch code {
+	case SignalBridgeTypeCard:
+		return "The bank reported this account's type as a card."
+	case SignalExplicitCardPhrase:
+		return "The account name calls it a credit card."
+	case SignalDebtKeyword:
+		return "The account name mentions a loan or line of credit."
+	case SignalInvestmentKeyword:
+		return "The account name mentions an investment account."
+	case SignalDepositKeyword:
+		return "The account name mentions a checking or savings account."
+	case SignalCardBrandKeyword:
+		return "The account name mentions a card brand such as Visa or Mastercard."
+	case SignalCashKeyword:
+		return "The account name mentions cash."
+	case SignalBrokerageInstitution:
+		return "The bank is known for brokerage accounts."
+	case SignalNegativeBalanceCardIssuer:
+		return "The balance is negative and the bank is a known card issuer."
+	case SignalDefaultCash:
+		return "No card, loan, investment, or deposit wording was found, so it was treated as cash."
+	default:
+		return "This account was classified automatically when it was first synced."
+	}
+}
+
 // InferAccountKind infers a model account kind for a newly provisioned
 // bridge account. It is pure and conservative. Signal order:
 //
@@ -185,8 +236,16 @@ func hasAnyKeyword(paddedText string, keywords []string) bool {
 // spellings fall through to cash. A nil balance (unavailable at
 // provision time) never changes the result.
 func InferAccountKind(name, institution, typeHint string, balance *float64) types.AccountKind {
+	kind, _ := InferAccountKindWithSignals(name, institution, typeHint, balance)
+	return kind
+}
+
+// InferAccountKindWithSignals is InferAccountKind plus the signal codes
+// naming the rule that fired. It makes exactly the same decision as
+// InferAccountKind for every input; the signals only record why.
+func InferAccountKindWithSignals(name, institution, typeHint string, balance *float64) (types.AccountKind, []string) {
 	if CardExtraTypes[NormalizeCardExtraType(typeHint)] {
-		return types.AccountKindCreditCard
+		return types.AccountKindCreditCard, []string{SignalBridgeTypeCard}
 	}
 	nameText := padded(normalizePhrase(name) + " " + normalizePhrase(typeHint))
 	instText := padded(normalizePhrase(institution))
@@ -194,46 +253,46 @@ func InferAccountKind(name, institution, typeHint string, balance *float64) type
 	// 1. explicit card phrases win outright.
 	for _, text := range texts {
 		if hasAnyKeyword(text, explicitCardPhrases) {
-			return types.AccountKindCreditCard
+			return types.AccountKindCreditCard, []string{SignalExplicitCardPhrase}
 		}
 	}
 	// 2. debt keywords.
 	for _, text := range texts {
 		if hasAnyKeyword(text, debtKeywords) {
-			return types.AccountKindDebt
+			return types.AccountKindDebt, []string{SignalDebtKeyword}
 		}
 	}
 	// 3. investment keywords.
 	for _, text := range texts {
 		if hasAnyKeyword(text, investmentKeywords) {
-			return types.AccountKindInvestment
+			return types.AccountKindInvestment, []string{SignalInvestmentKeyword}
 		}
 	}
 	// 4. explicit deposit keywords.
 	for _, text := range texts {
 		if hasAnyKeyword(text, strongCashKeywords) {
-			return types.AccountKindCash
+			return types.AccountKindCash, []string{SignalDepositKeyword}
 		}
 	}
 	// 5. brand-only card keywords (lost to deposit/debt/investment above).
 	for _, text := range texts {
 		if !hasAnyKeyword(text, brandBankExclusions) && hasAnyKeyword(text, brandCardKeywords) {
-			return types.AccountKindCreditCard
+			return types.AccountKindCreditCard, []string{SignalCardBrandKeyword}
 		}
 	}
 	// 6. weak "cash" (loses to a brand-only card keyword above).
 	for _, text := range texts {
 		if hasKeyword(text, weakCashKeyword) {
-			return types.AccountKindCash
+			return types.AccountKindCash, []string{SignalCashKeyword}
 		}
 	}
 	if hasAnyKeyword(instText, brokerageOnlyInstitutions) {
-		return types.AccountKindInvestment
+		return types.AccountKindInvestment, []string{SignalBrokerageInstitution}
 	}
 	if balance != nil && *balance < 0 {
 		if _, ok := CardIssuerFor(name, institution); ok {
-			return types.AccountKindCreditCard
+			return types.AccountKindCreditCard, []string{SignalNegativeBalanceCardIssuer}
 		}
 	}
-	return types.AccountKindCash
+	return types.AccountKindCash, []string{SignalDefaultCash}
 }

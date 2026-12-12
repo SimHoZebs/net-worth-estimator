@@ -64,6 +64,25 @@ type ModelStore interface {
 	// candidate that fails model validation is not persisted and reports
 	// Issues. The exact bridge link is rechecked inside the transaction.
 	SupersedeAccount(manualAccountID, syncedAccountID, bridgeAccountID string) (AccountSupersedeResult, error)
+	// GetAccountClassification returns one classification log row by id.
+	GetAccountClassification(classificationID string) (types.AccountClassification, error)
+	// ListAccountClassificationNotices returns the owner's active,
+	// non-dismissed credit-card classification notices grouped by the sync
+	// batch that decided them, newest batch first.
+	ListAccountClassificationNotices() ([]types.AccountClassificationNoticeBatch, error)
+	// DismissAccountClassification records dismissed_at on one classification
+	// notice. It is idempotent: an already-dismissed notice returns success.
+	DismissAccountClassification(classificationID string) (types.AccountClassification, error)
+	// DismissAccountClassificationBatch dismisses every notice in one sync
+	// batch. It is idempotent and returns the rows it newly dismissed.
+	DismissAccountClassificationBatch(syncBatchID string) ([]types.AccountClassification, error)
+	// RevertAccountClassification undoes one system classification: the
+	// account kind returns to the pre-classification kind (cash at
+	// provisioning), provenance becomes owner, and the log outcome closes
+	// as reverted. It succeeds only while the outcome is active, the
+	// account still sits at the classified kind, and provenance is still
+	// system; a retry of an applied revert is idempotent success.
+	RevertAccountClassification(classificationID, actor string) (types.AccountClassification, error)
 	CreateTransaction(transaction types.Transaction) (types.Transaction, error)
 	UpdateTransaction(transaction types.Transaction) (types.Transaction, error)
 	// SetTransactionClaims replaces occurrence claims for the named transactions in

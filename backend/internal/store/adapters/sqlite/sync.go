@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/accountkind"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
@@ -313,6 +314,13 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 		}
 		rows.Close()
 	}
+	// One provisioning call is one sync batch: every classification it
+	// decides shares this grouping key so first-sync notices group together.
+	syncBatchID, err := newRowID()
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	decidedAt := time.Now().Unix()
 	for _, item := range items {
 		if modelAccountID, ok := linkByBridge[item.BridgeID]; ok {
 			if _, exists := existingAccounts[modelAccountID]; !exists {
@@ -325,13 +333,33 @@ func (s *sqliteStore) ProvisionSyncAccounts(items []SyncProvision) (map[string]s
 			resolved[item.BridgeID] = modelAccountID
 			continue
 		}
-		kind := accountkind.InferAccountKind(item.Name, item.Institution, item.TypeHint, item.Balance)
+		kind, signals := accountkind.InferAccountKindWithSignals(item.Name, item.Institution, item.TypeHint, item.Balance)
 		modelAccountID, created, err := EnsureLinkedAccount(tx, item.BridgeID, item.Name, item.Institution, item.Currency, kind)
 		if err != nil {
 			return nil, 0, nil, err
 		}
 		if created {
 			provisioned++
+			// The classification log row rides the provisioning transaction:
+			// a provisioned account always has its decision recorded.
+			classificationID, err := newRowID()
+			if err != nil {
+				return nil, 0, nil, err
+			}
+			if err := insertClassificationTx(tx, types.AccountClassification{
+				ID:              classificationID,
+				AccountID:       modelAccountID,
+				BridgeAccountID: item.BridgeID,
+				DecidedAt:       decidedAt,
+				Actor:           types.AccountClassificationActorSystem,
+				RuleVersion:     accountkind.RuleVersion,
+				ToKind:          kind,
+				Signals:         signals,
+				Outcome:         types.AccountClassificationActive,
+				SyncBatchID:     syncBatchID,
+			}); err != nil {
+				return nil, 0, nil, err
+			}
 		}
 		resolved[item.BridgeID] = modelAccountID
 	}

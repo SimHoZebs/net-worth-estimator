@@ -36,6 +36,7 @@ function balanceRow(
 		syncOwned: false,
 		statementClosingDay: 19,
 		statementClosingDaySource: null,
+		kindSource: null,
 		...overrides,
 	};
 }

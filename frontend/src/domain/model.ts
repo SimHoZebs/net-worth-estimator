@@ -74,6 +74,10 @@ export interface Account {
 	// detected when detection filled an unknown day, null when never set.
 	// Read-only; the server sets it on every account write.
 	statementClosingDaySource?: string | null;
+	// Provenance of the account kind: owner when the owner chose it, system
+	// when sync provisioning classified the account automatically, null
+	// when never recorded. Read-only; the server sets it on account writes.
+	kindSource?: string | null;
 }
 
 /** Display transaction adapted from a saved transaction or schedule row. */

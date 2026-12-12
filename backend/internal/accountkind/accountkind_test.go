@@ -115,6 +115,48 @@ func TestInferAccountKind(t *testing.T) {
 			if got == types.AccountKindProperty {
 				t.Fatalf("never property")
 			}
+			// The signal variant makes the same decision and names its rule.
+			signalKind, signals := InferAccountKindWithSignals(tc.bridgeName, tc.institution, tc.typeHint, tc.balance)
+			if signalKind != got {
+				t.Fatalf("InferAccountKindWithSignals = %q, want same decision %q", signalKind, got)
+			}
+			if len(signals) != 1 || SignalReason(signals[0]) == "" {
+				t.Fatalf("signals = %v, want one mapped signal", signals)
+			}
 		})
+	}
+}
+
+func TestInferAccountKindWithSignalsNamesRule(t *testing.T) {
+	cases := []struct {
+		name        string
+		bridgeName  string
+		institution string
+		typeHint    string
+		balance     *float64
+		wantKind    types.AccountKind
+		wantSignal  string
+	}{
+		{name: "bridge type hint", bridgeName: "Account", institution: "XYZ Bank", typeHint: "credit_card", wantKind: types.AccountKindCreditCard, wantSignal: SignalBridgeTypeCard},
+		{name: "explicit phrase", bridgeName: "Travel Rewards Card", institution: "XYZ Bank", wantKind: types.AccountKindCreditCard, wantSignal: SignalExplicitCardPhrase},
+		{name: "debt keyword", bridgeName: "Auto Loan", institution: "XYZ Bank", wantKind: types.AccountKindDebt, wantSignal: SignalDebtKeyword},
+		{name: "investment keyword", bridgeName: "ROTH IRA", institution: "XYZ Bank", wantKind: types.AccountKindInvestment, wantSignal: SignalInvestmentKeyword},
+		{name: "deposit keyword", bridgeName: "Total Checking", institution: "XYZ Bank", wantKind: types.AccountKindCash, wantSignal: SignalDepositKeyword},
+		{name: "brand keyword", bridgeName: "Sapphire Preferred", institution: "Chase Bank", wantKind: types.AccountKindCreditCard, wantSignal: SignalCardBrandKeyword},
+		{name: "cash keyword", bridgeName: "Fidelity Cash Management", institution: "", wantKind: types.AccountKindCash, wantSignal: SignalCashKeyword},
+		{name: "brokerage institution", bridgeName: "Individual", institution: "Fidelity", wantKind: types.AccountKindInvestment, wantSignal: SignalBrokerageInstitution},
+		{name: "negative balance issuer", bridgeName: "Account", institution: "Chase", balance: ptr(-50), wantKind: types.AccountKindCreditCard, wantSignal: SignalNegativeBalanceCardIssuer},
+		{name: "default cash", bridgeName: "Account 1234", institution: "Somewhere", wantKind: types.AccountKindCash, wantSignal: SignalDefaultCash},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			kind, signals := InferAccountKindWithSignals(tc.bridgeName, tc.institution, tc.typeHint, tc.balance)
+			if kind != tc.wantKind || len(signals) != 1 || signals[0] != tc.wantSignal {
+				t.Fatalf("got (%q, %v), want (%q, [%q])", kind, signals, tc.wantKind, tc.wantSignal)
+			}
+		})
+	}
+	if got := SignalReason("account-kind.unknown-signal"); got == "" {
+		t.Fatal("unknown signal must still map to a reason")
 	}
 }

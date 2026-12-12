@@ -332,6 +332,7 @@ function card(
 		kind: "credit_card",
 		statementClosingDay,
 		statementClosingDaySource,
+		kindSource: null,
 	};
 }
 
@@ -340,7 +341,12 @@ describe("closing day editor", () => {
 		const server = serverWith();
 		const acc = card(19);
 		server.model.accounts = [
-			{ ...acc, statementClosingDay: 19, statementClosingDaySource: "owner" },
+			{
+				...acc,
+				statementClosingDay: 19,
+				statementClosingDaySource: "owner",
+				kindSource: null,
+			},
 		];
 		server.model.checkpoints = [
 			{ AccountId: "card", Balance: 0, observedAt: checkpointInstant },
@@ -357,7 +363,12 @@ describe("closing day editor", () => {
 		const server = serverWith();
 		const acc = card(null);
 		server.model.accounts = [
-			{ ...acc, statementClosingDay: null, statementClosingDaySource: null },
+			{
+				...acc,
+				statementClosingDay: null,
+				statementClosingDaySource: null,
+				kindSource: null,
+			},
 		];
 		server.model.checkpoints = [
 			{ AccountId: "card", Balance: 0, observedAt: checkpointInstant },

@@ -631,6 +631,15 @@ func validateAccountBounds(issues *[]types.ModelValidationIssue, accounts []type
 					[]any{"accounts", index, "statementClosingDaySource"}...)
 			}
 		}
+		// Kind provenance is server-set: owner when the owner chose the
+		// kind, system when sync provisioning classified the account, nil
+		// for rows that predate kind provenance. Every kind may carry it.
+		if source := account.KindSource; source != nil &&
+			*source != types.KindSourceOwner && *source != types.KindSourceSystem {
+			addIssue(issues, types.SeverityError, "account.kindSource.invalid",
+				fmt.Sprintf("Account '%s' needs kind provenance of owner or system.", account.ID),
+				[]any{"accounts", index, "kindSource"}...)
+		}
 	}
 }
 

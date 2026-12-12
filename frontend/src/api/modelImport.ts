@@ -394,6 +394,7 @@ function buildAccount(row: FinancialModelPreviewRow): BackendAccount {
 			"statementClosingDaySource",
 			owner,
 		),
+		kindSource: nullableStringField(record, "kindSource", owner),
 	};
 }
 

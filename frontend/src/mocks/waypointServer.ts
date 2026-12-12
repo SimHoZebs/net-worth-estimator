@@ -27,6 +27,7 @@ export function modelFixture(): FinancialModel {
 				enabled: true,
 				statementClosingDay: null,
 				statementClosingDaySource: null,
+				kindSource: null,
 			},
 			{
 				id: "loan",
@@ -38,6 +39,7 @@ export function modelFixture(): FinancialModel {
 				enabled: true,
 				statementClosingDay: null,
 				statementClosingDaySource: null,
+				kindSource: null,
 			},
 		],
 		checkpoints: [
@@ -96,6 +98,7 @@ export const defaultAccountBalanceFixture: AccountBalanceRow[] = [
 		displayBasis: "available",
 		statementClosingDay: null,
 		statementClosingDaySource: null,
+		kindSource: null,
 		readOnly: false,
 		syncOwned: false,
 	},
@@ -115,6 +118,7 @@ export const defaultAccountBalanceFixture: AccountBalanceRow[] = [
 		displayBasis: "available",
 		statementClosingDay: null,
 		statementClosingDaySource: null,
+		kindSource: null,
 		readOnly: false,
 		syncOwned: false,
 	},
@@ -157,6 +161,7 @@ function balanceRowsForModel(
 					account.statementClosingDay ?? row.statementClosingDay,
 				statementClosingDaySource:
 					account.statementClosingDaySource ?? row.statementClosingDaySource,
+				kindSource: account.kindSource ?? row.kindSource,
 			},
 		];
 	});
@@ -359,6 +364,7 @@ export function stubTestServer(
 					: existing?.availableBalance,
 			statementClosingDay: account.statementClosingDay,
 			statementClosingDaySource: account.statementClosingDaySource ?? null,
+			kindSource: account.kindSource ?? null,
 			readOnly:
 				typeof body.readOnly === "boolean"
 					? body.readOnly
@@ -484,6 +490,40 @@ export function stubTestServer(
 		}
 		if (route === "/v1/transfer-links" && method === "GET") {
 			return ok({ links: [] });
+		}
+		if (route === "/v1/account-classification-notices" && method === "GET") {
+			return ok({ batches: [] });
+		}
+		const classificationBatchRoute = route?.match(
+			/^\/v1\/account-classification-notices\/batch\/([^/]+)\/dismiss$/,
+		);
+		if (classificationBatchRoute && method === "POST") {
+			return ok({ syncBatchId: classificationBatchRoute[1], dismissed: [] });
+		}
+		const classificationRoute = route?.match(
+			/^\/v1\/account-classification-notices\/([^/]+)\/(dismiss|revert)$/,
+		);
+		if (classificationRoute && method === "POST") {
+			const reverted = classificationRoute[2] === "revert";
+			return ok({
+				classification: {
+					id: classificationRoute[1],
+					accountId: "test-account",
+					bridgeAccountId: "test-bridge",
+					decidedAt: 1769903999,
+					actor: "system",
+					ruleVersion: "account-kind-v1",
+					fromKind: null,
+					toKind: "credit_card",
+					signals: ["account-kind.explicit-card-phrase"],
+					outcome: reverted ? "reverted" : "active",
+					outcomeKind: reverted ? "cash" : null,
+					outcomeAt: reverted ? 1769903999 : null,
+					outcomeActor: reverted ? "owner" : "",
+					dismissedAt: reverted ? null : 1769903999,
+					syncBatchId: "test-batch",
+				},
+			});
 		}
 		const receiptsRoute = route?.match(
 			/^\/v1\/transactions\/([^/]+)\/receipts$/,

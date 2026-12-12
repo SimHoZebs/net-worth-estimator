@@ -221,6 +221,33 @@ const statementAllocationEventsDDL = `CREATE TABLE IF NOT EXISTS statement_alloc
 	FOREIGN KEY (user_id, allocation_id) REFERENCES statement_allocations(user_id, id) ON DELETE CASCADE
 )`
 
+// accountClassificationsDDL is the append-only provisioning classification
+// log: one row per sync-provisioned account, written in the same
+// transaction as the account. Outcome columns close the row when the owner
+// reverts, corrects, or supersedes the decision; dismissed_at records only
+// that the Inbox notice was dismissed, never a label. Model account ids are
+// deliberately not foreign keys: the log outlives account deletion and
+// model replacement as history.
+const accountClassificationsDDL = `CREATE TABLE IF NOT EXISTS account_classifications (
+	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	id TEXT NOT NULL,
+	model_account_id TEXT NOT NULL,
+	bridge_account_id TEXT NOT NULL,
+	decided_at INTEGER NOT NULL,
+	actor TEXT NOT NULL DEFAULT 'system',
+	rule_version TEXT NOT NULL,
+	from_kind TEXT,
+	to_kind TEXT NOT NULL,
+	signals_json TEXT NOT NULL DEFAULT '[]',
+	outcome TEXT NOT NULL DEFAULT 'active' CHECK (outcome IN ('active', 'reverted', 'corrected', 'superseded')),
+	outcome_kind TEXT,
+	outcome_at INTEGER,
+	outcome_actor TEXT NOT NULL DEFAULT '',
+	dismissed_at INTEGER,
+	sync_batch_id TEXT NOT NULL,
+	PRIMARY KEY (user_id, id)
+)`
+
 func schemaStatements() []string {
 	statements := []string{
 		accountDisplaysDDL,
@@ -282,6 +309,7 @@ func schemaStatements() []string {
 			display_basis TEXT NOT NULL DEFAULT 'available',
 			statement_closing_day INTEGER,
 			statement_closing_day_source TEXT,
+			kind_source TEXT,
 			enabled INTEGER NOT NULL,
 			PRIMARY KEY (user_id, id)
 		)`,
@@ -299,6 +327,7 @@ func schemaStatements() []string {
 			FOREIGN KEY(user_id, model_account_id) REFERENCES accounts(user_id, id) DEFERRABLE INITIALLY DEFERRED
 		)`,
 		checkpointAvailableBalancesDDL,
+		accountClassificationsDDL,
 		statementAllocationsDDL,
 		statementAllocationEventsDDL,
 		`CREATE TABLE IF NOT EXISTS transactions (
@@ -577,6 +606,7 @@ var schemaMigrationMarkers = []string{
 	"transaction-analysis-v1",
 	"analysis-transfer-links-v1",
 	"analysis-feedback-v1",
+	"account-classification-v1",
 	"receipt-blobs-v1",
 	sharedSchemaVersion,
 }
@@ -762,6 +792,26 @@ func validateSchemaObjects(db queryer) error {
 	}
 	if sourceDefault != 0 {
 		return fmt.Errorf("%w: accounts.statement_closing_day_source must have no default", ErrSetupRequired)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1'`).Scan(&marked); err != nil {
+		return err
+	}
+	if marked != 1 {
+		return fmt.Errorf("%w: missing account-classification-v1 marker", ErrSetupRequired)
+	}
+	var kindSourceNotNull int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'kind_source' AND "notnull" != 0`).Scan(&kindSourceNotNull); err != nil {
+		return err
+	}
+	if kindSourceNotNull != 0 {
+		return fmt.Errorf("%w: accounts.kind_source must be nullable", ErrSetupRequired)
+	}
+	var kindSourceDefault int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'kind_source' AND "dflt_value" IS NOT NULL`).Scan(&kindSourceDefault); err != nil {
+		return err
+	}
+	if kindSourceDefault != 0 {
+		return fmt.Errorf("%w: accounts.kind_source must have no default", ErrSetupRequired)
 	}
 	for table, columns := range requiredSchemaColumns {
 		var count int

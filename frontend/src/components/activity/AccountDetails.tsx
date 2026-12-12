@@ -95,48 +95,62 @@ export function AccountDetails({
 	const KindIcon = accountKindIcons[draft.kind];
 
 	const rows: { key: string; node: ReactNode }[] = [];
+	const automaticKind = account.kindSource === "system";
 	rows.push({
 		key: "kind",
 		node: (
 			<SettingRow label="Account type" htmlFor={`${formId}-kind`}>
-				<Select
-					value={draft.kind}
-					disabled={ownerLocked}
-					onValueChange={(kind) =>
-						edit.update(
-							{
-								kind: parseUnion(kind, ACCOUNT_KINDS) ?? "cash",
-							},
-							"kind",
-						)
-					}
-				>
-					<SelectTrigger id={`${formId}-kind`} aria-label="Account type">
-						<KindIcon
-							size={16}
-							aria-hidden="true"
-							className="flex-none text-muted-foreground"
-						/>
-						<SelectValue>
-							{(value: string | null) =>
-								(value !== null && ACCOUNT_TYPE_LABELS[value as AccountKind]) ||
-								"Account type"
-							}
-						</SelectValue>
-					</SelectTrigger>
-					<SelectContent>
-						{kindOptions.map((option) => (
-							<SelectItem key={option.value} value={option.value}>
-								<option.icon
-									size={16}
-									aria-hidden="true"
-									className="flex-none text-muted-foreground"
-								/>
-								<span className="min-w-0 flex-1 truncate">{option.label}</span>
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+				<span className="flex min-w-0 flex-col items-end gap-1">
+					<Select
+						value={draft.kind}
+						disabled={ownerLocked}
+						onValueChange={(kind) =>
+							edit.update(
+								{
+									kind: parseUnion(kind, ACCOUNT_KINDS) ?? "cash",
+								},
+								"kind",
+							)
+						}
+					>
+						<SelectTrigger id={`${formId}-kind`} aria-label="Account type">
+							<KindIcon
+								size={16}
+								aria-hidden="true"
+								className="flex-none text-muted-foreground"
+							/>
+							<SelectValue>
+								{(value: string | null) =>
+									(value !== null &&
+										ACCOUNT_TYPE_LABELS[value as AccountKind]) ||
+									"Account type"
+								}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{kindOptions.map((option) => (
+								<SelectItem key={option.value} value={option.value}>
+									<option.icon
+										size={16}
+										aria-hidden="true"
+										className="flex-none text-muted-foreground"
+									/>
+									<span className="min-w-0 flex-1 truncate">
+										{option.label}
+									</span>
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					{automaticKind && (
+						<span
+							id={`${formId}-kind-hint`}
+							className="text-xs text-muted-foreground"
+						>
+							Set automatically when this account first synced
+						</span>
+					)}
+				</span>
 			</SettingRow>
 		),
 	});

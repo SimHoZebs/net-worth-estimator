@@ -80,6 +80,32 @@ describe("detected closing day hint", () => {
 		);
 	});
 
+	it("names automatic classification as the kind source", () => {
+		render(
+			<AccountDetails
+				account={account({ kindSource: "system" })}
+				edit={editStub()}
+				readOnly={false}
+			/>,
+		);
+		expect(
+			screen.getByText("Set automatically when this account first synced"),
+		).toBeTruthy();
+	});
+
+	it("stays silent about kind provenance for owner-chosen kinds", () => {
+		render(
+			<AccountDetails
+				account={account({ kindSource: "owner" })}
+				edit={editStub()}
+				readOnly={false}
+			/>,
+		);
+		expect(
+			screen.queryByText("Set automatically when this account first synced"),
+		).toBeNull();
+	});
+
 	it("stays silent for owner-set and unknown days", () => {
 		const { rerender } = render(
 			<AccountDetails

@@ -215,11 +215,17 @@ func supersedeAccountProfile(tx *userTx, manual types.Account, syncedID string) 
 		}
 		return fmt.Errorf("read account position %s: %w", manual.ID, err)
 	}
+	// The manual account's kind provenance moves with its profile; an
+	// owner-chosen kind produces no new classification, so an active system
+	// classification on the synced account closes as superseded here.
 	if _, err := tx.Exec(
-		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, position = ? WHERE id = ? AND user_id = ?`,
-		manual.Name, string(manual.Kind), valueOr(manual.MinBalance, types.NoFloor), valueOr(manual.MaxBalance, types.NoCeiling), nullable(manual.Color), string(types.NormalizeDisplayBasis(manual.DisplayBasis)), supersedeClosingDay(manual), supersedeClosingDaySource(manual), position, syncedID,
+		`UPDATE accounts SET name = ?, kind = ?, min_balance = ?, max_balance = ?, color = ?, display_basis = ?, statement_closing_day = ?, statement_closing_day_source = ?, kind_source = ?, position = ? WHERE id = ? AND user_id = ?`,
+		manual.Name, string(manual.Kind), valueOr(manual.MinBalance, types.NoFloor), valueOr(manual.MaxBalance, types.NoCeiling), nullable(manual.Color), string(types.NormalizeDisplayBasis(manual.DisplayBasis)), supersedeClosingDay(manual), supersedeClosingDaySource(manual), nullable(manual.KindSource), position, syncedID,
 	); err != nil {
 		return fmt.Errorf("move account profile %s to %s: %w", manual.ID, syncedID, err)
+	}
+	if err := closeLatestActiveClassificationTx(tx, syncedID, types.AccountClassificationSuperseded, manual.Kind, "owner"); err != nil {
+		return err
 	}
 	// Both sides carry passthrough displays: keep the synced row identity
 	// and rename it to the inherited profile. The manual row cascades on

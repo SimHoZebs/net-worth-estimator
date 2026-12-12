@@ -21,8 +21,11 @@ The frame has two states:
 - **No pending migration.** When no `pending-migration.sh` sits beside
   `migrate.sh`, the frame checks that the database named by
   `NET_WORTH_ESTIMATOR_DB` exists, prints `no pending migration, nothing
-  to do`, and exits 0 with no writes and no backup. This tree currently
-  has no pending migration.
+  to do`, and exits 0 with no writes and no backup. This tree carries one
+  pending migration: `account-classification-v1` additively adds the
+  nullable `accounts.kind_source` column (existing rows keep nil
+  provenance), creates the empty `account_classifications` table, and
+  records its marker. No financial row is rewritten.
 - **Pending migration present.** The frame runs the preflight guards,
   snapshots the database with SQLite's backup API into a new private
   `mktemp` directory on the same volume, settles the copy out of WAL mode

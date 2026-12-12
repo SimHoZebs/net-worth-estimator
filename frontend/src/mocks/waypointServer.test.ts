@@ -156,3 +156,39 @@ it("handles every OpenAPI operation in the shared fetch fake", async () => {
 	}
 	expect(missing).toEqual([]);
 });
+
+it("serves the account classification notice routes end to end", async () => {
+	const server = stubTestServer();
+
+	const list = await (
+		await server.fetcher("/v1/account-classification-notices", {
+			method: "GET",
+		})
+	).json();
+	expect(list).toEqual({ batches: [] });
+
+	const dismissed = await (
+		await server.fetcher("/v1/account-classification-notices/class-1/dismiss", {
+			method: "POST",
+		})
+	).json();
+	expect(dismissed.classification.id).toBe("class-1");
+	expect(dismissed.classification.outcome).toBe("active");
+	expect(dismissed.classification.dismissedAt).not.toBeNull();
+
+	const reverted = await (
+		await server.fetcher("/v1/account-classification-notices/class-1/revert", {
+			method: "POST",
+		})
+	).json();
+	expect(reverted.classification.outcome).toBe("reverted");
+	expect(reverted.classification.outcomeKind).toBe("cash");
+
+	const batch = await (
+		await server.fetcher(
+			"/v1/account-classification-notices/batch/batch-1/dismiss",
+			{ method: "POST" },
+		)
+	).json();
+	expect(batch).toEqual({ syncBatchId: "batch-1", dismissed: [] });
+});

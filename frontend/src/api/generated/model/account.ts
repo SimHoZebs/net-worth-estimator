@@ -17,6 +17,8 @@ export interface Account {
   id: string;
   kind: AccountKind;
   /** @nullable */
+  kindSource: string | null;
+  /** @nullable */
   maxBalance: number | null;
   /** @nullable */
   minBalance: number | null;

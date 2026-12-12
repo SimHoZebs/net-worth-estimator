@@ -22,6 +22,8 @@ export interface AccountBalanceRow {
   institution?: string;
   kind: string;
   /** @nullable */
+  kindSource: string | null;
+  /** @nullable */
   maxBalance: number | null;
   /** @nullable */
   minBalance: number | null;

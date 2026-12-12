@@ -86,6 +86,20 @@ var ErrAccountSupersedeInvalid = errors.New("account cannot be replaced by a syn
 // to 422; anything else from the import transaction is a store failure.
 var ErrEvaluationConfigInvalid = errors.New("invalid evaluation configuration")
 
+// ErrAccountClassificationConflict reports a classification revert refused
+// because the decision is no longer active or the account moved on: the
+// owner already changed the kind, provenance is no longer system, or a
+// retry does not match the recorded outcome. Handlers map it to 409 and
+// may show its message; nothing changes when it fires.
+var ErrAccountClassificationConflict = errors.New("account classification changed; reload before retrying")
+
+// ErrAccountClassificationInvalid reports a classification revert whose
+// candidate account fails ordinary model validation. Handlers map it to
+// 422. The revert transaction rolls back, so nothing changes when it fires;
+// it is distinct from ErrAccountClassificationConflict because the
+// classification itself is still active and unchanged, not stale.
+var ErrAccountClassificationInvalid = errors.New("account classification revert would leave the account invalid")
+
 var (
 	ErrReceiptNotFound   = errors.New("receipt or transaction not found")
 	ErrReceiptConflict   = errors.New("receipt changed; reload before retrying")

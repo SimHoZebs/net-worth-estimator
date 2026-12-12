@@ -42,6 +42,9 @@
 						"enum": ["cash", "investment", "debt", "credit_card", "property"],
 						"type": "string"
 					},
+					"kindSource": {
+						"type": ["string", "null"]
+					},
 					"maxBalance": {
 						"format": "double",
 						"type": ["number", "null"]
@@ -70,7 +73,8 @@
 					"color",
 					"enabled",
 					"statementClosingDay",
-					"statementClosingDaySource"
+					"statementClosingDaySource",
+					"kindSource"
 				],
 				"type": "object"
 			},
@@ -119,6 +123,9 @@
 					},
 					"kind": {
 						"type": "string"
+					},
+					"kindSource": {
+						"type": ["string", "null"]
 					},
 					"maxBalance": {
 						"format": "double",
@@ -177,7 +184,8 @@
 					"syncOwned",
 					"readOnly",
 					"statementClosingDay",
-					"statementClosingDaySource"
+					"statementClosingDaySource",
+					"kindSource"
 				],
 				"type": "object"
 			},
@@ -263,6 +271,151 @@
 					}
 				},
 				"required": ["name", "kind", "enabled"],
+				"type": "object"
+			},
+			"AccountClassification": {
+				"additionalProperties": false,
+				"properties": {
+					"accountId": {
+						"type": "string"
+					},
+					"actor": {
+						"type": "string"
+					},
+					"bridgeAccountId": {
+						"type": "string"
+					},
+					"decidedAt": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"dismissedAt": {
+						"format": "int64",
+						"type": ["integer", "null"]
+					},
+					"fromKind": {
+						"type": ["string", "null"]
+					},
+					"id": {
+						"type": "string"
+					},
+					"outcome": {
+						"enum": ["active", "reverted", "corrected", "superseded"],
+						"type": "string"
+					},
+					"outcomeActor": {
+						"type": "string"
+					},
+					"outcomeAt": {
+						"format": "int64",
+						"type": ["integer", "null"]
+					},
+					"outcomeKind": {
+						"type": ["string", "null"]
+					},
+					"ruleVersion": {
+						"type": "string"
+					},
+					"signals": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"syncBatchId": {
+						"type": "string"
+					},
+					"toKind": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"accountId",
+					"bridgeAccountId",
+					"decidedAt",
+					"actor",
+					"ruleVersion",
+					"fromKind",
+					"toKind",
+					"signals",
+					"outcome",
+					"outcomeKind",
+					"outcomeAt",
+					"dismissedAt",
+					"syncBatchId"
+				],
+				"type": "object"
+			},
+			"AccountClassificationNotice": {
+				"additionalProperties": false,
+				"properties": {
+					"accountId": {
+						"type": "string"
+					},
+					"accountKind": {
+						"type": "string"
+					},
+					"accountName": {
+						"type": "string"
+					},
+					"classificationId": {
+						"type": "string"
+					},
+					"decidedAt": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"reasons": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"signals": {
+						"items": {
+							"type": "string"
+						},
+						"type": ["array", "null"]
+					},
+					"syncBatchId": {
+						"type": "string"
+					},
+					"toKind": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"classificationId",
+					"accountId",
+					"accountName",
+					"accountKind",
+					"toKind",
+					"signals",
+					"reasons",
+					"decidedAt",
+					"syncBatchId"
+				],
+				"type": "object"
+			},
+			"AccountClassificationNoticeBatch": {
+				"additionalProperties": false,
+				"properties": {
+					"decidedAt": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"notices": {
+						"items": {
+							"$ref": "#/components/schemas/AccountClassificationNotice"
+						},
+						"type": ["array", "null"]
+					},
+					"syncBatchId": {
+						"type": "string"
+					}
+				},
+				"required": ["syncBatchId", "decidedAt", "notices"],
 				"type": "object"
 			},
 			"AccountComponent": {
@@ -1390,6 +1543,72 @@
 					}
 				},
 				"required": ["cities"],
+				"type": "object"
+			},
+			"ClassificationBatchDismissOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/ClassificationBatchDismissOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"dismissed": {
+						"items": {
+							"$ref": "#/components/schemas/AccountClassification"
+						},
+						"type": ["array", "null"]
+					},
+					"syncBatchId": {
+						"type": "string"
+					}
+				},
+				"required": ["syncBatchId", "dismissed"],
+				"type": "object"
+			},
+			"ClassificationNoticesOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/ClassificationNoticesOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"batches": {
+						"items": {
+							"$ref": "#/components/schemas/AccountClassificationNoticeBatch"
+						},
+						"type": ["array", "null"]
+					}
+				},
+				"required": ["batches"],
+				"type": "object"
+			},
+			"ClassificationOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/ClassificationOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"classification": {
+						"$ref": "#/components/schemas/AccountClassification"
+					}
+				},
+				"required": ["classification"],
 				"type": "object"
 			},
 			"Confirm-transfer-pairRequest": {
@@ -10052,6 +10271,148 @@
 	},
 	"openapi": "3.1.0",
 	"paths": {
+		"/v1/account-classification-notices": {
+			"get": {
+				"operationId": "list-account-classification-notices",
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ClassificationNoticesOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "List active credit-card classification notices grouped by sync batch"
+			}
+		},
+		"/v1/account-classification-notices/batch/{syncBatchId}/dismiss": {
+			"post": {
+				"operationId": "dismiss-account-classification-batch",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "syncBatchId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ClassificationBatchDismissOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Dismiss every notice from one sync batch"
+			}
+		},
+		"/v1/account-classification-notices/{id}/dismiss": {
+			"post": {
+				"operationId": "dismiss-account-classification",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ClassificationOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Dismiss one account classification notice"
+			}
+		},
+		"/v1/account-classification-notices/{id}/revert": {
+			"post": {
+				"operationId": "revert-account-classification",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ClassificationOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Undo one automatic account classification"
+			}
+		},
 		"/v1/accounts": {
 			"post": {
 				"operationId": "create-account",

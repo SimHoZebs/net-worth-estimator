@@ -23,6 +23,9 @@ import type {
 	CardStatementsOutputBody,
 	CheckpointListOutputBody,
 	CitySearchResult,
+	ClassificationBatchDismissOutputBody,
+	ClassificationNoticesOutputBody,
+	ClassificationOutputBody,
 	ConfirmTransferPairRequest,
 	ConfirmTransferPairResponse,
 	CreatePatternToNewScheduleResponse,
@@ -173,6 +176,22 @@ type NonReadonly<T> = [T] extends [UnionToIntersection<T>]
 
 // One route table: the drift test reads the same paths and methods used below.
 export const routes = {
+	listAccountClassificationNotices: {
+		path: "/v1/account-classification-notices",
+		method: "GET",
+	},
+	dismissAccountClassification: {
+		path: "/v1/account-classification-notices/{id}/dismiss",
+		method: "POST",
+	},
+	revertAccountClassification: {
+		path: "/v1/account-classification-notices/{id}/revert",
+		method: "POST",
+	},
+	dismissAccountClassificationBatch: {
+		path: "/v1/account-classification-notices/batch/{syncBatchId}/dismiss",
+		method: "POST",
+	},
 	createAccount: { path: "/v1/accounts", method: "POST", json: true },
 	listAccountBalances: {
 		path: "/v1/accounts/balances",
@@ -620,6 +639,20 @@ export type revokeAccountSessionResponseSuccess = Envelope<
 	200
 >;
 export type listAccountSessionsResponseSuccess = Envelope<AccountSessions, 200>;
+export type listAccountClassificationNoticesResponseSuccess =
+	Envelope<ClassificationNoticesOutputBody, 200>;
+export type dismissAccountClassificationResponseSuccess = Envelope<
+	ClassificationOutputBody,
+	200
+>;
+export type revertAccountClassificationResponseSuccess = Envelope<
+	ClassificationOutputBody,
+	200
+>;
+export type dismissAccountClassificationBatchResponseSuccess = Envelope<
+	ClassificationBatchDismissOutputBody,
+	200
+>;
 export type listCardStatementsResponseSuccess = Envelope<
 	CardStatementsOutputBody,
 	200
@@ -1020,6 +1053,35 @@ export const revokeAccountSession = (
 	);
 export const listAccountSessions = (options?: Options) =>
 	request<listAccountSessionsResponseSuccess>("listAccountSessions", options);
+export const listAccountClassificationNotices = (options?: Options) =>
+	request<listAccountClassificationNoticesResponseSuccess>(
+		"listAccountClassificationNotices",
+		options,
+	);
+export const dismissAccountClassification = (
+	id: string,
+	options?: Options,
+) =>
+	request<dismissAccountClassificationResponseSuccess>(
+		"dismissAccountClassification",
+		options,
+		{ args: [id] },
+	);
+export const revertAccountClassification = (id: string, options?: Options) =>
+	request<revertAccountClassificationResponseSuccess>(
+		"revertAccountClassification",
+		options,
+		{ args: [id] },
+	);
+export const dismissAccountClassificationBatch = (
+	syncBatchId: string,
+	options?: Options,
+) =>
+	request<dismissAccountClassificationBatchResponseSuccess>(
+		"dismissAccountClassificationBatch",
+		options,
+		{ args: [syncBatchId] },
+	);
 export const listCardStatements = (
 	params?: ListCardStatementsParams,
 	options?: Options,

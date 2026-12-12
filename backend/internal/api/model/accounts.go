@@ -162,6 +162,20 @@ func resolveClosingDaySource(update closingDayUpdate, kind types.AccountKind, st
 	return nil
 }
 
+// resolveKindSource applies kind provenance for an owner account write. A
+// write that changes the kind to a different value is owner provenance; a
+// write resubmitting the stored kind preserves the stored provenance, so
+// editing a name or closing day never flips a system classification. The
+// account body carries no kind-source field, so clients cannot forge it;
+// the store enforces the same rule for non-API writers.
+func resolveKindSource(kind types.AccountKind, stored *types.Account) *string {
+	if stored != nil && kind == stored.Kind {
+		return stored.KindSource
+	}
+	source := types.KindSourceOwner
+	return &source
+}
+
 // maybeFillClosingDay fills an unknown card day from the current active,
 // non-dismissed, strong closing-day finding when the owner never touched the
 // day: the account is a credit card with no day and no provenance, and this
@@ -231,6 +245,8 @@ func (s *handler) createAccount(_ context.Context, input *accountInput) (*accoun
 		return nil, huma.Error422UnprocessableEntity("displayBasis must be available or posted")
 	}
 	account.StatementClosingDaySource = resolveClosingDaySource(input.Body.StatementClosingDay, account.Kind, nil)
+	ownerKind := types.KindSourceOwner
+	account.KindSource = &ownerKind
 	if err := maybeFillClosingDay(s.store, &account, input.Body.StatementClosingDay); err != nil {
 		return nil, huma.Error500InternalServerError(err.Error())
 	}
@@ -331,6 +347,7 @@ func (s *handler) updateAccount(_ context.Context, input *struct {
 			}
 			account.StatementClosingDay = resolveClosingDay(input.Body.StatementClosingDay, account.Kind, stored)
 			account.StatementClosingDaySource = resolveClosingDaySource(input.Body.StatementClosingDay, account.Kind, stored)
+			account.KindSource = resolveKindSource(account.Kind, stored)
 			if fillErr = maybeFillClosingDay(s.store, &account, input.Body.StatementClosingDay); fillErr != nil {
 				return
 			}
