@@ -154,8 +154,13 @@ decision is nevertheless recorded and reviewable.
   unchanged. Dismiss (`POST
   /v1/account-classification-notices/{id}/dismiss`, or the batch dismiss for
   one sync) only stamps `dismissed_at`; it records no label about the
-  decision.
-- Undo (`POST /v1/account-classification-notices/{id}/revert`) succeeds only
+  decision. The notice shows the account icon and a kind picker instead of
+  the reasons or an Undo button: picking another kind writes through the
+  ordinary synced-account update, which closes the outcome as `corrected`
+  with owner provenance and refuses a leave-a-card switch with live
+  allocations, exactly as the editor does.
+- Undo (`POST /v1/account-classification-notices/{id}/revert`, no longer
+  offered in the Inbox) succeeds only
   while the outcome is still active, the account still sits at the classified
   kind, and provenance is still `system`. It restores the pre-classification
   kind (cash at provisioning), sets provenance `owner`, and closes the outcome

@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 	notices: [] as Array<Record<string, unknown>>,
 	classificationDismiss: vi.fn(),
 	classificationDismissBatch: vi.fn(),
-	classificationRevert: vi.fn(),
+	classificationSwitch: vi.fn(),
 	refetchNotices: vi.fn(),
 }));
 
@@ -76,8 +76,8 @@ vi.mock("../state/accountClassifications.ts", () => ({
 	useDismissAccountClassificationBatch: () => ({
 		mutateAsync: mocks.classificationDismissBatch,
 	}),
-	useRevertAccountClassification: () => ({
-		mutateAsync: mocks.classificationRevert,
+	useSwitchAccountClassificationKind: () => ({
+		mutateAsync: mocks.classificationSwitch,
 	}),
 }));
 
@@ -205,7 +205,7 @@ beforeEach(() => {
 		mocks.notifySuccess,
 		mocks.classificationDismiss,
 		mocks.classificationDismissBatch,
-		mocks.classificationRevert,
+		mocks.classificationSwitch,
 		mocks.refetchNotices,
 	])
 		mock.mockReset().mockResolvedValue(undefined);
@@ -222,6 +222,8 @@ function noticeBatch() {
 					accountId: "account-1",
 					accountName: "Travel Rewards Card",
 					accountKind: "credit_card",
+					enabled: true,
+					color: null,
 					toKind: "credit_card",
 					signals: ["account-kind.explicit-card-phrase"],
 					reasons: ["The account name calls it a credit card."],
@@ -233,6 +235,8 @@ function noticeBatch() {
 					accountId: "account-2",
 					accountName: "Sapphire Preferred",
 					accountKind: "credit_card",
+					enabled: true,
+					color: null,
 					toKind: "credit_card",
 					signals: ["account-kind.card-brand-keyword"],
 					reasons: [
@@ -580,9 +584,22 @@ describe("InboxPage activity", () => {
 		).toBeNull();
 	});
 
-	it("groups classification notices and runs Undo and Dismiss", async () => {
+	it("groups classification notices and switches kind or dismisses", async () => {
 		const user = userEvent.setup();
 		mocks.notices = noticeBatch();
+		// The real switch hook invalidates the notices query on success;
+		// this seam drops the switched notice the same way.
+		mocks.classificationSwitch.mockImplementation(
+			async ({ notice }: { notice: { classificationId: string } }) => {
+				mocks.notices = mocks.notices.map((batch) => ({
+					...batch,
+					notices: (batch.notices as Array<Record<string, unknown>>).filter(
+						(noticeRow) =>
+							noticeRow.classificationId !== notice.classificationId,
+					),
+				}));
+			},
+		);
 		render(<InboxPage />);
 		await user.click(screen.getByRole("tab", { name: "Activity" }));
 
@@ -590,25 +607,89 @@ describe("InboxPage activity", () => {
 			screen.getByRole("heading", { name: "Account notices" }),
 		).toBeTruthy();
 		const first = screen.getByRole("listitem", {
-			name: "Travel Rewards Card, classified as a credit card automatically",
+			name: "Travel Rewards Card, automatically identified as a card",
 		});
-		expect(first.textContent).toContain(
-			"The account name calls it a credit card.",
-		);
+		expect(first.textContent).toContain("Automatically identified as a card.");
+		expect(first.textContent).not.toContain("calls it a credit card");
+		expect(first.querySelector("svg")).toBeTruthy();
+		expect(within(first).queryByRole("button", { name: "Undo" })).toBeNull();
 		const second = screen.getByRole("listitem", {
-			name: "Sapphire Preferred, classified as a credit card automatically",
+			name: "Sapphire Preferred, automatically identified as a card",
 		});
-		expect(second.textContent).toContain("card brand");
+		expect(second.textContent).not.toContain("card brand");
 
-		await user.click(within(first).getByRole("button", { name: "Undo" }));
-		expect(mocks.classificationRevert).toHaveBeenCalledWith("class-1");
+		const trigger = within(first).getByLabelText(
+			"Account type for Travel Rewards Card",
+		);
+		expect(trigger.textContent).toContain("Credit card");
+		await user.click(trigger);
+		const options = await screen.findAllByRole("option");
+		expect(options.map((option) => option.textContent)).toEqual([
+			"Cash & savings",
+			"Investments",
+			"Property",
+			"Credit card",
+			"Debt",
+		]);
+		await user.click(
+			await screen.findByRole("option", { name: "Cash & savings" }),
+		);
+		await waitFor(() =>
+			expect(mocks.classificationSwitch).toHaveBeenCalledWith({
+				notice: expect.objectContaining({
+					classificationId: "class-1",
+					accountId: "account-1",
+					enabled: true,
+				}),
+				kind: "cash",
+			}),
+		);
 		expect(mocks.notifySuccess).toHaveBeenCalledWith(
 			"account-classification",
-			expect.stringContaining("Classification undone"),
+			"Marked as Cash & savings.",
+		);
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("listitem", {
+					name: "Travel Rewards Card, automatically identified as a card",
+				}),
+			).toBeNull(),
 		);
 
 		await user.click(within(second).getByRole("button", { name: "Dismiss" }));
 		expect(mocks.classificationDismiss).toHaveBeenCalledWith("class-2");
+	});
+
+	it("keeps the notice and shows the error when a switch is refused", async () => {
+		const user = userEvent.setup();
+		mocks.notices = noticeBatch();
+		mocks.classificationSwitch.mockRejectedValue(
+			new Error("A debt account cannot hold a positive bank balance."),
+		);
+		render(<InboxPage />);
+		await user.click(screen.getByRole("tab", { name: "Activity" }));
+
+		const first = screen.getByRole("listitem", {
+			name: "Travel Rewards Card, automatically identified as a card",
+		});
+		await user.click(
+			within(first).getByLabelText("Account type for Travel Rewards Card"),
+		);
+		await user.click(await screen.findByRole("option", { name: "Debt" }));
+		await waitFor(() =>
+			expect(mocks.notifyError).toHaveBeenCalledWith(
+				"account-classification",
+				"A debt account cannot hold a positive bank balance.",
+			),
+		);
+		expect(mocks.classificationSwitch).toHaveBeenCalledWith(
+			expect.objectContaining({ kind: "debt" }),
+		);
+		expect(
+			screen.getByRole("listitem", {
+				name: "Travel Rewards Card, automatically identified as a card",
+			}).textContent,
+		).toContain("Credit card");
 	});
 
 	it("dismisses a whole sync batch from the group action", async () => {

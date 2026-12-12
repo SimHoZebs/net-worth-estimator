@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { AccountClassificationNotice } from "@/api/generated/model/accountClassificationNotice.ts";
-import { Badge } from "@/components/ui/badge.tsx";
+import type { AccountKind } from "@/api/contracts.ts";
+import { AccountIcon, accountKindIcons } from "@/components/AccountIcon.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
 	Item,
@@ -10,12 +11,21 @@ import {
 	ItemGroup,
 	ItemTitle,
 } from "@/components/ui/item.tsx";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select.tsx";
 import { RetryAlert } from "@/components/ui/retry-alert.tsx";
+import { ACCOUNT_KINDS, ACCOUNT_TYPE_LABELS } from "../domain/accountKinds.ts";
+import { parseUnion } from "../domain/guards.ts";
 import {
 	useAccountClassificationNotices,
 	useDismissAccountClassification,
 	useDismissAccountClassificationBatch,
-	useRevertAccountClassification,
+	useSwitchAccountClassificationKind,
 } from "../state/accountClassifications.ts";
 import { notifyError, notifySuccess } from "../state/notifications.ts";
 
@@ -31,18 +41,34 @@ function at(seconds: number): string {
 	return timeFormat.format(new Date(seconds * 1000));
 }
 
-type NoticeAction = "undo" | "dismiss" | "dismiss-batch";
+type NoticeAction = "switch" | "dismiss" | "dismiss-batch";
+
+/** The kind the notice currently shows, defaulting to the classified card. */
+function noticeKind(notice: AccountClassificationNotice): AccountKind {
+	return (
+		parseUnion(notice.toKind, ACCOUNT_KINDS) ??
+		parseUnion(notice.accountKind, ACCOUNT_KINDS) ??
+		"credit_card"
+	);
+}
+
+/** Kind picker options, mirroring the account detail picker's rendering. */
+const kindOptions = ACCOUNT_KINDS.map((kind: AccountKind) => ({
+	value: kind,
+	label: ACCOUNT_TYPE_LABELS[kind],
+	icon: accountKindIcons[kind],
+}));
 
 /**
  * Automatic credit-card classifications from sync provisioning. The section
- * is absent entirely when no active, non-dismissed notice remains. Undo
- * reverts one classification; Dismiss only hides its notice.
+ * is absent entirely when no active, non-dismissed notice remains. The kind
+ * picker switches the account immediately; Dismiss only hides its notice.
  */
 export function AccountClassificationNotices() {
 	const notices = useAccountClassificationNotices();
 	const dismissMutation = useDismissAccountClassification();
 	const dismissBatchMutation = useDismissAccountClassificationBatch();
-	const revertMutation = useRevertAccountClassification();
+	const switchMutation = useSwitchAccountClassificationKind();
 	const [pending, setPending] = useState<Record<string, NoticeAction>>({});
 
 	const batches = notices.data ?? [];
@@ -70,14 +96,39 @@ export function AccountClassificationNotices() {
 		}
 	}
 
-	function onUndo(notice: AccountClassificationNotice) {
-		void run(
-			notice.classificationId,
-			"undo",
-			() => revertMutation.mutateAsync(notice.classificationId),
-			"Classification undone. The account is yours to classify now.",
-			"The classification could not be undone.",
-		);
+	function onSwitchKind(
+		notice: AccountClassificationNotice,
+		rawKind: string | null,
+	) {
+		const kind = parseUnion(rawKind, ACCOUNT_KINDS);
+		if (!kind || kind === noticeKind(notice)) return;
+		if (notice.classificationId in pending) return;
+		void (async () => {
+			setPending((current) => ({
+				...current,
+				[notice.classificationId]: "switch",
+			}));
+			try {
+				await switchMutation.mutateAsync({ notice, kind });
+				notifySuccess(
+					"account-classification",
+					`Marked as ${ACCOUNT_TYPE_LABELS[kind]}.`,
+				);
+			} catch (cause) {
+				notifyError(
+					"account-classification",
+					cause instanceof Error && cause.message
+						? cause.message
+						: "The account kind could not be changed.",
+				);
+			} finally {
+				setPending((current) => {
+					const next = { ...current };
+					delete next[notice.classificationId];
+					return next;
+				});
+			}
+		})();
 	}
 
 	function onDismiss(notice: AccountClassificationNotice) {
@@ -125,18 +176,9 @@ export function AccountClassificationNotices() {
 
 	return (
 		<section aria-labelledby="activity-account-notices" className="grid gap-3">
-			<div>
-				<h3
-					id="activity-account-notices"
-					className="m-0 text-base font-semibold"
-				>
-					Account notices
-				</h3>
-				<p className="m-0 text-sm text-muted-foreground">
-					Accounts classified automatically when they first synced. Undo a
-					classification, or dismiss the notice and keep the kind.
-				</p>
-			</div>
+			<h3 id="activity-account-notices" className="m-0 text-base font-semibold">
+				Account notices
+			</h3>
 			{batches.map((batch) => {
 				const batchKey = `batch:${batch.syncBatchId}`;
 				const batchBusy = pending[batchKey] === "dismiss-batch";
@@ -163,31 +205,67 @@ export function AccountClassificationNotices() {
 							{(batch.notices ?? []).map((notice) => {
 								const busyAction = pending[notice.classificationId];
 								const busy = busyAction !== undefined;
+								const currentKind = noticeKind(notice);
+								const KindIcon = accountKindIcons[currentKind];
 								return (
 									<Item
 										key={notice.classificationId}
 										variant="outline"
 										role="listitem"
-										aria-label={`${notice.accountName}, classified as a credit card automatically`}
+										aria-label={`${notice.accountName}, automatically identified as a card`}
 										aria-busy={busy}
 									>
+										<AccountIcon
+											account={{
+												id: notice.accountId,
+												kind: currentKind,
+												color: notice.color ?? null,
+											}}
+										/>
 										<ItemContent>
 											<ItemTitle>{notice.accountName}</ItemTitle>
 											<ItemDescription>
-												{(notice.reasons ?? []).join(" ")}
+												Automatically identified as a card.
 											</ItemDescription>
 										</ItemContent>
 										<ItemActions className="flex-wrap gap-2">
-											<Badge variant="outline">Credit card</Badge>
-											<Button
-												size="sm"
-												variant="default"
+											<Select
+												value={currentKind}
 												disabled={busy}
-												aria-busy={busyAction === "undo"}
-												onClick={() => onUndo(notice)}
+												onValueChange={(kind) => onSwitchKind(notice, kind)}
 											>
-												{busyAction === "undo" ? "Undoing…" : "Undo"}
-											</Button>
+												<SelectTrigger
+													aria-label={`Account type for ${notice.accountName}`}
+													aria-busy={busyAction === "switch"}
+												>
+													<KindIcon
+														size={16}
+														aria-hidden="true"
+														className="flex-none text-muted-foreground"
+													/>
+													<SelectValue>
+														{(value: string | null) =>
+															(value !== null &&
+																ACCOUNT_TYPE_LABELS[value as AccountKind]) ||
+															"Account type"
+														}
+													</SelectValue>
+												</SelectTrigger>
+												<SelectContent>
+													{kindOptions.map((option) => (
+														<SelectItem key={option.value} value={option.value}>
+															<option.icon
+																size={16}
+																aria-hidden="true"
+																className="flex-none text-muted-foreground"
+															/>
+															<span className="min-w-0 flex-1 truncate">
+																{option.label}
+															</span>
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
 											<Button
 												size="sm"
 												variant="ghost"

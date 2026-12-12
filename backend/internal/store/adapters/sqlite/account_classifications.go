@@ -113,7 +113,7 @@ func closeLatestActiveClassificationTx(tx *userTx, accountID, outcome string, ou
 // sync batch with the newest batch first.
 func (s *sqliteStore) ListAccountClassificationNotices() ([]types.AccountClassificationNoticeBatch, error) {
 	rows, err := s.db.Query(`
-		SELECT c.id, c.model_account_id, c.bridge_account_id, c.decided_at, c.actor, c.rule_version, c.from_kind, c.to_kind, c.signals_json, c.outcome, c.outcome_kind, c.outcome_at, c.outcome_actor, c.dismissed_at, c.sync_batch_id, a.name, a.kind
+		SELECT c.id, c.model_account_id, c.bridge_account_id, c.decided_at, c.actor, c.rule_version, c.from_kind, c.to_kind, c.signals_json, c.outcome, c.outcome_kind, c.outcome_at, c.outcome_actor, c.dismissed_at, c.sync_batch_id, a.name, a.kind, a.enabled, a.color
 		FROM account_classifications c
 		JOIN accounts a ON a.user_id = c.user_id AND a.id = c.model_account_id
 		WHERE c.outcome = 'active' AND c.dismissed_at IS NULL
@@ -129,8 +129,10 @@ func (s *sqliteStore) ListAccountClassificationNotices() ([]types.AccountClassif
 	for rows.Next() {
 		var accountName string
 		var accountKindVal string
+		var accountEnabled int
+		var accountColor sql.NullString
 		c, err := scanClassificationRow(func(dest ...any) error {
-			return rows.Scan(append(dest, &accountName, &accountKindVal)...)
+			return rows.Scan(append(dest, &accountName, &accountKindVal, &accountEnabled, &accountColor)...)
 		})
 		if err != nil {
 			return nil, err
@@ -144,11 +146,16 @@ func (s *sqliteStore) ListAccountClassificationNotices() ([]types.AccountClassif
 			AccountID:        c.AccountID,
 			AccountName:      accountName,
 			AccountKind:      types.AccountKind(accountKindVal),
+			Enabled:          accountEnabled != 0,
 			ToKind:           c.ToKind,
 			Signals:          c.Signals,
 			Reasons:          reasons,
 			DecidedAt:        c.DecidedAt,
 			SyncBatchID:      c.SyncBatchID,
+		}
+		if accountColor.Valid {
+			color := accountColor.String
+			notice.Color = &color
 		}
 		index, ok := indexByBatch[c.SyncBatchID]
 		if !ok {

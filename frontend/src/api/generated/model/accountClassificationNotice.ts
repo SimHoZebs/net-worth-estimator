@@ -10,7 +10,10 @@ export interface AccountClassificationNotice {
   accountKind: string;
   accountName: string;
   classificationId: string;
+  /** @nullable */
+  color: string | null;
   decidedAt: number;
+  enabled: boolean;
   /** @nullable */
   reasons: string[] | null;
   /** @nullable */

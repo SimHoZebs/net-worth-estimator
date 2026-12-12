@@ -41,6 +41,11 @@ export async function persistSyncedAccountKind(
 	kind: AccountKind,
 	displayBasis?: "available" | "posted",
 	statementClosingDay?: number | null,
+	options?: {
+		suppressToast?: boolean;
+		successMessage?: string | false;
+		onRejected?: (message: string) => void;
+	},
 ): Promise<boolean> {
 	const row = getAccountBalances()?.accounts.find(
 		(row) => row.id === account.id,
@@ -68,6 +73,12 @@ export async function persistSyncedAccountKind(
 			}),
 		refresh: refreshAccounts,
 		failureMessage: "The account could not be saved.",
+		// Callers that own their own confirmation (the classification
+		// notice picker) suppress the shared toasts and read the
+		// rejection here instead; editor callers keep the defaults.
+		suppressToast: options?.suppressToast,
+		successMessage: options?.successMessage,
+		onRejected: options?.onRejected,
 	});
 }
 

@@ -40,13 +40,19 @@ type AccountClassification struct {
 }
 
 // AccountClassificationNotice is one active credit-card classification the
-// owner has not dismissed, with the account's current name and kind joined
-// at read time and plain-language reasons mapped from the signal codes.
+// owner has not dismissed, with the account's current name, kind, enabled
+// flag, and color joined at read time and plain-language reasons mapped
+// from the signal codes. Enabled and color ride along so the Inbox kind
+// picker can switch the account through the ordinary synced-account
+// update (which needs the current enabled and color) and render the
+// account icon without a second read.
 type AccountClassificationNotice struct {
 	ClassificationID string      `json:"classificationId"`
 	AccountID        string      `json:"accountId"`
 	AccountName      string      `json:"accountName"`
 	AccountKind      AccountKind `json:"accountKind"`
+	Enabled          bool        `json:"enabled"`
+	Color            *string     `json:"color"`
 	ToKind           AccountKind `json:"toKind"`
 	Signals          []string    `json:"signals"`
 	Reasons          []string    `json:"reasons"`

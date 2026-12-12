@@ -362,9 +362,15 @@
 					"classificationId": {
 						"type": "string"
 					},
+					"color": {
+						"type": ["string", "null"]
+					},
 					"decidedAt": {
 						"format": "int64",
 						"type": "integer"
+					},
+					"enabled": {
+						"type": "boolean"
 					},
 					"reasons": {
 						"items": {
@@ -390,6 +396,8 @@
 					"accountId",
 					"accountName",
 					"accountKind",
+					"enabled",
+					"color",
 					"toKind",
 					"signals",
 					"reasons",

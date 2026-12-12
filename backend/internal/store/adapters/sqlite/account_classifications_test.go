@@ -122,8 +122,12 @@ func TestProvisioningWritesClassificationLogAndNotice(t *testing.T) {
 	notice := batches[0].Notices[0]
 	if notice.ClassificationID != c.ID || notice.AccountID != cardID ||
 		notice.AccountName != card.Name || notice.AccountKind != types.AccountKindCreditCard ||
-		len(notice.Reasons) == 0 {
-		t.Fatalf("notice = %+v", notice)
+		notice.Enabled != card.Enabled || len(notice.Reasons) == 0 {
+		t.Fatalf("notice = %+v, want joined name/kind/enabled from %+v", notice, card)
+	}
+	if (notice.Color == nil) != (card.Color == nil) ||
+		(notice.Color != nil && *notice.Color != *card.Color) {
+		t.Fatalf("notice color = %v, want account color %v", notice.Color, card.Color)
 	}
 
 	// Re-syncing the same bridge account creates no duplicate log row.

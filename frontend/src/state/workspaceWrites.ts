@@ -114,6 +114,11 @@ export async function performSave(options: {
 	 * a transient notification for an error that needs correction or retry.
 	 */
 	suppressToast?: boolean;
+	/**
+	 * Success notice text replacing the shared "Changes saved.", or false
+	 * to stay silent on success when the caller owns its own confirmation.
+	 */
+	successMessage?: string | false;
 }): Promise<boolean> {
 	const scope = getUserScope();
 	if (workspaceIsBusy()) {
@@ -174,7 +179,11 @@ export async function performSave(options: {
 	);
 	if (saved !== true) return false;
 	if (scope !== getUserScope()) return false;
-	notifySuccess("workspace-notice", "Changes saved.");
+	if (options.successMessage !== false)
+		notifySuccess(
+			"workspace-notice",
+			options.successMessage ?? "Changes saved.",
+		);
 	return true;
 }
 
