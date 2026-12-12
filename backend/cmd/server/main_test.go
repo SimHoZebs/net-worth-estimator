@@ -55,6 +55,50 @@ func TestNextSyncDelayTargetsSixHourBoundaries(t *testing.T) {
 	}
 }
 
+func TestGmailFrontendBaseURLComposesMountPath(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		publicURL    string
+		frontendPath string
+		want         string
+	}{
+		{"root mount", "https://app.example", "", "https://app.example"},
+		{"root mount trailing slashes", "https://app.example/", "/", "https://app.example"},
+		{"shared domain mount", "https://example.com", "/app", "https://example.com/app"},
+		{"shared domain mount trimmed", "https://example.com/", "/app/", "https://example.com/app"},
+		{"nested mount", "https://example.com", "/apps/v2-beta_x.y~z", "https://example.com/apps/v2-beta_x.y~z"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := gmailFrontendBaseURL(tc.publicURL, tc.frontendPath)
+			if err != nil {
+				t.Fatalf("gmailFrontendBaseURL(%q, %q): %v", tc.publicURL, tc.frontendPath, err)
+			}
+			if got != tc.want {
+				t.Fatalf("gmailFrontendBaseURL(%q, %q) = %q, want %q", tc.publicURL, tc.frontendPath, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestGmailFrontendBaseURLRejectsInvalidMountPath(t *testing.T) {
+	for _, value := range []string{
+		"app",
+		"app/",
+		"//app",
+		"/app//v2",
+		"/app v2",
+		"/app?mount=1",
+		"/app#fragment",
+		"/app%20v2",
+	} {
+		t.Run(value, func(t *testing.T) {
+			if _, err := gmailFrontendBaseURL("https://example.com", value); err == nil {
+				t.Fatalf("gmailFrontendBaseURL with path %q returned no error", value)
+			}
+		})
+	}
+}
+
 func TestParseAllowedOriginsRejectsInvalidValues(t *testing.T) {
 	for _, value := range []string{
 		"*",

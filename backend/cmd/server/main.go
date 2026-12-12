@@ -107,12 +107,20 @@ func main() {
 	syncStop := startSyncScheduler(syncManager)
 	defer syncStop()
 
+	gmailFrontendBaseURLValue, err := gmailFrontendBaseURL(
+		os.Getenv("NET_WORTH_ESTIMATOR_PUBLIC_URL"),
+		os.Getenv("NET_WORTH_ESTIMATOR_FRONTEND_PATH"),
+	)
+	if err != nil {
+		bootFatalf("configure Gmail frontend return", err)
+	}
+
 	apiConfig := api.Config{
 		ReceiptSource:        receiptSource,
 		AllowedOrigins:       allowedOrigins,
 		ReadOnly:             readOnly,
-		GmailService:         configureGmail(),
-		GmailFrontendBaseURL: strings.TrimRight(os.Getenv("NET_WORTH_ESTIMATOR_PUBLIC_URL"), "/"),
+		GmailService:         configureGmail(gmailFrontendBaseURLValue),
+		GmailFrontendBaseURL: gmailFrontendBaseURLValue,
 		AssetService:         assetService,
 	}
 	handler, closeResources, err := resourceHandler(context.Background(), database, resources, identityConfig, apiConfig, syncManager)

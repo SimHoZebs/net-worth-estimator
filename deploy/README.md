@@ -96,7 +96,11 @@ One frontend build serves at an origin root or under a path mount. The mount is 
 | --- | --- | --- |
 | App subdomain, e.g. `https://app.example.com/transactions` | `FRONTEND_BASEPATH=/` (default) | `NET_WORTH_ESTIMATOR_PUBLIC_URL` and `APP_PUBLIC_URL` (Better Auth callbacks) name the app origin; `BACKEND_URL` is the internal API the frontend proxies `/v1` to |
 | Self-hosted on its own domain | `FRONTEND_BASEPATH=/` (default) | Same origin variables, naming that domain |
-| Shared domain, e.g. `https://example.com/app/transactions` | `FRONTEND_BASEPATH=/app` (`VITE_APP_BASEPATH=/app`) | Same origin variables, naming the shared domain; the app lives under `/app` and `/v1` stays at the origin root |
+| Shared domain, e.g. `https://example.com/app/transactions` | `FRONTEND_BASEPATH=/app` (`VITE_APP_BASEPATH=/app`) | Same origin variables, naming the shared domain; the app lives under `/app` and `/v1` stays at the origin root. Pair with `NET_WORTH_ESTIMATOR_FRONTEND_PATH=/app` on the backend (below) |
+
+Under a shared-domain mount the proxy must forward the frontend's root-absolute assets to the frontend as well as its pages: `/app/*` for pages, plus `/assets/*` and `/favicon.svg` at the origin root. The landing page cannot own those paths; the frontend is the default handler for them. Deep links under `/app/*` still resolve through the existing SPA fallback.
+
+Pair the mounts: `FRONTEND_BASEPATH=/app` for the frontend build must be accompanied by `NET_WORTH_ESTIMATOR_FRONTEND_PATH=/app` on the backend, so the Gmail OAuth return lands at the mount root (`https://example.com/app?gmail=connected`) instead of the origin root. Both default to root/empty for subdomain and own-domain mounts. Auth callbacks stay at the origin root (`/v1/auth/callback`) in every topology.
 
 Rebuild the frontend to change mounts. The two root mounts differ only in the origin variables, not in the build.
 

@@ -225,6 +225,40 @@ func TestGmailConnectCallbackDisconnectFlow(t *testing.T) {
 	}
 }
 
+func TestGmailCallbackRedirectsToMountedFrontendPath(t *testing.T) {
+	transport := &gmailFakeTransport{}
+	handler := New(openAPIStore(t), Config{GmailService: newGmailTestService(transport), GmailFrontendBaseURL: "https://app.example/app"})
+
+	authResponse := httptest.NewRecorder()
+	handler.ServeHTTP(authResponse, httptest.NewRequest(http.MethodGet, "/v1/integrations/gmail/auth-url", nil))
+	if authResponse.Code != http.StatusOK {
+		t.Fatalf("auth-url status = %d, body %s", authResponse.Code, authResponse.Body.String())
+	}
+	var authPayload struct {
+		URL string `json:"url"`
+	}
+	if err := json.Unmarshal(authResponse.Body.Bytes(), &authPayload); err != nil {
+		t.Fatalf("decode auth url: %v", err)
+	}
+	parsed, err := url.Parse(authPayload.URL)
+	if err != nil {
+		t.Fatalf("parse auth url: %v", err)
+	}
+	state := parsed.Query().Get("state")
+	if state == "" {
+		t.Fatal("auth url carries no state")
+	}
+
+	callback := httptest.NewRecorder()
+	handler.ServeHTTP(callback, httptest.NewRequest(http.MethodGet, "/v1/integrations/gmail/callback?code=auth-code&state="+state, nil))
+	if callback.Code != http.StatusFound {
+		t.Fatalf("callback status = %d, want 302, body %s", callback.Code, callback.Body.String())
+	}
+	if location := callback.Header().Get("Location"); location != "https://app.example/app?gmail=connected" {
+		t.Fatalf("redirect = %q, want %q", location, "https://app.example/app?gmail=connected")
+	}
+}
+
 func TestGmailCallbackRejectsForgedState(t *testing.T) {
 	transport := &gmailFakeTransport{}
 	handler := New(openAPIStore(t), Config{GmailService: newGmailTestService(transport), GmailFrontendBaseURL: "https://app.example"})

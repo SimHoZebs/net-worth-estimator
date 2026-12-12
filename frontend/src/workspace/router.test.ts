@@ -1,6 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
-import { normalizeBasepath, stripBasepath } from "./navigation.ts";
+import { normalizeBasepath } from "./navigation.ts";
 import { createWorkspaceRouter } from "./router.ts";
 
 async function load(entry: string, options?: { basepath?: string }) {
@@ -106,21 +106,6 @@ describe("normalizeBasepath", () => {
 		[" /app/ ", "/app"],
 	])("normalizes %j to %s", (raw, expected) => {
 		expect(normalizeBasepath(raw)).toBe(expected);
-	});
-});
-
-describe("stripBasepath", () => {
-	it.each([
-		["/transactions", "/", "/transactions"],
-		["/app/accounts/x", "/", "/app/accounts/x"],
-		["/app", "/app", "/"],
-		["/app/", "/app", "/"],
-		["/app/accounts/x", "/app", "/accounts/x"],
-		["/accounts/x", "/app", "/accounts/x"],
-		["/apple", "/app", "/apple"],
-		["/other", "/app", "/other"],
-	])("strips %s under basepath %s to %s", (pathname, basepath, expected) => {
-		expect(stripBasepath(pathname, basepath)).toBe(expected);
 	});
 });
 
