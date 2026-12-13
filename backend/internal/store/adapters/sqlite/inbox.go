@@ -1,5 +1,5 @@
 // Received-share inbox state (FND-03). Inbox rows record the
-// recipient's own decision, read, and dismissed state for shares that
+// recipient's own decision state for shares that
 // arrive through FND-02 grants. They never authorize: listing derives
 // candidates from ListSharedTransactions and re-checks every preview through
 // CheckSharedTransactionAccess, and canceled items (previously seen shares
@@ -11,7 +11,7 @@
 // their grant); a declined direct share withdrew its grant, so accepting
 // afterwards reports not-found until the sender shares again. A fresh
 // grant after a decline is a new sender decision: listing re-opens the
-// share as pending unread, while standing grants never reset it.
+// share as pending, while standing grants never reset it.
 package sqlite
 
 import (
@@ -26,9 +26,12 @@ import (
 
 // inboxSchemaStatements creates per-recipient inbox state. One row is one
 // recipient's relationship to one owner-scoped transaction: decision status,
-// read and dismissed flags, sighting timestamps, and the accepted copy's
-// ID for retry adoption. Rows are recipient-owned and vanish with the
-// recipient; they never grant access to anyone.
+// sighting timestamps, and the accepted copy's ID for retry adoption. Rows
+// are recipient-owned and vanish with the recipient; they never grant
+// access to anyone. Fresh tables omit the retired unread and dismissed
+// columns and their index (the primary key already covers the recipient);
+// existing tables keep those physical columns with their defaults (1 and
+// 0) untouched and simply not read or written, with no migration.
 func inboxSchemaStatements() []string {
 	return []string{
 		`CREATE TABLE IF NOT EXISTS inbox_share_state (
@@ -36,14 +39,11 @@ func inboxSchemaStatements() []string {
 			owner_user_id TEXT NOT NULL,
 			transaction_id TEXT NOT NULL,
 			status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
-			unread INTEGER NOT NULL DEFAULT 1 CHECK (unread IN (0, 1)),
-			dismissed INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0, 1)),
 			received_at INTEGER NOT NULL,
 			decided_at INTEGER NOT NULL DEFAULT 0,
 			copy_transaction_id TEXT NOT NULL DEFAULT '',
 			PRIMARY KEY (recipient_user_id, owner_user_id, transaction_id)
 		)`,
-		`CREATE INDEX IF NOT EXISTS inbox_share_state_recipient ON inbox_share_state(recipient_user_id, unread, dismissed)`,
 	}
 }
 
@@ -83,8 +83,6 @@ func senderDisplayName(db *sql.DB, recipientID, ownerID string) (string, error) 
 
 type inboxStateRow struct {
 	status          string
-	unread          bool
-	dismissed       bool
 	receivedAt      int64
 	decidedAt       int64
 	copyTransaction string
@@ -99,30 +97,27 @@ type inboxQuerier interface {
 
 func readInboxState(q inboxQuerier, recipientID, ownerID, transactionID string) (inboxStateRow, error) {
 	var row inboxStateRow
-	var unread, dismissed int
 	var copyTransaction string
-	err := q.QueryRow(`SELECT status, unread, dismissed, received_at, decided_at, copy_transaction_id FROM inbox_share_state
+	err := q.QueryRow(`SELECT status, received_at, decided_at, copy_transaction_id FROM inbox_share_state
 		WHERE recipient_user_id = ? AND owner_user_id = ? AND transaction_id = ?`, recipientID, ownerID, transactionID).
-		Scan(&row.status, &unread, &dismissed, &row.receivedAt, &row.decidedAt, &copyTransaction)
+		Scan(&row.status, &row.receivedAt, &row.decidedAt, &copyTransaction)
 	if errors.Is(err, sql.ErrNoRows) {
-		return inboxStateRow{status: store.InboxStatusPending, unread: true}, nil
+		return inboxStateRow{status: store.InboxStatusPending}, nil
 	}
 	if err != nil {
 		return inboxStateRow{}, err
 	}
 	row.present = true
-	row.unread = unread == 1
-	row.dismissed = dismissed == 1
 	row.copyTransaction = copyTransaction
 	return row, nil
 }
 
 // recordInboxSighting upserts the sighting row for a currently authorized
-// share. First sighting stamps receipt and starts unread; later sightings
-// never overwrite the recipient's decision, read, or dismissed state.
+// share. First sighting stamps receipt; later sightings never overwrite
+// the recipient's decision state.
 func recordInboxSighting(tx *sql.Tx, recipientID, ownerID, transactionID string, now int64) error {
-	_, err := tx.Exec(`INSERT INTO inbox_share_state(recipient_user_id, owner_user_id, transaction_id, status, unread, dismissed, received_at)
-		VALUES (?, ?, ?, 'pending', 1, 0, ?) ON CONFLICT(recipient_user_id, owner_user_id, transaction_id) DO NOTHING`,
+	_, err := tx.Exec(`INSERT INTO inbox_share_state(recipient_user_id, owner_user_id, transaction_id, status, received_at)
+		VALUES (?, ?, ?, 'pending', ?) ON CONFLICT(recipient_user_id, owner_user_id, transaction_id) DO NOTHING`,
 		recipientID, ownerID, transactionID, now)
 	return err
 }
@@ -181,11 +176,11 @@ func (d *Database) freshAuthorizingGrant(ownerID, transactionID, recipientID str
 	return false, nil
 }
 
-// reopenDeclined resets a declined share to pending unread when a fresh
+// reopenDeclined resets a declined share to pending when a fresh
 // grant re-authorizes it. The reset is conditional on the row still being
 // declined, so a concurrent decision wins over a stale list.
 func reopenDeclined(tx *sql.Tx, recipientID, ownerID, transactionID string, now int64) error {
-	_, err := tx.Exec(`UPDATE inbox_share_state SET status = 'pending', unread = 1, dismissed = 0, received_at = ?, decided_at = 0
+	_, err := tx.Exec(`UPDATE inbox_share_state SET status = 'pending', received_at = ?, decided_at = 0
 		WHERE recipient_user_id = ? AND owner_user_id = ? AND transaction_id = ? AND status = 'declined'`,
 		now, recipientID, ownerID, transactionID)
 	return err
@@ -200,8 +195,6 @@ func (d *Database) inboxItem(recipientID, ownerID, transactionID string, state i
 		OwnerUserID:       ownerID,
 		TransactionID:     transactionID,
 		Status:            state.status,
-		Unread:            state.unread,
-		Dismissed:         state.dismissed,
 		ReceivedAt:        state.receivedAt,
 		DecidedAt:         state.decidedAt,
 		CopyTransactionID: state.copyTransaction,
@@ -304,7 +297,7 @@ func (d *Database) ListInboxItems(recipientID string) ([]store.InboxShareItem, e
 			return nil, err
 		}
 		// A fresh grant after a decline is a new sender decision: the
-		// share returns to pending unread. Authorization resolves before
+		// share returns to pending. Authorization resolves before
 		// the reset transaction opens; the reset itself stays conditional
 		// so a concurrent decision is never overwritten.
 		if state.present && state.status == store.InboxStatusDeclined {
@@ -338,7 +331,7 @@ func (d *Database) ListInboxItems(recipientID string) ([]store.InboxShareItem, e
 	return items, nil
 }
 
-// writeInboxState upserts decision/read/dismissed fields, preserving every
+// writeInboxState upserts decision fields, preserving every
 // field the caller does not set and stamping receipt on first insert.
 func writeInboxState(tx *sql.Tx, recipientID, ownerID, transactionID string, now int64, mutate func(*inboxStateRow)) error {
 	state, err := readInboxState(tx, recipientID, ownerID, transactionID)
@@ -349,18 +342,11 @@ func writeInboxState(tx *sql.Tx, recipientID, ownerID, transactionID string, now
 		state.receivedAt = now
 	}
 	mutate(&state)
-	unread, dismissed := 0, 0
-	if state.unread {
-		unread = 1
-	}
-	if state.dismissed {
-		dismissed = 1
-	}
-	_, err = tx.Exec(`INSERT INTO inbox_share_state(recipient_user_id, owner_user_id, transaction_id, status, unread, dismissed, received_at, decided_at, copy_transaction_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(recipient_user_id, owner_user_id, transaction_id) DO UPDATE SET status = excluded.status, unread = excluded.unread,
-		dismissed = excluded.dismissed, decided_at = excluded.decided_at, copy_transaction_id = excluded.copy_transaction_id`,
-		recipientID, ownerID, transactionID, state.status, unread, dismissed, state.receivedAt, state.decidedAt, state.copyTransaction)
+	_, err = tx.Exec(`INSERT INTO inbox_share_state(recipient_user_id, owner_user_id, transaction_id, status, received_at, decided_at, copy_transaction_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(recipient_user_id, owner_user_id, transaction_id) DO UPDATE SET status = excluded.status,
+		decided_at = excluded.decided_at, copy_transaction_id = excluded.copy_transaction_id`,
+		recipientID, ownerID, transactionID, state.status, state.receivedAt, state.decidedAt, state.copyTransaction)
 	return err
 }
 
@@ -524,57 +510,6 @@ func (d *Database) DeclineInboxShare(recipientID, ownerID, transactionID string)
 		s.status = store.InboxStatusDeclined
 		s.decidedAt = now
 	}); err != nil {
-		return store.InboxShareItem{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return store.InboxShareItem{}, err
-	}
-	return d.loadInboxItem(recipientID, ownerID, transactionID)
-}
-
-// SetInboxShareDismissed hides or unhides an item without changing its
-// decision state. Dismissing an unseen share first records its sighting
-// only when the share is currently authorized.
-func (d *Database) SetInboxShareDismissed(recipientID, ownerID, transactionID string, dismissed bool) (store.InboxShareItem, error) {
-	return d.setInboxFlag(recipientID, ownerID, transactionID, func(s *inboxStateRow) { s.dismissed = dismissed })
-}
-
-// SetInboxShareRead marks an item read or unread. Nothing else clears
-// unread state: listing, viewing, and deciding leave it untouched.
-func (d *Database) SetInboxShareRead(recipientID, ownerID, transactionID string, read bool) (store.InboxShareItem, error) {
-	return d.setInboxFlag(recipientID, ownerID, transactionID, func(s *inboxStateRow) { s.unread = !read })
-}
-
-func (d *Database) setInboxFlag(recipientID, ownerID, transactionID string, mutate func(*inboxStateRow)) (store.InboxShareItem, error) {
-	if err := validInboxShare(recipientID, ownerID, transactionID); err != nil {
-		return store.InboxShareItem{}, err
-	}
-	// Authorization resolves before the write transaction opens: pool
-	// queries must never run while this method holds a transaction.
-	state, err := readInboxState(d.db, recipientID, ownerID, transactionID)
-	if err != nil {
-		return store.InboxShareItem{}, err
-	}
-	if !state.present {
-		access, err := d.CheckSharedTransactionAccess(ownerID, transactionID, recipientID)
-		if err != nil {
-			return store.InboxShareItem{}, err
-		}
-		if !access.Allowed {
-			return store.InboxShareItem{}, store.ErrNotFound
-		}
-	}
-	tx, err := d.db.Begin()
-	if err != nil {
-		return store.InboxShareItem{}, err
-	}
-	defer tx.Rollback()
-	if !state.present {
-		if err := recordInboxSighting(tx, recipientID, ownerID, transactionID, time.Now().Unix()); err != nil {
-			return store.InboxShareItem{}, err
-		}
-	}
-	if err := writeInboxState(tx, recipientID, ownerID, transactionID, time.Now().Unix(), mutate); err != nil {
 		return store.InboxShareItem{}, err
 	}
 	if err := tx.Commit(); err != nil {

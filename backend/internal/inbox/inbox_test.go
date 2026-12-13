@@ -105,8 +105,8 @@ func grant(t *testing.T, db store.Database, owner, transaction, audienceType, au
 }
 
 type inboxList struct {
-	Items []store.InboxShareItem `json:"items"`
-	Count int                    `json:"unreadCount"`
+	Items        []store.InboxShareItem `json:"items"`
+	PendingCount int                    `json:"pendingCount"`
 }
 
 func getList(t *testing.T, h *inbox.Handler, target, subject string) (int, inboxList) {
@@ -143,8 +143,6 @@ func TestInboxRoutesClaimedByIdentity(t *testing.T) {
 		"/v1/inbox",
 		"/v1/inbox/shares/accept",
 		"/v1/inbox/shares/decline",
-		"/v1/inbox/shares/dismiss",
-		"/v1/inbox/shares/read",
 	} {
 		if !identity.IsInboxRoute(path) {
 			t.Fatalf("inbox route %s not claimed by identity", path)
@@ -166,7 +164,7 @@ func TestInboxRoutesClaimedByIdentity(t *testing.T) {
 
 func TestInboxHTTPRequiresAuthentication(t *testing.T) {
 	h, _ := testHandler(t, false)
-	for _, target := range []string{"/v1/inbox", "/v1/inbox/shares/accept", "/v1/inbox/shares/decline", "/v1/inbox/shares/dismiss", "/v1/inbox/shares/read"} {
+	for _, target := range []string{"/v1/inbox", "/v1/inbox/shares/accept", "/v1/inbox/shares/decline"} {
 		method := http.MethodGet
 		if target != "/v1/inbox" {
 			method = http.MethodPost
@@ -186,23 +184,23 @@ func TestInboxHTTPListFilters(t *testing.T) {
 	grant(t, db, alice, inboxTransactionID, store.SharingAudienceUser, bob)
 	grant(t, db, alice, inboxTransactionID2, store.SharingAudienceUser, bob)
 
-	if code, list := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK || len(list.Items) != 2 || list.Count != 2 {
-		t.Fatalf("default list = %d items unread %d, want 2 pending unread 2", len(list.Items), list.Count)
+	if code, list := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK || len(list.Items) != 2 || list.PendingCount != 2 {
+		t.Fatalf("default list = %d items pending %d, want 2 pending pending 2", len(list.Items), list.PendingCount)
 	}
 	if code, item := postItem(t, h, "/v1/inbox/shares/accept", "bob", shareBody(alice, inboxTransactionID)); code != http.StatusOK || item.Status != store.InboxStatusAccepted {
 		t.Fatalf("accept = %d %+v, want accepted", code, item)
 	}
-	if code, list := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].TransactionID != inboxTransactionID2 {
-		t.Fatalf("pending list = %+v, want only the undecided share", list.Items)
+	if code, list := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].TransactionID != inboxTransactionID2 || list.PendingCount != 1 {
+		t.Fatalf("pending list = %+v pending %d, want only the undecided share and pending 1", list.Items, list.PendingCount)
 	}
-	if code, list := getList(t, h, "/v1/inbox?status=accepted", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].CopyTransactionID == "" {
-		t.Fatalf("accepted list = %+v, want the accepted share with copy", list.Items)
+	if code, list := getList(t, h, "/v1/inbox?status=accepted", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].CopyTransactionID == "" || list.PendingCount != 1 {
+		t.Fatalf("accepted list = %+v pending %d, want the accepted share with copy and pending 1", list.Items, list.PendingCount)
 	}
-	if code, list := getList(t, h, "/v1/inbox?status=all", "bob"); code != http.StatusOK || len(list.Items) != 2 {
-		t.Fatalf("all list = %d items, want 2", len(list.Items))
+	if code, list := getList(t, h, "/v1/inbox?status=all", "bob"); code != http.StatusOK || len(list.Items) != 2 || list.PendingCount != 1 {
+		t.Fatalf("all list = %d items pending %d, want 2 items and pending 1", len(list.Items), list.PendingCount)
 	}
-	if code, list := getList(t, h, "/v1/inbox?status=all&countOnly=1", "bob"); code != http.StatusOK || len(list.Items) != 0 || list.Count != 2 {
-		t.Fatalf("count-only list = %d items unread %d, want no items and unread 2", len(list.Items), list.Count)
+	if code, list := getList(t, h, "/v1/inbox?status=all&countOnly=1", "bob"); code != http.StatusOK || len(list.Items) != 0 || list.PendingCount != 1 {
+		t.Fatalf("count-only list = %d items pending %d, want no items and pending 1", len(list.Items), list.PendingCount)
 	}
 	if code, _ := getList(t, h, "/v1/inbox?status=bogus", "bob"); code != http.StatusBadRequest {
 		t.Fatalf("bogus filter = %d, want 400", code)
@@ -225,12 +223,12 @@ func TestInboxHTTPAcceptDeclineCancel(t *testing.T) {
 	grant(t, db, alice, inboxTransactionID2, store.SharingAudienceUser, bob)
 
 	// Listing records the sightings that later revocation cancels.
-	if code, list := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK || len(list.Items) != 2 {
-		t.Fatalf("initial list = %+v, want 2 pending", list.Items)
+	if code, list := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK || len(list.Items) != 2 || list.PendingCount != 2 {
+		t.Fatalf("initial list = %+v pending %d, want 2 pending pending 2", list.Items, list.PendingCount)
 	}
 	code, first := postItem(t, h, "/v1/inbox/shares/accept", "bob", shareBody(alice, inboxTransactionID))
 	if code != http.StatusOK || first.CopyTransactionID == "" {
-		t.Fatalf("accept = %d %+v", code, first)
+		t.Fatalf("accept = %d %+v, want copy", code, first)
 	}
 	code, second := postItem(t, h, "/v1/inbox/shares/accept", "bob", shareBody(alice, inboxTransactionID))
 	if code != http.StatusOK || second.CopyTransactionID != first.CopyTransactionID {
@@ -241,8 +239,8 @@ func TestInboxHTTPAcceptDeclineCancel(t *testing.T) {
 	if err := db.RevokeSharedTransaction(alice, inboxTransactionID2, store.SharingAudienceUser, bob, testRequestKey(t)); err != nil {
 		t.Fatal(err)
 	}
-	if code, list := getList(t, h, "/v1/inbox?status=canceled", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].TransactionID != inboxTransactionID2 || list.Items[0].Transaction != nil {
-		t.Fatalf("canceled list = %+v, want one item without preview", list.Items)
+	if code, list := getList(t, h, "/v1/inbox?status=canceled", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].TransactionID != inboxTransactionID2 || list.Items[0].Transaction != nil || list.PendingCount != 0 {
+		t.Fatalf("canceled list = %+v pending %d, want one canceled item without preview and pending 0 (accepted and canceled excluded)", list.Items, list.PendingCount)
 	}
 	if w := do(t, h, http.MethodPost, "/v1/inbox/shares/accept", "bob", shareBody(alice, inboxTransactionID2)); w.Code != http.StatusNotFound {
 		t.Fatalf("accept-after-revoke = %d, want 404", w.Code)
@@ -250,12 +248,15 @@ func TestInboxHTTPAcceptDeclineCancel(t *testing.T) {
 	// Resharing returns the item to pending; declining then removes the
 	// recipient from the sender's list.
 	grant(t, db, alice, inboxTransactionID2, store.SharingAudienceUser, bob)
-	if code, list := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].Status != store.InboxStatusPending {
-		t.Fatalf("reshared list = %+v, want one pending", list.Items)
+	if code, list := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK || len(list.Items) != 1 || list.Items[0].Status != store.InboxStatusPending || list.PendingCount != 1 {
+		t.Fatalf("reshared list = %+v pending %d, want one pending pending 1", list.Items, list.PendingCount)
 	}
 	code, declined := postItem(t, h, "/v1/inbox/shares/decline", "bob", shareBody(alice, inboxTransactionID2))
 	if code != http.StatusOK || declined.Status != store.InboxStatusDeclined || declined.Transaction != nil {
 		t.Fatalf("decline = %d %+v, want declined without preview", code, declined)
+	}
+	if code, list := getList(t, h, "/v1/inbox?status=declined&countOnly=1", "bob"); code != http.StatusOK || len(list.Items) != 0 || list.PendingCount != 0 {
+		t.Fatalf("declined count-only = %d items pending %d, want pending 0 (declined excluded)", len(list.Items), list.PendingCount)
 	}
 	grants, err := db.ListSharingGrants(alice)
 	if err != nil {
@@ -276,45 +277,6 @@ func TestInboxHTTPAcceptDeclineCancel(t *testing.T) {
 	}
 }
 
-// Dismissing hides without deciding and unhiding restores; unread state
-// changes only through explicit marking, never through listing or
-// deciding.
-func TestInboxHTTPDismissAndRead(t *testing.T) {
-	h, db := testHandler(t, false)
-	alice, storeA := mustUser(t, db, "alice")
-	bob, _ := mustUser(t, db, "bob")
-	mustTransaction(t, storeA, inboxTransactionID)
-	grant(t, db, alice, inboxTransactionID, store.SharingAudienceUser, bob)
-
-	if _, list := getList(t, h, "/v1/inbox", "bob"); len(list.Items) != 1 || !list.Items[0].Unread {
-		t.Fatalf("initial = %+v, want one unread", list.Items)
-	}
-	if code, item := postItem(t, h, "/v1/inbox/shares/dismiss", "bob", shareBody(alice, inboxTransactionID)); code != http.StatusOK || !item.Dismissed {
-		t.Fatalf("dismiss = %d %+v", code, item)
-	}
-	if _, list := getList(t, h, "/v1/inbox", "bob"); len(list.Items) != 0 {
-		t.Fatalf("dismissed still listed: %+v", list.Items)
-	}
-	if _, list := getList(t, h, "/v1/inbox?showDismissed=1", "bob"); len(list.Items) != 1 {
-		t.Fatalf("show-dismissed = %d items, want 1", len(list.Items))
-	}
-	if code, item := postItem(t, h, "/v1/inbox/shares/dismiss", "bob", `{"owner":"`+resourceOf(alice)+`","transactionId":"`+inboxTransactionID+`","dismissed":false}`); code != http.StatusOK || item.Dismissed {
-		t.Fatalf("unhide = %d %+v", code, item)
-	}
-	if code, item := postItem(t, h, "/v1/inbox/shares/accept", "bob", shareBody(alice, inboxTransactionID)); code != http.StatusOK || !item.Unread {
-		t.Fatalf("deciding cleared unread: %+v", item)
-	}
-	if code, item := postItem(t, h, "/v1/inbox/shares/read", "bob", shareBody(alice, inboxTransactionID)); code != http.StatusOK || item.Unread {
-		t.Fatalf("mark-read = %d %+v", code, item)
-	}
-	if _, list := getList(t, h, "/v1/inbox?status=all", "bob"); list.Count != 0 {
-		t.Fatalf("unread count = %d after mark-read, want 0", list.Count)
-	}
-	if code, item := postItem(t, h, "/v1/inbox/shares/read", "bob", `{"owner":"`+resourceOf(alice)+`","transactionId":"`+inboxTransactionID+`","read":false}`); code != http.StatusOK || !item.Unread {
-		t.Fatalf("mark-unread = %d %+v", code, item)
-	}
-}
-
 func TestInboxHTTPReadOnlyRejectsWrites(t *testing.T) {
 	h, db := testHandler(t, true)
 	alice, storeA := mustUser(t, db, "alice")
@@ -325,7 +287,7 @@ func TestInboxHTTPReadOnlyRejectsWrites(t *testing.T) {
 	if code, _ := getList(t, h, "/v1/inbox", "bob"); code != http.StatusOK {
 		t.Fatalf("read-only list = %d, want 200", code)
 	}
-	for _, target := range []string{"/v1/inbox/shares/accept", "/v1/inbox/shares/decline", "/v1/inbox/shares/dismiss", "/v1/inbox/shares/read"} {
+	for _, target := range []string{"/v1/inbox/shares/accept", "/v1/inbox/shares/decline"} {
 		if w := do(t, h, http.MethodPost, target, "bob", shareBody(alice, inboxTransactionID)); w.Code != http.StatusForbidden {
 			t.Fatalf("read-only %s = %d, want 403", target, w.Code)
 		}

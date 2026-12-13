@@ -372,8 +372,6 @@ it("keeps every route-table operation in the OpenAPI contract", () => {
 		"get /v1/inbox",
 		"post /v1/inbox/shares/accept",
 		"post /v1/inbox/shares/decline",
-		"post /v1/inbox/shares/dismiss",
-		"post /v1/inbox/shares/read",
 		"post /v1/auth/device/start",
 		"post /v1/auth/device/poll",
 		"post /v1/auth/device/refresh",

@@ -10,5 +10,5 @@ export interface InboxListOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   items?: InboxShareItem[];
-  unreadCount: number;
+  pendingCount: number;
 }

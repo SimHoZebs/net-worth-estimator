@@ -3,7 +3,12 @@ import { getUserScope } from "../auth/resourceScope.ts";
 import { acceptTestResource } from "../mocks/resource.ts";
 import { recordedRequests } from "../mocks/testScope.tsx";
 import { stubTestServer } from "../mocks/waypointServer.ts";
-import { acceptInboxShare, listInbox, markInboxShareRead } from "./inboxApi.ts";
+import {
+	acceptInboxShare,
+	declineInboxShare,
+	listInbox,
+	readInboxPendingCount,
+} from "./inboxApi.ts";
 
 beforeEach(() => acceptTestResource());
 afterEach(() => vi.unstubAllGlobals());
@@ -14,15 +19,13 @@ function pendingShare() {
 		ownerUserId: "user:abc123",
 		transactionId: "transaction-1",
 		status: "pending",
-		unread: true,
-		dismissed: false,
 		receivedAt: 2,
 	};
 }
 
 it("asserts the verified user for inbox requests", async () => {
 	const server = stubTestServer();
-	expect(await listInbox()).toEqual({ items: [], unreadCount: 0 });
+	expect(await listInbox()).toEqual({ items: [], pendingCount: 0 });
 	const requests = recordedRequests(server.fetcher);
 	expect(requests).toHaveLength(1);
 	expect(requests[0]).toMatchObject({
@@ -32,16 +35,29 @@ it("asserts the verified user for inbox requests", async () => {
 	});
 });
 
-it("passes the status filter and the show-dismissed flag", async () => {
+it("passes the status filter while the pending count spans filters", async () => {
 	const server = stubTestServer();
 	server.setInboxItems([pendingShare()]);
-	expect(await listInbox("canceled", true)).toEqual({
+	expect(await listInbox("canceled")).toEqual({
 		items: [],
-		unreadCount: 0,
+		pendingCount: 1,
 	});
 	const requests = recordedRequests(server.fetcher);
 	expect(requests).toHaveLength(1);
-	expect(requests[0]?.url).toBe("/v1/inbox?status=canceled&showDismissed=1");
+	expect(requests[0]?.url).toBe("/v1/inbox?status=canceled");
+});
+
+it("reads the pending count from the count-only endpoint", async () => {
+	const server = stubTestServer();
+	server.setInboxItems([
+		pendingShare(),
+		{ ...pendingShare(), transactionId: "transaction-2" },
+		{ ...pendingShare(), transactionId: "transaction-3", status: "accepted" },
+	]);
+	expect(await readInboxPendingCount()).toBe(2);
+	const requests = recordedRequests(server.fetcher);
+	expect(requests).toHaveLength(1);
+	expect(requests[0]?.url).toBe("/v1/inbox?status=all&countOnly=1");
 });
 
 it("accepts with the user-resource owner form", async () => {
@@ -63,26 +79,24 @@ it("accepts with the user-resource owner form", async () => {
 	});
 });
 
-it("marks read with an explicit flag", async () => {
+it("declines with the user-resource owner form", async () => {
 	const server = stubTestServer();
 	server.setInboxItems([pendingShare()]);
-	// An explicit read=false keeps the share unread; the flag itself reaches
-	// the server verbatim.
-	expect(
-		await markInboxShareRead("user:abc123", "transaction-1", false),
-	).toMatchObject({
-		ownerUserId: "user:abc123",
-		transactionId: "transaction-1",
-		unread: true,
-	});
+	expect(await declineInboxShare("user:abc123", "transaction-1")).toMatchObject(
+		{
+			ownerUserId: "user:abc123",
+			transactionId: "transaction-1",
+			status: "declined",
+		},
+	);
 	const options = server.fetcher.mock.calls[0] as unknown as [
 		string,
 		RequestInit,
 	];
+	expect(options[0]).toBe("/v1/inbox/shares/decline");
 	expect(JSON.parse(options[1].body as string)).toEqual({
 		owner: "users/abc123",
 		transactionId: "transaction-1",
-		read: false,
 	});
 });
 

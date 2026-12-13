@@ -24,7 +24,7 @@ import {
 	useSidebar,
 } from "@/components/ui/sidebar.tsx";
 import { useServerStatus } from "../state/workspaceResources.ts";
-import { useInboxUnreadCount } from "../state/inbox.ts";
+import { useInboxPendingCount } from "../state/inbox.ts";
 import { useWorkspaceActivity } from "../state/activity.ts";
 import { LastSync } from "./LastSync.tsx";
 import { pagePaths, pages, type Page } from "./navigation.ts";
@@ -78,15 +78,16 @@ export function WorkspaceSidebar({ page }: { page: Page | null }) {
 	// Saved data subscribes here so navigation never waits on props.
 	const statusQuery = useServerStatus();
 	const status = statusQuery.data;
-	// The inbox badge reflects persisted unread state; a failed load hides
-	// the badge instead of blocking navigation.
-	const unreadCount = useInboxUnreadCount().data ?? 0;
-	// A spinner beside the unread count marks Analysis or projection work in
-	// progress; the Inbox Activity tab carries the detail. It labels itself so
-	// the link name stays the stable unread summary.
+	// The inbox badge counts every pending share; a failed load hides the
+	// badge instead of blocking navigation.
+	const pendingCount = useInboxPendingCount().data ?? 0;
+	// A spinner beside the pending count marks Analysis or projection work
+	// in progress; the Activity summary below the inbox list carries the
+	// detail. It labels itself so the link name stays the stable pending
+	// summary.
 	const activityRunning = useWorkspaceActivity().running;
 	const inboxAccessibleName =
-		unreadCount > 0 ? `Inbox, ${unreadCount} unread` : "Inbox";
+		pendingCount > 0 ? `Inbox, ${pendingCount} pending` : "Inbox";
 	const { open, setOpen, setOpenMobile } = useSidebar();
 	const navigationToggleLabel = open ? "Close navigation" : "Open navigation";
 	return (
@@ -148,7 +149,7 @@ export function WorkspaceSidebar({ page }: { page: Page | null }) {
 												</span>
 											</WorkspaceNavLink>
 											{item.id === "inbox" &&
-												(unreadCount > 0 || activityRunning) && (
+												(pendingCount > 0 || activityRunning) && (
 													<SidebarMenuBadge className="gap-1">
 														{activityRunning && (
 															<LoaderCircle
@@ -158,9 +159,9 @@ export function WorkspaceSidebar({ page }: { page: Page | null }) {
 																className="motion-safe:animate-spin text-muted-foreground"
 															/>
 														)}
-														{unreadCount > 0 && (
-															<span aria-label={`${unreadCount} unread`}>
-																{unreadCount}
+														{pendingCount > 0 && (
+															<span aria-label={`${pendingCount} pending`}>
+																{pendingCount}
 															</span>
 														)}
 													</SidebarMenuBadge>

@@ -468,8 +468,6 @@ type InboxShareItem struct {
 	TransactionID     string             `json:"transactionId"`
 	SenderDisplayName string             `json:"senderDisplayName,omitempty"`
 	Status            string             `json:"status" enum:"pending,accepted,declined,canceled"`
-	Unread            bool               `json:"unread"`
-	Dismissed         bool               `json:"dismissed"`
 	ReceivedAt        int64              `json:"receivedAt"`
 	DecidedAt         int64              `json:"decidedAt,omitempty"`
 	CopyTransactionID string             `json:"copyTransactionId,omitempty"`

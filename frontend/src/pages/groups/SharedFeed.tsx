@@ -1,10 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import {
-	ArrowDownLeft,
-	ArrowRightLeft,
-	ArrowUpRight,
-	Users,
-} from "lucide-react";
+import { Users } from "lucide-react";
 import { Fragment, useId, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { UserScopeError } from "@/api/scopedRequest.ts";
@@ -29,19 +24,17 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select.tsx";
-import { TransactionItemRow } from "../../components/activity/TransactionItem.tsx";
+import { SharedTransactionRow } from "../../components/activity/SharedTransactionRow.tsx";
 import {
 	TransactionGroupHeader,
 	TransactionTable,
 } from "../../components/activity/TransactionTable.tsx";
 import { groupConsecutiveBy } from "../../domain/transactionGroups.ts";
-import { transactionAmountStyles } from "../../components/activity/activityStyles.ts";
 import {
 	dateLabel,
 	exactMoney,
 	isoDateFromEpochSeconds,
 } from "@/domain/format.ts";
-import { literalAmountOf } from "@/domain/transactionRows.ts";
 import { notifyError, notifySuccess } from "../../state/notifications.ts";
 import { useGroupDetail } from "../../state/groups.ts";
 import { useSharedCardTotals } from "../../state/sharing.ts";
@@ -323,68 +316,23 @@ export function SharedFeed({ groupId }: { groupId: string }) {
 							</TransactionGroupHeader>
 							{group.items.map((item) => {
 								const key = `${item.ownerUserId}/${item.transaction.id}`;
-								const literal = literalAmountOf(item.transaction.amount);
 								const day = isoDateFromEpochSeconds(
 									item.transaction.transactionTime,
 								);
-								const from = item.transaction.sourceAccountId;
-								const to = item.transaction.destinations;
-								const tone = from
-									? to.length > 0
-										? ("transfer" as const)
-										: ("outflow" as const)
-									: ("inflow" as const);
-								const DirectionIcon =
-									tone === "transfer"
-										? ArrowRightLeft
-										: tone === "inflow"
-											? ArrowDownLeft
-											: ArrowUpRight;
 								const isSaved = saved[key] === true;
 								const busy = saving === key;
 								return (
-									<TransactionItemRow
+									<SharedTransactionRow
 										key={key}
-										icon={<DirectionIcon aria-hidden="true" />}
-										tone={tone}
-										title={item.transaction.name}
-										slots={{
-											subtitle: (
-												<span>
-													Shared by {item.sourceDisplayName} ·{" "}
-													{audienceLabel(item)}
-												</span>
-											),
-											badges: isSaved ? (
-												<Badge variant="secondary">Saved</Badge>
-											) : null,
-										}}
-										amount={
-											<>
-												{literal === null ? (
-													<strong
-														className={transactionAmountStyles()}
-														title="Shared amount is calculated"
-													>
-														Varies
-													</strong>
-												) : (
-													<strong
-														className={transactionAmountStyles({
-															positive: tone === "inflow",
-														})}
-													>
-														{tone === "inflow"
-															? `+${exactMoney(literal)}`
-															: tone === "outflow"
-																? `−${exactMoney(literal)}`
-																: exactMoney(literal)}
-													</strong>
-												)}
-												{item.transaction.pending ? (
-													<Badge variant="secondary">Pending</Badge>
-												) : null}
-											</>
+										transaction={item.transaction}
+										subtitle={
+											<span>
+												Shared by {item.sourceDisplayName} ·{" "}
+												{audienceLabel(item)}
+											</span>
+										}
+										badges={
+											isSaved ? <Badge variant="secondary">Saved</Badge> : null
 										}
 										actionLabel={`Save a copy of ${item.transaction.name} on ${dateLabel(day, true)}${item.transaction.pending ? "; pending" : ""}${busy ? "; saving" : ""}`}
 										onSelect={() => void onSave(item)}

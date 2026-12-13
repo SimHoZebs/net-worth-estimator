@@ -473,7 +473,7 @@ func main() {
 	// transactions and grants each one directly to the fixture user, so inbox
 	// browser tests exercise real received shares. Every call mints a new
 	// owner, so seeds never collide with state surviving the user-scoped
-	// reset; named transactions revoked here surface on the canceled tab.
+	// reset; named transactions revoked here appear as canceled in Archived.
 	mux.Handle("/__fixture/inbox", http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
 			writer.WriteHeader(http.StatusMethodNotAllowed)
@@ -684,7 +684,7 @@ func seedFixtureSharing(application *sqlite.Database, groupName, ownerDisplay st
 // seedFixtureInbox provisions the inbox browser fixture: a second user
 // owning an account and the requested transactions, with one direct grant per
 // transaction to the fixture user. Named transactions are revoked after a sighting
-// pass so they surface on the canceled tab without content; the rest stay
+// pass so they appear as canceled without content; the rest stay
 // pending. It answers the seed request with the owner resource and the
 // transaction IDs.
 var fixtureInboxOwners int64

@@ -186,13 +186,6 @@ type Database interface {
 	// the refusal remains recipient-local. Retries return the recorded
 	// item. Unauthorized shares report ErrNotFound.
 	DeclineInboxShare(recipientID, ownerID, transactionID string) (InboxShareItem, error)
-	// SetInboxShareDismissed hides (or unhides) an item without changing
-	// its decision state. Dismissed items leave the default list and
-	// return under an explicit show-dismissed request.
-	SetInboxShareDismissed(recipientID, ownerID, transactionID string, dismissed bool) (InboxShareItem, error)
-	// SetInboxShareRead marks an item read or unread. Unread state only
-	// changes here: listing, viewing, and deciding never clear it.
-	SetInboxShareRead(recipientID, ownerID, transactionID string, read bool) (InboxShareItem, error)
 	// SetSharingPolicy creates or replaces one member's automatic-sharing
 	// preference for one group (GRP-02). Only the owning member may set
 	// their own policy: callers must pass the authenticated member's own

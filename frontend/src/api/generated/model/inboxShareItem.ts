@@ -11,7 +11,6 @@ import type { Transaction } from './transaction.ts';
 export interface InboxShareItem {
   copyTransactionId?: string;
   decidedAt?: number;
-  dismissed: boolean;
   kind: InboxShareItemKind;
   ownerUserId: string;
   receivedAt: number;
@@ -19,5 +18,4 @@ export interface InboxShareItem {
   status: InboxShareItemStatus;
   transaction?: Transaction;
   transactionId: string;
-  unread: boolean;
 }

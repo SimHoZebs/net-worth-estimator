@@ -149,9 +149,8 @@ decision is nevertheless recorded and reviewable.
   /v1/account-classification-notices` returns the active, non-dismissed
   credit-card classifications grouped by sync batch, newest first, with the
   account's current name and kind and plain-language reasons mapped from the
-  signal codes. The Inbox **Activity** tab shows them in an **Account
-  notices** section that is absent when empty; the received-share tabs are
-  unchanged. Dismiss (`POST
+  signal codes. The **Activity** summary below the Inbox list shows them in
+  an **Account notices** section that is absent when empty. Dismiss (`POST
   /v1/account-classification-notices/{id}/dismiss`, or the batch dismiss for
   one sync) only stamps `dismissed_at`; it records no label about the
   decision. The notice shows the account icon and a kind picker instead of
@@ -496,8 +495,9 @@ match that lists all candidates ranked best-first for review.
   keeps only each fact's latest change, so a fact changed again moves to the
   next window. Payments recomputes per stream from each stream's consumed
   revision, so its window lists what changed since its last succeeded run
-  rather than exactly the streams it recomputes. The Inbox Activity tab shows
-  these changes with the matching active findings as each type's conclusion,
+  rather than exactly the streams it recomputes. The Activity summary below
+  the Inbox list shows these changes with the matching active findings as
+  each type's conclusion,
   and reports a conclusion as unavailable when the findings read cannot cover
   every listed transaction.
 - The runner logs `analysis run started` with the change window and up to 20

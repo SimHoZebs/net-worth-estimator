@@ -476,16 +476,7 @@ export async function directShareCycle(ctx, ownerBundle, secondBundle) {
   const pending = await (await api(second, origin, other, "GET", "/v1/inbox")).json();
   assert.equal(pending.items.length, 2, `inbox items = ${JSON.stringify(pending)}`);
 
-  const dismissed = await api(second, origin, other, "POST", "/v1/inbox/shares/dismiss", shareRef(gift));
-  assert.equal(dismissed.status(), 200);
-  assert.equal((await dismissed.json()).item.dismissed, true);
-  const hidden = await (await api(second, origin, other, "GET", "/v1/inbox")).json();
-  assert.equal(hidden.items.length, 1);
-  const restored = await api(second, origin, other, "POST", "/v1/inbox/shares/dismiss", {
-    ...shareRef(gift),
-    dismissed: false,
-  });
-  assert.equal(restored.status(), 200);
+  assert.equal(pending.pendingCount, 2);
 
   const accepted = await api(second, origin, other, "POST", "/v1/inbox/shares/accept", shareRef(gift));
   assert.equal(accepted.status(), 200);
@@ -494,10 +485,15 @@ export async function directShareCycle(ctx, ownerBundle, secondBundle) {
   const retried = await api(second, origin, other, "POST", "/v1/inbox/shares/accept", shareRef(gift));
   assert.equal(retried.status(), 200);
   assert.equal((await retried.json()).item.copyTransactionId, firstCopy, "accept retry must return the same copy");
+  const remaining = await (await api(second, origin, other, "GET", "/v1/inbox")).json();
+  assert.equal(remaining.pendingCount, 1);
+  assert.deepEqual(remaining.items.map((item) => item.transactionId), [declinedGift]);
 
   const declined = await api(second, origin, other, "POST", "/v1/inbox/shares/decline", shareRef(declinedGift));
   assert.equal(declined.status(), 200);
   assert.equal((await declined.json()).item.status, "declined");
+  const cleared = await (await api(second, origin, other, "GET", "/v1/inbox?countOnly=1")).json();
+  assert.equal(cleared.pendingCount, 0);
 
   const revoked = await api(owner, origin, own, "DELETE", "/v1/shared/grants", {
     transactionId: gift,

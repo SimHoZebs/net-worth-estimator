@@ -2230,30 +2230,6 @@
 				"required": ["id", "dismissed"],
 				"type": "object"
 			},
-			"DismissShareInputBody": {
-				"additionalProperties": false,
-				"properties": {
-					"$schema": {
-						"description": "A URL to the JSON Schema for this object.",
-						"examples": [
-							"https://example.com/schemas/DismissShareInputBody.json"
-						],
-						"format": "uri",
-						"readOnly": true,
-						"type": "string"
-					},
-					"dismissed": {
-						"type": "boolean"
-					},
-					"owner": {
-						"type": "string"
-					},
-					"transactionId": {
-						"type": "string"
-					}
-				},
-				"type": "object"
-			},
 			"EmailReceipt": {
 				"additionalProperties": false,
 				"properties": {
@@ -4457,12 +4433,12 @@
 						},
 						"type": "array"
 					},
-					"unreadCount": {
+					"pendingCount": {
 						"format": "int64",
 						"type": "integer"
 					}
 				},
-				"required": ["unreadCount"],
+				"required": ["pendingCount"],
 				"type": "object"
 			},
 			"InboxShareItem": {
@@ -4474,9 +4450,6 @@
 					"decidedAt": {
 						"format": "int64",
 						"type": "integer"
-					},
-					"dismissed": {
-						"type": "boolean"
 					},
 					"kind": {
 						"enum": ["share", "split-request"],
@@ -4501,9 +4474,6 @@
 					},
 					"transactionId": {
 						"type": "string"
-					},
-					"unread": {
-						"type": "boolean"
 					}
 				},
 				"required": [
@@ -4511,8 +4481,6 @@
 					"ownerUserId",
 					"transactionId",
 					"status",
-					"unread",
-					"dismissed",
 					"receivedAt"
 				],
 				"type": "object"
@@ -4960,28 +4928,6 @@
 					}
 				},
 				"required": ["logoutURL"],
-				"type": "object"
-			},
-			"MarkReadInputBody": {
-				"additionalProperties": false,
-				"properties": {
-					"$schema": {
-						"description": "A URL to the JSON Schema for this object.",
-						"examples": ["https://example.com/schemas/MarkReadInputBody.json"],
-						"format": "uri",
-						"readOnly": true,
-						"type": "string"
-					},
-					"owner": {
-						"type": "string"
-					},
-					"read": {
-						"type": "boolean"
-					},
-					"transactionId": {
-						"type": "string"
-					}
-				},
 				"type": "object"
 			},
 			"MemberListOutputBody": {
@@ -12837,14 +12783,6 @@
 					{
 						"explode": false,
 						"in": "query",
-						"name": "showDismissed",
-						"schema": {
-							"type": "string"
-						}
-					},
-					{
-						"explode": false,
-						"in": "query",
 						"name": "countOnly",
 						"schema": {
 							"type": "string"
@@ -12950,82 +12888,6 @@
 					}
 				},
 				"summary": "Decline a received share"
-			}
-		},
-		"/v1/inbox/shares/dismiss": {
-			"post": {
-				"operationId": "dismiss-inbox-share",
-				"requestBody": {
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/DismissShareInputBody"
-							}
-						}
-					},
-					"required": true
-				},
-				"responses": {
-					"200": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/InboxItemOutputBody"
-								}
-							}
-						},
-						"description": "OK"
-					},
-					"default": {
-						"content": {
-							"application/problem+json": {
-								"schema": {
-									"$ref": "#/components/schemas/ErrorModel"
-								}
-							}
-						},
-						"description": "Error"
-					}
-				},
-				"summary": "Dismiss or unhide a received share"
-			}
-		},
-		"/v1/inbox/shares/read": {
-			"post": {
-				"operationId": "mark-inbox-share-read",
-				"requestBody": {
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/MarkReadInputBody"
-							}
-						}
-					},
-					"required": true
-				},
-				"responses": {
-					"200": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/InboxItemOutputBody"
-								}
-							}
-						},
-						"description": "OK"
-					},
-					"default": {
-						"content": {
-							"application/problem+json": {
-								"schema": {
-									"$ref": "#/components/schemas/ErrorModel"
-								}
-							}
-						},
-						"description": "Error"
-					}
-				},
-				"summary": "Mark a received share read or unread"
 			}
 		},
 		"/v1/integrations": {

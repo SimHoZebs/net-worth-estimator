@@ -232,12 +232,18 @@ caching link state.
 
 The inbox is the one place for transaction shares the viewer received.
 Entries derive from the ListSharedTransactions primitive on every list; inbox
-rows only record the viewer's own decision, read, and dismissed state and
+rows record receipt and the viewer's own decision and
 never authorize. Every preview re-checks current membership, exclusion,
 and revocation state, and revoked shares surface as canceled without
 transaction content. Sighting rows are not an auth cache: a row only
 records that a share was visible at one time so a later loss of
 authorization reads as canceled.
+
+The inbox shows the sender's display name only while the recipient can
+see it through a shared group. **Received** is when the inbox recorded
+the share, shown in the recipient's time zone. A fresh grant that reopens
+a declined share resets this time. **Transaction date** is the transaction's
+own calendar day, as in the group feed.
 
 Recipient rules:
 
@@ -251,14 +257,13 @@ Recipient rules:
   share keeps the owner's grant and stays viewer-local.
 - A recorded acceptance never reverts; acceptance may follow a decline
   while the share stays authorized.
-- A fresh grant after a decline re-opens the share as pending unread;
+- A fresh grant after a decline re-opens the share as pending;
   standing grants never reset a recorded decline.
 - Concurrent accepts converge on one copy: the loser removes its orphan.
   Sequential retries never mint twice.
-- Dismissing hides an item without changing its decision; unhiding
-  restores it.
-- Unread state changes only through explicit mark-read/mark-unread.
-  Listing, viewing, and deciding never clear it.
+- Inbox lists all pending shares. The sidebar badge counts them until
+  the recipient accepts or declines, or the sender withdraws the share.
+  Archived lists accepted, declined, and canceled shares.
 - Clearing the viewer's model resets their inbox state; currently shared
   transactions re-sight as new on the next list.
 

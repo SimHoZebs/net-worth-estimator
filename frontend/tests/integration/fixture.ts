@@ -172,7 +172,7 @@ export interface InboxSeed {
 }
 
 /** Seed direct shares to the fixture user. Named transactions in `revoked` are
- * taken back before the test starts, so they surface on the canceled tab. */
+ * taken back before the test starts, so they surface as canceled. */
 export async function seedInboxFixture(
 	transactions: SharingSeedTransaction[],
 	revoked: string[] = [],

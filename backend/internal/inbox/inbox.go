@@ -1,9 +1,9 @@
 // Package inbox serves the received-share inbox over HTTP (FND-03): one
 // place for transaction shares the caller received through FND-02 grants.
 // Items derive from the ListSharedTransactions primitive; inbox rows only
-// record the recipient's own decision, read, and dismissed state and
-// never authorize. Previews appear only while the recipient is currently
-// authorized; revoked shares surface as canceled without content.
+// record the recipient's own decision and never authorize. Previews appear
+// only while the recipient is currently authorized; revoked shares surface
+// as canceled without content.
 //
 // Status contract mirrors sharing: unknown or unauthorized shares report
 // 404 (store.ErrNotFound) so shared data is not enumerable. Rejected
@@ -46,8 +46,6 @@ type database interface {
 	ListInboxItems(recipientID string) ([]store.InboxShareItem, error)
 	AcceptInboxShare(recipientID, ownerID, transactionID string) (store.InboxShareItem, error)
 	DeclineInboxShare(recipientID, ownerID, transactionID string) (store.InboxShareItem, error)
-	SetInboxShareDismissed(recipientID, ownerID, transactionID string, dismissed bool) (store.InboxShareItem, error)
-	SetInboxShareRead(recipientID, ownerID, transactionID string, read bool) (store.InboxShareItem, error)
 }
 
 // Handler routes inbox requests. The identity middleware supplies Principal.
@@ -88,8 +86,6 @@ func (h *Handler) Register(humaAPI huma.API) {
 	huma.Register(humaAPI, op("list-inbox", "GET", "/v1/inbox", "List received shares"), h.listInbox)
 	huma.Register(humaAPI, op("accept-inbox-share", "POST", "/v1/inbox/shares/accept", "Accept a received share"), h.acceptShare)
 	huma.Register(humaAPI, op("decline-inbox-share", "POST", "/v1/inbox/shares/decline", "Decline a received share"), h.declineShare)
-	huma.Register(humaAPI, op("dismiss-inbox-share", "POST", "/v1/inbox/shares/dismiss", "Dismiss or unhide a received share"), h.dismissShare)
-	huma.Register(humaAPI, op("mark-inbox-share-read", "POST", "/v1/inbox/shares/read", "Mark a received share read or unread"), h.markShareRead)
 }
 
 // storeError maps store results to the status contract. Validation
@@ -167,9 +163,8 @@ func decodeShareInput(input shareInput) (owner, transactionID string, ok bool) {
 }
 
 type listInboxInput struct {
-	Status        string `query:"status"`
-	ShowDismissed string `query:"showDismissed"`
-	CountOnly     string `query:"countOnly"`
+	Status    string `query:"status"`
+	CountOnly string `query:"countOnly"`
 }
 
 // inboxListOutput carries items through a pointer so the count-only
@@ -177,16 +172,15 @@ type listInboxInput struct {
 // ordinary lists always serialize the (possibly empty) array.
 type inboxListOutput struct {
 	Body struct {
-		Items       *[]store.InboxShareItem `json:"items,omitempty"`
-		UnreadCount int                     `json:"unreadCount"`
+		Items        *[]store.InboxShareItem `json:"items,omitempty"`
+		PendingCount int                     `json:"pendingCount"`
 	}
 }
 
 // listInbox lists the recipient's received shares, newest first. The
 // status filter names one of pending, accepted, declined, canceled, or
-// all (default pending); dismissed items leave the list unless
-// showDismissed=1. unreadCount covers every unread non-dismissed item so
-// the badge survives tab switches.
+// all (default pending). pendingCount covers every pending item
+// regardless of the requested filter.
 func (h *Handler) listInbox(ctx context.Context, input *listInboxInput) (*inboxListOutput, error) {
 	recipient, _, ok := h.caller(ctx)
 	if !ok {
@@ -201,28 +195,24 @@ func (h *Handler) listInbox(ctx context.Context, input *listInboxInput) (*inboxL
 	default:
 		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox filter is invalid.")
 	}
-	showDismissed := input.ShowDismissed == "1" || strings.EqualFold(input.ShowDismissed, "true")
 	countOnly := input.CountOnly == "1" || strings.EqualFold(input.CountOnly, "true")
 	items, err := h.db.ListInboxItems(recipient)
 	if err != nil {
 		return nil, storeError(err, "Inbox not found.")
 	}
-	unread := 0
+	pending := 0
 	filtered := []store.InboxShareItem{}
 	for _, item := range items {
-		if item.Unread && !item.Dismissed {
-			unread++
+		if item.Status == store.InboxStatusPending {
+			pending++
 		}
-		if item.Dismissed && !showDismissed {
-			continue
-		}
-		if status != "all" && item.Status != status {
+		if countOnly || (status != "all" && item.Status != status) {
 			continue
 		}
 		filtered = append(filtered, item)
 	}
 	output := &inboxListOutput{}
-	output.Body.UnreadCount = unread
+	output.Body.PendingCount = pending
 	if countOnly {
 		// The badge asks one question. Do not serialize the item list for it.
 		return output, nil
@@ -287,76 +277,6 @@ func (h *Handler) declineShare(ctx context.Context, input *shareBodyInput) (*inb
 		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox request is invalid.")
 	}
 	item, err := h.db.DeclineInboxShare(recipient, owner, transactionID)
-	if err != nil {
-		return nil, storeError(err, "Shared transaction not found.")
-	}
-	output := &inboxItemOutput{}
-	output.Body.Item = item
-	return output, nil
-}
-
-type dismissShareInput struct {
-	Body struct {
-		Owner         string `json:"owner,omitempty"`
-		TransactionID string `json:"transactionId,omitempty"`
-		Dismissed     *bool  `json:"dismissed,omitempty"`
-	}
-}
-
-// dismissShare hides an item without changing its decision, or unhides it
-// when dismissed=false. Retries return the recorded item.
-func (h *Handler) dismissShare(ctx context.Context, input *dismissShareInput) (*inboxItemOutput, error) {
-	recipient, _, ok := h.caller(ctx)
-	if !ok {
-		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to manage your inbox.")
-	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
-	owner, err := resourceOwner(strings.TrimSpace(input.Body.Owner))
-	if err != nil || strings.TrimSpace(input.Body.TransactionID) == "" {
-		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox request is invalid.")
-	}
-	dismissed := true
-	if input.Body.Dismissed != nil {
-		dismissed = *input.Body.Dismissed
-	}
-	item, err := h.db.SetInboxShareDismissed(recipient, owner, strings.TrimSpace(input.Body.TransactionID), dismissed)
-	if err != nil {
-		return nil, storeError(err, "Shared transaction not found.")
-	}
-	output := &inboxItemOutput{}
-	output.Body.Item = item
-	return output, nil
-}
-
-type markReadInput struct {
-	Body struct {
-		Owner         string `json:"owner,omitempty"`
-		TransactionID string `json:"transactionId,omitempty"`
-		Read          *bool  `json:"read,omitempty"`
-	}
-}
-
-// markShareRead marks an item read, or unread when read=false. Listing,
-// viewing, and deciding never change unread state; only this action does.
-func (h *Handler) markShareRead(ctx context.Context, input *markReadInput) (*inboxItemOutput, error) {
-	recipient, _, ok := h.caller(ctx)
-	if !ok {
-		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to manage your inbox.")
-	}
-	if err := h.locked(); err != nil {
-		return nil, err
-	}
-	owner, err := resourceOwner(strings.TrimSpace(input.Body.Owner))
-	if err != nil || strings.TrimSpace(input.Body.TransactionID) == "" {
-		return nil, api.SocialProblem(http.StatusBadRequest, "The inbox request is invalid.")
-	}
-	read := true
-	if input.Body.Read != nil {
-		read = *input.Body.Read
-	}
-	item, err := h.db.SetInboxShareRead(recipient, owner, strings.TrimSpace(input.Body.TransactionID), read)
 	if err != nil {
 		return nil, storeError(err, "Shared transaction not found.")
 	}

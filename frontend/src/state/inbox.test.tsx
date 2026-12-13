@@ -8,7 +8,11 @@ import {
 } from "../mocks/testScope.tsx";
 import { stubTestServer } from "../mocks/waypointServer.ts";
 import type { InboxShareItem } from "../pages/inboxApi.ts";
-import { useAcceptInboxShare, useInbox, useInboxUnreadCount } from "./inbox.ts";
+import {
+	useAcceptInboxShare,
+	useInbox,
+	useInboxPendingCount,
+} from "./inbox.ts";
 
 const wrapper = ServerQueryWrapper;
 
@@ -18,8 +22,6 @@ function share(overrides: Partial<InboxShareItem> = {}): InboxShareItem {
 		ownerUserId: "user:alice",
 		transactionId: "transaction-1",
 		status: "pending",
-		unread: true,
-		dismissed: false,
 		receivedAt: 2,
 		...overrides,
 	};
@@ -39,7 +41,7 @@ it("loads the pending inbox on mount with the verified user assertion", async ()
 	const hook = renderHook(() => useInbox("pending"), { wrapper });
 	await waitFor(() => expect(hook.result.current.status).toBe("success"));
 	expect(hook.result.current.data?.items).toEqual([share()]);
-	expect(hook.result.current.data?.unreadCount).toBe(1);
+	expect(hook.result.current.data?.pendingCount).toBe(1);
 	const requests = recordedRequests(server.fetcher);
 	expect(requests).toHaveLength(1);
 	expect(requests[0]).toMatchObject({
@@ -48,10 +50,14 @@ it("loads the pending inbox on mount with the verified user assertion", async ()
 	});
 });
 
-it("reads the unread badge from the count-only endpoint", async () => {
+it("reads the pending badge from the count-only endpoint", async () => {
 	const server = stubTestServer();
-	server.setInboxItems([share(), share({ transactionId: "transaction-2" })]);
-	const hook = renderHook(() => useInboxUnreadCount(), { wrapper });
+	server.setInboxItems([
+		share(),
+		share({ transactionId: "transaction-2" }),
+		share({ transactionId: "transaction-3", status: "accepted" }),
+	]);
+	const hook = renderHook(() => useInboxPendingCount(), { wrapper });
 	await waitFor(() => expect(hook.result.current.status).toBe("success"));
 	expect(hook.result.current.data).toBe(2);
 	const requests = recordedRequests(server.fetcher);

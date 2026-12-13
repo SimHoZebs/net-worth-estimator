@@ -124,6 +124,5 @@ func IsSharingRoute(path string) bool {
 // inbox handler serves.
 func IsInboxRoute(path string) bool {
 	return path == "/v1/inbox" || path == "/v1/inbox/shares/accept" ||
-		path == "/v1/inbox/shares/decline" || path == "/v1/inbox/shares/dismiss" ||
-		path == "/v1/inbox/shares/read"
+		path == "/v1/inbox/shares/decline"
 }

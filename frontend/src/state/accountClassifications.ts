@@ -145,7 +145,7 @@ export function useSwitchAccountClassificationKind() {
 	const cache = serverQueryClient();
 	// The synced-kind write reads the balances cache for the account row
 	// and its bounds. Mounting the query here loads that cache even when
-	// the owner lands directly on the Inbox Activity tab.
+	// the owner lands directly on the Inbox page.
 	useAccountBalances();
 	return useMutation(
 		{

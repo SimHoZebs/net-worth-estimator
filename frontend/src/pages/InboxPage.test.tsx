@@ -7,14 +7,11 @@ import { InboxPage } from "./InboxPage.tsx";
 
 const mocks = vi.hoisted(() => ({
 	items: [] as InboxShareItem[],
+	inboxCalls: [] as string[],
 	loadError: false,
 	refetch: vi.fn(),
 	accept: vi.fn(),
 	decline: vi.fn(),
-	dismiss: vi.fn(),
-	undismiss: vi.fn(),
-	markRead: vi.fn(),
-	markUnread: vi.fn(),
 	notifyError: vi.fn(),
 	notifySuccess: vi.fn(),
 	activity: {} as Record<string, unknown>,
@@ -28,18 +25,23 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../state/inbox.ts", () => ({
-	useInbox: () => ({
-		data: { items: mocks.items },
-		isError: mocks.loadError,
-		isPending: false,
-		refetch: mocks.refetch,
-	}),
+	useInbox: (status: string) => {
+		mocks.inboxCalls.push(status);
+		// Mirror the server list contract: the pending queue returns only
+		// pending shares, while all returns every outcome.
+		const items =
+			status === "pending"
+				? mocks.items.filter((item) => item.status === "pending")
+				: mocks.items;
+		return {
+			data: { items },
+			isError: mocks.loadError,
+			isPending: false,
+			refetch: mocks.refetch,
+		};
+	},
 	useAcceptInboxShare: () => ({ mutateAsync: mocks.accept }),
 	useDeclineInboxShare: () => ({ mutateAsync: mocks.decline }),
-	useDismissInboxShare: () => ({ mutateAsync: mocks.dismiss }),
-	useUndismissInboxShare: () => ({ mutateAsync: mocks.undismiss }),
-	useMarkInboxShareRead: () => ({ mutateAsync: mocks.markRead }),
-	useMarkInboxShareUnread: () => ({ mutateAsync: mocks.markUnread }),
 }));
 vi.mock("../state/analyses.ts", () => ({
 	useAnalysisFindings: () => mocks.findings,
@@ -81,21 +83,54 @@ vi.mock("../state/accountClassifications.ts", () => ({
 	}),
 }));
 
-function transaction(id: string, name: string): Transaction {
+// The three instants a share can be dated by stay days apart, so a test
+// that sees the wrong one in the UI cannot pass by coincidence: the
+// transaction happened Mar 3, posted Mar 10, and was received Mar 15.
+const TRANSACTION_TIME = Date.UTC(2024, 2, 3, 12) / 1000;
+const POSTED_TIME = Date.UTC(2024, 2, 10, 12) / 1000;
+const FIRST_RECEIVED_AT = Date.UTC(2024, 2, 15, 12, 30) / 1000;
+const SECOND_RECEIVED_AT = Date.UTC(2024, 2, 18, 12, 30) / 1000;
+
+function literalAmount(expression: string): Transaction["amount"] {
+	return {
+		resolver: "expression",
+		config: { expression },
+		inputs: {},
+	};
+}
+
+function transaction(
+	id: string,
+	name: string,
+	overrides: Partial<Transaction> = {},
+): Transaction {
 	return {
 		id,
 		name,
-		amount: {
-			resolver: "expression",
-			config: { expression: "100" },
-			inputs: {},
-		},
+		amount: literalAmount("100"),
 		destinations: ["checking"],
 		enabled: true,
-		postedTime: 1_700_000_000,
+		postedTime: POSTED_TIME,
 		sourceAccountId: null,
-		transactionTime: 1_700_000_000,
+		transactionTime: TRANSACTION_TIME,
+		...overrides,
 	};
+}
+
+/** The day and clock readings of an instant in the viewer's time zone,
+ * as separate parts so the assertion holds however the page joins them. */
+function viewerDateTimeParts(seconds: number): [string, string] {
+	const instant = new Date(seconds * 1000);
+	return [
+		new Intl.DateTimeFormat(undefined, {
+			month: "short",
+			day: "numeric",
+		}).format(instant),
+		new Intl.DateTimeFormat(undefined, {
+			hour: "numeric",
+			minute: "2-digit",
+		}).format(instant),
+	];
 }
 
 function run(type: string, state: string, revision: number, problem: string) {
@@ -129,21 +164,28 @@ function finding(
 	};
 }
 
-function share(id: string, name: string): InboxShareItem {
+function share(
+	id: string,
+	name: string,
+	overrides: Partial<InboxShareItem> = {},
+): InboxShareItem {
 	return {
 		kind: "share",
 		ownerUserId: "owner",
 		transactionId: id,
 		status: "pending",
-		unread: true,
-		dismissed: false,
-		receivedAt: 1,
+		receivedAt: FIRST_RECEIVED_AT,
 		transaction: transaction(id, name),
+		...overrides,
 	};
 }
 
 beforeEach(() => {
-	mocks.items = [share("one", "First share"), share("two", "Second share")];
+	mocks.items = [
+		share("one", "First share", { senderDisplayName: "Maya Chen" }),
+		share("two", "Second share"),
+	];
+	mocks.inboxCalls = [];
 	mocks.loadError = false;
 	mocks.findings = {
 		data: {
@@ -197,10 +239,6 @@ beforeEach(() => {
 		mocks.refetch,
 		mocks.accept,
 		mocks.decline,
-		mocks.dismiss,
-		mocks.undismiss,
-		mocks.markRead,
-		mocks.markUnread,
 		mocks.notifyError,
 		mocks.notifySuccess,
 		mocks.classificationDismiss,
@@ -315,11 +353,171 @@ describe("InboxPage lifecycle", () => {
 	});
 });
 
+describe("InboxPage share presentation", () => {
+	it("heads each share with its sender and when it was received", () => {
+		mocks.items = [
+			share("one", "First share", { senderDisplayName: "Maya Chen" }),
+			share("two", "Second share", { receivedAt: SECOND_RECEIVED_AT }),
+		];
+		render(<InboxPage />);
+
+		const first = screen.getByRole("article", {
+			name: "Shared transaction one",
+		});
+		expect(first.textContent).toContain("Shared by Maya Chen");
+		expect(first.textContent).toContain("Received");
+		const [receivedDay, receivedTime] = viewerDateTimeParts(FIRST_RECEIVED_AT);
+		expect(first.textContent).toContain(receivedDay);
+		expect(first.textContent).toContain(receivedTime);
+
+		const second = screen.getByRole("article", {
+			name: "Shared transaction two",
+		});
+		expect(second.textContent).toContain("Sender unavailable");
+		expect(second.textContent).not.toContain("Shared by");
+		expect(second.textContent).toContain("Received");
+		const [secondReceivedDay, secondReceivedTime] =
+			viewerDateTimeParts(SECOND_RECEIVED_AT);
+		expect(second.textContent).toContain(secondReceivedDay);
+		expect(second.textContent).toContain(secondReceivedTime);
+	});
+
+	it("previews each share as a canonical transaction row dated by the transaction itself", () => {
+		const secondTransactionTime = Date.UTC(2024, 2, 5, 12) / 1000;
+		mocks.items = [
+			share("one", "First share", { senderDisplayName: "Maya Chen" }),
+			share("two", "Second share", {
+				receivedAt: SECOND_RECEIVED_AT,
+				transaction: transaction("two", "Second share", {
+					amount: literalAmount("40"),
+					destinations: [],
+					sourceAccountId: "source-account",
+					transactionTime: secondTransactionTime,
+				}),
+			}),
+		];
+		render(<InboxPage />);
+
+		for (const [name, day, amount] of [
+			["First share", "Mar 3, 2024", "+$100.00"],
+			["Second share", "Mar 5, 2024", "−$40.00"],
+		] as const) {
+			const row = screen.getByRole("row", { name: new RegExp(name) });
+			expect(within(row).getByRole("rowheader").textContent).toContain(
+				`Transaction date ${day}`,
+			);
+			expect(within(row).getByRole("cell").textContent).toBe(amount);
+		}
+	});
+});
+
+describe("InboxPage archive", () => {
+	it("defaults to the pending inbox behind an Archived button, with no tabs", () => {
+		render(<InboxPage />);
+
+		expect(
+			screen.getByRole("heading", { name: "Inbox", level: 2 }),
+		).toBeTruthy();
+		const archivedButton = screen.getByRole("button", { name: "Archived" });
+		expect(archivedButton.querySelector("svg")).toBeTruthy();
+		expect(screen.queryAllByRole("tab")).toHaveLength(0);
+		expect(mocks.inboxCalls).toContain("pending");
+
+		const first = screen.getByRole("article", {
+			name: "Shared transaction one",
+		});
+		// Its canonical row is the whole preview. The inbox is pending by
+		// definition, so no pending badge repeats that either.
+		expect(within(first).queryByText("New")).toBeNull();
+		expect(within(first).queryByText("Pending")).toBeNull();
+		expect(within(first).getAllByRole("button")).toHaveLength(2);
+		expect(
+			within(first).getByRole("button", { name: "Accept and save a copy" }),
+		).toBeTruthy();
+		expect(within(first).getByRole("button", { name: "Decline" })).toBeTruthy();
+	});
+
+	it("swaps to the archive of resolved outcomes only", async () => {
+		const user = userEvent.setup();
+		mocks.items = [
+			share("waiting", "Waiting share"),
+			share("done", "Done share", {
+				status: "accepted",
+				copyTransactionId: "copy-1",
+			}),
+			share("refused", "Refused share", {
+				status: "declined",
+			}),
+			share("withdrawn", "Withdrawn share", {
+				status: "canceled",
+			}),
+		];
+		render(<InboxPage />);
+		await user.click(screen.getByRole("button", { name: "Archived" }));
+
+		expect(
+			screen.getByRole("heading", { name: "Archived", level: 2 }),
+		).toBeTruthy();
+		const backButton = screen.getByRole("button", { name: "Back to inbox" });
+		expect(backButton.querySelector("svg")).toBeTruthy();
+		expect(mocks.inboxCalls).toContain("all");
+		expect(screen.queryAllByRole("tab")).toHaveLength(0);
+		expect(screen.queryByText("New")).toBeNull();
+
+		// A pending share stays in the inbox and never appears here.
+		expect(
+			screen.queryByRole("article", { name: "Shared transaction waiting" }),
+		).toBeNull();
+
+		// Resolved outcomes are quiet metadata, with no decision controls
+		// left to offer.
+		for (const [id, outcome] of [
+			["done", "Accepted"],
+			["refused", "Declined"],
+			["withdrawn", "Canceled"],
+		] as const) {
+			const card = screen.getByRole("article", {
+				name: `Shared transaction ${id}`,
+			});
+			expect(card.textContent).toContain(outcome);
+			expect(card.querySelector('[data-slot="badge"]')).toBeNull();
+			expect(within(card).queryByRole("button")).toBeNull();
+		}
+		expect(
+			screen.getByRole("article", { name: "Shared transaction done" })
+				.textContent,
+		).toContain("Independent copy saved in your records.");
+
+		await user.click(backButton);
+		expect(
+			screen.getByRole("heading", { name: "Inbox", level: 2 }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("article", { name: "Shared transaction waiting" }),
+		).toBeTruthy();
+		expect(
+			screen.queryByRole("article", { name: "Shared transaction done" }),
+		).toBeNull();
+	});
+
+	it("shows an archived empty state when nothing has resolved", async () => {
+		const user = userEvent.setup();
+		mocks.items = [share("waiting", "Waiting share")];
+		render(<InboxPage />);
+		await user.click(screen.getByRole("button", { name: "Archived" }));
+
+		expect(screen.getByText("Nothing archived")).toBeTruthy();
+		expect(
+			screen.queryByRole("article", { name: "Shared transaction waiting" }),
+		).toBeNull();
+	});
+});
+
 describe("InboxPage activity", () => {
 	it("shows live Analysis work and what each covers", async () => {
 		const user = userEvent.setup();
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 
 		const analyses = screen.getByRole("list", { name: "Analysis status" });
 		const bnpl = within(analyses).getByRole("listitem", {
@@ -349,9 +547,18 @@ describe("InboxPage activity", () => {
 		const user = userEvent.setup();
 		mocks.loadError = true;
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
 
-		expect(screen.queryByText("Inbox could not be loaded.")).toBeNull();
+		const summary = screen.getByText("Activity", { selector: "summary" });
+		const details = summary.closest("details");
+		expect(details).toBeTruthy();
+		expect((details as HTMLDetailsElement).open).toBe(false);
+		expect(screen.getByText("Inbox could not be loaded.")).toBeTruthy();
+
+		await user.click(summary);
+		expect((details as HTMLDetailsElement).open).toBe(true);
+		// The failure stays above the disclosure; opening Activity does not
+		// replace the inbox list the way the old tab did.
+		expect(screen.getByText("Inbox could not be loaded.")).toBeTruthy();
 		expect(screen.getByRole("list", { name: "Analysis status" })).toBeTruthy();
 	});
 
@@ -366,7 +573,7 @@ describe("InboxPage activity", () => {
 			},
 		};
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 		await user.click(
 			screen.getByRole("button", { name: "Retry analysis status" }),
 		);
@@ -403,7 +610,7 @@ describe("InboxPage activity", () => {
 			],
 		};
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 		const bnpl = screen.getByRole("listitem", {
 			name: "Buy now, pay later Analysis, Up to date",
 		});
@@ -469,7 +676,7 @@ describe("InboxPage activity", () => {
 			},
 		};
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 		await user.click(screen.getByText("2 changed transactions"));
 		const [klarna, grocer] = within(
 			screen.getByRole("list", { name: "Buy now, pay later changes" }),
@@ -508,7 +715,7 @@ describe("InboxPage activity", () => {
 			refetch: vi.fn(),
 		};
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 		await user.click(screen.getByText("1 changed transaction"));
 		expect(screen.getByText("Loading…")).toBeTruthy();
 		expect(screen.queryByText("Nothing found")).toBeNull();
@@ -536,7 +743,7 @@ describe("InboxPage activity", () => {
 		};
 		mocks.findings = { ...mocks.findings, isError: true };
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 		await user.click(screen.getByText("1 changed transaction"));
 		expect(screen.getByText("Conclusion unavailable")).toBeTruthy();
 		expect(screen.queryByText(/Likely BNPL/)).toBeNull();
@@ -566,7 +773,7 @@ describe("InboxPage activity", () => {
 			],
 		};
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 		await user.click(screen.getByText("2 changed transactions"));
 		const [klarna, grocer] = within(
 			screen.getByRole("list", { name: "Buy now, pay later changes" }),
@@ -578,7 +785,7 @@ describe("InboxPage activity", () => {
 	it("hides the account notices section entirely when empty", async () => {
 		const user = userEvent.setup();
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 		expect(
 			screen.queryByRole("heading", { name: "Account notices" }),
 		).toBeNull();
@@ -601,7 +808,7 @@ describe("InboxPage activity", () => {
 			},
 		);
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 
 		expect(
 			screen.getByRole("heading", { name: "Account notices" }),
@@ -667,7 +874,7 @@ describe("InboxPage activity", () => {
 			new Error("A debt account cannot hold a positive bank balance."),
 		);
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 
 		const first = screen.getByRole("listitem", {
 			name: "Travel Rewards Card, automatically identified as a card",
@@ -696,7 +903,7 @@ describe("InboxPage activity", () => {
 		const user = userEvent.setup();
 		mocks.notices = noticeBatch();
 		render(<InboxPage />);
-		await user.click(screen.getByRole("tab", { name: "Activity" }));
+		await user.click(screen.getByText("Activity", { selector: "summary" }));
 
 		await user.click(screen.getByRole("button", { name: "Dismiss all" }));
 		expect(mocks.classificationDismissBatch).toHaveBeenCalledWith("batch-1");

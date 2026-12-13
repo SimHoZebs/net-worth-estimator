@@ -32,23 +32,24 @@ type TransactionItemRowBaseProps = {
 	leading?: ReactNode;
 };
 
+export type TransactionItemActionProps =
+	| {
+			/** Static records have no action or interaction state. */
+			readOnly: true;
+			actionLabel?: never;
+			onSelect?: never;
+			selectDisabled?: never;
+	  }
+	| {
+			/** Interactive rows always expose an accessible action. */
+			readOnly?: false;
+			actionLabel: string;
+			onSelect: () => void;
+			selectDisabled?: boolean;
+	  };
+
 export type TransactionItemRowProps = TransactionItemRowBaseProps &
-	(
-		| {
-				/** Static records have no action or interaction state. */
-				readOnly: true;
-				actionLabel?: never;
-				onSelect?: never;
-				selectDisabled?: never;
-		  }
-		| {
-				/** Interactive rows always expose an accessible action. */
-				readOnly?: false;
-				actionLabel: string;
-				onSelect: () => void;
-				selectDisabled?: boolean;
-		  }
-	);
+	TransactionItemActionProps;
 
 /**
  * Single visual transaction row. Domain mapping stays with the callers

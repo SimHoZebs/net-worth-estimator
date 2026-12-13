@@ -7,6 +7,5 @@
 
 export type ListInboxParams = {
   status?: string;
-  showDismissed?: string;
   countOnly?: string;
 };

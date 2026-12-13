@@ -1,5 +1,5 @@
 import { expect, request, test, type Locator, type Page } from "./base.ts";
-import { FIXTURE_API } from "./fixture.ts";
+import { FIXTURE_API, seedSharingFixture } from "./fixture.ts";
 
 // Observed on a 390px viewport after the CardHeader/CardAction composition:
 // the connected SimpleFIN header kept its two-column grid, the CardAction
@@ -45,6 +45,16 @@ function within(inner: Box, outer: Box, tolerance = 2): boolean {
 		inner.y >= outer.y - tolerance &&
 		inner.y + inner.height <= outer.y + outer.height + tolerance
 	);
+}
+
+async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => document.documentElement.scrollWidth - window.innerWidth,
+			),
+		)
+		.toBeLessThanOrEqual(0);
 }
 
 test.describe("sync provider header narrow layout", () => {
@@ -153,11 +163,6 @@ for (const width of [320, 390]) {
 			await page.goto("/sources");
 			await expectEndsReachable(page, "Configuration sections");
 		});
-
-		test("inbox tabs keep every tab reachable", async ({ page }) => {
-			await page.goto("/inbox");
-			await expectEndsReachable(page, "Inbox status");
-		});
 	});
 }
 
@@ -192,9 +197,70 @@ test.describe("scrollable tab strips have no vertical scroll", () => {
 		await page.goto("/sources");
 		await expectNoVerticalScroll(page, "Configuration sections");
 	});
+});
 
-	test("inbox strip never scrolls vertically", async ({ page }) => {
+test.describe("inbox navigation", () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+	// The inbox has no status tabs: the default view is headed Inbox and
+	// links to Archived, the archived view is headed Archived and links
+	// back, and Activity is a native summary below the inbox list.
+	test("archived view is reachable and returns to the inbox", async ({
+		page,
+	}) => {
+		await seedSharingFixture("Household", "Alex Morgan", [
+			{ name: "Navigation share", amount: "42.00" },
+		]);
 		await page.goto("/inbox");
-		await expectNoVerticalScroll(page, "Inbox status");
+		const heading = page.getByRole("heading", {
+			name: "Inbox",
+			exact: true,
+		});
+		await expect(heading).toBeVisible();
+		await expect(page.getByText("Navigation share")).toBeVisible();
+		await expect(page.getByText("Shared by Alex Morgan")).toBeVisible();
+		await expect(page.getByText("Received")).toBeVisible();
+		await expect(page.getByText("Transaction date")).toBeVisible();
+		await expect(page.getByText("New", { exact: true })).toHaveCount(0);
+		const card = page.getByRole("article", { name: /Shared transaction/ });
+		await expect(card.getByRole("button")).toHaveCount(2);
+		await expect(card.getByRole("button", { name: /accept/i })).toBeVisible();
+		await expect(card.getByRole("button", { name: /decline/i })).toBeVisible();
+		await expectNoHorizontalOverflow(page);
+		await expect(
+			page.getByRole("tablist", { name: "Inbox status" }),
+		).toHaveCount(0);
+		const activity = page
+			.locator("details > summary")
+			.filter({ hasText: "Activity" });
+		await expect(activity).toHaveCount(1);
+		await expect(activity).toBeVisible();
+		await activity.click();
+		await expect(
+			page.getByRole("heading", { name: "Analysis", exact: true }),
+		).toBeVisible();
+		const headingBox = await heading.boundingBox();
+		const activityBox = await activity.boundingBox();
+		expect(headingBox).not.toBeNull();
+		expect(activityBox).not.toBeNull();
+		expect(activityBox!.y).toBeGreaterThan(headingBox!.y);
+
+		await page.getByRole("button", { name: "Archived", exact: true }).click();
+		await expect(
+			page.getByRole("heading", { name: "Archived", exact: true }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Back to inbox", exact: true }),
+		).toBeVisible();
+		await expect(heading).toBeHidden();
+		await expect(activity).toHaveCount(0);
+
+		await page
+			.getByRole("button", { name: "Back to inbox", exact: true })
+			.click();
+		await expect(heading).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Archived", exact: true }),
+		).toBeVisible();
+		await expect(activity).toBeVisible();
 	});
 });

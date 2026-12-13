@@ -5,45 +5,39 @@ import { useUserScope } from "./useUserScope.ts";
 import {
 	acceptInboxShare,
 	declineInboxShare,
-	dismissInboxShare,
 	listInbox,
-	markInboxShareRead,
-	readInboxUnreadCount,
+	readInboxPendingCount,
 	type InboxFilter,
 } from "@/pages/inboxApi.ts";
 import { serverQueryClient } from "./serverQuery.ts";
 
 /**
- * Inbox queries keyed by user scope, status filter, and the show-dismissed
- * flag. Mutations invalidate every inbox entry for the scope so tab
- * switches, the unread badge, and the sidebar count refresh together.
- * Mutations never retry: every inbox mutation is server-idempotent, so a
- * retry would only return an already-recorded decision.
+ * Inbox queries keyed by user scope and status filter. Mutations invalidate
+ * every view and the sidebar count together. Mutations never retry: every
+ * inbox mutation is server-idempotent, so a retry would only return an
+ * already-recorded decision.
  */
 
-export const inboxKey = (
-	status: InboxFilter,
-	showDismissed: boolean,
-	scope = getUserScope(),
-) => ["user-resources", scope.key, "inbox", status, showDismissed] as const;
+export const inboxKey = (status: InboxFilter, scope = getUserScope()) =>
+	["user-resources", scope.key, "inbox", status] as const;
 
 /** Count-only key stays under the inbox prefix so mutations invalidate it. */
-export const inboxUnreadKey = (scope = getUserScope()) =>
-	["user-resources", scope.key, "inbox", "unread-count"] as const;
+export const inboxPendingKey = (scope = getUserScope()) =>
+	["user-resources", scope.key, "inbox", "pending-count"] as const;
 
 function currentScope(scope: ReturnType<typeof getUserScope>) {
 	if (scope !== getUserScope() || scope.status !== "ready")
 		throw new UserScopeError();
 }
 
-export function useInbox(status: InboxFilter, showDismissed = false) {
+export function useInbox(status: InboxFilter) {
 	const scope = useUserScope();
 	return useQuery(
 		{
-			queryKey: inboxKey(status, showDismissed, scope),
+			queryKey: inboxKey(status, scope),
 			enabled: scope.status === "ready",
 			queryFn: async ({ signal }) => {
-				const result = await listInbox(status, showDismissed, signal);
+				const result = await listInbox(status, signal);
 				currentScope(scope);
 				return result;
 			},
@@ -52,15 +46,15 @@ export function useInbox(status: InboxFilter, showDismissed = false) {
 	);
 }
 
-/** Unread badge count across every status; dismissed items never badge. */
-export function useInboxUnreadCount() {
+/** Every pending share contributes to the badge, whatever view is showing. */
+export function useInboxPendingCount() {
 	const scope = useUserScope();
 	return useQuery(
 		{
-			queryKey: inboxUnreadKey(scope),
+			queryKey: inboxPendingKey(scope),
 			enabled: scope.status === "ready",
 			queryFn: async ({ signal }) => {
-				const count = await readInboxUnreadCount(signal);
+				const count = await readInboxPendingCount(signal);
 				currentScope(scope);
 				return count;
 			},
@@ -115,29 +109,5 @@ export function useAcceptInboxShare() {
 export function useDeclineInboxShare() {
 	return useInboxMutation("decline", ({ ownerUserId, transactionId }) =>
 		declineInboxShare(ownerUserId, transactionId),
-	);
-}
-
-export function useDismissInboxShare() {
-	return useInboxMutation("dismiss", ({ ownerUserId, transactionId }) =>
-		dismissInboxShare(ownerUserId, transactionId),
-	);
-}
-
-export function useUndismissInboxShare() {
-	return useInboxMutation("undismiss", ({ ownerUserId, transactionId }) =>
-		dismissInboxShare(ownerUserId, transactionId, false),
-	);
-}
-
-export function useMarkInboxShareRead() {
-	return useInboxMutation("read", ({ ownerUserId, transactionId }) =>
-		markInboxShareRead(ownerUserId, transactionId, true),
-	);
-}
-
-export function useMarkInboxShareUnread() {
-	return useInboxMutation("unread", ({ ownerUserId, transactionId }) =>
-		markInboxShareRead(ownerUserId, transactionId, false),
 	);
 }

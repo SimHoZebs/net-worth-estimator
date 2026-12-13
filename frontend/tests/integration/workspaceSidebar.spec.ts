@@ -123,7 +123,7 @@ async function expectSidebarLabelVisibility(
 test("desktop navigation collapses to accessible icons and expands again", async ({
 	page,
 }) => {
-	await seedInboxFixture([{ name: "Sidebar unread share", amount: "42.00" }]);
+	await seedInboxFixture([{ name: "Sidebar pending share", amount: "42.00" }]);
 	await page.goto("/transactions");
 	const sidebar = desktopSidebar(page);
 	const header = sidebarHeader(sidebar);
@@ -137,12 +137,12 @@ test("desktop navigation collapses to accessible icons and expands again", async
 	await expect(sidebar.locator('[data-slot="sidebar-rail"]')).toHaveCount(0);
 	await expectMainContentClickThrough(page, closeNavigation);
 	await expectSidebarLabelVisibility(sidebar, true);
-	await expectIconNavigation(sidebar, "Inbox, 1 unread");
+	await expectIconNavigation(sidebar, "Inbox, 1 pending");
 	const inboxLink = sidebar.getByRole("link", {
-		name: "Inbox, 1 unread",
+		name: "Inbox, 1 pending",
 		exact: true,
 	});
-	await expect(inboxLink).toHaveAccessibleName("Inbox, 1 unread");
+	await expect(inboxLink).toHaveAccessibleName("Inbox, 1 pending");
 	await expect(inboxLink.getByText("Inbox", { exact: true })).toBeVisible();
 	await closeNavigation.click();
 	await expect(closeNavigation).toHaveCount(0);
@@ -154,8 +154,8 @@ test("desktop navigation collapses to accessible icons and expands again", async
 	await expectToggleWithinSidebar(sidebar, openNavigation);
 	await expectMainContentClickThrough(page, openNavigation);
 	await expectSidebarLabelVisibility(sidebar, false);
-	await expectIconNavigation(sidebar, "Inbox, 1 unread");
-	await expect(inboxLink).toHaveAccessibleName("Inbox, 1 unread");
+	await expectIconNavigation(sidebar, "Inbox, 1 pending");
+	await expect(inboxLink).toHaveAccessibleName("Inbox, 1 pending");
 	await expect(inboxLink.getByText("Inbox", { exact: true })).toBeHidden();
 
 	const accounts = sidebar.getByRole("link", {
@@ -177,13 +177,35 @@ test("desktop navigation collapses to accessible icons and expands again", async
 	).toBeVisible();
 	await inboxLink.hover();
 	await expect(
-		page.getByRole("tooltip", { name: "Inbox, 1 unread", exact: true }),
+		page.getByRole("tooltip", { name: "Inbox, 1 pending", exact: true }),
 	).toBeVisible();
 
 	await openNavigation.click();
 	await expect(openNavigation).toHaveCount(0);
 	await expect(closeNavigation).toBeVisible();
 	await expectSidebarLabelVisibility(sidebar, true);
+});
+
+test("inbox badge counts pending shares and clears after a decision", async ({
+	page,
+}) => {
+	await seedInboxFixture([{ name: "Badge pending share", amount: "42.00" }]);
+	await page.goto("/transactions");
+	const sidebar = desktopSidebar(page);
+	const inboxLink = sidebar.getByRole("link", {
+		name: "Inbox, 1 pending",
+		exact: true,
+	});
+	await expect(inboxLink).toHaveAccessibleName("Inbox, 1 pending");
+
+	await inboxLink.click();
+	await expect(
+		page.getByRole("heading", { name: "Inbox", exact: true }),
+	).toBeVisible();
+	await page.getByRole("button", { name: "Decline", exact: true }).click();
+	await expect(
+		sidebar.getByRole("link", { name: "Inbox", exact: true }),
+	).toBeVisible();
 });
 
 test("Ctrl/Cmd+B toggles desktop navigation", async ({ page }) => {

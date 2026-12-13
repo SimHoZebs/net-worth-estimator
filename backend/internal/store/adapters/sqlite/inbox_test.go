@@ -23,19 +23,6 @@ func openInboxTestDB(t *testing.T) *Database {
 	return d
 }
 
-func reopenInboxTestDB(t *testing.T, d *Database, path string) *Database {
-	t.Helper()
-	if err := d.Close(); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := SetupDatabase(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { reopened.Close() })
-	return reopened
-}
-
 func grantToUser(t *testing.T, d *Database, owner, transaction, recipient string) {
 	t.Helper()
 	if _, err := d.GrantSharedTransaction(owner, transaction, store.SharingAudienceUser, recipient, sharingKey(t)); err != nil {
@@ -64,9 +51,8 @@ func recipientTransactions(t *testing.T, d *Database, recipient string) []types.
 	return out
 }
 
-// A granted share first appears pending and unread with its authorized
-// preview. Listing never clears unread state.
-func TestInboxShareArrivesPendingUnread(t *testing.T) {
+// A granted share first appears pending with its authorized preview.
+func TestInboxShareArrivesPending(t *testing.T) {
 	d := openInboxTestDB(t)
 	alice, storeA := sharingUser(t, d, "alice")
 	bob, _ := sharingUser(t, d, "bob")
@@ -84,18 +70,11 @@ func TestInboxShareArrivesPendingUnread(t *testing.T) {
 	if item.Kind != store.InboxKindShare || item.Status != store.InboxStatusPending {
 		t.Fatalf("item = %+v, want pending share", item)
 	}
-	if !item.Unread || item.Dismissed || item.ReceivedAt == 0 {
-		t.Fatalf("item = %+v, want unread visible sighting", item)
+	if item.ReceivedAt == 0 {
+		t.Fatalf("item = %+v, want sighting receipt timestamp", item)
 	}
 	if item.Transaction == nil || item.Transaction.ID != inboxTransactionA {
 		t.Fatalf("item preview = %+v, want authorized transaction", item.Transaction)
-	}
-	again, err := d.ListInboxItems(bob)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !again[0].Unread {
-		t.Fatal("relisting cleared unread state")
 	}
 }
 
@@ -275,7 +254,7 @@ func TestInboxStandingGroupDeclineStaysDeclined(t *testing.T) {
 }
 
 // A fresh group grant after a decline is a new sender decision: the share
-// returns to pending unread. The pause crosses a second boundary so the
+// returns to pending. The pause crosses a second boundary so the
 // new grant's timestamp strictly follows the decision.
 func TestInboxFreshGroupGrantReopensDeclined(t *testing.T) {
 	d := openInboxTestDB(t)
@@ -298,13 +277,13 @@ func TestInboxFreshGroupGrantReopensDeclined(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].Status != store.InboxStatusPending || !items[0].Unread || items[0].Transaction == nil {
-		t.Fatalf("reopened = %+v, want pending unread with preview", items)
+	if len(items) != 1 || items[0].Status != store.InboxStatusPending || items[0].Transaction == nil {
+		t.Fatalf("reopened = %+v, want pending with preview", items)
 	}
 }
 
 // A fresh direct grant after a decline is a new sender decision: the share
-// returns to pending unread with its preview.
+// returns to pending with its preview.
 func TestInboxReshareAfterDeclineReturnsPending(t *testing.T) {
 	d := openInboxTestDB(t)
 	alice, storeA := sharingUser(t, d, "alice")
@@ -323,8 +302,8 @@ func TestInboxReshareAfterDeclineReturnsPending(t *testing.T) {
 		t.Fatalf("items = %d, want 1", len(items))
 	}
 	reshared := items[0]
-	if reshared.Status != store.InboxStatusPending || !reshared.Unread || reshared.Transaction == nil {
-		t.Fatalf("reshared = %+v, want pending unread with preview", reshared)
+	if reshared.Status != store.InboxStatusPending || reshared.Transaction == nil {
+		t.Fatalf("reshared = %+v, want pending with preview", reshared)
 	}
 	if reshared.DecidedAt != 0 {
 		t.Fatalf("reshared decidedAt = %d, want cleared", reshared.DecidedAt)
@@ -398,77 +377,6 @@ func TestInboxCanceledOnSourceDelete(t *testing.T) {
 	}
 }
 
-// Dismissing hides without deciding; unhiding restores. Dismissing an
-// unseen unauthorized share fails closed.
-func TestInboxDismissRecoverable(t *testing.T) {
-	d := openInboxTestDB(t)
-	alice, storeA := sharingUser(t, d, "alice")
-	bob, _ := sharingUser(t, d, "bob")
-	sharingTransaction(t, storeA, inboxTransactionA)
-	grantToUser(t, d, alice, inboxTransactionA, bob)
-
-	dismissed, err := d.SetInboxShareDismissed(bob, alice, inboxTransactionA, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !dismissed.Dismissed || dismissed.Status != store.InboxStatusPending {
-		t.Fatalf("dismissed = %+v, want hidden pending", dismissed)
-	}
-	shown, err := d.SetInboxShareDismissed(bob, alice, inboxTransactionA, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if shown.Dismissed {
-		t.Fatalf("unhidden = %+v, want visible", shown)
-	}
-	if _, err := d.SetInboxShareDismissed(bob, alice, inboxTransactionB, true); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("dismiss unseen = %v, want not-found", err)
-	}
-}
-
-// Unread state changes only through explicit marking, and it survives a
-// database reopen. Listing, viewing, and deciding never clear it.
-func TestInboxUnreadPersists(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "inbox-reopen.db")
-	d, err := SetupDatabase(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	alice, storeA := sharingUser(t, d, "alice")
-	bob, _ := sharingUser(t, d, "bob")
-	sharingTransaction(t, storeA, inboxTransactionA)
-	grantToUser(t, d, alice, inboxTransactionA, bob)
-	if _, err := d.ListInboxItems(bob); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.AcceptInboxShare(bob, alice, inboxTransactionA); err != nil {
-		t.Fatal(err)
-	}
-	read, err := d.SetInboxShareRead(bob, alice, inboxTransactionA, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if read.Unread || read.Status != store.InboxStatusAccepted {
-		t.Fatalf("marked = %+v, want read accepted", read)
-	}
-
-	d = reopenInboxTestDB(t, d, path)
-	items, err := d.ListInboxItems(bob)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(items) != 1 || items[0].Unread || items[0].Status != store.InboxStatusAccepted {
-		t.Fatalf("reopened = %+v, want persisted read accepted", items)
-	}
-	unread, err := d.SetInboxShareRead(bob, alice, inboxTransactionA, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !unread.Unread {
-		t.Fatal("mark-unread did not restore unread state")
-	}
-}
-
 // Shares stay invisible to anyone outside the audience, even with forged
 // owner and transaction IDs, in the same physical file.
 func TestInboxIsolation(t *testing.T) {
@@ -489,9 +397,6 @@ func TestInboxIsolation(t *testing.T) {
 	}
 	if _, err := d.DeclineInboxShare(bob, alice, inboxTransactionB); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("wrong-transaction decline = %v, want not-found", err)
-	}
-	if _, err := d.SetInboxShareRead(bob, alice, inboxTransactionB, true); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("wrong-transaction read = %v, want not-found", err)
 	}
 	if _, err := d.AcceptInboxShare(bob, "not-a-user", inboxTransactionA); !errors.Is(err, store.ErrGroupInvalid) {
 		t.Fatalf("malformed-owner accept = %v, want invalid", err)

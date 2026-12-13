@@ -15,7 +15,7 @@ export type InboxShareItem = Omit<GeneratedInboxShareItem, "transaction"> & {
 };
 
 interface InboxListResponse {
-	data: { items: InboxShareItem[]; unreadCount: number };
+	data: { items: InboxShareItem[]; pendingCount: number };
 }
 
 interface InboxItemResponse {
@@ -24,36 +24,33 @@ interface InboxItemResponse {
 
 export async function listInbox(
 	status: InboxFilter = "pending",
-	showDismissed = false,
 	signal?: AbortSignal,
-): Promise<{ items: InboxShareItem[]; unreadCount: number }> {
+): Promise<{ items: InboxShareItem[]; pendingCount: number }> {
 	const params = new URLSearchParams({ status });
-	if (showDismissed) params.set("showDismissed", "1");
 	const response = await waypointFetch<InboxListResponse>(
 		`/v1/inbox?${params.toString()}`,
 		{ signal },
 	);
 	return {
 		items: response.data.items ?? [],
-		unreadCount: response.data.unreadCount ?? 0,
+		pendingCount: response.data.pendingCount ?? 0,
 	};
 }
 
 /** The badge needs one number, not the item list. */
-export async function readInboxUnreadCount(
+export async function readInboxPendingCount(
 	signal?: AbortSignal,
 ): Promise<number> {
 	const response = await waypointFetch<{
-		data: { unreadCount: number };
+		data: { pendingCount: number };
 	}>("/v1/inbox?status=all&countOnly=1", { signal });
-	return response.data.unreadCount ?? 0;
+	return response.data.pendingCount ?? 0;
 }
 
 async function mutateShare(
-	action: "accept" | "decline" | "dismiss" | "read",
+	action: "accept" | "decline",
 	ownerUserId: string,
 	transactionId: string,
-	extra?: Record<string, boolean>,
 ): Promise<InboxShareItem> {
 	const response = await waypointFetch<InboxItemResponse>(
 		`/v1/inbox/shares/${action}`,
@@ -63,7 +60,6 @@ async function mutateShare(
 			body: JSON.stringify({
 				owner: ownerResource(ownerUserId),
 				transactionId,
-				...extra,
 			}),
 		},
 	);
@@ -82,20 +78,4 @@ export function declineInboxShare(
 	transactionId: string,
 ): Promise<InboxShareItem> {
 	return mutateShare("decline", ownerUserId, transactionId);
-}
-
-export function dismissInboxShare(
-	ownerUserId: string,
-	transactionId: string,
-	dismissed = true,
-): Promise<InboxShareItem> {
-	return mutateShare("dismiss", ownerUserId, transactionId, { dismissed });
-}
-
-export function markInboxShareRead(
-	ownerUserId: string,
-	transactionId: string,
-	read = true,
-): Promise<InboxShareItem> {
-	return mutateShare("read", ownerUserId, transactionId, { read });
 }

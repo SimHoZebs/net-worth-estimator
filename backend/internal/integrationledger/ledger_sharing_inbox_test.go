@@ -9,7 +9,7 @@ import (
 
 // Completeness across two real users in one database: a grant without a
 // policy derives feed visibility for the shared grocery row, and the
-// inbox unread count matches the pending direct shares.
+// inbox pending count matches the pending direct shares.
 
 func ledgerGroup(t *testing.T, world *ledgerWorld) string {
 	t.Helper()
@@ -72,10 +72,9 @@ func TestLedgerInboxPendingCounts(t *testing.T) {
 	ledgerGrant(t, world, bookshop, store.SharingAudienceUser, world.second)
 	ledgerGrant(t, world, refund, store.SharingAudienceUser, world.second)
 
-	// Both shares list pending with the unread count to match.
 	pending := ledgerDecode(t, ledgerServe(t, world.inbox.Routes(), http.MethodGet, "/v1/inbox", world.secondSubject, ""), http.StatusOK)
 	items, _ := pending["items"].([]any)
-	if len(items) != 2 || pending["unreadCount"] != float64(2) {
-		t.Fatalf("inbox = %+v, want 2 pending with unread 2", pending)
+	if len(items) != 2 || pending["pendingCount"] != float64(2) {
+		t.Fatalf("inbox = %+v, want 2 pending items and a matching count", pending)
 	}
 }

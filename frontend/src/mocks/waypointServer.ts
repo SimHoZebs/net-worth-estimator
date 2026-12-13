@@ -1286,25 +1286,25 @@ export function stubTestServer(
 		}
 		if (route === "/v1/inbox" && method === "GET") {
 			const status = query.get("status") ?? "pending";
-			const showDismissed = query.get("showDismissed") === "1";
-			const visible = inboxRows.filter((item) => {
-				if (!showDismissed && item.dismissed) return false;
-				return status === "all" || item.status === status;
-			});
-			const unreadCount = visible.filter((item) => item.unread).length;
-			if (query.get("countOnly") === "1") return ok({ unreadCount });
-			return ok({ items: structuredClone(visible), unreadCount });
+			const visible = inboxRows.filter(
+				(item) => status === "all" || item.status === status,
+			);
+			// The pending count spans every filter so the sidebar badge stays
+			// correct whatever view the inbox is showing.
+			const pendingCount = inboxRows.filter(
+				(item) => item.status === "pending",
+			).length;
+			if (query.get("countOnly") === "1") return ok({ pendingCount });
+			return ok({ items: structuredClone(visible), pendingCount });
 		}
 		const shareMatch = (route ?? "").match(
-			/^\/v1\/inbox\/shares\/(accept|decline|dismiss|read)$/,
+			/^\/v1\/inbox\/shares\/(accept|decline)$/,
 		);
 		if (shareMatch && method === "POST") {
 			const action = shareMatch[1]!;
 			const payload = body as {
 				owner?: string;
 				transactionId?: string;
-				dismissed?: boolean;
-				read?: boolean;
 			};
 			const item = inboxRows.find(
 				(row) =>
@@ -1320,10 +1320,6 @@ export function stubTestServer(
 					copyTransactionId: `copy-${payload.transactionId}`,
 				});
 			if (action === "decline") Object.assign(item, { status: "declined" });
-			if (action === "dismiss")
-				Object.assign(item, { dismissed: payload.dismissed ?? true });
-			if (action === "read")
-				Object.assign(item, { unread: !(payload.read ?? true) });
 			return ok({ item: structuredClone(item) });
 		}
 		const policyMatch = (route ?? "").match(

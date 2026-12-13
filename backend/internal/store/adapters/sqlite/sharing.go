@@ -965,7 +965,7 @@ func clearSharingForUser(tx *userTx) error {
 		return fmt.Errorf("clear sharing copies: %w", err)
 	}
 	// Inbox state is recipient-owned: clearing the model resets the
-	// recipient's decisions, read, and dismissed flags. Currently shared
+	// recipient's decisions. Currently shared
 	// transactions re-sight as new on the next list; rows where the user is
 	// the source owner stay for their recipients and cancel by lost
 	// authorization.
