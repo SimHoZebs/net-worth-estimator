@@ -25,6 +25,7 @@
 // Full teardown runs on success and on failure; leftover containers,
 // volumes, or networks fail the gate.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
@@ -453,11 +454,27 @@ try {
     const { stdout: liveBefore } = await run("sha256sum", [primaryDB]);
     const candidate = resolve(dataDir, "migrate-candidate.db");
     await snapshotFile(primaryDB, candidate);
+    const { stdout: candidateBefore } = await run("sha256sum", [candidate]);
     const out = await sh("docker", ["run", "--rm", "--network", "none",
       "-v", `${dataDir}:/data`, "--user", `${uid}:${gid}`,
       "--env", "NET_WORTH_ESTIMATOR_DB=/data/migrate-candidate.db",
       apiTag, "/app/migrate.sh"], { timeout: 600_000, log: resolve(logDir, "migrate.log") });
-    assert.match(out, /no pending migration, nothing to do/, "complete target must repeat read-only with no writes");
+    // The pending script ships in the API image exactly while this tree
+    // carries one, so a current-schema candidate repeats as the matching
+    // no-op (the conditional in deploy/migrate.test.mjs).
+    const pendingInTree = existsSync(new URL("../deploy/pending-migration.sh", import.meta.url));
+    const expectedNoOp = pendingInTree
+      ? "migrate: pending migration already applied, nothing to do."
+      : "migrate: no pending migration, nothing to do.";
+    assert.equal(out.trim(), expectedNoOp, "complete target must repeat read-only with no writes");
+    // Hash the candidate main file around the migrate run only; the
+    // integrity probes below reopen it.
+    const { stdout: candidateAfter } = await run("sha256sum", [candidate]);
+    assert.equal(
+      candidateAfter.split(/\s/)[0],
+      candidateBefore.split(/\s/)[0],
+      "complete target must repeat read-only with no writes to the candidate main file",
+    );
     const { stdout: integrity } = await run("docker", ["run", "--rm", "--network", "none",
       "-v", `${dataDir}:/data`, "--user", `${uid}:${gid}`, apiTag,
       "sqlite3", "/data/migrate-candidate.db", "PRAGMA integrity_check;"]);
