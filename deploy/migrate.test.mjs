@@ -459,9 +459,56 @@ test("operator restore from the retained backup returns the pre-migration databa
 // conversion's own work is what the assertions measure.
 const realPendingBody = () => readFile(new URL("./pending-migration.sh", import.meta.url), "utf8");
 
+// Downgrade sharing_audit to the pre-card-total CHECK (without the two
+// card-total kinds), planting one audit row with the AUTOINCREMENT
+// sequence advanced well past its id. The conversion must preserve the
+// row byte-for-byte, keep the sequence at 41, and admit the new kinds.
+async function downgradeAuditCheck(db, owner) {
+  await sqlite(db, `
+    CREATE TABLE sharing_audit_seed (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      actor_user_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('policy-set', 'policy-strip', 'policies-cleared', 'grant', 'revoke', 'exclude', 'unexclude', 'index-rebuild', 'copy-accepted', 'link-refreshed', 'split-created', 'split-updated', 'split-accepted')),
+      transaction_id TEXT NOT NULL DEFAULT '',
+      audience_type TEXT NOT NULL DEFAULT '',
+      audience_id TEXT NOT NULL DEFAULT '',
+      group_id TEXT NOT NULL DEFAULT '',
+      detail_json TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+    INSERT INTO sharing_audit_seed(owner_user_id, actor_user_id, kind, transaction_id, audience_type, audience_id, group_id, detail_json, created_at)
+      VALUES ('${owner}', '${owner}', 'grant', 'txn-keep', 'group', 'g1', 'g1', '{"note":"keep-me"}', 1700000000);
+    UPDATE sqlite_sequence SET seq = 41 WHERE name = 'sharing_audit_seed';
+    DROP TABLE sharing_audit;
+    ALTER TABLE sharing_audit_seed RENAME TO sharing_audit;
+    CREATE INDEX sharing_audit_owner ON sharing_audit(owner_user_id, created_at);`);
+}
+
+const auditRows = (db) => rows(db, "SELECT id, owner_user_id, actor_user_id, kind, transaction_id, audience_type, audience_id, group_id, detail_json, created_at FROM sharing_audit ORDER BY id;");
+const auditSeq = (db) => rows(db, "SELECT seq FROM sqlite_sequence WHERE name = 'sharing_audit';");
+
+async function assertAuditRebuilt(db, owner, beforeRows) {
+  assert.equal(await auditRows(db), beforeRows, "audit rows must survive the rebuild row-for-row");
+  assert.equal(await auditSeq(db), "41", "audit AUTOINCREMENT sequence must be preserved, not reset to max(id)");
+  assert.equal(
+    await rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sharing_audit' AND sql LIKE '%card-total-share-set%';"),
+    "1",
+    "audit CHECK must admit the card-total kinds after conversion",
+  );
+  assert.ok(owner);
+}
+
+async function assertAuditInsertWorks(db, owner) {
+  await sqlite(db, `INSERT INTO sharing_audit(owner_user_id, actor_user_id, kind, detail_json, created_at) VALUES ('${owner}', '${owner}', 'card-total-share-set', '{}', 1700000002);`);
+  assert.equal(await rows(db, "SELECT MAX(id) FROM sharing_audit;"), "42", "sequence must continue past the preserved value");
+  await sqlite(db, `INSERT INTO sharing_audit(owner_user_id, actor_user_id, kind, detail_json, created_at) VALUES ('${owner}', '${owner}', 'card-total-share-revoked', '{}', 1700000003);`);
+}
+
 async function seedPreClassificationDb(directory) {
   const { db, owner } = await seedDb(directory);
-  await sqlite(db, "DROP TABLE account_classifications; ALTER TABLE accounts DROP COLUMN kind_source; DELETE FROM schema_migrations WHERE name = 'account-classification-v1';");
+  await sqlite(db, "DROP TABLE card_total_shares; DROP TABLE account_classifications; ALTER TABLE accounts DROP COLUMN kind_source; DELETE FROM schema_migrations WHERE name IN ('account-classification-v1', 'card-total-shares-v1');");
+  await downgradeAuditCheck(db, owner);
   await sqlite(db, `INSERT INTO accounts(user_id,id,position,name,kind,enabled) VALUES ('${owner}','savings',1,'Savings','cash',1);`);
   await quiesce(db);
   return { db, owner };
@@ -471,8 +518,10 @@ test("real account-classification pending migration applies additively and prese
   const frameDir = await harness(await realPendingBody());
   const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-real-classification-"));
   owned.add(directory);
-  const { db } = await seedPreClassificationDb(directory);
+  const { db, owner } = await seedPreClassificationDb(directory);
   const accountsBefore = await rows(db, "SELECT id, name, kind, enabled FROM accounts ORDER BY id;");
+  const auditBefore = await auditRows(db);
+  assert.equal(await auditSeq(db), "41");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'kind_source';"), "0");
 
   const result = await runFrame(frameDir, db);
@@ -483,6 +532,10 @@ test("real account-classification pending migration applies additively and prese
   assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'account_classifications';"), "1");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM account_classifications;"), "0");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'card_total_shares';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM card_total_shares;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1';"), "1");
+  await assertAuditRebuilt(db, owner, auditBefore);
   assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
   assert.equal(await rows(db, "PRAGMA foreign_key_check;"), "");
 
@@ -492,6 +545,7 @@ test("real account-classification pending migration applies additively and prese
   assert.match(rerun.stdout, /already applied, nothing to do/);
   assert.deepEqual(await backups(directory), names);
   assert.equal(await dump(db), published);
+  await assertAuditInsertWorks(db, owner);
 });
 
 test("real account-classification pending migration refuses a partial shape without applying", async () => {
@@ -508,6 +562,99 @@ test("real account-classification pending migration refuses a partial shape with
   assert.match(String(error.stderr), /refusing partial account-classification-v1 shape/);
   assert.equal(await dump(db), before);
   assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'account_classifications';"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "0");
+});
+
+test("real pending migration adds only card_total_shares on a v1-applied database and preserves v1 data", async () => {
+  const frameDir = await harness(await realPendingBody());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-real-card-total-"));
+  owned.add(directory);
+  // A fresh current-schema database already carries account-classification-v1;
+  // downgrade only card-total-shares-v1, and plant v1 data (provenance and a
+  // classification row) the cumulative script must leave intact.
+  const { db, owner } = await seedDb(directory);
+  await sqlite(db, "DROP TABLE card_total_shares; DELETE FROM schema_migrations WHERE name = 'card-total-shares-v1';");
+  await downgradeAuditCheck(db, owner);
+  await sqlite(db, `UPDATE accounts SET kind_source = 'owner' WHERE id = 'checking';
+    INSERT INTO account_classifications(user_id,id,model_account_id,bridge_account_id,decided_at,rule_version,to_kind,signals_json,outcome,sync_batch_id)
+    VALUES ('${owner}','class-keep','checking','bridge-1',1700000000,'account-kind-v1','credit_card','[]','active','batch-1');`);
+  await quiesce(db);
+  const accountsBefore = await rows(db, "SELECT id, name, kind, enabled, kind_source FROM accounts ORDER BY id;");
+  const auditBefore = await auditRows(db);
+  assert.equal(await auditSeq(db), "41");
+
+  const result = await runFrame(frameDir, db);
+  assert.match(result.stdout, /Applied pending migration/);
+  assert.equal(await rows(db, "SELECT id, name, kind, enabled, kind_source FROM accounts ORDER BY id;"), accountsBefore);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM accounts WHERE kind_source IS NOT NULL;"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM account_classifications WHERE id = 'class-keep' AND user_id = '" + owner + "';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'card_total_shares';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM card_total_shares;"), "0");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1';"), "1");
+  await assertAuditRebuilt(db, owner, auditBefore);
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "PRAGMA foreign_key_check;"), "");
+
+  const published = await dump(db);
+  const names = await backups(directory);
+  const rerun = await runFrame(frameDir, db);
+  assert.match(rerun.stdout, /already applied, nothing to do/);
+  assert.deepEqual(await backups(directory), names);
+  assert.equal(await dump(db), published);
+  await assertAuditInsertWorks(db, owner);
+});
+
+test("real pending migration repairs only the audit CHECK on a v1+v2-applied database with the old CHECK", async () => {
+  const frameDir = await harness(await realPendingBody());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-real-audit-repair-"));
+  owned.add(directory);
+  // The state the first card-total script left behind: v1 and v2 fully
+  // applied (markers and tables present, share row planted) but
+  // sharing_audit still carries the old CHECK.
+  const { db, owner } = await seedDb(directory);
+  const groupId = "01900000-0000-7000-8000-0000000000d9";
+  await sqlite(db, `INSERT INTO user_groups(id, name, created_by_user_id, created_at) VALUES ('${groupId}', 'Club', '${owner}', 1);
+    INSERT INTO card_total_shares(id, user_id, group_id, account_id, created_at, revoked_at) VALUES ('share-keep', '${owner}', '${groupId}', 'visa', 1, NULL);`);
+  await downgradeAuditCheck(db, owner);
+  await quiesce(db);
+  const auditBefore = await auditRows(db);
+  assert.equal(await auditSeq(db), "41");
+  const sharesBefore = await rows(db, "SELECT id, user_id, group_id, account_id, created_at, revoked_at FROM card_total_shares ORDER BY id;");
+  const markersBefore = await rows(db, "SELECT COUNT(*) FROM schema_migrations;");
+
+  const result = await runFrame(frameDir, db);
+  assert.match(result.stdout, /Applied pending migration/);
+  await assertAuditRebuilt(db, owner, auditBefore);
+  assert.equal(await rows(db, "SELECT id, user_id, group_id, account_id, created_at, revoked_at FROM card_total_shares ORDER BY id;"), sharesBefore);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations;"), markersBefore, "the repair adds no marker");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "1");
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1';"), "1");
+  assert.equal(await rows(db, "PRAGMA integrity_check;"), "ok");
+  assert.equal(await rows(db, "PRAGMA foreign_key_check;"), "");
+
+  const published = await dump(db);
+  const names = await backups(directory);
+  const rerun = await runFrame(frameDir, db);
+  assert.match(rerun.stdout, /already applied, nothing to do/);
+  assert.deepEqual(await backups(directory), names);
+  assert.equal(await dump(db), published);
+  await assertAuditInsertWorks(db, owner);
+});
+
+test("real pending migration refuses a partial card-total-shares shape without applying", async () => {
+  const frameDir = await harness(await realPendingBody());
+  const directory = await mkdtemp(join(tmpdir(), "nwe-migrate-real-card-total-partial-"));
+  owned.add(directory);
+  const { db } = await seedPreClassificationDb(directory);
+  await sqlite(db, "CREATE TABLE card_total_shares (id TEXT PRIMARY KEY);");
+  await quiesce(db);
+  const before = await dump(db);
+  const error = await frameFails(frameDir, db);
+  assert.match(String(error.stderr), /Pending migration conversion failed/);
+  assert.match(String(error.stderr), /refusing partial card-total-shares-v1 shape/);
+  assert.equal(await dump(db), before);
+  assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'card-total-shares-v1';"), "0");
   assert.equal(await rows(db, "SELECT COUNT(*) FROM schema_migrations WHERE name = 'account-classification-v1';"), "0");
 });
 

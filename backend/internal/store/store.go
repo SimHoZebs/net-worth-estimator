@@ -219,6 +219,28 @@ type Database interface {
 	// submitted. Counts only: no amounts, payees, or row IDs leave the
 	// owner's scope. Non-members report ErrNotFound.
 	PreviewSharingPolicyDraft(ownerID, groupID string, input SharingPolicyInput) (SharingPolicyPreview, error)
+	// CreateCardTotalShare records the owner's decision to share only the
+	// total spent on one enabled credit-card account with one group. Only
+	// the owning member may create their own share, matching the
+	// sharing-policy write rule: the caller must currently belong to the
+	// group and the account must belong to the caller. Re-creating an
+	// already-active share returns the existing row. Revoked rows are
+	// retained for audit, so a share created after revocation mints a new
+	// row. This grant never authorizes transaction rows.
+	CreateCardTotalShare(ownerID, groupID, accountID string) (CardTotalShare, error)
+	// RevokeCardTotalShare sets one owned share's revoked_at. Rows are
+	// retained for audit; revoking an already-revoked share returns it
+	// unchanged. Unknown or foreign shares report ErrNotFound.
+	RevokeCardTotalShare(ownerID, groupID, shareID string) (CardTotalShare, error)
+	// ListCardTotalShares returns one owner's card-total shares for one
+	// group, revoked rows included, in creation order. Non-members and
+	// unknown groups report ErrNotFound.
+	ListCardTotalShares(ownerID, groupID string) ([]CardTotalShare, error)
+	// ListSharedCardTotalAccess returns the active card-total shares whose
+	// group currently contains both the owner and the requester, excluding
+	// the requester's own shares. Leaving or removal on either side ends
+	// visibility immediately.
+	ListSharedCardTotalAccess(requesterID string) ([]SharedCardTotalAccess, error)
 	// ListGroupSharedFeed returns the per-group shared transaction feed
 	// (GRP-03): every transaction the requester is currently authorized to
 	// read that belongs in the named group, each listed once however

@@ -1,6 +1,8 @@
 import type {
+	CardTotalShare as GeneratedCardTotalShare,
 	ExclusionOutputBody as GeneratedExclusionOutput,
 	PolicyInput as GeneratedPolicyInput,
+	SharedCardTotal as GeneratedSharedCardTotal,
 	SharingGrant as GeneratedSharingGrant,
 	SharingPolicy as GeneratedSharingPolicy,
 	SharingPolicyPreview as GeneratedSharingPolicyPreview,
@@ -27,6 +29,12 @@ export type SharingPolicyPreview = Omit<
 
 export type SharingGrant = GeneratedSharingGrant;
 
+/** One owner's consent to share a credit card's total only (never rows). */
+export type CardTotalShare = GeneratedCardTotalShare;
+
+/** Recipient-facing aggregate for one card-total share; never line items. */
+export type SharedCardTotal = GeneratedSharedCardTotal;
+
 interface PolicyResponse {
 	data: { policy: SharingPolicy };
 }
@@ -45,6 +53,18 @@ interface ExclusionResponse {
 
 interface GrantResponse {
 	data: { grant: SharingGrant };
+}
+
+interface CardTotalSharesResponse {
+	data: { shares: CardTotalShare[] };
+}
+
+interface CardTotalShareResponse {
+	data: { share: CardTotalShare };
+}
+
+interface SharedCardTotalsResponse {
+	data: { totals: SharedCardTotal[] };
 }
 
 /**
@@ -209,4 +229,58 @@ export async function removeSharedExclusion(
 			requestId,
 		}),
 	});
+}
+
+function cardTotalSharesPath(groupId: string): string {
+	return `/v1/groups/${encodeURIComponent(groupId)}/card-total-shares`;
+}
+
+/** The caller's card-total shares for one group, revoked rows included. */
+export async function listCardTotalShares(
+	groupId: string,
+	signal?: AbortSignal,
+): Promise<CardTotalShare[]> {
+	const response = await waypointFetch<CardTotalSharesResponse>(
+		cardTotalSharesPath(groupId),
+		{ signal },
+	);
+	return response.data.shares ?? [];
+}
+
+/** Share one credit card's total spent (only) with the group's members. */
+export async function createCardTotalShare(
+	groupId: string,
+	accountId: string,
+): Promise<CardTotalShare> {
+	const response = await waypointFetch<CardTotalShareResponse>(
+		cardTotalSharesPath(groupId),
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ accountId }),
+		},
+	);
+	return response.data.share;
+}
+
+/** Revoke one card-total share; the row stays as an audit record. */
+export async function revokeCardTotalShare(
+	groupId: string,
+	shareId: string,
+): Promise<void> {
+	await waypointFetch(
+		`${cardTotalSharesPath(groupId)}/${encodeURIComponent(shareId)}`,
+		{ method: "DELETE" },
+	);
+}
+
+/** Aggregates shared with the caller; never transaction rows. */
+export async function listSharedCardTotals(
+	signal?: AbortSignal,
+): Promise<SharedCardTotal[]> {
+	const response = await waypointFetch<SharedCardTotalsResponse>(
+		"/v1/shared/card-totals",
+		{ signal },
+	);
+	return response.data.totals ?? [];
 }

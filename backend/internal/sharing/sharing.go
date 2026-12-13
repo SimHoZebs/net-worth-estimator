@@ -58,6 +58,8 @@ import (
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/identity"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/money"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/safespending"
+	"github.com/simhozebs/net-worth-estimator/backend/internal/spending"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/types"
 )
@@ -72,6 +74,11 @@ type Config struct {
 type database interface {
 	EnsureGroupUser(issuer, subject string) (string, error)
 	EnsureFinancialUser(userID, issuer, subject string) error
+	User(userID string) (store.Store, error)
+	CreateCardTotalShare(ownerID, groupID, accountID string) (store.CardTotalShare, error)
+	RevokeCardTotalShare(ownerID, groupID, shareID string) (store.CardTotalShare, error)
+	ListCardTotalShares(ownerID, groupID string) ([]store.CardTotalShare, error)
+	ListSharedCardTotalAccess(requesterID string) ([]store.SharedCardTotalAccess, error)
 	ListSharingGrants(ownerID string) ([]store.SharingGrant, error)
 	GrantSharedTransaction(ownerID, transactionID, audienceType, audienceID, requestID string) (store.SharingGrant, error)
 	RevokeSharedTransaction(ownerID, transactionID, audienceType, audienceID, requestID string) error
@@ -135,6 +142,10 @@ func (h *Handler) Register(humaAPI huma.API) {
 	huma.Register(humaAPI, op("preview-sharing-policy", "POST", "/v1/shared/policies/{groupId}/preview", "Preview exposure under a sharing preference draft", http.StatusOK), h.previewPolicy)
 	huma.Register(humaAPI, op("copy-shared-transaction", "POST", "/v1/shared/copies", "Copy an authorized shared transaction", http.StatusCreated), h.copyTransaction)
 	huma.Register(humaAPI, op("get-group-feed", "GET", "/v1/shared/groups/{groupId}/feed", "Read one group's authorized shared feed", http.StatusOK), h.groupFeed)
+	huma.Register(humaAPI, op("create-card-total-share", "POST", "/v1/groups/{groupId}/card-total-shares", "Share one credit card's total spent with a group", http.StatusCreated), h.createCardTotalShare)
+	huma.Register(humaAPI, op("list-card-total-shares", "GET", "/v1/groups/{groupId}/card-total-shares", "List the caller's card-total shares for a group", http.StatusOK), h.listCardTotalShares)
+	huma.Register(humaAPI, op("revoke-card-total-share", "DELETE", "/v1/groups/{groupId}/card-total-shares/{shareId}", "Revoke one card-total share", http.StatusOK), h.revokeCardTotalShare)
+	huma.Register(humaAPI, op("list-shared-card-totals", "GET", "/v1/shared/card-totals", "List card totals shared with the caller", http.StatusOK), h.listSharedCardTotals)
 }
 
 // storeError maps store results to the status contract. Validation
@@ -459,6 +470,209 @@ func (h *Handler) previewPolicy(ctx context.Context, input *policyBodyInput) (*p
 	}
 	output := &previewOutput{}
 	output.Body.Preview = preview
+	return output, nil
+}
+
+// Card-total-only sharing. A grant names one owner's enabled credit card
+// and one group audience; it never authorizes transaction rows. Writes
+// follow the sharing-policy rule (the caller is always the consenting
+// owner and must currently belong to the group). The recipient read
+// returns aggregates only, computed server-side from the owner's Safe
+// Spending per-card window, so no transaction row, merchant, or
+// per-transaction amount or date can reach the response by construction.
+
+type cardTotalShareCreateInput struct {
+	GroupID string `path:"groupId"`
+	Body    struct {
+		AccountID string `json:"accountId,omitempty"`
+	}
+}
+
+type cardTotalSharePathInput struct {
+	GroupID string `path:"groupId"`
+	ShareID string `path:"shareId"`
+}
+
+type cardTotalShareOutput struct {
+	Body struct {
+		Share store.CardTotalShare `json:"share"`
+	}
+}
+
+type cardTotalShareListOutput struct {
+	Body struct {
+		Shares []store.CardTotalShare `json:"shares"`
+	}
+}
+
+type revokedCardTotalShareOutput struct {
+	Body struct {
+		Revoked string `json:"revoked"`
+	}
+}
+
+type sharedCardTotalsOutput struct {
+	Body struct {
+		Totals []store.SharedCardTotal `json:"totals"`
+	}
+}
+
+func (h *Handler) createCardTotalShare(ctx context.Context, input *cardTotalShareCreateInput) (*cardTotalShareOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share card totals.")
+	}
+	if err := h.locked(); err != nil {
+		return nil, err
+	}
+	share, err := h.db.CreateCardTotalShare(owner, input.GroupID, strings.TrimSpace(input.Body.AccountID))
+	if err != nil {
+		return nil, storeError(err, "Sharing preference not found.")
+	}
+	output := &cardTotalShareOutput{}
+	output.Body.Share = share
+	return output, nil
+}
+
+func (h *Handler) listCardTotalShares(ctx context.Context, input *policyPathInput) (*cardTotalShareListOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share card totals.")
+	}
+	shares, err := h.db.ListCardTotalShares(owner, input.GroupID)
+	if err != nil {
+		return nil, storeError(err, "Sharing preference not found.")
+	}
+	output := &cardTotalShareListOutput{}
+	output.Body.Shares = shares
+	return output, nil
+}
+
+func (h *Handler) revokeCardTotalShare(ctx context.Context, input *cardTotalSharePathInput) (*revokedCardTotalShareOutput, error) {
+	owner, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to share card totals.")
+	}
+	if err := h.locked(); err != nil {
+		return nil, err
+	}
+	share, err := h.db.RevokeCardTotalShare(owner, input.GroupID, input.ShareID)
+	if err != nil {
+		return nil, storeError(err, "Card-total share not found.")
+	}
+	output := &revokedCardTotalShareOutput{}
+	output.Body.Revoked = share.ID
+	return output, nil
+}
+
+// listSharedCardTotals serves the recipient read: every active grant
+// where the caller and the owner both currently belong to the grant's
+// group (live membership, re-checked in the store query), the account
+// still exists in the owner's workspace as an enabled credit card, and
+// the total computes from the owner's current rows. Grants failing any
+// condition are omitted, never errored. Each owner's model loads once;
+// the response carries aggregates only.
+func (h *Handler) listSharedCardTotals(ctx context.Context, _ *struct{}) (*sharedCardTotalsOutput, error) {
+	requester, _, ok := h.caller(ctx)
+	if !ok {
+		return nil, api.SocialProblem(http.StatusUnauthorized, "Sign in to view shared card totals.")
+	}
+	access, err := h.db.ListSharedCardTotalAccess(requester)
+	if err != nil {
+		return nil, storeError(err, "Shared card totals not found.")
+	}
+	totals := []store.SharedCardTotal{}
+	cut := time.Now().Unix()
+	type ownerData struct {
+		input    spending.Input
+		accounts map[string]types.Account
+	}
+	owners := map[string]*ownerData{}
+	omit := map[string]bool{}
+	for _, item := range access {
+		share := item.Share
+		data, loaded := owners[share.OwnerUserID]
+		if !loaded {
+			if omit[share.OwnerUserID] {
+				continue
+			}
+			ownerStore, err := h.db.User(share.OwnerUserID)
+			if err != nil {
+				if store.IsNotFound(err) {
+					omit[share.OwnerUserID] = true
+					continue
+				}
+				return nil, storeError(err, "Shared card totals not found.")
+			}
+			model, _, err := ownerStore.LoadModelWithRevision()
+			if err != nil {
+				return nil, storeError(err, "Shared card totals not found.")
+			}
+			settings, err := ownerStore.GetSafeSpendingSettings()
+			if err != nil {
+				return nil, storeError(err, "Shared card totals not found.")
+			}
+			profile, err := ownerStore.GetFinancialProfile()
+			if err != nil {
+				return nil, storeError(err, "Shared card totals not found.")
+			}
+			summary, recordedAmounts := safespending.BuildWithRecordedAmounts(model, settings, profile, cut)
+			var categories map[string]types.TransactionCategory
+			var accounts []types.Account
+			var schedules []types.Schedule
+			var rows []spending.Row
+			if model != nil {
+				accounts = model.Accounts
+				schedules = model.Schedules
+				ids := make([]string, 0, len(model.Transactions))
+				for _, tx := range model.Transactions {
+					ids = append(ids, tx.ID)
+				}
+				categories, err = ownerStore.LoadTransactionCategories(ids)
+				if err != nil {
+					return nil, storeError(err, "Shared card totals not found.")
+				}
+				rows = spending.RecordedRows(model, recordedAmounts, categories)
+			}
+			links, err := ownerStore.ListTransferLinks()
+			if err != nil {
+				return nil, storeError(err, "Shared card totals not found.")
+			}
+			byID := map[string]types.Account{}
+			for _, account := range accounts {
+				byID[account.ID] = account
+			}
+			data = &ownerData{
+				input: spending.Input{
+					Rows:          rows,
+					Accounts:      accounts,
+					Schedules:     schedules,
+					Summary:       summary,
+					TransferLinks: links,
+				},
+				accounts: byID,
+			}
+			owners[share.OwnerUserID] = data
+		}
+		account, found := data.accounts[share.AccountID]
+		if !found || !account.Enabled || account.Kind != types.AccountKindCreditCard {
+			continue
+		}
+		total := spending.CardTotalForAccount(data.input, share.AccountID)
+		totals = append(totals, store.SharedCardTotal{
+			OwnerUserID:       share.OwnerUserID,
+			SourceDisplayName: item.SourceDisplayName,
+			GroupID:           share.GroupID,
+			AccountID:         share.AccountID,
+			AccountName:       account.Name,
+			Total:             total.Amount,
+			Unavailable:       total.Unavailable,
+			PeriodStart:       total.PeriodStart,
+			Through:           total.Through,
+		})
+	}
+	output := &sharedCardTotalsOutput{}
+	output.Body.Totals = totals
 	return output, nil
 }
 

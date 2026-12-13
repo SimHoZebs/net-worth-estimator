@@ -35,11 +35,7 @@ func Build(input Input) (types.SpendingReview, error) {
 	}
 
 	rows := normalizeRows(input.Rows)
-	linkByID := map[string]types.TransferLink{}
-	for _, link := range input.TransferLinks {
-		linkByID[link.LegA] = link
-		linkByID[link.LegB] = link
-	}
+	linkByID := transferLinkByID(input.TransferLinks)
 
 	activity := buildActivity(input, rows, linkByID)
 

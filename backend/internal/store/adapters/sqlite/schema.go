@@ -607,6 +607,7 @@ var schemaMigrationMarkers = []string{
 	"analysis-transfer-links-v1",
 	"analysis-feedback-v1",
 	"account-classification-v1",
+	"card-total-shares-v1",
 	"receipt-blobs-v1",
 	sharedSchemaVersion,
 }

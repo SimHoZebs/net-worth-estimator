@@ -113,6 +113,7 @@ func IsSharingRoute(path string) bool {
 		path == "/v1/shared/transactions" ||
 		strings.HasPrefix(path, "/v1/shared/transactions/") ||
 		strings.HasPrefix(path, "/v1/shared/policies/") ||
+		path == "/v1/shared/card-totals" ||
 		strings.HasPrefix(path, "/v1/shared/groups/")
 }
 

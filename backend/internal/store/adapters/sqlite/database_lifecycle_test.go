@@ -42,6 +42,7 @@ func TestDatabaseRejectedSourcesStayUnchanged(t *testing.T) {
 		{"missing-groups", `DROP TABLE group_members`, ErrSetupRequired},
 		{"missing-sharing", `DROP TABLE sharing_grants`, ErrSetupRequired},
 		{"missing-sharing-policies", `DROP TABLE sharing_policies`, ErrSetupRequired},
+		{"missing-card-total-shares", `DROP TABLE card_total_shares`, ErrSetupRequired},
 		{"missing-sharing-visibility", `DROP TABLE sharing_visibility`, ErrSetupRequired},
 		{"missing-sharing-audit", `DROP TABLE sharing_audit`, ErrSetupRequired},
 		{"missing-sharing-requests", `DROP TABLE sharing_requests`, ErrSetupRequired},

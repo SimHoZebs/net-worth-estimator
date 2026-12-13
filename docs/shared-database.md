@@ -167,6 +167,10 @@ guest publication. The flag removes private attachments and sync state from
 the copy; it does not change the destination's permissions. Replacement
 discards derived projection caches. It preserves destination ownership and
 every application identity record. Dev wrappers create a recovery backup first.
+A full refresh copies the owner's `card_total_shares` consent rows (the
+table is user-scoped like `account_classifications`); a financial-only
+publication excludes them with the other private history, so a published
+guest copy carries no card-total sharing grants.
 Direct command users must take that backup themselves.
 
 The API container includes `setupdb` and `refreshmodel` under `/app`.

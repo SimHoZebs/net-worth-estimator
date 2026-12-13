@@ -22,10 +22,22 @@ The frame has two states:
   `migrate.sh`, the frame checks that the database named by
   `NET_WORTH_ESTIMATOR_DB` exists, prints `no pending migration, nothing
   to do`, and exits 0 with no writes and no backup. This tree carries one
-  pending migration: `account-classification-v1` additively adds the
-  nullable `accounts.kind_source` column (existing rows keep nil
-  provenance), creates the empty `account_classifications` table, and
-  records its marker. No financial row is rewritten.
+  cumulative pending script covering two conversions:
+  `account-classification-v1` additively adds the nullable
+  `accounts.kind_source` column (existing rows keep nil provenance),
+  creates the empty `account_classifications` table, and records its
+  marker; `card-total-shares-v1` creates the empty `card_total_shares`
+  table with its indexes, records its marker, and rebuilds
+  `sharing_audit` with the widened kind CHECK (setupdb's
+  `CREATE TABLE IF NOT EXISTS` never migrates an existing audit table,
+  so the rebuild — rows and AUTOINCREMENT sequence preserved — is part
+  of the conversion). No financial row is rewritten by either
+  conversion. `account-classification-v1` already
+  applied in production (verified in the Northflank release), so the
+  script remains cumulative — a no-op for the v1 part where its
+  marker/shape is present, a full v1 application where it is absent —
+  until both conversions retire together under the retirement rule
+  below.
 - **Pending migration present.** The frame runs the preflight guards,
   snapshots the database with SQLite's backup API into a new private
   `mktemp` directory on the same volume, settles the copy out of WAL mode
@@ -75,6 +87,26 @@ declare that table too when the conversion writes it.
 
 One preflight guard is inherited from the retired combined body and
 stays: a hot rollback journal (`<db>-journal`) refuses.
+
+The current pending script is cumulative across its two conversions and
+accepts these shapes: both absent (pre-v1 databases; both conversions
+and the audit rebuild apply in one transaction), v1 applied with v2
+absent (production-shaped databases; the v1 part is a no-op,
+`card_total_shares` is added, the audit table is rebuilt, and v1 rows
+are proven row-identical against the backup), v1+v2 applied with the
+old audit CHECK still present (databases the first card-total script
+migrated; repairable — only the audit rebuild runs, every v1/v2 object
+untouched), and everything applied (a rerun no-op). Either conversion
+half-applied, or v2 applied without v1, refuses before any write. Its
+`verify` keeps the original v1 provenance invariants — existing
+accounts keep nil provenance and the conversion creates no
+classification rows — only on the path where v1 newly applies; on the
+v1-already-applied paths it instead proves the v1 tables unchanged.
+Every path also proves `sharing_audit` rows and its AUTOINCREMENT
+sequence identical to the backup. Both conversions retire together:
+delete `deploy/pending-migration.sh` in a separate reviewed commit only
+after every supported target has applied both (audit rebuild included)
+and a rerun has reported `already applied`.
 
 ## Writing, rehearsing, releasing, retiring
 

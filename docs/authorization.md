@@ -292,6 +292,55 @@ evidence. Retries and heals append none. There is no audit read route.
 Model replacement and scope clears drop the keys and user-touching
 audit rows the cleared user executed or owns, so a cleared scope
 restarts with an empty trace.
+## Card-total-only sharing
+
+A member can share only the total spent on one specific credit card with
+a group, with no transaction access at all. These grants are a separate
+consent from `SharingPolicy`: they never enter the visibility index, never
+authorize `CheckSharedTransactionAccess`, and never expose a transaction
+row through the feed, detail, inbox, or copy paths.
+
+- Storage is `store.CardTotalShare` rows in `card_total_shares`
+  (owner `user_id`, `group_id`, `account_id`, `created_at`, nullable
+  `revoked_at`). A partial unique index keeps one active grant per
+  owner, group, and account; re-creating an active grant returns it.
+  Revocation stamps `revoked_at` and retains the row for audit, with
+  `card-total-share-set` and `card-total-share-revoked` audit kinds.
+  The owner column is `user_id` so a full `refreshmodel` refresh carries
+  the grants like `account_classifications`; a financial-only
+  publication excludes them.
+- Writes follow the sharing-policy rule: the consenting owner is always
+  the authenticated caller, must currently belong to the group, and the
+  account must be their own enabled credit card
+  (`POST /v1/groups/{groupId}/card-total-shares`). Non-members report
+  404; foreign, non-card, or disabled accounts report 400. Revocation is
+  `DELETE /v1/groups/{groupId}/card-total-shares/{shareId}`; the owner's
+  list for a group is the matching `GET`.
+- The recipient read (`GET /v1/shared/card-totals`) returns aggregates
+  only, by construction: the response type has no transaction, merchant,
+  or per-transaction fields to fill. A grant appears only while it is
+  active, both the owner and the caller currently belong to its group
+  (live membership, re-checked on every read), and the account still
+  exists in the owner's workspace as an enabled credit card; anything
+  else is omitted. Items carry `groupId`, `accountId`, `accountName`,
+  `total`, `unavailable`, `periodStart`, `through`, plus the source
+  member's `ownerUserId` and group display name, following the group
+  feed precedent.
+- Totals compute server-side from the owner's rows through
+  `spending.CardTotalForAccount`, the same helper behind the owner's
+  Safe Spending `ByCard` amounts: counted rows sum with outgoing spend
+  positive and incoming spend-category refunds negative, structural
+  transfers excluded, pending included, void and disabled-non-pending
+  excluded, recorded rows only. The window is the per-card Safe Spending
+  window — earliest open statement start in the paycheck ledger,
+  falling back to the received-period start, through `CashAsOf` — and
+  the response carries those dates so a total can be labelled honestly.
+  Any contributing row with an unknown amount makes the total `null`
+  with `unavailable: true`, never zero.
+- There is no start or end date scoping: the window is computed at read
+  time, and revocation is the way to stop. Leaving or being removed
+  from the group ends visibility immediately on either side.
+
 ## Automatic sharing policies
 
 Per-group automatic preferences let each member opt their own

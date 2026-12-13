@@ -44,6 +44,7 @@ import {
 import { literalAmountOf } from "@/domain/transactionRows.ts";
 import { notifyError, notifySuccess } from "../../state/notifications.ts";
 import { useGroupDetail } from "../../state/groups.ts";
+import { useSharedCardTotals } from "../../state/sharing.ts";
 import { serverQueryClient } from "../../state/serverQuery.ts";
 import {
 	fetchGroupFeed,
@@ -74,6 +75,53 @@ function audienceLabel(item: FeedItem): string {
 			audience.type === "direct" ? "Direct share" : audience.name,
 		)
 		.join(" · ");
+}
+
+/**
+ * Card totals shared with this group: aggregates only, computed
+ * server-side from each owner's Safe Spending window. Nothing
+ * transaction-like renders here, and the section is absent entirely
+ * when no card total is shared with this group.
+ */
+function SharedCardTotals({ groupId }: { groupId: string }) {
+	const totalsQuery = useSharedCardTotals();
+	const totals = (totalsQuery.data ?? []).filter(
+		(total) => total.groupId === groupId,
+	);
+	if (totals.length === 0) return null;
+	return (
+		<section aria-label="Card totals" className="grid gap-2">
+			<h3 className="m-0 text-base">Card totals</h3>
+			<p className="m-0 text-sm text-muted-foreground">
+				Totals only — no transactions are shared here.
+			</p>
+			<ul className="m-0 grid gap-2 p-0">
+				{totals.map((total) => (
+					<li
+						key={`${total.ownerUserId}/${total.groupId}/${total.accountId}`}
+						className="flex flex-wrap items-baseline gap-x-3 gap-y-1"
+					>
+						<span className="font-medium">{total.accountName}</span>
+						{total.sourceDisplayName ? (
+							<span className="text-sm text-muted-foreground">
+								Shared by {total.sourceDisplayName}
+							</span>
+						) : null}
+						<strong>
+							{total.unavailable || total.total === null
+								? "Unavailable"
+								: exactMoney(total.total)}
+						</strong>
+						<span className="text-sm text-muted-foreground">
+							{total.periodStart
+								? `Total spent since ${total.periodStart}${total.through ? ` through ${total.through}` : ""}`
+								: "Total spent"}
+						</span>
+					</li>
+				))}
+			</ul>
+		</section>
+	);
 }
 
 export function SharedFeed({ groupId }: { groupId: string }) {
@@ -156,6 +204,8 @@ export function SharedFeed({ groupId }: { groupId: string }) {
 					</p>
 				)}
 			</div>
+
+			<SharedCardTotals groupId={groupId} />
 
 			<form
 				className="grid gap-2 sm:grid-cols-2"

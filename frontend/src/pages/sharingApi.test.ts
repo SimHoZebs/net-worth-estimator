@@ -3,12 +3,16 @@ import { acceptTestResource } from "../mocks/resource.ts";
 import { recordedRequests } from "../mocks/testScope.tsx";
 import { stubTestServer } from "../mocks/waypointServer.ts";
 import {
+	createCardTotalShare,
 	excludeSharedTransaction,
 	getSharingPolicy,
 	grantSharedTransaction,
+	listCardTotalShares,
+	listSharedCardTotals,
 	listSharingGrants,
 	previewSharingPolicy,
 	removeSharedExclusion,
+	revokeCardTotalShare,
 	revokeSharedTransaction,
 	setSharingPolicy,
 } from "./sharingApi.ts";
@@ -214,4 +218,50 @@ it("reuses one key for one share action and mints fresh keys per action", async 
 		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
 	);
 	expect(ids[2]).not.toBe(key);
+});
+
+it("creates, lists, and revokes card-total shares under the group routes", async () => {
+	const server = stubTestServer();
+	const share = await createCardTotalShare("g1", "visa");
+	expect(share).toMatchObject({
+		groupId: "g1",
+		accountId: "visa",
+	});
+	expect(share.revokedAt).toBeUndefined();
+	expect(await listCardTotalShares("g1")).toHaveLength(1);
+	await revokeCardTotalShare("g1", share.id);
+	const listed = await listCardTotalShares("g1");
+	expect(listed[0]?.revokedAt).toBe(2);
+	const requests = recordedRequests(server.fetcher);
+	expect(requests.map((request) => `${request.method} ${request.url}`)).toEqual(
+		[
+			"POST /v1/groups/g1/card-total-shares",
+			"GET /v1/groups/g1/card-total-shares",
+			`DELETE /v1/groups/g1/card-total-shares/${share.id}`,
+			"GET /v1/groups/g1/card-total-shares",
+		],
+	);
+});
+
+it("reads shared card totals as aggregates only", async () => {
+	const server = stubTestServer();
+	server.setSharedCardTotals([
+		{
+			ownerUserId: "user:alice",
+			sourceDisplayName: "alice",
+			groupId: "g1",
+			accountId: "visa",
+			accountName: "Visa Card",
+			total: 80,
+			unavailable: false,
+			periodStart: "2026-12-01",
+			through: "2026-12-13",
+		},
+	]);
+	await expect(listSharedCardTotals()).resolves.toEqual([
+		expect.objectContaining({ accountName: "Visa Card", total: 80 }),
+	]);
+	const requests = recordedRequests(server.fetcher);
+	expect(requests).toHaveLength(1);
+	expect(requests[0]?.url).toBe("/v1/shared/card-totals");
 });

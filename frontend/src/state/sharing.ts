@@ -3,12 +3,16 @@ import { UserScopeError } from "@/api/scopedRequest.ts";
 import { getUserScope } from "@/auth/resourceScope.ts";
 import { useUserScope } from "./useUserScope.ts";
 import {
+	createCardTotalShare,
 	excludeSharedTransaction,
 	getSharingPolicy,
 	grantSharedTransaction,
+	listCardTotalShares,
+	listSharedCardTotals,
 	listSharingGrants,
 	previewSharingPolicy,
 	removeSharedExclusion,
+	revokeCardTotalShare,
 	revokeSharedTransaction,
 	setSharingPolicy,
 	type SharingPolicyInput,
@@ -27,6 +31,12 @@ export const sharingPolicyKey = (groupId: string, scope = getUserScope()) =>
 
 export const sharingGrantsKey = (scope = getUserScope()) =>
 	["user-resources", scope.key, "sharing-grants"] as const;
+
+export const cardTotalSharesKey = (groupId: string, scope = getUserScope()) =>
+	["user-resources", scope.key, "card-total-shares", groupId] as const;
+
+export const sharedCardTotalsKey = (scope = getUserScope()) =>
+	["user-resources", scope.key, "shared-card-totals"] as const;
 
 function currentScope(scope: ReturnType<typeof getUserScope>) {
 	if (scope !== getUserScope() || scope.status !== "ready")
@@ -114,6 +124,58 @@ function invalidatePolicy(
 	});
 }
 
+export function useCardTotalShares(groupId: string | null) {
+	const scope = useUserScope();
+	return useQuery(
+		{
+			queryKey: cardTotalSharesKey(groupId ?? "none", scope),
+			enabled: scope.status === "ready" && groupId != null,
+			queryFn: async ({ signal }) => {
+				const result = await listCardTotalShares(groupId as string, signal);
+				currentScope(scope);
+				return result;
+			},
+		},
+		serverQueryClient(),
+	);
+}
+
+export function useSharedCardTotals() {
+	const scope = useUserScope();
+	return useQuery(
+		{
+			queryKey: sharedCardTotalsKey(scope),
+			enabled: scope.status === "ready",
+			queryFn: async ({ signal }) => {
+				const result = await listSharedCardTotals(signal);
+				currentScope(scope);
+				return result;
+			},
+		},
+		serverQueryClient(),
+	);
+}
+
+function invalidateCardTotals(
+	scope: ReturnType<typeof getUserScope>,
+	groupId?: string,
+) {
+	const cache = serverQueryClient();
+	if (scope !== getUserScope()) return Promise.resolve();
+	return cache.invalidateQueries({
+		queryKey:
+			groupId == null
+				? (["user-resources", scope.key, "card-total-shares"] as const)
+				: cardTotalSharesKey(groupId, scope),
+	});
+}
+
+function invalidateSharedCardTotals(scope: ReturnType<typeof getUserScope>) {
+	const cache = serverQueryClient();
+	if (scope !== getUserScope()) return Promise.resolve();
+	return cache.invalidateQueries({ queryKey: sharedCardTotalsKey(scope) });
+}
+
 function invalidateGrants(scope: ReturnType<typeof getUserScope>) {
 	const cache = serverQueryClient();
 	if (scope !== getUserScope()) return Promise.resolve();
@@ -156,6 +218,8 @@ export function refreshSharingViews(
 		invalidateGrants(scope),
 		invalidateFeed(scope, groupId),
 		invalidatePreview(scope),
+		invalidateCardTotals(scope, groupId),
+		invalidateSharedCardTotals(scope),
 	]).then(() => undefined);
 }
 
@@ -285,6 +349,60 @@ export function useExcludeSharedTransaction() {
 			},
 			onSuccess: async () => {
 				await refreshSharingViews(scope);
+			},
+		},
+		cache,
+	);
+}
+
+export function useCreateCardTotalShare() {
+	const scope = useUserScope();
+	const cache = serverQueryClient();
+	return useMutation(
+		{
+			mutationKey: ["sharing-write", scope.key, "card-total-create"],
+			retry: false,
+			mutationFn: async ({
+				groupId,
+				accountId,
+			}: {
+				groupId: string;
+				accountId: string;
+			}) => {
+				currentScope(scope);
+				const result = await createCardTotalShare(groupId, accountId);
+				currentScope(scope);
+				return { groupId, share: result };
+			},
+			onSuccess: async ({ groupId }) => {
+				await refreshSharingViews(scope, groupId);
+			},
+		},
+		cache,
+	);
+}
+
+export function useRevokeCardTotalShare() {
+	const scope = useUserScope();
+	const cache = serverQueryClient();
+	return useMutation(
+		{
+			mutationKey: ["sharing-write", scope.key, "card-total-revoke"],
+			retry: false,
+			mutationFn: async ({
+				groupId,
+				shareId,
+			}: {
+				groupId: string;
+				shareId: string;
+			}) => {
+				currentScope(scope);
+				await revokeCardTotalShare(groupId, shareId);
+				currentScope(scope);
+				return { groupId, shareId };
+			},
+			onSuccess: async ({ groupId }) => {
+				await refreshSharingViews(scope, groupId);
 			},
 		},
 		cache,

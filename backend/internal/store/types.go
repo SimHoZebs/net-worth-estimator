@@ -381,6 +381,49 @@ type SharingPolicyPreview struct {
 	MemberCount          int      `json:"memberCount"`
 }
 
+// CardTotalShare is one owner's decision to share only the total spent on
+// one credit-card account with every current member of one group. It never
+// authorizes transaction rows: the recipient read returns aggregates only.
+// Revocation sets RevokedAt and retains the row for audit; at most one
+// active row exists per owner, group, and account. The persisted owner
+// column is user_id, like account_classifications, so refreshmodel's
+// user-scoped copy carries the grant in a full refresh.
+type CardTotalShare struct {
+	ID          string `json:"id"`
+	OwnerUserID string `json:"ownerUserId"`
+	GroupID     string `json:"groupId"`
+	AccountID   string `json:"accountId"`
+	CreatedAt   int64  `json:"createdAt"`
+	RevokedAt   *int64 `json:"revokedAt,omitempty"`
+}
+
+// SharedCardTotal is the recipient-facing total for one card-total share.
+// It carries aggregates only: never transaction rows, merchants, names, or
+// per-transaction amounts or dates. Total is nil and Unavailable is true
+// when any contributing row's amount is unknown. PeriodStart and Through
+// are the owner's Safe Spending per-card window days (YYYY-MM-DD), so the
+// recipient view can label the total honestly. OwnerUserID and
+// SourceDisplayName follow the group feed precedent for identifying the
+// source member who consented to the share.
+type SharedCardTotal struct {
+	OwnerUserID       string   `json:"ownerUserId"`
+	SourceDisplayName string   `json:"sourceDisplayName,omitempty"`
+	GroupID           string   `json:"groupId"`
+	AccountID         string   `json:"accountId"`
+	AccountName       string   `json:"accountName"`
+	Total             *float64 `json:"total"`
+	Unavailable       bool     `json:"unavailable"`
+	PeriodStart       string   `json:"periodStart"`
+	Through           string   `json:"through"`
+}
+
+// SharedCardTotalAccess is a recipient-visible card-total share plus the
+// display name the group knows its owner by.
+type SharedCardTotalAccess struct {
+	Share             CardTotalShare
+	SourceDisplayName string
+}
+
 // SharedTransactionAccess is the result of a read-time authorization check.
 // Allowed is true only when at least one independent valid grant survives
 // current membership, exclusion, and revocation state. Reason names the

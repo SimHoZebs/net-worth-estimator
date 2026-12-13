@@ -62,6 +62,7 @@ func sharingSchemaStatements() []string {
 	// The visibility index and audit log ship with the consent schema so
 	// fresh and migrated databases gain them together.
 	statements = append(statements, sharingPolicySchemaStatements()...)
+	statements = append(statements, cardTotalShareSchemaStatements()...)
 	statements = append(statements, sharingVisibilitySchemaStatements()...)
 	return append(statements, sharingAuditSchemaStatements()...)
 }
@@ -949,6 +950,9 @@ func clearSharingForUser(tx *userTx) error {
 		return fmt.Errorf("clear sharing audit: %w", err)
 	}
 	if err := clearSharingPoliciesForUser(tx); err != nil {
+		return err
+	}
+	if err := clearCardTotalSharesForUser(tx); err != nil {
 		return err
 	}
 	if err := deleteVisibilityForOwnerTx(tx); err != nil {

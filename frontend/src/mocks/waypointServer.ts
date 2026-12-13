@@ -230,6 +230,8 @@ export function stubTestServer(
 	let inboxRows: Array<Record<string, unknown>> = [];
 	const sharedFeedPages = new Map<string, Record<string, unknown>>();
 	let sharedTransactionRows: Array<Record<string, unknown>> = [];
+	let cardTotalShareRows: Array<Record<string, unknown>> = [];
+	let sharedCardTotalRows: Array<Record<string, unknown>> = [];
 	// Invite codes leave the server once, on create; lists never carry them.
 	const inviteCodes = new Map<string, string>();
 	const scopeOwner = () =>
@@ -1447,6 +1449,49 @@ export function stubTestServer(
 				),
 			);
 		}
+		const cardTotalSharesMatch = (route ?? "").match(
+			/^\/v1\/groups\/([^/]+)\/card-total-shares$/,
+		);
+		if (cardTotalSharesMatch && method === "GET") {
+			const groupId = decodeURIComponent(cardTotalSharesMatch[1]!);
+			return ok({
+				shares: structuredClone(
+					cardTotalShareRows.filter((row) => row.groupId === groupId),
+				),
+			});
+		}
+		if (cardTotalSharesMatch && method === "POST") {
+			const groupId = decodeURIComponent(cardTotalSharesMatch[1]!);
+			const payload = body as Record<string, unknown>;
+			const active = cardTotalShareRows.find(
+				(row) =>
+					row.groupId === groupId &&
+					row.accountId === payload.accountId &&
+					row.revokedAt == null,
+			);
+			if (active) return ok({ share: structuredClone(active) });
+			const share = {
+				id: generatedId("share"),
+				ownerUserId: scopeOwner(),
+				groupId,
+				accountId: payload.accountId,
+				createdAt: 1,
+			};
+			cardTotalShareRows = [...cardTotalShareRows, share];
+			return ok({ share: structuredClone(share) });
+		}
+		const cardTotalShareMatch = (route ?? "").match(
+			/^\/v1\/groups\/([^/]+)\/card-total-shares\/([^/]+)$/,
+		);
+		if (cardTotalShareMatch && method === "DELETE") {
+			const shareId = decodeURIComponent(cardTotalShareMatch[2]!);
+			cardTotalShareRows = cardTotalShareRows.map((row) =>
+				row.id === shareId ? { ...row, revokedAt: 2 } : row,
+			);
+			return ok({ revoked: shareId });
+		}
+		if (route === "/v1/shared/card-totals" && method === "GET")
+			return ok({ totals: structuredClone(sharedCardTotalRows) });
 		if (route === "/v1/shared/copies" && method === "POST") {
 			const payload = body as Record<string, unknown>;
 			return idempotent(`copies:${String(payload.requestId)}`, () => ({
@@ -1549,6 +1594,16 @@ export function stubTestServer(
 		},
 		setSharedTransactions: (rows: Array<object>) => {
 			sharedTransactionRows = structuredClone(rows) as Array<
+				Record<string, unknown>
+			>;
+		},
+		setCardTotalShares: (rows: Array<object>) => {
+			cardTotalShareRows = structuredClone(rows) as Array<
+				Record<string, unknown>
+			>;
+		},
+		setSharedCardTotals: (rows: Array<object>) => {
+			sharedCardTotalRows = structuredClone(rows) as Array<
 				Record<string, unknown>
 			>;
 		},

@@ -327,18 +327,12 @@ func buildActivity(input Input, rows []normRow, linkByID map[string]types.Transf
 	totalCents, totalKnown := totalCentsOf(spending, true)
 	byCard := []types.SpendingByCard{}
 	for _, id := range cardIDs {
-		cardRows := []selRow{}
-		for _, row := range spending {
-			if evidence.Touches(row.norm.row.Transaction, id) {
-				cardRows = append(cardRows, row)
-			}
-		}
-		cents, known := totalCentsOf(cardRows, true)
+		total := cardTotalFromSpending(spending, summary, id)
 		name := names[id]
 		if name == "" {
 			name = id
 		}
-		byCard = append(byCard, types.SpendingByCard{ID: id, Name: name, Amount: dollarsPtr(cents, known)})
+		byCard = append(byCard, types.SpendingByCard{ID: id, Name: name, Amount: total.Amount})
 	}
 	cashCents, cashKnown := totalCentsOf(cashPayments, false)
 	return types.SpendingActivity{

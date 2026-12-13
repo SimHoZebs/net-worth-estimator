@@ -17,6 +17,9 @@ import { notifyError, notifySuccess } from "../state/notifications.ts";
 import { useSavedAccounts } from "../state/savedState.ts";
 import {
 	refreshSharingViews,
+	useCardTotalShares,
+	useCreateCardTotalShare,
+	useRevokeCardTotalShare,
 	useSetSharingPolicy,
 	useSharingGrants,
 	useSharingPolicy,
@@ -49,7 +52,11 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 	const policy = policyQuery.data ?? null;
 	const accounts = useSavedAccounts();
 	const grantsQuery = useSharingGrants();
+	const cardTotalSharesQuery = useCardTotalShares(groupId);
+	const createCardTotalShare = useCreateCardTotalShare();
+	const revokeCardTotalShare = useRevokeCardTotalShare();
 	const setPolicy = useSetSharingPolicy();
+	const cardTotalsId = useId();
 	const shareFromId = useId();
 	const shareUntilId = useId();
 	const noEndDateId = useId();
@@ -58,6 +65,7 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 	const [startDate, setStartDate] = useState<string | null>(null);
 	const [endDate, setEndDate] = useState<string | null>(null);
 	const [noEndDate, setNoEndDate] = useState<boolean | null>(null);
+	const [cardTotalBusy, setCardTotalBusy] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [stopping, setStopping] = useState(false);
 	const [confirmStop, setConfirmStop] = useState(false);
@@ -135,6 +143,56 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 		() => (grantsQuery.data ?? []).filter((grant) => grant.intent === "shared"),
 		[grantsQuery.data],
 	);
+
+	// Card-total sharing is a separate consent from the transaction
+	// sharing above: an active share per credit card, revoked rows ignored.
+	const activeCardTotalShares = useMemo(
+		() =>
+			(cardTotalSharesQuery.data ?? []).filter(
+				(share) => share.revokedAt == null,
+			),
+		[cardTotalSharesQuery.data],
+	);
+	const activeCardTotalByAccount = useMemo(
+		() =>
+			new Map(activeCardTotalShares.map((share) => [share.accountId, share])),
+		[activeCardTotalShares],
+	);
+	const creditCardAccounts = useMemo(
+		() =>
+			(accounts ?? []).filter(
+				(account) => account.kind === "credit_card" && account.enabled,
+			),
+		[accounts],
+	);
+
+	async function toggleCardTotal(accountId: string) {
+		setCardTotalBusy(accountId);
+		try {
+			const share = activeCardTotalByAccount.get(accountId);
+			if (share) {
+				await revokeCardTotalShare.mutateAsync({
+					groupId,
+					shareId: share.id,
+				});
+				notifySuccess("groups-notice", "Card total sharing stopped.");
+			} else {
+				await createCardTotalShare.mutateAsync({ groupId, accountId });
+				notifySuccess(
+					"groups-notice",
+					"Sharing this card's total only. No transactions are shared.",
+				);
+			}
+		} catch (cause) {
+			const message = serverMessage(
+				cause,
+				"Card-total sharing could not be saved.",
+			);
+			notifyError("groups", message);
+		} finally {
+			setCardTotalBusy((current) => (current === accountId ? null : current));
+		}
+	}
 
 	// Dirty compares against the persisted selection minus deleted ids, so
 	// the drift note alone never reads as an unsaved edit.
@@ -228,6 +286,17 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 					throw cause;
 				}
 			}
+			for (const share of activeCardTotalShares) {
+				try {
+					await revokeCardTotalShare.mutateAsync({
+						groupId,
+						shareId: share.id,
+					});
+				} catch (cause) {
+					if (cause instanceof ApiError && cause.status === 404) continue;
+					throw cause;
+				}
+			}
 			void refreshSharingViews(getUserScope(), groupId);
 			setAccountIds(null);
 			setStartDate(null);
@@ -308,6 +377,57 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 							/>
 						))}
 					</div>
+				)}
+			</FieldSet>
+
+			<FieldSet className="grid gap-2">
+				<FieldLegend variant="label">Share card total only</FieldLegend>
+				<p className="m-0 text-sm text-muted-foreground">
+					Separate from transaction sharing above: group members see only the
+					total spent on the card — no transactions, merchants, or transaction
+					dates. Turning a card on here shares its total only.
+				</p>
+				{accounts === null || cardTotalSharesQuery.isPending ? (
+					<p className="m-0 text-sm text-muted-foreground" role="status">
+						Loading card totals…
+					</p>
+				) : creditCardAccounts.length === 0 ? (
+					<p className="m-0 text-sm text-muted-foreground">
+						No credit cards to share totals for.
+					</p>
+				) : (
+					<div className="grid gap-2">
+						{creditCardAccounts.map((account) => {
+							const checkboxId = `${cardTotalsId}-${account.id}`;
+							return (
+								<Field key={account.id} orientation="horizontal">
+									<Checkbox
+										id={checkboxId}
+										checked={activeCardTotalByAccount.has(account.id)}
+										disabled={cardTotalBusy === account.id}
+										onCheckedChange={() => void toggleCardTotal(account.id)}
+									/>
+									<FieldContent>
+										<FieldLabel htmlFor={checkboxId}>
+											{account.name} — share total only
+										</FieldLabel>
+									</FieldContent>
+								</Field>
+							);
+						})}
+					</div>
+				)}
+				{cardTotalSharesQuery.isError && (
+					<p className="m-0 text-sm" role="alert">
+						Card-total sharing could not be loaded.{" "}
+						<Button
+							variant="link"
+							size="sm"
+							onClick={() => void cardTotalSharesQuery.refetch()}
+						>
+							Retry
+						</Button>
+					</p>
 				)}
 			</FieldSet>
 
@@ -438,7 +558,9 @@ export function GroupSharingSection({ groupId }: { groupId: string }) {
 						{saving ? "Turning on…" : "Turn on sharing"}
 					</Button>
 				)}
-				{(policy?.enabled || sharedGrants.length > 0) && (
+				{(policy?.enabled ||
+					sharedGrants.length > 0 ||
+					activeCardTotalShares.length > 0) && (
 					<Button
 						variant="ghost"
 						size="sm"

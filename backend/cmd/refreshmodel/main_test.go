@@ -282,13 +282,14 @@ func TestFinancialOnlyPublicationStripsPrivateHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	seedCardTotalShare(t, source, target)
 	if err := refresh(target, source, "owner", "owner", true); err != nil {
 		t.Fatal(err)
 	}
 	if got := query(t, target, "SELECT name FROM accounts WHERE user_id='owner'"); got != "owner" {
 		t.Fatal(got)
 	}
-	for _, table := range []string{"account_links", "account_classifications", "transaction_sync_keys", "provider_connections", "projection_states", "projection_results", "projection_events", "monte_carlo_statistics"} {
+	for _, table := range []string{"account_links", "account_classifications", "card_total_shares", "transaction_sync_keys", "provider_connections", "projection_states", "projection_results", "projection_events", "monte_carlo_statistics"} {
 		if got := query(t, target, "SELECT COUNT(*) FROM "+table+" WHERE user_id='owner'"); got != "0" {
 			t.Fatal(table, got)
 		}
@@ -307,6 +308,48 @@ func TestFinancialOnlyPublicationStripsPrivateHistory(t *testing.T) {
 	}
 	if got := query(t, target, "SELECT data FROM identity_grants"); got != "sealed-credentials" {
 		t.Fatal(got)
+	}
+}
+
+// seedCardTotalShare plants one card-total grant in the source and the
+// group it names in both databases (groups are application records the
+// refresh never copies, so the target must already hold the group).
+func seedCardTotalShare(t *testing.T, source, target string) {
+	t.Helper()
+	const groupID = "01900000-0000-7000-8000-0000000000d1"
+	for _, path := range []string{source, target} {
+		db, err := sqlite.OpenDatabase(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = db.SQL().Exec(`INSERT OR IGNORE INTO user_groups(id, name, created_by_user_id, created_at) VALUES (?, 'Club', 'owner', 1)`, groupID)
+		if err != nil {
+			db.Close()
+			t.Fatal(err)
+		}
+		db.Close()
+	}
+	db, err := sqlite.OpenDatabase(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.SQL().Exec(`INSERT INTO card_total_shares(id, user_id, group_id, account_id, created_at, revoked_at) VALUES ('share-1', 'owner', ?, 'visa', 1, NULL)`, groupID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRefreshCarriesCardTotalShares(t *testing.T) {
+	dir := t.TempDir()
+	source, target := filepath.Join(dir, "source.db"), filepath.Join(dir, "target.db")
+	seed(t, source)
+	seed(t, target)
+	seedCardTotalShare(t, source, target)
+	if err := refresh(target, source, "owner", "owner", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := query(t, target, "SELECT COUNT(*) FROM card_total_shares WHERE user_id='owner' AND account_id='visa' AND revoked_at IS NULL;"); got != "1" {
+		t.Fatalf("full refresh card-total shares = %s, want 1", got)
 	}
 }
 

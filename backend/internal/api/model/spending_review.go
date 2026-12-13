@@ -63,41 +63,24 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 		if err != nil {
 			return nil, huma.Error500InternalServerError(err.Error())
 		}
+		rows = spending.RecordedRows(model, recordedAmounts, categories)
 		// Receipt item allocations read only transactions that carry a
 		// receipt link; the receipts service derives each view's
 		// staleness against its stored transaction.
-		receiptLinks := map[string][]string{}
 		if s.receipts != nil {
-			receiptLinks, err = s.receipts.ListLinks()
+			receiptLinks, err := s.receipts.ListLinks()
 			if err != nil {
 				return nil, huma.Error500InternalServerError(err.Error())
 			}
-		}
-		for _, tx := range model.Transactions {
-			amount, known := recordedAmounts[tx.ID]
-			if !known {
-				amount, known = staticAmount(tx.Amount)
-			}
-			if !known {
-				amount = 0
-			}
-			row := spending.Row{
-				Transaction: tx,
-				Amount:      amount,
-				AmountKnown: known,
-			}
-			if item, ok := categories[tx.ID]; ok {
-				row.Category = item.Category
-				row.CategorySource = item.Source
-			}
-			if s.receipts != nil && len(receiptLinks[tx.ID]) > 0 {
-				receiptList, err := s.receipts.List(tx.ID)
-				if err != nil {
-					return nil, huma.Error500InternalServerError(err.Error())
+			for i := range rows {
+				if len(receiptLinks[rows[i].Transaction.ID]) > 0 {
+					receiptList, err := s.receipts.List(rows[i].Transaction.ID)
+					if err != nil {
+						return nil, huma.Error500InternalServerError(err.Error())
+					}
+					rows[i].Receipts = receiptList
 				}
-				row.Receipts = receiptList
 			}
-			rows = append(rows, row)
 		}
 	}
 	links, err := s.store.ListTransferLinks()
@@ -117,20 +100,4 @@ func (s *handler) getSpendingReview(_ context.Context, input *spendingReviewInpu
 	}
 	review.Revision = revision
 	return &spendingReviewOutput{CacheControl: "private, no-store", Body: review}, nil
-}
-
-// staticAmount resolves a descriptor whose inputs are all literals, so a
-// recorded row the replayed evidence cut did not reach still prices from
-// its own static amount. Provider-backed amounts stay unknown here.
-func staticAmount(amount types.TransactionAmountResolution) (float64, bool) {
-	for _, binding := range amount.Inputs {
-		if binding.Source != types.AmountInputSourceLiteral {
-			return 0, false
-		}
-	}
-	value, err := domain.ResolveTransactionAmountDescriptor(amount, &domain.AmountProviderContext{})
-	if err != nil {
-		return 0, false
-	}
-	return value, true
 }

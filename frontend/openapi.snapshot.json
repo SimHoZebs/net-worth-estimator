@@ -1483,6 +1483,92 @@
 				"required": ["statements", "revision"],
 				"type": "object"
 			},
+			"CardTotalShare": {
+				"additionalProperties": false,
+				"properties": {
+					"accountId": {
+						"type": "string"
+					},
+					"createdAt": {
+						"format": "int64",
+						"type": "integer"
+					},
+					"groupId": {
+						"type": "string"
+					},
+					"id": {
+						"type": "string"
+					},
+					"ownerUserId": {
+						"type": "string"
+					},
+					"revokedAt": {
+						"format": "int64",
+						"type": "integer"
+					}
+				},
+				"required": ["id", "ownerUserId", "groupId", "accountId", "createdAt"],
+				"type": "object"
+			},
+			"CardTotalShareCreateInputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/CardTotalShareCreateInputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"accountId": {
+						"type": "string"
+					}
+				},
+				"type": "object"
+			},
+			"CardTotalShareListOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/CardTotalShareListOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"shares": {
+						"items": {
+							"$ref": "#/components/schemas/CardTotalShare"
+						},
+						"type": ["array", "null"]
+					}
+				},
+				"required": ["shares"],
+				"type": "object"
+			},
+			"CardTotalShareOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/CardTotalShareOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"share": {
+						"$ref": "#/components/schemas/CardTotalShare"
+					}
+				},
+				"required": ["share"],
+				"type": "object"
+			},
 			"Checkpoint": {
 				"additionalProperties": false,
 				"properties": {
@@ -6608,6 +6694,25 @@
 				"required": ["revision", "details", "confirm"],
 				"type": "object"
 			},
+			"RevokedCardTotalShareOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/RevokedCardTotalShareOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"revoked": {
+						"type": "string"
+					}
+				},
+				"required": ["revoked"],
+				"type": "object"
+			},
 			"RevokedGrantOutputBody": {
 				"additionalProperties": false,
 				"properties": {
@@ -7898,6 +8003,72 @@
 						"type": "string"
 					}
 				},
+				"type": "object"
+			},
+			"SharedCardTotal": {
+				"additionalProperties": false,
+				"properties": {
+					"accountId": {
+						"type": "string"
+					},
+					"accountName": {
+						"type": "string"
+					},
+					"groupId": {
+						"type": "string"
+					},
+					"ownerUserId": {
+						"type": "string"
+					},
+					"periodStart": {
+						"type": "string"
+					},
+					"sourceDisplayName": {
+						"type": "string"
+					},
+					"through": {
+						"type": "string"
+					},
+					"total": {
+						"format": "double",
+						"type": ["number", "null"]
+					},
+					"unavailable": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"ownerUserId",
+					"groupId",
+					"accountId",
+					"accountName",
+					"total",
+					"unavailable",
+					"periodStart",
+					"through"
+				],
+				"type": "object"
+			},
+			"SharedCardTotalsOutputBody": {
+				"additionalProperties": false,
+				"properties": {
+					"$schema": {
+						"description": "A URL to the JSON Schema for this object.",
+						"examples": [
+							"https://example.com/schemas/SharedCardTotalsOutputBody.json"
+						],
+						"format": "uri",
+						"readOnly": true,
+						"type": "string"
+					},
+					"totals": {
+						"items": {
+							"$ref": "#/components/schemas/SharedCardTotal"
+						},
+						"type": ["array", "null"]
+					}
+				},
+				"required": ["totals"],
 				"type": "object"
 			},
 			"SharedListOutputBody": {
@@ -12215,6 +12386,136 @@
 				"summary": "Rename a group"
 			}
 		},
+		"/v1/groups/{groupId}/card-total-shares": {
+			"get": {
+				"operationId": "list-card-total-shares",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "groupId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CardTotalShareListOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "List the caller's card-total shares for a group"
+			},
+			"post": {
+				"operationId": "create-card-total-share",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "groupId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/CardTotalShareCreateInputBody"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"201": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CardTotalShareOutputBody"
+								}
+							}
+						},
+						"description": "Created"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Share one credit card's total spent with a group"
+			}
+		},
+		"/v1/groups/{groupId}/card-total-shares/{shareId}": {
+			"delete": {
+				"operationId": "revoke-card-total-share",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "groupId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "path",
+						"name": "shareId",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/RevokedCardTotalShareOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "Revoke one card-total share"
+			}
+		},
 		"/v1/groups/{groupId}/invites": {
 			"get": {
 				"operationId": "list-invites",
@@ -14554,6 +14855,34 @@
 					}
 				},
 				"summary": "Change the cadence or window of one schedule"
+			}
+		},
+		"/v1/shared/card-totals": {
+			"get": {
+				"operationId": "list-shared-card-totals",
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SharedCardTotalsOutputBody"
+								}
+							}
+						},
+						"description": "OK"
+					},
+					"default": {
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorModel"
+								}
+							}
+						},
+						"description": "Error"
+					}
+				},
+				"summary": "List card totals shared with the caller"
 			}
 		},
 		"/v1/shared/copies": {

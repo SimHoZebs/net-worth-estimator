@@ -40,6 +40,9 @@ func deleteGroupSharingRows(tx *sql.Tx, groupID string) error {
 	if err := deleteGroupSharingPolicies(tx, groupID); err != nil {
 		return err
 	}
+	if err := deleteGroupCardTotalShares(tx, groupID); err != nil {
+		return err
+	}
 	return deleteVisibilityForGroupRaw(tx, groupID)
 }
 

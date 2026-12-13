@@ -16,6 +16,9 @@ const sharingState = vi.hoisted(() => ({
 	accounts: [] as Account[],
 	previewInputs: [] as Array<PreviewInput | null>,
 	mutateAsync: vi.fn(),
+	cardShares: [] as Array<Record<string, unknown>>,
+	cardTotalCreate: vi.fn(),
+	cardTotalRevoke: vi.fn(),
 }));
 
 vi.mock("../state/savedState.ts", () => ({
@@ -28,6 +31,18 @@ vi.mock("../state/sharing.ts", () => ({
 		isError: false,
 	}),
 	useSharingGrants: () => ({ data: [] }),
+	useCardTotalShares: () => ({
+		data: sharingState.cardShares,
+		isPending: false,
+		isError: false,
+		refetch: vi.fn(),
+	}),
+	useCreateCardTotalShare: () => ({
+		mutateAsync: sharingState.cardTotalCreate,
+	}),
+	useRevokeCardTotalShare: () => ({
+		mutateAsync: sharingState.cardTotalRevoke,
+	}),
 	useSetSharingPolicy: () => ({ mutateAsync: sharingState.mutateAsync }),
 	useSharingPreview: (_groupId: string, input: PreviewInput | null) => {
 		sharingState.previewInputs.push(input);
@@ -109,6 +124,11 @@ beforeEach(() => {
 	sharingState.policy = null;
 	sharingState.accounts = [financialModelFixture.accounts[0]!];
 	sharingState.previewInputs = [];
+	sharingState.cardShares = [];
+	sharingState.cardTotalCreate.mockReset();
+	sharingState.cardTotalCreate.mockResolvedValue({});
+	sharingState.cardTotalRevoke.mockReset();
+	sharingState.cardTotalRevoke.mockResolvedValue({});
 	sharingState.mutateAsync.mockReset();
 	sharingState.mutateAsync.mockResolvedValue(policy({ enabled: true }));
 });
@@ -221,5 +241,69 @@ describe("group sharing end-date choice", () => {
 		expect(
 			(screen.getByLabelText("Share until") as HTMLInputElement).value,
 		).toBe("2026-12-31");
+	});
+
+	it("offers total-only sharing for enabled credit cards only and creates a share", async () => {
+		const visa = {
+			...financialModelFixture.accounts[0]!,
+			id: "visa",
+			name: "Visa",
+			kind: "credit_card" as Account["kind"],
+		};
+		const dormant = {
+			...visa,
+			id: "dormant",
+			name: "Dormant Card",
+			enabled: false,
+		};
+		sharingState.accounts = [financialModelFixture.accounts[0]!, visa, dormant];
+		render(<GroupSharingSection groupId="group" />);
+		expect(screen.getByText(/Separate from transaction sharing/)).toBeTruthy();
+		expect(
+			screen.queryByRole("checkbox", { name: /Checking — share total only/ }),
+		).toBeNull();
+		expect(
+			screen.queryByRole("checkbox", {
+				name: /Dormant Card — share total only/,
+			}),
+		).toBeNull();
+		const toggle = screen.getByRole("checkbox", {
+			name: "Visa — share total only",
+		});
+		expect(toggle.getAttribute("aria-checked")).toBe("false");
+		await act(async () => fireEvent.click(toggle));
+		expect(sharingState.cardTotalCreate).toHaveBeenCalledWith({
+			groupId: "group",
+			accountId: "visa",
+		});
+	});
+
+	it("revokes an active card-total share from its toggle", async () => {
+		const visa = {
+			...financialModelFixture.accounts[0]!,
+			id: "visa",
+			name: "Visa",
+			kind: "credit_card" as Account["kind"],
+		};
+		sharingState.accounts = [visa];
+		sharingState.cardShares = [
+			{
+				id: "share-1",
+				ownerUserId: "owner",
+				groupId: "group",
+				accountId: "visa",
+				createdAt: 1,
+			},
+		];
+		render(<GroupSharingSection groupId="group" />);
+		const toggle = screen.getByRole("checkbox", {
+			name: "Visa — share total only",
+		});
+		expect(toggle.getAttribute("aria-checked")).toBe("true");
+		await act(async () => fireEvent.click(toggle));
+		expect(sharingState.cardTotalRevoke).toHaveBeenCalledWith({
+			groupId: "group",
+			shareId: "share-1",
+		});
 	});
 });
