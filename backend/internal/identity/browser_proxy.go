@@ -1,7 +1,9 @@
 package identity
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -10,6 +12,14 @@ import (
 
 	"github.com/simhozebs/net-worth-estimator/backend/internal/api"
 )
+
+// maxBrowserProxyBody bounds request bodies buffered before proxying.
+// It matches the auth service's own limit (Bun's maxRequestBodySize in
+// auth/better-auth/src/server.ts): larger bodies are rejected upstream
+// regardless, so failing them here with 413 loses nothing. Real auth
+// payloads (credential JSON, OAuth forms, passkey assertions) are a
+// few KiB at most.
+const maxBrowserProxyBody = 64 << 10
 
 // browserProviderHandlers exposes the same provider through configured browser
 // aliases. The proxy never changes the issuer, signing keys, or identity store.
@@ -86,7 +96,34 @@ func (s *Service) browserProviderHandlers() map[string]http.Handler {
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 			defer cancel()
-			csrf.Handler(proxy).ServeHTTP(w, r.WithContext(ctx))
+			r = r.WithContext(ctx)
+			if r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0 {
+				// Buffer the body in memory before proxying. With a
+				// streamed body the transport flushes headers first
+				// and copies the body concurrently with the response,
+				// so it can still be copying (reading past the end to
+				// check for extra bytes) after the response completes
+				// and this server closes the original body, aborting
+				// the connection mid-response. An in-memory body is
+				// written before the upstream can respond, so no copy
+				// is in flight when the response completes.
+				body, err := io.ReadAll(io.LimitReader(r.Body, maxBrowserProxyBody+1))
+				if err != nil {
+					failure(w, http.StatusBadRequest, "The request could not be read.")
+					return
+				}
+				if len(body) > maxBrowserProxyBody {
+					failure(w, http.StatusRequestEntityTooLarge, "The request body is too large.")
+					return
+				}
+				r.Body = io.NopCloser(bytes.NewReader(body))
+				r.ContentLength = int64(len(body))
+				r.GetBody = func() (io.ReadCloser, error) {
+					return io.NopCloser(bytes.NewReader(body)), nil
+				}
+				r.TransferEncoding = nil
+			}
+			csrf.Handler(proxy).ServeHTTP(w, r)
 		})
 	}
 	return handlers

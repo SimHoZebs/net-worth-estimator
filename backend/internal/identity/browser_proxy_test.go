@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"fmt"
 	"github.com/simhozebs/net-worth-estimator/backend/internal/store/adapters/sqlite"
 	"io"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -119,6 +122,195 @@ func TestBrowserProviderProxyHasNoApplicationSession(t *testing.T) {
 type providerTransportFunc func(*http.Request) (*http.Response, error)
 
 func (f providerTransportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// stallFinalReadTransport wraps outbound request bodies so every read
+// after the first waits for release, then signals through done. It
+// holds the transport between its body copies while the test drives
+// the upstream response, reproducing the scheduling stall that used
+// to abort proxied responses mid-stream.
+type stallFinalReadTransport struct {
+	base    http.RoundTripper
+	release <-chan struct{}
+	done    chan struct{}
+}
+
+func (transport stallFinalReadTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Body != nil && r.Body != http.NoBody {
+		r = r.Clone(r.Context())
+		r.Body = &stallFinalReadBody{ReadCloser: r.Body, release: transport.release, done: transport.done}
+	}
+	return transport.base.RoundTrip(r)
+}
+
+type stallFinalReadBody struct {
+	io.ReadCloser
+	reads   atomic.Int32
+	release <-chan struct{}
+	done    chan struct{}
+	once    sync.Once
+}
+
+func (body *stallFinalReadBody) Read(p []byte) (int, error) {
+	if body.reads.Add(1) > 1 {
+		<-body.release
+	}
+	n, err := body.ReadCloser.Read(p)
+	if body.reads.Load() > 1 {
+		body.once.Do(func() { close(body.done) })
+	}
+	return n, err
+}
+
+func TestProviderProxyBuffersRequestBody(t *testing.T) {
+	providerHost := mustURL(t, tailProvider).Host
+	newProxyServer := func(t *testing.T, upstreamURL string, transport http.RoundTripper) *httptest.Server {
+		t.Helper()
+		s := &Service{
+			config:   Config{Issuer: upstreamURL, ClientID: "waypoint"},
+			client:   &http.Client{Transport: transport},
+			browsers: map[string]browserEndpoint{"app.test": {app: lanApp, provider: tailProvider}},
+		}
+		s.browserProviders = s.browserProviderHandlers()
+		backend := httptest.NewServer(http.HandlerFunc(s.serveBrowserProvider))
+		t.Cleanup(backend.Close)
+		return backend
+	}
+	post := func(t *testing.T, backend *httptest.Server, body string) *http.Request {
+		t.Helper()
+		r, err := http.NewRequest("POST", backend.URL+prefix+"provider/api/auth/sign-in/username", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Host = providerHost
+		r.Header.Set("Origin", tailProvider)
+		r.Header.Set("Content-Type", "application/json")
+		return r
+	}
+
+	t.Run("early upstream response completes while transport finishes the body", func(t *testing.T) {
+		finalRelease := make(chan struct{})
+		var finalOnce sync.Once
+		closeFinal := func() { finalOnce.Do(func() { close(finalRelease) }) }
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Responds on headers alone, like the real auth
+			// service's early rejections, without reading the body.
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "first\n")
+			w.(http.Flusher).Flush()
+			<-finalRelease
+			_, _ = io.WriteString(w, "second\n")
+		}))
+		defer upstream.Close()
+		defer closeFinal()
+		discardRelease := make(chan struct{})
+		discardDone := make(chan struct{})
+		transport := stallFinalReadTransport{base: http.DefaultTransport, release: discardRelease, done: discardDone}
+		backend := newProxyServer(t, upstream.URL, transport)
+		client := backend.Client()
+		client.Timeout = 15 * time.Second
+
+		type result struct {
+			body string
+			err  error
+		}
+		resultCh := make(chan result, 1)
+		firstCh := make(chan struct{}, 1)
+		request := post(t, backend, "{}")
+		go func() {
+			resp, err := client.Do(request)
+			if err != nil {
+				resultCh <- result{"", err}
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				b, _ := io.ReadAll(resp.Body)
+				resultCh <- result{string(b), fmt.Errorf("status %d", resp.StatusCode)}
+				return
+			}
+			reader := resp.Body
+			buf := make([]byte, len("first\n"))
+			if _, err := io.ReadFull(reader, buf); err != nil {
+				resultCh <- result{"", err}
+				return
+			}
+			firstCh <- struct{}{}
+			rest, err := io.ReadAll(reader)
+			resultCh <- result{string(buf) + string(rest), err}
+		}()
+
+		// With a streamed body the upstream can answer before the
+		// transport finishes copying it. Let the first chunk through
+		// (which makes this server close the original body), then
+		// let the transport's trailing body read run: it must not
+		// abort the still-streaming response. A buffered body is
+		// written before the upstream can respond at all (the
+		// timeout path), which is equally safe.
+		select {
+		case <-firstCh:
+		case <-time.After(200 * time.Millisecond):
+		}
+		close(discardRelease)
+		select {
+		case <-discardDone:
+		case <-time.After(10 * time.Second):
+			t.Fatal("transport never finished reading the request body")
+		}
+		// Give any transport error path time to act before the
+		// upstream sends the rest of the response.
+		time.Sleep(50 * time.Millisecond)
+		closeFinal()
+		select {
+		case got := <-resultCh:
+			if got.err != nil || got.body != "first\nsecond\n" {
+				t.Fatalf("proxied response aborted: body=%q err=%v", got.body, got.err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("proxied response never completed")
+		}
+	})
+
+	t.Run("body over the cap is rejected before the upstream", func(t *testing.T) {
+		var calls atomic.Int32
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			_, _ = io.Copy(io.Discard, r.Body)
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer upstream.Close()
+		backend := newProxyServer(t, upstream.URL, http.DefaultTransport)
+		resp, err := backend.Client().Do(post(t, backend, strings.Repeat("x", maxBrowserProxyBody+1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusRequestEntityTooLarge || calls.Load() != 0 {
+			t.Fatalf("oversized=%d upstream calls=%d", resp.StatusCode, calls.Load())
+		}
+	})
+
+	t.Run("small body is forwarded intact", func(t *testing.T) {
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("upstream read body: %v", err)
+				return
+			}
+			_, _ = w.Write(body)
+		}))
+		defer upstream.Close()
+		backend := newProxyServer(t, upstream.URL, http.DefaultTransport)
+		resp, err := backend.Client().Do(post(t, backend, `{"username":"sam"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != http.StatusOK || string(body) != `{"username":"sam"}` {
+			t.Fatalf("forwarded=%d %q err=%v", resp.StatusCode, body, err)
+		}
+	})
+}
 
 func TestProviderProxyBoundsRequestsAndCancelsHangingUpstreams(t *testing.T) {
 	p := newIDP(t)
